@@ -18,17 +18,17 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 
 ## What is next
 
-**Milestones 1 and 2.** The owner approved this sprint on 30 December 2026. The goal: the owner opens Atlas every day for Job Search and Finance, sees only real things and can trust the backup. The agreed specs are merged ([PAGE-01](process/specs/PAGE-01.md), [SAFE-01](process/specs/SAFE-01.md), [JOB-08](process/specs/JOB-08.md), [ONE-01](process/specs/ONE-01.md)). The rest is being built.
+**Milestones 1 and 2.** The owner approved this sprint on 30 December 2026. The goal: the owner opens Atlas every day for Job Search and Finance, sees only real things and can trust the backup. The agreed specs are merged ([PAGE-01](process/specs/PAGE-01.md), [SAFE-01](process/specs/SAFE-01.md), [JOB-08](process/specs/JOB-08.md), [ONE-01](process/specs/ONE-01.md)). Packages A to D and the documents are merged. The rest of the desktop steps and the rebuild test come next.
 
-| Package | What it gives | Waits for |
+| Package | What it gives | State, or what it waits for |
 |---|---|---|
-| A real page | Only real things on the page, Apps on the phone's bottom bar, GigCheck out of the way (PAGE-01) | Nothing |
-| B backup and status | The computer's real state and the backup's age on Status, a missed night caught up, tools for the rebuild test (SAFE-01) | Nothing |
-| C job comparison | What Atlas's own job search misses, and new postings first (JOB-08) | Nothing |
-| D restore one app | Going back in one app without losing newer records of the others (ONE-01) | One of A, B or C |
-| E documents | Guides that say what is true, one goals page, one roadmap | Its second part waits for A, B and C |
+| A real page | Only real things on the page, Apps on the phone's bottom bar, GigCheck out of the way (PAGE-01) | Merged |
+| B backup and status | The computer's real state and the backup's age on Status, a missed night caught up, tools for the rebuild test (SAFE-01) | Merged |
+| C job comparison | What Atlas's own job search misses, and new postings first (JOB-08) | Merged |
+| D restore one app | Going back in one app without losing newer records of the others (ONE-01) | Merged |
+| E documents | Guides that say what is true, one goals page, one roadmap | Merged |
 | Outside check | A message when the copy away from the computer is too old | Nothing |
-| On the desktop | The above installed, and the rebuild test | A, B and C, and the owner's yes for each change |
+| On the desktop | The above installed, and the rebuild test | The owner's yes for each change |
 
 A second sprint, approved the same day, is being built beside it: a message on the phone when something breaks ([ALERT-01](process/specs/ALERT-01.md)), scheduled jobs on Services ([SERV-05](process/specs/SERV-05.md)), ratings for postings Atlas found ([JOB-09](process/specs/JOB-09.md)) and the resale test on a page ([INCOME-02](process/specs/INCOME-02.md)). None of it is installed yet. After both come the rest of milestones 3 to 7. Open beside the sprint:
 
@@ -46,6 +46,7 @@ What Atlas can do. What the owner's own copy holds, and results on the owner's d
 
 - **Records.** Finance, Job Search, GigCheck and Burble have their own screens, and can take over a copy of the older records.
 - **Live data.** Each is off until the owner switches it on. Finance can update itself from the bank through SimpleFIN Bridge (FIN-06) and the owner can change what it shows (FIN-07). Job Search can take a fresh copy from the older app every day (JOB-06) and fetch new postings itself (JOB-07). Burble can fetch weather (BURBLE-02). The Development page can list pull requests (DEV-02). The chat with ChatGPT is built (CHAT-01).
+- **An installed copy.** It shows only real things (PAGE-01), shows the computer's state and backup age on Status (SAFE-01), compares its job search with the older app (JOB-08) and can bring back one app from a backup (ONE-01). Bringing back one app had not been tried on Windows on 30 December 2026.
 - **Not connected.** No home device, and no real AI does agent work.
 - **Not accepted.** No acceptance of a feature is recorded.
 - **Review.** A large or risky change gets a second reader, so far another Claude session. **That is not an independent review:** the same model wrote and checked the work. ChatGPT's review of the fixes to pull requests 21 to 29 is still open ([history](docs/history/ROADMAP-2026-12-30.md)).

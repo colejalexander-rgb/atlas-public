@@ -26,8 +26,23 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 
 - **Atlas** starts with Docker.
 - **Bank and job updates**, if you switched them on, run about a minute after the start when one was missed.
-- **The nightly backup** is started late by Windows. If Docker is not ready by then, it fails and waits until the next night. A fix is being built.
+- **The backup** that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from [HOST.md section 6](../HOST.md#6-installed-on-the-desktop). Open **Status** to see how old the newest copy is.
 - **Your phone** cannot reach Atlas while the desktop is off.
+
+## Bring back one app
+
+If the records of one app are damaged, that app alone can go back to a backup. The other apps keep everything, and you stay signed in. It had not been tried on Windows on 30 December 2026.
+
+1. In `C:\Atlas\atlas`: `docker compose down`, never with `-v`.
+2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run` says how many rows would go and come. It changes nothing. The other names are `job-search`, `gigcheck` and `burble`.
+3. In `C:\Atlas`: the same without `--dry-run` does it. It takes the newest copy. For an older one add `--copy` and the name of the file.
+4. Back in `C:\Atlas\atlas`: `docker compose up -d --wait`. In `C:\Atlas` the same words would start another, empty Atlas. Then reload pages that were open.
+
+Before it changes anything it keeps a copy of everything in `D:\AtlasBackup\before-one-app`, and it says how to go back with it. These copies, and the replaced database inside Docker, are never removed by themselves. If the backup folder goes to Google Drive, they go there too.
+
+**Finance afterwards.** The bank sync asks again from the newest bank row in the copy, with a week to spare, but at most 89 days back. From a copy older than about 11 weeks some transactions can be missing. What you changed yourself since the copy, such as categories and bills, is gone.
+
+**Job Search afterwards.** What you decided in Atlas since the copy is gone. The next copy from the older app adds the postings and decisions that are missing. Where it differs from what came back, all of it is refused unless it runs with `--update`.
 
 ## The nine steps
 
