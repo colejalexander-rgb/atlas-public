@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     report(trouble="unreachable"); check(page,"unreachable-first",["GitHub cannot be reached","There is no list yet."],["All is well","No change is open"])
     report(); check(page,"nothing-open",["All is well. No change is open.","GitHub was last asked"],["cannot be reached"])
     report(change(1,"running")); check(page,"only-running",["All is well. Nothing here needs you.","checks running"])
+    report(change(1,"running"),more=True); check(page,"more-than-listed",["more than 100 open","Only the newest 100 are listed."],["All is well"])
+    report(change(1,"failed",draft=True)); check(page,"failed-draft",["Drafts · 1","checks failed"],["All is well"])
     owner.ask("crew",id="tidy",name="Tidy",duty="Tidies",part="staff",provider="claude"); owner.ask("tasks",id="tidy-inbox",title="Tidy the inbox",agent="tidy")
     everything = [change(1,"running"),change(2,"passed",task="tidy-inbox"),change(3,"failed"),change(4,"passed",draft=True),change(5,"passed",author="stranger",task="tidy-inbox",title=HOSTILE,branch=HOSTILE),
         change(6,"missing"),change(7,"skipped"),change(8,"stopped"),change(9,"passed",checks=None,checked_at=None),change(10,"passed",checks=None,checked_at=None,left_out=True),change(11,"passed",checks=[])]
@@ -57,7 +59,23 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     page.evaluate("checkStatus()"); page.wait_for_timeout(500); assert page.evaluate("document.activeElement.closest('.change')?.change")=="maker/tool #2" and mine.get_by_text("Go to task tidy-inbox").is_visible(),"a check closes the change or loses the place"
     mine.get_by_text("Go to task tidy-inbox").click(); back = page.get_by_text("Open change maker/tool #2: checks passed"); back.wait_for(); assert page.locator("#ws-content button",has_text="Open change ").count()==1
     assert comes(lambda:page.evaluate("document.activeElement.textContent"),"Open change maker/tool #2: checks passed").startswith("Open change")
+    page.evaluate("checkStatus()"); page.wait_for_timeout(500); assert page.evaluate("document.activeElement.textContent").startswith("Open change"),"a check takes the keyboard from the link in Work"
+    # An old answer does not stand in Work while the next one is slow.
+    section(page,"Status"); held = []; page.route("**/v1/changes",lambda r:held.append(r)); section(page,"Work"); page.wait_for_timeout(400); assert held and not page.locator("#ws-content button",has_text="Open change ").count(),"an old result is shown in Work"
+    for r in held: r.continue_()
+    page.unroute("**/v1/changes"); back.focus()
     page.keyboard.press("Enter"); mine.get_by_text("Go to task tidy-inbox").wait_for(); assert comes(lambda:page.evaluate("document.activeElement.closest('.change')?.change||''"),"maker/tool #2")=="maker/tool #2"
+    # A task that was made after the page was read is still found.
+    owner.ask("tasks",id="later",title="A later task"); report(*everything,change(12,"passed",task="later")); page.evaluate("checkStatus()"); late = page.locator(".change",has_text="A later task"); late.locator("summary").click(); late.get_by_text("Go to task later").click()
+    page.get_by_text("Open change maker/tool #12").wait_for(); report(*everything)
+    # The form keeps what is typed, takes an address as GitHub gives it, and keeps the keyboard. A long name stays inside the screen.
+    section(page,"Development"); field = page.get_by_label("Account and name",exact=False)
+    if not field.is_visible(): page.get_by_text("Choose the projects").click()
+    field.fill("not a project"); page.get_by_text("Add project",exact=True).click(); page.get_by_text("as GitHub shows them",exact=False).wait_for()
+    long = "maker/"+"long_name_"*6+"end"; owner.ask("changes/projects",repo=long); page.evaluate("checkStatus()"); page.get_by_text("Remove "+long).wait_for(); assert field.input_value()=="not a project"
+    page.set_viewport_size({"width":320,"height":844}); assert not sideways(page),"a long name leaves the screen"; owner.ask("changes/projects/remove",repo=long,revision=1)
+    field.fill("http://www.github.com/maker/other.git"); page.get_by_text("Add project",exact=True).focus(); page.keyboard.press("Enter"); page.get_by_text("Remove maker/other",exact=True).wait_for(); page.wait_for_timeout(400)
+    assert page.evaluate("document.activeElement!==document.body") and field.input_value()=="","the keyboard is lost after adding a project"; owner.ask("changes/projects/remove",repo="maker/other",revision=1); page.evaluate("refresh()")
     # Search finds a change by its number.
     page.keyboard.press("Control+k"); page.fill("#find-text","maker/tool 3"); page.locator(".hit",has_text="Change 3").wait_for(); assert "change · checks failed" in page.locator(".hit",has_text="Change 3").inner_text(); page.keyboard.press("Escape")
     # GitHub away now, then a list that is too old. Neither may look like nothing open or all well.
@@ -68,7 +86,9 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     # Atlas itself cannot be asked: the old list must go.
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); assert comes(lambda:"nothing here is current" in words(page),True) and not page.locator(".change").count(); page.unroute("**/v1/**")
     # The samples, for trying the page without GitHub.
-    owner.ask("changes/projects/remove",repo="maker/tool",revision=1); page.evaluate("refresh()"); page.get_by_text("Choose the projects").click(); page.get_by_text("Add sample changes").click()
+    owner.ask("changes/projects/remove",repo="maker/tool",revision=1); page.evaluate("refresh()"); page.wait_for_timeout(500)
+    if not page.get_by_text("Add sample changes").is_visible(): page.get_by_text("Choose the projects").click()
+    page.get_by_text("Add sample changes").click()
     check(page,"samples",["sample/busy-app #21","sample data","Nothing open in sample/quiet-app.","by Tidy for Tidy the inbox"],["maker/tool"])
     phone = b.new_page(); sign_in(phone,url,owner.ask("identities",name="phone",scopes=["read"])["token"]); section(phone,"Development"); phone.get_by_text("Only the owner’s sign-in shows these.").wait_for(); assert "busy-app" not in words(phone) and "Choose the projects" not in words(phone); phone.close()
     page.click("#disconnect"); assert words(page)=="" and not errors,errors

@@ -401,12 +401,12 @@ The box above the map chooses the last 7 days, 30 days or year. New messages app
 
 #### Development
 
-**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows all of them for the public projects you choose. For now it only has made-up ones, because the program that asks GitHub is not running yet. Open **Choose the projects** and press **Add sample changes** to try it.
+**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. For now it only has made-up ones, because the program that asks GitHub is not running yet. Open **Choose the projects** and press **Add sample changes** to try it.
 
 The changes are sorted by what they need:
 
 - **Checks failed** needs a repair.
-- **Ready for your decision** passed every check that GitHub requires, and comes from your own GitHub account. Assistants use that account too, so Atlas cannot say who wrote it.
+- **Ready for your decision** passed every check that GitHub requires, and comes from your own GitHub account. Assistants use that account too, so Atlas cannot say who wrote it. Checks can be run again later, so a pass counts for at most two hours after it was read. Press the change to see when that was.
 - **Waiting** has checks that are still running, missing or unknown. A change from **someone else** also stays here, even when its checks passed.
 - **Drafts** are not finished.
 
