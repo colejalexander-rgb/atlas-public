@@ -39,5 +39,36 @@
     "competitors": ["Bloomdemo"], "clear_employers": ["Cleared Example"],
     "field": "garden", "field_words": ["garden", "gardens", "orchard", "seedlings"],
     "show_red": false
+  },
+  "rating": {
+    "experience_years": 2,
+    "families": {
+      "plants": {"skill": 52, "growth": 62, "why": "plant care work: builds toward your head grower path"},
+      "shop": {"skill": 50, "growth": 58},
+      "grounds": {"skill": 48, "growth": 52},
+      "tools": {"skill": 45, "growth": 58},
+      "adjacent": {"skill": 44, "growth": 48},
+      "other": {"skill": 40, "growth": 45}
+    },
+    "fallback_family": "shop",
+    "skills": ["seedlings", "compost", "pruning", "window display", "price tags", "watering"],
+    "common_skills": ["seedlings", "compost", "pruning", "greenhouse", "irrigation", "beekeeping", "grafting", "window display", "price tags", "deliveries", "hedges", "topiary"],
+    "certificates": "\\b(CGK|HBX|Grade \\d+)\\b",
+    "missing_degree": {"pattern": "doctorate (is )?required|requires? a doctorate", "gap": "doctorate required"},
+    "front_line_titles": {"pattern": "\\b(greeter|trolley collector|front gate)\\b", "why_not": "front-line service role, not grower work"},
+    "growth_words": ["\\bsoil\\b", "propagat", "\\bplanting\\b", "harvest"],
+    "unwanted_duties": {"pattern": "rota planning|till balancing|(run )?the stock count", "why_not": "rota planning is part of the job"},
+    "resumes": {
+      "plants": {"grew": 1, "seedlings": 1, "trays": 2, "turned": 1, "compost": 1, "beds": 1, "handled": 1, "pruning": 1, "roses": 1, "repotting": 1, "ferns": 1, "labelled": 1, "seed": 1, "kept": 1, "planting": 1, "diary": 1, "greenhouse": 1, "benches": 1},
+      "shop": {"served": 1, "visitors": 1, "till": 1, "built": 1, "window": 1, "display": 1, "printed": 1, "price": 1, "tags": 1, "planned": 1, "deliveries": 1, "garden": 1, "shop": 1},
+      "grounds": {"raked": 1, "gravel": 1, "paths": 1, "mowed": 1, "lawns": 1, "trimmed": 1, "hedges": 1, "repaired": 1, "fences": 1, "swept": 1, "leaves": 1}
+    },
+    "lens": "steady",
+    "lenses": {
+      "steady": {"actionable": 25, "skill_fit": 20, "compensation": 20, "trajectory": 15, "sustainability": 10, "location": 10},
+      "growth": {"actionable": 15, "skill_fit": 25, "compensation": 15, "trajectory": 25, "sustainability": 10, "location": 10}
+    },
+    "tiers": {"strong": 66, "good": 58},
+    "verdict": {"skip_below": 40, "apply_from": 60, "skip_gaps": 2}
   }
 }

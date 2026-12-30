@@ -7,11 +7,11 @@ TOKEN = "test-browser-case-owner-"*2
 WIDTHS = (360,390,768,1440)
 
 @contextmanager
-def server(folder,token=TOKEN):
-    """Atlas on a free port with its database in folder. Stopped on the way out."""
+def server(folder,token=TOKEN,settings=None):
+    """Atlas on a free port with its database in folder. Stopped on the way out. settings adds to its environment."""
     with socket.socket() as k: k.bind(("127.0.0.1",0)); port = k.getsockname()[1]
     p = subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port)],
-        env={**os.environ,"ATLAS_DB":folder+"/test.db","ATLAS_OWNER_TOKEN":token},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        env={**os.environ,"ATLAS_DB":folder+"/test.db","ATLAS_OWNER_TOKEN":token,**(settings or {})},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     try:
         for _ in range(100):

@@ -22,6 +22,9 @@ class ApiCase(unittest.TestCase):
         self.clock = 1798459200.0
         p = patch.object(core,"now",lambda:self.clock)
         p.start(); self.addCleanup(p.stop)
+        # A page read gives up after a quarter of a second, which a slow disk in a check can take. That is not what these tests ask.
+        p = patch.object(app,"READ_WAIT",app.WRITE_WAIT)
+        p.start(); self.addCleanup(p.stop)
         self.http = TestClient(app.app,base_url="http://localhost")
         self.tokens,self.n = {"owner":OWNER},0
     def scoped(self,name,*scopes):

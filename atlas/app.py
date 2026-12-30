@@ -3,6 +3,7 @@ import asyncio, importlib, os, sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 from settings import database, setting
+import sections
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
@@ -179,7 +180,7 @@ async def private_access(request,call_next):
                  and "https" in (request.url.scheme,forwarded))
     if not allowed:
         return JSONResponse({"detail":"Invalid host or transport"},400)
-    if private and request.url.path.rstrip("/") in ("/state","/event"):
+    if (private or not sections.practice()) and request.url.path.rstrip("/") in ("/state","/event"):
         return JSONResponse({"detail":"Practice disabled"},404)
     return await call_next(request)
 
@@ -220,9 +221,15 @@ def snapshot(c):
                 attempts=["Codex sample failed","Claude sample passed"][:step],
                 tokens=None,spend=0,simulated=True)
 
+# Without practice parts the page is served saying so, so that no made-up words show while its script is still loading (PAGE-01).
+BARE = PAGE
+for old,new in (("<html lang=en>","<html lang=en data-bare>"),("<span class=tag>Sandbox · Sample data</span>","<span class=tag>Live data</span>"),
+    (" No real devices are connected, and agents run on a pretend AI.</p>","</p>"),('<label for="token">Sandbox credential<','<label for="token">Credential<')):
+    BARE = BARE.replace(old,new,1)
+
 @app.get("/")
 def home():
-    return HTMLResponse(PAGE)
+    return HTMLResponse(PAGE if sections.practice() else BARE)
 
 @app.get("/state")
 def state():

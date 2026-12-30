@@ -317,16 +317,34 @@ test("PLAN-5 the places where the older arithmetic can move a figure", () => {
   for (const place of ["0.29", "40.08", "12.00"]) assert.ok(text.includes(place), place);
 });
 
+// A slow computer makes a clock limit fail, so this looks at growth instead: twice the text may take about three times as long at most.
+// Linear work doubles and work that grows with the square takes four times as long. A loaded computer can spoil one reading, so a
+// suspect is measured twice more and the best of each counts. The 100 ms keeps tiny times, which are mostly noise, out of it.
+function steeper(run, n) {
+  const took = (size) => { const at = performance.now(); run(size); return performance.now() - at; };
+  run(1000); run(1000);      // the first uses of a pattern compile it, which would pass for slowness
+  let one = took(n), two = took(2 * n);
+  for (let again = 0; again < 2 && two > 3 * one + 100; again++) { one = Math.min(one, took(n)); two = Math.min(two, took(2 * n)); }
+  return two > 3 * one + 100 ? [Math.round(one), Math.round(two)] : null;
+}
+test("PLAN-6 the growth check catches a pattern that grows with the square", () => {
+  assert.ok(steeper((n) => /\s+$/.test(" ".repeat(n) + "x"), 30000));      // the classic slow trim
+  assert.equal(steeper((n) => /x/.test(" ".repeat(n)), 30000), null);
+});
 test("PLAN-6 hostile text is quick", () => {
-  const code = `const { plan } = require("./plan.js"), owner = require("./owner.sample.json"), n = 200000, fill = (s) => s.repeat(Math.ceil(n / s.length)).slice(0, n), gap = owner.plan.unlistedCards[0].slice(1, -1);
-    const shapes = ["1", " ", "\\t \\n", "a ", "-", "x*", "(", ")", "( ", " (", "(\\n", "()", "loan ", "loan  pmt", "e payment ", "pymt", "card payment", gap, gap + " (", owner.words.banks[0] + " ", owner.words.lenders[0] + " ", "$,", "\\u0130"].map(fill);
-    for (const text of shapes) { const card = { id: "c", name: text, institution: gap + text, type: "credit", subtype: "credit_card", ledger: "-900", balanceDate: "2026-12-29", currency: "USD" };
+  const code = `const { plan } = require("./plan.js"), owner = require("./owner.sample.json"), gap = owner.plan.unlistedCards[0].slice(1, -1);
+    ${steeper}
+    const shapes = ["1", " ", "\\t \\n", "a ", "-", "x*", "(", ")", "( ", " (", "(\\n", "()", "loan ", "loan  pmt", "e payment ", "pymt", "card payment", gap, gap + " (", owner.words.banks[0] + " ", owner.words.lenders[0] + " ", "$,", "\\u0130"];
+    const given = (text, match) => { const card = { id: "c", name: text, institution: gap + text, type: "credit", subtype: "credit_card", ledger: "-900", balanceDate: "2026-12-29", currency: "USD" };
       const t = (id, accountId, amount, date) => ({ id, accountId, amount, date, description: text, counterparty: text, category: text, status: "posted" }), one = (id, match) => ({ id, name: text, amount: 5, match, paidFrom: text, note: text, nextDate: "0001-01-01", everyMonths: 2, kind: "loan" });
       const records = { "finance-data": { accounts: { c: card, b: { id: "b", type: "depository", subtype: "checking", ledger: "1000000" }, s: { id: "s", name: text, institution: text, source: "statements", type: "depository", subtype: "checking", ledger: "1", balanceDate: "2026-01-01" } }, transactions: { x: t("x", "b", "5", "2026-12-20"), y: t("y", "b", "5", "2026-11-20"), z: t("z", "c", "5", "2026-10-20") }, cardBalanceSnapshots: [{ accountId: "c", providerBalanceDate: "2026-10-20", rawBalance: "-1" }] },
         "analysis-settings": { manualBills: [{ name: text, amount: text }], dismissedBills: [text], runway: { items: [one("k", text), one("l", "made up " + text)], checks: [{ text }] } }, "budget-settings": { monthlySpendLimit: 5, categoryBudgets: { [text]: 5 } } };
-      for (const match of [text, "made up " + text]) { records["analysis-settings"].runway.items[0].match = match; const at = performance.now(); plan(records, owner, { now: new Date("2026-12-30T18:00:00Z") });
-        if (performance.now() - at > 2000) { console.error(JSON.stringify(text.slice(0, 40)), performance.now() - at); process.exit(1); } } }`;
-  const ran = spawnSync(process.execPath, ["-e", code], { cwd: __dirname, timeout: 90000, encoding: "utf8" });
+      records["analysis-settings"].runway.items[0].match = match; return records; };
+    for (const shape of shapes) for (const before of ["", "made up "]) {
+      const made = {}, run = (n) => { const text = shape.repeat(Math.ceil(n / shape.length)).slice(0, n); plan(made[n] ||= given(text, before + text), owner, { now: new Date("2026-12-30T18:00:00Z") }); };
+      const found = steeper(run, 50000);
+      if (found) { console.error(JSON.stringify(shape), "took", found[0], "ms, and", found[1], "ms for twice as much"); process.exit(1); } }`;
+  const ran = spawnSync(process.execPath, ["-e", code], { cwd: __dirname, timeout: 120000, encoding: "utf8" });
   assert.equal(ran.status, 0, ran.stderr || "It never finished");
 });
 test("PLAN-6 20,000 rows of one merchant are quick", () => {

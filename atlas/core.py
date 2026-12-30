@@ -34,7 +34,7 @@ def acting(actor):
         error.actor=actor
         raise
 SCOPES=("read","task","memory","home","worker","report","review")
-RESERVED=("owner","unverified","scheduler","recovery")
+RESERVED=("owner","unverified","scheduler","recovery","atlas")
 def stringify(obj):
     return json.dumps(obj, sort_keys=True, separators=(',', ':'))
 
@@ -304,7 +304,7 @@ def apply_home(c,actor,req):
 @router.post("/home")
 def home(req:Device,authorization:str|None=Header(None)):
     return mutate(authorization,"home","home",req,lambda c,actor:apply_home(c,actor,req))
-import alerts, changes, controls, costs, crew, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, versions, workflow
+import alerts, changes, controls, costs, crew, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, sections, versions, workflow
 from insights import usage, samples
 
 @router.get("/audit")
@@ -341,7 +341,13 @@ def overview(authorization:str|None=Header(None)):
         notes=[dict(project=x[0],revision=x[1],note=x[2]) for x in c.execute("SELECT * FROM project_memory")]
         shown_device=device(c)
         shown_device["power"]=power.view(c,shown_device["state"])
-        return dict(identity=identity(c,actor),usage_log=usage_log.view(c,attempts),history=metrics.view(c),radio=radio.view(c),compare=compare.view(c),projects=projects.view(c),dns=resolver.view(c,actor=="owner"),status=monitor.view(c),live=monitor.live(c),real_changes=actor=="owner" and changes.real(c),controls=controls.controls(c),providers=pauses.listing(c),pool=pool.view(c),modes=modes.view(c),schedules=schedules.view(c),presence=presence.view(c),costs=costs.view(c),fuel=fuel.view(c),crew=crew.view(c),opinions=opinions.waiting(c),alerts=alerts.view(c),approvals=controls.listing(c,actor),tasks=tasks,reviews=reviews.listing(c),usage=usage(attempts),attempts=attempts,accepted=sum(t["status"]=="accepted" for t in tasks),actual_paid_spend=0,mode="simulation",device=shown_device,memory=notes,audit_count=c.execute("SELECT count(*) FROM audit").fetchone()[0])
+        real=not sections.practice()
+        status=monitor.view(c,real)
+        hosts={s["id"] for s in status["sources"]}
+        # Without practice parts a host that only ever sent sample readings is left out of the history too.
+        history=[h for h in metrics.view(c) if not (real and h["simulated"] and h["source"] not in hosts)]
+        told=sections.notices(c,alerts.view(c)) if real else alerts.view(c)
+        return dict(practice=not real,sections=sections.sections(c,actor),apps=sections.apps(c,actor),identity=identity(c,actor),usage_log=usage_log.view(c,attempts),history=history,radio=radio.view(c),compare=compare.view(c),projects=projects.view(c),dns=resolver.view(c,actor=="owner"),status=status,live=monitor.live(c),real_changes=actor=="owner" and changes.real(c),controls=controls.controls(c),providers=pauses.listing(c),pool=pool.view(c),modes=modes.view(c),schedules=schedules.view(c),presence=presence.view(c),costs=costs.view(c),fuel=fuel.view(c),crew=crew.view(c),opinions=opinions.waiting(c),alerts=told,approvals=controls.listing(c,actor),tasks=tasks,reviews=reviews.listing(c),usage=usage(attempts),attempts=attempts,accepted=sum(t["status"]=="accepted" for t in tasks),actual_paid_spend=0,mode="simulation",device=shown_device,memory=notes,audit_count=c.execute("SELECT count(*) FROM audit").fetchone()[0])
 
 # Imported only after the existing router and helpers are defined.
 from worker_api import worker_router
