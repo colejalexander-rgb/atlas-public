@@ -44,7 +44,7 @@ with browser() as b:
         page.set_viewport_size(dict(width=390,height=844))
     with atlas(False) as url:
         page = opened(url); card = page.locator("#fetch")
-        card.get_by_text("Off. Atlas asks no job board anything.").wait_for(); expect(not card.get_by_role("button").is_visible(),"FETCH-1 a button while off"); every(page,"off"); page.close()
+        card.get_by_text("The owner can switch this on, and HOST.md says how.").wait_for(); expect(not card.get_by_role("button").is_visible(),"FETCH-1 a button while off"); every(page,"off"); page.close()
     with atlas(True) as url:
         page = opened(url); card = page.locator("#fetch"); said = lambda t:card.get_by_text(t,exact=False).first.wait_for()
         said("Not ready. The Job Search settings are missing."); expect(not card.get_by_role("button").is_visible(),"FETCH-1 a button before anything is set")
@@ -59,6 +59,15 @@ with browser() as b:
         said("Fetch now can be used again at"); expect(press.get_attribute("aria-disabled")=="true","FETCH-7 the button just after a fetch"); every(page,"after")
         hunt.locator(".post").first.click(); hunt.get_by_text("Atlas fetched this posting, and only your rules have judged it.",exact=False).wait_for()
         expect(not card.is_visible(),"the card stays out of the way of an opened posting"); page.close()
+        # A copy's date and a problem, both pretended: the list says Atlas also fetches only when it can.
+        for problem,words in ((None,"Atlas also fetches new postings itself."),("The Job Search settings are missing","It does not update by itself.")):
+            page = b.new_page(viewport=dict(width=390,height=844)); page.on("pageerror",lambda e:errors.append(str(e)))
+            def changed(route,more):
+                answer = route.fetch(); route.fulfill(response=answer,json={**answer.json(),**more})
+            page.route("**/v1/job-search/find",lambda r:changed(r,dict(as_of="2026-12-29T09:00:00+00:00")))
+            page.route("**/v1/job-search/fetch",(lambda said:lambda r:changed(r,dict(problem=said)))(problem))
+            sign_in(page,url); section(page,"Apps"); page.locator("#hunt").get_by_text(words).wait_for()
+            expect(("Atlas also fetches" in page.locator("#hunt").inner_text())==(problem is None),f"FETCH-8 what the list says with problem {problem}"); page.close()
     expect(not errors,"script errors: "+"; ".join(errors))
 
 print("\n".join(problems) or "JOB-07 in the browser: all checks passed"); sys.exit(bool(problems))

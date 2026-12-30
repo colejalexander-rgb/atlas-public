@@ -56,8 +56,8 @@ class Sites:
         elif site=="weworkremotely": return httpx.Response(200,stream=httpx.ByteStream(('<?xml version="1.0"?><rss><channel>'+"".join(self.rows(site))+"</channel></rss>").encode()))
         else:
             rows = self.rows(site)
-            data = dict(greenhouse=dict(jobs=rows),lever=rows,ashby=dict(jobs=rows),smartrecruiters=dict(content=rows,totalFound=len(rows)),workable=dict(results=rows),
-                workday=dict(jobPostings=rows),himalayas=dict(jobs=rows),jobicy=dict(jobs=rows),remotive=dict(jobs=rows))[site]
+            data = dict(greenhouse=dict(jobs=rows),lever=rows,ashby=dict(jobs=rows),smartrecruiters=dict(content=rows,totalFound=len(rows)),workable=dict(results=rows,total=len(rows)),
+                workday=dict(jobPostings=rows,total=len(rows)),himalayas=dict(jobs=rows),jobicy=dict(jobs=rows),remotive=dict(jobs=rows))[site]
         return httpx.Response(200,stream=httpx.ByteStream(json.dumps(data).encode()))
 
 class Fetching(ApiCase):
@@ -152,7 +152,8 @@ class Fetching(ApiCase):
         self.fetch(); self.assertIn(ident("workday",2),self.postings())
     def test_closed(self):
         """FETCH-6."""
-        self.ready(only("greenhouse","workday","jobicy"))
+        searches = only("greenhouse","workday","jobicy"); searches["companies"][-1]["search"] = []
+        self.ready(searches)
         for site in ("greenhouse","workday","jobicy"): self.sites.has[site] = [1,dict(n=2,title="Seed Packer II")]
         self.fetch(); active = lambda site,n:self.postings()[ident(site,n)]["active"]
         for site in ("greenhouse","workday","jobicy"): self.sites.has[site] = []
@@ -166,12 +167,86 @@ class Fetching(ApiCase):
         self.ready(only("workday")); self.sites.has["workday"] = [1]; self.fetch()
         self.sites.has["workday"] = [dict(n=n,title="Head Seed Packer") for n in range(100,120)]
         self.fetch(); self.assertEqual(1,self.postings()[ident("workday",1)]["active"])
+    def pretend(self,answer):
+        return patch.object(sources,"TRANSPORT",httpx.MockTransport(lambda r:httpx.Response(200,stream=httpx.ByteStream(json.dumps(answer(r)).encode()))))
+    def test_search_words_close_nothing(self):
+        """FETCH-6. A board read through words is not read in full."""
+        self.sites.has["workday"] = [1,dict(n=2,title="Seed Packer II")]; self.ready(only("workday")); self.fetch()
+        self.sites.has["workday"] = [1]; last = self.fetch()
+        self.assertEqual((0,[1,1]),(last["sources"][0]["closed"],[p["active"] for p in self.postings().values()]))
+    def test_half_a_board_closes_nothing(self):
+        """FETCH-6. The first page counts more postings than the pages then give."""
+        for site,size,rows_of,count_of,offset_of in (
+                ("workday",20,"jobPostings","total",lambda r:json.loads(r.content)["offset"]),
+                ("smartrecruiters",100,"content","totalFound",lambda r:int(r.url.params["offset"])),
+                ("workable",10,"results","total",lambda r:int(json.loads(r.content).get("token",0)))):
+            with self.subTest(site):
+                searches,short = only(site),[]
+                if site=="workday": searches["companies"][0]["search"] = []
+                every = [listed(site,n,title=f"Seed Packer {n}") for n in range(100,100+size+5)]
+                def answer(r):
+                    if "/job/" in r.url.path: return dict(jobPostingInfo=dict(jobDescription=PACK))
+                    if "/postings/" in r.url.path or "/api/v2/" in r.url.path: return {}
+                    at = offset_of(r); rows = [] if at and short else every[at:at+size]
+                    out = {rows_of:rows,count_of:0 if at and short else len(every)}
+                    if site=="workable" and not at: out["nextPage"] = str(size)
+                    return out
+                self.ready(searches)
+                before = len(self.postings())
+                with self.pretend(answer),patch.object(job_fetch,"DETAILS",500):
+                    self.fetch(); held = sum(p["active"] for p in self.postings().values()); self.assertEqual(before+len(every),len(self.postings()))
+                    short.append(1); last = self.fetch()
+                self.assertEqual((True,0),(last["sources"][0]["ok"],last["sources"][0]["closed"])); self.assertEqual(held,sum(p["active"] for p in self.postings().values()))
+    def test_a_remote_board_that_answers_nothing(self):
+        """FETCH-6."""
+        boards = ("himalayas","jobicy","remotive","weworkremotely"); self.ready(only(*boards)); self.fetch()
+        for site in boards: self.sites.has[site] = []
+        last = self.fetch(job_fetch.UNSEEN+1)
+        self.assertEqual([(True,0)]*4,[(r["ok"],r["closed"]) for r in last["sources"]]); self.assertEqual([1]*4,[p["active"] for p in self.postings().values()])
+    def test_a_failed_remote_board_is_not_asked_again_soon(self):
+        """FETCH-7."""
+        self.ready(only("jobicy")); self.sites.broken = dict(jobicy=(500,b"",{}))
+        self.assertFalse(self.fetch()["sources"][0]["ok"])
+        for _ in range(3): self.fetch(job_fetch.PAUSE)
+        self.assertEqual(1,len(self.sites.asked)); self.fetch(job_fetch.BOARD_GAP); self.assertEqual(2,len(self.sites.asked))
+    def test_retry_after(self):
+        """FETCH-7. A site is left alone as long as it asks, up to a day."""
+        self.ready(only("greenhouse","jobicy")); self.sites.broken = dict(greenhouse=(429,b"",{"Retry-After":"50000"}),jobicy=(503,b"",{"Retry-After":"999999999"}))
+        self.fetch(); self.sites.broken = {}
+        last = self.fetch(40000); self.assertEqual({"the site asked Atlas to slow down"},{r["why"] for r in last["sources"]}); self.assertEqual(2,len(self.sites.asked))
+        self.fetch(11000); self.assertEqual(["boards-api.greenhouse.io"],[u.host for u in self.sites.asked[2:]])
+        self.fetch(job_fetch.DAY); self.assertEqual({"boards-api.greenhouse.io","jobicy.com"},{u.host for u in self.sites.asked[3:]})
+        self.assertEqual((0,0,0),(sources.pause(""),sources.pause("soon"),sources.pause("-5")))
+        self.assertEqual(86400,sources.pause("Fri, 01 Jan 2100 00:00:00 GMT"))
+    def test_one_bad_posting_is_left_out(self):
+        """FETCH-4. The rest of its source is kept, and nothing is closed for it."""
+        self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]; self.ready(only("greenhouse")); self.fetch()
+        good = [listed("greenhouse",1),listed("greenhouse",3,title="Seed Packer III")]
+        bad = [dict(listed("greenhouse",4,title="Seed Packer IV"),content="bad \ud800"),dict(listed("greenhouse",5,title="Seed Packer V"),absolute_url="javascript:alert(1)"),
+            dict(listed("greenhouse",6,title="Seed Packer VI"),absolute_url="http://jobs.example.invalid/6"),dict(listed("greenhouse",7,title="Seed Packer VII"),absolute_url="https://jobs.example.invalid/"+"a"*2000),
+            dict(listed("greenhouse",8,title="Seed Packer VIII"),id="8"*700),dict(listed("greenhouse",9,title="Seed Packer \ud800"))]
+        with self.pretend(lambda r:dict(jobs=good+bad)): last = self.fetch()
+        said = last["sources"][0]; self.assertEqual((True,1,6,1),(said["ok"],said["added"],said["skipped"],said["closed"]))
+        self.assertEqual({ident("greenhouse",n) for n in (1,2,3)},set(self.postings()))
+        # One with no ID could be any that is held, so nothing is closed.
+        self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]; self.fetch()
+        with self.pretend(lambda r:dict(jobs=[listed("greenhouse",1),{},"x"])): said = self.fetch()["sources"][0]
+        self.assertEqual((True,2,0),(said["ok"],said["skipped"],said["closed"])); self.assertEqual(1,self.postings()[ident("greenhouse",2)]["active"])
+    def test_limits_on_an_answer(self):
+        self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]; self.ready(only("greenhouse"))
+        with patch.object(sources,"MOST_POSTINGS",1): said = self.fetch()["sources"][0]
+        self.assertEqual((True,1,1),(said["ok"],said["added"],said["skipped"]))
+        with patch.object(sources,"SALARY",3):
+            rows = [dict(listed("lever",1),salaryRange=dict(min=50000,max=60000,currency="USD",interval="per-year-salary"))]
+            self.ready(only("lever"))
+            with self.pretend(lambda r:rows): self.fetch()
+        self.assertEqual("USD",self.postings()[ident("lever",1)]["salary_text"])
     def test_how_often(self):
         """FETCH-7."""
         self.ready(only("greenhouse","remotive")); self.fetch()
         self.assertIn("a short time ago",self.refused(429,"owner","job-search/fetch")); self.assertEqual(job_fetch.moment(self.clock+job_fetch.PAUSE),self.get("owner","job-search/fetch")["fetch_from"])
         before = len(self.sites.asked); last = self.fetch(job_fetch.PAUSE)
-        self.assertEqual("read a short time ago",self.by(last)["Remotive"]["why"]); self.assertEqual(["boards-api.greenhouse.io"],[u.host for u in self.sites.asked[before:]])
+        self.assertEqual("asked a short time ago",self.by(last)["Remotive"]["why"]); self.assertEqual(["boards-api.greenhouse.io"],[u.host for u in self.sites.asked[before:]])
         for _ in range(job_fetch.A_DAY-2): self.fetch(job_fetch.PAUSE)
         self.clock += job_fetch.PAUSE; self.refused(429,"owner","job-search/fetch")
         self.clock += job_fetch.DAY; before = len(self.sites.asked); job_fetch.tick(); self.ended(); self.assertGreater(len(self.sites.asked),before)
@@ -276,6 +351,38 @@ class Fetching(ApiCase):
         self.a_copy(self.old()); self.bring(); self.ready(only("greenhouse")); self.fetch()
         self.a_copy(self.old("0"*11+"7","other",source="lever"),end=kept.T3); self.bring()
         self.assertEqual({ident("greenhouse",1),"0"*11+"7"},set(self.postings()))
+    def test_days_of_copies_and_fetches(self):
+        """FETCH-5. The daily import goes on working, and an older copy is still refused."""
+        first,added = ident("greenhouse",1),ident("greenhouse",2)
+        self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]
+        second = lambda text:self.old(added,"2",title="Seed Packer II",dedupe_key="sample gardens|seed packer ii|exampleton",description=text)
+        day = lambda n:f"2027-01-{n:02}T09:00:00+00:00"
+        def copy(n,text,**more): self.a_copy(self.old(description=text,last_seen=day(n),**more),second(text),end=day(n))
+        def text(id): return self.get("owner","job-search/postings/"+id)["posting"]["text"]
+        copy(1,"Day 1"); self.a_copy(self.old(description="Day 1"),end=day(1)); self.bring(); self.ready(only("greenhouse")); self.fetch()
+        copy(2,"Day 2"); self.bring(update=True); self.assertEqual(("Day 2","Day 2"),(text(first),text(added)))
+        for n in (3,4,5):
+            self.fetch(job_fetch.DAY); copy(n,f"Day {n}"); self.bring(update=True); self.assertEqual((f"Day {n}",f"Day {n}"),(text(first),text(added)))
+            self.fetch(); self.bring(update=True); self.bring()
+        copy(2,"Day 2")
+        for update in (False,True):
+            with self.assertRaisesRegex(imp.Problem,"older than what Atlas holds"): self.bring(update=update)
+        copy(6,"Day 6")
+        with self.assertRaisesRegex(imp.Problem,"other values"): self.bring()
+        self.assertEqual(("Day 5","Day 5"),(text(first),text(added)))
+    def test_only_the_day_of_looking_may_differ(self):
+        """FETCH-5. Without --update, for a posting that a copy gave and a fetch has seen."""
+        self.a_copy(self.old()); self.bring(); self.ready(only("greenhouse")); self.fetch(); seen = self.postings()[ident("greenhouse",1)]["last_seen"]
+        with self.assertRaisesRegex(imp.Problem,"older than"): self.a_copy(self.old(description="Older words",last_seen=kept.T1),end=kept.T1) or self.bring()
+        self.a_copy(self.old(last_seen=kept.T1),end=kept.T1); self.bring(); self.assertNotEqual(seen,self.postings()[ident("greenhouse",1)]["last_seen"])
+        self.fetch(); self.assertEqual(1,self.postings()[ident("greenhouse",1)]["active"])
+        self.a_copy(self.old(link_status="board_link")); self.bring(); self.assertEqual("board_link",self.postings()[ident("greenhouse",1)]["link_status"])
+        self.a_copy(self.old(title="Seed Packer, nights"))
+        with self.assertRaisesRegex(imp.Problem,"other values"): self.bring()
+    def test_called_fetched_only_when_the_fetch_added_it(self):
+        self.a_copy(self.old()); self.bring(); self.ready(only("greenhouse"))
+        self.sql("UPDATE job_ratings SET rank=NULL"); self.fetch()
+        self.assertFalse(self.get("owner","job-search/postings/"+ident("greenhouse",1))["fetched"])
     def test_one_job_under_two_ids_decided_in_atlas(self):
         other = "0"*11+"7"
         self.ready(only("greenhouse")); self.fetch(); self.decide(ident("greenhouse",1),"offer")

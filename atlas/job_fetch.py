@@ -59,7 +59,7 @@ def unread(searches):
 
 # ─── One source ──────────────────────────────────────────────────────────────
 def read(site,cfg,web,settings,known,dropped):
-    """(IDs listed, read in full, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run)"""
+    """(IDs listed, read in full, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable)"""
     web.next_source()
     if site in sources.REMOTE_BOARDS: found,whole,details = sources.REMOTE_BOARDS[site](cfg,web),False,{}
     else: found,whole,details = sources.COMPANY[site](cfg,web)
@@ -67,22 +67,28 @@ def read(site,cfg,web,settings,known,dropped):
     def judge(job):
         place = posting.where(job,settings)
         return gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place
-    new,out,asked,left,done = [],[],0,0,set()
+    new,out,asked,left,bad,done = [],[],0,0,0,set()
     for job in found:
         if job.id in done or job.id in known or job.id in dropped: continue
         done.add(job.id)
-        job = sources.placed(job,cfg.get("place"))
-        g,place = judge(job)
-        if job.id in details and (g.passed or g.read_posting):
-            if repeat(job,settings): continue
-            if asked==DETAILS: left += 1; continue
-            asked += 1
-            try: job = sources.placed(sources.filled(job,web.json(details[job.id])),cfg.get("place"))
-            except sources.Gone: continue      # closed since the list was read
+        try:
+            job = sources.placed(job,cfg.get("place"))
             g,place = judge(job)
-        if g.passed: new.append((job,g,place))
-        else: out.append(job.id)
-    return listed,whole,new,out,left
+            if job.id in details and (g.passed or g.read_posting):
+                if repeat(job,settings): continue
+                if asked==DETAILS: left += 1; continue
+                asked += 1
+                try: job = sources.placed(sources.filled(job,web.json(details[job.id])),cfg.get("place"))
+                except sources.Gone: continue      # closed since the list was read
+                g,place = judge(job)
+            if g.passed: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False)); new.append((job,g,place))
+            else: out.append(job.id)
+        except sources.BAD: bad += 1
+    return listed,whole and not web.bad,new,out,left,bad+web.bad
+def sound(job,made):
+    """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
+    if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
+    json.dumps(made,ensure_ascii=False).encode()
 def lead(c,key): return c.execute("SELECT id,active FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL ORDER BY active DESC,rowid LIMIT 1",(key,)).fetchone()
 def repeat(job,settings):
     """Whether this job is listed already under another ID."""
@@ -91,7 +97,7 @@ def repeat(job,settings):
 def rows(job,g,place,key,of,now,listed_at_source):
     row = dict(dict.fromkeys(job_records.Posting.model_fields),id=job.id,source=job.source,external_id=job.external_id,company=job.company,title=job.title,url=job.url,location=job.location,
         description=job.description,posted_at=job.posted_at if isinstance(job.posted_at,str) else None,work_mode_hint=job.work_mode_hint,salary_min=job.salary_min,salary_max=job.salary_max,
-        salary_text=job.salary_text,dedupe_key=key,duplicate_of=of,first_seen=now,last_seen=now,active=1,link_status="live_in_feed" if listed_at_source else None)
+        salary_text=job.salary_text and job.salary_text[:sources.SALARY],dedupe_key=key,duplicate_of=of,first_seen=now,last_seen=now,active=1,link_status="live_in_feed" if listed_at_source else None)
     rating = dict(dict.fromkeys(job_records.Rating.model_fields),id=job.id,passed=1,eligible=1,senior=int(g.senior),reasons=json.dumps(g.reasons),work_mode=place.mode,bucket=place.bucket,
         loc_weight=place.weight,loc_note=place.note,commute_min=place.minutes,home=place.home,home_why=place.home_why,mobility=place.move,mobility_evidence=place.move_why,
         conflict=g.conflict,conflict_why=g.conflict_why,yoe=g.years,family=g.family,sal_min=g.low,sal_max=g.high,sal_source=g.pay_from,salary_lane=g.lane,scored_at=now)
@@ -116,9 +122,10 @@ def apply(c,site,cfg,settings,listed,whole,new,out):
         add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); add(c,"ratings",rating); wrote(job.id,1)
         added += not first
     gone = []
-    if site in sources.REMOTE_BOARDS:
+    if not listed: pass      # a board that answers with nothing may be broken, so it closes nothing
+    elif site in sources.REMOTE_BOARDS:
         gone = [id for id, in c.execute("SELECT id FROM job_postings WHERE active=1 AND source=? AND last_seen<? AND id IN (SELECT id FROM job_fetched)",(site,moment(core.now()-UNSEEN)))]
-    elif whole and listed:      # a board that answers with nothing may be broken, so it closes nothing
+    elif whole:
         column,start = sources.scope(cfg)
         gone = [id for id, in c.execute(f"SELECT id FROM job_postings WHERE active=1 AND source=? AND substr({column},1,?)=?",(site,len(start),start)) if id not in listed]
     for id in gone: c.execute("UPDATE job_postings SET active=0 WHERE id=?",(id,)); wrote(id); closed += 1
@@ -134,27 +141,30 @@ def run():
         if data.get("basis")!=[rules[0],searches[0]]: c.execute("DELETE FROM job_dropped"); data["basis"] = [rules[0],searches[0]]; keep(c,data)
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
-    web,results,added = sources.Web(RUN),[],0
+    web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if t>core.now()}),[],0
     for name,site,cfg in planned(searches):
         boards = data.get("boards",{})
         if site in sources.REMOTE_BOARDS and 0<=core.now()-boards.get(site,0)<BOARD_GAP:
-            results.append(dict(name=name,ok=True,why="read a short time ago",added=0)); continue
+            results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
         result = dict(name=name,ok=False,why=None,added=0)
         try:
             with store() as c:
                 known = {id for id, in c.execute("SELECT id FROM job_postings")}
                 dropped = {id for id, in c.execute("SELECT id FROM job_dropped")}
-            listed,whole,new,out,left = read(site,cfg,web,settings,known,dropped)
+            listed,whole,new,out,left,bad = read(site,cfg,web,settings,known,dropped)
             with store() as c:
                 n,closed = apply(c,site,cfg,settings,listed,whole,new,out)
-                if site in sources.REMOTE_BOARDS: data.setdefault("boards",{})[site] = core.now()
-                result.update(ok=True,added=n,found=len(listed),closed=closed,waiting=left); added += n
-                keep(c,{**state(c),"boards":data.get("boards",{})})
+                result.update(ok=True,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
         except sources.Trouble as error: result["why"] = str(error)
         except (ValueError,TypeError,LookupError,AttributeError,RecursionError) as error:
             result["why"] = "answer not readable"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
         except Exception as error:
             result["why"] = "Atlas could not store what it gave"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
+        # A failed request counts too: it was asked. So does how long a site wants to be left alone.
+        if site in sources.REMOTE_BOARDS and web.source: data.setdefault("boards",{})[site] = core.now()
+        for limit,seconds in web.asked.items(): data.setdefault("later",{})[limit] = core.now()+seconds
+        web.asked.clear()
+        with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later") if k in data}})
         results.append(result)
     with store() as c:
         keep(c,{**state(c),"last":dict(at=moment(),added=added,sources=results)})

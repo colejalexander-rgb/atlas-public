@@ -3,7 +3,7 @@
 The hosts are fixed here. An address is never taken from an answer, and no redirect is followed. One request goes out
 at a time, with a pause between. Nothing here touches the database, and no problem repeats the address asked.
 """
-import asyncio, html, json, math, re, time, urllib.parse
+import asyncio, contextlib, html, json, math, re, time, urllib.parse
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import httpx
@@ -11,7 +11,9 @@ from adapters.jobsearch import gate, posting
 from adapters.jobsearch.posting import HYBRID, ONSITE, REMOTE, Job
 
 CLIENT = "Mozilla/5.0 (compatible; job-reader/1.0)"
-LARGEST = 12<<20                  # bytes in one answer
+LARGEST = 12<<20                  # bytes in one answer. A large board sends every description at once
+MOST_POSTINGS = 3000              # postings read from one answer
+URL,EXTERNAL,SALARY = 1000,600,500      # characters of a link, of a site's own ID and of pay in words
 LONGEST = 45                      # seconds for one request in all
 MOST_SOURCE,MOST_RUN = 150,1000   # requests
 GAP,SLOW_GAP = 1.0,2.0            # seconds between two requests. Jobicy limits quick ones
@@ -19,16 +21,32 @@ HTML = 400_000                    # characters of a description that are read
 WORKDAY = r"[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com"
 SLUG = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}"
 TRANSPORT = None                  # tests put pretend sites here
+BAD = (ValueError,TypeError,LookupError,AttributeError,OverflowError,RecursionError)      # what a posting of another shape raises
 
 class Trouble(Exception):
     """A source did not give a usable answer. The words are shown to the owner."""
 class Gone(Trouble): pass
 
+def pause(v):
+    """The seconds a Retry-After asks for, up to a day."""
+    try: s = float(v) if v.strip().isdigit() else (parsedate_to_datetime(v)-datetime.now(timezone.utc)).total_seconds()
+    except BAD: return 0
+    return min(max(s,0),86400)
+
 class Web:
     """The requests of one run."""
-    def __init__(self,seconds):
-        self.until,self.run,self.source,self.last,self.slow = time.monotonic()+seconds,0,0,0.0,set()
-    def next_source(self): self.source = 0
+    def __init__(self,seconds,slow=()):
+        self.until,self.run,self.source,self.bad,self.last = time.monotonic()+seconds,0,0,0,0.0
+        self.slow,self.asked = set(slow),{}      # who asked to be left alone, and for how many seconds
+    def next_source(self): self.source = self.bad = 0
+    @contextlib.contextmanager
+    def one(self):
+        """One posting. One of another shape is left out and counted."""
+        try: yield
+        except BAD: self.bad += 1
+    def rows(self,found):
+        self.bad += max(0,len(found)-MOST_POSTINGS)
+        return found[:MOST_POSTINGS]
     def ask(self,url,params=None,body=None):
         host = urllib.parse.urlsplit(url).hostname
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
@@ -37,11 +55,13 @@ class Web:
         if self.source>=MOST_SOURCE or self.run>=MOST_RUN: raise Trouble("needs more requests than one run allows")
         time.sleep(max(0,self.last+(SLOW_GAP if host=="jobicy.com" else GAP)-time.monotonic()))
         self.source += 1; self.run += 1
-        try: code,data = asyncio.run(asyncio.wait_for(fetch(url,params,body),LONGEST))
+        try: code,data,retry = asyncio.run(asyncio.wait_for(fetch(url,params,body),LONGEST))
         except TimeoutError: raise Trouble("no answer in time") from None
         except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
         finally: self.last = time.monotonic()
-        if code==429: self.slow.add(limit); raise Trouble("the site asked Atlas to slow down")
+        wanted = pause(retry) if code in (429,503) else 0
+        if wanted: self.asked[limit] = wanted
+        if code==429 or wanted: self.slow.add(limit); raise Trouble("the site asked Atlas to slow down")
         if code==404: raise Gone("there is no such board at this site")
         if 300<=code<400: raise Trouble("sent Atlas to another address")
         if code!=200: raise Trouble(f"refused with status {code}")
@@ -51,7 +71,7 @@ class Web:
         except (ValueError,RecursionError): raise Trouble("answer not readable") from None
 
 async def fetch(url,params,body):
-    """(status, bytes of a good answer). No proxy from the environment, no cookie kept and no redirect."""
+    """(status, bytes of a good answer, Retry-After). No proxy from the environment, no cookie kept and no redirect."""
     headers = {"User-Agent":CLIENT,"Accept":"application/json, application/rss+xml","Accept-Encoding":"identity"}
     got = bytearray()
     async with httpx.AsyncClient(headers=headers,follow_redirects=False,trust_env=False,timeout=httpx.Timeout(30,connect=10),transport=TRANSPORT) as http:
@@ -61,7 +81,7 @@ async def fetch(url,params,body):
                 async for part in r.aiter_raw():
                     got += part
                     if len(got)>LARGEST: raise Trouble("answer too large")
-    return r.status_code,bytes(got)
+    return r.status_code,bytes(got),r.headers.get("retry-after","")
 
 # ---- Text and numbers from strangers
 def word(v): return v if isinstance(v,str) else ""
@@ -86,63 +106,72 @@ def moment(v):
 def pay_words(low,high):
     if low and high and low!=high: return f"${low:,.0f}-${high:,.0f}"
     return f"${low or high:,.0f}" if low or high else None
+def known(job): job.id; return job      # an ID that cannot be made fails here, with its own posting
 def mode(v): return {"remote":REMOTE,"hybrid":HYBRID,"onsite":ONSITE,"on-site":ONSITE,"on_site":ONSITE}.get(word(v).lower())
 
 # ---- Company boards. Each gives (postings, whether the board was read in full, {posting ID: where its full text is})
 def greenhouse(e,web):
-    slug = e["slug"]
-    return [Job("greenhouse",f"{slug}:{j['id']}",e["name"],word(j.get("title")),word(j.get("absolute_url")),word((j.get("location") or {}).get("name")),plain(j.get("content")),
-        j.get("first_published") or j.get("updated_at")) for j in web.json(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs",dict(content="true"))["jobs"]],True,{}
+    slug,out = e["slug"],[]
+    for j in web.rows(web.json(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs",dict(content="true"))["jobs"]):
+        with web.one(): out.append(known(Job("greenhouse",f"{slug}:{j['id']}",e["name"],word(j.get("title")),word(j.get("absolute_url")),word((j.get("location") or {}).get("name")),plain(j.get("content")),
+            j.get("first_published") or j.get("updated_at"))))
+    return out,True,{}
 def lever(e,web):
     slug,host = e["slug"],"api.eu.lever.co" if e.get("region")=="eu" else "api.lever.co"
     out = []
-    for j in web.json(f"https://{host}/v0/postings/{slug}",dict(mode="json")):
-        cats,pay = j.get("categories") or {},j.get("salaryRange") or {}
-        parts = [word(j.get("descriptionPlain")),*(f"{word(x.get('text'))}\n{plain(x.get('content'))}" for x in j.get("lists") or []),word(j.get("additionalPlain"))]
-        low,high = number(pay.get("min")),number(pay.get("max"))
-        said = f"{word(pay.get('currency'))} {pay_words(low,high).replace('$','')} {word(pay.get('interval'))}".strip() if low or high else None
-        out.append(Job("lever",f"{slug}:{j['id']}",e["name"],word(j.get("text")),word(j.get("hostedUrl")),"; ".join(filter(None,map(word,cats.get("allLocations") or [cats.get("location")]))),
-            "\n\n".join(filter(None,parts)).strip(),moment(j["createdAt"]/1000) if number(j.get("createdAt")) else None,mode(j.get("workplaceType")),low,high,said))
+    for j in web.rows(web.json(f"https://{host}/v0/postings/{slug}",dict(mode="json"))):
+        with web.one():
+            cats,pay = j.get("categories") or {},j.get("salaryRange") or {}
+            parts = [word(j.get("descriptionPlain")),*(f"{word(x.get('text'))}\n{plain(x.get('content'))}" for x in j.get("lists") or []),word(j.get("additionalPlain"))]
+            low,high = number(pay.get("min")),number(pay.get("max"))
+            said = f"{word(pay.get('currency'))} {pay_words(low,high).replace('$','')} {word(pay.get('interval'))}".strip() if low or high else None
+            out.append(known(Job("lever",f"{slug}:{j['id']}",e["name"],word(j.get("text")),word(j.get("hostedUrl")),"; ".join(filter(None,map(word,cats.get("allLocations") or [cats.get("location")]))),
+                "\n\n".join(filter(None,parts)).strip(),moment(j["createdAt"]/1000) if number(j.get("createdAt")) else None,mode(j.get("workplaceType")),low,high,said)))
     return out,True,{}
 def ashby(e,web):
     slug = e["slug"]
     out = []
-    for j in web.json(f"https://api.ashbyhq.com/posting-api/job-board/{slug}",dict(includeCompensation="true"))["jobs"]:
-        if j.get("isListed") is False: continue
-        pay,low,high = j.get("compensation") or {},None,None
-        for c in pay.get("summaryComponents") or []:
-            if c.get("compensationType")=="Salary": low,high = number(c.get("minValue")),number(c.get("maxValue"))
-        places = [word(j.get("location")),*(word(x.get("location")) for x in j.get("secondaryLocations") or [])]
-        out.append(Job("ashby",f"{slug}:{j['id']}",e["name"],word(j.get("title")),word(j.get("jobUrl") or j.get("applyUrl")),"; ".join(filter(None,places)),
-            word(j.get("descriptionPlain")) or plain(j.get("descriptionHtml")),moment(j.get("publishedAt")),mode(j.get("workplaceType")) or (REMOTE if j.get("isRemote") else None),
-            low,high,word(pay.get("compensationTierSummary") or pay.get("scrapeableCompensationSalarySummary")) or None))
+    for j in web.rows(web.json(f"https://api.ashbyhq.com/posting-api/job-board/{slug}",dict(includeCompensation="true"))["jobs"]):
+        with web.one():
+            if j.get("isListed") is False: continue
+            pay,low,high = j.get("compensation") or {},None,None
+            for c in pay.get("summaryComponents") or []:
+                if c.get("compensationType")=="Salary": low,high = number(c.get("minValue")),number(c.get("maxValue"))
+            places = [word(j.get("location")),*(word(x.get("location")) for x in j.get("secondaryLocations") or [])]
+            out.append(known(Job("ashby",f"{slug}:{j['id']}",e["name"],word(j.get("title")),word(j.get("jobUrl") or j.get("applyUrl")),"; ".join(filter(None,places)),
+                word(j.get("descriptionPlain")) or plain(j.get("descriptionHtml")),moment(j.get("publishedAt")),mode(j.get("workplaceType")) or (REMOTE if j.get("isRemote") else None),
+                low,high,word(pay.get("compensationTierSummary") or pay.get("scrapeableCompensationSalarySummary")) or None)))
     return out,True,{}
 def smartrecruiters(e,web):
     slug,out,details,offset = e["slug"],[],{},0
     api = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
     while True:
         data = web.json(api,dict(limit=100,offset=offset)); found = data.get("content") or []
-        for j in found:
-            loc,id = j.get("location") or {},str(j["id"])
-            job = Job("smartrecruiters",f"{slug}:{id}",e["name"],word(j.get("name")),f"https://jobs.smartrecruiters.com/{slug}/{urllib.parse.quote(id,safe='')}",
-                word(loc.get("fullLocation")) or ", ".join(filter(None,(word(loc.get(k)) for k in ("city","region","country")))),
-                posted_at=moment(j.get("releasedDate")),work_mode_hint=REMOTE if loc.get("remote") else HYBRID if loc.get("hybrid") else None)
-            out.append(job)
-            if re.fullmatch(SLUG,id): details[job.id] = f"{api}/{id}"
+        if not offset: total = data.get("totalFound")
+        for j in web.rows(found):
+            with web.one():
+                loc,id = j.get("location") or {},str(j["id"])
+                job = Job("smartrecruiters",f"{slug}:{id}",e["name"],word(j.get("name")),f"https://jobs.smartrecruiters.com/{slug}/{urllib.parse.quote(id,safe='')}",
+                    word(loc.get("fullLocation")) or ", ".join(filter(None,(word(loc.get(k)) for k in ("city","region","country")))),
+                    posted_at=moment(j.get("releasedDate")),work_mode_hint=REMOTE if loc.get("remote") else HYBRID if loc.get("hybrid") else None)
+                out.append(known(job))
+                if re.fullmatch(SLUG,id): details[job.id] = f"{api}/{id}"
         offset += len(found)
-        total = data.get("totalFound",0)
-        if not found or offset>=total or offset>=1000: return out,offset>=total,details
+        counted = type(total) is int
+        if not found or not counted or offset>=total or offset>=1000: return out,counted and len({j.id for j in out})>=total,details
 def workable(e,web):
     slug,out,details,token = e["slug"],[],{},None
     for _ in range(20):
         data = web.json(f"https://apply.workable.com/api/v3/accounts/{slug}/jobs",body=dict(query="",location=[],department=[],worktype=[],remote=[],**(dict(token=token) if token else {})))
-        for j in data.get("results") or []:
-            loc,id = j.get("location") or {},str(j["shortcode"])
-            if not re.fullmatch(SLUG,id): raise ValueError
-            job = Job("workable",f"{slug}:{id}",e["name"],word(j.get("title")),f"https://apply.workable.com/{slug}/j/{id}/",", ".join(filter(None,(word(loc.get(k)) for k in ("city","region","country")))),
-                posted_at=moment(j.get("published")),work_mode_hint=mode(j.get("workplace")) or (REMOTE if j.get("remote") else None))
-            out.append(job); details[job.id] = f"https://apply.workable.com/api/v2/accounts/{slug}/jobs/{id}"
-        if not (token := data.get("nextPage")): return out,True,details
+        if not token: total = data.get("total")
+        for j in web.rows(data.get("results") or []):
+            with web.one():
+                loc,id = j.get("location") or {},str(j["shortcode"])
+                if not re.fullmatch(SLUG,id): raise ValueError
+                job = Job("workable",f"{slug}:{id}",e["name"],word(j.get("title")),f"https://apply.workable.com/{slug}/j/{id}/",", ".join(filter(None,(word(loc.get(k)) for k in ("city","region","country")))),
+                    posted_at=moment(j.get("published")),work_mode_hint=mode(j.get("workplace")) or (REMOTE if j.get("remote") else None))
+                out.append(known(job)); details[job.id] = f"https://apply.workable.com/api/v2/accounts/{slug}/jobs/{id}"
+        if not (token := data.get("nextPage")): return out,type(total) is int and len({j.id for j in out})>=total,details
     return out,False,details
 
 def workday_board(url):
@@ -158,23 +187,27 @@ def posted_ago(text):
     return None if days is None else (datetime.now(timezone.utc)-timedelta(days=days)).date().isoformat()
 def workday(e,web):
     host,tenant,site = workday_board(e["url"])
-    seen,out,details,whole = set(),[],{},True
-    for term in e.get("search") or [""]:
+    seen,out,details,total = set(),[],{},None
+    terms = e.get("search") or [""]
+    for term in terms:
         for page in range(e.get("max_pages",5)):
-            found = web.json(f"https://{host}/wday/cxs/{tenant}/{site}/jobs",body=dict(appliedFacets={},limit=20,offset=page*20,searchText=term)).get("jobPostings") or []
-            for j in found:
-                path = word(j.get("externalPath"))
-                if not path or path in seen: continue
-                if not re.fullmatch(r"/[^?#\\\s]{1,500}",path) or ".." in path: raise ValueError
-                seen.add(path)
-                loc = word(j.get("locationsText"))
-                if re.fullmatch(r"\d+\s+Locations",loc.strip(),re.I): loc = ""      # the places are only in the full posting
-                job = Job("workday",f"{tenant}:{path}",e["name"],word(j.get("title")),f"https://{host}/{site}{path}",loc,posted_at=posted_ago(j.get("postedOn")),
-                    work_mode_hint=REMOTE if "remote" in (word(j.get("remoteType")) or loc).lower() else None)
-                out.append(job); details[job.id] = f"https://{host}/wday/cxs/{tenant}/{site}{path}"
+            data = web.json(f"https://{host}/wday/cxs/{tenant}/{site}/jobs",body=dict(appliedFacets={},limit=20,offset=page*20,searchText=term))
+            found = data.get("jobPostings") or []
+            if not page: total = data.get("total")
+            for j in web.rows(found):
+                with web.one():
+                    path = word(j.get("externalPath"))
+                    if not path or path in seen: continue
+                    if not re.fullmatch(r"/[^?#\\\s]{1,500}",path) or ".." in path: raise ValueError
+                    seen.add(path)
+                    loc = word(j.get("locationsText"))
+                    if re.fullmatch(r"\d+\s+Locations",loc.strip(),re.I): loc = ""      # the places are only in the full posting
+                    job = Job("workday",f"{tenant}:{path}",e["name"],word(j.get("title")),f"https://{host}/{site}{path}",loc,posted_at=posted_ago(j.get("postedOn")),
+                        work_mode_hint=REMOTE if "remote" in (word(j.get("remoteType")) or loc).lower() else None)
+                    out.append(known(job)); details[job.id] = f"https://{host}/wday/cxs/{tenant}/{site}{path}"
             if len(found)<20: break
-        else: whole = False      # more pages than are read, so a posting that is missing may only be further on
-    return out,whole,details
+    # Words leave postings out, and fewer than the board counts is half a board. Neither shows what has gone.
+    return out,not any(t.strip() for t in terms) and type(total) is int and len(seen)>=total,details
 
 def filled(job,data):
     """The posting with what its full page says."""
@@ -216,50 +249,54 @@ def himalayas(cfg,web):
     for term in cfg["searches"]:
         for page in range(1,cfg.get("pages",2)+1):
             rows = web.json("https://himalayas.app/jobs/api/search",dict(q=term,country="US",page=page)).get("jobs") or []
-            for x in rows:
-                id = word(x.get("guid") or x.get("applicationLink"))
-                names = [word(n) for n in x.get("locationRestrictions") or [] if word(n)]
-                us = [n for n in names if open_to(n)]
-                where = f"{us[0]} (+{len(names)-1} other countries)" if len(names)>3 and us else ", ".join(names)
-                if not id or where and not open_to(where): continue
-                out.append(away("himalayas",id.rstrip("/").split("/jobs/")[-1]+"@"+word(x.get("companySlug")),word(x.get("companyName")),word(x.get("title")),
-                    word(x.get("applicationLink")) or id,where,x.get("description"),x.get("pubDate"),*yearly(x.get("minSalary"),x.get("maxSalary"),x.get("salaryPeriod"))))
+            for x in web.rows(rows):
+                with web.one():
+                    id = word(x.get("guid") or x.get("applicationLink"))
+                    names = [word(n) for n in x.get("locationRestrictions") or [] if word(n)]
+                    us = [n for n in names if open_to(n)]
+                    where = f"{us[0]} (+{len(names)-1} other countries)" if len(names)>3 and us else ", ".join(names)
+                    if not id or where and not open_to(where): continue
+                    out.append(known(away("himalayas",id.rstrip("/").split("/jobs/")[-1]+"@"+word(x.get("companySlug")),word(x.get("companyName")),word(x.get("title")),
+                        word(x.get("applicationLink")) or id,where,x.get("description"),x.get("pubDate"),*yearly(x.get("minSalary"),x.get("maxSalary"),x.get("salaryPeriod")))))
             if len(rows)<20: break
     return once(out)
 def jobicy(cfg,web):
     out = []
     for more in [{},*({"industry":i} for i in cfg.get("industries") or [])]:
-        for x in web.json("https://jobicy.com/api/v2/remote-jobs",dict(count=50 if more else 100,geo="usa",**more)).get("jobs") or []:
-            id,where = str(x.get("id") or ""),word(x.get("jobGeo"))
-            if not id or where and not open_to(where): continue
-            out.append(away("jobicy",id,word(x.get("companyName")),word(x.get("jobTitle")),word(x.get("url")),where,x.get("jobDescription"),x.get("pubDate"),
-                *yearly(x.get("salaryMin") or x.get("annualSalaryMin"),x.get("salaryMax") or x.get("annualSalaryMax"),x.get("salaryPeriod"))))
+        for x in web.rows(web.json("https://jobicy.com/api/v2/remote-jobs",dict(count=50 if more else 100,geo="usa",**more)).get("jobs") or []):
+            with web.one():
+                id,where = str(x.get("id") or ""),word(x.get("jobGeo"))
+                if not id or where and not open_to(where): continue
+                out.append(known(away("jobicy",id,word(x.get("companyName")),word(x.get("jobTitle")),word(x.get("url")),where,x.get("jobDescription"),x.get("pubDate"),
+                    *yearly(x.get("salaryMin") or x.get("annualSalaryMin"),x.get("salaryMax") or x.get("annualSalaryMax"),x.get("salaryPeriod")))))
     return once(out)
 def remotive(cfg,web):
     out = []
     for category in cfg["categories"]:
-        for x in web.json("https://remotive.com/api/remote-jobs",dict(category=category)).get("jobs") or []:
-            id,where,pay = str(x.get("id") or ""),word(x.get("candidate_required_location")),word(x.get("salary")).strip()[:500]
-            if not id or where and not open_to(where): continue
-            low,high,_ = gate.parse_salary(pay) if pay else (None,None,None)
-            out.append(away("remotive",id,word(x.get("company_name")),word(x.get("title")),word(x.get("url")),where,x.get("description"),x.get("publication_date"),low,high,pay or None))
+        for x in web.rows(web.json("https://remotive.com/api/remote-jobs",dict(category=category)).get("jobs") or []):
+            with web.one():
+                id,where,pay = str(x.get("id") or ""),word(x.get("candidate_required_location")),word(x.get("salary")).strip()[:500]
+                if not id or where and not open_to(where): continue
+                low,high,_ = gate.parse_salary(pay) if pay else (None,None,None)
+                out.append(known(away("remotive",id,word(x.get("company_name")),word(x.get("title")),word(x.get("url")),where,x.get("description"),x.get("publication_date"),low,high,pay or None)))
     return once(out)
 def weworkremotely(cfg,web):
     out = []
     for category in cfg["categories"]:
         text = web.ask(f"https://weworkremotely.com/categories/{category}.rss").decode("utf-8","replace")
         if "<rss" not in text[:1000]: raise ValueError
-        for item in (part.split("</item>")[0] for part in text.split("<item>")[1:]):
-            def tag(name):
-                start,end = item.find(f"<{name}>"),item.find(f"</{name}>")
-                v = item[start+len(name)+2:end].strip() if 0<=start<end else ""
-                return html.unescape(v[9:-3] if v.startswith("<![CDATA[") else v).strip()
-            link = tag("link") or tag("guid")
-            where = ", ".join(filter(None,map(tag,("region","state","country"))))
-            if not link or where and not open_to(where): continue
-            company,_,title = tag("title").partition(": ")
-            if not title: company,title = "",tag("title")
-            out.append(away("weworkremotely",link.rstrip("/").rsplit("/",1)[-1],company.strip(),title.strip(),link,where,tag("description"),tag("pubDate")))
+        for item in (part.split("</item>")[0] for part in web.rows(text.split("<item>",MOST_POSTINGS+1)[1:])):
+            with web.one():
+                def tag(name):
+                    start,end = item.find(f"<{name}>"),item.find(f"</{name}>")
+                    v = item[start+len(name)+2:end].strip() if 0<=start<end else ""
+                    return html.unescape(v[9:-3] if v.startswith("<![CDATA[") else v).strip()
+                link = tag("link") or tag("guid")
+                where = ", ".join(filter(None,map(tag,("region","state","country"))))
+                if not link or where and not open_to(where): continue
+                company,_,title = tag("title").partition(": ")
+                if not title: company,title = "",tag("title")
+                out.append(known(away("weworkremotely",link.rstrip("/").rsplit("/",1)[-1],company.strip(),title.strip(),link,where,tag("description"),tag("pubDate"))))
     return once(out)
 
 COMPANY = dict(greenhouse=greenhouse,lever=lever,ashby=ashby,smartrecruiters=smartrecruiters,workable=workable,workday=workday)
