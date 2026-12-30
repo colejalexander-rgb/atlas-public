@@ -1,0 +1,41 @@
+# A rating by rules for postings Atlas finds itself
+
+*Last edited 30 December 2026.*
+
+## JOB-09 v1
+
+30 December 2026. Follows [JOB-03](JOB-03.md) and [JOB-07](JOB-07.md), which left the rating for later. From the plan to finish Atlas, which the owner approved on 30 December 2026: the older Job Search app is the first to be replaced. Refines CONTINUITY-01. Owner acceptance is pending.
+
+**Outcome.** A posting that only Atlas found shows a rating with reasons for and against, made by the same rules as the older app's rating without AI, and takes its place in the list.
+
+**Starting point.** Code: 71539da905be. Atlas keeps or drops a posting by the older app's rules and gives no rating. Copied postings carry the older app's rating, so one that only Atlas found stands last when the best come first.
+
+**Affected files.** jobs/rating.py, jobs/rating-cases.json, jobs/test_rating.py, jobs/posting.py, jobs/example_settings.json, jobs/README.md, their copies in atlas/adapters/jobsearch, process/copies.py, atlas/job_fetch.py, atlas/job_search.py, atlas/job_search_import.py.
+
+**Exclusions.** No AI, no new source, no outside request, no change to what is kept or dropped, no rating of local jobs, no change to a decision. The older app is not touched. Its private words and lists are never in Git.
+
+1. RATE-1. The same answers. For every made-up posting in jobs/rating-cases.json, recorded from the older app's own code with the example settings, Atlas gives the same score, verdict, reasons and order.
+2. RATE-2. Only settings know the owner. Words, weights and preferences are one part of the settings. Without that part nothing is rated, the page says why, and settings saved before stay valid.
+3. RATE-3. In the list. A newly fetched posting has its rating at once. Those fetched before get one once. "Best rating first" puts them among the others, and each says that it was rated by rules.
+4. RATE-4. The copy wins. When the older app brings the same posting, its rating is shown. A later fetch does not change it.
+5. RATE-5. Only from what is given. The rating depends on the posting, the settings and the given time. It opens no file or connection, and hostile or very long text cannot hold it up.
+
+**Rollback target.** Revert the implementation commit. Ratings already stored stay and do no harm.
+
+## JOB-09 v2
+
+30 December 2026. The older app's rules were read, and what its own code answers was recorded for 47 made-up postings. This showed that a rating also depends on how rare each word is among all postings, on what the owner's resumes say and on the owner's answers "Needs experience I don't have". Nothing of version 1 was built, and this version takes its place. Outcome, starting point and exclusions are those of version 1.
+
+**Affected files.** Those of version 1, and atlas/job_records.py, atlas/index.html, atlas/smoke_jobfetch.py, atlas/smoke_jobsearch.py and the tests of the files named.
+
+1. RATE-1. The same answers. For every made-up posting in jobs/rating-cases.json, recorded from the older app's own code with the example settings, Atlas gives the same five parts, verdict, reasons, gaps, keyword score and rank. There, how rare a word is was counted over exactly those postings.
+2. RATE-2. Only settings know the owner. What the rules have to know about the owner is one optional part of the private settings, which the owner's computer writes and the importer checks and saves. Settings saved before stay valid. Without that part, or when a saved one no longer fits, nothing is rated and the page says why, and fetching, keeping and dropping go on as before.
+3. RATE-3. In the list. A posting has its rating by the end of the run that brought it. Those fetched before get one in the next run. After a change of the settings or of an answer "Needs experience I don't have", the next run rates Atlas's own postings again. "Best rating first" puts them among the others, and each says that Atlas rated it by the older app's rules.
+4. RATE-4. The copy wins. When the older app brings the same posting, its rating is shown. A later fetch does not change it.
+5. RATE-5. Only from what is given. The rating depends on the posting, the settings, those answers, the word counts and the given time. It opens no file or connection, and hostile or very long text cannot hold it up.
+6. RATE-6. No resume in Atlas. Atlas keeps at most which words a resume has and how often, never its text. A command makes these counts on the owner's computer. It leaves out links, addresses with @ and every word the owner names. Without the counts, closeness to a resume, experience gaps and missing skills are left out of the rating, and the posting says so.
+7. RATE-7. The difference is known. A command rates the copied postings by the same rules beside the rating by rules that came with them. It prints only counts: how many have the same verdict, and how far each of the five parts is apart. It saves nothing.
+
+**Different from the older app, on purpose.** The older app counts how rare a word is over every posting it read. Atlas counts over the postings it holds, which are those that were kept. RATE-7 shows what that changes on the owner's records.
+
+**Rollback target.** As version 1.

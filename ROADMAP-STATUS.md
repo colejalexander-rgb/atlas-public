@@ -2,9 +2,55 @@
 
 *Last edited 30 December 2026.*
 
-## Shared memory
+## Milestones
 
-SYNC-03 uses the [session reader and client trial](process/MEMORY.md). Record cross-client results privately. Local checks cannot establish phone access, automatic startup or write permission.
+The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven milestones lead there. The owner approved them on 30 December 2026. A milestone is done only when the owner can see the result. 4, 5 and 6 do not depend on each other. No dates are set, because days of real use set the pace.
+
+| Milestone | Done when |
+|---|---|
+| 1. Safe to rely on | Atlas has been rebuilt in a clean place from the copy away from the computer alone, and counts and Finance totals match. A late or failed backup shows a warning. After a night with the computer off, every missed job has caught up within an hour. Sleep and wake have been tried |
+| 2. Useful every day | Job Search and Finance have replaced the older apps for one normal week, and the owner has accepted them. Balances are right. Atlas finds postings itself and misses nothing wanted that the older app found. Practice screens are hidden, Apps is on the phone's bottom bar and the guides are correct |
+| 3. Tells you when something breaks | Status and Services show the computer, the backup, the bank sync and job fetching, with history. Stopping one on purpose brings a phone alert within 15 minutes. A check from outside covers the computer going off, and stays quiet about a normal night |
+| 4. Older apps retired | Every older app is marked moved, replaced or dropped. Job Search goes through the whole change first, with a rehearsed way back. Burble's load boards and job scores are in Atlas, or the owner does not need them. Nothing in use runs from a disk that has not passed its health check |
+| 5. Agents do real work | One job by a real AI ends in a change the owner would accept. Then a week of daily jobs stays inside the share that was set, and the stop button is tested. Then the share grows until little of the week goes unused |
+| 6. Home and network | One lamp works from Atlas, and from its wall switch when the computer is off. Ad blocking runs on one device, then the rest, and the internet never depends on the desktop |
+| 7. Income experiment | A retail resale test on paper ends in keep going or stop. Others come after it, on paper first. The budget stays at zero until the owner changes it |
+
+## What is next
+
+**Milestones 1 and 2.** The owner approved this sprint on 30 December 2026. The goal: the owner opens Atlas every day for Job Search and Finance, sees only real things and can trust the backup. The agreed specs are merged ([PAGE-01](process/specs/PAGE-01.md), [SAFE-01](process/specs/SAFE-01.md), [JOB-08](process/specs/JOB-08.md), [ONE-01](process/specs/ONE-01.md)). The rest is being built.
+
+| Package | What it gives | Waits for |
+|---|---|---|
+| A real page | Only real things on the page, Apps on the phone's bottom bar, GigCheck out of the way (PAGE-01) | Nothing |
+| B backup and status | The computer's real state and the backup's age on Status, a missed night caught up, tools for the rebuild test (SAFE-01) | Nothing |
+| C job comparison | What Atlas's own job search misses, and new postings first (JOB-08) | Nothing |
+| D restore one app | Going back in one app without losing newer records of the others (ONE-01) | One of A, B or C |
+| E documents | Guides that say what is true, one goals page, one roadmap | Its second part waits for A, B and C |
+| Outside check | A message when the copy away from the computer is too old | Nothing |
+| On the desktop | The above installed, and the rebuild test | A, B and C, and the owner's yes for each change |
+
+A second sprint, approved the same day, is being built beside it: a message on the phone when something breaks ([ALERT-01](process/specs/ALERT-01.md)), scheduled jobs on Services ([SERV-05](process/specs/SERV-05.md)), ratings for postings Atlas found ([JOB-09](process/specs/JOB-09.md)) and the resale test on a page ([INCOME-02](process/specs/INCOME-02.md)). None of it is installed yet. After both come the rest of milestones 3 to 7. Open beside the sprint:
+
+- The open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
+- The owner's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
+- The memory trial in four clients, [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread) line A.
+- `python verify.py --browser` on Windows. It passes on Linux.
+- A review by ChatGPT of the fixes to pull requests 23, 26 and 27.
+
+GitHub issues 12 (the queue) and 17 (the process trial) are in the private archive. Doing the home steps is tracked in [HOME.md](HOME.md).
+
+## Where things stand · 30 December 2026
+
+What Atlas can do. What the owner's own copy holds, and results on the owner's devices, are in the private notes.
+
+- **Records.** Finance, Job Search, GigCheck and Burble have their own screens, and can take over a copy of the older records.
+- **Live data.** Each is off until the owner switches it on. Finance can update itself from the bank through SimpleFIN Bridge (FIN-06) and the owner can change what it shows (FIN-07). Job Search can take a fresh copy from the older app every day (JOB-06) and fetch new postings itself (JOB-07). Burble can fetch weather (BURBLE-02). The Development page can list pull requests (DEV-02). The chat with ChatGPT is built (CHAT-01).
+- **Not connected.** No home device, and no real AI does agent work.
+- **Not accepted.** No acceptance of a feature is recorded.
+- **Review.** A large or risky change gets a second reader, so far another Claude session. **That is not an independent review:** the same model wrote and checked the work. ChatGPT's review of the fixes to pull requests 21 to 29 is still open ([history](docs/history/ROADMAP-2026-12-30.md)).
+- **Checks.** GitHub runs every portable, Docker and browser check on each pull request, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic after a change to backups. The browser checks have not run on Windows or a phone.
+- **History.** Work since 30 December 2026 is in this public repository. Pull request numbers in older notes refer to the private archive.
 
 ## Where Atlas runs
 
@@ -15,41 +61,16 @@ Owner decision, 29 and 30 December 2026. Atlas is hosted on the Windows desktop.
 
 ## Choosing between ready tasks
 
-Keep prerequisites and the agreed order below. When two approved tasks are equally ready, favor the one that removes a recurring chore, protects income or prevents data loss. Describe the decision it improves and show one example. If waiting on hardware, finish a reproducible offline check or document the specific missing evidence. Avoid creating a second dashboard or another planning document to fill the wait.
+Keep prerequisites and the agreed order above. When two approved tasks are equally ready, favor the one that removes a recurring chore, protects income or prevents data loss. Describe the decision it improves and show one example. If waiting on hardware, finish a reproducible offline check or document the specific missing evidence. Avoid creating a second dashboard or another planning document to fill the wait.
 
 For agent work, compare **accepted outcomes per allowance period** and interruptions to interactive use. A large diff, a busy queue and a provider switch each tell us little about what got finished.
 
 
-For later agent changes see the [usage and worker references](DEVELOPMENT.md#where-to-look-first). Check live PR state before using the dated snapshot below as a merge list.
+For later agent changes see the [usage and worker references](DEVELOPMENT.md#where-to-look-first).
 
-## Where things stand · 30 December 2026
+## Shared memory
 
-- **Merged.** Pull requests up to 138 are in main, except the open drafts and those closed unused. The newest bring the owner's Finance, Job Search and GigCheck records into Atlas with their screens, Burble's weather scores, work that comes back, a sandbox for every agent, and a refusal of requests that are too large or come from another website.
-- **Installed.** One copy on the desktop, reached privately over Tailscale. Which records it holds is in the private notes. Signing in with Face ID and Windows Hello worked on the real devices. No provider or home device is connected, and nothing updates the copied records.
-- **Not accepted.** The pull requests were merged from Cole's GitHub account. No acceptance of a feature is recorded.
-- **Review.** Large changes get a second reader before they merge, so far another Claude session. **That is not an independent review:** the same model wrote and checked the work. ChatGPT reviewed pull requests 21 to 29 before the merge and raised three findings, which Claude fixed. A review of those fixes by ChatGPT is still open:
-
-| Finding | Pull request | Fix | Claude recheck |
-|---|---|---|---|
-| A folder on E: could pass the backup drive check | 23 | c4a103b1e521 | No way past it found. Not run on real Windows |
-| A private Google link could pass when its host was written differently | 26 | 5b4d9a9c3ebb | Other Google hosts still passed. Now every Google address is refused as evidence |
-| Going back to an earlier commit brought back its old approval | 27 | ec1903eafaf0 | No way past it found |
-
-- **Tests.** On 30 December `python verify.py --browser` passed 50 of 50 gates on Linux with made-up data. The tests that need restic and PowerShell were run there separately and passed. The sandbox's escape tests run in the hosted Docker job. Nothing has been run by the browser checks on Windows or a phone.
-- **Hosted CI** is on since 28 December, by Cole's decision. On each pull request it runs every portable, Docker and browser check, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic after a change to backups.
-
-## What is next
-
-1. Finish the desktop route: the open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
-2. Finish the older apps in Atlas: a screen for bills, budget and runway, whose arithmetic is there (FIN-03), changing a Job Search decision, GigCheck's offer reading on the phone (GIG-04), and Burble's load boards. Then a way for newer records to come over.
-3. One chat in Atlas that works with both assistants, issue 120. Cole approved building it on 30 December.
-4. Atlas as a software development platform, [the section below](#software-development-platform). Next, real pull requests on the Development screen.
-5. Cole's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
-6. The memory trial in four clients, [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread) line A.
-7. `python verify.py --browser` on Windows. It passes on Linux.
-8. A review of the 28 December fixes by ChatGPT.
-
-GitHub issues 12 (the queue) and 17 (the process trial) are open. Issue 20 covered writing the home checklist. Doing its steps is tracked in [HOME.md](HOME.md).
+SYNC-03 uses the [session reader and client trial](process/MEMORY.md). Record cross-client results privately. Local checks cannot establish phone access, automatic startup or write permission.
 
 ## Software development platform
 
@@ -64,22 +85,9 @@ Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the g
 | P5 a template for new projects | not done | P3 |
 | P6 releases with a way back | not done | P4 |
 
-## Design audit · 29 December 2026
+## Design gaps · from 29 December 2026
 
-Claude compared main at 3c2af7a with [DESIGN.md](DESIGN.md), [SPEC.md](SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and the register. Every section of the page was opened in Chromium at 1440 and 430 pixels with sample data, and once with a made-up reading marked as real. All 39 gates passed first, so these are gaps the gates do not look for. Numbers are sections of DESIGN.md. Not seen on a real phone.
-
-**To fix now**, one small pull request each:
-
-| # | What the build does | What the document asks | State |
-|---|---|---|---|
-| A1 | The header says "Sample data" even when a real reading has arrived | 7: tell real and simulated apart | fixed |
-| A2 | On an iPhone the theme button takes a second row and pushes the status down | 5 and 11: use the space, arrange for the phone | fixed |
-| A3 | Home shows internal names such as observe-frozen, offers actions Atlas will refuse, and gives the reasons in another list | 4 and 9: the action and its reason together, in plain words | fixed |
-| A4 | Finance lists bank entries first. A missing bill and the cash runway come last | 4: exceptions first | fixed |
-| A5 | Records shows raw JSON, `[]` when there is nothing, and an empty box | 4, 9 and 14: a readable list, details on demand, an empty state | fixed |
-| A6 | The GigCheck, Finance and monitoring demo pages have their own colors, large rounded corners and, in two, no light theme | 3, 10 and 13: one set of tokens, both themes | fixed |
-
-**Later**, in this order. Each needs its own outcome first:
+Claude compared Atlas with [DESIGN.md](DESIGN.md). The first six findings are fixed ([history](docs/history/ROADMAP-2026-12-30.md)). B4 is built. The rest are still open. They are taken in this order, and each needs its own outcome first:
 
 | # | Gap | Section | Why not now |
 |---|---|---|---|
@@ -104,33 +112,6 @@ Nothing here changes until Cole says. Each keeps its current behaviour.
 | Should a feature's history have a size limit? | It has none |
 | Should an owner's stop count towards three failures in a row? | It does |
 | How long may a removed service stay listed as missing before its alert is dropped? | 24 hours |
-
-## The remote sprint, issue 12
-
-All eight items are merged, tested on sample data only, and not accepted.
-
-| Item | Issue | Result | Pull request | Still open |
-|---|---|---|---|---|
-| Process trial on Job Search | 17 | Overdue and due-today follow-ups | 21 | Demo decision, fresh-session recovery |
-| Shared memory | 15 | Session recovery, warnings, safe corrections | 22 | The four clients, GitHub recovery on devices |
-| Windows plan and installation | 13 | One read-only command, rehearsal with failure and repeat | 23 | Recheck of the fix, Windows, Docker Desktop, the real image, a real restore |
-| Architecture | 14 | Map, ranked list, one duplication removed | 24 | The next finding |
-| Agents | 19 | Simulated work, separate review, bounded retries | 25 | Real providers stay off |
-| Dashboard | 18 | Features section, then enforced completion | 26, 27 | Recheck of two fixes, use by both assistants |
-| Screens | 16 | Every state checked, four fixes | 28 | A real iPhone and desktop |
-| Home checklist | 20 | HOME.md | 29, 30 | Every step |
-
-## The stabilization plan
-
-Cole approved this order: finish it before adding major features. The [full text](docs/history/ROADMAP-2026-12-28.md#stabilization-before-feature-expansion--28-december-2026) is kept in the history file.
-
-| Part | Built | Still open |
-|---|---|---|
-| P0 process and shared memory | [Development process](DEVELOPMENT.md), [requirement register](process/REQUIREMENTS.md), [memory protocol](process/MEMORY.md), one trial feature | Owner acceptance, the four-client trial |
-| Atlas Development dashboard | Features section, completion refused without evidence | The acceptance trial on a real device with both assistants |
-| P1 remote verification | Browser checks, architecture review, Windows plan, installation rehearsal | Recheck of the latest fixes. Power recovery, home DNS and scanner limits need live checks |
-| P2 handoff | [HOME.md](HOME.md) | Cole's decisions listed there |
-| At home | A copy installed on the desktop | What is still open in HOME.md |
 
 ## Status per roadmap item
 
@@ -194,7 +175,7 @@ Marks: **simulated** (simulated pass), **blocked** (on what), **not done** (not 
 
 ## Services
 
-Added 28 December for the first goal of Atlas, running the services Cole has built and keeping their history. It is not in the roadmap document.
+Added 28 December to run the services Cole has built and keep their history. It is not in the roadmap document.
 
 | Item | Mark | Note |
 |---|---|---|
@@ -242,14 +223,14 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 
 | App | Mark | Note |
 |---|---|---|
-| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). The older app's rules for raw postings are in jobs/ (JOB-03), and nothing uses them yet. The made-up demo with follow-ups shows for every other sign-in |
-| GigCheck | simulated | Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The phone's offer reading is next |
-| Finance | simulated | The older app's records, read only: net worth, accounts, two months of spending, what needs attention and transactions (FIN-01, FIN-02, FIN-05). Bills, budget and runway are worked out (FIN-03) and not shown yet. The made-up demo with bills and runway shows for every other sign-in |
+| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). Atlas can fetch new postings itself and judges them by the older app's rules (JOB-03, JOB-07), without a score. The made-up demo with follow-ups shows for every other sign-in |
+| GigCheck | simulated | Set aside for now. Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The code stays |
+| Finance | simulated | The older app's records on the page: net worth, accounts, spending, what needs attention, transactions, bills, budget and runway (FIN-01 to FIN-05). The owner changes them with undo (FIN-07), and the bank can update them through SimpleFIN Bridge (FIN-06). The made-up demo shows for every other sign-in |
 | Host Metrics | simulated | Days and weeks, gaps shown. Windows readings blocked: desktop |
 | Atlas Media | simulated queue; playback blocked: Fire TV | |
 | Gig Gateway | blocked: its source | Callers must be traced before any change |
 | Pilot Dashboard | blocked: its README and screens | Purpose not known, so nothing was guessed |
-| Burble | simulated | The owner's drop zones with word, score and reasons, and the settings, on a page (BURBLE-01, BURBLE-02, BURBLE-03). Weather fetching is off until the owner switches it on, and without it every drop zone reads Not known. The load boards are next |
+| Burble | simulated | The owner's drop zones with word, score and reasons, and the settings, on a page (BURBLE-01, BURBLE-02, BURBLE-03). Weather fetching is off until the owner switches it on, and without it every drop zone reads Not known. The load boards are not in Atlas |
 | Harness | not carried over | Cole's decision, 29 December. Its quota rules and routing tests may still be worth reusing |
 
 ## M: media

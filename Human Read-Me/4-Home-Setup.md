@@ -20,6 +20,15 @@ The desktop is also your gaming computer, and it is sometimes off. Three things 
 
 Atlas is not tied to this computer. If you ever want it somewhere else, a backup brings it back on another Windows or Linux computer. [Moving to another computer](../HOME.md#moving-to-another-computer) says how that is kept possible. Nothing like it is planned.
 
+## When the desktop is off
+
+A night off does no harm, and most things catch up after you sign in to Windows again:
+
+- **Atlas** starts with Docker.
+- **Bank and job updates**, if you switched them on, run about a minute after the start when one was missed.
+- **The nightly backup** is started late by Windows. If Docker is not ready by then, it fails and waits until the next night. A fix is being built.
+- **Your phone** cannot reach Atlas while the desktop is off.
+
 ## The nine steps
 
 A **hard gate** is a step you must finish before going past it. There are three: steps 2, 4 and 7.
@@ -50,7 +59,7 @@ A **hard gate** is a step you must finish before going past it. There are three:
 
 **Step 6. Sleep and restart.** You lock the desktop, let it sleep, wake it and restart Windows, and see each time whether Atlas comes back. It starts after you sign in to Windows, not before. *What can go wrong:* Docker does not start. Open it from the Start menu.
 
-**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. So log new shifts in your older GigCheck too.
+**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Until then keep the older app up to date too. What you change or fetch only in Atlas, such as changes in Finance, decisions in Job Search and postings Atlas found, can be lost with it.
 
 **Step 8. Move one app, if you want.** One app, one day, with an assistant helping. The old one is stopped and kept untouched. *What can go wrong:* the copy does not match, or both apps write at once. If you go back later, you have to copy new entries to the old app by hand.
 
