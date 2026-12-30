@@ -1801,7 +1801,7 @@ const stage=p=>STAGES[p.status]+(p.decided_on?', on another copy of this posting
 const dayOf=t=>t?new Date(t).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'unknown'
 const clipped=t=>t.length>120?t.slice(0,119)+'…':t,payOf=p=>p.pay+(p.pay.includes(', worked out from ')&&p.posted_pay?'. Posted as “'+clipped(p.posted_pay)+'”':'')
 const ratedBy=p=>({ai:'the older app’s AI',rules:'the older app’s rules',local:'the older app’s list of local jobs'})[p.by]||'the older app'
-const ratingOf=p=>p.dropped?'Dropped by the older app':p.rank==null?'Not rated yet':Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.local?', local jobs':'')
+const ratingOf=p=>p.dropped?'Dropped by the older app':p.rank==null?'Not rated yet':Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.local?', local jobs':'')+(p.by==='atlas'?', rated by Atlas with the older app’s rules':'')
 const reasonOf=p=>p.dropped?p.flags[0]||'No reason was saved':p.summary||(p.verdict==='skip'?[...p.why_not,...p.gaps]:[...p.why,...p.why_not])[0]||p.flags[0]||'No reason was saved'
 const gone=p=>['closed','broken'].includes(p.link_status)
 const listing=p=>gone(p)?'The older app found its link '+p.link_status+'. It is probably gone.':(p.active?'Last seen listed on ':'No longer listed. Last seen on ')+dayOf(p.last_seen)+(p.active?'. It may be gone by now.':'.')
@@ -1889,21 +1889,21 @@ function drawPosting(body,d){
   facts([['Your status',stage(p)],['Pay',p.pay],...(p.posted_pay&&p.posted_pay!==p.pay?[['Pay as posted',p.posted_pay]]:[]),['Rating',ratingOf(p)],['Found',dayOf(o.first_seen)],['Posted',/^\d{4}-\d\d-\d\d/.exec(o.posted_at||'')?.[0]||o.posted_at||'unknown'],['Commute',minutes==null?'unknown':many(minutes,'minute')],['Years asked for',r?.yoe==null?'unknown':r.yoe]]),
   ...also.map(([name,i])=>{const b=el('button',name);b.type='button';b.onclick=()=>openPosting(i);return b}),
   huntDecision(d),
-  ...part('Rating',el('p',d.fetched?'Not rated. Atlas fetched this posting, and only your rules have judged it.':p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[])),
+  ...part('Rating',el('p',d.fetched?'Not rated. Atlas fetched this posting. '+(seek.data?.unrated?flat(seek.data.unrated)+'.':'Atlas rates its own postings when it fetches.'):p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':p.by==='atlas'?ratingOf({...p,by:null})+'. Atlas rated it on '+dayOf(p.rated)+' by the older app’s rules, without AI.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[])),
   ...(p.dropped?list('Why it was dropped',p.flags):[...list('For',p.why),...list('Against',p.why_not),...list('Missing',p.gaps),...list('Remarks',p.flags)]),
-  ...part('What the posting said',o.text?said(o.text):el('p',d.fetched?'Atlas got no text for this posting.':'The older app saved no text for this posting.')))
+  ...part('What the posting said',o.text?said(o.text):el('p',d.fetched||p.by==='atlas'?'Atlas got no text for this posting.':'The older app saved no text for this posting.')))
  if(held&&document.activeElement!==held)(held.isConnected&&held.offsetParent?held:[...body.querySelectorAll('button')].find(b=>b.textContent===held.textContent)||hunt.said).focus({preventScroll:true})
 }
 // Atlas asks job boards for new postings (JOB-07). The owner switches it on, and until then nothing is asked outside.
 const fetchBox=el('div',''),seek={data:null,ui:null,asked:0,timer:0,later:0,busy:false,said:'',versus:null,unread:'',compared:0}
 fetchBox.id='fetch';fetchBox.hidden=true
 function makeFetch(){
- const box=el('div',''),title=el('h3','New postings'),now=el('p',''),failed=el('ul',''),about=el('p',''),go=el('button','Fetch now'),note=el('p',''),said=el('p','')
+ const box=el('div',''),title=el('h3','New postings'),now=el('p',''),failed=el('ul',''),about=el('p',''),unrated=el('p',''),go=el('button','Fetch now'),note=el('p',''),said=el('p','')
  box.className='host';box.style.overflowWrap='anywhere';now.role='status';said.role='status';go.type='button';go.className='primary'
  go.onclick=()=>{if(go.ariaDisabled!=='true')sendFetch()}
  const versus=el('div','');versus.className='host';versus.style.overflowWrap='anywhere';versus.hidden=true
- box.append(title,now,failed,about,go,note,said);fetchBox.replaceChildren(box,versus)
- return {now,failed,about,go,note,said,versus}
+ box.append(title,now,failed,about,unrated,go,note,said);fetchBox.replaceChildren(box,versus)
+ return {now,failed,about,unrated,go,note,said,versus}
 }
 function drawFetch(){
  const d=seek.data,u=seek.ui;if(!d||!u)return
@@ -1912,6 +1912,7 @@ function drawFetch(){
  u.failed.replaceChildren(...(d.on&&!d.running&&!d.problem?bad:[]).map(s=>el('li',flat(s.name)+': '+flat(s.why))));u.failed.hidden=!u.failed.children.length
  const unread=Object.entries(d.lists?.unread||{}).map(([site,n])=>many(n,'employer')+' on '+site)
  put(u.about,!d.on||!d.lists?'':'Reads '+many(d.lists.employers,'employer')+' and '+many(d.lists.boards,'remote board')+'.'+(unread.length?' Not read by Atlas yet: '+unread.join(', ')+'.':'')+(part.length?' '+many(part.length,'employer')+' only partly read: '+[...new Set(part.map(s=>flat(s.why)))].join(', ')+'.':'')+(left?' '+many(left,'posting')+' left for the next fetch.':'')+(odd?' '+many(odd,'posting')+' could not be read and '+(odd===1?'was':'were')+' left out.':''))
+ put(u.unrated,d.on&&d.unrated?flat(d.unrated)+'. Ratings made before stay.':'')
  u.go.hidden=!d.on||!!d.problem;u.go.ariaDisabled=String(seek.busy||d.running||wait>0)
  put(u.note,d.on&&!d.running&&wait>0?'Fetch now can be used again at '+new Date(d.fetch_from).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'')
  put(u.said,seek.said)

@@ -1,4 +1,4 @@
-"""JOB-07 and JOB-08 in Chromium: switch off, not ready, fetch with a press, a source that fails, and the comparison with the older app.
+"""JOB-07, JOB-08 and JOB-09 in Chromium: switch off, not ready, fetch with a press, a source that fails, the ratings and the comparison with the older app.
 Every job board is pretend and everything is made up."""
 import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 from contextlib import contextmanager
@@ -68,12 +68,16 @@ with browser() as b:
         press = card.get_by_role("button",name="Fetch now"); press.focus(); page.keyboard.press("Enter")
         said("Last fetched "); said("9 new postings. 1 source failed and changed nothing:"); said("Demo Nursery (lever): refused with status 500")
         hunt = page.locator("#hunt"); hunt.get_by_text("9 postings").wait_for()
-        expect("Atlas fetched these postings itself." in hunt.inner_text() and "Not rated" in hunt.inner_text(),"FETCH-8 the list after a fetch: "+hunt.inner_text()[:300])
+        expect("Atlas fetched these postings itself." in hunt.inner_text() and "rated by Atlas with the older app’s rules" in hunt.inner_text() and "Not rated" not in hunt.inner_text(),"RATE-3 the list after a fetch: "+hunt.inner_text()[:300])
         said("Fetch now can be used again at"); expect(press.get_attribute("aria-disabled")=="true","FETCH-7 the button just after a fetch"); every(page,"after")
-        hunt.locator(".post").first.click(); hunt.get_by_text("Atlas fetched this posting, and only your rules have judged it.",exact=False).wait_for()
+        hunt.locator(".post").first.click(); hunt.get_by_text("Atlas rated it on ",exact=False).wait_for(); picture(page,"fetch-rated-390")
         expect(not card.is_visible(),"the card stays out of the way of an opened posting"); hunt.get_by_text("Back to the list").click()
+        def wordless(route):
+            answer = route.fetch(); given = answer.json(); route.fulfill(response=answer,json=dict(given,posting=dict(given["posting"],text="")))
+        page.route("**/v1/job-search/postings/*",wordless); hunt.locator(".post").first.click(); hunt.get_by_text("Atlas got no text for this posting.").wait_for()
+        hunt.get_by_text("Back to the list").click(); page.unroute("**/v1/job-search/postings/*")
         # MATCH-4. While fetching is on the newest come first, and the owner's own pick stays.
-        order = hunt.get_by_label("Order"); expect(order.input_value()=="newest","MATCH-4 the order while fetching: "+order.input_value()); expect("Not rated yet" in hunt.inner_text(),"MATCH-4 a posting without a rating")
+        order = hunt.get_by_label("Order"); expect(order.input_value()=="newest","MATCH-4 the order while fetching: "+order.input_value()); expect("rated by Atlas" in hunt.inner_text(),"MATCH-4 the ratings in the newest order")
         order.select_option("best"); section(page,"Status"); section(page,"Apps"); hunt.get_by_text("9 postings").wait_for(); page.wait_for_timeout(300); expect(order.input_value()=="best","MATCH-4 the pick is lost: "+order.input_value())
         # MATCH-3. No copy yet, then one that is a moment old.
         said("Compared with your older app"); said("The older app has sent no copy yet, so there is nothing to compare.")
@@ -94,6 +98,14 @@ with browser() as b:
             page.route("**/v1/job-search/fetch",(lambda said:lambda r:changed(r,dict(problem=said)))(problem))
             sign_in(page,url); section(page,"Apps"); page.locator("#hunt").get_by_text(words).wait_for()
             expect(("Atlas also fetches" in page.locator("#hunt").inner_text())==(problem is None),f"FETCH-8 what the list says with problem {problem}"); page.close()
+    # RATE-2. Settings without a rating part: fetching goes on, and the card and the posting say why nothing is rated.
+    with atlas(True) as url:
+        bare = kept.own(); del bare["rating"]
+        call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(bare)); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))
+        page = opened(url); card = page.locator("#fetch"); why = "The settings have no rating part, so no posting is rated."   # the card adds that ratings made before stay
+        card.get_by_text(why).wait_for(); card.get_by_role("button",name="Fetch now").click(); card.get_by_text("Last fetched ",exact=False).wait_for(); every(page,"unrated")
+        hunt = page.locator("#hunt"); hunt.locator(".post").first.wait_for(); expect("Not rated yet" in hunt.inner_text(),"RATE-2 the list without a rating part")
+        hunt.locator(".post").first.click(); hunt.get_by_text("Not rated. Atlas fetched this posting. "+why).wait_for(); page.close()
     # MATCH-3. Every state of the card, from answers made up here.
     with atlas(True) as url:
         call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(kept.own())); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))
