@@ -259,8 +259,9 @@ def report(req:Report,authorization:str|None=Header(None)):
     with store() as c, acting(authenticate(c,authorization,"report")) as actor:
         return take(c,actor,req)
 
-def take(c,actor,req):
-    """One reading, checked and stored inside a write. Atlas sends the readings on its own jobs through here too (upkeep.py)."""
+def take(c,actor,req,notice=True):
+    """One reading, checked and stored inside a write. Atlas sends the readings on its own jobs through here too (upkeep.py).
+    Those leave the notices to the next check, so jobs that stop together are told together."""
     at = req.observed_at.timestamp()
     if not req.simulated and setting("LIVE_STATUS")!="on": fail(403,"Live readings are switched off")
     s = find(c,req.service)
@@ -286,7 +287,7 @@ def take(c,actor,req):
         before[5] if req.opens_total is None else req.opens_total,before[6] if req.errors_total is None else req.errors_total,req.reason))
     prune(c,req.service)
     # The check every 30 seconds does the rest, so services that come back together share one notice.
-    if not old or silent or old[4]!=req.state: noticed(c)
+    if notice and (not old or silent or old[4]!=req.state): noticed(c)
     return dict(service=req.service,accepted=True)
 
 # Made up. Each shows one thing the page must tell apart: fine, failed once, stopped now, gone silent and never heard from.

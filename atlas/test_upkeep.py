@@ -65,6 +65,15 @@ class List(Jobs):
     def test_an_old_import_does_not_list_the_daily_copy(self):
         self.get("owner","job-search"); self.copied(upkeep.COPY+1); self.watch.tick(); self.assertEqual(self.listed(),{})
         self.copied(upkeep.COPY); self.watch.tick(); self.assertEqual(list(self.listed()),["Job Search daily copy"])
+    def test_fetching_that_is_switched_off_is_not_listed(self):
+        self.fetching()
+        with patch.dict(os.environ,ATLAS_JOB_FETCH=""): self.watch.tick()
+        self.assertEqual(self.listed(),{})
+    def test_the_reader_is_heard_on_any_of_its_projects(self):
+        self.project(); self.read(); self.clock += 2*HOUR
+        self.ok("owner","changes/projects",repo="sample-owner/other")
+        self.ok("reader","changes/report",repo="sample-owner/other",private=False,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),trouble="limit")
+        self.watch.tick(); self.assertEqual(self.states()["Pull request reader"],("running",None))
     def test_a_sample_project_is_no_reader(self):
         self.ok("owner","changes/sample"); self.watch.tick(); self.assertEqual(self.listed(),{})
     def test_the_owner_may_rename_a_job(self):
@@ -121,7 +130,33 @@ class NightOff(Jobs):
     def test_a_job_still_late_after_30_minutes_is_told(self):
         self.set_up(); self.morning(); self.run_for(upkeep.CATCH_UP-60); self.assertEqual(self.notices(),[])
         self.run_for(120); self.assertEqual({s for s,_ in self.states().values()},{"stopped"})
-        self.assertEqual([k for k,_ in self.notices()],["problem"]*4); self.assertEqual(len(self.told()),4)
+        self.assertEqual([(k,len(l)) for k,l in self.notices()],[("problem",4)],"jobs that stop together are told together")
+    def test_the_time_to_catch_up_is_30_minutes(self):
+        self.connect(14*HOUR); self.watch.tick(); self.clock += HOUR*30; self.sql("DELETE FROM alerts"); self.start()
+        self.run_for(29*60); self.assertEqual(self.states()["Bank sync"][0],"running"); self.run_for(2*60); self.assertEqual(self.states()["Bank sync"][0],"stopped")
+    def tried(self,job):
+        """One try of the job begins now, and brings nothing."""
+        if job=="bank": bank.save({**bank.load(),"times":[*bank.times(bank.load()),self.clock]})
+        else:
+            with app.db() as c: data = job_fetch.state(c); job_fetch.keep(c,{**data,"times":[*job_fetch.times(data),self.clock]})
+    def test_one_failed_try_after_a_night_off_is_not_told(self):
+        self.connect(); self.watch.tick(); self.morning(15*HOUR); self.tried("bank")
+        self.run_for(5*HOUR); self.assertEqual((self.states()["Bank sync"][0],self.notices()),("running",[]))
+        self.tried("bank"); self.run_for(60); self.assertEqual(self.told(),["Bank sync is stopped: No good sync for 13 hours"],"the second is")
+    def test_a_try_without_a_second_is_told_after_the_next_turn(self):
+        self.connect(); self.watch.tick(); self.morning(15*HOUR); self.tried("bank")
+        self.run_for(bank.EVERY+upkeep.SPARE); self.assertEqual(self.notices(),[]); self.run_for(60); self.assertEqual(len(self.told()),1)
+    def test_a_fetch_cut_off_or_still_under_way_is_not_late(self):
+        self.fetching(); self.fetched(True); self.watch.tick(); self.clock += 14*HOUR; self.tried("fetch")
+        self.morning(10*HOUR); self.run_for(2*HOUR); self.assertEqual((self.states()["Job fetching"][0],self.notices()),("running",[]))
+        self.run_for(HOUR+120); self.assertEqual(self.states()["Job fetching"][0],"stopped")
+    def test_an_unreadable_minute_tells_no_recovery(self):
+        self.connect(14*HOUR); self.watch.tick(); self.run_for(upkeep.CATCH_UP+600); self.morning()
+        with patch.object(bank,"status",side_effect=OSError): self.run_for(60)
+        self.run_for(HOUR); self.assertEqual(self.states()["Bank sync"][0],"stopped"); self.assertEqual([k for k,_ in self.notices()],["problem"])
+    def test_a_restored_copy_tells_no_recovery(self):
+        self.connect(14*HOUR); self.watch.tick(); self.run_for(upkeep.CATCH_UP+600); self.sql("DELETE FROM service_latest")      # as recovery.py does
+        self.morning(); self.run_for(HOUR); self.assertEqual([k for k,_ in self.notices()],["problem"])
     def test_what_was_stopped_before_stays_stopped(self):
         self.connect(14*HOUR); self.watch.tick(); self.run_for(upkeep.CATCH_UP+600); told = self.notices(); self.assertEqual(len(told),1)
         self.morning(); self.run_for(upkeep.CATCH_UP-60); self.assertEqual(self.states()["Bank sync"],("stopped","No good sync for 13 hours"))
@@ -154,6 +189,7 @@ class Fixed(Jobs):
         self.ok("owner","services",id="atlas-bank-sync",name="Taken"); self.send("atlas-bank-sync")
         self.connect(); self.get("owner","job-search"); self.copied(); self.watch.tick()
         self.assertEqual(self.sql("SELECT actor FROM service_latest ORDER BY service"),[("probe",),("atlas",)])
+        self.assertIn("atlas-bank-sync HTTPException",self.said.getvalue())
     def test_an_outside_reporter_cannot_take_a_job_over(self):
         self.connect(); self.watch.tick(); self.clock += 1
         self.assertEqual(self.refused(403,"probe","services/report",**self.body("atlas-bank-sync")),"Another reporter owns this service")

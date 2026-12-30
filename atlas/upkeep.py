@@ -13,46 +13,53 @@ from settings import setting
 ACTOR = "atlas"
 EVERY = 60
 CATCH_UP = 30*60      # after a start, a job that is only late counts as running
+SPARE = 3600          # how long after its next turn a job that tried once may still be catching up
 COPY = 48*3600
 UNREAD = "Atlas cannot read how this job is doing"
 
 def moment(text): return datetime.fromisoformat(text).timestamp()
 
 # One for each job. added is when it was listed, or None. Each gives None when the job is not set up, and otherwise
-# when it last went well and what else is wrong. A job that never went well counts from when it was set up or listed.
+# when it last went well, what else is wrong, and when it began to try lately, where that is kept.
+# A job that never went well counts from when it was set up or listed.
 def bank_sync(added):
     data = bank.status()      # a file, so the database is not held for it
     if not data["connected"]: return None
-    return moment(data["last_good"] or data["since"]),None
+    return moment(data["last_good"] or data["since"]),None,bank.times(bank.load())
 def job_fetching(added):
     if not job_fetch.allowed(): return None
     with store(False) as c:
         if job_fetch.problem(c): return None
-        last = job_fetch.state(c).get("last")
-    if not last: return added or core.now(),None
+        data = job_fetch.state(c)
+    last,tries = data.get("last"),job_fetch.times(data)
+    if not last: return added or core.now(),None,tries
     failed = last["sources"] and not any(x["ok"] for x in last["sources"])
-    return moment(last["at"]),"Every source of the last run failed" if failed else None
+    return moment(last["at"]),"Every source of the last run failed" if failed else None,tries
 def job_copy(added):
     with store(False) as c: row = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone()
     # An import made once, long ago, does not mean that a copy comes every day.
     if added is None and (not row or core.now()-row[0]>COPY): return None
-    return row[0] if row else added,None
+    return row[0] if row else added,None,()
 def pr_reader(added):
     with store(False) as c:
         heard, = c.execute("SELECT max(tried) FROM change_latest JOIN change_projects USING(repo) WHERE simulated=0").fetchone()
-    return None if heard is None else (heard,None)
+    return None if heard is None else (heard,None,())
 
-# An ID, a name, the check, how long it may go without going well, and the words for that.
-JOBS = (("atlas-bank-sync","Bank sync",bank_sync,13*3600,"No good sync for 13 hours"),
-    ("atlas-job-fetch","Job fetching",job_fetching,25*3600,"No finished run for 25 hours"),
-    ("atlas-job-copy","Job Search daily copy",job_copy,COPY,"No copy for 48 hours"),
-    ("atlas-pull-requests","Pull request reader",pr_reader,3600,"Nothing heard from it for an hour"))
+# An ID, a name, the check, how long it may go without going well, how often it tries by itself, and the words for late.
+JOBS = (("atlas-bank-sync","Bank sync",bank_sync,13*3600,bank.EVERY,"No good sync for 13 hours"),
+    ("atlas-job-fetch","Job fetching",job_fetching,25*3600,job_fetch.EVERY,"No finished run for 25 hours"),
+    ("atlas-job-copy","Job Search daily copy",job_copy,COPY,0,"No copy for 48 hours"),
+    ("atlas-pull-requests","Pull request reader",pr_reader,3600,0,"Nothing heard from it for an hour"))
 
-def judge(good,wrong,limit,late,before,catching_up):
-    """The state and the reason. before is the state that was sent last."""
+def judge(good,wrong,tries,limit,every,late,told,catching_up):
+    """The state and the reason. told is whether it is already told as not well."""
     if wrong: return "unhealthy",wrong
-    # What was already not well before the start stays so. Calling it running would tell of a recovery that did not happen.
-    if core.now()-good<=limit or catching_up and before not in ("stopped","unhealthy"): return "running",None
+    if core.now()-good<=limit: return "running",None
+    # One failed try is not enough: after a night off the second is only due at the job's next turn.
+    since = [t for t in tries if t>good]
+    once = len(since)==1 and core.now()-since[0]<=every+SPARE
+    # What is told already stays so. Calling it running would tell of a recovery that did not happen.
+    if not told and (catching_up or once): return "running",None
     return "stopped",late
 
 def send(id,name,state,reason):
@@ -60,27 +67,29 @@ def send(id,name,state,reason):
         row = c.execute("SELECT retired FROM services WHERE id=?",(id,)).fetchone()
         if not row: services.add(c,id,name,None,None,0)
         elif row[0] is not None: return
-        services.take(c,ACTOR,services.Report(request_id=uuid.uuid4().hex,service=id,simulated=False,state=state,reason=reason,observed_at=services.iso(core.now())))
+        services.take(c,ACTOR,services.Report(request_id=uuid.uuid4().hex,service=id,simulated=False,state=state,reason=reason,observed_at=services.iso(core.now())),notice=False)      # the check every 30 seconds tells them together
 
-def said(error): print("Atlas job reading failed:",type(error).__name__,file=sys.stderr)
+def said(job,error): print("Atlas job reading failed:",job,type(error).__name__,file=sys.stderr)
 def turn(catching_up):
     """Send one reading for each job. One that fails holds up no other."""
     if setting("LIVE_STATUS")!="on": return
     with store(False) as c:
-        listed = {r[0]:r[1:] for r in c.execute("SELECT id,added,retired,state FROM services LEFT JOIN service_latest ON service=id")}
-    for id,name,check,limit,late in JOBS:
-        added,retired,before = listed.get(id,(None,None,None))
+        listed = {r[0]:r[1:] for r in c.execute("SELECT id,added,retired FROM services")}
+        # The alerts remember a problem across a restart, a restore and a minute in which the job could not be read.
+        told = {s for s, in c.execute("SELECT source FROM alerts WHERE key='state' AND told='problem' AND clear_since IS NULL")}
+    for id,name,check,limit,every,late in JOBS:
+        added,retired = listed.get(id,(None,None))
         if retired is not None: continue
         try:
             try:
                 if not (found := check(added)): continue
-                state,reason = judge(*found,limit,late,before,catching_up)
+                state,reason = judge(*found,limit,every,late,"service:"+id in told,catching_up)
             except Exception as error:
-                said(error)
+                said(id,error)
                 if added is None: continue      # it may never have been set up
                 state,reason = "unknown",UNREAD
             send(id,name,state,reason)
-        except Exception as error: said(error)
+        except Exception as error: said(id,error)
 
 class Watch:
     """One run of Atlas. A silence too long between two turns means that the computer slept, which counts as a new start."""
@@ -96,5 +105,5 @@ async def forever():
     while True:
         # The first turn is at once, so a job is heard from before the alerts ask for it.
         try: await asyncio.to_thread(watch.tick)
-        except Exception as error: said(error)
+        except Exception as error: said("all",error)
         await asyncio.sleep(EVERY)
