@@ -43,12 +43,26 @@ For later agent changes see the [usage and worker references](DEVELOPMENT.md#whe
 1. Finish the desktop route: the open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
 2. Finish the older apps in Atlas: bills, budget and runway (FIN-03), changing a Job Search decision, GigCheck's offer reading on the phone (GIG-04), and Burble's weather and screen. Then a way for newer records to come over.
 3. One chat in Atlas that works with both assistants, issue 120. Cole approved building it on 30 December.
-4. Cole's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
-5. The memory trial in four clients, [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread) line A.
-6. `python verify.py --browser` on Windows. It passes on Linux.
-7. A review of the 28 December fixes by ChatGPT.
+4. Atlas as a software development platform, [the section below](#software-development-platform). First faster checks in the public repository, then real pull requests on the Development screen.
+5. Cole's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
+6. The memory trial in four clients, [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread) line A.
+7. `python verify.py --browser` on Windows. It passes on Linux.
+8. A review of the 28 December fixes by ChatGPT.
 
 GitHub issues 12 (the queue) and 17 (the process trial) are open. Issue 20 covered writing the home checklist. Doing its steps is tracked in [HOME.md](HOME.md).
+
+## Software development platform
+
+Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the goals, the rules and the checks. In short: GitHub keeps the code and checks public projects for free. Atlas checks private projects on the desktop, in its sandbox. Code from a public repository never runs there as a check.
+
+| Phase | Mark | Waits for |
+|---|---|---|
+| P1 public checks at GitHub, each test once | started: the checks run at GitHub | The faster checks. Atlas's tests still run more than once |
+| P2 real pull requests and checks on the Development screen | not done | P1, and Cole's yes to let Atlas's helper ask GitHub |
+| P3 Atlas's own checks for private projects | not done | P2, a limited GitHub key, and Cole's yes for the helper |
+| P4 a task in Atlas becomes a checked change | not done; rehearsed with fake programs under AG | AG3, the go-ahead for a live provider |
+| P5 a template for new projects | not done | P3 |
+| P6 releases with a way back | not done | P4 |
 
 ## Design audit · 29 December 2026
 
