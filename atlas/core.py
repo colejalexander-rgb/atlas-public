@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, HTTPException, Header
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, ConfigDict
-from app import db
+from app import db, WRITE_WAIT
 from settings import setting
 
 router = APIRouter(prefix="/v1")
@@ -66,8 +66,10 @@ def device(c):
                 stale=state!="unknown" and not fresh,max_age_seconds=DEVICE_MAX_AGE,
                 observed_at=None if seen is None else datetime.fromtimestamp(seen,timezone.utc).isoformat())
 @contextmanager
-def store(write=True):
-    with db(write) as c:
+def store(write=True,patient=False):
+    """A read for a page gives up soon. Work that nobody waits for is patient: it waits as long as a write does, because
+    giving up would cost it its whole turn."""
+    with db(write,WRITE_WAIT if patient else None) as c:
         yield c
 
 def authenticate(c, header, required):

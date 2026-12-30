@@ -131,7 +131,7 @@ def clean(text,hide=()):
 def since(at):
     """The first day to ask for: far enough back to join on to the newest row, with a week to spare."""
     today = datetime.fromtimestamp(at,timezone.utc).date()
-    with store(False) as c: newest = c.execute("SELECT max(day) FROM ledger_transactions WHERE source='simplefin'").fetchone()[0]
+    with store(False,patient=True) as c: newest = c.execute("SELECT max(day) FROM ledger_transactions WHERE source='simplefin'").fetchone()[0]
     try: gap = (today-datetime.fromisoformat(newest).date()).days+7
     except (TypeError,ValueError): gap = FARTHEST
     return (today-timedelta(days=min(FARTHEST,max(DAYS,gap)))).isoformat()

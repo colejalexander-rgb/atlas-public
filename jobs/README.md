@@ -59,6 +59,17 @@ Taken are the postings the older app kept that are active and repeat no other, t
 - A posting that a later copy no longer takes, because it closed, stays in Atlas as it was.
 - Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.
 
+## When Workday says to slow down
+
+All Workday employers answer behind one front door, so they share one limit ([JOB-07](../process/specs/JOB-07.md), version 3).
+
+- Atlas waits as long as Workday says, or 5, 10, 20 and 30 seconds when it says nothing, and asks again, at most 4 times. After that it gives up that employer and goes on. After 3 employers in a row it leaves Workday for that run.
+- A wait of more than a minute is not sat out. No Workday employer is asked until it has passed.
+- After the first warning there are at least 3 seconds between two Workday requests.
+- Workday gets at most 600 requests or 15 minutes of a run, so the other sources are still read.
+- Postings read before a refusal or a limit are kept. The rest come next time, and nothing of that employer is marked as closed.
+- Employers not reached go first next time, then those refused.
+
 ## Compared with the older app
 
 While Atlas fetches, a card under New postings says what each app found, agreed in [JOB-08](../process/specs/JOB-08.md). It decides when the older app can go.
