@@ -5,20 +5,24 @@ The words are encrypted for one phone (RFC 8291), so Apple carries them without 
 The keys and the phones live in push.json beside the database, as the bank access does. No backup, log or answer carries it,
 so a restored copy or a second Atlas knows no phone and sends nothing.
 """
-import asyncio, base64, copy, json, logging, os, re, secrets, sys, threading
+import asyncio, base64, copy, hashlib, json, logging, os, re, secrets, sys, threading
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 import httpx, jwt
+from fastapi import APIRouter, Header
+from fastapi.responses import JSONResponse
+from pydantic import Field
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-import core
-from core import store
+import core, sections
+from core import Strict, authenticate, fail, note, store
 from settings import database, setting
 
+router = APIRouter()
 APPLE = ".push.apple.com"        # the only place a message goes
 CONTACT = "mailto:atlas@example.com"      # Apple wants one. It names neither the owner nor the private address
 LOOK = 20                        # seconds between two looks for a new notice
@@ -28,8 +32,10 @@ KEEP = 86400                     # seconds Apple may hold a message for a phone 
 SECONDS = 10                     # one message may take this long in all
 SIGNED,RENEW = 12*3600,6*3600    # how long a signature counts, and when a new one is made. Apple wants at most one an hour
 MOST = 5                         # phones
+REMEMBERED = 200                 # how many sent notices are remembered, which is as many as alerts.py keeps
 LINES,WIDTH = 6,120              # what a lock screen shows. Longer would not fit Apple's limit of 4 KB either
-FIELDS = {"id","endpoint","p256dh","auth","added","last","tried","tries","next","last_good","trouble"}      # of one phone
+# What is kept of one phone. load() drops an entry that lacks one of these, so a field added later needs a default there.
+FIELDS = {"id","endpoint","p256dh","auth","added","last","tried","tries","next","last_good","trouble"}
 TRANSPORT = None                 # tests put a pretend Apple here
 # At INFO these write each address, and a phone's address is a secret.
 for name in ("httpx","httpcore"): logging.getLogger(name).setLevel(logging.WARNING)
@@ -47,7 +53,7 @@ def unb64(text): return base64.b64decode(text+"="*(-len(text)%4),altchars=b"-_",
 def file(): return Path(database()).with_name("push.json")
 def whole(d):
     """Whether one phone's entry can be used. A damaged one is left out, so that it holds up no other phone."""
-    return isinstance(d,dict) and FIELDS<=d.keys() and isinstance(d["last"],list) and len(d["last"])==2 and all(isinstance(x,(int,float)) for x in (*d["last"],d["tries"],d["next"]))
+    return isinstance(d,dict) and FIELDS<=d.keys() and isinstance(d["last"],list) and len(d["last"])==2 and all(isinstance(x,(int,float)) and abs(x)<2**53 for x in (*d["last"],d["tries"],d["next"])) and isinstance(d["trouble"],(dict,type(None)))
 def load():
     """What is held. A damaged file or key means that the owner turns alerts on again."""
     with _lock:
@@ -58,7 +64,8 @@ def load():
         if data.get("key"):
             try: private(data)
             except (ValueError,TypeError,AttributeError): data = {}      # no phone would take a message signed with another key
-        return {**data,"devices":[d for d in data.get("devices") or [] if whole(d)],"gone":data.get("gone") or []}
+        held = lambda name: data[name] if isinstance(data.get(name),list) else []
+        return {**data,"devices":[d for d in held("devices") if whole(d)],"gone":held("gone"),"sent":held("sent")}
 def save(data):
     global _unsaved
     with _lock:
@@ -120,8 +127,11 @@ def signature(key,host):
             _signed[own,host] = (at,token)
     return f"vapid t={token}, k={own}"
 
-def add(endpoint,p256dh,auth):
-    """Turn alerts on for a phone. Nothing from before is sent. Returns its id."""
+def name(endpoint):
+    """A phone's id. The phone can work it out itself, and nobody can work the address out from it."""
+    return hashlib.sha256(endpoint.encode()).hexdigest()[:16]
+def add(endpoint,p256dh,auth,instead=None):
+    """Turn alerts on for a phone. Nothing from before is sent. Returns its id. instead is the id the same phone had before."""
     if not home(): raise Trouble("Atlas has no private https address, so a phone cannot open it")
     if not address(endpoint): raise Trouble("Alerts go through Apple only, so this works on an iPhone or iPad")
     try:
@@ -131,16 +141,16 @@ def add(endpoint,p256dh,auth):
     except ValueError: raise Trouble("The phone gave no usable key. Try again") from None
     with store(False) as c: last = c.execute("SELECT id,at FROM notices ORDER BY id DESC LIMIT 1").fetchone() or (0,core.now()-.001)
     with _lock:
-        data = load()
+        data = load(); id = name(endpoint)
+        if instead!=id: data["devices"] = [d for d in data["devices"] if d["id"]!=instead]
         if not data.get("key"): raise Trouble("Atlas's own key has changed. Reload the page and try again")
-        same = next((d for d in data["devices"] if d["endpoint"]==endpoint),None)
-        if same: same.update(p256dh=p256dh,auth=auth,trouble=None); id = same["id"]
+        same = next((d for d in data["devices"] if d["id"]==id),None)
+        if same: same.update(p256dh=p256dh,auth=auth,trouble=None)
         else:
             if len(data["devices"])>=MOST: raise Trouble(f"Atlas sends to {MOST} phones at most. Turn one off first")
-            id = secrets.token_hex(8)
             data["devices"].append(dict(id=id,endpoint=endpoint,p256dh=p256dh,auth=auth,added=iso(core.now()),
                 last=list(last),tried=None,tries=0,next=0,last_good=None,trouble=None))
-        save(data)
+        save({**data,"gone":[]})      # whoever turns alerts on has seen that a phone was taken off
     return id
 def remove(id):
     """Turn alerts off for a phone. False if there is none by this id."""
@@ -152,6 +162,12 @@ def status():
     """What the page may show: no address and no key."""
     data = load()
     return dict(devices=[{k:d[k] for k in ("id","added","last_good","trouble")} for d in data["devices"]],gone=data["gone"])
+def on():
+    """Whether alerts go to a phone at all."""
+    return bool(home() and load()["devices"])
+def sent():
+    """To how many phones each notice went, by its number and time. A number alone may mean another one after a restore."""
+    return {(id,at):n for id,at,n in load()["sent"]}
 
 def since(c,last):
     """The notices after the last one dealt with, oldest first."""
@@ -175,15 +191,18 @@ def pack(title,body,silent):
     return json.dumps(dict(web_push=8030,notification=dict(title=title,body=body,navigate=home(),silent=silent)),ensure_ascii=False).encode("utf-8","replace")
 
 def after(c):
-    """What to send now: for each phone whose turn it is, the message and the last notice in it."""
+    """What to send now: for each phone whose turn it is, the message and the notices in it, the newest last."""
     at,work = core.now(),[]
-    for d in load()["devices"] if home() else ():
-        new = [n for n in since(c,d["last"]) if at-n[1]<=OLDEST]
+    devices = load()["devices"] if home() else []
+    real = sections.teller(c) if devices else None
+    for d in devices:
+        # What was told about a sample computer or service is shown on the page at most. A phone rings for real ones only.
+        new = [(id,when,kind,json.dumps(told)) for id,when,kind,lines in since(c,d["last"]) if at-when<=OLDEST and (told:=real(json.loads(lines)))]
         if not new: continue
         last = [new[-1][0],new[-1][1]]
         # A notice not tried yet goes at once. Otherwise the wait counts, unless the clock was put back meanwhile.
         if last==d["tried"] and 0<d["next"]-at<=WAITS[-1]: continue
-        work.append((d,message(new),last))
+        work.append((d,message(new),[[n[0],n[1]] for n in new]))
     return work
 
 async def post(url,headers,body):
@@ -204,7 +223,8 @@ def reason(code,date,body):
     if said=="BadJwtToken":
         try: off = abs(parsedate_to_datetime(date).timestamp()-core.now())
         except (TypeError,ValueError): off = 0
-        if off>600: return f"Apple refused the message because this computer's clock is wrong by about {round(off/60)} minutes. Set the clock"
+        wrong = f"{round(off/60)} minutes" if off<7200 else f"{round(off/3600)} hours"
+        if off>600: return f"Apple refused the message because this computer's clock is wrong by about {wrong}. Set the clock"
         return "Apple refused Atlas's signature. Check this computer's clock"
     if code==429: return "Apple is receiving too many messages from Atlas"
     if code>=500: return f"Apple's push service has a problem of its own ({code})"
@@ -222,8 +242,9 @@ async def send(key,device,text):
     except (httpx.HTTPError,OSError): return "Apple could not be reached"
     except Exception as e: print("Alert not sent:",type(e).__name__,file=sys.stderr); return "Atlas could not send the message"
     return None if 200<=code<300 else "gone" if code in (404,410) else reason(code,date,answer)
-def settle(id,why,last=None):
-    """Write down how it went. last is the newest notice in the message, or None for a test."""
+def settle(id,why,notices=()):
+    """Write down how it went. notices are those in the message, the newest last, and none for a test."""
+    last = notices[-1] if notices else None
     with _lock:
         data,at = load(),core.now()
         d = next((d for d in data["devices"] if d["id"]==id),None)
@@ -233,7 +254,11 @@ def settle(id,why,last=None):
             data["gone"] = [*data["gone"],dict(id=id,at=iso(at))][-MOST:]
         elif why is None:
             d.update(last_good=iso(at),trouble=None,next=0)
-            if last: d.update(last=last,tried=None,tries=0)
+            if last:
+                d.update(last=last,tried=None,tries=0)
+                count = {(i,t):n for i,t,n in data["sent"]}
+                for i,t in notices: count[i,t] = count.get((i,t),0)+1
+                data["sent"] = [[i,t,n] for (i,t),n in count.items()][-REMEMBERED:]
         else:
             d["trouble"] = dict(since=(d["trouble"] or {}).get("since") or iso(at),why=why)
             if last:
@@ -243,8 +268,8 @@ def settle(id,why,last=None):
 def deliver(work):
     """Send to all phones at the same time, so that none waits for another. Only for a thread: it waits."""
     key = private(load())
-    async def one(d,text,last):
-        try: settle(d["id"],await send(key,d,text),last)
+    async def one(d,text,notices):
+        try: settle(d["id"],await send(key,d,text),notices)
         except Exception as e: print("Alert not settled:",type(e).__name__,file=sys.stderr)      # an error here must not end the others
     async def every(): await asyncio.gather(*(one(*w) for w in work))
     asyncio.run(every())
@@ -268,3 +293,52 @@ async def forever():
         await asyncio.sleep(LOOK)
         try: await asyncio.to_thread(tick)
         except Exception as error: print("Alert sending failed:",type(error).__name__,file=sys.stderr)
+
+def owner(authorization):
+    with store(False) as c: authenticate(c,authorization,"owner")
+def noted(action):
+    with store() as c: note(c,"owner",action,{})
+def full(): fail(503,"Atlas cannot store this on its disk, so nothing was changed")
+class Nothing(Strict):
+    request_id:str|None=Field(default=None,max_length=96)      # a page may send one with every change. Nothing here needs it
+class Phone(Nothing):
+    endpoint:str=Field(min_length=1,max_length=2000)
+    p256dh:str=Field(min_length=1,max_length=200)
+    auth:str=Field(min_length=1,max_length=100)
+    instead:str|None=Field(default=None,max_length=64)
+class Which(Nothing):
+    id:str=Field(min_length=1,max_length=64)
+
+# These wait for the disk or for Apple, so they are plain functions, which the server runs in threads of their own.
+@router.get("/v1/push")
+def view(authorization:str|None=Header(None)):
+    owner(authorization)
+    if not home(): return dict(ready=False,key=None,most=MOST,**status())      # no phone can reach this Atlas
+    try: key = public()
+    except OSError: full()
+    return dict(ready=True,key=key,most=MOST,**status())
+@router.post("/v1/push/devices")
+def turn_on(req:Phone,authorization:str|None=Header(None)):
+    owner(authorization)
+    try: id = add(req.endpoint,req.p256dh,req.auth,req.instead)
+    except Trouble as e: fail(422,str(e))
+    except OSError: full()
+    noted("push:on")
+    return dict(id=id)
+@router.post("/v1/push/devices/{id}/remove")
+def turn_off(id:str,req:Nothing,authorization:str|None=Header(None)):
+    owner(authorization)
+    try: known = remove(id)
+    except OSError: full()
+    if known: noted("push:off")
+    return dict(id=id,removed=known)      # asked twice it is off just the same
+@router.post("/v1/push/test")
+def try_it(req:Which,authorization:str|None=Header(None)):
+    owner(authorization)
+    try: why = trial(req.id)
+    except KeyError: fail(404,"Atlas does not send to this phone. Turn alerts on again")
+    return dict(sent=why is None,why="Apple no longer knows this phone, so it was taken off. Turn alerts on again" if why=="gone" else why)
+@router.get("/manifest.webmanifest")
+def manifest():
+    """What the phone needs to keep Atlas on the Home Screen as an app of its own. Only then may it ring."""
+    return JSONResponse(dict(id="/",name="Atlas",short_name="Atlas",start_url="/",scope="/",display="standalone",background_color="#0d0f12",theme_color="#0d0f12"),media_type="application/manifest+json")

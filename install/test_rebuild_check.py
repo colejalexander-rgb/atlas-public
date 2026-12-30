@@ -56,6 +56,7 @@ class SecondAtlas(unittest.TestCase):
         self.assertGreaterEqual(len(names),6)
         for name in names: self.assertRegex(self.rebuild,rf'\n      {name}: ""\n',name+" has to be empty in the second Atlas")
         self.assertIn("ATLAS_OWNER_TOKEN: ${ATLAS_OTHER_TOKEN:?",self.rebuild)
+        self.assertRegex(self.rebuild,r'\n      ATLAS_PRACTICE: "off" ')      # the same page as the installed one, and it asks nobody
     def test_it_cannot_touch_the_installed_one(self):
         self.assertIn("\nname: atlas-rebuild\n",self.rebuild); self.assertIn('ports: !override ["127.0.0.1:8877:8000"]',self.rebuild)
         self.assertIn('volumes: !override ["state:/state"]',self.rebuild); self.assertIn('restart: "no"',self.rebuild)

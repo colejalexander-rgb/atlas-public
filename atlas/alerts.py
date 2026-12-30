@@ -1,4 +1,4 @@
-"""Turns status problems into as few notices as possible. Delivery is simulated: notices are stored and shown, never sent.
+"""Turns status problems into as few notices as possible. They are stored and shown here, and push.py sends them to the owner's phone.
 
 One notice covers every problem found by the same check, and a problem is told once however often it repeats.
 Recovery is told after ten clear minutes, so a service that comes and goes causes two notices, not twenty.
@@ -130,10 +130,16 @@ async def forever():
     finally: looked = None
 
 def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
+def shown(rows):
+    """Notices as the page gets them. Each says whether it went to a phone or is only shown on the page."""
+    import push
+    sent = push.sent()
+    return [dict(at=iso(at),kind=kind,lines=lines,delivery="phone" if (id,at) in sent else "page",phones=sent.get((id,at),0)) for id,at,kind,lines in rows]
 def view(c):
-    return dict(delivery="simulated",
+    import push
+    return dict(delivery="phone" if push.on() else "page",
         open=[dict(source=s,text=t,held=bool(h),clearing=x is not None) for s,t,h,x in c.execute("SELECT source,text,held,clear_since FROM alerts ORDER BY source,key")],
-        notices=[dict(at=iso(a),kind=k,lines=json.loads(l),delivery="simulated") for a,k,l in c.execute("SELECT at,kind,lines FROM notices ORDER BY id DESC LIMIT ?",(SHOWN,))],
+        notices=shown((i,a,k,json.loads(l)) for i,a,k,l in c.execute("SELECT id,at,kind,lines FROM notices ORDER BY id DESC LIMIT ?",(SHOWN,))),
         planned=[dict(source=s,until=iso(u)) for s,u in c.execute("SELECT source,until FROM planned WHERE until>? ORDER BY source",(core.now(),))])
 
 class Planned(Request):

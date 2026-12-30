@@ -28,7 +28,7 @@ async function test(){
  // An open page rechecks status. A failed check replaces the last all-clear.
  const statusText=()=>JSON.stringify([$('#status'),$('#hosts')])
  assert.match(statusText(),/Status unknown/)
- data.overview.alerts={delivery:'simulated',open:[],planned:[{source:'h',until:'2026-12-28T12:00:00Z'}],notices:[{at:'2026-12-28T04:00:00Z',kind:'problem',lines:['h: web is stopped']}]}
+ data.overview.alerts={delivery:'page',open:[],planned:[{source:'h',until:'2026-12-28T12:00:00Z'}],notices:[{at:'2026-12-28T04:00:00Z',kind:'problem',lines:['h: web is stopped']}]}
  data.overview.status={overall:'ok',alerts:[],sources:[{id:'h',feed:'healthy',condition:'up',services:[],backup:{status:'healthy',age_hours:5}}]}
  await tick()
  assert.match(statusText(),/All reporting and healthy/)

@@ -1,4 +1,4 @@
-"""ALERT-01, the sender, against a pretend Apple and a pretend phone. PUSH-1 to PUSH-5. No real phone and no real push service."""
+"""ALERT-01, the sender and its routes, against a pretend Apple and a pretend phone. PUSH-1 to PUSH-6. smoke_push.py has the page. No real phone and no real push service."""
 import base64, contextlib, io, json, logging, os, stat, threading, time, unittest
 from email.utils import formatdate
 from pathlib import Path
@@ -7,6 +7,7 @@ import httpx, jwt
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from fastapi.testclient import TestClient
 from api_case import ApiCase, lasting
 import alerts, app, push, recovery
 
@@ -114,10 +115,10 @@ class Place(PushCase):
 class Right(PushCase):
     def test_a_real_problem_and_its_end(self):
         """From a host's report to the phone, with alerts.py deciding as ever."""
-        self.scoped("rep","report"); p = self.phone(); iso = lambda: push.iso(self.clock)
+        os.environ["ATLAS_LIVE_STATUS"] = "on"; self.scoped("rep","report"); p = self.phone(); iso = lambda: push.iso(self.clock)
         def report(state):
             self.clock += 1
-            self.ok("rep","status/report",reading=dict(id="pc",kind="host",mode="active",last_attempt="success",last_attempt_at=iso(),last_success_at=iso(),max_age_minutes=5,
+            self.ok("rep","status/report",reading=dict(id="pc",simulated=False,kind="host",mode="active",last_attempt="success",last_attempt_at=iso(),last_success_at=iso(),max_age_minutes=5,
                 payload=dict(condition="up",services=[dict(name="web",state=state)],backup=dict(result="success",completed_at=iso(),restore_verified=True,restore_at=iso()))))
             alerts.tick()
         report("running"); self.assertEqual([],self.pass_()); report("stopped"); self.pass_(); report("running"); self.pass_(11*MIN); report("running"); self.pass_()
@@ -242,7 +243,7 @@ class Failing(PushCase):
     def test_apples_reasons_in_words(self):
         p = self.phone(); at = self.clock
         def said(code,why,date=at): self.answers[p.endpoint] = httpx.Response(code,json=dict(reason=why),headers={"Date":formatdate(date,usegmt=True)}); return push.trial(p.id)
-        self.assertIn("wrong by about 180 minutes",said(403,"BadJwtToken",at-3*HOUR)); self.assertIn("Check this computer's clock",said(403,"BadJwtToken"))
+        self.assertIn("wrong by about 3 hours",said(403,"BadJwtToken",at-3*HOUR)); self.assertIn("wrong by about 60 minutes",said(403,"BadJwtToken",at+HOUR)); self.assertIn("Check this computer's clock",said(403,"BadJwtToken"))
         self.assertIn("off and on again",said(400,"VapidPkHashMismatch")); self.assertIn("too many",said(429,"TooManyRequests"))
         self.assertEqual("Apple refused the message (400)",said(400,"<script>words from outside"))
         self.answers[p.endpoint] = httpx.Response(403,content=b"["*9000); self.assertIn("(403)",push.trial(p.id))
@@ -288,6 +289,9 @@ class Kept(PushCase):
     def test_the_key_stays_the_same(self):
         first = push.public(); self.phone(); self.assertEqual(first,push.public()); self.assertEqual(65,len(unb64(first)))
     def test_a_damaged_file_means_off(self):
+        for name in ("devices","gone","sent"): self.phone(); push.file().write_text(json.dumps({**push.load(),name:5})); self.assertEqual([],push.load()[name])
+        for name,value in (("trouble",5),("last",[2**70,1]),("next","x")):
+            self.phone(); data = push.load(); data["devices"][0][name] = value; push.save(data); self.assertEqual([],push.status()["devices"])
         p = self.phone(); push.file().write_text("{"); self.notice("a"); self.assertEqual([],self.pass_())
         with self.assertRaisesRegex(push.Trouble,"key has changed"): push.add(**p.keys())
         push.public(); push.add(**p.keys()); self.assertEqual(1,len(push.status()["devices"]))
@@ -299,7 +303,60 @@ class Kept(PushCase):
     def test_only_the_id_removes(self):
         p = self.phone(); self.assertFalse(push.remove("x")); self.assertTrue(push.remove(p.id)); self.assertFalse(push.remove(p.id))
         with self.assertRaises(KeyError): push.trial(p.id)
-    def test_nothing_switches_it_on_yet(self):
-        self.assertNotIn("push",app.MODULES); self.assertNotIn("push.forever",Path(app.__file__).read_text(encoding="utf-8"))
+    def test_the_running_server_sends_by_itself(self):
+        p = self.phone(); self.notice("a")
+        with patch.object(push,"LOOK",.02), TestClient(app.app,base_url="http://localhost"):
+            end = time.time()+5
+            while not self.device(p)["last_good"] and time.time()<end: time.sleep(.01)
+        self.assertEqual(["a"],[n["body"] for n in self.got(p)]); n = len(self.asked); self.notice("b"); time.sleep(.1); self.assertEqual(n,len(self.asked),"It ends with the server")
+
+class Routes(PushCase):
+    def on(self,phone,code=200,**more):
+        r = self.post("owner","push/devices",**phone.keys(),**more); self.assertEqual(code,r.status_code,r.text); return r.json()
+    def test_on_test_and_off(self):
+        first = self.get("owner","push"); self.assertEqual((True,[],[],5),tuple(first[k] for k in ("ready","devices","gone","most"))); self.assertEqual(65,len(unb64(first["key"])))
+        p = Phone("one"); p.id = self.on(p)["id"]; self.assertEqual([p.id],[d["id"] for d in self.get("owner","push")["devices"]])
+        self.assertEqual(dict(sent=True,why=None),self.ok("owner","push/test",id=p.id)); self.assertEqual("Atlas: test",self.got(p)[0]["title"])
+        self.answers[p.endpoint] = 503; self.assertIn("(503)",self.ok("owner","push/test",id=p.id)["why"])
+        self.answers[p.endpoint] = 410; self.assertIn("taken off",self.ok("owner","push/test",id=p.id)["why"]); self.refused(404,"owner","push/test",id=p.id)
+        now = self.get("owner","push"); self.assertEqual(([],[p.id]),(now["devices"],[g["id"] for g in now["gone"]]))
+        self.on(p); self.assertEqual([],self.get("owner","push")["gone"])
+        for known in (True,False): self.assertEqual(known,self.ok("owner",f"push/devices/{p.id}/remove")["removed"])
+        self.assertEqual(["push:off","push:on","push:on"],[a["action"] for a in self.get("owner","audit?kind=events") if a["action"].startswith("push")])
+    def test_only_the_owner(self):
+        self.scoped("helper","read","task","memory","home","report"); self.scoped("maker","worker"); p = self.phone(); before = push.file().read_text()
+        for who in ("helper","maker"):
+            self.get(who,"push",403); self.refused(403,who,"push/devices",**Phone("x").keys()); self.refused(403,who,"push/test",id=p.id); self.refused(403,who,f"push/devices/{p.id}/remove")
+        self.assertEqual(401,self.http.get("/v1/push").status_code); self.assertEqual(before,push.file().read_text()); self.assertEqual([],self.asked)
+    def test_no_answer_holds_a_secret(self):
+        p = Phone("one"); said = json.dumps([self.get("owner","push"),self.on(p),self.get("owner","push"),self.ok("owner","push/test",id=push.name(p.endpoint)),self.get("owner","audit?kind=events"),self.get("owner","overview")])
+        bad = self.refused(422,"owner","push/devices",**{**p.keys(),"endpoint":"https://evil.example/SECRET-one"})
+        for secret in ("SECRET-one",p.keys()["auth"],p.keys()["p256dh"],"PRIVATE"): self.assertNotIn(secret,said+bad)
+        self.assertNotIn(b"SECRET-one",b"".join(x.read_bytes() for x in push.file().parent.glob("t.db*")))
+    def test_a_new_address_takes_the_place_of_the_old_one(self):
+        old,new = Phone("old"),Phone("new"); self.get("owner","push")
+        for n in range(4): self.on(Phone(str(n)))
+        id = self.on(old)["id"]; self.assertIn("5 phones",self.on(new,422)["detail"]); made = self.on(new,instead=id)["id"]
+        now = [d["id"] for d in push.status()["devices"]]; self.assertEqual((5,True,False),(len(now),made in now,id in now)); self.assertEqual(made,self.on(new,instead=made)["id"]); self.assertEqual(5,len(push.status()["devices"]))
+    def test_the_disk_is_full(self):
+        p = self.phone()
+        with patch.object(push,"save",side_effect=OSError("full")):
+            for path,body in ((f"push/devices/{p.id}/remove",{}),("push/devices",Phone("x").keys())): self.assertIn("nothing was changed",self.refused(503,"owner",path,**body))
+        self.assertEqual([p.id],[d["id"] for d in push.status()["devices"]]); push.file().unlink()
+        with patch.object(push,"save",side_effect=OSError("full")): self.get("owner","push",503)
+    def test_an_atlas_without_a_private_address_makes_nothing(self):
+        del os.environ["ATLAS_TS_HOST"]; now = self.get("owner","push"); self.assertEqual((False,None),(now["ready"],now["key"])); self.assertFalse(push.file().exists())
+    def test_the_notices_say_where_they_went(self):
+        said = lambda: (lambda a:(a["delivery"],[(n["delivery"],n["phones"]) for n in a["notices"]]))(self.get("owner","overview")["alerts"])
+        self.notice("a"); self.assertEqual(("page",[("page",0)]),said()); one = self.phone(); self.phone("two"); self.assertEqual(("phone",[("page",0)]),said())
+        self.answers[one.endpoint] = 503; self.notice("b"); self.pass_(); self.assertEqual(("phone",[("phone",1),("page",0)]),said())
+        self.answers.clear(); self.pass_(60); self.assertEqual(("phone",[("phone",2),("page",0)]),said())
+        os.environ["ATLAS_PRACTICE"] = "off"; self.assertEqual(("phone",[("phone",2),("page",0)]),said())
+        self.sql("UPDATE notices SET at=at-1"); self.assertEqual(("phone",[("page",0),("page",0)]),said())      # the same numbers in another database
+    def test_a_sample_never_rings(self):
+        p = self.phone(); self.notice("sample-computer: web is stopped"); self.assertEqual([],self.pass_()); self.notice("sample-computer is down","pc is down"); self.pass_()
+        self.assertEqual(["pc is down"],[n["body"] for n in self.got(p)]); self.assertEqual([],self.pass_())
+    def test_the_manifest(self):
+        r = self.http.get("/manifest.webmanifest"); self.assertEqual((200,"application/manifest+json"),(r.status_code,r.headers["content-type"])); self.assertEqual(("Atlas","standalone","/"),tuple(r.json()[k] for k in ("name","display","start_url")))
 
 if __name__=="__main__": unittest.main()
