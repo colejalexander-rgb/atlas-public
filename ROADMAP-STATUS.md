@@ -30,7 +30,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | Outside check | A message when the copy away from the computer is too old | Nothing |
 | On the desktop | The above installed, and the rebuild test | A, B and C, and the owner's yes for each change |
 
-After the sprint come milestones 3 to 7. Open beside the sprint:
+After the sprint come milestones 3 to 7. Specs for the next round are merged and not built: a message on the phone when something breaks ([ALERT-01](process/specs/ALERT-01.md)), scheduled jobs on Services ([SERV-05](process/specs/SERV-05.md)), ratings for postings Atlas found ([JOB-09](process/specs/JOB-09.md)) and the resale test on a page ([INCOME-02](process/specs/INCOME-02.md)). Open beside the sprint:
 
 - The open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
 - The owner's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
