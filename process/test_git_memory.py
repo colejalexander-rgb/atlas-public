@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from git_memory import BRIEF, FOLDER, inspect, compare
 
 
@@ -16,6 +17,12 @@ class GitMemory(unittest.TestCase):
     def test_a_note_from_before_the_rename_still_counts(self):
         old = {k: v.replace('Project: ATLAS', 'Project: RELAY') for k, v in snapshot().items()}
         self.assertEqual(compare(old, {**old, **snapshot(9,'next')}), [])
+
+    def test_the_repositorys_own_notes_can_be_read(self):
+        root = Path(__file__).resolve().parents[1]
+        files = {p: (root/p).read_text('utf-8') for p in [BRIEF, *(FOLDER+n.name for n in (root/FOLDER).glob('*.md'))]}
+        self.assertGreater(len(files), 1)
+        inspect(files)
 
     def test_one_choice_line_and_no_other_extra(self):
         path = FOLDER+'git-memory-20261229.md'
