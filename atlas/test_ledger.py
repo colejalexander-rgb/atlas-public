@@ -3,7 +3,7 @@ written by that app's own code on made-up input."""
 import copy, json, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-from api_case import ApiCase
+from api_case import ApiCase, lasting
 import app, ledger, recovery
 import ledger_shape as shape
 
@@ -180,7 +180,7 @@ class Kept(ApiCase):
         self.assertEqual(401,self.http.get("/v1/ledger/records").status_code)
     def test_history_holds_counts_only(self):
         self.bring(); newer = copy.deepcopy(OLDER); newer[DATA]["transactions"].popitem(); self.refused(409,"owner","ledger/import",records=shape.write(newer)); self.bring(newer,replace=True)
-        text = str(self.sql("SELECT * FROM audit"))+str(self.sql("SELECT * FROM request_log"))+json.dumps(self.get("owner","ledger"))
+        text = lasting(str(self.sql("SELECT * FROM audit"))+str(self.sql("SELECT * FROM request_log"))+json.dumps(self.get("owner","ledger")))
         for private in ("Corner","1500","150055","TRN-","Example Bank","Made-up car"): self.assertNotIn(private,text)
         self.assertIn("ledger:import",text)
     def test_a_recovery_copy_keeps_them(self):
