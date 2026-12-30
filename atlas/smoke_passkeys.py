@@ -29,7 +29,7 @@ def person(b,url,width):
     try: yield page
     finally: context.close()
 def enter(page):
-    page.click("#passkey-in"); page.get_by_text("Authenticated simulation").wait_for()
+    page.click("#passkey-in"); page.get_by_text("Signed in to Atlas").wait_for()
 def overview(url,key):
     asked = urllib.request.Request(url+"/v1/overview",headers={"Authorization":key,"Host":HOST,"X-Forwarded-Proto":"https"})
     try: return urllib.request.urlopen(asked).status
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_TS_HOST=HOS
             def hold(route): asked.append(route); route.fulfill(status=503,json={"detail":"Database busy"}) if trouble.startswith("busy") else None
             if trouble!="none": phone.route("**/v1/overview",hold)
             phone.click("#passkey-in")
-            if trouble=="none": says(phone,"Authenticated simulation")
+            if trouble=="none": says(phone,"Signed in to Atlas")
             elif trouble.startswith("busy"):
                 says(phone,"Database busy")
                 if trouble=="busy twice":      # pressing again must not forget the first key

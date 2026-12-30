@@ -47,7 +47,7 @@ If you start Atlas later from a new window, run the first line again. Otherwise 
 
 1. Open <http://127.0.0.1:8876>. That address always means "this computer".
 2. Under **Sign in**, paste the token into **Sandbox credential**.
-3. Press **Connect / refresh**. You should see "Authenticated simulation".
+3. Press **Connect / refresh**. You should see "Signed in to Atlas".
 
 <img src="images/atlas-sign-in.png" width="320" alt="The Atlas page before signing in. It has a tag saying Sandbox, Sample data, a Sandbox credential box, and the buttons Connect / refresh and Disconnect.">
 

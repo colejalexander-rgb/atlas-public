@@ -64,6 +64,11 @@ class Projects(Case):
 
 class Readings(Case):
     def setUp(self): super().setUp(); self.add()
+    def test_the_page_can_tell_real_from_made_up(self):
+        real = lambda who="owner":self.get(who,"overview")["real_changes"]
+        self.ok("owner","changes/sample"); self.assertIs(False,real()); self.trouble(); self.assertIs(False,real())
+        self.send(self.change()); self.assertIs(True,real()); self.assertIs(False,real("phone"))
+        self.trouble(); self.assertIs(True,real()); self.ok("owner","changes/projects/remove",repo=REPO,revision=1); self.assertIs(False,real())
     def test_each_result_arrives_as_itself(self):
         for states,state,need,passed in ((("passed","passed"),"passed","ready",2),(("passed","failed","running"),"failed","failed",1),(("stopped","passed"),"stopped","failed",1),
                 (("running","passed"),"running","waiting",1),(("missing","passed"),"missing","waiting",1),(("skipped","passed"),"skipped","waiting",1),(("unknown","passed"),"unknown","waiting",1),((),"none","waiting",0)):

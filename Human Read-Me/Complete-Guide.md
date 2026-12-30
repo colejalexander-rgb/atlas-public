@@ -230,7 +230,7 @@ If you start Atlas later from a new window, run the first line again. Otherwise 
 
 1. Open <http://127.0.0.1:8876>. That address always means "this computer".
 2. Under **Sign in**, paste the token into **Sandbox credential**.
-3. Press **Connect / refresh**. You should see "Authenticated simulation".
+3. Press **Connect / refresh**. You should see "Signed in to Atlas".
 
 <img src="images/atlas-sign-in.png" width="320" alt="The Atlas page before signing in. It has a tag saying Sandbox, Sample data, a Sandbox credential box, and the buttons Connect / refresh and Disconnect.">
 
@@ -998,7 +998,7 @@ Each app is compared with the old one on the same input, and has a tested way ba
 
 #### Also next: Atlas as the place where you build software
 
-You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done. You said yes to the second, and it is being switched on for the desktop. Each step is useful alone:
+You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done. The second runs on your desktop since 30 December 2026. Each step is useful alone:
 
 1. **Public projects are tested by GitHub**, which is free for them.
 2. **You see every change and its tests in Atlas**, on your phone too.

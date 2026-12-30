@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     # Listed through the page itself, with the address as someone would copy it.
     page.get_by_text("Choose the projects").click(); page.get_by_label("Account and name",exact=False).fill("https://github.com/maker/tool"); page.get_by_text("Add project",exact=True).click()
     check(page,"never-read",["maker/tool","not read yet","GitHub was never asked."],["All is well","No change is open"])
+    tag = lambda:page.locator("header .tag").inner_text(); assert tag()=="Sandbox · Sample data",tag()
     reader = Actor(url,owner.ask("identities",name="reader",scopes=["report"])["token"])
     def report(*found,**more): time.sleep(.01); reader.ask("changes/report",**{**dict(repo="maker/tool",private=False,simulated=False,observed_at=now()),**({} if "trouble" in more else dict(changes=list(found))),**more})
     report(trouble="unreachable"); check(page,"unreachable-first",["GitHub cannot be reached","There is no list yet."],["All is well","No change is open"])
@@ -96,10 +97,14 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     page.wait_for_timeout(300); assert not page.get_by_text("Change 46",exact=True).is_visible(),"an answer from before the pause is shown"
     held[-1].continue_(); page.get_by_text("Change 46",exact=True).wait_for(); page.unroute("**/v1/changes")
     assert before>1000 and abs(page.evaluate("scrollY")-before)<30 and page.evaluate("document.activeElement.closest('.change')?.change")=="maker/tool #46",("the place is lost after a while away",before,page.evaluate("scrollY"))
+    # The line at the top of every page never calls a list from GitHub sample data.
+    assert tag()=="Sandbox · Sample data, except pull requests",tag()
+    for width,theme in looks(page,(320,390,1440)): assert not sideways(page) and page.locator("header .tag").evaluate("n=>n.scrollWidth<=n.clientWidth+1"),(width,theme)
     # Atlas itself cannot be asked: the old list must go.
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); assert comes(lambda:"nothing here is current" in words(page),True) and not page.locator(".change").count(); page.unroute("**/v1/**")
     # The samples, for trying the page without GitHub.
     owner.ask("changes/projects/remove",repo="maker/tool",revision=1); refresh(page); page.wait_for_timeout(500)
+    assert tag()=="Sandbox · Sample data",tag()
     if not page.get_by_text("Add sample changes").is_visible(): page.get_by_text("Choose the projects").click()
     page.get_by_text("Add sample changes").click()
     check(page,"samples",["sample/busy-app #21","sample data","Nothing open in sample/quiet-app.","by Tidy for Tidy the inbox"],["maker/tool"])

@@ -100,7 +100,7 @@ with tempfile.TemporaryDirectory() as d:
             assert page.locator("body.light").count()==1
             page.locator("#token").fill(token)
             page.locator("#connect").click()
-            page.get_by_text("Authenticated simulation").wait_for()
+            page.get_by_text("Signed in to Atlas").wait_for()
             def go(name): tab(page,name).click()
             # Status comes first, and says unknown until something reports.
             page.locator("#status").get_by_text("No host has reported yet.").wait_for()
@@ -165,7 +165,7 @@ with tempfile.TemporaryDirectory() as d:
             # The owner's apps hold their own records, so the made-up ones and the button that checks them are used with another sign-in.
             ask=urllib.request.Request(url+"/v1/identities",data=json.dumps({"request_id":"sample-reader","name":"sample-reader","scopes":["read"]}).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
             with urllib.request.urlopen(ask) as answer: reader=json.load(answer)["token"]
-            other=browser.new_page(viewport={"width":390,"height":844}); other.goto(url); other.locator("#token").fill(reader); other.locator("#connect").click(); other.get_by_text("Authenticated simulation").wait_for()
+            other=browser.new_page(viewport={"width":390,"height":844}); other.goto(url); other.locator("#token").fill(reader); other.locator("#connect").click(); other.get_by_text("Signed in to Atlas").wait_for()
             tab(other,"Apps").click(); other.get_by_role("heading",name="Job Search",exact=True).wait_for()
             other.get_by_text("Check sample workflows").click()
             other.get_by_text("$92.71 spendable after reserve").wait_for(timeout=5000)
@@ -257,7 +257,7 @@ with tempfile.TemporaryDirectory() as d:
             tablet.goto(url)
             tablet.locator("#token").fill(made)
             tablet.locator("#connect").click()
-            tablet.get_by_text("Authenticated simulation").wait_for()
+            tablet.get_by_text("Signed in to Atlas").wait_for()
             assert tablet.get_by_text("Stop all work").count()==0, "A limited sign-in is offered an owner control"
             tablet.close()
             page.get_by_text("Hide it").click()

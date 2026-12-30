@@ -17,7 +17,7 @@ const walk=(n,out)=>{if(typeof n==='string'){out.push(n);return out}
 async function main(){
  $('#token').value='x'
  await $('#connect').onclick()
- assert.equal($('#ws-message').textContent,'Authenticated simulation')
+ assert.equal($('#ws-message').textContent,'Signed in to Atlas')
  const press=t=>$('#tabs').children.find(n=>n.textContent===t).onclick()
  press('Apps')
  await new Promise(r=>setTimeout(r,20))
