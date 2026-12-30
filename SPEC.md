@@ -173,9 +173,9 @@ GitHub Actions produces a read-only summary on main. From a full checkout run `g
 
 30 December 2026. Refines v1. The owner sees total lines over real dates under Development, with the revision, its date and when it was counted, day totals and the model table. The image build counts the checkout it is built from, so every update recounts it. Only the counts reach Atlas, which needs no Git history or credentials. History before the public copy is kept in process/loc-seed.json and joined at the import commit. The counting rules of v1 hold, except that imports are named from the kept history. v1's sentence about running loc.py before building, and the packaged #76 baseline, no longer hold.
 
-The first build stage uses the official full Python image, pinned by digest, for the Git it holds. No package or new host. The first build on the desktop downloads about 400 MB and keeps about 1.6 GB in Docker's build cache. `docker builder prune` gets that space back. It removes unused build cache only, that of other projects too, and the next build downloads the image again. Running it is the owner's step.
+The first build stage installs Git into the same pinned Python image Atlas runs on, and is thrown away after counting. That asks one new address, Debian's package mirror, while building and only then. On the first build the desktop downloads about 35 MB, and Docker's build cache holds about 120 MB. `docker builder prune` gets that space back. It removes unused build cache only, that of other projects too, so the next build downloads again. Running it is the owner's step.
 
-A copy without its full history still builds. Under Development it then shows the recorded figures, with their revision and date, and says that this copy could not count its own history.
+The chart never stops a build. When the mirror cannot be reached, or the copy has no full history, the build goes on. Under Development it then shows the recorded figures, with their revision and date, and says that this copy could not count its own history. The next update tries again, the install too.
 
 Check with process/test_loc.py, atlas/test_ui.cjs and atlas/smoke_fuel.py.
 
