@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and Burble's weather (burble_weather.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py), Burble's weather (burble_weather.py) and the owner's bank records (bank.py), each off until switched on."""
 import asyncio, importlib, os, sqlite3
 from pathlib import Path
 from contextlib import contextmanager
@@ -20,7 +20,7 @@ from time import monotonic
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = ("worker_api","pool","workflow","modes","presence","schedules","monitor","controls","limits","results","reviews","pauses","costs","fuel","alerts","power","metrics","appviews",
-           "usage","radio","compare","projects","resolver","features","feature_steps","voice","services","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","ledger","burble")
+           "usage","radio","compare","projects","resolver","features","feature_steps","voice","services","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","ledger","bank","burble")
 
 _init_lock = Lock()
 
@@ -88,13 +88,13 @@ def db(write=True,wait=None):
 
 @asynccontextmanager
 async def lifespan(app):
-    import alerts, chat, denials
+    import alerts, bank, chat, denials
     with db(False):
         pass
     chat.sweep()
-    checks = asyncio.create_task(alerts.forever())
+    checks,banking = asyncio.create_task(alerts.forever()),asyncio.create_task(bank.forever())
     yield
-    checks.cancel()
+    checks.cancel(); banking.cancel()
     denials.flush()
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
