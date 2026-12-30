@@ -43,7 +43,7 @@ section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 .day{grid-column:1/-1;display:flex;align-items:flex-end;gap:1px;height:26px}.day i{flex:1;height:4px;background:var(--soft)}.day i.none{height:1px;background:var(--edge)}.day i.blind{height:9px;background:none;border:1px solid var(--soft)}.day i.down{align-self:flex-start;height:12px;background:var(--bad)}.key{font-size:13px}.state::before,.day i{forced-color-adjust:none}
 @media(min-width:700px){.service>summary{grid-template-columns:minmax(0,5fr) minmax(120px,2fr) minmax(0,8fr) minmax(0,4fr);column-gap:20px}.service .day{grid-area:1/3}.service .week{grid-column:4;text-align:right}}
 /* An open change at GitHub is a row like a service, without the strip. */
-.change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.group{margin-top:20px}.wrap{max-width:100%;overflow-wrap:anywhere}@media(min-width:700px){.change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.change .week{grid-column:1/-1;text-align:left}}
+.change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.group{margin-top:20px}.asking>*{visibility:hidden}.asking::before{content:"Loading open changes…";display:block;height:0;position:sticky;top:12px;color:var(--soft)}.wrap{max-width:100%;overflow-wrap:anywhere}@media(min-width:700px){.change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.change .week{grid-column:1/-1;text-align:left}}
 /* The agent map: a button for each agent, and a line with its number of messages for each pair that talks. */
 .crew{display:grid;gap:12px;margin-top:4px}.period{width:auto}.crew>*{min-width:0}.map{position:relative;overflow:hidden;background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius)}
 .who,.count,.line{position:absolute}.who{transform:translate(-50%,-50%);height:62px;padding:4px 8px;background:var(--open);text-align:left}.who>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.who.experiment{border-style:dashed}.state.off::before{background:none;border:2px solid var(--edge)}
@@ -1077,7 +1077,7 @@ const CHECKED={passed:'passed',failed:'failed',stopped:'stopped',running:'runnin
 const RESULTS={passed:'checks passed',failed:'checks failed',stopped:'a check was stopped',running:'checks running',missing:'a check is missing',skipped:'a check was skipped',none:'no required checks'}
 const TROUBLES={unreachable:'GitHub cannot be reached',limit:'GitHub’s hourly limit is used up',budget:'the reader used up its own hourly limit',broken:'GitHub’s answer made no sense','not-public':'no public project has this name'}
 const MARK={passed:'',failed:' stopped',stopped:' unhealthy',running:' off'}
-let changeAsked=0,changeForm=''
+let changeAsked=0,changeForm='',changeKept=null
 const changeState=x=>x.state==='unknown'?'unknown'+(x.last_state&&x.last_state!=='unknown'?' (was: '+RESULTS[x.last_state]+')':''):RESULTS[x.state]
 const named=x=>x.repo+' #'+x.number,keyOf=x=>'change '+named(x)
 function age(t){const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<60?many(m,'minute'):m<2880?many(Math.round(m/60),'hour'):many(Math.round(m/1440),'day')}
@@ -1112,16 +1112,18 @@ function changesList(d){
  const real=d.projects.filter(p=>!p.simulated),asked=(real.length?real:d.projects).map(p=>['limit','budget'].includes(p.trouble)?p.read_at:p.tried_at).filter(Boolean).sort().at(-1),lines=d.projects.map(projectLine).filter(Boolean),fine=d.projects.filter(p=>p.read_at&&!p.stale&&!p.trouble),quiet=fine.filter(p=>!p.open)
  const of=n=>d.changes.filter(x=>x.need===n),dark=d.changes.some(x=>x.state==='unknown'&&!x.draft)
  const calm=fine.length===d.projects.length&&!dark&&!of('ready').length&&!d.projects.some(p=>p.more)&&d.changes.every(x=>x.state==='running'||x.draft&&x.state==='passed')
- return [el('p',asked?'GitHub was last asked '+ago(asked)+'.':d.projects.some(p=>p.tried_at)?'GitHub could not be asked lately.':'GitHub was never asked.'),
+ return [el('p',asked?'GitHub was last asked '+ago(asked)+'.':(real.length?real:d.projects).some(p=>p.tried_at)?'GitHub could not be asked lately.':'GitHub was never asked.'),
   ...(calm?[el('p','All is well. '+(d.changes.length?'Nothing here needs you.':'No change is open.'))]:[]),...lines,
   ...(quiet.length&&!(calm&&!d.changes.length)?[el('p','Nothing open in '+quiet.map(p=>p.repo).join(', ')+'.')]:[]),
   ...NEEDS.flatMap(([n,title])=>of(n).length?[groupTitle(title+' · '+of(n).length),...of(n).map(changeView)]:[])]
 }
+// Taken as GitHub shows it, also as a whole address. Empty when it is no name.
+const projectName=t=>(String(t).trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+?)(?:\.git)?(?:[/?#].*)?$/)||[])[1]||''
 function projectForm(d){
  const box=el('details',''),name=box.words=el('input',''),label=el('label','Account and name, such as my-account/my-project')
  name.type='text';name.className='field';label.append(name)
  box.append(el('summary','Choose the projects'),el('p','Only public projects of your own, at most '+d.max_projects+'. This tells the reader what to ask about and changes nothing at GitHub.'),label,
-  action('Add project',()=>{const [,repo]=String(name.value).trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9-]+\/[A-Za-z0-9._-]+?)(?:\.git)?(?:[/?#].*)?$/)||[];if(!repo)throw Error('Give the account and the name as GitHub shows them, with a / between them, such as my-account/my-project.');return api('changes/projects',{repo})}),
+  action('Add project',()=>{const repo=projectName(name.value);if(!repo)throw Error('Give the account and the name as GitHub shows them, with a / between them, such as my-account/my-project.');return api('changes/projects',{repo})}),
   ...d.projects.filter(p=>!p.simulated).map(p=>{const b=action('Remove '+p.repo,()=>api('changes/projects/remove',{repo:p.repo,revision:p.revision}));b.className='wrap';return b}),
   d.projects.some(p=>p.simulated)?action('Remove sample changes',()=>api('changes/sample/clear',{},true)):action('Add sample changes',()=>api('changes/sample',{},true)))
  return box
@@ -1133,15 +1135,24 @@ function linkTasks(){
  if(from&&!from.contains(document.activeElement)){const b=[...from.children].find(b=>b.textContent.startsWith(text+': '));if(b)b.focus({preventScroll:true});else if(from.isConnected)focusTab()}
 }
 async function goTask(id){
- const current=session
+ const current=session,mine=going
  // The task may be newer than this page.
- if(!overview.tasks.some(t=>t.id===id)){try{await refresh()}catch(e){if(current===session)wm.textContent=e.message;return}if(current!==session)return}
+ if(!overview.tasks.some(t=>t.id===id)){try{await refresh()}catch(e){if(current===session)wm.textContent=e.message;return}if(current!==session||mine!==going||tab!=='Development')return}
  goTo('Work',()=>[...ws.children].find(n=>n.task===id)?.querySelector('button'))
 }
 // What was read a while ago must not stand as if it were current while the next answer is on its way.
-function dropChanges(){changesOf.clear();changesBox.replaceChildren()}
+function dropChanges(){changeAsked++;changesOf.clear();changesBox.className='';changesBox.replaceChildren()}
 function goChange(x){opened.add(keyOf(x));goTo('Development',()=>[...changesBox.children].find(n=>n.change===named(x))?.firstChild)}
-function lostChanges(why){changeAsked++;changesOf.clear();linkTasks();changesBox.replaceChildren(el('h2','Open changes'),el('p',why))}
+function lostChanges(why){const held=changesBox.contains?.(document.activeElement);changeAsked++;changeKept=null;changesOf.clear();linkTasks();changesBox.className='';changesBox.replaceChildren(el('h2','Open changes'),el('p',why));if(held)focusTab()}
+function heldChange(){
+ const at=document.activeElement,card=changesBox.contains?.(at)&&at.closest('.change')
+ return card?{change:card.change,which:at===card.firstChild?'summary':at.matches('a')?'a':'button'}:null
+}
+// Back after a while: the list keeps its room, so the place on the page stays, but it cannot be read until the next answer.
+function hideChanges(){
+ changeKept=heldChange();changeAsked++;changesOf.clear();linkTasks()
+ if(tab==='Development'&&changesBox.children.length)changesBox.className='asking'
+}
 async function loadChanges(){
  const current=session,mine=++changeAsked,old=()=>current!==session||mine!==changeAsked
  if(!overview.identity.scopes.includes('owner')){changesBox.replaceChildren(el('h2','Open changes'),el('p','Only the owner’s sign-in shows these.'));return}
@@ -1153,16 +1164,16 @@ async function loadChanges(){
  const key=JSON.stringify(d.projects.map(p=>[p.repo,p.revision]))
  if(key!==changeForm||!changeFormBox.children.length){
   // Typed words and the open form outlast a change of the list, unless that change is what was typed.
-  const was=changeFormBox.children[0],held=was?.contains?.(document.activeElement),form=projectForm(d),typed=was?.words.value.trim()||''
+  const was=changeFormBox.children[0],held=was?.contains?.(document.activeElement),form=projectForm(d),typed=projectName(was?.words.value||'').toLowerCase()
   changeForm=key;changeFormBox.replaceChildren(form)
-  if(was?.open){form.open=true;if(!d.projects.some(p=>typed.toLowerCase().includes(p.repo.toLowerCase())))form.words.value=was.words.value}
-  if(held)form.words.focus({preventScroll:true})
+  if(was?.open){form.open=true;if(!d.projects.some(p=>typed===p.repo.toLowerCase()))form.words.value=was.words.value}
+  if(held)(form.open?form.words:form.firstChild).focus({preventScroll:true})
  }
  changesOf.clear();for(const x of d.changes)if(x.task)changesOf.set(x.task.id,[...(changesOf.get(x.task.id)||[]),x])
  linkTasks()
- const at=document.activeElement,card=changesBox.contains?.(at)&&at.closest('.change'),which=card&&(at===card.firstChild?'summary':at.matches('a')?'a':'button')
+ const place=heldChange()||(!document.activeElement||document.activeElement===document.body?changeKept:null);changeKept=null;changesBox.className=''
  changesBox.replaceChildren(el('h2','Open changes'),el('p','A reader outside Atlas asks GitHub. Nothing here merges, comments or decides.'),...list)
- if(card){const n=[...changesBox.children].find(n=>n.change===card.change)?.querySelector(which);n?n.focus({preventScroll:true}):focusTab()}
+ if(place){const n=[...changesBox.children].find(n=>n.change===place.change)?.querySelector(place.which);n?n.focus({preventScroll:true}):focusTab()}
 }
 // A list that cannot be read is replaced, never left standing as if it were current. An open history keeps its place.
 async function loadServices(){
@@ -2525,7 +2536,7 @@ async function sendChat(){
 }
 async function retryChat(){if(await chatTurn('chat/'+chat.id+'/retry',{}))await loadChat()}
 let hidAt=0
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>6e4&&overview){dropChanges();if(tab==='Development')changesBox.replaceChildren(el('p','Loading open changes…'));linkTasks()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>6e4&&overview)hideChanges()})
 document.addEventListener('visibilitychange',()=>{if(tab==='Chat'&&overview&&!document.hidden)loadChat()})
 // Search. It only moves around the page: nothing it lists changes, starts or stops anything on the server.
 const find=$('#find'),words=$('#find-text'),about={Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}

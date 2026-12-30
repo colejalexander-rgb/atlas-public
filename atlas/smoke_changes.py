@@ -83,6 +83,16 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     report(*everything); c = sqlite3.connect(d+"/test.db")
     with c: c.execute("UPDATE change_latest SET at=at-3600,tried=tried-3600")
     c.close(); check(page,"old",["No reader has reported on it lately.","unknown (was: checks passed)","unknown (was: checks failed)"],["All is well","Ready for your decision","Checks failed ·"])
+    # Back from GitHub after a while: the old list cannot be read until Atlas answers, an answer from before does not count, and the place stays.
+    report(*[change(n,"passed") for n in range(1,61)]); page.set_viewport_size({"width":390,"height":844}); page.evaluate("refresh()"); page.get_by_text("Change 46",exact=True).click(); page.locator(".change[open]",has_text="Change 46").locator("a").focus()
+    page.wait_for_timeout(300); before = page.evaluate("scrollY"); held = []; page.route("**/v1/changes",lambda r:held.append(r)); page.evaluate("void loadChanges()"); page.wait_for_timeout(200); early = held[:]
+    away = "h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))}"
+    page.evaluate(away,True); page.evaluate("()=>{const now=Date.now;Date.now=()=>now()+90000}"); page.evaluate(away,False); page.wait_for_timeout(400)
+    assert not page.get_by_text("Change 46",exact=True).is_visible() and len(held)==len(early)+1,"an old list stands after a while away"
+    for r in early: r.continue_()
+    page.wait_for_timeout(300); assert not page.get_by_text("Change 46",exact=True).is_visible(),"an answer from before the pause is shown"
+    held[-1].continue_(); page.get_by_text("Change 46",exact=True).wait_for(); page.unroute("**/v1/changes")
+    assert before>1000 and abs(page.evaluate("scrollY")-before)<30 and page.evaluate("document.activeElement.closest('.change')?.change")=="maker/tool #46",("the place is lost after a while away",before,page.evaluate("scrollY"))
     # Atlas itself cannot be asked: the old list must go.
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); assert comes(lambda:"nothing here is current" in words(page),True) and not page.locator(".change").count(); page.unroute("**/v1/**")
     # The samples, for trying the page without GitHub.
