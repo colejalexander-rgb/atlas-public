@@ -385,6 +385,7 @@ function finPlanChecks(){
  }
  const deep=n=>typeof n==='string'?[]:[n,...(n.children||[]).flatMap(deep)]
  const has=(text,...wants)=>{for(const w of wants)assert.ok(text.includes(w),'missing: '+w+'\n---\n'+text)}
+ const worked=card=>card.split(/\nMonthly income and commitments|\nAdd a bill/)[0]   // below it is what the owner entered, to change it
  // A normal owner. 1,000.00 of cash, 400.00 a month with the club that is to be cancelled, and 1.20 a day.
  let {cards,text}=draw(files())
  assert.doesNotMatch(text,/undefined|NaN|\[object|null/)
@@ -406,19 +407,19 @@ function finPlanChecks(){
  has(cards['How long the cash lasts'],'after you marked it cancelled on 2026-12-01','No Boat payment in your records since 2026-10-01','are in its balance, but the bank feed never listed the purchases')
  // What is missing says why, and what would make it known. The other figures stay.
  ;({cards}=draw(files({items:[],budget:{}})))
- has(cards['How long the cash lasts'],'Not known','Not known: No commitments are entered.','To know it: it comes from the older Finance app’s records and cannot be changed in Atlas yet');has(cards.Budget,'Not known: No monthly limit is set.','To know it: it comes from the older Finance app’s records');has(cards['Bills due'],'due')
+ has(cards['How long the cash lasts'],'Not known','Not known: No commitments are entered.','To know it: add or change it under Monthly income and commitments','Add a commitment');has(cards.Budget,'Not known: No monthly limit is set.','To know it: set it with Set the limits','Set the limits');has(cards['Bills due'],'due','Add a bill','All bills')
  assert.doesNotMatch(cards.Budget+cards['How long the cash lasts'],/\$|No gaps/)
  ;({cards}=draw(files(),{...owner,plan:{billWords:[]}}))
  has(cards['How long the cash lasts'],'Not known: 2 private settings are missing','plan.unlistedCards','plan.neverBills','atlas/ledger_settings.py');has(cards.Budget,'left this month')
  ;({cards}=draw(files(),null))
- for(const title of ['How long the cash lasts','Bills due','Budget']){has(cards[title],'Not known','private settings are missing');assert.doesNotMatch(cards[title],/\$/)}
+ for(const title of ['How long the cash lasts','Bills due','Budget']){has(cards[title],'Not known','private settings are missing');assert.doesNotMatch(worked(cards[title]),/\$/)}
  // Old records never look current, and a month they do not reach has no budget left to show.
  const paid=files({extra:['2026-09-20','2026-10-20','2026-11-20'].map((d,i)=>row('p'+i,'200.00',lender,d))})
  ;({cards}=draw(paid,owner,[2027,0,5]))   // 7 days after the newest row
  has(cards['How long the cash lasts'],'months','7 days old','could make this wrong');has(cards['Bills due'],'due','7 days old');has(cards['Missed payments'],'1 payment looks missed')
  for(const [day,age] of [[[2027,0,6],'8 days old'],[[2027,1,27],'60 days old']]){
   ;({cards}=draw(paid,owner,day))
-  for(const title of ['How long the cash lasts','Bills due',...(day[1]?[]:['Missed payments'])]){has(cards[title],'Not known','Not known: The records end on Dec 29, 2026.','To know it: bring newer finance records into Atlas',age);assert.doesNotMatch(cards[title],/\$|months|None found|looks missed|ledger_import/)}   // by February the arithmetic no longer counts one as missed
+  for(const title of ['How long the cash lasts','Bills due',...(day[1]?[]:['Missed payments'])]){has(cards[title],'Not known','Not known: The records end on Dec 29, 2026.','To know it: bring newer finance records into Atlas',age);assert.doesNotMatch(worked(cards[title]),/\$|months|None found|looks missed|ledger_import/)}   // by February the arithmetic no longer counts one as missed
  }
  ;({cards}=draw(files(),owner,[2027,0,20]))
  has(cards.Budget,'Not known: The records end before January 2027.','bring newer finance records','22 days old');assert.doesNotMatch(cards.Budget,/\$/)

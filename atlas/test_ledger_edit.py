@@ -1,0 +1,170 @@
+"""FIN-07: the owner changes the finance records, can undo it, and a bank sync and a change never undo each other. Everything here is made up."""
+import copy, json, unittest
+from unittest.mock import patch
+from api_case import ApiCase
+from test_bank import BankCase, REAL, answer
+import bank, screen, ledger_shape as shape
+
+DATA,RULES,BUDGET = "finance-data","analysis-settings","budget-settings"
+def records():
+    account = lambda id,**more:{id:dict(dict(id=id,name=f"Made up {id}",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="100.00",source="statements"),**more)}
+    row = lambda id,text:{id:dict(id=id,accountId="a",date="2026-12-20",amount="12.50",description=text,counterparty=text,category="uncategorized",status="posted")}
+    return {DATA:dict(accounts={**account("a"),**account("old",ledger="7.00")},transactions={**row("t1","Paper shop"),**row("t2","Kite club")},
+            unsupportedAccounts={"u":dict(id="u",name="Made up thing",source="simplefin")}),
+        RULES:dict(rollingDays=30,expenseCategoryOverrides=dict(t2="shopping"),
+            runway=dict(monthlyIncome=100,everydayMonthly=20,items=[dict(id="c",name="Room",amount=300,dueDay=5,match="paper room",note="made up",paidFrom="x",matchAmount=True)]),
+            manualBills=[dict(id="m",name="Parcel box",amount=12.5,dueDay=31)]),
+        BUDGET:dict(monthlySpendLimit=1000,safetyBuffer=50,categoryBudgets=dict(groceries=100))}
+
+class Case(ApiCase):
+    def setUp(self):
+        super().setUp(); self.ok("owner","ledger/import",records=shape.write(records()))
+    def screen(self): return self.get("owner","ledger/screen")
+    def files(self): return json.loads(self.get("owner","ledger/records")["records"])
+    def edit(self,op,code=200,version=None,rid=None,**more):
+        r = self.post("owner","ledger/edit/change",rid=rid,version=version or self.screen()["edit"]["version"],change=json.dumps(dict(op=op,**more)))
+        self.assertEqual(code,r.status_code,r.text)
+        if code==200:      # LEDGER-1 and EDIT-7: what is held can be laid out and built again without a change
+            files = self.files(); self.assertTrue(shape.same(files,shape.build(*shape.lay(files))))
+        return r.json().get("detail") if code!=200 else r.json()
+    def undo(self,code=200): r = self.post("owner","ledger/edit/undo",version=self.screen()["edit"]["version"]); self.assertEqual(code,r.status_code,r.text); return r.json()
+
+class Changes(Case):
+    def test_a_transaction(self):
+        """EDIT-1."""
+        self.edit("row",id="t1",category="dining",kind="ignore")
+        rules = self.files()[RULES]; self.assertEqual(("dining","ignore"),(rules["expenseCategoryOverrides"]["t1"],rules["overrides"]["t1"]))
+        self.assertEqual("transaction",self.screen()["edit"]["undo"]["what"])
+        self.edit("row",id="t1",category="",kind="")
+        rules = self.files()[RULES]; self.assertEqual((None,None),(rules["expenseCategoryOverrides"].get("t1"),rules["overrides"].get("t1")))
+        self.undo(); self.assertEqual("ignore",self.files()[RULES]["overrides"]["t1"])
+        self.assertEqual("shopping",self.files()[RULES]["expenseCategoryOverrides"]["t2"])
+        self.assertEqual(0,self.edit("row",id="t1",category="dining")["changed"])
+        self.assertIn("no longer",self.edit("row",404,id="gone",kind="ignore"))
+        self.assertIn("not one of yours",self.edit("row",422,id="t1",category="nothing"))
+        self.edit("row",422,id="t1",kind="free")
+    def test_a_rule_for_a_text(self):
+        """EDIT-1."""
+        self.edit("row",id="t2",category="entertainment",kind="transfer",every="  kite   club ")
+        rules = self.files()[RULES]
+        self.assertEqual([("kite club","entertainment")],[(r["match"],r["classification"]) for r in rules["expenseCategoryRules"]])
+        self.assertEqual([("kite club","transfer")],[(r["match"],r["classification"]) for r in rules["rules"]])
+        self.assertNotIn("t2",rules["expenseCategoryOverrides"])
+        self.edit("row",id="t1",category="travel",every="paper shop"); self.edit("row",id="t1",category="dining",every="PAPER SHOP")
+        self.assertEqual([("PAPER SHOP","dining"),("kite club","entertainment")],[(r["match"],r["classification"]) for r in self.files()[RULES]["expenseCategoryRules"]])
+        self.edit("unrule",list="expenseCategoryRules",at=1); self.assertEqual(1,len(self.files()[RULES]["expenseCategoryRules"]))
+        self.undo(); self.assertEqual(2,len(self.files()[RULES]["expenseCategoryRules"]))
+        self.edit("row",422,id="t1",category="dining",every="ab"); self.edit("unrule",409,list="rules",at=9)
+    def test_the_budget(self):
+        """EDIT-2."""
+        self.edit("budget",limit=123456,categories=dict(dining=2050,groceries=0))
+        self.assertEqual(dict(monthlySpendLimit=1234.56,safetyBuffer=50,categoryBudgets=dict(dining=20.5)),self.files()[BUDGET])
+        self.assertEqual(0,self.edit("budget",limit=123456,categories=dict(dining=2050,groceries=0))["changed"])
+        self.undo(); self.assertEqual(records()[BUDGET],self.files()[BUDGET])
+        for bad in (dict(limit=-1),dict(limit=12.5),dict(limit="1"),dict(limit=10**10),dict(categories=dict(dining=1.5))): self.edit("budget",422,**bad)
+        self.edit("budget",422,categories=dict(yachts=1))
+    def test_commitments_and_income(self):
+        """EDIT-3."""
+        item = dict(name="Room",cents=31000,dueDay=1,everyMonths=3,match="paper room",kind="housing",decision="cancelled",cancelledOn="2027-01-31",nextDate="2027-01-01")
+        self.edit("commitment",at=0,item=item)
+        got = self.files()[RULES]["runway"]["items"][0]
+        self.assertEqual(("c",310,"made up","x",True,"2027-01-31","2027-01-01"),tuple(got[k] for k in ("id","amount","note","paidFrom","matchAmount","cancelledOn","nextDate")))
+        self.edit("commitment",item=dict(name="Club",cents=999))
+        items = self.files()[RULES]["runway"]["items"]; self.assertEqual(("Club",9.99,None,1,"keep"),tuple(items[1][k] for k in ("name","amount","dueDay","everyMonths","decision")))
+        self.edit("commitment",at=0,item=None); self.assertEqual(["Club"],[i["name"] for i in self.files()[RULES]["runway"]["items"]])
+        self.undo(); self.undo(); self.undo(); self.assertEqual(records()[RULES]["runway"],self.files()[RULES]["runway"]); self.undo(409)
+        self.edit("income",cents=250000); self.assertEqual((2500,20),tuple(self.files()[RULES]["runway"][k] for k in ("monthlyIncome","everydayMonthly")))
+        for bad in (dict(item),dict(item,decision="cancelled",cancelledOn=""),dict(item,nextDate="2027-02-30"),dict(item,dueDay=32),dict(item,everyMonths=25),dict(item,cents=0),dict(item,name=" "),dict(item,extra=1)):
+            self.edit("commitment",422 if bad!=item else 409,at=7 if bad==item else 0,item=bad)
+    def test_bills(self):
+        """EDIT-4."""
+        self.edit("bill",item=dict(name="Kite hall",cents=4000,dueDay=2)); self.edit("bill",at=0,item=dict(name="Parcel box",cents=1300,dueDay=None))
+        bills = self.files()[RULES]["manualBills"]; self.assertEqual([("Parcel box",13,None),("Kite hall",40,2)],[(b["name"],b["amount"],b["dueDay"]) for b in bills])
+        self.edit("bill",at=1,item=None); self.edit("bill",at=0,item=None); self.assertEqual([],self.files()[RULES]["manualBills"])
+        self.undo(); self.assertEqual(["Parcel box"],[b["name"] for b in self.files()[RULES]["manualBills"]])
+        self.edit("dismiss",key="Kite  Club"); self.assertEqual(["kite club"],self.files()[RULES]["dismissedBills"])
+        self.assertEqual(0,self.edit("dismiss",key="kite club")["changed"])
+        self.edit("restore",key="kite club"); self.assertEqual([],self.files()[RULES]["dismissedBills"])
+    def test_an_account(self):
+        """EDIT-5."""
+        one = lambda:self.files()[DATA]["accounts"]["old"]; types = lambda:self.files()[RULES].get("accountTypeOverrides",{})
+        self.edit("account",id="old",type="ignore"); self.assertEqual(("other","other","ignore"),(one()["type"],one()["subtype"],types()["old"]))
+        self.edit("account",id="old",type="credit_card"); self.assertEqual(("credit","credit_card"),(one()["type"],one()["subtype"]))
+        self.undo(); self.undo(); self.assertTrue(shape.same(records()[DATA]["accounts"]["old"],one())); self.assertEqual({},types())
+        self.edit("account",id="u",type="savings"); self.assertEqual("savings",types()["u"]); self.assertNotIn("u",self.files()[DATA]["accounts"])
+        self.edit("account",404,id="nobody",type="savings"); self.edit("account",422,id="old",type="vault")
+    def test_an_old_view_and_a_press_sent_twice(self):
+        """EDIT-6."""
+        seen = self.screen()["edit"]["version"]
+        first = self.edit("bill",version=seen,rid="press",item=dict(name="Kite hall",cents=4000))
+        again = self.post("owner","ledger/edit/change",rid="press",version=seen,change=json.dumps(dict(op="bill",item=dict(name="Kite hall",cents=4000))))
+        self.assertEqual((200,first),(again.status_code,again.json())); self.assertEqual(2,len(self.files()[RULES]["manualBills"]))
+        self.assertIn("changed since",self.edit("income",409,version=seen,cents=1))
+        self.refused(409,"owner","ledger/edit/undo",version=seen)
+        self.assertNotEqual(seen,self.screen()["edit"]["version"]); self.assertEqual(100,self.files()[RULES]["runway"]["monthlyIncome"])
+    def test_another_copy_cannot_undo_them(self):
+        """EDIT-7."""
+        other = records(); other[BUDGET]["monthlySpendLimit"] = 5
+        self.edit("income",cents=1)
+        self.assertIn("changes you made",self.refused(409,"owner","ledger/import",records=shape.write(other),replace=True))
+        self.undo(); self.assertEqual("replaced",self.ok("owner","ledger/import",records=shape.write(other),replace=True)["result"])
+    def test_only_the_owner_and_nothing_in_the_logs(self):
+        """EDIT-8."""
+        self.scoped("helper","read","task","memory","home","report"); self.scoped("maker","worker")
+        version = self.screen()["edit"]["version"]
+        for who in ("helper","maker"):
+            for path,body in (("change",dict(change=json.dumps(dict(op="income",cents=1)))),("undo",{})):
+                self.refused(403,who,"ledger/edit/"+path,version=version,**body)
+        self.assertEqual(401,self.http.post("/v1/ledger/edit/change",json=dict(request_id="a",version=version,change="{}")).status_code)
+        self.edit("bill",item=dict(name="Zebrafinch hall",cents=73191)); self.edit("row",id="t1",category="dining",every="Zebrafinch")
+        self.assertIn(screen.MESSAGE,self.edit("bill",422,item=dict(name="sk-"+"a1B2"*10,cents=1)))
+        for name in ("a\x00b","x"*81): self.edit("bill",422,item=dict(name=name,cents=1))
+        for bad in ("{","[]","{}",json.dumps(dict(op="wipe"))):
+            self.refused(422,"owner","ledger/edit/change",version=self.screen()["edit"]["version"],change=bad)
+        self.assertNotRegex(json.dumps(self.sql("SELECT * FROM audit"))+json.dumps(self.sql("SELECT * FROM request_log")),"(?i)zebrafinch|73191|731\\.91")
+
+class Sync(BankCase):
+    """EDIT-7, with the real merge."""
+    def setUp(self):
+        super().setUp(); p = patch.object(bank.bank_merge,"merge",REAL); p.start(); self.addCleanup(p.stop)
+        self.data = self.given_answer("-4.50","-12.00"); self.connect()
+        self.rows = sorted(self.files()[DATA]["transactions"]); [self.account] = self.files()[DATA]["accounts"]
+    def given_answer(self,*amounts):
+        data = answer(*amounts)
+        for t in data["accounts"][0]["transactions"]: t["posted"] = int(self.clock)-86400
+        return data
+    def files(self): return self.records()
+    def version(self): return self.get("owner","ledger/screen")["edit"]["version"]
+    def edit(self,op,version=None,**more): return self.ok("owner","ledger/edit/change",version=version or self.version(),change=json.dumps(dict(op=op,**more)))
+    def stands(self,left="ignore"):
+        files = self.files(); rules = files[RULES]
+        self.assertEqual(("dining","ignore"),(rules["expenseCategoryOverrides"][self.rows[0]],rules["overrides"][self.rows[0]]))
+        self.assertEqual((1,77,"other" if left else "checking",left),(len(rules["manualBills"]),files[BUDGET]["monthlySpendLimit"],files[DATA]["accounts"][self.account]["subtype"],rules.get("accountTypeOverrides",{}).get(self.account)))
+        self.assertIn(self.rows[0],files[DATA]["transactions"])
+    def changes(self,leave=True):
+        self.edit("row",id=self.rows[0],category="dining",kind="ignore"); self.edit("bill",item=dict(name="Kite hall",cents=100)); self.edit("budget",limit=7700)
+        if leave: self.edit("account",id=self.account,type="ignore")
+    def test_a_sync_after_a_change_keeps_it(self):
+        self.changes(); seen = self.version(); self.assertTrue(self.sync()["last_try"]["ok"]); self.stands()
+        self.assertEqual(seen,self.version())      # new bank rows do not make a page out of date
+        self.assertEqual(0,self.bank()["summary"]["missing"])
+    def test_a_change_during_a_sync_stays(self):
+        def while_asking(request): self.changes(leave=False); return __import__("httpx").Response(200,json=self.given_answer("-4.50","-12.00","-1.00"))
+        self.given = while_asking
+        self.assertTrue(self.sync()["last_try"]["ok"]); self.stands(left=None); self.assertEqual(3,len(self.files()[DATA]["transactions"]))
+    def test_an_account_left_out_during_a_sync_stays_out(self):
+        def while_asking(request): self.edit("account",id=self.account,type="ignore"); return __import__("httpx").Response(200,json=self.given_answer("-4.50","-12.00","-1.00"))
+        self.given = while_asking; self.assertTrue(self.sync()["last_try"]["ok"])
+        files = self.files(); self.assertEqual(("other",2),(files[DATA]["accounts"][self.account]["subtype"],len(files[DATA]["transactions"])))
+    def test_an_account_brought_back_is_fed_again(self):
+        self.edit("account",id=self.account,type="ignore"); self.sync(); self.edit("account",id=self.account,type="savings")
+        self.data = self.given_answer("-4.50","-12.00","-2.00"); self.assertTrue(self.sync()["last_try"]["ok"])
+        files = self.files(); self.assertEqual(("savings",3),(files[DATA]["accounts"][self.account]["subtype"],len(files[DATA]["transactions"])))
+    def test_a_pending_row_that_posts_under_a_new_id_loses_its_change(self):
+        self.data = self.given_answer("-4.50","-12.00","-3.00"); self.data["accounts"][0]["transactions"][2]["pending"] = True; self.sync()
+        [new] = set(self.files()[DATA]["transactions"])-set(self.rows); self.edit("row",id=new,kind="ignore")
+        self.data = self.given_answer("-4.50","-12.00","-3.00"); self.data["accounts"][0]["transactions"][2]["id"] = "later"; self.sync()
+        files = self.files(); self.assertNotIn(new,files[DATA]["transactions"]); self.assertEqual(3,len(files[DATA]["transactions"]))
+        self.assertEqual(["ignore"],list(files[RULES]["overrides"].values()))
+
+if __name__=="__main__": unittest.main()

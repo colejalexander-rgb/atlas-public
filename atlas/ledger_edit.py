@@ -1,0 +1,279 @@
+"""What the owner changes in the finance records. FIN-07.
+
+Every change is written the way the older finance app writes it, so figures.js and plan.js read it unchanged and ledger_shape
+gives every record back exactly. A change keeps each place it wrote with what stood there before, so it can be undone, the newest
+first. The bank writes only the records, and it reads and writes in one transaction, so neither one loses what the other did.
+
+Only the owner's sign-in gets here. A change returns a count and nothing else, so no name, text or amount reaches the audit list.
+"""
+import json, re, uuid
+from datetime import date
+from typing import Annotated, ClassVar, Literal
+from fastapi import APIRouter, Header
+from pydantic import Field, TypeAdapter, ValidationError, field_validator
+import bank_merge, ledger, screen
+import ledger_shape as shape
+from core import Request, Strict, digest, fail, mutate, stamp
+
+router = APIRouter(prefix="/v1/ledger/edit")
+SETTINGS,BUDGET = "analysis-settings","budget-settings"
+KINDS = ("expense","income","reimbursable","reimbursement_received","debt_payment","transfer","unresolved_credit","ignore")
+# The categories the older app has when the records name none.
+CATEGORIES = "housing utilities groceries dining transportation car insurance subscriptions shopping entertainment travel health alcohol fees_interest reimbursement other uncategorized".split()
+# The most that app reads of each.
+MOST = dict(overrides=10000,rules=250,items=100,manualBills=100,dismissedBills=300)
+OUTDATED = "Your finance records or settings have changed since this page read them. Nothing was saved"
+
+def tables(c):
+    # cells: [[place, what stood there, what stands there now]]. A place is a path of names. [] is nothing, [value] is a value.
+    c.execute("CREATE TABLE IF NOT EXISTS ledger_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, what TEXT NOT NULL, cells TEXT NOT NULL, undone TEXT)")
+
+def state(c,files):
+    """The version of everything that can be changed here, and the change an undo would take back. The bank's rows are not in
+    it, so a sync does not make a page out of date."""
+    changes = c.execute("SELECT id,undone IS NOT NULL FROM ledger_changes ORDER BY id").fetchall()
+    last = c.execute("SELECT at,what FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(version=digest(shape.write([files.get(SETTINGS),files.get(BUDGET),changes])),undo=last and dict(at=last[0],what=last[1]))
+
+def plain(value):
+    """One line. A secret does not belong in a name."""
+    if not isinstance(value,str): return value
+    value = " ".join(value.split())
+    if not value.isprintable(): raise ValueError("holds a character that cannot be shown")
+    if shape.shaped(value): raise ValueError(screen.MESSAGE)
+    return value
+def real(value):
+    if value and (not re.fullmatch(r"\d{4}-\d\d-\d\d",value) or not date.fromisoformat(value)): raise ValueError("is not a date")
+    return value
+def Cents(least,most): return Field(ge=least,le=most,strict=True)
+RowId = Field(min_length=1,max_length=600)
+Place = Field(ge=0,le=100_000,strict=True)
+Day = Annotated[int,Field(ge=1,le=31,strict=True)]
+
+class Text(Strict):
+    @field_validator("name","match","every",check_fields=False,mode="before")
+    @classmethod
+    def one_line(cls,value): return plain(value)
+class Row(Text):
+    op:Literal["row"]
+    id:str=RowId
+    category:str|None=Field(default=None,max_length=50)     # None leaves it, "" is automatic again
+    kind:Literal[("",*KINDS)]|None=None
+    every:str|None=Field(default=None,min_length=3,max_length=120)   # also a rule for every row with this text
+class Unrule(Strict):
+    op:Literal["unrule"]
+    list:Literal["rules","expenseCategoryRules"]
+    at:int=Place
+class Budget(Strict):
+    op:Literal["budget"]
+    limit:int|None=Field(default=None,ge=0,le=1_000_000_000,strict=True)       # None leaves it, 0 is no limit
+    categories:dict[str,Annotated[int,Cents(0,1_000_000_000)]]=Field(default_factory=dict,max_length=60)
+class Income(Strict):
+    op:Literal["income"]
+    cents:int=Cents(0,1_000_000_000)
+class Due(Text):
+    name:str=Field(min_length=1,max_length=80)
+    cents:int=Cents(1,100_000_000)
+    dueDay:Day|None=None
+    everyMonths:int=Field(default=1,ge=1,le=24,strict=True)
+    match:str=Field(default="",max_length=120)
+    kind:Literal["housing","bill","loan","subscription"]="bill"
+    decision:Literal["keep","cancel","cancelled"]="keep"
+    nextDate:str=Field(default="",max_length=10)
+    cancelledOn:str=Field(default="",max_length=10)
+    @field_validator("nextDate","cancelledOn")
+    @classmethod
+    def dates(cls,value): return real(value)
+class Commitment(Strict):
+    op:Literal["commitment"]
+    at:int|None=Field(default=None,ge=0,le=100_000,strict=True)     # None adds one
+    item:Due|None=None                                              # None removes it
+class Own(Text):
+    name:str=Field(min_length=1,max_length=80)
+    cents:int=Cents(1,1_000_000_000)
+    dueDay:Day|None=None
+class Bill(Strict):
+    op:Literal["bill"]
+    at:int|None=Field(default=None,ge=0,le=100_000,strict=True)
+    item:Own|None=None
+class Dismiss(Strict):
+    op:Literal["dismiss","restore"]
+    key:str=Field(min_length=1,max_length=120)
+class Account(Strict):
+    op:Literal["account"]
+    id:str=RowId
+    type:Literal[bank_merge.TYPES]
+CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account,Field(discriminator="op")])
+
+def read(files,path):
+    node = files
+    for step in path[:-1]: node = node.get(step) if isinstance(node,dict) else None
+    return [node[path[-1]]] if isinstance(node,dict) and path[-1] in node else []
+def write(files,path,value):
+    # A change of an account never makes an account.
+    if path[0]==shape.RECORDS and path[2] not in files[shape.RECORDS]["accounts"]: return
+    node = files
+    for step in path[:-1]:
+        node = node.setdefault(step,{})
+        if not isinstance(node,dict): fail(409,"These records cannot be read well enough to change them. Nothing was saved")
+    if value: node[path[-1]] = value[0]
+    else: node.pop(path[-1],None)
+
+def held(files,path,kind):
+    """A list or a map that is there, or an empty one."""
+    found = read(files,path)
+    if not found or found[0] is None: return kind()
+    if not isinstance(found[0],kind): fail(409,"These records cannot be read well enough to change them. Nothing was saved")
+    return found[0].copy()
+def room(found,name):
+    if len(found)>=MOST[name]: fail(422,"There is no room for another one. Remove one first. Nothing was saved")
+def spaced(value): return " ".join(str(value or "").split()).lower()
+def categories(files):
+    """The IDs sanitizeExpenseCategories() takes."""
+    given = read(files,(SETTINGS,"expenseCategories"))
+    found = []
+    for raw in (given[0] if given and isinstance(given[0],list) else CATEGORIES)[:50]:
+        id = str((raw if isinstance(raw,str) else raw.get("id") if isinstance(raw,dict) else "") or "").strip().lower()[:50]
+        if re.fullmatch(r"[a-z0-9][a-z0-9_-]*",id): found.append(id)
+    return {*found,"uncategorized"}
+
+def row(files,given):
+    if not read(files,(shape.RECORDS,"transactions",given.id)): fail(404,"That transaction is no longer in the records. A pending one gets a new ID when it posts. Nothing was saved")
+    if given.category and given.category not in categories(files): fail(422,"That category is not one of yours. Nothing was saved")
+    out = []
+    for value,choices,rules,prefix in ((given.category,"expenseCategoryOverrides","expenseCategoryRules","category-rule"),(given.kind,"overrides","rules","rule")):
+        if value is None: continue
+        path = (SETTINGS,choices,given.id)
+        if given.every is None:
+            if value:
+                if not read(files,path): room(held(files,(SETTINGS,choices),dict),"overrides")
+                out.append((path,[value]))
+            else: out.append((path,[]))
+            continue
+        # A rule for this text takes the place of an older one for it, and goes first, so that the newest word counts.
+        found = held(files,(SETTINGS,rules),list)
+        rest = [r for r in found if not isinstance(r,dict) or spaced(r.get("match"))!=spaced(given.every)]
+        if value:
+            room(rest,"rules")
+            rest.insert(0,dict(id=f"{prefix}-{uuid.uuid4().hex}",match=given.every,classification=value))
+        if rest!=found: out.append(((SETTINGS,rules),[rest]))
+        out.append((path,[]))       # the row's own choice would hide the rule
+    return "rule" if given.every is not None else "transaction",out
+def unrule(files,given):
+    found = held(files,(SETTINGS,given.list),list)
+    if given.at>=len(found): fail(409,OUTDATED)
+    del found[given.at]
+    return "rule",[((SETTINGS,given.list),[found])]
+def amount(value):
+    try: return shape.cents(value)
+    except shape.Problem: return None
+def budget(files,given):
+    known = categories(files)
+    if set(given.categories)-known: fail(422,"That category is not one of yours. Nothing was saved")
+    held(files,(BUDGET,"categoryBudgets"),dict)
+    out = []
+    if given.limit is not None:
+        path = (BUDGET,"monthlySpendLimit"); was = read(files,path)
+        if (amount(was[0]) or 0 if was else 0)!=given.limit or was and amount(was[0]) is None: out.append((path,[shape.number(given.limit)]))
+    for id,cents in given.categories.items():
+        path = (BUDGET,"categoryBudgets",id); was = read(files,path)
+        if not cents:
+            if was: out.append((path,[]))
+        elif not was or amount(was[0])!=cents: out.append((path,[shape.number(cents)]))
+    return "budget",out
+def income(files,given):
+    held(files,(SETTINGS,"runway"),dict)
+    path = (SETTINGS,"runway","monthlyIncome"); was = read(files,path)
+    return "income",[] if was and amount(was[0])==given.cents else [(path,[shape.number(given.cents)])]
+
+def listed(files,path,given,name,what,fields,prefix):
+    """Add, change or remove one of a list. It is named by its place, which the version keeps true."""
+    found = held(files,path,list)
+    if given.at is None:
+        if given.item is None: fail(422,"Nothing was saved. There is nothing to add")
+        room(found,name); found.append(dict(id=f"{prefix}{uuid.uuid4()}",**fields(given.item)))
+    else:
+        if given.at>=len(found) or not isinstance(found[given.at],dict): fail(409,OUTDATED)
+        if given.item is None: del found[given.at]
+        else: found[given.at] = {**found[given.at],**fields(given.item)}
+    return what,[(path,[found])]
+def commitment(files,given):
+    item = given.item
+    if item and item.decision=="cancelled" and not item.cancelledOn: fail(422,"Nothing was saved. Say on what date it was cancelled")
+    held(files,(SETTINGS,"runway"),dict)
+    fields = lambda i:dict(name=i.name,amount=shape.number(i.cents),kind=i.kind,everyMonths=i.everyMonths,dueDay=i.dueDay,match=i.match,nextDate=i.nextDate,
+        decision=i.decision,cancelledOn=i.cancelledOn if i.decision=="cancelled" else "")
+    return listed(files,(SETTINGS,"runway","items"),given,"items","commitment",fields,"item-")
+def bill(files,given):
+    return listed(files,(SETTINGS,"manualBills"),given,"manualBills","bill",lambda i:dict(name=i.name,amount=shape.number(i.cents),dueDay=i.dueDay),"")
+def dismiss(files,given):
+    path = (SETTINGS,"dismissedBills"); found = held(files,path,list); key = spaced(given.key)
+    rest = [k for k in found if spaced(k)!=key]
+    if given.op=="restore": return "dismiss",[(path,[rest])] if rest!=found else []
+    if rest!=found or not key: return "dismiss",[]
+    room(found,"dismissedBills")
+    return "dismiss",[(path,[[*found,key]])]
+def account(files,given):
+    here = read(files,(shape.RECORDS,"accounts",given.id))
+    waiting = read(files,(shape.RECORDS,"unsupportedAccounts",given.id))
+    if not here and not waiting: fail(404,"That account is no longer in the records. Nothing was saved")
+    held(files,(SETTINGS,"accountTypeOverrides"),dict)
+    out = [((SETTINGS,"accountTypeOverrides",given.id),[given.type])]
+    if here:
+        # As the bank's merge writes them. "other" is neither cash nor a card, so figures.js leaves it out of both.
+        kind,subtype = dict(ignore=("other","other"),credit_card=("credit","credit_card")).get(given.type,("depository",given.type))
+        out += [((shape.RECORDS,"accounts",given.id,"type"),[kind]),((shape.RECORDS,"accounts",given.id,"subtype"),[subtype])]
+    return "account",out
+OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account)
+
+class Undo(Request):
+    version:str=Field(min_length=1,max_length=64)     # of what the page showed
+    digested:ClassVar=("version",)
+class Change(Undo):
+    change:str=Field(max_length=20_000)               # one change as JSON text. The request log keeps its digest only
+    digested:ClassVar=("version","change")
+
+def current(c,req):
+    files = ledger.held(c)
+    if not files: fail(409,"There are no finance records yet. Nothing was saved")
+    if state(c,files)["version"]!=req.version: fail(409,OUTDATED)
+    return files
+def store(c,files):
+    try:
+        rows,kept = shape.lay(files)
+        ledger.keep(c,rows,kept)
+        if shape.differences(files,ledger.held(c)): raise shape.Problem("Atlas cannot give these records back unchanged")
+    except shape.Problem as why: fail(422,f"{why}. Nothing was saved")
+
+@router.post("/change")
+def change(req:Change,authorization:str|None=Header(None)):
+    def op(c,actor):
+        try: given = CHANGE.validate_json(req.change)
+        except ValidationError as error:
+            wrong = error.errors(include_input=False,include_url=False,include_context=False)[0]
+            where = next((str(x) for x in reversed(wrong["loc"]) if isinstance(x,str)),"change")
+            fail(422,f"Nothing was saved. {where}: {wrong['msg'].removeprefix('Value error, ')}")
+        files = current(c,req)
+        what,wanted = OPS[given.op](files,given)
+        cells = []
+        for path,new in wanted:
+            was = read(files,path)
+            if shape.same(was,new): continue
+            cells.append([path,was,new]); write(files,path,new)
+        if not cells: return dict(changed=0)
+        store(c,files)
+        c.execute("INSERT INTO ledger_changes(at,what,cells) VALUES(?,?,?)",(stamp(),what,shape.write(cells)))
+        return dict(changed=1)
+    return mutate(authorization,"owner","ledger:edit",req,op)
+@router.post("/undo")
+def undo(req:Undo,authorization:str|None=Header(None)):
+    """Put back what stood in each place before the newest change that is not undone."""
+    def op(c,actor):
+        files = current(c,req)
+        last = c.execute("SELECT id,cells FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+        if not last: fail(409,"There is no change to undo")
+        for path,was,_ in reversed(json.loads(last[1])): write(files,path,was)
+        store(c,files)
+        c.execute("UPDATE ledger_changes SET undone=? WHERE id=?",(stamp(),last[0]))
+        return dict(undone=1)
+    return mutate(authorization,"owner","ledger:undo",req,op)
