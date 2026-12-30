@@ -49,14 +49,14 @@ The container base image, the CI actions and every Python package are pinned, so
 [ARCHITECTURE.md](ARCHITECTURE.md) maps the services, their data and what to simplify next.
 
 - atlas contains the portal: the API, touch interface, worker, revision checks and recovery utility.
-- jobs owns the synthetic tracker. gigcheck owns shift math. finance owns the ledger. bridge checks exports against both. Six files are copied between packages. Edit the original, then run python process/copies.py --write.
+- jobs owns the synthetic tracker. gigcheck owns shift math. finance owns the ledger. bridge checks exports against both. Some files are copied between packages. Edit the original, then run python process/copies.py --write.
 - experiments holds the income ideas, their rules for stopping, and the paper test for retail arbitrage.
 - sdr decodes sample weather alert audio. media imports sample files through quarantine.
 - home contains simulated Home Assistant packages. monitoring is a standalone dashboard. host-readiness contains a Windows inventory script. parked contains deferred project fixtures.
 - install prints a read-only plan for the Windows desktop, backs up the installed copy and rehearses an installation on made-up data.
 - migration holds a record per app and a script that proves nothing was lost in a move.
 - network holds the Pi-hole compose file and its install and rollback guide. It never starts with the rest.
-- linux, called laptop until 30 December 2026 and in older specs, holds what Atlas needs on a Linux computer: status reporters, encrypted backups, a read-only check and a setup guide. It keeps Atlas portable. The desktop does not use it.
+- linux, called laptop until 30 December 2026 and in older specs, holds what Atlas needs on a Linux computer: status reporters, encrypted backups, a read-only check and a setup guide. It keeps Atlas portable. Of these, the desktop uses only the pull request reader.
 - process holds the specs, the requirement register, the memory protocol and the checks on them. [DEVELOPMENT.md](DEVELOPMENT.md) describes how a change is delivered.
 - docs/history holds superseded status text. It is not current.
 - Component handoffs describe their original snapshots. SPEC.md governs integration. Release candidates use a reviewed commit and a version tag after acceptance. Revert code separately from data.

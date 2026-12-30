@@ -134,7 +134,7 @@ If `git` is not found, install Git for Windows first. The result names the first
 - **Go back:** switch the new schedule off. The copies and the nightly one from step 5 stay.
 - **Resume:** at the first of the three that has not passed.
 
-Until this step has passed, Atlas may hold only sample data or a copy of records that an older app still has. Anything recorded only in Atlas would be lost with it. [GigCheck is set aside](GOALS.md#left-out-on-purpose-until-then) for now. If you log shifts again, log them in the older app too until this step has passed.
+Until this step has passed, Atlas may hold only sample data or a copy of records that an older app still has. Anything recorded only in Atlas would be lost with it. That includes changes made in Finance, decisions made in Job Search and what Atlas fetched itself. [GigCheck is set aside](GOALS.md#left-out-on-purpose-until-then) for now. If you log shifts again, log them in the older app too until this step has passed.
 
 A second disk in the same computer protects against a broken disk, not against theft, fire or losing the whole computer. Keep seven daily and four weekly copies, catch up a missed night once, repeat the restore every month and flag anything older than 48 hours. Every app that moves into Atlas joins the backup with its settings. Leave out media that can be replaced. [install/desktop_backup.py](install/README.md) makes plain copies on another disk. linux/backup.py makes encrypted ones, on Linux only.
 
@@ -217,12 +217,12 @@ Nothing here is urgent before the step named. If you do not choose, the default 
 
 | Decision | Default | What follows | Needed for |
 |---|---|---|---|
-| Merge a later pull request | After a review by the other assistant. Choose **Create a merge commit**, not squash or rebase, because the checker looks up each spec by its commit | [ROADMAP-STATUS.md](ROADMAP-STATUS.md) lists what is merged | Each new pull request |
+| Merge a later pull request | Large or risky: after a second review. Small: once every check passes ([which is which](DEVELOPMENT.md#small-changes-and-large-ones)). Choose **Create a merge commit**, not squash or rebase, because the checker looks up each spec by its commit | [ROADMAP-STATUS.md](ROADMAP-STATUS.md) lists what is merged | Each new pull request |
 | Accept that the P0 spec landed with its code | Yes. Later specs came first and are compared | Closes an old gap in the records | Any time |
 | Hosted CI before moving an app | On since 28 December. Also run `python verify.py --browser` on the exact commit | Hosted CI runs the browser checks since 29 December, but not the restore rehearsal | Step 8 |
 | A disk you have doubts about | Put nothing new on it until its health is checked | Copies go to another disk | Steps 1, 5 and 7 |
 | Where the copy outside this computer goes, and whether it is encrypted | Nowhere. No older app is then replaced | Step 7 cannot pass without a copy. One that is not encrypted can be read by anyone who gets into the account that holds it | Step 7 |
-| Which app moves first | None yet. Then the smallest one without other apps depending on it | The desktop keeps serving | Step 8 |
+| Which app moves first | Job Search, after step 7 and your yes for the day | The desktop keeps serving | Step 8 |
 | Codex without you present | No. OpenAI recommends a paid key for that | Codex stays manual | Line C |
 | Home ad blocking without an always-on computer | It waits. The router keeps its own DNS | Adverts stay, and the internet never depends on the desktop | Home DNS |
 | Buying anything | No | Lines without equipment wait | Any time |

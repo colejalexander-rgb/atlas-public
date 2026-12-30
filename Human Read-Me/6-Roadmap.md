@@ -47,7 +47,7 @@ Each has a safe default, so doing nothing is fine. The full table is in [HOME.md
 
 | Decision | If you do nothing |
 |---|---|
-| Which app moves first | None moves |
+| Which app moves first. The plan says Job Search | None moves |
 | How GigCheck and Finance should set money aside for tax. They differ today | Both stay as they are, on sample data only |
 | Whether to buy anything, such as a plug or a lamp | Nothing is bought |
 | Whether to let a real AI service work through Atlas | It stays off |

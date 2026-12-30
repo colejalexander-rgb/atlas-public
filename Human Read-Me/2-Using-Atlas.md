@@ -4,7 +4,7 @@
 
 This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.
 
-**In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, one thing is real: your own records under **Apps**, such as a shift you log or remove.
+**In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, these are real: your own records under **Apps**, such as a shift you log or remove, the open changes under **Development**, and any connection you switched on.
 
 The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.
 

@@ -134,7 +134,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `sdr` | Decodes public weather alert signals from sample audio. It only listens |
 | `home` | Practice lighting scenes, and setup files for smart home and video software |
 | `network` | Setup guide for Pi-hole, a tool that blocks adverts for the whole home |
-| `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. Not used on the desktop. It keeps a later move possible |
+| `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. On the desktop only its pull request reader is used. The rest keeps a later move possible |
 | `install` | A look-only check of the Windows desktop, its nightly backup, and a rehearsed installation |
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
@@ -187,7 +187,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.
 
-**In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, one thing is real: your own records under **Apps**, such as a shift you log or remove.
+**In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, these are real: your own records under **Apps**, such as a shift you log or remove, the open changes under **Development**, and any connection you switched on.
 
 The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.
 
@@ -754,7 +754,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 
 | Program | What Atlas has of it |
 |---|---|
-| Finance | Its records can be copied over, and a page to read them |
+| Finance | Its records can be copied over, and a page to read and change them |
 | Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
@@ -826,7 +826,7 @@ A **hard gate** is a step you must finish before going past it. There are three:
 
 **Step 6. Sleep and restart.** You lock the desktop, let it sleep, wake it and restart Windows, and see each time whether Atlas comes back. It starts after you sign in to Windows, not before. *What can go wrong:* Docker does not start. Open it from the Start menu.
 
-**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. So keep your older apps up to date until then.
+**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Changes you make in Finance, decisions in Job Search and what Atlas fetched itself exist only in Atlas, so until then they can be lost with it.
 
 **Step 8. Move one app, if you want.** One app, one day, with an assistant helping. The old one is stopped and kept untouched. *What can go wrong:* the copy does not match, or both apps write at once. If you go back later, you have to copy new entries to the old app by hand.
 
@@ -942,6 +942,8 @@ Each group arrived through pull requests, which are proposed changes. The ones l
 | 135, 136 and 137 | Small fixes: the history no longer fills with signs of life, and a restore test counts only once its date has come |
 | 138 | Every document describes Atlas on the desktop, without a second computer |
 
+Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes.
+
 Numbers that are missing here were small fixes, were closed without being used, or are to-do items. GitHub numbers its to-do items, called issues, in the same series.
 
 ### How well it has been checked
@@ -1021,7 +1023,7 @@ Each has a safe default, so doing nothing is fine. The full table is in [HOME.md
 
 | Decision | If you do nothing |
 |---|---|
-| Which app moves first | None moves |
+| Which app moves first. The plan says Job Search | None moves |
 | How GigCheck and Finance should set money aside for tax. They differ today | Both stay as they are, on sample data only |
 | Whether to buy anything, such as a plug or a lamp | Nothing is bought |
 | Whether to let a real AI service work through Atlas | It stays off |

@@ -2,7 +2,7 @@
 
 *Last edited 30 December 2026.*
 
-Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. On the desktop the portal, its nightly copy and the pull request reader are installed. Which records that copy holds is in the private notes.
+Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. What is installed on the desktop, and which records it holds, is in the private notes.
 
 **Where it runs.** Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off or restarting, so nothing essential at home may depend on Atlas. Portability is a rule: one database file, settings instead of fixed paths, and pinned images, so that a restore brings Atlas back on any computer with Docker. [HOME.md](HOME.md#moving-to-another-computer) lists what keeps that true. The rows marked Linux below are for such a move and do not run on the desktop.
 
@@ -93,7 +93,7 @@ Impact is what goes wrong at home. Effort and going back are for the fix.
 
 ## Separations to keep
 
-- **The six copies.** bridge and atlas/adapters run without their neighbours, and atlas/rules.py lets Atlas judge a feature exactly as process/check.py does. Sharing one file would tie the Atlas image and the standalone packages together.
+- **The copied files.** bridge and atlas/adapters run without their neighbours, and atlas/rules.py lets Atlas judge a feature exactly as process/check.py does. Sharing one file would tie the Atlas image and the standalone packages together.
 - **Reporters outside Atlas.** They hold a credential that can only report, and Atlas has no way to run a command on the host.
 - **The backup outside Atlas.** It must work when Atlas does not.
 - **Pi-hole in its own Compose project.** Restarting Atlas must not stop the home's DNS.

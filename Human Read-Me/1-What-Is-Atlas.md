@@ -77,7 +77,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `sdr` | Decodes public weather alert signals from sample audio. It only listens |
 | `home` | Practice lighting scenes, and setup files for smart home and video software |
 | `network` | Setup guide for Pi-hole, a tool that blocks adverts for the whole home |
-| `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. Not used on the desktop. It keeps a later move possible |
+| `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. On the desktop only its pull request reader is used. The rest keeps a later move possible |
 | `install` | A look-only check of the Windows desktop, its nightly backup, and a rehearsed installation |
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |

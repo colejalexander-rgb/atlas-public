@@ -26,15 +26,17 @@
 
 Agreed by the owner on 30 December 2026. It decides how much is written and who reads it. It weakens no safety rule.
 
-A change is **small** when it fixes or corrects something already agreed and touches none of these:
+A change is **small** when it fixes or corrects something already agreed, can be read in one sitting and touches none of these:
 
-- an agreed outcome, or a new feature
-- sign-ins, permissions or secrets
-- stored data: its shape, moving it, backups or restore
-- a connection outside the computer, spending or deployment
+- what was agreed should happen, or a new feature
+- sign-ins, permissions, secrets, approvals or Stop all work
+- what agents may do: their sandbox, limits and allowance
+- stored data: how it is written, merged, imported, undone, deleted, moved, backed up or restored
+- how money figures are worked out
+- a connection outside the computer, control of a device, spending or deployment
 - a dependency, the checks and workflows, or the rules for assistants
 
-A small change needs tests of what it changes and a short description in the pull request: what changed, how it was checked and what was skipped. It needs no new spec and no second reader. The steps below that call for them do not apply.
+A small change needs tests of what it changes and a short description in the pull request: that it is small, what changed, how it was checked, what was skipped and how to undo it. It needs no new spec and no second reader. Of the numbered steps below, only step 4 applies, for what it changes.
 
 Everything else is **large or risky**. It gets a written spec before the code and a second reader before the merge, by the steps below. When in doubt, treat a change as large.
 

@@ -208,7 +208,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </tr>
 <tr>
 <td><code>linux</code></td>
-<td>What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. Not used on the desktop. It keeps a later move possible</td>
+<td>What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. On the desktop only its pull request reader is used. The rest keeps a later move possible</td>
 </tr>
 <tr>
 <td><code>install</code></td>
@@ -314,7 +314,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <h2 id="2-using-atlas">2. Using Atlas</h2>
 <p><em>Last edited 30 December 2026.</em></p>
 <p>This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.</p>
-<p><strong>In a practice copy you cannot break anything.</strong> Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, one thing is real: your own records under <strong>Apps</strong>, such as a shift you log or remove.</p>
+<p><strong>In a practice copy you cannot break anything.</strong> Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, these are real: your own records under <strong>Apps</strong>, such as a shift you log or remove, the open changes under <strong>Development</strong>, and any connection you switched on.</p>
 <p>The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.</p>
 <ul>
 <li><a href="#open-atlas">Open Atlas</a></li>
@@ -868,7 +868,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <tbody>
 <tr>
 <td>Finance</td>
-<td>Its records can be copied over, and a page to read them</td>
+<td>Its records can be copied over, and a page to read and change them</td>
 </tr>
 <tr>
 <td>Job Search</td>
@@ -991,7 +991,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Step 4. Open the private door.</strong> You check four things with the phone on mobile data. The same task shows on both devices, changes travel both ways, a cancelled sign-in is refused, and everything survives a restart of Atlas. <em>What can go wrong:</em> a device outside your private network can open the page. Then switch access off at once.</p>
 <p><strong>Step 5. Let it stay.</strong> The rehearsal is replaced by a lasting copy with its own storage, a private address that stays after a restart, and a nightly copy on a second disk. It starts with made-up data. <em>What can go wrong:</em> another app stops working. Then stop Atlas and look first.</p>
 <p><strong>Step 6. Sleep and restart.</strong> You lock the desktop, let it sleep, wake it and restart Windows, and see each time whether Atlas comes back. It starts after you sign in to Windows, not before. <em>What can go wrong:</em> Docker does not start. Open it from the Start menu.</p>
-<p><strong>Step 7. Prove the backups.</strong> You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. <em>What can go wrong:</em> any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. So keep your older apps up to date until then.</p>
+<p><strong>Step 7. Prove the backups.</strong> You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. <em>What can go wrong:</em> any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Changes you make in Finance, decisions in Job Search and what Atlas fetched itself exist only in Atlas, so until then they can be lost with it.</p>
 <p><strong>Step 8. Move one app, if you want.</strong> One app, one day, with an assistant helping. The old one is stopped and kept untouched. <em>What can go wrong:</em> the copy does not match, or both apps write at once. If you go back later, you have to copy new entries to the old app by hand.</p>
 <p><strong>Step 9. Live with it.</strong> For 48 hours you use the desktop, the phone and your games as usual. <em>What can go wrong:</em> games stutter more than before, or memory runs short. Afterwards you try lights, TV and the other devices one at a time.</p>
 <h3 id="what-cannot-be-undone">What cannot be undone</h3>
@@ -1285,6 +1285,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </tr>
 </tbody>
 </table></div>
+<p>Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes.</p>
 <p>Numbers that are missing here were small fixes, were closed without being used, or are to-do items. GitHub numbers its to-do items, called issues, in the same series.</p>
 <h3 id="how-well-it-has-been-checked">How well it has been checked</h3>
 <p><strong>On your desktop and phone.</strong> On 29 and 30 December Atlas ran on your Windows desktop. Your phone opened it privately, a cancelled sign-in was refused, and Face ID and Windows Hello both worked. Your older apps kept running.</p>
@@ -1379,7 +1380,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </thead>
 <tbody>
 <tr>
-<td>Which app moves first</td>
+<td>Which app moves first. The plan says Job Search</td>
 <td>None moves</td>
 </tr>
 <tr>
@@ -1667,4 +1668,4 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Worker.</strong> A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.</p>
 <p><strong>Worktree.</strong> A second working folder for the same repository, so that a worker's changes stay apart from yours.</p>
 </main><a class="top" href="#contents">Contents</a></body></html>
-<!-- made from 6e525bdade3572a2ab499edb674f3f7604123dc8633179b748a8aafcd46f1764 -->
+<!-- made from 827036e6edac822d362fd671d511d8aaa3c908d577ff2983537e62d0234a3822 -->
