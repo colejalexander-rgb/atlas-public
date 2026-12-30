@@ -34,7 +34,11 @@ LIVE = dict(
     passkey_sessions=f"INSERT INTO passkey_sessions VALUES('x','p',{FAR})")
 NAMES = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
 
-PREFIX = {"finance":"ledger_","job-search":"job_","gigcheck":"gig_","burble":"burble_"}
+# Kept tables that belong to none of the apps. A new table goes in recovery.APPS, or here when it is not an app's.
+NO_APP = set("""job reminders events request_log audit project_memory project_history project_index task_needs task_inputs task_reviews task_checks opinions
+    agent_versions results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
+    pause_log api_rates usage_log alerts notices metric_hours radio_events dns_rules dns_days schema_parts features feature_events services change_projects
+    service_days service_slots service_changes chats chat_messages inbox""".split())
 
 class Tables(ApiCase):
     def setUp(self):
@@ -77,10 +81,12 @@ class Classified(Tables):
 class OneApp(Tables):
     def test_every_kept_table_of_an_app_is_in_that_app(self):
         """ONE-2."""
-        self.assertEqual(set(PREFIX),set(recovery.APPS))
-        both = {*recovery.RESET,*recovery.KEEP}
-        for name,prefix in PREFIX.items(): self.assertEqual({t for t in both if t.startswith(prefix)},recovery.APPS[name],"Say in recovery.APPS that this table belongs to "+name)
-        self.assertEqual(set(),set().union(*recovery.APPS.values())-set(recovery.KEEP),"one() does not reset anything")
+        self.assertEqual({"finance","job-search","gigcheck","burble"},set(recovery.APPS))
+        self.assertEqual(set(recovery.KEEP)-NO_APP,set().union(*recovery.APPS.values()),"Say in recovery.APPS which app this table belongs to, or in NO_APP that it is no app's")
+        self.assertEqual(sum(map(len,recovery.APPS.values())),len(set().union(*recovery.APPS.values())),"One table, one app"); self.assertEqual(set(),NO_APP-set(recovery.KEEP))
+        for name,mine in recovery.APPS.items():      # one() knows a table of a later version by its first word
+            first = {t.split("_")[0]+"_" for t in mine}; self.assertEqual(1,len(first),name)
+            self.assertEqual(mine,{t for t in {*recovery.RESET,*recovery.KEEP} if t.startswith(first.copy().pop())},name)
 
     def fill(self,path,mark,than):
         """A row with this mark in every table of the apps that is still the same as in the other file."""
@@ -137,7 +143,7 @@ class OneApp(Tables):
         for name in recovery.APPS: recovery.one(last,self.copy,name,f"{self.path}.{name}"); last = f"{self.path}.{name}"
         self.path = last; os.environ["ATLAS_DB"] = last
         self.assertNotEqual(self.held(self.live),self.held(self.copy)); self.assertEqual(self.held(self.copy),self.held(last),"The order of the finance records counts")
-        self.assertEqual({**ids,"audit":ids["audit"]+4},self.ids(),"An ID that was given since is not given again")
+        self.assertEqual({**ids,"audit":ids["audit"]+len(recovery.APPS)},self.ids(),"An ID that was given since is not given again")
         self.assertIn("new",[t["id"] for t in self.get("phone","overview")["tasks"]],"A sign-in made since still works")
         self.assertEqual(test_ledger_edit.records()[test_ledger_edit.DATA]["transactions"],json.loads(self.get("owner","ledger/records")["records"])[test_ledger_edit.DATA]["transactions"])
         self.assertEqual("made-up",self.get("owner","gig?today=2026-12-28")["shifts"][-1]["id"])
@@ -166,7 +172,7 @@ class OneApp(Tables):
         self.change(self.copy,"CREATE TABLE later(x)"); self.refuse("does not know: later"); self.refuse("does not know: later","burble")
         self.change(self.copy,"DROP TABLE later","ALTER TABLE ledger_bills DROP COLUMN shade")
         self.change(self.live,"CREATE TABLE ledger_later(x)"); self.refuse("does not know: ledger_later"); self.change(self.live,"DROP TABLE ledger_later")
-        self.change(self.live,"DROP TABLE ledger_changes"); self.refuse("Start Atlas once")
+        self.change(self.live,"DROP TABLE ledger_changes"); self.refuse("lacks: ledger_changes.*start it once")
     def test_a_copy_that_cannot_give_the_app_is_refused(self):
         self.work()
         self.change(self.live,"DROP TABLE gig_settings","CREATE TABLE gig_settings(id INTEGER PRIMARY KEY, revision INTEGER, must TEXT NOT NULL)")
@@ -178,5 +184,20 @@ class OneApp(Tables):
         self.change(self.copy,"DROP TABLE audit"); self.refuse("Missing Atlas tables")
         with self.assertRaises(ValueError): recovery.one(self.live,self.copy,"job",self.path+".no")
         with self.assertRaises(ValueError): recovery.one(self.live,self.copy,"burble",self.live)
+    def test_a_text_that_cannot_be_read_is_brought_back_or_left_and_never_repeated(self):
+        """ONE-1 and ONE-5. SQLite calls such a database whole, and Python's own error would repeat the text."""
+        self.work(); self.change(self.live,"UPDATE gig_shifts SET platform=CAST(x'6d61646520757020ff' AS TEXT)")
+        told = recovery.one(self.live,self.copy,"gigcheck",self.path+".yes"); self.assertEqual(dict(go=2,come=1,stay=0),told["gig_shifts"]); self.assertEqual(self.dump(self.copy)["gig_shifts"],self.dump(self.path+".yes")["gig_shifts"])
+        recovery.one(self.live,self.copy,"burble",self.path+".other")
+        with closing(sqlite3.connect(self.path+".other")) as c: self.assertEqual({b"made up \xff"},{x for x, in c.execute("SELECT CAST(platform AS BLOB) FROM gig_shifts")})
+        self.change(self.live,"CREATE TRIGGER odd AFTER DELETE ON burble_places BEGIN UPDATE gig_shifts SET platform=platform||'x'; END"); self.refuse("not right.*: gig_shifts$","burble")
+    def test_a_new_file_with_any_other_difference_is_not_made(self):
+        """ONE-1 and ONE-3. A trigger stands in for whatever could go wrong."""
+        self.work(); start = "CREATE TRIGGER odd AFTER INSERT ON "
+        for sql,words in (("burble_settings BEGIN UPDATE tasks SET title='x'; END","tasks"),("burble_settings BEGIN INSERT INTO reminders VALUES('one more'); END","reminders"),
+                ("burble_settings BEGIN DELETE FROM identities; END","identities"),("burble_settings BEGIN UPDATE burble_settings SET data='x'; END","burble_settings"),("audit BEGIN UPDATE audit SET at='x' WHERE seq=1; END","audit")):
+            self.change(self.live,start+sql); self.refuse(f"not right, so it was not made: {words}$","burble"); self.change(self.live,"DROP TRIGGER odd")
+        # The number is the same and its kind is not.
+        self.change(self.live,"DROP TABLE burble_places","CREATE TABLE burble_places(id INTEGER PRIMARY KEY, revision REAL, data TEXT)"); self.refuse("not made: burble_places$","burble")
 
 if __name__=="__main__": unittest.main()
