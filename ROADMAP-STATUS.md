@@ -66,7 +66,7 @@ Keep prerequisites and the agreed order below. When two approved tasks are equal
 For agent work, compare **accepted outcomes per allowance period** and interruptions to interactive use. A large diff, a busy queue and a provider switch each tell us little about what got finished.
 
 
-For later agent changes see the [usage and worker references](DEVELOPMENT.md#where-to-look-first). Check live PR state before using the dated snapshot below as a merge list.
+For later agent changes see the [usage and worker references](DEVELOPMENT.md#where-to-look-first).
 
 ## Shared memory
 
