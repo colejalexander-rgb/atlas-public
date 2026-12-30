@@ -25,7 +25,10 @@ def made_up(rows,end=NOW):
     t["pay"] = dict(id="pay",accountId="a",amount="-2100.00",date=day(12),description="Kite Works payroll",status="posted"); t["save"] = dict(id="save",accountId="s",amount="-3.10",date=day(2),description="Interest",status="posted")
     t["wait"] = dict(id="wait",accountId="c",amount="7.77",date=day(0),description="Lantern Fair",status="pending")
     loan = dict(id="l",name="Bicycle loan",lender="Example Lender",apr=4.5,startingBalance=1800,balanceAsOf=day(20),monthlyPayment=90,matchText="example lender")
-    return {"finance-data":dict(accounts=accounts,transactions=t,manualLoans=dict(l=loan),lastSync=day(0)+"T18:00:00.000Z"),"analysis-settings":dict(rollingDays=30,expenseCategoryOverrides=dict(t00001="shopping"))}
+    fixed = lambda id,name,amount,match,**more:dict(dict(id=id,name=name,amount=amount,kind="bill",everyMonths=1,dueDay=5,decision="keep",match=match),**more)
+    runway = dict(monthlyIncome=0,items=[fixed("w","Water",42,"water utility"),fixed("g","Gym with a rather long name in the Harbour Arcade",25,"example gym",decision="cancel")])
+    return {"finance-data":dict(accounts=accounts,transactions=t,manualLoans=dict(l=loan),lastSync=day(0)+"T18:00:00.000Z"),"analysis-settings":dict(rollingDays=30,expenseCategoryOverrides=dict(t00001="shopping"),runway=runway,manualBills=[dict(id="m",name="Bicycle insurance",amount=1234.56,dueDay=2)]),
+        "budget-settings":dict(monthlySpendLimit=4000,categoryBudgets=dict(groceries=150,dining=2000,shopping=500))}
 def run(command,*args):
     said = io.StringIO()
     with contextlib.redirect_stdout(said),contextlib.redirect_stderr(said): code = command.main(list(map(str,args)))
@@ -49,10 +52,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     card = lambda title:fin.locator(".host",has=page.locator("h3",has_text=re.compile(f"^{title}$"))).inner_text()
     # Nothing here yet.
     section(page,"Apps","Finance"); fin.get_by_text("No finance records are in Atlas yet").wait_for(); expect("$" not in text() and tag()=="Sandbox · Sample data","FINVIEW-3 an empty page: "+text()); every("empty")
+    PLANS = ("How long the cash lasts","Bills due","Budget")
+    expect(not any(w in text() for w in PLANS),"FIN-04 cards without records: "+text())
     # Records without the private settings.
     bring(made_up(400)); again(); fin.get_by_text("Copied",exact=False).or_(fin.get_by_text("This is a copy of your older Finance app",exact=False)).first.wait_for()
     expect("Records up to Dec 30, 2026 · today" in text() and "does not update by itself" in text(),"FINVIEW-2 "+text()[:300]); expect("Net worth\nNot known" in text() and "$11,520.55" in text() and "Cash less cards is $10,878.37." in text(),"FINVIEW-4 what is known without settings: "+card("Net worth"))
-    expect("Not known: 31 private settings are missing" in card("Spending") and "$" not in card("Spending"),"FINVIEW-3 spending without settings: "+card("Spending")); expect("Kite Works payroll" in text(),"FINVIEW-4 the transactions"); expect(tag().endswith("except Finance"),"FINVIEW-5 the header: "+tag()); every("no-settings")
+    expect("Not known: 31 private settings are missing" in card("Spending") and "$" not in card("Spending"),"FINVIEW-3 spending without settings: "+card("Spending")); expect("Kite Works payroll" in text(),"FINVIEW-4 the transactions"); [expect("Not known" in card(t) and "private settings are missing" in card(t) and "atlas/ledger_settings.py" in card(t) and "$" not in card(t),f"FIN-04 {t} without settings: "+card(t)) for t in PLANS]; expect(tag().endswith("except Finance"),"FINVIEW-5 the header: "+tag()); every("no-settings")
     # With them, and the figures by hand: 3,120.55 + 8,400.00 - 642.18 - 1,800.00.
     code,said = run(ledger_settings,OWNER,"--url",url); expect(code==0 and re.search(r"Stored \d+ settings and read them back",said) and not any(w in said for w in ("feldspar","beryl")),"FINVIEW-4 the settings: "+said)
     again(); fin.get_by_text("$9,078.37").first.wait_for(); seen = text(); expect("Bicycle loan" in seen and "$1,800.00" in seen and "Everyday" in card("Accounts and cards") and "6 days old" in card("Accounts and cards"),"FINVIEW-1 the accounts: "+card("Accounts and cards"))
@@ -61,8 +66,21 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The same months added up here, from the rows: everything the made-up shops took, but for the hotel, which is work travel in the sample settings.
     records = made_up(400)["finance-data"]["transactions"].values(); hotel = json.loads(OWNER.read_text(encoding="utf8"))["words"]["categories"]["travel"][0]
     for month,v in zip(("2026-12","2026-11"),own): expect(round(sum(float(t["amount"]) for t in records if t["date"][:7]==month and t["status"]=="posted" and float(t["amount"])>0 and t["counterparty"]!=hotel)-v,2)==0,f"FINVIEW-1 {month} adds up to another sum than {v}")
-    expect("things could make this wrong" in card("Net worth") or "thing could make this wrong" in card("Net worth"),"FINVIEW-3 the doubts: "+card("Net worth")); expect("6 days old" in card("Needs attention") and "Not checked here yet: work trips" in card("Needs attention"),"FINVIEW-1 attention: "+card("Needs attention"))
+    expect("things could make this wrong" in card("Net worth") or "thing could make this wrong" in card("Net worth"),"FINVIEW-3 the doubts: "+card("Net worth")); expect("6 days old" in card("Needs attention") and "This list does not check yet: work trips" in card("Needs attention"),"FINVIEW-1 attention: "+card("Needs attention"))
     every("full")
+    # Bills, budget and how long the cash lasts, below the two top figures, with their age and their gaps.
+    cash,due,budget = (card(t) for t in PLANS)
+    expect(all(w in cash for w in ("As it is","After planned cancellations","Bills and loans only","2028","months","could make this wrong","From records up to Dec 30, 2026 · today.")),"FIN-04 how long: "+cash)
+    expect(all(w in due for w in ("Bicycle insurance","$1,234.56","in 3 days","a month.","From records up to")),"FIN-04 bills: "+due)
+    expect(all(w in budget for w in ("this month","Free to spend this week","Categories with a limit","From records up to")),"FIN-04 budget: "+budget)
+    expect(text().index("Net worth")<text().index("How long the cash lasts")<text().index("Accounts and cards"),"FIN-04 the order of the cards")
+    expect(not fin.locator(".host",has=page.locator("h3",has_text=re.compile("^Missed payments$"))).count(),"FIN-04 a card for no missed payment")
+    doubts = fin.locator(".host",has=page.locator("h3",has_text=re.compile("^How long the cash lasts$"))).locator("details"); doubts.locator("summary").focus(); page.keyboard.press("Enter")
+    expect(doubts.get_attribute("open") is not None and "was never seen in the records" in doubts.inner_text(),"FIN-04 the doubts by keyboard: "+doubts.inner_text()); page.keyboard.press("Enter")
+    for width,theme in looks(page,(390,1440)):
+        page.locator("#fin h3",has_text=re.compile("^How long the cash lasts$")).scroll_into_view_if_needed()
+        if folder := os.getenv("ATLAS_SHOTS"): page.locator("#fin .split").nth(1).screenshot(path=f"{folder}/plan-top-{width}-{theme}.png"); page.locator("#fin .split").nth(2).screenshot(path=f"{folder}/plan-budget-{width}-{theme}.png")
+    page.set_viewport_size(dict(width=390,height=844))
     # Search and month.
     rows = fin.locator(".host",has=page.locator("h3",has_text=re.compile("^Transactions$"))); count = lambda:rows.locator("[role=status]").inner_text(); expect(count()=="403 transactions, newest first. The first 50 are shown.",count()); rows.get_by_text("Show more").click(); expect(rows.locator(".item").count()==100,"Show more")
     find = fin.get_by_label("Search by name",exact=False); find.fill("KITE payroll"); comes(count,"1 transaction, newest first."); expect(count()=="1 transaction, newest first." and "$2,100.00" in rows.inner_text(),"FINVIEW-1 the search: "+rows.inner_text()); find.fill("2,100.00"); expect(comes(count,"1 transaction, newest first.")=="1 transaction, newest first.","a search for an amount")
@@ -73,6 +91,13 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.route("**/v1/ledger/screen",lambda r:r.abort()); page.evaluate("loadFin()"); fin.get_by_text("Atlas could not be read again",exact=False).wait_for(); expect("$9,078.37" in text(),"a lost connection empties the page"); page.unroute("**/v1/ledger/screen")
     # Left open into a month the records do not reach.
     page.clock.set_fixed_time("2027-01-05T09:00:00"); page.evaluate("finDay()"); fin.get_by_text("6 days old",exact=False).first.wait_for(); seen = card("Spending"); expect("All spending\tNot known\t$" in seen and "The records end before January 2027." in seen and "All spending\tNot known\t$0.00" not in seen,"FINVIEW-2 a month without records: "+seen); expect("Last sync was" in card("Needs attention"),"FINVIEW-3 an old sync"); every("old")
+    expect("Not known: The records end before January 2027." in card("Budget") and "$" not in card("Budget") and all("6 days old" in card(t) for t in PLANS) and "could make this wrong" in card("Bills due"),"FIN-04 old records: "+card("Budget")+card("Bills due"))
+    # The newest row is from 30 December. Seven days on the figures still stand, a day later they do not.
+    for day,old in (("2027-01-06",7),("2027-01-07",8),("2027-02-28",60)):
+        page.clock.set_fixed_time(day+"T09:00:00"); page.evaluate("finDay()"); comes(lambda:f"{old} days old" in card("Bills due"),True); cash,due = card("How long the cash lasts"),card("Bills due")
+        if old==7: expect("months" in cash and "$" in due and "Not known" not in cash+due,f"FIN-04 {old} days old: "+cash+due); continue
+        for seen in (cash,due): expect(all(w in seen for w in ("Not known: The records end on Dec 30, 2026.","bring newer finance records into Atlas",f"{old} days old")) and not any(w in seen for w in ("$","months","None found","ledger_import")),f"FIN-04 {old} days old: "+seen)
+        every(f"records-{old}-days-old")
     page.clock.set_fixed_time("2026-12-30T17:00:00")
     # Only a pending row in the new month, and later no row at all in the month before.
     waits = made_up(400); waits["finance-data"]["transactions"]["wait"]["date"] = "2027-01-04"; bring(waits,"--replace"); page.clock.set_fixed_time("2027-01-05T09:00:00"); again(); comes(lambda:"-$7.77" in text() and "Jan 4, 2027" in text(),True); seen = card("Spending")
@@ -83,6 +108,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     late = made_up(400); lender = json.loads(OWNER.read_text(encoding="utf8"))["words"]["lenders"][0]
     late["finance-data"]["transactions"].update({f"m{i}":dict(late["finance-data"]["transactions"]["t00001"],id=f"m{i}",accountId="a",accountSubtype="checking",amount="55.00",date=day,description=lender,counterparty=lender,status="posted") for i,day in enumerate(("2026-09-14","2026-10-14","2026-11-14"))})
     bring(late,"--replace"); again(); comes(lambda:"payment seen since 2026-11-14" in card("Needs attention"),True); expect(f"No {lender} payment seen since 2026-11-14" in card("Needs attention"),"PLAN-8 a missed payment: "+card("Needs attention"))
+    expect("1 payment looks missed" in card("Missed payments") and text().count("payment seen since 2026-11-14")==1,"FIN-04 a missed payment is counted once and listed once: "+card("Missed payments"))
+    # No commitments and no limit, and then one private list short: each says why and what would make it known.
+    bare = made_up(400); del bare["analysis-settings"]["runway"]; bare["budget-settings"] = {}; bring(bare,"--replace"); again(); comes(lambda:"No commitments are entered." in text(),True)
+    expect("cannot be changed in Atlas yet" in card("How long the cash lasts") and "Not known: No monthly limit is set." in card("Budget") and "cannot be changed in Atlas yet" in card("Budget") and "$1,234.56" in card("Bills due"),"FIN-04 nothing entered: "+card("How long the cash lasts")+card("Budget")); every("nothing-entered")
+    short = json.loads(OWNER.read_text(encoding="utf8")); del short["plan"]["unlistedCards"]; one = Path(d)/"short.json"; one.write_text(json.dumps(short)); code,said = run(ledger_settings,one,"--url",url); expect(code==0,"the command: "+said)
+    bring(made_up(400),"--replace"); again(); comes(lambda:"private setting is missing" in text(),True); expect("Not known: 1 private setting is missing" in card("How long the cash lasts") and "this month" in card("Budget"),"FIN-04 a missing setting: "+card("How long the cash lasts")); run(ledger_settings,OWNER,"--url",url)
     # A card paid too much, and names that turn the reading direction.
     odd = made_up(20); odd["finance-data"]["accounts"]["c"].update(ledger="642.18",name="Blue\u202ecard"); odd["finance-data"]["transactions"]["t00001"]["counterparty"] = "Turned\u202eshop"; bring(odd,"--replace"); again(); fin.get_by_text("paid too much",exact=False).first.wait_for(state="attached")
     for title in ("Net worth","Accounts and cards"): expect("is a credit, but it is counted as owed" in fin.locator(".host",has=page.locator("h3",has_text=re.compile(f"^{title}$"))).evaluate("n=>n.textContent"),"FINVIEW-3 a card with a credit: "+title)

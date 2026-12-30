@@ -1249,7 +1249,7 @@
   const RECORDS_OLD_DAYS = 7;
   const RHYTHM_DAYS = 180;
   const QUIET_ACCOUNT_DAYS = 95;     // interest every quarter
-  // The attention list is not finished without them. plan.js has bills, budget and runway, but the page does not show it yet.
+  // The attention list is not finished without them. The page shows the bills, budget and runway of plan.js in cards of their own, but the list does not check them.
   const NOT_CHECKED = ["work trips and repayments", "the ledger by month", "late bills, budget and runway"];
   const isRealDay = (value) => typeof value === "string" && value.length === 10 && isIsoDate(value) && isoDate(new Date(`${value}T00:00:00Z`)) === value;
   const isAmount = (value) => value !== null && value !== undefined && String(value).trim() !== "" &&
@@ -1495,6 +1495,6 @@
     };
   }
 
-  return { figures, parts: { prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
+  return { figures, parts: { RECORDS_OLD_DAYS, prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
     isIsoDate, isRealDay, isAmount, isRecord, isTooGeneral, EVERYDAY, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, merchantKey, creditCardDebt, DEFAULT_EXPENSE_CATEGORY_DEFINITIONS } };
 }));

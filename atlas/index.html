@@ -124,6 +124,7 @@ body.signed.nomenu #tabs{display:none}body.signed.nomenu #workspace{grid-templat
 <script>
 /*GIGCHECK*/
 /*FIGURES*/
+/*PLAN*/
 /*BURBLE*/
 // The system's setting decides until the button is pressed. That choice is kept in this browser.
 // The older relayTheme value was saved without anyone choosing it, so it is not read.
@@ -1786,7 +1787,7 @@ function drawFin(){
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
  const copy=el('p',''),about=facts([['Brought into Atlas',d.imported?new Date(d.imported).toLocaleString():'not known'],['That app’s last bank update',synced?dayText(synced)+', '+oldText(synced):'not known'],['Newest transaction',newest?dayText(newest):'none']]);top.append(big,copy,about);fin.copy=[copy,about.children[1]?.children[0],true];finCopy()
  if(refused)top.append(el('p','Your private settings are not used, because one cannot be read. '+refused))
- finBox.replaceChildren(fin.note,top,finPair(finWorth(f),finSpending(f,newest)),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
+ finBox.replaceChildren(fin.note,top,finPair(finWorth(f),finSpending(f,newest)),finPlan(newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
  if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.fields[1].onchange();if(held>=0)fin.fields[held].focus({preventScroll:true})}
 }
 // What is said about where the records come from follows the bank connection.
@@ -1796,6 +1797,69 @@ function finCopy(){
  p.textContent=records?(fed?'Atlas adds to these records from your bank.':'This is a copy of your older Finance app. It does not update by itself.')
   :'No finance records are in Atlas yet. '+(bank.data?'Connect your bank above, or bring in a copy of your older Finance app':'They come from a copy of your older Finance app, brought in')+' on the desktop with atlas/ledger_import.py.'
  if(label)label.textContent=fed?'Last bank update':'That app’s last bank update'
+}
+// Bills, budget and how long the cash lasts (FIN-04). finance/plan.js works them out here, on the page. Missed payments are listed
+// under Needs attention, so here they are only counted.
+function finPlan(newest){
+ let p
+ try{
+  const own=fin.data.settings?JSON.parse(fin.data.settings):null,now=new Date()
+  try{p=FinancePlan.plan(fin.files,own,{now})}catch(e){if(!own)throw e;p=FinancePlan.plan(fin.files,null,{now})}
+ }catch(e){return finCard('Bills, budget and cash',el('p','These could not be worked out. '+e.message))}
+ const age=newest?'From records up to '+dayText(newest)+' · '+(newest===p.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.',month=p.today.slice(0,7)
+ // As for spending: a month the records do not reach is not a month with its whole limit left.
+ const budget=newest.startsWith(month)?p.budget:{value:null,doubts:[],unknown:p.budget.unknown.length?p.budget.unknown:[newest&&newest<month?'The records end before '+monthText(month)+'.':'No posted transaction is in '+monthText(month)+'.']}
+ // The runway's own warnings are things that could make it wrong, so they stand with its doubts, and first.
+ const warned=(p.runway.value?.attention||[]).filter(a=>['charged_after_cancel','payment_not_seen','card_gap'].includes(a.kind)).map(a=>a.text),runway={...p.runway,doubts:[...warned,...p.runway.doubts]}
+ // The runway, the bills due and what is left of the budget count from today. On old records the cash would seem to last longer and bills would drop off,
+ // and a payment made since would still count as missed.
+ const ended=!newest?'No posted transaction is in these records.':daysOld(newest)>FinanceFigures.parts.RECORDS_OLD_DAYS?'The records end on '+dayText(newest)+'.':''
+ const current=part=>ended?{value:null,doubts:[],unknown:[ended,...part.unknown]}:part
+ const box=el('div','')
+ box.append(finPair(finPlanCard('How long the cash lasts',current(runway),age,finPlanRunway),finPlanCard('Bills due',current(p.bills),age,v=>finPlanBills(v,p.today))),
+  finPair(finPlanCard('Budget',budget.value?current(budget):budget,age,finPlanBudget),...(p.missed.value?.length?[ended?finPlanCard('Missed payments',current(p.missed),age):finPlanMissed(p.missed)]:[])))
+ return box
+}
+// The headline first, then why it is not known or what could make it wrong, then how old the records are.
+function finPlanCard(title,part,age,show){
+ const [head,...rest]=part.value?show(part.value):[finPlanBig('Not known')]
+ return finCard(title,head,...finPlanWhy(part),el('p',age),...rest)
+}
+function finPlanBig(text){const n=el('strong',text);n.className='big';return n}
+function finPlanWhy(part){
+ const setting=t=>/^(words|profile|plan)\.\w+$/.test(t),names=part.unknown.filter(setting),other=part.unknown.filter(t=>!setting(t))
+ // What would make it known. Each reason has its own way out, and the same one is said once.
+ const newer='bring newer finance records into Atlas, from the bank or from the older app',older='it comes from the older Finance app’s records and cannot be changed in Atlas yet'
+ const way=t=>/^(words|profile|plan)\b/.test(t)?'put the private settings right and store them with atlas/ledger_settings.py':/commitments are entered|monthly limit|more than one merchant/.test(t)?older:newer
+ const ways=[...new Set(part.unknown.map(way))]
+ return [...(names.length?[finList('Not known: '+many(names.length,'private setting is','private settings are')+' missing',names)]:[]),
+  ...(!names.length||other.length?finWhy({unknown:other,doubts:part.doubts}):[]),...(ways.length?[el('p','To know it: '+ways.join('; and ')+'.')]:[])]
+}
+// The day the cash ends and the months until then. The arithmetic looks 730 days ahead.
+const finPlanSpan=s=>s.runsOutOn===null?'More than 24 months':s.daysLeft===0?'No cash is left':dayText(s.runsOutOn)+' · '+(s.daysLeft/30.4375).toFixed(1)+' months'
+function finPlanRunway(v){
+ const s=v.scenarios
+ return [finPlanBig(finPlanSpan(s.asIs)),facts([['As it is',finPlanSpan(s.asIs)],['After planned cancellations',finPlanSpan(s.afterCuts)],['Bills and loans only',finPlanSpan(s.essentials)]]),
+  el('p','Starts from '+dollars(v.freeCash)+' of cash less cards. Each month '+dollars(v.spending)+' goes out and '+dollars(v.monthlyIncome)+' comes in.')]
+}
+function finPlanBills(v,day){
+ const total=v.due.reduce((sum,b)=>sum+Math.round(b.amount*100),0)/100,rest=el('details','')
+ const rows=v.due.map(b=>{const n=Math.round((Date.parse(b.date)-Date.parse(day))/864e5);return item(flat(b.name),dollars(b.amount),dayText(b.date)+' · '+(n?'in '+many(n,'day'):'today'))})
+ if(rows.length>8)rest.append(el('summary','Show '+(rows.length-8)+' more'),...rows.slice(8))
+ return [finPlanBig(rows.length?dollars(total)+' due':'None found due'),el('p','Today and the next 14 days. All bills come to '+dollars(v.monthlyTotal)+' a month.'),...rows.slice(0,8),...(rows.length>8?[rest]:[])]
+}
+function finPlanBudget(v){
+ const left=n=>n<0?dollars(-n)+' over':dollars(n)+' left',used=r=>r.spent/r.limit
+ const rows=v.categoryRows.filter(r=>r.limit).sort((a,b)=>used(b)-used(a)||a.remaining-b.remaining)
+ return [finPlanBig(left(v.monthlyRemaining)+' this month'),
+  facts([['Free to spend this month',dollars(v.safeDiscretionaryThisMonth)],['Free to spend this week',dollars(v.safeDiscretionaryThisWeek)],['Monthly limit',dollars(v.monthlySpendLimit)],['Spent so far',dollars(v.spent)],
+   ...(v.safetyBuffer?[['Safety buffer',dollars(v.safetyBuffer)]]:[])]),
+  ...(v.remainingNeedsReserve?[el('p','Free to spend also holds back '+dollars(v.remainingNeedsReserve)+' for needs not paid yet.')]:[]),
+  ...(rows.length?[el('h4','Categories with a limit, the fullest first'),...rows.map(r=>item(r.label,left(r.remaining),dollars(r.spent)+' of '+dollars(r.limit)+' spent'))]:[el('p','No category has a limit.')])]
+}
+function finPlanMissed(part){
+ const n=part.value.length
+ return finCard('Missed payments',finPlanBig(many(n,'payment looks missed','payments look missed')),el('p',(n===1?'It is':'They are')+' listed under Needs attention.'),...finWhy(part))
 }
 function finPair(...n){const box=el('div','');box.className='split';box.append(...n);return box}
 function finWorth(f){
@@ -1827,7 +1891,7 @@ function finAccounts(f,data){
 function finAttention(f){
  const all=f.attention.items.map(i=>el('p',flat(i.text))),rest=el('details','');for(const p of all)p.className='item'
  if(all.length>6)rest.append(el('summary','Show '+(all.length-6)+' more'),...all.slice(6))
- return finCard('Needs attention',...(all.length?[...all.slice(0,6),...(all.length>6?[rest]:[])]:[el('p','Nothing was found by the checks that ran.')]),el('p','Not checked here yet: '+f.attention.notChecked.join(', ')+'.'))
+ return finCard('Needs attention',...(all.length?[...all.slice(0,6),...(all.length>6?[rest]:[])]:[el('p','Nothing was found by the checks that ran.')]),el('p','This list does not check yet: '+f.attention.notChecked.join(', ')+'.'))
 }
 function finRows(f){
  const PAGE=50,box=finCard('Transactions'),fields=el('div',''),said=el('p',''),list=el('div',''),more=el('button','Show more'),l=el('label','Search by name, account, category or amount'),m=el('label','Month'),find=el('input',''),month=el('select','')
