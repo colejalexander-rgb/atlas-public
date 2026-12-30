@@ -401,7 +401,7 @@ The box above the map chooses the last 7 days, 30 days or year. New messages app
 
 #### Development
 
-**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. For now it only has made-up ones, because the program that asks GitHub is not running yet. Open **Choose the projects** and press **Add sample changes** to try it.
+**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
 The changes are sorted by what they need:
 
@@ -998,7 +998,7 @@ Each app is compared with the old one on the same input, and has a tested way ba
 
 #### Also next: Atlas as the place where you build software
 
-You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done. The second works with made-up changes and waits for your yes before it asks GitHub. Each step is useful alone:
+You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done. You said yes to the second, and it is being switched on for the desktop. Each step is useful alone:
 
 1. **Public projects are tested by GitHub**, which is free for them.
 2. **You see every change and its tests in Atlas**, on your phone too.
