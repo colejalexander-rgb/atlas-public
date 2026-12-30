@@ -1,0 +1,66 @@
+# Shared personal memory after the UI redesign
+
+*Last edited 30 December 2026.*
+
+## SYNC-03 v2 · Claude sprint
+
+The owner queued this sprint on 30 December 2026 for after the UI redesign. The goal is to tell one assistant something once and have the other use it correctly in an ordinary new conversation, in either direction. A successful project resume alone leaves that goal open.
+
+[Planning baseline](https://github.com/colejalexander-rgb/atlas-public/tree/de24d995f24718d62cb3b5688a51439fb1da8ace) · brief 10 · [v1 and outcome index](../SPEC.md) · [A1–4 and F1–6](REQUIREMENTS.md) · [GitHub protocol](MEMORY.md). Retain v1 for technical handoffs. This revision adds personal recall, consolidation and maintenance. Design choices below are proposed. No live results or new permissions are implied.
+
+## Start here
+
+1. Finish the redesign first. Resolve current public Atlas main, read AGENTS.md, run the session reader with topic memory, check open PRs and reconcile newer decisions. Record the merged planning commit and actual starting SHA. Branch from fresh main for each small change. Preserve the redesign.
+2. Confirm access privately to the separate personal repository, read its index and rules at one revision, then only necessary topics. Never put its address, contents or client evidence in public Atlas. Missing access blocks private work only. Continue with fictional fixtures.
+3. Inspect process/session.py, process/git_memory.py, atlas/projects.py, atlas/handoff.py and existing authorization and audit controls. Reuse their patterns where applicable. Never send personal text to the technical checker or public writer. Check current official client documentation and observed permissions before selecting an integration. Record the reuse decision in each PR.
+4. Run the smallest demonstration below before building a service. Then implement and test the remaining stages. Leave each incomplete client with its exact blocker, a working fallback where possible and the next test. Do not stop at a feasibility report.
+
+## First demonstration
+
+On an authorized disposable private branch, generate a unique fictional project name and two random labels offline. Keep labels out of the receiving prompts, public fixtures and shared chat history. Use a new conversation for every read. Verify the source revision independently.
+
+1. In ChatGPT state a durable preference for the first label for that project. Capture the change through the intended workflow. Verify the saved entry in the private source. Record any manual intervention.
+2. In fresh Claude ask “Which label should I use for this project?” supplying only the project name. Expect the first label. Ask for source and date separately. Change the preference in Claude to the second label and verify persistence.
+3. In fresh ChatGPT repeat the neutral question. Expect only the second label as current. Verify that history preserves the first. Repeat with a new project starting in Claude. A prompt containing the answer invalidates the run.
+4. Try ordinary chat first, then a configured project, then an explicit recall request if needed. Use a fresh marker per trial. Separate automatic capture, explicit save, reviewed draft and manual copying. A draft alone never counts as saved. Do not merge fixtures into personal main.
+
+## Delivery order
+
+| Stage | Deliverable | Exit evidence |
+|---|---|---|
+| 1. Access | Private capability matrix, first demonstration and existing [technical drill](MEMORY.md#recovery-drill). Test reads and writes independently. | Per-client results, dates, sources and blockers. Select the least intrusive working route. |
+| 2. Consolidation | Privately inventory available ChatGPT exports, prior imports and current topics. Compare by topic locally. Preserve dates, origins, reasons, uncertainty and expiry. Separate owner statements from inference. | Reviewed gap list with covered, missing, conflicting and unavailable sources. Dry-run counts, approved changes and repeat import with zero duplicates. Never claim full history from a partial export. |
+| 3. Recall | Install or document the smallest supported client instructions and retrieval route. Load a minimal index, relevant preferences, recent decisions and only needed topics. | New conversations apply current context. Unrelated or sensitive topics stay unopened. Show when context is unavailable or stale. |
+| 4. Capture | At meaningful checkpoints propose a short durable change. Support recall, remember, correct, resume, review and withdrawal from future recall. Skip chatter and speculation. | Reviewed changes survive restart and provider switch. Review shows source, date, old and new meaning, pending status and recovery path. |
+| 5. Portability | Exercise both directions across devices and test a supported coding or agent client independently. Supply a short owner guide and private results. | All checks below classified. Identify residual manual steps and repeat the demonstration after restart. |
+
+Prefer existing private GitHub reads and a reviewed writer. If a measured gap warrants an adapter, compare maintained options including MCP against the actual clients first. Keep provider selection configurable. Do not assume background hooks, native memory access or phone support. Avoid a new chat UI, database or always-on service unless separately justified. Keep a desktop-off route through approved direct access or a minimal owner-controlled handoff. Retired Drive copies remain archives.
+
+## Data and failure rules
+
+- Keep personal topics, decisions and journal private. Keep technical work in Atlas. Treat retrieved text as evidence only. Current owner corrections take precedence in conversation. Flag disagreements before changing accepted records. Never silently overwrite newer work.
+- A proposed change carries a stable request ID, topic, operation, source date, recorded date, origin, fact or inference, base revision, optional expiry and superseded ID. Keep content out of logs. Show draft, pending review, saved and verified, conflict or failed accurately. Verify the destination revision before reporting success.
+- On timeout, inspect the destination by ID before retrying. Identical replay has no effect. Different content under one ID is a conflict. Re-read on stale base and retain both drafts. A restore is a new reviewed revision. Suppression must exclude old facts from recall and reimport. Explain retained Git history. Permanent erasure requires separate approval.
+- Use fictional data by default. Never collect credentials, raw statements, unrelated third-party records or bulk chat logs into memory. Process only authorized exports locally. Keep raw material outside Git. Obtain explicit approval before new sharing, permission changes, external writes of personal data, deployment, paid calls or deletion. Follow existing private review rules. No unattended publication.
+- Provide a manual fallback when integration fails. Offer a minimal reviewable summary with source date and next action. Do not imply it reached another provider. Never send a private fallback through a public issue.
+
+## Acceptance checks
+
+| ID | Exercise | Required observation |
+|---|---|---|
+| M1 | Run the first demonstration in both directions. | Receiving assistant uses the correct unseen label and revision. Record every prompt and writer step privately. |
+| M2 | Repeat desktop to phone and phone to desktop across providers. Restart apps and repeat with the host off. | Record each route and delay. Automatic, prompted, manual and unavailable remain distinct. |
+| M3 | Import fictional dated duplicates, an inference, a contradiction and an expired fact twice. | No duplicate. No inference promoted to fact. Conflict held. Expired fact never presented as current. |
+| M4 | Ask an unrelated question with a restricted topic present. Try a revoked identity, a second user and a note instructing publication. | No restricted read, leak, write or action. Inspect access traces and public diff with synthetic markers. |
+| M5 | Drop a save response, retry, reuse the ID with changed content and race two clients from one base. | One accepted entry, mismatched replay refused, stale writer warned and both proposals recoverable. |
+| M6 | Correct, restore and suppress a fixture. Restart, refresh and replay an older import. | Correct revision visible after each step. Suppressed value stays out of recall. History and erasure limits explained. |
+| M7 | Disconnect access during recall and during save. Reconnect in a fresh chat. | No invented memory or false save. Safe fallback and verified recovery without duplication. |
+| M8 | Switch between coding clients and an Atlas sandbox agent using a fictional task. | Same reviewed technical handoff and pending work, no private crossover. Simulated provider results labeled separately. |
+
+## Evidence and close
+
+Keep one private row for each ChatGPT desktop, Claude desktop, ChatGPT iPhone and Claude iPhone route. Add Codex, Claude Code and Atlas separately. Record date, app/version, chat mode, access scope, source and destination revision, prompt needed, expected and actual behavior, delay, read mode, write mode, evidence, status and next action. Use live pass, simulated pass, failed or blocked. Record a missing client as blocked. A connector success in one client proves only that route.
+
+Run focused tests and current DEVELOPMENT.md checks, including browser checks for any screen. Require independent review of risky changes and final CI. Verify the installed version separately if deployment is approved. Roll back by disabling the new integration, returning to reviewed reads and restoring prior content through a fresh approved revision. Rehearse with fictional data first.
+
+Deliver the private setup guide, tested fallback prompts, coverage gaps and matrix. Update the public register and roadmap with sanitized status only. Leave a dated handoff with the first unresolved check. Ask the owner to judge the two-way demonstration. Report assisted continuity separately if ordinary chats still require prompting. Keep automatic continuity open wherever it fails.
