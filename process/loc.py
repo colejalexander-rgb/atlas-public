@@ -1,14 +1,22 @@
-"""Rebuild Usage credits from a full Atlas checkout. No network or Git writes."""
+"""Count Atlas's lines of code over time from a full checkout (LOC-01). No network or Git writes.
+
+atlas/Dockerfile runs this at every build, so each update of Atlas recounts itself.
+    python process/loc.py [REF [TARGET]]
+"""
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
 
 KINDS = '.py', '.js', '.mjs', '.cjs', '.sh', '.html', '.ps1'
+# The history before the public copy began: the line counts as they stood at its import commit.
+SEED = Path(__file__).with_name('loc-seed.json')
+POINTS = 200
 
 
 def git(*args):
@@ -21,16 +29,20 @@ def credit(message):
         if names:
             name = next(iter(names))
             if len(names) == 1 and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ./_-]{0,47}', name):
-                return name
+                # One model, one row: claude-opus-5-6 is Claude Opus 5.6.
+                raw = re.fullmatch(r'claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?', name)
+                return f'Claude {raw[1].title()} {".".join(filter(None, raw.groups()[1:]))}' if raw else name
             return 'Unknown'
     return 'Unknown'
 
 
-def history(ref):
+def history(ref, after=None):
+    """Each merge to main after the given commit, oldest first, with when it was made."""
     if git('rev-parse', '--is-shallow-repository').strip() != 'false':
         raise ValueError('Full Git history required')
-    for row in git('log', '--reverse', '--first-parent', '--format=%H %P|%s', ref).splitlines():
-        ids, title = row.split('|', 1)
+    span = after+'..'+ref if after else ref
+    for row in git('log', '--reverse', '--first-parent', '--format=%H %P|%ct|%s', span).splitlines():
+        ids, when, title = row.split('|', 2)
         sha, *parents = ids.split()
         tip = parents[1] if len(parents) > 1 else sha
         model = credit(git('show', '-s', '--format=%B', tip))
@@ -48,14 +60,30 @@ def history(ref):
                 path = moved[2]
             if '\n@@ ' in body:
                 patches.append((path, body[body.index('\n@@ ')+1:]))
-        yield pr[1] if pr else sha, model, sha, patches
+        yield pr[1] if pr else sha, model, sha, patches, int(when)
 
 
-def report(rows):
+def thin(trend):
+    """At most POINTS points, evenly over time, each the last total of its stretch. The first and last stay."""
+    if len(trend) <= POINTS:
+        return trend
+    first, last = trend[0][0], trend[-1][0]
+    step = max(1, (last-first) / (POINTS-2))
+    kept = {int((when-first) / step): [when, total] for when, total in trend[1:]}
+    return [trend[0], *kept.values()]
+
+
+def report(rows, seed=None):
     files = defaultdict(list)
-    added, removed, trend = Counter(), Counter(), []
-    for pr, model, sha, patches in rows:
-        group = 'Initial imports' if pr in ('#1', '#2') else model
+    added, removed, trend, sha, when = Counter(), Counter(), [], '', 0
+    if seed:
+        files.update({path: [g for g, n in runs for _ in range(n)] for path, runs in seed['files'].items()})
+        added.update(seed['added'])
+        removed.update(seed['removed'])
+        trend, sha, when = [list(x) for x in seed['trend']], seed['commit'], seed['trend'][-1][0]
+    for pr, model, sha, patches, when in rows:
+        # Pull requests 1 and 2 of the first history were imports. The seed already counts them.
+        group = 'Initial imports' if not seed and pr in ('#1', '#2') else model
         # Every move first, so two files that swap names do not mix.
         moves = {path: patch[12:] for path, patch in patches if patch.startswith('rename from ')}
         files.update({new: lines for new, lines in [(new, files.pop(old, [])) for new, old in moves.items()]})
@@ -76,18 +104,27 @@ def report(rows):
                     removed[group] += 1
                 elif line.startswith(' '):
                     pos += 1
-        trend.append(sum(map(len, files.values())))
+        trend.append([when, sum(map(len, files.values()))])
     remaining = Counter(x for lines in files.values() for x in lines)
-    return dict(revision=sha[:12], trend=trend, rows=[
+    joined = dict(joined=seed['trend'][-1][0]) if seed else {}
+    return dict(revision=sha[:12], at=when, **joined, trend=thin(trend), rows=[
         [g, added[g], removed[g], remaining[g]]
         for g in sorted(added.keys() | removed.keys(), key=lambda g: (-remaining[g], g))])
 
 
+def count(ref='HEAD'):
+    seed = json.loads(SEED.read_text(encoding='utf8')) if SEED.exists() else None
+    # A checkout without the import commit, such as the private archive, is counted from its own start.
+    if seed and seed['commit'] not in git('log', '--first-parent', '--format=%H', ref).split():
+        seed = None
+    return dict(report(history(ref, seed and seed['commit']), seed), read=int(time.time()))
+
+
 if __name__ == '__main__':
-    data = report(history(sys.argv[1] if len(sys.argv)>1 else 'HEAD'))
-    target = Path(__file__).resolve().parents[1] / 'atlas' / 'loc.json'
-    target.write_text(json.dumps(data)+'\n', encoding='utf8')
-    print(json.dumps(data))
+    data = count(*sys.argv[1:2])
+    target = Path(sys.argv[2]) if len(sys.argv)>2 else Path(__file__).resolve().parents[1] / 'atlas' / 'loc.json'
+    target.write_text(json.dumps(data, separators=(',', ':'))+'\n', encoding='utf8')
+    print('Counted', data['trend'][-1][1], 'lines at', data['revision'])
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as out:
             print('### Estimated code credits at', data['revision'], file=out)

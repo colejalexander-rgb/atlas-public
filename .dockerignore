@@ -25,4 +25,13 @@
 !media/
 !media/media.py
 
-!atlas/loc*.json
+!atlas/loc-baseline.json
+# Read while building, to count the lines of code (atlas/Dockerfile). None of it stays in the image.
+# Git's settings are left out, so no credential in them is sent to the build.
+!.git/HEAD
+!.git/objects
+!.git/refs
+!.git/packed-refs
+!.git/shallow
+!process/loc.py
+!process/loc-seed.json

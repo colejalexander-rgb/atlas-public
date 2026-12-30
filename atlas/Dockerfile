@@ -1,8 +1,15 @@
+# Counts this copy's lines of code over time (LOC-01). Only the counts reach Atlas: no history, no Git.
+# The full Python image holds Git already, so nothing is installed. A copy without its history still builds.
+FROM python:3.12-trixie@sha256:6a5147c10864953ec4f0bfb231392018cf6eef451f6226a1355f8009864d4a31 AS lines
+RUN mkdir /out
+RUN --mount=type=bind,target=/src cd /src && python -B process/loc.py HEAD /out/loc.json || echo "Lines of code not counted here"
+
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 WORKDIR /srv/atlas
 COPY atlas/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && mkdir /state && chown 10001 /state
-COPY atlas/*.py atlas/index.html atlas/loc*.json ./
+COPY atlas/*.py atlas/index.html atlas/loc-baseline.json ./
+COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
 COPY bridge/bridge.py bridge/sample-GigCheck-shifts.csv /srv/bridge/
 COPY finance/finance.py finance/bills.py finance/figures.js finance/plan.js /srv/finance/

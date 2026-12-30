@@ -61,10 +61,12 @@ class Image(unittest.TestCase):
         allowed = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").split() if l.startswith("!") and not l.endswith("/")]
         self.assertEqual("**",(ROOT/".dockerignore").read_text(encoding="utf8").split()[0])
         place = "/"
-        for line in (dockerfile or (ROOT/"atlas/Dockerfile").read_text(encoding="utf8")).splitlines():
+        text = dockerfile or (ROOT/"atlas/Dockerfile").read_text(encoding="utf8")
+        # Only the last stage is the image. An earlier one hands it the count of lines, which nothing needs to start.
+        for line in text[text.rindex("\nFROM "):].splitlines():
             if line.startswith("WORKDIR "):
                 place = line.split()[1]
-            if not line.startswith("COPY "):
+            if not line.startswith("COPY ") or line.startswith("COPY --from="):
                 continue
             *sources,target = line.split()[1:]
             to = Path(folder)/posixpath.normpath(posixpath.join(place,target)).lstrip("/")

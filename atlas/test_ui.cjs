@@ -3,7 +3,7 @@ const html=require('node:fs').readFileSync('index.html','utf8')
 for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1])
 assert.doesNotMatch(html,/\son[a-z]+=/i,'Inline handlers would need a weaker content policy')
 const code=html.slice(html.indexOf("let session=0"),html.lastIndexOf('</script>'))
-function node(){return {style:{},children:[],focus(){},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}}}
+function node(){return {style:{},children:[],focus(){},setAttribute(k,v){this[k]=v},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}}}
 const nodes={}, $=id=>nodes[id]??=node()
 const data={overview:{identity:{name:'owner',scopes:['read','task','memory','home','worker','owner']},usage:[{provider:'script',passed:1,attempts:1}],tasks:[],attempts:[],accepted:0,device:{state:'unknown'},memory:[]},
  samples:{shifts:4,replay_added:0,bank_entries:0,totals:{spendableCents:9271,preTaxCents:13037,reserveCents:3766},job:{outcome:'passed',evidence:'test'}}}
@@ -11,7 +11,7 @@ const asked=[]
 let tick
 const limits=[]   // Each time limit set on a request. fire() stands in for the seconds passing.
 const timeLimit={timeout(ms){const s={ms,aborted:false,stop(){},fire(){s.aborted=true;s.stop()}};limits.push(s);return s}}
-const ctx={$,AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
+const ctx={$,AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
 vm.runInNewContext(code,ctx)
 async function test(){
  // With Gaming on by hand, the automatic hold must not say that heavy jobs may start.
@@ -330,13 +330,22 @@ async function test(){
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
 
-// LOC-01 uses separate denominators for share and retention.
-const credits=vm.runInNewContext('creditView',ctx)
+// LOC-01: a dated line, and separate denominators for share and retention.
+const credits=vm.runInNewContext('codeView',ctx)
 assert.equal(credits(null).length,0)
-const sampleCredits=credits({revision:'sample',trend:[10,8],rows:[['Example',10,2,4],['Unknown',4,4,4]]})
-assert.match(JSON.stringify(sampleCredits),/50.0%/)
-assert.match(JSON.stringify(sampleCredits),/40.0% retained/)
-assert.match(JSON.stringify(credits(require('./loc-baseline.json'))),/Initial imports/)
+assert.equal(credits({revision:'old',trend:[10,8],rows:[]}).length,0,'An undated count from an earlier version is left out')
+const sampleCredits=JSON.stringify(credits({revision:'sample',at:172800,read:172800,trend:[[0,10],[86400,12],[172800,8]],rows:[['Example',10,2,4],['Unknown',4,4,4]]}))
+assert.match(sampleCredits,/8 lines/)
+assert.match(sampleCredits,/50.0%/)
+assert.match(sampleCredits,/40.0% retained/)
+assert.match(sampleCredits,/−4 that day/)
+assert.match(sampleCredits,/when this copy of Atlas was built/)
+assert.match(sampleCredits,/M0\.0 /)
+assert.doesNotMatch(sampleCredits,/NaN|private archive|recorded on/)
+const recorded=JSON.stringify(credits(require('./loc-baseline.json')))
+assert.match(recorded,/Initial imports/)
+assert.match(recorded,/recorded on/)
+assert.match(recorded,/private archive/)
 
 // AG5a. Reports never contribute to the typed or simulated ledger.
 const preview=vm.runInNewContext('usagePreview',ctx)
