@@ -3,10 +3,18 @@ import io, json, os, sqlite3, threading, time, unittest, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from unittest.mock import patch
-import app, test_worker, worker
+import api_case, app, test_worker, worker
 
 def http_error(code):
     return urllib.error.HTTPError('http://localhost',code,'x',{},io.BytesIO(b'{}'))
+
+class SlowDisk(api_case.ApiCase):
+    def test_the_shared_setup_waits_for_a_slow_save(self):
+        """A read during another's save, on a disk slower than a page read may wait. Without this, checks failed by chance."""
+        self.get('owner','overview')
+        c=sqlite3.connect(self.path,check_same_thread=False,isolation_level=None); c.execute('BEGIN EXCLUSIVE')
+        timer=threading.Timer(.6,lambda:(c.execute('ROLLBACK'),c.close())); timer.start(); self.addCleanup(timer.join)
+        self.get('owner','overview')
 
 class Busy(unittest.TestCase):
     setUp = test_worker.Worker.setUp
