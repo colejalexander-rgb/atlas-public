@@ -147,6 +147,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [CHAT-01](process/specs/CHAT-01.md) | One private conversation in Atlas, answered by ChatGPT, off until the owner switches it on | Cole's approval of 30 December. Cole's own sign-in before use |
 | [CHAT-02](process/specs/CHAT-02.md) | The chat's page, on the desktop and the phone | Cole's approval of 30 December. Cole's own sign-in before use |
 | [DEV-01](process/specs/DEV-01.md) | Goals for Atlas as a software development platform: GitHub checks public projects, Atlas checks private ones, and the persistent agents build | Cole's request of 30 December. Each phase has its own approval |
+| [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |
 
 ## LOC-01 v1
 

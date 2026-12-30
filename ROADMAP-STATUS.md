@@ -58,7 +58,7 @@ Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the g
 | Phase | Mark | Waits for |
 |---|---|---|
 | P1 public checks at GitHub | done, pull request 5: about 2 minutes instead of about 6 | Nothing. One difference from the plan: Atlas's own tests still run three times on purpose, side by side, in three different settings |
-| P2 real pull requests and checks on the Development screen | next, not started | Its spec, and Cole's yes to let Atlas's helper ask GitHub |
+| P2 real pull requests and checks on the Development screen | next, [specified](process/specs/DEV-02.md) | Building it on made-up data, then Cole's yes to let its reader ask GitHub |
 | P3 Atlas's own checks for private projects | not done | P2, a limited GitHub key, and Cole's yes for the helper |
 | P4 Atlas's agents build real projects | not done. The agents are rehearsed with fake programs under AG | AG3, a gateway from the sandbox to one provider, and a key that can push branches |
 | P5 a template for new projects | not done | P3 |

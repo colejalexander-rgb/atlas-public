@@ -60,6 +60,7 @@ SPECS = {
     'process/specs/CHAT-01.md': ('ebaecbf3a576', 'CHAT-01 v1', {'CHAT-1','CHAT-2','CHAT-3','CHAT-4','CHAT-5','CHAT-6','CHAT-7'}),
     'process/specs/CHAT-02.md': ('ebaecbf3a576', 'CHAT-02 v1', {'CHAT-8','CHAT-9','CHAT-10','CHAT-11'}),
     'process/specs/DEV-01.md': ('be231c65a972', 'DEV-01 v2', {'DEV-1','DEV-2','DEV-3','DEV-4','DEV-5','DEV-6','DEV-7','DEV-8','DEV-9'}),
+    'process/specs/DEV-02.md': ('f163fa9014a7', 'DEV-02 v1', {'DEV-10','DEV-11','DEV-12','DEV-13','DEV-14','DEV-15','DEV-16'}),
 }
 
 
