@@ -16,7 +16,7 @@ class Settings(ApiCase):
         for path in ("ledger/screen","ledger/settings"): self.get("phone",path,403)
         self.refused(403,"phone","ledger/settings",settings=json.dumps(OWN))
         self.assertEqual(self.http.get("/v1/ledger/screen").status_code,401)
-        self.assertEqual(dict(records=None,imported=None,settings=None,settings_at=None),self.get("owner","ledger/screen"))
+        self.assertEqual(dict(records=None,imported=None,settings=None,settings_at=None,edit=None),self.get("owner","ledger/screen"))
         self.assertEqual({"settings":3},self.ok("owner","ledger/settings",settings=json.dumps(OWN)))
         self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
         plan = '{"plan":{"neverBills":["fern cello"]}}'; self.ok("owner","ledger/settings",settings=plan); self.assertEqual(json.loads(plan),json.loads(self.get("owner","ledger/screen")["settings"]))   # PLAN-3
