@@ -19,9 +19,9 @@ Use this paragraph in project instructions when a client does not load AGENTS.md
 
 ## Close
 
-Add a new file process/handoffs/ID.md on a branch, using [this five-field example](handoffs/git-memory-20261229.md). Use a unique dated ID, the current logical Base, tested commit, checks, skips and one next action. Use a private journal entry for a pointer or anything personal. Never commit personal facts, local paths, tokens or private links here.
+Add a new file process/handoffs/ID.md on a branch, using [this five-field example](handoffs/git-memory-20261229.md). Use a unique dated ID, the current logical Base, tested commit, checks, skips and one next action. A note may add one `Choice:` line for a decision made on the way. No other field is allowed. Use a private journal entry for a pointer or anything personal. Never commit personal facts, local paths, tokens or private links here.
 
-The designated writer checks the proposal against the diff and latest main. Stage with atlas/handoff.py if using the local inbox. Merging a note alone preserves a proposal. To accept, advance BRIEF.md exactly one revision on a PR and name the accepted note. Preserve old notes and prior decisions. A correction or restore uses a fresh ID, cites the superseded ID and restates the intended content.
+The designated writer checks the proposal against the diff and latest main. Stage with atlas/handoff.py if using the local inbox. It takes only the five fields, so leave a `Choice:` line out there. Merging a note alone preserves a proposal. To accept, advance BRIEF.md exactly one revision on a PR and name the accepted note. Preserve old notes and prior decisions. A correction or restore uses a fresh ID, cites the superseded ID and restates the intended content.
 
 Before staging a technical note, fetch main again. Pipe the five fields to `python process/session.py --check START_SHA` using the full commit from startup. Only review means ready for human review. Duplicate means stop. On conflict preserve both drafts separately. On stale reread the changes and prepare a new proposal. An invalid note or missing source stops writes. With a connector compare the original and current commits, ID, fields and brief revision by hand. Never paste personal notes into this check.
 
