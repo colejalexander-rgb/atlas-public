@@ -134,7 +134,7 @@ If `git` is not found, install Git for Windows first. The result names the first
 - **Go back:** switch the new schedule off. The copies and the nightly one from step 5 stay.
 - **Resume:** at the first of the three that has not passed.
 
-Until this step has passed, Atlas may hold only sample data or a copy of records that an older app still has. Anything recorded only in Atlas would be lost with it. That includes changes made in Finance, decisions made in Job Search and what Atlas fetched itself. [GigCheck is set aside](GOALS.md#left-out-on-purpose-until-then) for now. If you log shifts again, log them in the older app too until this step has passed.
+Until this step has passed, Atlas may hold only sample data or a copy of records that an older app still has. Until then keep the older app up to date too. What you change or fetch only in Atlas can be lost with it, such as changes made in Finance, decisions made in Job Search and postings Atlas found. [GigCheck is set aside](GOALS.md#left-out-on-purpose-until-then) for now. If you log shifts again, log them in the older app too until this step has passed.
 
 A second disk in the same computer protects against a broken disk, not against theft, fire or losing the whole computer. Keep seven daily and four weekly copies, catch up a missed night once, repeat the restore every month and flag anything older than 48 hours. Every app that moves into Atlas joins the backup with its settings. Leave out media that can be replaced. [install/desktop_backup.py](install/README.md) makes plain copies on another disk. linux/backup.py makes encrypted ones, on Linux only.
 
