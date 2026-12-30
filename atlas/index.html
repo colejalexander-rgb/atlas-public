@@ -1563,7 +1563,7 @@ const stage=p=>STAGES[p.status]+(p.decided_on?', on another copy of this posting
 const dayOf=t=>t?new Date(t).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'unknown'
 const clipped=t=>t.length>120?t.slice(0,119)+'…':t,payOf=p=>p.pay+(p.pay.includes(', worked out from ')&&p.posted_pay?'. Posted as “'+clipped(p.posted_pay)+'”':'')
 const ratedBy=p=>({ai:'the older app’s AI',rules:'the older app’s rules',local:'the older app’s list of local jobs'})[p.by]||'the older app'
-const ratingOf=p=>p.dropped?'Dropped by the older app':p.rank==null?'Not rated':Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.local?', local jobs':'')
+const ratingOf=p=>p.dropped?'Dropped by the older app':p.rank==null?'Not rated yet':Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.local?', local jobs':'')
 const reasonOf=p=>p.dropped?p.flags[0]||'No reason was saved':p.summary||(p.verdict==='skip'?[...p.why_not,...p.gaps]:[...p.why,...p.why_not])[0]||p.flags[0]||'No reason was saved'
 const gone=p=>['closed','broken'].includes(p.link_status)
 const listing=p=>gone(p)?'The older app found its link '+p.link_status+'. It is probably gone.':(p.active?'Last seen listed on ':'No longer listed. Last seen on ')+dayOf(p.last_seen)+(p.active?'. It may be gone by now.':'.')
@@ -1573,11 +1573,13 @@ function original(where){
  if(!u||!['http:','https:'].includes(u.protocol)||u.username||u.password)return el('p',where?'The original address is not a safe web link, so it is not opened from here: '+where:'No address was saved.')
  const p=el('p',''),a=el('a','Open the original at '+u.host);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.className='away';p.append(a);return p
 }
+// While Atlas fetches, the newest come first, as a fetched posting has no rating yet. A pick of the owner's stays until signing out.
+const huntOrder=()=>hunt.picked||(seek.data?.on?'newest':'best')
 async function loadHunt(focus){
- const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts
- if(q)q.count.textContent='Looking…'
+ const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder()
+ if(q){q.count.textContent='Looking…';q.order.value=order}
  try{
-  const d=await api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order:q?.order.value||'best',start:hunt.start},true,10)
+  const d=await api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start:hunt.start},true,10)
   if(old())return
   // The list can have become shorter than the page that was asked for.
   if(d.start&&!d.rows.length){hunt.start=0;return loadHunt(focus)}
@@ -1594,8 +1596,9 @@ function huntParts(){
  q.words=put('Title, employer or place',el('input',''));q.words.type='search';q.words.autocomplete='off';q.words.spellcheck=false;q.words.maxLength=200;q.words.enterKeyHint='search'
  q.status=put('Your status',el('select',''));q.order=put('Order',el('select',''))
  for(const [value,name] of [['best','Best rating first'],['newest','Newest found first']]){const o=el('option',name);o.value=value;q.order.append(o)}
+ q.order.value=huntOrder()
  const again=()=>{clearTimeout(q.idle);hunt.start=0;loadHunt()}
- q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=q.order.onchange=again;q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
+ q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
  q.listed.append(q.list,q.turn);q.panes.append(q.listed,q.posting)
  return q
 }
@@ -1654,14 +1657,15 @@ function drawPosting(body,d){
  if(held&&document.activeElement!==held)(held.isConnected&&held.offsetParent?held:[...body.querySelectorAll('button')].find(b=>b.textContent===held.textContent)||hunt.said).focus({preventScroll:true})
 }
 // Atlas asks job boards for new postings (JOB-07). The owner switches it on, and until then nothing is asked outside.
-const fetchBox=el('div',''),seek={data:null,ui:null,asked:0,timer:0,later:0,busy:false,said:''}
+const fetchBox=el('div',''),seek={data:null,ui:null,asked:0,timer:0,later:0,busy:false,said:'',versus:null,unread:'',compared:0}
 fetchBox.id='fetch';fetchBox.hidden=true
 function makeFetch(){
  const box=el('div',''),title=el('h3','New postings'),now=el('p',''),failed=el('ul',''),about=el('p',''),go=el('button','Fetch now'),note=el('p',''),said=el('p','')
  box.className='host';box.style.overflowWrap='anywhere';now.role='status';said.role='status';go.type='button';go.className='primary'
  go.onclick=()=>{if(go.ariaDisabled!=='true')sendFetch()}
- box.append(title,now,failed,about,go,note,said);fetchBox.replaceChildren(box)
- return {now,failed,about,go,note,said}
+ const versus=el('div','');versus.className='host';versus.style.overflowWrap='anywhere';versus.hidden=true
+ box.append(title,now,failed,about,go,note,said);fetchBox.replaceChildren(box,versus)
+ return {now,failed,about,go,note,said,versus}
 }
 function drawFetch(){
  const d=seek.data,u=seek.ui;if(!d||!u)return
@@ -1681,14 +1685,64 @@ function takeFetch(d){
  const before=seek.data;seek.data=d;seek.ui??=makeFetch();fetchBox.hidden=false
  clearTimeout(seek.timer);if(d.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)
  drawFetch()
- // A run that ended since the last look may have brought postings, and the list's first lines depend on the switch.
- if(before&&before.running&&!d.running||!before&&d.on&&hunt.data)loadHunt()
+ // A run that ended since the last look may have brought postings. The list's order and first lines depend on the switch.
+ if(before&&before.running&&!d.running||!before&&d.on&&(hunt.shown||hunt.data))loadHunt()
+ // While a run goes on the card keeps what it showed.
+ if(d.on&&(!d.running||!seek.versus))loadCompare();else drawCompare()
 }
 async function loadFetch(){
  const current=session,mine=++seek.asked,old=()=>current!==session||mine!==seek.asked
  clearTimeout(seek.timer)
  try{const d=await api('job-search/fetch',undefined,false,10);if(!old()){seek.said='';takeFetch(d)}}
  catch(e){if(old()||!seek.data)return;seek.said='This could not be read again. '+e.message;drawFetch();if(seek.data.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)}
+}
+// Compared with the older app (JOB-08). Only while fetching is on.
+const WHY={site:['on a site Atlas does not read','On a site Atlas does not read'],employer:['at an employer not on your list','Employer not on your list'],local:['on the older app’s list of local jobs','On the older app’s list of local jobs'],board:['on your list, which Atlas did not bring','On your list, but Atlas did not bring it']}
+async function loadCompare(){
+ const current=session,mine=++seek.compared,old=()=>current!==session||mine!==seek.compared
+ drawCompare()
+ try{const d=await api('job-search/compare',undefined,false,10);if(old()||!Array.isArray(d?.missed))return;seek.versus=d;seek.unread=''}
+ catch(e){if(old())return;seek.unread=e.message}
+ drawCompare()
+}
+function drawCompare(){
+ const box=seek.ui?.versus;if(!box)return
+ const d=seek.versus,lost=seek.unread,stale=!!d?.copy_as_of&&Date.now()-Date.parse(d.copy_as_of)>48*36e5
+ box.hidden=!seek.data?.on;if(box.hidden)return
+ // Drawn only when it says something new, so that an open list and the keyboard stay where they are.
+ const now=JSON.stringify([d,lost,stale]);if(box.drawn===now)return;box.drawn=now
+ const head=el('h3','Compared with your older app'),again=()=>{const b=el('button','Try again');b.type='button';b.onclick=()=>{seek.unread='';loadCompare()};return b},say=t=>el('p',t),parts=[head]
+ head.tabIndex=-1
+ if(!d)parts.push(...(lost?[say('This comparison could not be read. '+lost),again()]:[say('Comparing…')]))
+ else{
+  if(lost)parts.push(say('Not updated. This could not be read again. '+lost),again())
+  if(d.problem)parts.push(say(flat(d.problem)+'.'))
+  if(stale)parts.push(say('The older app has sent nothing since '+dayOf(d.copy_as_of)+'.'))
+  if(!d.copy_as_of)parts.push(say('The older app has sent no copy yet, so there is nothing to compare.'))
+  else if(!d.since)parts.push(say('Too early to tell. Atlas has not finished a first fetch.'))
+  else{
+   const early=d.days<3,all=d.both+d.only_atlas+d.only_older+d.not_read
+   parts.push(say(early?'Too early to tell. '+many(d.days,'day')+' covered so far, and it takes 3.':'Covers '+many(d.days,'day')+', from '+dayOf(d.since)+' to the older app’s last copy.'))
+   if(!all){if(!early)parts.push(say('Neither app has found a new posting in that time.'))}
+   else{
+    parts.push(facts([['Found by both',d.both],['Only by Atlas',d.only_atlas],['Only by the older app',d.only_older]]))
+    if(d.not_read)parts.push(say(d.not_read===1?'1 more is not compared: Atlas has not read its job board while the older app listed it.':d.not_read+' more are not compared: Atlas has not read their job boards while the older app listed them.'))
+    if(!d.only_older){if(!early)parts.push(say(d.not_read?'Atlas missed nothing on the job boards it has read.':'Atlas missed nothing that the older app found.'))}
+    else{
+     const reasons=el('ul','');reasons.append(...Object.entries(WHY).filter(([k])=>d.why[k]).map(([k,[words]])=>el('li',d.why[k]+' '+words)))
+     const more=el('details',''),list=d.missed.map(m=>{const b=el('button','');b.type='button';b.className='post';b.posting=m.id;b.append(el('b',flat(m.title)),el('span',flat(m.company)),el('small',WHY[m.why][1]));b.onclick=()=>{if(hunt.parts)openPosting(m.id)};return b})
+     more.open=!!box.more?.open;box.more=more
+     more.append(el('summary','What only the older app found'+(d.only_older>d.missed.length?', newest '+d.missed.length+' of '+d.only_older:' ('+d.only_older+')')),...list)
+     if(reasons.children.length)parts.push(say('Why Atlas did not find them:'),reasons)
+     parts.push(more)
+    }
+   }
+  }
+ }
+ const held=box.contains?.(document.activeElement)&&document.activeElement
+ box.replaceChildren(...parts)
+ // The keyboard stays on the same posting or the list, or on the heading when neither is there now.
+ if(held&&!held.isConnected)([...box.querySelectorAll('.post')].find(b=>b.posting===held.posting)||(held.tagName==='SUMMARY'&&box.querySelector('summary'))||head).focus({preventScroll:true})
 }
 // Nothing is asked while the card is out of sight.
 function pollFetch(){if(!hunt.shown)return;if(!fetchBox.offsetParent){seek.timer=setTimeout(pollFetch,3000);return}loadFetch()}
@@ -1699,8 +1753,8 @@ async function sendFetch(){
  catch(e){if(current!==session)return;seek.busy=false;seek.said=e.message;drawFetch();loadFetch().then(()=>{if(current===session&&!seek.data?.running){seek.said=e.message;drawFetch()}})}
 }
 function forgetFetch(){
- seek.asked++;clearTimeout(seek.timer);clearTimeout(seek.later)
- fetchBox.replaceChildren();fetchBox.hidden=true;Object.assign(seek,{data:null,ui:null,busy:false,said:''})
+ seek.asked++;seek.compared++;clearTimeout(seek.timer);clearTimeout(seek.later)
+ fetchBox.replaceChildren();fetchBox.hidden=true;Object.assign(seek,{data:null,ui:null,busy:false,said:'',versus:null,unread:''})
 }
 // ---- Changing what was decided (JOB-06)
 const QUICK=[['shortlisted','Save',['none','hidden']],['applied','Applied',['none','hidden','shortlisted','ready_to_apply']],['passed','Not interested',['none','hidden','shortlisted','ready_to_apply']]]
@@ -1814,7 +1868,7 @@ function huntDecision(d){
  if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
  return box
 }
-function forgetHunt(){forgetFetch();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false})}
+function forgetHunt(){forgetFetch();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false,picked:''})}
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
 const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0}
 finBox.id='fin'
