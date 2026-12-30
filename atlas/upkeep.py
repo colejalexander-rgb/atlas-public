@@ -14,6 +14,8 @@ ACTOR = "atlas"
 EVERY = 60
 CATCH_UP = 30*60      # after a start, a job that is only late counts as running
 SPARE = 3600          # how long after its next turn a job that tried once may still be catching up
+UNDER_WAY = job_fetch.RUN+300      # a try this young may still be running
+DOUBT = 72*3600       # this long without going well, and one failed try is enough
 COPY = 48*3600
 UNREAD = "Atlas cannot read how this job is doing"
 
@@ -55,9 +57,11 @@ def judge(good,wrong,tries,limit,every,late,told,catching_up):
     """The state and the reason. told is whether it is already told as not well."""
     if wrong: return "unhealthy",wrong
     if core.now()-good<=limit: return "running",None
-    # One failed try is not enough: after a night off the second is only due at the job's next turn.
+    # One failed try is not enough: after a night off the second is only due at the job's next turn, and then needs time to end.
+    # Old tries are forgotten after a day, so a computer that is on for a few hours a day would show one for ever without DOUBT.
     since = [t for t in tries if t>good]
-    once = len(since)==1 and core.now()-since[0]<=every+SPARE
+    missed = [t for t in since if core.now()-t>UNDER_WAY]
+    once = since and len(missed)<2 and core.now()-since[-1]<=every+SPARE and core.now()-good<=DOUBT
     # What is told already stays so. Calling it running would tell of a recovery that did not happen.
     if not told and (catching_up or once): return "running",None
     return "stopped",late

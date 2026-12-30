@@ -142,7 +142,18 @@ class NightOff(Jobs):
     def test_one_failed_try_after_a_night_off_is_not_told(self):
         self.connect(); self.watch.tick(); self.morning(15*HOUR); self.tried("bank")
         self.run_for(5*HOUR); self.assertEqual((self.states()["Bank sync"][0],self.notices()),("running",[]))
-        self.tried("bank"); self.run_for(60); self.assertEqual(self.told(),["Bank sync is stopped: No good sync for 13 hours"],"the second is")
+        self.tried("bank"); self.run_for(upkeep.UNDER_WAY); self.assertEqual(self.notices(),[],"the second may still be running")
+        self.run_for(60); self.assertEqual(self.told(),["Bank sync is stopped: No good sync for 13 hours"],"the second is")
+    def test_a_second_try_that_works_is_never_told(self):
+        self.fetching(); self.fetched(True); self.watch.tick(); self.clock += 14*HOUR; self.tried("fetch")
+        self.morning(12*HOUR); self.run_for(HOUR/2); self.tried("fetch"); self.run_for(job_fetch.RUN); self.fetched(True); self.run_for(HOUR)
+        self.assertEqual((self.states()["Job fetching"][0],self.notices()),("running",[]))
+    def test_a_job_that_fails_once_a_day_is_told_in_the_end(self):
+        self.connect(); self.watch.tick()
+        for day in range(6):
+            self.morning(19*HOUR); self.tried("bank"); self.run_for(5*HOUR)
+            if day<2: self.assertEqual(self.notices(),[],day)
+        self.assertEqual(self.told(),["Bank sync is stopped: No good sync for 13 hours"])
     def test_a_try_without_a_second_is_told_after_the_next_turn(self):
         self.connect(); self.watch.tick(); self.morning(15*HOUR); self.tried("bank")
         self.run_for(bank.EVERY+upkeep.SPARE); self.assertEqual(self.notices(),[]); self.run_for(60); self.assertEqual(len(self.told()),1)
