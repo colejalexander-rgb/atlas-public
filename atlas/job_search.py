@@ -337,6 +337,8 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                 elif row!=here:
                     taken = kind in ("postings","ratings") and fetched.get(id)==1      # the copy takes over what the fetch added
                     looked = kind=="postings" and id in fetched and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
+                    if looked and not news:      # an older copy may not close what is still listed
+                        was = dict(zip(names,here)); looked = new["active"]>=was["active"] and (new["link_status"] not in ("closed","broken") or new["link_status"]==was["link_status"])
                     if not (taken or looked): changed[kind] += 1; first = first or f"{kind}, ID {id}"
                     if req.update or taken or looked: c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
         if first and latest and as_of<latest[0]: fail(409,f"This copy is older than what Atlas holds. The first difference is {first}. Nothing was imported")

@@ -379,6 +379,14 @@ class Fetching(ApiCase):
         self.a_copy(self.old(link_status="board_link")); self.bring(); self.assertEqual("board_link",self.postings()[ident("greenhouse",1)]["link_status"])
         self.a_copy(self.old(title="Seed Packer, nights"))
         with self.assertRaisesRegex(imp.Problem,"other values"): self.bring()
+    def test_an_older_copy_closes_nothing(self):
+        """FETCH-5. An older copy that calls a listed posting closed is refused whole."""
+        id = ident("greenhouse",1); said = [self.said()]; self.a_copy(self.old(),decisions=said); self.bring(); self.ready(only("greenhouse")); self.fetch(); before = self.postings()[id]
+        for closed in (dict(active=0),dict(link_status="closed"),dict(link_status="broken"),dict(active=0,link_status="closed")):
+            self.a_copy(self.old(last_seen=kept.T1,**closed),decisions=said,end=kept.T1)
+            for update in (False,True):
+                with self.subTest(closed=closed,update=update),self.assertRaisesRegex(imp.Problem,"older than"): self.bring(update=update)
+        self.assertEqual(before,self.postings()[id])
     def test_called_fetched_only_when_the_fetch_added_it(self):
         self.a_copy(self.old()); self.bring(); self.ready(only("greenhouse"))
         self.sql("UPDATE job_ratings SET rank=NULL"); self.fetch()
