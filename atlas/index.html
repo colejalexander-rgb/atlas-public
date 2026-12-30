@@ -42,6 +42,8 @@ section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 .state::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--ok)}.state.stopped,.state.unhealthy{font-weight:600}.state.stopped::before{background:var(--bad);border-radius:1px}.state.unhealthy::before{background:var(--warn);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}.state.unknown::before{background:none;border:2px solid var(--warn)}
 .day{grid-column:1/-1;display:flex;align-items:flex-end;gap:1px;height:26px}.day i{flex:1;height:4px;background:var(--soft)}.day i.none{height:1px;background:var(--edge)}.day i.blind{height:9px;background:none;border:1px solid var(--soft)}.day i.down{align-self:flex-start;height:12px;background:var(--bad)}.key{font-size:13px}.state::before,.day i{forced-color-adjust:none}
 @media(min-width:700px){.service>summary{grid-template-columns:minmax(0,5fr) minmax(120px,2fr) minmax(0,8fr) minmax(0,4fr);column-gap:20px}.service .day{grid-area:1/3}.service .week{grid-column:4;text-align:right}}
+/* An open change at GitHub is a row like a service, without the strip. */
+.change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.group{margin-top:20px}.asking>*{visibility:hidden}.asking::before{content:"Loading open changes…";display:block;height:0;position:sticky;top:12px;color:var(--soft)}.wrap{max-width:100%;overflow-wrap:anywhere}@media(min-width:700px){.change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.change .week{grid-column:1/-1;text-align:left}}
 /* The agent map: a button for each agent, and a line with its number of messages for each pair that talks. */
 .crew{display:grid;gap:12px;margin-top:4px}.period{width:auto}.crew>*{min-width:0}.map{position:relative;overflow:hidden;background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius)}
 .who,.count,.line{position:absolute}.who{transform:translate(-50%,-50%);height:62px;padding:4px 8px;background:var(--open);text-align:left}.who>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.who.experiment{border-style:dashed}.state.off::before{background:none;border:2px solid var(--edge)}
@@ -309,7 +311,7 @@ async function again(b){
 function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
  showStatus(null,why);showLive(null,why);showFuel(null,null,null,why);forgetFound()
- servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why)
+ servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why)
  wm.textContent='Not updated. '+e.message;failed=e.message;drawOld()
 }
 // A page left open must not keep an old all-clear on screen.
@@ -317,7 +319,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,data.device);showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,data.device);showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text.
@@ -619,11 +621,11 @@ function readingForm(names){
  return box
 }
 // One section shows at a time. Status, the stop switch and approvals stay above all of them.
-const tabs=['Status','Services','Work','Agents','Features','Usage','Apps','Home','Network','Records']
+const tabs=['Status','Services','Work','Agents','Development','Usage','Apps','Home','Network','Records']
 // The ones a phone keeps along the bottom. The rest wait behind More.
 const main=['Status','Services','Work','Home']
 let tab='Status',appsLoaded=false
-const featuresBox=el('div','')
+const featuresBox=el('div',''),changesBox=el('div',''),changeFormBox=el('div',''),changesOf=new Map()
 const appsBox=el('div',''),sampleBox=el('div',''),samples=el('div','')
 const servicesBox=el('div',''),serviceFormBox=el('div',''),histories=new Map()
 let formFor='',listed=0
@@ -639,6 +641,8 @@ function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
  const held=[...$('#tabs').children].indexOf(document.activeElement),open=name===tab&&$('#tabs').className!=='tabs'
  if(tab==='Agents'&&name!==tab)lostAgents()
+ // Work and Development share one list. Coming from elsewhere, what is left of it is old.
+ if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
  tab=name
  const more=el('button','More')
  more.className=main.includes(tab)?'more':'more here';more.onclick=()=>openMore($('#tabs').className==='tabs')
@@ -647,7 +651,7 @@ function showTab(name){
  $('#tabs').children[held]?.focus?.()
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
- return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():hunt.shown?loadHunt():null:tab==='Features'?loadFeatures():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():hunt.shown?loadHunt():null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 function item(title,value,...lines){
  const box=el('div',''),row=el('div','');box.className='item';row.className='row'
@@ -1066,6 +1070,110 @@ async function loadFeatures(){
  if(current!==session)return
  featuresBox.replaceChildren(el('h2','Features'),el('p','Sample data. Nothing here merges or deploys. Atlas refuses completion until every check, the review and your decision are in.'),...d.features.map(f=>featureView(f,owner)),
   ...(d.features.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!d.features.some(f=>f.id==='JOB-02')?[action('Add the JOB-02 sample',()=>api('features/sample',{}))]:[]))
+}
+// Open pull requests, as a reader outside Atlas last saw them. Titles, branches and names can come from strangers, so they are only ever text.
+const NEEDS=[['failed','Checks failed'],['ready','Ready for your decision'],['waiting','Waiting'],['draft','Drafts']]
+const CHECKED={passed:'passed',failed:'failed',stopped:'stopped',running:'running',missing:'not there yet',skipped:'skipped',unknown:'unknown'}
+const RESULTS={passed:'checks passed',failed:'checks failed',stopped:'a check was stopped',running:'checks running',missing:'a check is missing',skipped:'a check was skipped',none:'no required checks'}
+const TROUBLES={unreachable:'GitHub cannot be reached',limit:'GitHub’s hourly limit is used up',budget:'the reader used up its own hourly limit',broken:'GitHub’s answer made no sense','not-public':'no public project has this name'}
+const MARK={passed:'',failed:' stopped',stopped:' unhealthy',running:' off'}
+let changeAsked=0,changeForm='',changeKept=null
+const changeState=x=>x.state==='unknown'?'unknown'+(x.last_state&&x.last_state!=='unknown'?' (was: '+RESULTS[x.last_state]+')':''):RESULTS[x.state]
+const named=x=>x.repo+' #'+x.number,keyOf=x=>'change '+named(x)
+function age(t){const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<60?many(m,'minute'):m<2880?many(Math.round(m/60),'hour'):many(Math.round(m/1440),'day')}
+const sentence=t=>t[0].toUpperCase()+t.slice(1)
+function changeView(x){
+ const card=el('details',''),top=el('summary',''),state=el('span',changeState(x)),key=keyOf(x),t=x.task,link=el('p',''),a=el('a','Open at GitHub')
+ card.className='host service change';card.change=named(x);card.open=opened.has(key);card.ontoggle=()=>{if(!card.isConnected)return;card.open?opened.add(key):opened.delete(key)}
+ state.className='state'+(MARK[x.state]??' unknown')
+ const lines=el('span',[named(x),x.mine?'':'from someone else: '+x.author,'opened '+age(x.created_at)+' ago',x.required==null?'checks not read':x.passed==null||!x.required?'':x.passed+' of '+many(x.required,'required check')+' passed',t?(t.agent?'by '+t.agent_name+' for ':'for ')+t.title:''].filter(Boolean).join(' · '))
+ lines.className='week';top.append(el('h3',x.title+(x.simulated?' · sample data':'')),state,lines);card.append(top)
+ const why=x.stale?'The list is old, so nothing is known about its checks now.':x.checks==null?(x.left_out?'The hourly limit left no room to ask about its checks yet.':'Its required checks could not be read.')
+  :x.state==='unknown'?(x.last_state==='unknown'?'At least one result could not be told.':'Its checks were last read too long ago.'+(x.left_out?' The hourly limit left no room to ask again.':''))
+  :x.state==='none'?'GitHub requires no check here, so nothing shows whether it works.':!x.mine&&x.state==='passed'?'It comes from another account, so look at it closely before you decide anything.':''
+ if(why)card.append(el('p',why))
+ card.append(facts([['Opened from',x.mine?'your account, by you or an assistant':x.author+', someone else'],['Branch',x.branch],['Newest commit',short(x.commit)],['Opened',ago(x.created_at)],['Checks read',ago(x.checked_at)]]))
+ if(x.checks?.length)card.append(el('h3','Required checks'+(x.state==='unknown'?', as last read':'')),...x.checks.map(k=>item(k.name,CHECKED[k.state])))
+ if(t){const go=el('button','Go to task '+t.id);go.className='wrap';go.onclick=()=>goTask(t.id);card.append(item('Task: '+t.title,t.status,t.agent?'Agent: '+t.agent_name:'No agent is recorded for it.'),go)}
+ a.href=x.url;a.className='service-open';a.target='_blank';a.rel='noopener noreferrer';link.append(a);card.append(link)
+ return card
+}
+// What is not in order about a project comes before the changes. One that is fine only shares a line.
+function projectLine(p){
+ const from=p.read_at?'The list below is from '+ago(p.read_at)+'.':'There is no list yet.',name=p.repo+(p.simulated?' · sample data':'')
+ if(p.trouble)return item(name,p.stale||!p.read_at?'unknown':'not updated',sentence(TROUBLES[p.trouble])+'. Last tried '+ago(p.tried_at)+'.',from)
+ if(!p.read_at)return item(name,'not read yet','No reader has reported on it.')
+ if(p.stale)return item(name,'old','No reader has reported on it lately.',from)
+ return p.more?item(name,'more than 100 open','Only the newest 100 are listed.'):null
+}
+const groupTitle=t=>{const n=el('h3',t);n.className='group';return n}
+function changesList(d){
+ if(!d.projects.length)return [el('p','No project is listed yet.')]
+ const real=d.projects.filter(p=>!p.simulated),asked=(real.length?real:d.projects).map(p=>['limit','budget'].includes(p.trouble)?p.read_at:p.tried_at).filter(Boolean).sort().at(-1),lines=d.projects.map(projectLine).filter(Boolean),fine=d.projects.filter(p=>p.read_at&&!p.stale&&!p.trouble),quiet=fine.filter(p=>!p.open)
+ const of=n=>d.changes.filter(x=>x.need===n),dark=d.changes.some(x=>x.state==='unknown'&&!x.draft)
+ const calm=fine.length===d.projects.length&&!dark&&!of('ready').length&&!d.projects.some(p=>p.more)&&d.changes.every(x=>x.state==='running'||x.draft&&x.state==='passed')
+ return [el('p',asked?'GitHub was last asked '+ago(asked)+'.':(real.length?real:d.projects).some(p=>p.tried_at)?'GitHub could not be asked lately.':'GitHub was never asked.'),
+  ...(calm?[el('p','All is well. '+(d.changes.length?'Nothing here needs you.':'No change is open.'))]:[]),...lines,
+  ...(quiet.length&&!(calm&&!d.changes.length)?[el('p','Nothing open in '+quiet.map(p=>p.repo).join(', ')+'.')]:[]),
+  ...NEEDS.flatMap(([n,title])=>of(n).length?[groupTitle(title+' · '+of(n).length),...of(n).map(changeView)]:[])]
+}
+// Taken as GitHub shows it, also as a whole address. Empty when it is no name.
+const projectName=t=>(String(t).trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+?)(?:\.git)?(?:[/?#].*)?$/)||[])[1]||''
+function projectForm(d){
+ const box=el('details',''),name=box.words=el('input',''),label=el('label','Account and name, such as my-account/my-project')
+ name.type='text';name.className='field';label.append(name)
+ box.append(el('summary','Choose the projects'),el('p','Only public projects of your own, at most '+d.max_projects+'. This tells the reader what to ask about and changes nothing at GitHub.'),label,
+  action('Add project',()=>{const repo=projectName(name.value);if(!repo)throw Error('Give the account and the name as GitHub shows them, with a / between them, such as my-account/my-project.');return api('changes/projects',{repo})}),
+  ...d.projects.filter(p=>!p.simulated).map(p=>{const b=action('Remove '+p.repo,()=>api('changes/projects/remove',{repo:p.repo,revision:p.revision}));b.className='wrap';return b}),
+  d.projects.some(p=>p.simulated)?action('Remove sample changes',()=>api('changes/sample/clear',{},true)):action('Add sample changes',()=>api('changes/sample',{},true)))
+ return box
+}
+// A task in Work leads to the open changes that name it.
+function linkTasks(){
+ const at=document.activeElement,from=[...ws.children].find(n=>n.task&&n.contains?.(at)),text=from&&at.textContent.replace(/: .*/,'')
+ for(const n of ws.children)if(n.task)n.replaceChildren(...(changesOf.get(n.task)||[]).map(x=>{const b=el('button','Open change '+named(x)+': '+changeState(x));b.className='wrap';b.onclick=()=>goChange(x);return b}))
+ if(from&&!from.contains(document.activeElement)){const b=[...from.children].find(b=>b.textContent.startsWith(text+': '));if(b)b.focus({preventScroll:true});else if(from.isConnected)focusTab()}
+}
+async function goTask(id){
+ const current=session,mine=going
+ // The task may be newer than this page.
+ if(!overview.tasks.some(t=>t.id===id)){try{await refresh()}catch(e){if(current===session)wm.textContent=e.message;return}if(current!==session||mine!==going||tab!=='Development')return}
+ goTo('Work',()=>[...ws.children].find(n=>n.task===id)?.querySelector('button'))
+}
+// What was read a while ago must not stand as if it were current while the next answer is on its way.
+function dropChanges(){changeAsked++;changesOf.clear();changesBox.className='';changesBox.replaceChildren()}
+function goChange(x){opened.add(keyOf(x));goTo('Development',()=>[...changesBox.children].find(n=>n.change===named(x))?.firstChild)}
+function lostChanges(why){const held=changesBox.contains?.(document.activeElement);changeAsked++;changeKept=null;changesOf.clear();linkTasks();changesBox.className='';changesBox.replaceChildren(el('h2','Open changes'),el('p',why));if(held)focusTab()}
+function heldChange(){
+ const at=document.activeElement,card=changesBox.contains?.(at)&&at.closest('.change')
+ return card?{change:card.change,which:at===card.firstChild?'summary':at.matches('a')?'a':'button'}:null
+}
+// Back after a while: the list keeps its room, so the place on the page stays, but it cannot be read until the next answer.
+function hideChanges(){
+ changeKept=heldChange();changeAsked++;changesOf.clear();linkTasks()
+ if(tab==='Development'&&changesBox.children.length)changesBox.className='asking'
+}
+async function loadChanges(){
+ const current=session,mine=++changeAsked,old=()=>current!==session||mine!==changeAsked
+ if(!overview.identity.scopes.includes('owner')){changesBox.replaceChildren(el('h2','Open changes'),el('p','Only the owner’s sign-in shows these.'));return}
+ linkTasks()
+ if(!changesBox.children.length)changesBox.replaceChildren(el('p','Loading open changes…'))
+ let d,list
+ try{d=await api('changes',undefined,false,10);list=changesList(d)}catch(e){if(!old())lostChanges('The list is unavailable, so nothing is known about open changes. '+e.message);return}
+ if(old())return
+ const key=JSON.stringify(d.projects.map(p=>[p.repo,p.revision]))
+ if(key!==changeForm||!changeFormBox.children.length){
+  // Typed words and the open form outlast a change of the list, unless that change is what was typed.
+  const was=changeFormBox.children[0],held=was?.contains?.(document.activeElement),form=projectForm(d),typed=projectName(was?.words.value||'').toLowerCase()
+  changeForm=key;changeFormBox.replaceChildren(form)
+  if(was?.open){form.open=true;if(!d.projects.some(p=>typed===p.repo.toLowerCase()))form.words.value=was.words.value}
+  if(held)(form.open?form.words:form.firstChild).focus({preventScroll:true})
+ }
+ changesOf.clear();for(const x of d.changes)if(x.task)changesOf.set(x.task.id,[...(changesOf.get(x.task.id)||[]),x])
+ linkTasks()
+ const place=heldChange()||(!document.activeElement||document.activeElement===document.body?changeKept:null);changeKept=null;changesBox.className=''
+ changesBox.replaceChildren(el('h2','Open changes'),el('p','A reader outside Atlas asks GitHub. Nothing here merges, comments or decides.'),...list)
+ if(place){const n=[...changesBox.children].find(n=>n.change===place.change)?.querySelector(place.which);n?n.focus({preventScroll:true}):focusTab()}
 }
 // A list that cannot be read is replaced, never left standing as if it were current. An open history keeps its place.
 async function loadServices(){
@@ -1943,8 +2051,10 @@ async function refresh(){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox)
  place('Agents')
+ ws.append(changesBox)
+ if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox)
- place('Features')
+ place('Development')
  ws.append(el('h2','Simulated AI usage'))
  const fmt=v=>v==null?'unknown':v.toLocaleString()
  if(!overview.usage.length)ws.append(el('p','No attempts recorded.'))
@@ -1981,7 +2091,7 @@ async function refresh(){
  if(moving)ws.append(action('Create sample task',()=>api('tasks',{title:'One follow-up per request'})),...(newest?[action('Create task that waits for the last one',()=>api('tasks',{title:'Follow-on work',needs:[newest.id],...(newest.workflow?{workflow:newest.workflow}:{})}))]:[]))
  for(const t of byNeed(overview.tasks)){
   const waiting=t.blocked_by||[],spent=t.max_attempts!=null&&t.attempts>=t.max_attempts
-  ws.append(taskRow(t))
+  const back=el('div','');back.task=t.id;ws.append(taskRow(t),back)
   if(t.max_attempts!=null)ws.append(el('p',t.attempts+' of '+t.max_attempts+' attempts used · up to '+many(t.max_seconds,'second')+' each'+(waiting.length?' · Waiting for '+waiting.join(', '):'')))
   if(t.workflow||t.inputs?.length)ws.append(el('p',[t.workflow&&'Part of '+t.workflow,t.inputs?.length&&'Last try made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', which is out of date')).join(', ')].filter(Boolean).join(' · ')))
   if(t.needs_review)ws.append(el('p','Independent review: '+({approved:'approved',changes:'changes requested',waiting:'waiting'}[t.review]||'not yet possible')+(t.failures?' · '+many(t.failures,'failure')+' in a row':'')))
@@ -2425,9 +2535,11 @@ async function sendChat(){
  await loadChat()
 }
 async function retryChat(){if(await chatTurn('chat/'+chat.id+'/retry',{}))await loadChat()}
+let hidAt=0
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>6e4&&overview)hideChanges()})
 document.addEventListener('visibilitychange',()=>{if(tab==='Chat'&&overview&&!document.hidden)loadChat()})
 // Search. It only moves around the page: nothing it lists changes, starts or stops anything on the server.
-const find=$('#find'),words=$('#find-text'),about={Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Features:'checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}
+const find=$('#find'),words=$('#find-text'),about={Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}
 let things=[],hits=[],picked=0,asking=0,going=0,shutAt=-1e9,outside=false,single=true
 try{single=(localStorage.atlasSingleKeys??localStorage.relaySingleKeys)!=='off'}catch{}
 // The second press of a double tap, or a held Enter, must not reach what was under the search. That could be the stop switch.
@@ -2461,13 +2573,13 @@ function fixedThings(){
 // keep holds on to the chosen result when the list grows, and is left out when the words change.
 function listFound(keep){
  const typed=words.value.toLowerCase().split(/\s+/).filter(Boolean),name=x=>x.name.toLowerCase()
- const rank=x=>typed.length?(name(x).startsWith(typed[0])?0:name(x).split(/[^a-z0-9]+/).some(w=>w.startsWith(typed[0]))?1:2):/^(service|feature|agent) /.test(x.kind)?x.trouble?1:2:0
+ const rank=x=>typed.length?(name(x).startsWith(typed[0])?0:name(x).split(/[^a-z0-9]+/).some(w=>w.startsWith(typed[0]))?1:2):/^(service|change|feature|agent) /.test(x.kind)?x.trouble?1:2:0
  const all=things.filter(x=>typed.every(w=>(name(x)+' '+x.kind+' '+x.extra).toLowerCase().includes(w))).sort((a,b)=>rank(a)-rank(b))
  const held=hits[picked]
  hits=all.slice(0,40);picked=keep===true?Math.max(0,hits.indexOf(held)):0
  $('#found').replaceChildren(...hits.map((x,i)=>{const n=el('div','');n.className='hit';n.id='hit-'+i;n.role='option';n.append(el('span',x.name),el('small',x.kind));n.onclick=()=>choose(i);return n}))
  $('#found').hidden=!hits.length;words.ariaExpanded=String(!!hits.length)
- $('#find-note').textContent=[hits.length?all.length>hits.length?'Showing '+hits.length+' of '+all.length+'. Type more to narrow it.':'':find.loading?'':'Nothing matches.',find.loading?'Loading services, features and agents…':find.missing||''].filter(Boolean).join(' ')
+ $('#find-note').textContent=[hits.length?all.length>hits.length?'Showing '+hits.length+' of '+all.length+'. Type more to narrow it.':'':find.loading?'':'Nothing matches.',find.loading?'Loading services, changes, features and agents…':find.missing||''].filter(Boolean).join(' ')
  mark()
 }
 function mark(){
@@ -2481,20 +2593,21 @@ async function openFind(keys){
  openMore(false);things=fixedThings();find.missing='';find.loading=true;hits=[];words.value='';$('#keys').open=!!keys;$('#single').checked=single
  find.showModal();words.focus();listFound()
  // Services, features and agents are asked for each time, so an old state is never listed as current.
- const [s,f,m]=await Promise.allSettled([api('services',undefined,false,10),api('features',undefined,false,10),api('crew/map?days=1',undefined,false,10)])
+ const mayAsk=overview.identity.scopes.includes('owner'),[s,f,m,g]=await Promise.allSettled([api('services',undefined,false,10),api('features',undefined,false,10),api('crew/map?days=1',undefined,false,10),mayAsk?api('changes',undefined,false,10):{changes:[]}])
  if(current!==session||mine!==asking||!find.open)return
  find.loading=false
  if(s.value)things.push(...s.value.services.map(x=>({name:x.name,kind:'service · '+x.state+(x.simulated?' · sample data':''),extra:x.group,trouble:x.state!=='running',run:()=>{opened.add('service '+x.id);goTo('Services',()=>[...servicesBox.children].find(n=>n.service===x.id)?.firstChild)}})))
- if(f.value)things.push(...f.value.features.map(x=>({name:x.id+' · '+x.title,kind:'feature · '+x.stage,extra:'',run:()=>{opened.add(x.id);goTo('Features',()=>[...featuresBox.children].find(n=>n.feature===x.id)?.firstChild)}})))
+ if(f.value)things.push(...f.value.features.map(x=>({name:x.id+' · '+x.title,kind:'feature · '+x.stage,extra:'',run:()=>{opened.add(x.id);goTo('Development',()=>[...featuresBox.children].find(n=>n.feature===x.id)?.firstChild)}})))
+ if(g.value)things.push(...g.value.changes.map(x=>({name:x.title,kind:'change · '+changeState(x)+(x.mine?'':' · from someone else')+(x.simulated?' · sample data':''),extra:x.repo+' '+x.number+' '+(x.task?.id||''),trouble:x.need==='failed'||x.need==='ready',run:()=>goChange(x)})))
  if(m.value)things.push(...m.value.nodes.filter(n=>n.agent).map(n=>({name:n.name,kind:'agent · '+stand(n.agent)[1],extra:n.id+' '+n.agent.duty,trouble:stand(n.agent)[1]==='waiting',run:()=>goAgent(n.id)})))
- const lost=[s.value?'':'services',f.value?'':'features',m.value?'':'agents'].filter(Boolean)
+ const lost=[s.value?'':'services',g.value?'':'open changes',f.value?'':'features',m.value?'':'agents'].filter(Boolean)
  if(lost.length)find.missing='The '+lost.join(', ').replace(/, ([^,]*)$/,' and $1')+' could not be loaded, so they are not listed.'
  listFound(true)
 }
 // Once Atlas stops answering, the states in an open search are old too.
 function forgetFound(){
  if(!find.open)return
- asking++;find.loading=false;things=things.filter(x=>!/^(service|feature|agent) /.test(x.kind));find.missing='Atlas could not be checked just now, so services, features and agents are not listed.';listFound(true)
+ asking++;find.loading=false;things=things.filter(x=>!/^(service|change|feature|agent) /.test(x.kind));find.missing='Atlas could not be checked just now, so services, changes, features and agents are not listed.';listFound(true)
 }
 words.oninput=()=>listFound()
 words.onkeydown=e=>{
@@ -2525,7 +2638,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=SAMPLE;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();featuresBox.replaceChildren();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
+ $('.tag').textContent=SAMPLE;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')

@@ -15,7 +15,7 @@ class Actor:
     def step(self,name,**body): f = self.feature(); return self.ask("features/JOB-02/"+name,**{"revision":f["revision"],"commit":f["commit"],**body})
 def words(page): return page.locator("#ws-content").inner_text()
 def open_it(page):
-    section(page,"Features"); page.locator("summary",has_text="JOB-02").wait_for()
+    section(page,"Development"); page.locator("summary",has_text="JOB-02").wait_for()
     if not page.get_by_text("Agreed",exact=True).is_visible(): page.locator("summary",has_text="JOB-02").click()
 def check(page,name,*wants):
     for width,theme in looks(page):
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
     errors = []
     def visit(url): page = b.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url); return page
     with server(d) as url:
-        page = visit(url); section(page,"Features"); page.get_by_text("No feature is recorded yet.").wait_for(); page.get_by_text("Add the JOB-02 sample").click()
+        page = visit(url); section(page,"Development"); page.get_by_text("No feature is recorded yet.").wait_for(); page.get_by_text("Add the JOB-02 sample").click()
         check(page,"blocked","in progress","No independent review yet","JOB-4 has no result yet","Expected: One overdue","Actual: 1 overdue","not deployed","Observed cost\nunknown","The owner has not accepted this commit")
         owner = Actor(url,TOKEN); tokens = {n:owner.ask("identities",name=n,scopes=s)["token"] for n,s in (("sample-claude",["read","task"]),("sample-chatgpt",["read","review"]))}
         claude,chatgpt = (Actor(url,tokens[n]) for n in tokens)
