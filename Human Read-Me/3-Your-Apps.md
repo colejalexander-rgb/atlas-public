@@ -36,9 +36,9 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. The older app's rules for keeping or dropping a posting are in Atlas too, but nothing uses them yet.
+**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. The older app's rules for keeping or dropping a posting are in Atlas too, but nothing uses them yet.
 
-**Not yet.** It does not search for jobs, send applications or remind you, and you cannot change a decision in Atlas. New postings in the older app do not come over by themselves. The follow-up split has been built, and your decision on that demonstration is still open.
+**Not yet.** It does not search for jobs, send applications or remind you. What you decide in Atlas does not go back to the older app. New postings in the older app do not come over by themselves. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ## GigCheck
 
@@ -187,7 +187,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 | Program | What Atlas has of it |
 |---|---|
 | Finance | Its records can be copied over, and a page to read them |
-| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them |
+| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
 | Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |

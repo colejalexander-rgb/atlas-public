@@ -18,6 +18,7 @@ SPECS = {
     'process/specs/JOB-03.md': ('ebaecbf3a576', 'JOB-03 v1', {'RULE-1','RULE-2','RULE-3','RULE-4','RULE-5','RULE-6'}),
     'process/specs/JOB-04.md': ('ebaecbf3a576', 'JOB-04 v2', {'STORE-1','STORE-2','STORE-3','STORE-4','STORE-5','STORE-6','STORE-7','STORE-8'}),
     'process/specs/JOB-05.md': ('ebaecbf3a576', 'JOB-05 v2', {'LIST-1','LIST-2','LIST-3','LIST-4','LIST-5','LIST-6','LIST-7'}),
+    'process/specs/JOB-06.md': ('1a1a5d32e8a1', 'JOB-06 v2', {'DECIDE-1','DECIDE-2','DECIDE-3','DECIDE-4','DECIDE-5','DECIDE-6','DECIDE-7','DECIDE-8'}),
     'process/specs/MEM-02.md': ('ebaecbf3a576', 'MEM-02 v1', {'MEM-1','MEM-2','MEM-3','MEM-4'}),
     'process/specs/INSTALL-01.md': ('ebaecbf3a576', 'INSTALL-01 v1', {'INSTALL-1','INSTALL-2','INSTALL-3','INSTALL-4','INSTALL-5'}),
     'process/specs/ARCH-01.md': ('ebaecbf3a576', 'ARCH-01 v1', {'ARCH-1','ARCH-2','ARCH-3','ARCH-4'}),

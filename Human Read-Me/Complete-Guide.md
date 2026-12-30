@@ -441,7 +441,16 @@ This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble*
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** is a copy from your older app, for reading only. It does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided. You cannot change a decision here yet.
+**Job Search** shows a copy of the postings from your older app. It does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
+
+To decide about a posting:
+
+- **Save** and **Applied** beside a posting take one press. **Undo** appears above the list right after.
+- **Not interested** opens the posting and asks why. Pick any reasons, or none to only hide it. **Not this company** hides every posting of that employer. **Show this employer again** brings them back.
+- Press a posting, then **Change status, next step or notes**, for everything else: any stage, the next step and its day, the resume you sent, and a note. A note is added below the earlier ones.
+- **Undo the last change** goes back one step at a time. **Changes made in Atlas** lists every step.
+
+What you decide here stays in Atlas. Your older app does not learn of it, so use one of the two for deciding. A newer copy from the older app never replaces what you changed here. If both changed, the posting shows what each one says and Atlas keeps yours. Undo your changes there to take the older app's.
 
 **GigCheck** has four parts:
 
@@ -580,9 +589,9 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. The older app's rules for keeping or dropping a posting are in Atlas too, but nothing uses them yet.
+**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. The older app's rules for keeping or dropping a posting are in Atlas too, but nothing uses them yet.
 
-**Not yet.** It does not search for jobs, send applications or remind you, and you cannot change a decision in Atlas. New postings in the older app do not come over by themselves. The follow-up split has been built, and your decision on that demonstration is still open.
+**Not yet.** It does not search for jobs, send applications or remind you. What you decide in Atlas does not go back to the older app. New postings in the older app do not come over by themselves. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ### GigCheck
 
@@ -731,7 +740,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 | Program | What Atlas has of it |
 |---|---|
 | Finance | Its records can be copied over, and a page to read them |
-| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them |
+| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
 | Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
@@ -981,7 +990,7 @@ This is the nine-step list explained in [Home Setup](#4-home-setup-explained). A
 
 #### Next: finish bringing your older apps in
 
-Finance, Job Search, GigCheck and Burble have pages for your own records now. Still to come: bills, budget and how long the cash lasts, changing a Job Search decision, reading an offer on the phone, and a way for newer records to come over.
+Finance, Job Search, GigCheck and Burble have pages for your own records now. Still to come: bills, budget and how long the cash lasts, reading an offer on the phone, and a way for newer records to come over.
 
 Each app is compared with the old one on the same input, and has a tested way back. The old app keeps running until you say its replacement is right. Nothing is deleted without your separate yes.
 

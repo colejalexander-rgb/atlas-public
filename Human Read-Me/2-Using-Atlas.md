@@ -258,7 +258,16 @@ This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble*
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** is a copy from your older app, for reading only. It does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided. You cannot change a decision here yet.
+**Job Search** shows a copy of the postings from your older app. It does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
+
+To decide about a posting:
+
+- **Save** and **Applied** beside a posting take one press. **Undo** appears above the list right after.
+- **Not interested** opens the posting and asks why. Pick any reasons, or none to only hide it. **Not this company** hides every posting of that employer. **Show this employer again** brings them back.
+- Press a posting, then **Change status, next step or notes**, for everything else: any stage, the next step and its day, the resume you sent, and a note. A note is added below the earlier ones.
+- **Undo the last change** goes back one step at a time. **Changes made in Atlas** lists every step.
+
+What you decide here stays in Atlas. Your older app does not learn of it, so use one of the two for deciding. A newer copy from the older app never replaces what you changed here. If both changed, the posting shows what each one says and Atlas keeps yours. Undo your changes there to take the older app's.
 
 **GigCheck** has four parts:
 

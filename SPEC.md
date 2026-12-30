@@ -105,6 +105,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [JOB-03](process/specs/JOB-03.md) | Atlas judges a posting by the older Job Search app's rules | None, Cole's request of 30 December |
 | [JOB-04](process/specs/JOB-04.md) | Atlas keeps the owner's Job Search records | None, Cole's request of 30 December |
 | [JOB-05](process/specs/JOB-05.md) | The Job Search screen on those records | JOB-04 |
+| [JOB-06](process/specs/JOB-06.md) | Changing a Job Search decision in Atlas, with history and undo | JOB-05 |
 | [MEM-02](process/specs/MEM-02.md) | Session recovery and safe corrections of shared memory | #15 |
 | [INSTALL-01](process/specs/INSTALL-01.md) | Read-only Windows plan and a rehearsed installation | #13 |
 | [ARCH-01](process/specs/ARCH-01.md) | Architecture map, ranked backlog and one duplication removed | #14 |
