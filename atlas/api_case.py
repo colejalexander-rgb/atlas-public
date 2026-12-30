@@ -1,11 +1,16 @@
 """Shared setup for API tests: a fresh database, an owner, scoped identities and a clock that only moves when told."""
-import os, sqlite3, tempfile, unittest
+import os, re, sqlite3, tempfile, unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from isolation import isolate
 import app, core
 
 OWNER = "synthetic-owner-token-"*2
+# Request numbers, digests and clock times change with every run, so a short private value can turn up in one by chance.
+CHANCE = re.compile(r"\b(?:sha256:[0-9a-f]{64}|[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dt\d\d:\d\d:\d\d(?:\.\d+)?\+00:00)(?![0-9a-z])",re.I)
+def lasting(text):
+    """The text without what chance put there. Search this for a private value, never the text itself."""
+    return CHANCE.sub("(chance)",text)
 
 class ApiCase(unittest.TestCase):
     def setUp(self):

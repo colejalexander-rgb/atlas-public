@@ -1,7 +1,7 @@
 """JOB-04: Atlas keeps the owner's Job Search records and settings. Every record here is made up."""
 import json, unittest
 from adapters.jobsearch import posting
-from api_case import ApiCase
+from api_case import ApiCase, lasting
 import app, job_records, job_search, recovery
 
 T1,T2,T3 = (f"2026-12-{d}T10:00:00+00:00" for d in (10,20,28))
@@ -100,7 +100,7 @@ class Kept(ApiCase):
         for path in gets: self.assertEqual(401,self.http.get("/v1/job-search"+path).status_code)
         self.send(FULL); self.finish(); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
         self.assertEqual(3,self.ok("owner","job-search/find",words="seed packer SAMPLE")["found"])
-        kept = json.dumps(self.sql("SELECT payload,result FROM request_log")+self.sql("SELECT action,result FROM audit"))+json.dumps(self.get("helper","overview"))
+        kept = lasting(json.dumps(self.sql("SELECT payload,result FROM request_log")+self.sql("SELECT action,result FROM audit"))+json.dumps(self.get("helper","overview")))
         for word in ("SAMPLE","Sample Gardens","Seed Packer","bench 1","greenhouse","Demo Nursery","Exampleton","61000"): self.assertNotIn(word,kept)
         self.assertEqual([dict(added=8,already=0,changed=0,only_here=0)],[json.loads(r) for r, in self.sql("SELECT result FROM audit WHERE action='job-search:import'")])
     def test_the_list(self):
