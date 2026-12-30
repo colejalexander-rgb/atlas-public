@@ -26,7 +26,7 @@ These pages explain Atlas in everyday language. They are for anyone who wants to
 
 **In one sentence:** Atlas is a private project that will give you one web page for your home computers, your small apps and the work your AI assistants do.
 
-**Where it stands on 30 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records. No older app is replaced yet.
+**Where it stands on 30 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. No older app is replaced yet.
 
 ### Pick what you need
 
@@ -61,7 +61,7 @@ Pages 5 and 6 go out of date fastest. Whoever changes the project should update 
 
 After reading this page you will know what Atlas is, how the parts fit together, where your information lives, and what the software deliberately will not do.
 
-**The state today:** Atlas runs on your Windows desktop, and you can open it on your phone. It can keep a copy of your Finance, Job Search and GigCheck records. Your older apps still run, no AI works through Atlas yet, and no home device is connected.
+**The state today:** Atlas runs on your Windows desktop, and you can open it on your phone. It can keep a copy of your Finance, Job Search and GigCheck records, and can fetch new bank and job information once you switch that on. Your older apps still run, no AI works through Atlas yet, and no home device is connected.
 
 ### The short answer
 
@@ -134,7 +134,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `sdr` | Decodes public weather alert signals from sample audio. It only listens |
 | `home` | Practice lighting scenes, and setup files for smart home and video software |
 | `network` | Setup guide for Pi-hole, a tool that blocks adverts for the whole home |
-| `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. Not used on the desktop. It keeps a later move possible |
+| `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. On the desktop only its pull request reader is used. The rest keeps a later move possible |
 | `install` | A look-only check of the Windows desktop, its nightly backup, and a rehearsed installation |
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
@@ -166,9 +166,9 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 - It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
 - Its agents do not run Claude, ChatGPT or any paid service. A pretend program stands in for them. The one exception is your own chat with ChatGPT, which is off until you switch it on.
-- It does not connect to your bank, email or job sites, and it does not apply for jobs. It can show a copy of what your older apps had collected.
+- It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
 - It does not send alerts to your phone. Notices appear only on the page.
-- It does not replace your existing Windows apps yet. They are separate and unchanged. A copy of their records can come in, but newer entries in the old app do not follow by themselves.
+- It does not replace your existing Windows apps yet. They are separate and unchanged. A copy of their records can come in. A newer copy has to be brought over again, which for Job Search can be done every day.
 - It does not listen to you. The voice feature is tested with typed sentences, and no microphone is connected.
 - It is not finished. Most of its tests use made-up data. They are useful evidence, but not the same as real use.
 
@@ -187,7 +187,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.
 
-**In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, one thing is real: your own records under **Apps**, such as a shift you log or remove.
+**In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, these are real: your own records under **Apps**, such as a shift you log or remove, the open changes under **Development**, and any connection you switched on.
 
 The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.
 
@@ -452,7 +452,7 @@ This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble*
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** shows a copy of the postings from your older app. The copy does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Those have no score, so choose **Newest found first** to see them at the top, and your older app is still the one that rates and looks on the large job sites. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
+**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Those have no score, so choose **Newest found first** to see them at the top, and your older app is still the one that rates and looks on the large job sites. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
 
 To decide about a posting:
 
@@ -466,7 +466,7 @@ What you decide here stays in Atlas. Your older app does not learn of it, so use
 **GigCheck** has four parts:
 
 - **Offer** says whether an offer meets your hourly goal, how much time it is worth, and the least pay to ask. Use it only while parked.
-- **Shifts** logs what you earned. A removed shift can be put back. Until step 7 of [HOME.md](../HOME.md) has passed, log every shift in your older GigCheck too. One that is only in Atlas is lost if Atlas is lost. **Compare a shift with its forecast**, below the list, shows the difference and saves nothing.
+- **Shifts** logs what you earned. A removed shift can be put back. GigCheck is set aside for now. If you log shifts again, log them in your older app too until step 7 of [HOME.md](../HOME.md) has passed. One that is only in Atlas is lost if Atlas is lost. **Compare a shift with its forecast**, below the list, shows the difference and saves nothing.
 - **Plan** shows which weekdays, times and platforms earned the most per hour.
 - **Settings** holds your weekly goal, hourly goal and driving cost per mile.
 
@@ -474,7 +474,7 @@ What is left of your weekly goal always comes first.
 
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
-**Finance** is also a copy for reading only. It shows what you own and owe, each account with the date of its balance, this month's and last month's spending, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. Bills, budget and how long the cash lasts are not there yet.
+**Finance** shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync** reads them now.
 
 **Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
 
@@ -568,7 +568,7 @@ If you are stuck, take a screenshot without the token in it and show it to an as
 
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
-**What you can try on this page uses made-up data.** In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Nothing is connected to your bank or your home. Words you do not know are in the [glossary](#8-glossary).
+**What you can try on this page uses made-up data.** In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Atlas connects to your bank only if you switch that on, and to nothing in your home. Words you do not know are in the [glossary](#8-glossary).
 
 ### Before you try anything
 
@@ -600,11 +600,13 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. The older app's rules for keeping or dropping a posting are in Atlas too, but nothing uses them yet.
+**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It gives them no score.
 
-**Not yet.** It does not search for jobs, send applications or remind you. What you decide in Atlas does not go back to the older app. New postings in the older app do not come over by themselves. The follow-up split has been built, and your decision on that demonstration is still open.
+**Not yet.** It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ### GigCheck
+
+**Set aside for now.** Nothing was deleted, and it can be taken up again.
 
 **What it is for.** Checking whether a delivery offer is worth it, and what a finished shift really earned.
 
@@ -752,7 +754,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 
 | Program | What Atlas has of it |
 |---|---|
-| Finance | Its records can be copied over, and a page to read them |
+| Finance | Its records can be copied over, and a page to read and change them |
 | Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
@@ -785,6 +787,15 @@ The desktop is also your gaming computer, and it is sometimes off. Three things 
 
 Atlas is not tied to this computer. If you ever want it somewhere else, a backup brings it back on another Windows or Linux computer. [Moving to another computer](../HOME.md#moving-to-another-computer) says how that is kept possible. Nothing like it is planned.
 
+### When the desktop is off
+
+A night off does no harm, and most things catch up after you sign in to Windows again:
+
+- **Atlas** starts with Docker.
+- **Bank and job updates**, if you switched them on, run about a minute after the start when one was missed.
+- **The nightly backup** is started late by Windows. If Docker is not ready by then, it fails and waits until the next night. A fix is being built.
+- **Your phone** cannot reach Atlas while the desktop is off.
+
 ### The nine steps
 
 A **hard gate** is a step you must finish before going past it. There are three: steps 2, 4 and 7.
@@ -815,7 +826,7 @@ A **hard gate** is a step you must finish before going past it. There are three:
 
 **Step 6. Sleep and restart.** You lock the desktop, let it sleep, wake it and restart Windows, and see each time whether Atlas comes back. It starts after you sign in to Windows, not before. *What can go wrong:* Docker does not start. Open it from the Start menu.
 
-**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. So log new shifts in your older GigCheck too.
+**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Until then keep the older app up to date too. What you change or fetch only in Atlas, such as changes in Finance, decisions in Job Search and postings Atlas found, can be lost with it.
 
 **Step 8. Move one app, if you want.** One app, one day, with an assistant helping. The old one is stopped and kept untouched. *What can go wrong:* the copy does not match, or both apps write at once. If you go back later, you have to copy new entries to the old app by hand.
 
@@ -855,7 +866,8 @@ This page tells you what has been built, how well it has been checked, and what 
 - **Checked:** the automatic tests pass. That includes the tests that open Atlas in a real web browser.
 - **At home:** Atlas runs on your Windows desktop, and you have signed in from your phone with Face ID.
 - **Your records:** Finance, Job Search and GigCheck have pages that can show your own records, once a copy is brought over.
-- **Not done:** none of the older apps is replaced, and no bank, lamp or AI service is connected.
+- **Live data:** Finance can update itself from the bank, and Job Search can fetch new postings, once you switch each on.
+- **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works for Atlas's agents.
 - **Waiting for you:** see [what is waiting for you](#what-is-waiting-for-you).
 
 ### Four different kinds of "done"
@@ -930,6 +942,8 @@ Each group arrived through pull requests, which are proposed changes. The ones l
 | 135, 136 and 137 | Small fixes: the history no longer fills with signs of life, and a restore test counts only once its date has come |
 | 138 | Every document describes Atlas on the desktop, without a second computer |
 
+Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes.
+
 Numbers that are missing here were small fixes, were closed without being used, or are to-do items. GitHub numbers its to-do items, called issues, in the same series.
 
 ### How well it has been checked
@@ -968,7 +982,7 @@ This page shows where Atlas is going, in what order, and what is waiting for you
 
 ### Where it is heading
 
-One private page that you open on your phone or computer. It shows whether your computers and backups are well, gives you your small apps, controls the home, and lets you hand work to an AI assistant and check the result. It lives on your Windows desktop and takes over from your older apps one at a time. Everyday things such as light switches and the internet must keep working when the desktop is off.
+One private page that you open on your phone or computer, which takes over from your older apps one at a time. The five goals, and what "finished" means, are in [GOALS.md](../GOALS.md).
 
 The limits you set stay in place: no extra spending without your yes, existing apps and data stay safe, and essential home controls do not depend on AI.
 
@@ -987,69 +1001,21 @@ None of these is urgent.
 
 Request to copy into ChatGPT:
 
-> In the GitHub repository colejalexander-rgb/Atlas, review pull request 33, which Claude wrote and only Claude checked. Also confirm on the main branch that the three problems you found earlier stay fixed: the backup drive check, private Google links, and an old approval coming back. Tell me in plain words what is wrong, if anything, and what you could not test. Do not change or merge anything.
+> In the private GitHub repository colejalexander-rgb/atlas, review pull request 33, which Claude wrote and only Claude checked. Also confirm on the main branch of colejalexander-rgb/atlas-public that the three problems you found earlier stay fixed: the backup drive check, private Google links, and an old approval coming back. Tell me in plain words what is wrong, if anything, and what you could not test. Do not change or merge anything.
 
 ### The order
 
-Each stage makes the next one safe. No dates are promised, because most stages depend on your time and equipment.
+There are seven milestones. Each is done only when you can see the result yourself. No dates are promised.
 
-#### Now: finish the move to the desktop
+1. **Safe to rely on.** You can get everything back, even without this computer.
+2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps.
+3. **Tells you when something breaks**, on your phone.
+4. **Older apps retired**, one at a time, Job Search first.
+5. **Agents do real work**, inside limits you set.
+6. **Home and network.** One lamp, and ad blocking.
+7. **An income experiment** with a clear answer, on paper first.
 
-This is the nine-step list explained in [Home Setup](#4-home-setup-explained). Atlas is installed. What remains:
-
-1. Know what happens when the desktop sleeps or restarts.
-2. Prove that a backup kept elsewhere brings everything back, even without this computer.
-3. Use it for two days beside your games.
-
-#### Next: finish bringing your older apps in
-
-Finance, Job Search, GigCheck and Burble have pages for your own records now. Still to come: bills, budget and how long the cash lasts, reading an offer on the phone, and a way for newer records to come over.
-
-Each app is compared with the old one on the same input, and has a tested way back. The old app keeps running until you say its replacement is right. Nothing is deleted without your separate yes.
-
-#### Also next: Atlas as the place where you build software
-
-You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done. The second runs on your desktop since 30 December 2026. Each step is useful alone:
-
-1. **Public projects are tested by GitHub**, which is free for them.
-2. **You see every change and its tests in Atlas**, on your phone too.
-3. **Private projects are tested by Atlas on your desktop**, in a sealed box and at no cost per minute. Tests wait while you play or while the desktop is off.
-4. **You give a task to one of your agents**, and it builds the change in the sealed box. A second agent checks it, and it comes back to you for a decision. These are the agents Atlas already has, with their switches, their weekly allowance and their map. Today they practise with a pretend AI.
-5. **A new project starts ready**, with its rules and tests in place.
-6. **You approve each release** and can go back to the version before.
-
-GitHub keeps the code, so losing the desktop never loses your work. The goals and safety rules are in [the full plan](../process/specs/DEV-01.md).
-
-#### Also open: finish the foundation
-
-- Get ChatGPT's review of the latest fixes.
-- Hear your decision on the Job Search demonstration.
-- Prove that a new assistant session can recover the work from the shared notes.
-
-#### Then: connect real things, one at a time
-
-Each line waits only for its own equipment.
-
-| Area | What you would get | What it needs first |
-|---|---|---|
-| Your apps | Records that stay up to date, instead of a copy | Tested backups, and your choice of what may connect |
-| Films and TV | Play your own films on Fire TV while the desktop is on | The Fire TV and one film you own |
-| Lights and voice | Scenes such as Movie or Good night, by phone or by voice | One test lamp that also has a normal switch |
-| Desktop power | Start and restart the desktop from your phone, safely | A suitable smart plug, which has not been chosen |
-| Home ad blocking | Fewer adverts on every device | A computer that is always on, which the desktop is not. It waits. The settings and guide are ready |
-| Radio alerts | Public weather alerts on the page | A receiver, and your choice of signals |
-
-#### Later: let assistants work through Atlas
-
-You said yes to one chat in Atlas that can switch between ChatGPT and Claude. The chat with ChatGPT is built and switched off. Your first step is a trial with one made-up message, by [HOST.md](../HOST.md#chat-with-chatgpt). Claude joins only if Anthropic allows it for an app like this. For agents, a pretend program still stands in for both, until private access and backups are proven and you say yes to one provider. This stage also includes a two-week comparison of what each assistant costs and delivers.
-
-#### Alongside: small income experiments
-
-One goal of this project is a base for income and business experiments that assistants can mostly run themselves. It starts on paper with a budget of zero. The first test asks whether discounted shop items could be resold at a fair hourly rate, without buying any. The ideas, what is known about them and the rules for stopping are in [experiments](../experiments/README.md). Publishing, messages to people, payments and refunds stay with you.
-
-#### Only if it proves useful
-
-More assistants working at once, file sharing, a backup battery, and renting a computer outside the home. None of these is planned or paid for.
+Milestones 1 and 2 are being built now. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
 
 ### Decisions that can wait
 
@@ -1057,7 +1023,7 @@ Each has a safe default, so doing nothing is fine. The full table is in [HOME.md
 
 | Decision | If you do nothing |
 |---|---|
-| Which app moves first | None moves |
+| Which app moves first. The plan says Job Search | None moves |
 | How GigCheck and Finance should set money aside for tax. They differ today | Both stay as they are, on sample data only |
 | Whether to buy anything, such as a plug or a lamp | Nothing is bought |
 | Whether to let a real AI service work through Atlas | It stays off |
@@ -1110,11 +1076,13 @@ An assistant turned the agreed idea into a [spec](../process/specs/JOB-02.md), a
 
 ### What happens to your idea
 
+A small fix is lighter: the assistant makes it, tests it and describes it in a few lines. A large or risky change takes all of these steps. [The rule](../DEVELOPMENT.md#small-changes-and-large-ones) says which is which.
+
 1. **Agree.** The assistant writes the spec with numbered checks, before any code. You read the outcome and say yes, no or change this.
 2. **Build.** The assistant works on a [branch](#8-glossary), a separate copy of the project, so the main version is untouched. Then it runs the automatic tests.
 3. **Review.** A different assistant compares the result with the spec. The one that built it should not be its only judge.
 4. **Accept.** You look at the demonstration and decide.
-5. **Merge.** The change joins the main version on GitHub. You can do it, and you let Claude do it once every check passes. Large changes also need a second review first.
+5. **Merge.** The change joins the main version on GitHub. You can do it, and you let Claude do it once every check passes. Large or risky changes also need a second review first.
 6. **Hand off.** The assistant writes down what was done, what is unproven and what comes next.
 
 The full rules are in [DEVELOPMENT.md](../DEVELOPMENT.md) and [AGENTS.md](../AGENTS.md). Most are habits that people must keep. GitHub does not enforce them, so it will let you merge something nobody reviewed.
