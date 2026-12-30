@@ -209,4 +209,34 @@ The folder is mirrored, and it can work both ways. Never delete or change anythi
 
 **When this computer is lost,** the Google sign-in is enough: download the newest pair, then restore it into a new Atlas as section 6 says.
 
+## 8. Show your real pull requests
+
+After the owner says yes, the installed Atlas can list the open pull requests of your public projects. A small program, linux/changes_reader.py, asks GitHub every ten minutes. It has no GitHub key, so it can only read what everybody can read. Its limits are in [DEV-02](process/specs/DEV-02.md). Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6. They never show a token.
+
+1. Add `ATLAS_LIVE_STATUS=on` to `C:\Atlas\atlas\.env`, then run `docker compose up -d --wait` in that folder. Atlas now takes real readings from every sign-in with the report scope.
+2. Make the reader's own sign-in, which can only send readings, and name the project. The token goes into a folder of your own, outside the repository and the backups:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        New-Item -ItemType Directory -Force $HOME\AtlasReader | Out-Null
+        (Ask identities @{name='pull-request-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasReader\token -NoNewline -Encoding ascii
+        Ask changes/projects @{repo='ACCOUNT/PROJECT'}
+
+   The page does the same under **Add a limited sign-in** and **Choose the projects**.
+3. Try it. The first line only names the projects. The second asks GitHub and shows the answer without sending it to Atlas. The program refuses a token file that other people on the computer can read.
+
+        python C:\Atlas\linux\changes_reader.py
+        python C:\Atlas\linux\changes_reader.py --live --print
+
+4. Every ten minutes, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\linux\changes_reader.py" --live'
+        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 10)
+        Register-ScheduledTask "Atlas pull requests" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 9))
+        Start-ScheduledTask "Atlas pull requests"
+
+   `$HOME\AtlasReader\log.txt` has one line for each run. Compare the page with GitHub once.
+
+To switch it off: `Disable-ScheduledTask "Atlas pull requests"`. The page then says how old its list is. To take its access away too, open **List identities** in Atlas and revoke pull-request-reader-1. After a restore the reader needs a new sign-in with a new name, because a restore signs every one of them out.
+
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

@@ -4,7 +4,7 @@ Atlas names the projects. This program has no GitHub key, so GitHub shows it pub
 merge, comment or start anything. Without a key GitHub answers 60 requests an hour for one internet address.
 This program asks at most 50, counted in its state file, and says which pull requests it left out. The count is lost
 if that file is deleted or the clock jumps ahead, and then GitHub's own limit is what stops it.
-Run it every ten minutes. A run that gets no list tells Atlas why, and Atlas keeps the last one with its age.
+Run it every ten minutes: by --units on Linux, by HOST.md section 8 on Windows. A run that gets no list tells Atlas why, and Atlas keeps the last one with its age.
 A pull request belongs to an Atlas task when its description has a line such as "Task: tidy-inbox".
 List only projects of your own: a pull request counts as yours when the account in the project's name opened it.
 Required checks are GitHub check runs. One that a service reports as an older "commit status" reads as missing.
@@ -315,26 +315,47 @@ def address(text,what):
     if not re.fullmatch(r"[A-Za-z0-9_.:/\[\]-]{1,200}",text) or parts.scheme!="https" and not (parts.scheme=="http" and parts.hostname in ("127.0.0.1","localhost")):
         sys.exit(f"{what} address must use https, or be this machine")
     return text
+KEEP = 300      # lines, about two days
+def note(path,said):
+    """One line on how a run ended. A scheduled run on Windows has no other place to say it."""
+    try:
+        old = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        path.write_text("\n".join([*old[1-KEEP:],f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC {line(said,500)}"])+"\n",encoding="utf-8")
+    except (OSError,ValueError): pass      # it must never stop a reading
 def main(argv=None):
+    a = options(argv)
+    try: said = work(a)
+    except SystemExit as e:
+        if a.log and e.code: note(Path(a.log),f"Failed: {e.code}")
+        raise
+    except Exception as e:
+        if a.log: note(Path(a.log),f"Failed: {type(e).__name__}")
+        raise
+    if a.log: note(Path(a.log),said)
+def options(argv):
+    windows,home = dns_reporter.WINDOWS,Path.home()/"AtlasReader"
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--base",default="http://127.0.0.1:8876",help="Atlas's address")
-    p.add_argument("--token-file",default="/etc/atlas-changes/token")
-    p.add_argument("--state",default="/var/lib/atlas-changes/state.json",help="where to remember how often GitHub was asked")
+    p.add_argument("--token-file",default=str(home/"token") if windows else "/etc/atlas-changes/token")
+    p.add_argument("--state",default=str(home/"state.json") if windows else "/var/lib/atlas-changes/state.json",help="where to remember how often GitHub was asked")
     p.add_argument("--live",action="store_true",help="ask GitHub. Without it this only names the projects it would ask about")
     p.add_argument("--print",action="store_true",help="with --live: show what GitHub said without sending it to Atlas")
+    p.add_argument("--log",default=str(home/"log.txt") if windows else None,help="a file for one line about each run. Set by itself on Windows")
     p.add_argument("--units",metavar="FOLDER",help="write the systemd schedule files, without installing them")
     p.add_argument("--github",default="https://api.github.com",help=argparse.SUPPRESS)
-    a = p.parse_args(argv)
+    return p.parse_args(argv)
+def work(a):
+    """One run. Gives the line for the log."""
     address(a.base,"Atlas's"); address(a.github,"GitHub's")
     if a.units:
         folder = Path(a.units); folder.mkdir(parents=True,exist_ok=True)
         (folder/"atlas-changes.service").write_text(SERVICE.format(tool=Path(__file__).resolve(),options=f"--base {a.base}"+(" --live" if a.live else "")))
         (folder/"atlas-changes.timer").write_text(TIMER)
-        print(f"Wrote 2 files to {folder}. Nothing is scheduled yet"); return
+        print(f"Wrote 2 files to {folder}. Nothing is scheduled yet"); return "Wrote the schedule files"
     token = dns_reporter.secret(a.token_file,"token")
     repos = projects(a.base,token)
-    if not repos: print("No projects are listed in Atlas"); return
-    if not a.live: print("Nothing was asked. With --live this asks GitHub about: "+", ".join(repos)); return
+    if not repos: print("No projects are listed in Atlas"); return "No projects are listed in Atlas"
+    if not a.live: print("Nothing was asked. With --live this asks GitHub about: "+", ".join(repos)); return "Nothing was asked"
     with alone(a.state): found = list(readings(GitHub(a.github,Memory(a.state),len(repos)),repos))
     failed = []
     for body in found:
@@ -344,5 +365,6 @@ def main(argv=None):
         except reporter.Refused as e: failed.append(f"{body['repo']}: {e}")
         except SystemExit as e: failed.append(str(e)); break      # Atlas is away, so the rest would fail too
     if failed: sys.exit("\n".join(failed))
+    return ("Shown only: " if a.print else "Told Atlas: ")+", ".join(f"{b['repo']} "+(b["trouble"] if "trouble" in b else f"{len(b['changes'])} open") for b in found)
 
 if __name__=="__main__": main()
