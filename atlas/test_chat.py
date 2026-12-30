@@ -68,6 +68,17 @@ class Turns(Case):
 
 class Endings(Case):
     def retry(self,id,last,**more): return self.ok("owner",f"chat/{id}/retry",provider="codex",model="gpt-test",last=last,**more)
+    def test_an_answer_waits_for_a_slow_save(self):
+        """Both when it reads the chat and when it asks once more, right before the message leaves."""
+        start,go = chat.start,chat.may_go
+        def begin(id):
+            with self.slow_save(): start(id); time.sleep(.2)
+        with patch.object(chat,"start",begin): id = self.send()["chat"]
+        self.assertEqual("done",self.ended(id)["state"])
+        def ask(id):
+            with self.slow_save(): return go(id)
+        with patch.object(chat,"may_go",ask): self.send("More",id,self.read(id)[-1]["seq"]); time.sleep(.8)
+        self.assertEqual("done",self.ended(id)["state"])
     def test_stop_keeps_the_text_and_the_next_message_sends_it(self):
         self.ai.go.clear(); id = self.send()["chat"]; self.until(id,lambda m:m["text"])
         self.assertEqual(self.ok("owner",f"chat/{id}/stop"),{"stopped":1}); time.sleep(.1); self.ai.go.set(); time.sleep(.1)

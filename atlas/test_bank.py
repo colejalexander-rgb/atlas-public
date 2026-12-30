@@ -210,6 +210,14 @@ class Often(BankCase):
         self.post_now("sync",409); self.assertTrue(self.bank()["running"])
         self.ok("owner","ledger/settings",settings='{"profile":{}}')      # a write while SimpleFIN is being asked
         self.go.set(); self.done(); self.assertFalse(self.bank()["running"]); self.assertEqual(3,len(self.asked))
+    def test_a_sync_waits_for_a_slow_save(self):
+        """Giving up as soon as a page does would lose the sync, and the next one is hours away."""
+        self.connect(); real = bank.since
+        def slow(at):
+            with self.slow_save(): return real(at)
+        self.clock += bank.PAUSE
+        with patch.object(bank,"since",slow): self.act("sync"); self.done()
+        self.assertEqual((True,None),(self.bank()["last_try"]["ok"],self.bank()["last_try"]["why"]))
     def test_a_disconnect_during_a_sync_wins(self):
         self.connect(); before,last = self.records(),self.get("owner","ledger/screen")["imported"]
         self.held(); self.post_now("disconnect",200); self.go.set(); self.done()

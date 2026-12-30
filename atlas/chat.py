@@ -224,7 +224,7 @@ def wanted(c,id):
     if not c.execute("SELECT 1 FROM chat_messages WHERE id=? AND state='writing'",(id,)).fetchone(): raise Ended("stopped","Stopped by you")
 def may_go(id):
     """Asked right before a message leaves: renewing a key can take a while, and the owner may have changed their mind."""
-    with store(False) as c:
+    with store(False,patient=True) as c:
         wanted(c,id)
         if (p := pauses.one(c,"codex"))["paused"]: raise chatgpt.Problem("again",f"ChatGPT is paused: {p['detail']}")
     if not chatgpt.account(): raise chatgpt.Problem("sign-in",chatgpt.SIGN_IN)
@@ -253,7 +253,7 @@ async def watch(id):
         except Exception: await asyncio.sleep(wait); wait = min(30,wait*2)
 async def write(id,parts):
     """Collect the answer in parts. Returns how it ended."""
-    with store(False) as c:
+    with store(False,patient=True) as c:
         chat,model,seq = c.execute("SELECT chat,model,seq FROM chat_messages WHERE id=?",(id,)).fetchone()
         messages = history([m for m in rows(c,chat) if m["seq"]<seq])
     try:
