@@ -75,7 +75,7 @@ class Reader(Machine,unittest.TestCase):
         self.assertEqual({"docker":"stopped","tailscale":"stopped","google-drive":"stopped"},states())
         self.assertEqual({},states(True),"just after a start they may still be starting")
         self.said.update({"docker":subprocess.TimeoutExpired("docker",20),"sc.exe":done(1060),"tasklist.exe":done(1)})
-        self.assertEqual({"docker":"stopped","tailscale":"stopped"},states())
+        self.assertEqual({"tailscale":"stopped"},states(),"a Docker that is slow to answer is not called stopped")
         self.said.update({"docker":FileNotFoundError(),"sc.exe":done(5),"tasklist.exe":subprocess.TimeoutExpired("tasklist",20)})
         self.assertEqual({},states())
         self.said = dict(RUNNING,docker=done(1)); self.assertEqual({"tailscale":"running","google-drive":"running"},states(True))
@@ -117,6 +117,13 @@ class Reader(Machine,unittest.TestCase):
         with patch.object(desktop_backup,"copies",lambda f:(_ for _ in ()).throw(PermissionError())):
             self.assertIsNone(self.reading()["payload"]["backup"])
         self.assertIsNone(r.reading(r.options([]))["payload"]["backup"])
+    def test_a_file_held_for_a_moment_is_read_again(self):
+        self.copy(hours=1); real,calls = desktop_backup.copies,[]
+        def held(folder):
+            calls.append(1)
+            if len(calls)==1: raise PermissionError()
+            return real(folder)
+        with patch.object(desktop_backup,"copies",held): self.assertEqual("success",self.reading()["payload"]["backup"]["result"])
     def test_no_name_folder_or_error_text_is_sent(self):
         self.copy(hours=1); self.line("run",False,hours=1,error="SecretWords in X:\\made-up-person")
         sent = json.dumps(self.reading(None,"--live"))

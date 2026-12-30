@@ -9,7 +9,7 @@ Exit code 0 when all are the same, 1 when something differs and 2 when it could 
 import argparse, http.client, json, os, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
-sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"linux"))
+sys.path.append(str(Path(__file__).resolve().parent.parent/"linux"))
 import reporter
 
 LOCAL = ("127.0.0.1","localhost")

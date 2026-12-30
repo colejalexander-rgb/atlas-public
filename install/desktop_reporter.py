@@ -12,7 +12,7 @@ import argparse, ctypes, json, os, shutil, subprocess, sys, time, uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"linux"))
+sys.path.append(str(Path(__file__).resolve().parent.parent/"linux"))      # behind atlas/, which has a usage.py of its own
 import desktop_backup, dns_reporter, reporter
 from changes_reader import note
 
@@ -78,8 +78,8 @@ def disk(drives):
     return max(found)
 
 def docker():
-    try: return "running" if command(desktop_backup.docker(),"version").returncode==0 else "stopped"
-    except subprocess.TimeoutExpired: return "stopped"      # an engine that does not answer
+    # One that does not answer in time counts as not read: Atlas runs in this same Docker, so a busy moment is no stop.
+    return "running" if command(desktop_backup.docker(),"version").returncode==0 else "stopped"
 def tailscale():
     done = command(tool("sc.exe"),"query","Tailscale")
     if done.returncode not in (0,1060): raise OSError("sc gave no answer")      # 1060: there is no such service
@@ -129,13 +129,18 @@ def seen(path,now):
     age = None if since is None or since>now+60 else max(0,now-since)
     return age,dict(since=since,last=now)
 
+def backup_part(folder):
+    """Another program can hold a file for a moment, and a missing part raises two alarms on Status, so try twice."""
+    found = attempt(lambda:backup(folder))
+    if found is None: time.sleep(1); found = attempt(lambda:backup(folder))
+    return found
 def reading(a,young_for=None):
     up = attempt(uptime)
     since = [s for s in (up,young_for) if s is not None]
     at = desktop_backup.now().isoformat()
     payload = dict(condition="up",cpu_pct=attempt(cpu),memory_pct=attempt(memory),disk_pct=disk(a.drive),uptime_s=up,
         services=services(bool(since) and min(since)<SETTLE),
-        backup=attempt(lambda:backup(a.backup)) if a.backup else None)
+        backup=backup_part(a.backup) if a.backup else None)
     return dict(id=a.id,kind="host",simulated=not a.live,mode="active",last_attempt="success",last_attempt_at=at,
                 last_success_at=at,max_age_minutes=MAX_AGE,payload=payload)
 
@@ -157,7 +162,8 @@ def work(a):
     state = Path(a.token_file).with_name("seen.json")
     age,keep = seen(state,desktop_backup.now().timestamp())
     if a.print: print(json.dumps(reading(a,age),indent=1)); return None
-    token = dns_reporter.secret(a.token_file,"token")
+    try: token = dns_reporter.secret(a.token_file,"token")
+    except SystemExit as e: sys.exit(str(e.code).replace("AtlasReader","AtlasStatus"))      # it names the other reader's folder
     # Before anything can fail, so that a run while Atlas is away still counts as a run.
     try: state.write_text(json.dumps(keep),encoding="utf-8")
     except OSError: pass

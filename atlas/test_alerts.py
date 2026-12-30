@@ -118,6 +118,36 @@ class Alerts(ApiCase):
         self.assertEqual(self.told(),[])
         self.later(2*MIN); self.later(HOUR)
         self.assertEqual(self.told(),[("problem",["No current reading from pc"])])
+    def sleep(self,long):
+        """The computer slept with Atlas running: its clock moved on and nothing looked meanwhile."""
+        for name,value in (("started",self.clock-HOUR),("looked",self.clock)):
+            p = patch.object(alerts,name,value); p.start(); self.addCleanup(p.stop)
+        self.clock += long
+    def test_after_a_night_asleep_the_silence_waits_too(self):
+        self.report(); self.sleep(9*HOUR)
+        for _ in range(8): self.later(MIN); alerts.looked = self.clock      # as the running server does
+        self.assertEqual(self.told(),[])
+        self.report(); self.later(30); self.assertEqual((self.told(),self.view()["open"]),([],[]))
+    def test_a_host_still_silent_after_a_sleep_is_told_once(self):
+        self.report(); self.sleep(9*HOUR)
+        for _ in range(20): self.later(MIN); alerts.looked = self.clock
+        self.assertEqual(self.told(),[("problem",["No current reading from pc"])])
+    def test_a_reading_that_arrives_before_the_first_look_after_a_sleep_tells_nothing(self):
+        self.report(); self.later(5*MIN+30)      # silent for a moment when the computer fell asleep, and not told yet
+        self.sleep(9*HOUR); self.report("nas")
+        self.assertEqual(self.told(),[])
+    def test_the_running_server_notices_a_sleep_by_itself(self):
+        self.report(); p = patch.object(alerts,"started",self.clock-HOUR); p.start(); self.addCleanup(p.stop)
+        def until(what):
+            end = time.time()+5
+            while not what() and time.time()<end: time.sleep(.01)
+            self.assertTrue(what())
+        with patch.object(alerts,"EVERY",.02), TestClient(app.app,base_url="http://localhost"):
+            until(lambda:alerts.looked==self.clock)
+            self.clock += 9*HOUR
+            until(lambda:alerts.looked==self.clock)
+            self.assertEqual(alerts.started,self.clock)
+        self.assertEqual((alerts.looked,self.told()),(None,[]))
     def test_a_host_that_reports_within_the_quarter_is_never_told(self):
         self.report(); self.restart(9*HOUR); self.later(30); self.later(10*MIN); self.report(); self.later(30)
         self.assertEqual((self.told(),self.view()["open"]),([],[]))

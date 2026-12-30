@@ -3,7 +3,7 @@
 One notice covers every problem found by the same check, and a problem is told once however often it repeats.
 Recovery is told after ten clear minutes, so a service that comes and goes causes two notices, not twenty.
 After a start, a silence that began before it is not told for a quarter of an hour: a computer that was off for the night has
-not had time to send its first reading (SAFE-5).
+not had time to send its first reading (SAFE-5). Waking from sleep counts as a start, as Atlas did not run meanwhile.
 
 A service that vanishes from the readings has not recovered. Its alert stays open, unchecked, until the service is seen
 running for ten minutes, or has been missing for a day (it was removed), or the owner removes the host.
@@ -25,7 +25,9 @@ KEPT,SHOWN = 200,20
 PER_SOURCE = 50      # open alerts kept for one host, so a faulty reporter cannot fill the list
 SILENCE = ("contact","condition")
 QUIET = 15*60        # after Atlas starts, a silence that began before the start waits this long
-started = core.now()     # when this Atlas started, which is when the server loaded this module
+started = core.now()     # when this Atlas started, which is when the server loaded this module, or when it last woke
+ASLEEP = 5*60            # a longer pause between two looks of the running server means that the computer slept
+looked = None            # when the running server last looked. None while no server runs
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS alerts(source TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, opened REAL NOT NULL,
@@ -34,9 +36,15 @@ def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY, at REAL NOT NULL, kind TEXT NOT NULL, lines TEXT NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS planned(source TEXT PRIMARY KEY, until REAL NOT NULL)")
 
+def woke(now):
+    """A computer that sleeps pauses Atlas and does not restart it. The long gap is taken as a start.
+    Every check asks, because a reading can arrive before the server's own next look."""
+    global started,looked
+    if looked is not None and now-looked>ASLEEP: started = looked = now
 def check(c):
     """Compare the latest readings with what has already been told."""
     now = core.now()
+    woke(now)
     c.execute("DELETE FROM planned WHERE until<=?",(now,))
     plans = {s for s, in c.execute("SELECT source FROM planned")}
     old = {(s,k):dict(told=t,clear=x,held=h,opened=o,text=text,times=n,missing=m) for s,k,t,x,h,o,text,n,m in
@@ -110,10 +118,16 @@ def check(c):
 def tick():
     with store() as c: check(c)
 async def forever():
-    while True:
-        await asyncio.sleep(EVERY)
-        try: await asyncio.to_thread(tick)
-        except Exception as error: print("Alert check failed:",error,file=sys.stderr)
+    global looked
+    looked = core.now()
+    try:
+        while True:
+            await asyncio.sleep(EVERY)
+            woke(core.now())      # before the check, so that a check that fails does not lose the gap
+            looked = core.now()
+            try: await asyncio.to_thread(tick)
+            except Exception as error: print("Alert check failed:",error,file=sys.stderr)
+    finally: looked = None
 
 def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
 def view(c):

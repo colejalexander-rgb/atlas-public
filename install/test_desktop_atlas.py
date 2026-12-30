@@ -10,6 +10,7 @@ import desktop_reporter as r, dns_reporter, rebuild_check, recovery, reporter
 import ledger_shape
 from api_case import ApiCase, OWNER
 from test_desktop_reporter import Machine
+from test_job_search import FULL, T3, own      # made-up job records
 
 class Runs(Machine,ApiCase):
     def setUp(self):
@@ -78,6 +79,11 @@ class Rebuild(ApiCase):
         self.ok("owner","ledger/settings",settings=json.dumps(dict(words=dict(banks=["paper bank"]))))
         self.ok("owner","burble/settings",revision=1,settings=json.dumps(dict(homeLat=10.5,homeLon=20.5)))
         self.shift("made-up-1")
+        total = {kind:len(rows) for kind,rows in FULL.items()}
+        self.ok("owner","job-search/import",import_id="a",as_of=T3,parts=1,counts=total)
+        self.ok("owner","job-search/import/part",import_id="a",part=1,records=json.dumps(FULL))
+        self.ok("owner","job-search/import/finish",import_id="a")
+        self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
         self.second = self.path+".rebuilt"; recovery.check(self.path,self.second)
     def shift(self,id):
         self.ok("owner","gig/shifts",id=id,day="2026-12-28",platform="Spark",start=None,gross_cents=2000,miles100=100,minutes=60)
@@ -92,7 +98,12 @@ class Rebuild(ApiCase):
     def test_the_copy_is_the_same_and_a_change_since_shows(self):
         self.assertEqual({name:True for name,_ in rebuild_check.AREAS},self.compared())
         self.assertTrue(rebuild_check.finance_records(self.reader(self.path)),"there is something to compare")
+        self.assertTrue(all(rows for rows,_ in rebuild_check.job_postings(self.reader(self.path))),"and every kind of job record")
         self.shift("made-up-2"); self.ok("owner","ledger/settings",settings=json.dumps(dict(words={})))
-        self.assertEqual(["finance settings","shifts"],[k for k,v in self.compared().items() if not v])
+        on = f"{1:012x}"; version = self.get("owner","job-search/postings/"+on)["change"]["version"]
+        self.ok("owner","job-search/decide",posting=on,version=version,change=json.dumps(dict(note="Made up",day="2026-12-28")))
+        self.assertEqual(["finance settings","job postings with decisions","shifts"],[k for k,v in self.compared().items() if not v])
+        self.ok("owner","job-search/settings",revision=1,settings=json.dumps(own()))
+        self.assertIn("job settings",[k for k,v in self.compared().items() if not v])
 
 if __name__=="__main__": unittest.main()

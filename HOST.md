@@ -228,26 +228,25 @@ This starts a second Atlas on port 8877, with a project and volume of its own an
 
 1. In `C:\Atlas`, make a fresh copy with `python install/desktop_backup.py run D:\AtlasBackup`, and wait until the Drive app has uploaded it.
 2. On the Google Drive website, under **Computers**, download the newest `atlas-DATE.db` and its `.json` into a new folder, `AtlasRebuild` in your own user folder. If they arrive as a zip, take both files out into that folder.
-3. In a PowerShell window, make a new owner token for the second Atlas in your password manager, 40 or more letters and digits. Then enter these one at a time:
+3. In a PowerShell window, make a new owner token for the second Atlas in your password manager, 40 or more letters and digits. Then enter these one at a time. Unlike section 6, they run in `C:\Atlas`, and each names the second project in full, so that none of them can act on the running one:
 
         cd C:\Atlas
         $env:ATLAS_OWNER_TOKEN = (Get-Content atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
         $env:ATLAS_OTHER_TOKEN = Read-Host "Paste the new token for the rebuild"
-        $rebuild = '-p','atlas-rebuild','-f','atlas/compose.yaml','-f','atlas/compose.rebuild.yaml'
-        docker compose @rebuild up --build -d --wait
-        docker compose @rebuild stop
+        docker compose -p atlas-rebuild -f atlas/compose.yaml -f atlas/compose.rebuild.yaml up --build -d --wait
+        docker compose -p atlas-rebuild -f atlas/compose.yaml -f atlas/compose.rebuild.yaml stop
         python install/desktop_backup.py restore $HOME\AtlasRebuild --project atlas-rebuild
-        docker compose @rebuild up -d --wait
+        docker compose -p atlas-rebuild -f atlas/compose.yaml -f atlas/compose.rebuild.yaml up -d --wait
         python install/rebuild_check.py http://127.0.0.1:8876 http://127.0.0.1:8877
 
 4. The last line prints `same` or `different` for finance records, finance settings, job postings with decisions, job settings, shifts and Burble settings, and nothing else. All six should say `same`. A difference can also mean that the running Atlas changed after the copy was made, such as by a bank sync or a job fetch: start again at step 1. To look for yourself, open http://127.0.0.1:8877 and sign in with the new token.
 5. Remove the second Atlas in the same window. The first line stops it. The next two delete its data and its image. Type the names exactly: `atlas_state`, without `rebuild`, is the data of the running Atlas.
 
-        docker compose @rebuild down
+        docker compose -p atlas-rebuild -f atlas/compose.yaml -f atlas/compose.rebuild.yaml down
         docker volume rm atlas-rebuild_state
         docker image rm atlas-rebuild-atlas
 
-   Then delete the `AtlasRebuild` folder, which holds your records unencrypted, and close the window.
+   If the window was closed, first enter `cd C:\Atlas` and `$env:ATLAS_OTHER_TOKEN = 'any'`, or the first line refuses. Then delete the `AtlasRebuild` folder, and any zip or file from step 2 that is still in Downloads, with Shift and Delete: they hold your records unencrypted. Close the window.
 
 ## 8. Show your real pull requests
 
@@ -300,12 +299,12 @@ After the owner says yes, the installed Atlas can show the real state of the des
 
         $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_reporter.py" --live --backup "D:\AtlasBackup" --drive C:\ --drive D:\'
         $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))
-        Register-ScheduledTask "Atlas status" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4))
+        Register-ScheduledTask "Atlas status" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
         Start-ScheduledTask "Atlas status"
 
    `$HOME\AtlasStatus\log.txt` has one line for each run. Open **Status** in Atlas: the computer is called desktop, and its figures are no longer marked as sample data. Remove any made-up computer there.
 
-For 15 minutes after a start, a service that does not run yet is left out instead of being called stopped. Atlas also waits a quarter of an hour after its own start before it tells of a reading that stopped while it was off. After a shutdown with Fast Startup, Windows says it has been up since before the night, and the program then takes a pause of over 15 minutes between its runs as the start.
+For 15 minutes after a start, a service that does not run yet is left out instead of being called stopped. Atlas also waits a quarter of an hour after its own start, or after the computer wakes, before it tells of a reading that stopped while it was off or asleep. After a shutdown with Fast Startup, Windows says it has been up since before the night, and the program then takes a pause of over 15 minutes between its runs as the start.
 
 To switch it off: `Disable-ScheduledTask "Atlas status"`, or `Unregister-ScheduledTask "Atlas status"` to remove it. To take its access away too, revoke status-reporter-1 under **List identities**, and remove desktop on **Status**, or it stays there with no current reading. After a restore the reporter needs a new sign-in with a new name, because a restore signs every one of them out: repeat step 2 with `status-reporter-2`. Its log says so.
 
