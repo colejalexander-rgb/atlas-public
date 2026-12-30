@@ -7,6 +7,10 @@ job_staged, where nothing reads them, and the last step takes all of them or non
 The owner changes a decision here too (JOB-06). Every change is kept with the rows as they were before and after it, so it can be
 undone, and so that an import knows what is the owner's own. What the owner changed in Atlas wins. What the older app says instead
 is kept beside it, in job_theirs.
+
+Atlas also fetches postings itself (job_fetch.py, JOB-07). A posting that the fetch added is taken over by the older
+app's row once, without --update. After that, and for a posting that a copy gave and the fetch has seen since, only
+when each of them looked, and whether it is still listed, may differ without --update.
 """
 import json, re
 from datetime import datetime, timedelta, timezone
@@ -23,6 +27,7 @@ router = APIRouter(prefix="/v1/job-search")
 FIELDS = {kind:tuple("text" if name=="description" else name for name in model.model_fields) for kind,model in KINDS.items()}
 MINE = 1_000_000_000   # IDs of answers given in Atlas start here, so that no answer of the older app has the same one
 SAID = dict(decisions=("notes","next_action"),passes=("detail","note"))        # the owner's own words
+LOOKED = ("last_seen","active","link_status")   # what a fetch writes on a posting it did not add
 
 def tables(c):
     for kind,names in FIELDS.items(): c.execute(f"CREATE TABLE IF NOT EXISTS job_{kind}({','.join('id PRIMARY KEY NOT NULL' if n=='id' else n for n in names)})")
@@ -34,6 +39,7 @@ def tables(c):
     # what: [stage before, stage after, what else]. rows: [[kind, ID, the row before, the row after]]. Either row can be missing.
     c.execute("CREATE TABLE IF NOT EXISTS job_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, at TEXT NOT NULL, what TEXT NOT NULL, rows TEXT NOT NULL, undone TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
+    c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py wrote (JOB-07)
 
 ImportId = Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_-]+$')
 Count = Field(ge=0,le=10_000_000,strict=True)
@@ -120,6 +126,7 @@ def one(id:str,authorization:str|None=Header(None)):
         text = c.execute("SELECT text FROM job_texts WHERE digest=?",(found[0]["text"],)).fetchone()
         first = lambda kind:next(iter(rows(c,kind,"id=?",id)),None)
         return dict(posting=dict(found[0],text=text[0] if text else found[0]["text"]),decision=first("decisions"),rating=first("ratings"),local=first("locals"),passes=[dict(p,why=words_of(p["reasons"])) for p in rows(c,"passes","job_id=?",id)],
+            fetched=bool(c.execute("SELECT 1 FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.id=? AND f.added=1 AND r.rank IS NULL",(id,)).fetchone()),
             change=standing(c,p := listed(c,id)),shown=reasons(c,p),repeats=[i for i, in c.execute("SELECT id FROM job_postings WHERE duplicate_of=? ORDER BY id",(id,))])
 
 # ---- The screen (JOB-05)
@@ -260,6 +267,23 @@ def keep(c,on,what,changed):
 def answer(on,posting,reasons,**more): return dict(dict.fromkeys(FIELDS["passes"]),job_id=on,company=posting["company"].strip(),reasons=json.dumps(reasons),created_at=moment(),active=1,**more)
 
 # What a change returns is written to the audit list, so it holds counts and never a record.
+def only_fetched(c):
+    """A job that Atlas's fetch added, and that this copy brings under another ID, is listed once: under the older
+    app's ID. Where something is decided about Atlas's one, it stays and points there, so the decision holds for both."""
+    staged = {}
+    for id,data in c.execute("SELECT id,data FROM job_staged WHERE kind='postings'"):
+        row = json.loads(data)
+        if not row["duplicate_of"] and row["dedupe_key"]: staged.setdefault(row["dedupe_key"],id)
+    here = {id for id, in c.execute("SELECT id FROM job_staged WHERE kind='postings'")}
+    said = {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
+    added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first
+    for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
+        if id not in added or id in here or key not in staged: continue
+        if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
+            c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
+        else:
+            for table in ("postings","ratings","fetched"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
+
 @router.post("/import")
 def start(req:Start,authorization:str|None=Header(None)):
     def op(c,actor):
@@ -296,6 +320,8 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         staged = {k:0 for k in KINDS}|dict(c.execute("SELECT kind,count(*) FROM job_staged GROUP BY kind"))
         if got!=parts or staged!=json.loads(counts): fail(409,"Parts are missing. Nothing was imported")
         latest = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
+        fetched = dict(c.execute("SELECT id,added FROM job_fetched"))      # 1: the fetch added it and no copy has held it
+        only_fetched(c)
         ours,jobs,news,kept,both = mine(c),touched(c),not latest or as_of>=latest[0],0,0
         added,changed,first = 0,dict.fromkeys(KINDS,0),""
         for kind,names in FIELDS.items():
@@ -309,14 +335,19 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                     if news and differ: c.execute("INSERT INTO job_theirs VALUES(?,?,?,?)",(kind,id,data,as_of))
                 elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
-                    changed[kind] += 1; first = first or f"{kind}, ID {id}"
-                    if req.update: c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
+                    taken = kind in ("postings","ratings") and fetched.get(id)==1      # the copy takes over what the fetch added
+                    looked = kind=="postings" and id in fetched and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
+                    if looked and not news:      # an older copy may not close what is still listed
+                        was = dict(zip(names,here)); looked = new["active"]>=was["active"] and (new["link_status"] not in ("closed","broken") or new["link_status"]==was["link_status"])
+                    if not (taken or looked): changed[kind] += 1; first = first or f"{kind}, ID {id}"
+                    if req.update or taken or looked: c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
         if first and latest and as_of<latest[0]: fail(409,f"This copy is older than what Atlas holds. The first difference is {first}. Nothing was imported")
         if first and not req.update: fail(409,"Atlas holds other values for "+", ".join(f"{n} {k}" for k,n in changed.items() if n)+f". The first is {first}. Nothing was imported")
         for kind,name in (("postings","duplicate_of"),("decisions","id"),("ratings","id"),("locals","id")):
             if lost := c.execute(f"SELECT id FROM job_{kind} WHERE {name} NOT IN (SELECT id FROM job_postings) LIMIT 1").fetchone(): fail(422,f"{kind}, ID {lost[0]}: its posting is missing. Nothing was imported")
         if c.execute("SELECT 1 FROM job_postings WHERE text<>'' AND text NOT IN (SELECT digest FROM job_texts)").fetchone(): fail(409,"A posting's text is missing. Nothing was imported")
         alone = c.execute("SELECT count(*) FROM job_postings WHERE id NOT IN (SELECT id FROM job_staged WHERE kind='postings')").fetchone()[0]
+        c.execute("UPDATE job_fetched SET added=0 WHERE id IN (SELECT id FROM job_staged WHERE kind='postings')")
         forget_parts(c)
         c.execute("DELETE FROM job_import WHERE one=2"); c.execute("UPDATE job_import SET one=2,finished=?,as_of=?",(core.now(),max(as_of,latest[0]) if latest else as_of))   # an older copy that says the same makes nothing older
         return dict(added=added,changed=sum(changed.values()),already=sum(staged.values())-added-sum(changed.values())-kept,only_here=alone,**dict(kept=kept,both=both) if kept else {})

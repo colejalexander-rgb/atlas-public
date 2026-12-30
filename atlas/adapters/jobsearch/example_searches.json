@@ -1,0 +1,16 @@
+{
+  "companies": [
+    {"name": "Sample Gardens", "ats": "greenhouse", "slug": "samplegardens"},
+    {"name": "Demo Nursery", "ats": "lever", "slug": "demonursery"},
+    {"name": "Exampleton Seeds", "ats": "ashby", "slug": "exampletonseeds"},
+    {"name": "Petal Yard", "ats": "smartrecruiters", "slug": "PetalYard"},
+    {"name": "Bulb House", "ats": "workable", "slug": "bulb-house"},
+    {"name": "Sampleville Parks", "ats": "workday", "url": "https://sampleville.wd5.myworkdayjobs.com/External", "search": ["seed", "nursery"], "max_pages": 2, "place": "Exampleton, OH"}
+  ],
+  "remote_boards": {
+    "himalayas": {"searches": ["plant care"], "pages": 1},
+    "jobicy": {"industries": ["gardening"]},
+    "remotive": {"categories": ["gardening"]},
+    "weworkremotely": {"categories": ["remote-gardening-jobs"]}
+  }
+}

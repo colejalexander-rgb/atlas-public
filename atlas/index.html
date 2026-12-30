@@ -60,7 +60,7 @@ section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 /* Job Search: the list, and beside it the posting that is open. On a narrow page the posting takes the place of the list. */
 .sift{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.sift label{min-width:0}.sift label:first-child{grid-column:1/-1}#hunt .field{min-width:0;min-height:44px;margin-bottom:10px}
 .post{display:block;width:100%;text-align:left;margin:0;border-width:1px 0 0;border-color:var(--line);border-radius:0;padding:10px 12px;font-weight:400}.post>*{display:block;overflow-wrap:anywhere}.post>*+*{margin-top:2px}.post b{font-size:15px}.post small{line-height:1.45}.post[aria-current=true]{background:var(--open);box-shadow:inset 3px 0 var(--accent)}
-#hunt.reading .sift,#hunt.reading .tally,#hunt.reading div.told,#hunt.reading .listed{display:none}.posting>button{margin-bottom:12px}.posting{overflow-wrap:anywhere}.posting:empty{display:none}.posting pre{font:15px/1.55 var(--sans);background:none;border:0;padding:0;margin:8px 0}.posting ul{margin:6px 0;padding-left:20px}.away{display:inline-flex;align-items:center;min-height:44px}.turn{display:flex;align-items:center;gap:12px;margin-top:12px}
+#fetch ul{margin:6px 0;padding-left:20px}#fetch:has(+#hunt.reading){display:none}#hunt.reading .sift,#hunt.reading .tally,#hunt.reading div.told,#hunt.reading .listed{display:none}.posting>button{margin-bottom:12px}.posting{overflow-wrap:anywhere}.posting:empty{display:none}.posting pre{font:15px/1.55 var(--sans);background:none;border:0;padding:0;margin:8px 0}.posting ul{margin:6px 0;padding-left:20px}.away{display:inline-flex;align-items:center;min-height:44px}.turn{display:flex;align-items:center;gap:12px;margin-top:12px}
 div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}div.told p{margin:0;color:var(--ink);overflow-wrap:anywhere;min-width:0}.told:empty,.told>:empty{display:none}p.told{color:var(--ink)}.job-row{border-top:1px solid var(--line)}.job-row .post{border-top:0}.quick{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px 10px}.quick button{padding:8px 12px;font-size:14px}.decision .quick{padding:0;margin:8px 0}.decision{border:solid var(--line);border-width:1px 0;padding-bottom:12px;margin:12px 0}.decision>h3{margin-top:12px}.decision form button{margin-bottom:8px}.decision h4{margin:12px 0 0;font-size:14px}.decision fieldset{border:0;padding:0;margin:0 0 8px;min-width:0}.decision legend{padding:0}.decision [aria-disabled=true]{opacity:.6}.decision .notice{border:1px solid var(--warn);border-radius:var(--radius);padding:0 12px 8px;margin:12px 0}
 @media(min-width:700px){.decision fieldset{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.decision legend,.decision fieldset>p{grid-column:1/-1}.sift{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.sift label:first-child{grid-column:auto}}
 @media(min-width:1100px){#hunt:not(.reading) .post{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2px 24px}#hunt:not(.reading) .post>*{margin:0;grid-column:1}#hunt:not(.reading) .post>.money{grid-area:1/2}#hunt:not(.reading) .post>.stage{grid-area:2/2}#hunt.reading .sift{display:grid}#hunt.reading .tally{display:block}#hunt.reading div.told{display:flex}#hunt:not(.reading) .job-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:center}#hunt:not(.reading) .quick{justify-content:end}#hunt:not(.reading) .quick{padding:10px 12px}#hunt.reading .listed{display:block}#hunt.reading .panes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}#hunt.reading .posting{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;margin:0}}
@@ -653,7 +653,7 @@ function showTab(name){
  $('#tabs').children[held]?.focus?.()
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
- return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():hunt.shown?loadHunt():null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 function item(title,value,...lines){
  const box=el('div',''),row=el('div','');box.className='item';row.className='row'
@@ -1295,7 +1295,7 @@ async function loadApps(){
  if(current!==session||appsLoaded)return
  appsLoaded=true
  const owner=overview.identity.scopes.includes('owner'),j=a.jobs,g=a.gigcheck,f=a.finance,r=f.reconciliation,late=(f.bills||[]).filter(b=>['missing','differs'].includes(b.status)),pages={
-  'Job Search':owner?[huntBox]:[facts([['Tracked',j.tracked],['Applied',j.applied],['Overdue on '+j.as_of,j.overdue.length],['Due today',j.due_today.length]]),
+  'Job Search':owner?[fetchBox,huntBox]:[facts([['Tracked',j.tracked],['Applied',j.applied],['Overdue on '+j.as_of,j.overdue.length],['Due today',j.due_today.length]]),
    ...j.overdue.map(d=>followUp('Overdue: ',d)),...j.due_today.map(d=>followUp('Due today: ',d)),...(j.due.length?[]:[el('p','No follow-ups are due by '+j.as_of+'.')]),
    ...j.list.map(x=>item(x.title,x.score==null?x.lane:x.lane+' · '+x.score,x.company+' · '+x.stage+' · '+(x.salary_max==null?'pay unknown':usd(x.salary_min*100)+' to '+usd(x.salary_max*100)),x.profiles?.length?'Fits: '+x.profiles.join(', '):'Fits no saved profile',[...x.reasons,...x.warnings].join(', '))),
    ...(j.weeks||[]).map(w=>item('Week of '+w.week_of,w.rate_pct+'% answered',w.answered+' of '+many(w.applications,'application')))],
@@ -1311,7 +1311,7 @@ async function loadApps(){
  if(owner)pages.Burble=[burBox]
  const row=el('div',''),page=el('div','')
  row.id='apps';row.className='tabs';row.role='group';row.ariaLabel='Apps'
- const show=name=>{for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';samples.hidden=owner;page.replaceChildren(el('h2',name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(hunt.shown){drawHunt();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
+ const show=name=>{for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';samples.hidden=owner;page.replaceChildren(el('h2',name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
  for(const name of Object.keys(pages)){const b=el('button',name);b.onclick=()=>show(name);row.append(b)}
  appsBox.replaceChildren(row,page)
  show('Job Search')
@@ -1578,7 +1578,7 @@ function drawHunt(){
  if(!d.held){hunt.parts=null;huntBox.replaceChildren(el('p',hunt.lost||'Atlas holds no Job Search records yet. They are brought over from a copy of the older app with atlas/job_search_import.py.'));return}
  const q=hunt.parts||=huntParts()
  if(!q.sift.parentNode)huntBox.replaceChildren(q.note,q.sift,q.count,q.told,q.panes)
- q.note.replaceChildren(el('p','A copy of your records from '+dayOf(d.as_of)+'. It does not update by itself. The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'),...(d.differs?[el('p','The older app says something else about '+many(d.differs,'posting')+'. Atlas kept what you decided here. The filter “Differs from the older app” shows '+(d.differs===1?'it.':'them.'))]:[]),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
+ q.note.replaceChildren(el('p',(d.as_of?'A copy of your records from '+dayOf(d.as_of)+'. '+(seek.data?.on&&!seek.data.problem?'Atlas also fetches new postings itself.':'It does not update by itself.'):'Atlas fetched these postings itself.')+' The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'),...(d.differs?[el('p','The older app says something else about '+many(d.differs,'posting')+'. Atlas kept what you decided here. The filter “Differs from the older app” shows '+(d.differs===1?'it.':'them.'))]:[]),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
  const chosen=q.status.value||''
  q.status.replaceChildren(...[['','Any status ('+d.held+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[])].map(([value,name])=>{const o=el('option',name);o.value=value;return o}))
  q.status.value=chosen
@@ -1613,10 +1613,59 @@ function drawPosting(body,d){
   facts([['Your status',stage(p)],['Pay',p.pay],...(p.posted_pay&&p.posted_pay!==p.pay?[['Pay as posted',p.posted_pay]]:[]),['Rating',ratingOf(p)],['Found',dayOf(o.first_seen)],['Posted',/^\d{4}-\d\d-\d\d/.exec(o.posted_at||'')?.[0]||o.posted_at||'unknown'],['Commute',minutes==null?'unknown':many(minutes,'minute')],['Years asked for',r?.yoe==null?'unknown':r.yoe]]),
   ...also.map(([name,i])=>{const b=el('button',name);b.type='button';b.onclick=()=>openPosting(i);return b}),
   huntDecision(d),
-  ...part('Rating',el('p',p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[])),
+  ...part('Rating',el('p',d.fetched?'Not rated. Atlas fetched this posting, and only your rules have judged it.':p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[])),
   ...(p.dropped?list('Why it was dropped',p.flags):[...list('For',p.why),...list('Against',p.why_not),...list('Missing',p.gaps),...list('Remarks',p.flags)]),
-  ...part('What the posting said',o.text?said(o.text):el('p','The older app saved no text for this posting.')))
+  ...part('What the posting said',o.text?said(o.text):el('p',d.fetched?'Atlas got no text for this posting.':'The older app saved no text for this posting.')))
  if(held&&document.activeElement!==held)(held.isConnected&&held.offsetParent?held:[...body.querySelectorAll('button')].find(b=>b.textContent===held.textContent)||hunt.said).focus({preventScroll:true})
+}
+// Atlas asks job boards for new postings (JOB-07). The owner switches it on, and until then nothing is asked outside.
+const fetchBox=el('div',''),seek={data:null,ui:null,asked:0,timer:0,later:0,busy:false,said:''}
+fetchBox.id='fetch';fetchBox.hidden=true
+function makeFetch(){
+ const box=el('div',''),title=el('h3','New postings'),now=el('p',''),failed=el('ul',''),about=el('p',''),go=el('button','Fetch now'),note=el('p',''),said=el('p','')
+ box.className='host';box.style.overflowWrap='anywhere';now.role='status';said.role='status';go.type='button';go.className='primary'
+ go.onclick=()=>{if(go.ariaDisabled!=='true')sendFetch()}
+ box.append(title,now,failed,about,go,note,said);fetchBox.replaceChildren(box)
+ return {now,failed,about,go,note,said}
+}
+function drawFetch(){
+ const d=seek.data,u=seek.ui;if(!d||!u)return
+ const put=(n,t)=>{if(n.textContent!==t)n.textContent=t;n.hidden=!t},wait=Date.parse(d.fetch_from)-Date.now(),last=d.last,all=last?.sources||[],bad=all.filter(s=>!s.ok),left=all.reduce((n,s)=>n+(s.waiting||0),0),odd=all.reduce((n,s)=>n+(s.skipped||0),0)
+ put(u.now,!d.on?'Off. Atlas asks no job board anything. The owner can switch this on, and HOST.md says how.':d.running?'Fetching now. This can take some minutes.':d.problem?'Not ready. '+flat(d.problem)+'.':!last?'Not fetched yet.':'Last fetched '+bankWhen(last.at)+'. '+many(last.added,'new posting')+'.'+(bad.length?' '+many(bad.length,'source')+' failed and changed nothing:':''))
+ u.failed.replaceChildren(...(d.on&&!d.running&&!d.problem?bad:[]).map(s=>el('li',flat(s.name)+': '+flat(s.why))));u.failed.hidden=!u.failed.children.length
+ const unread=Object.entries(d.lists?.unread||{}).map(([site,n])=>many(n,'employer')+' on '+site)
+ put(u.about,!d.on||!d.lists?'':'Reads '+many(d.lists.employers,'employer')+' and '+many(d.lists.boards,'remote board')+'.'+(unread.length?' Not read by Atlas yet: '+unread.join(', ')+'.':'')+(left?' '+many(left,'posting')+' left for the next fetch.':'')+(odd?' '+many(odd,'posting')+' could not be read and '+(odd===1?'was':'were')+' left out.':''))
+ u.go.hidden=!d.on||!!d.problem;u.go.ariaDisabled=String(seek.busy||d.running||wait>0)
+ put(u.note,d.on&&!d.running&&wait>0?'Fetch now can be used again at '+new Date(d.fetch_from).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'')
+ put(u.said,seek.said)
+ clearTimeout(seek.later);if(wait>0&&wait<864e5)seek.later=setTimeout(drawFetch,wait+500)
+}
+function takeFetch(d){
+ // An answer without this is not about fetching, and the page stays as it was without the card.
+ if(typeof d?.on!=='boolean')return
+ const before=seek.data;seek.data=d;seek.ui??=makeFetch();fetchBox.hidden=false
+ clearTimeout(seek.timer);if(d.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)
+ drawFetch()
+ // A run that ended since the last look may have brought postings, and the list's first lines depend on the switch.
+ if(before&&before.running&&!d.running||!before&&d.on&&hunt.data)loadHunt()
+}
+async function loadFetch(){
+ const current=session,mine=++seek.asked,old=()=>current!==session||mine!==seek.asked
+ clearTimeout(seek.timer)
+ try{const d=await api('job-search/fetch',undefined,false,10);if(!old()){seek.said='';takeFetch(d)}}
+ catch(e){if(old()||!seek.data)return;seek.said='This could not be read again. '+e.message;drawFetch();if(seek.data.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)}
+}
+// Nothing is asked while the card is out of sight.
+function pollFetch(){if(!hunt.shown)return;if(!fetchBox.offsetParent){seek.timer=setTimeout(pollFetch,3000);return}loadFetch()}
+async function sendFetch(){
+ const current=session
+ seek.busy=true;seek.asked++;clearTimeout(seek.timer);seek.said='';drawFetch()
+ try{const d=await api('job-search/fetch',{},true);if(current!==session)return;seek.asked++;seek.busy=false;takeFetch(d)}
+ catch(e){if(current!==session)return;seek.busy=false;seek.said=e.message;drawFetch();loadFetch().then(()=>{if(current===session&&!seek.data?.running){seek.said=e.message;drawFetch()}})}
+}
+function forgetFetch(){
+ seek.asked++;clearTimeout(seek.timer);clearTimeout(seek.later)
+ fetchBox.replaceChildren();fetchBox.hidden=true;Object.assign(seek,{data:null,ui:null,busy:false,said:''})
 }
 // ---- Changing what was decided (JOB-06)
 const QUICK=[['shortlisted','Save',['none','hidden']],['applied','Applied',['none','hidden','shortlisted','ready_to_apply']],['passed','Not interested',['none','hidden','shortlisted','ready_to_apply']]]
@@ -1730,7 +1779,7 @@ function huntDecision(d){
  if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
  return box
 }
-function forgetHunt(){if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false})}
+function forgetHunt(){forgetFetch();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false})}
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
 const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0}
 finBox.id='fin'

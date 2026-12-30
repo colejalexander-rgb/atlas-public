@@ -7,7 +7,8 @@ import functools, math, re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from itertools import islice
-from posting import DESCRIPTION, tidy
+try: from .posting import DESCRIPTION, tidy      # inside Atlas, where this folder is a package
+except ImportError: from posting import DESCRIPTION, tidy
 
 # ---- Years of experience
 WORDS = dict(one=1,two=2,three=3,four=4,five=5,six=6,seven=7,eight=8,ten=10)

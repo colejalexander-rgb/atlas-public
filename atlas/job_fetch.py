@@ -1,0 +1,241 @@
+"""Fetch new postings from public job boards. JOB-07. Off unless ATLAS_JOB_FETCH=on.
+
+The lists of employers and searches are the owner's own, kept in the database and never in this repository. One run at
+a time, in a thread of its own. One source after another: everything of a source is asked for and judged first, and
+then stored in one step or not at all. A posting has the ID that the older app gives it, so a copy from that app and
+a fetch bring the same posting, with one decision. Only the rules of JOB-03 judge here: no AI and no score.
+"""
+import asyncio, json, os, sys, threading
+from datetime import datetime, timezone
+from typing import ClassVar
+from fastapi import APIRouter, Header
+from pydantic import Field
+import core, job_records, job_search, job_sources as sources
+from adapters.jobsearch import gate, posting
+from core import Request, Strict, authenticate, digest, fail, mutate, note, store
+
+router = APIRouter(prefix="/v1/job-search")
+EVERY,PAUSE,DAY,A_DAY = 12*3600,900,86400,8      # seconds between runs by itself and by hand, and the most in a day
+BOARD_GAP = 6*3600                # a remote board is read at most four times a day
+UNSEEN = 30*DAY                   # a posting from a remote board that is not seen this long is no longer listed
+AGAIN = 7*DAY                     # a dropped posting is judged again after this
+DETAILS = 40                      # full postings asked for, for one source in one run. The rest come next time
+RUN,LOOK = 1800,60                # seconds for a whole run, and between two looks at the clock
+
+_lock,_running,_thread = threading.RLock(),False,None
+
+def allowed(): return os.environ.get("ATLAS_JOB_FETCH")=="on"
+def tables(c):
+    c.execute("CREATE TABLE IF NOT EXISTS job_searches(one INTEGER PRIMARY KEY CHECK(one=1), revision INTEGER NOT NULL, data TEXT NOT NULL, saved REAL NOT NULL)")
+    c.execute("CREATE TABLE IF NOT EXISTS job_dropped(id TEXT PRIMARY KEY, at REAL NOT NULL)")      # so that its full text is not asked for again and again
+    c.execute("CREATE TABLE IF NOT EXISTS job_fetch(one INTEGER PRIMARY KEY CHECK(one=1), data TEXT NOT NULL)")
+
+def moment(at=None): return datetime.fromtimestamp(core.now() if at is None else at,timezone.utc).isoformat(timespec="seconds")
+def held_searches(c):
+    """(revision, searches or None, what is wrong with them)."""
+    row = c.execute("SELECT revision,data FROM job_searches").fetchone()
+    if not row: return 0,None,"The list of employers and searches is missing"
+    try: return row[0],job_records.searches(row[1]),None
+    except ValueError as error: return row[0],None,f"The saved searches no longer fit. {error}"
+def state(c):
+    row = c.execute("SELECT data FROM job_fetch").fetchone()
+    return json.loads(row[0]) if row else {}
+def keep(c,data): c.execute("INSERT OR REPLACE INTO job_fetch VALUES(1,?)",(json.dumps(data),))
+def times(data): return [t for t in data.get("times",()) if t>core.now()-DAY]
+def wait(data):
+    """The time from which another run may begin."""
+    done = times(data)
+    return max(done[-1]+PAUSE if done else 0, done[-A_DAY]+DAY if len(done)>=A_DAY else 0)
+def planned(searches):
+    """[(name shown, site, its settings)] of what one run reads."""
+    out = [(f"{e['name']} ({e['ats']})",e["ats"],e) for e in searches["companies"] if e["enabled"] and e["ats"] in sources.COMPANY]
+    return out+[(sources.LABELS[n],n,cfg) for n,cfg in searches["remote_boards"].items()]
+def unread(searches):
+    """How many employers use each site that Atlas does not read."""
+    out = {}
+    for e in searches["companies"]:
+        if e["enabled"] and e["ats"] not in sources.COMPANY: out[e["ats"]] = out.get(e["ats"],0)+1
+    return out
+
+# ─── One source ──────────────────────────────────────────────────────────────
+def read(site,cfg,web,settings,known,dropped):
+    """(IDs listed, read in full, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable)"""
+    web.next_source()
+    if site in sources.REMOTE_BOARDS: found,whole,details = sources.REMOTE_BOARDS[site](cfg,web),False,{}
+    else: found,whole,details = sources.COMPANY[site](cfg,web)
+    listed = {j.id for j in found}
+    def judge(job):
+        place = posting.where(job,settings)
+        return gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place
+    new,out,asked,left,bad,done = [],[],0,0,0,set()
+    for job in found:
+        if job.id in done or job.id in known or job.id in dropped: continue
+        done.add(job.id)
+        try:
+            job = sources.placed(job,cfg.get("place"))
+            g,place = judge(job)
+            if job.id in details and (g.passed or g.read_posting):
+                if repeat(job,settings): continue
+                if asked==DETAILS: left += 1; continue
+                asked += 1
+                try: job = sources.placed(sources.filled(job,web.json(details[job.id])),cfg.get("place"))
+                except sources.Gone: continue      # closed since the list was read
+                g,place = judge(job)
+            if g.passed: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False)); new.append((job,g,place))
+            else: out.append(job.id)
+        except sources.BAD: bad += 1
+    return listed,whole and not web.bad,new,out,left,bad+web.bad
+def sound(job,made):
+    """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
+    if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
+    json.dumps(made,ensure_ascii=False).encode()
+def lead(c,key): return c.execute("SELECT id,active FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL ORDER BY active DESC,rowid LIMIT 1",(key,)).fetchone()
+def repeat(job,settings):
+    """Whether this job is listed already under another ID."""
+    with store() as c: found = lead(c,posting.job_key(job,settings))      # waits its turn, as a run is in no hurry
+    return bool(found and found[1])
+def rows(job,g,place,key,of,now,listed_at_source):
+    row = dict(dict.fromkeys(job_records.Posting.model_fields),id=job.id,source=job.source,external_id=job.external_id,company=job.company,title=job.title,url=job.url,location=job.location,
+        description=job.description,posted_at=job.posted_at if isinstance(job.posted_at,str) else None,work_mode_hint=job.work_mode_hint,salary_min=job.salary_min,salary_max=job.salary_max,
+        salary_text=job.salary_text and job.salary_text[:sources.SALARY],dedupe_key=key,duplicate_of=of,first_seen=now,last_seen=now,active=1,link_status="live_in_feed" if listed_at_source else None)
+    rating = dict(dict.fromkeys(job_records.Rating.model_fields),id=job.id,passed=1,eligible=1,senior=int(g.senior),reasons=json.dumps(g.reasons),work_mode=place.mode,bucket=place.bucket,
+        loc_weight=place.weight,loc_note=place.note,commute_min=place.minutes,home=place.home,home_why=place.home_why,mobility=place.move,mobility_evidence=place.move_why,
+        conflict=g.conflict,conflict_why=g.conflict_why,yoe=g.years,family=g.family,sal_min=g.low,sal_max=g.high,sal_source=g.pay_from,salary_lane=g.lane,scored_at=now)
+    return job_records.checked("postings",row),job_records.checked("ratings",rating)
+def add(c,kind,row):
+    names = job_search.FIELDS[kind]
+    c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
+def apply(c,site,cfg,settings,listed,whole,new,out):
+    """Store what one source gave. Nothing of the owner's is written: no decision, answer or change."""
+    now,added,closed = moment(),0,0
+    wrote = lambda id,new=0:c.execute("INSERT OR IGNORE INTO job_fetched VALUES(?,?)",(id,new))
+    for id in listed:
+        # What a link check of the older app found closed stays closed.
+        if c.execute("UPDATE job_postings SET active=1,last_seen=? WHERE id=? AND coalesce(link_status,'') NOT IN ('closed','broken')",(now,id)).rowcount: wrote(id)
+    for job,g,place in new:
+        if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
+        key = posting.job_key(job,settings); first = lead(c,key)
+        if first and first[1]: continue      # the same job is listed already
+        row,rating = rows(job,g,place,key,first and first[0],now,site in sources.COMPANY)
+        text = row.pop("description"); row["text"] = digest(text) if text else text
+        if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
+        add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); add(c,"ratings",rating); wrote(job.id,1)
+        added += not first
+    gone = []
+    if not listed: pass      # a board that answers with nothing may be broken, so it closes nothing
+    elif site in sources.REMOTE_BOARDS:
+        gone = [id for id, in c.execute("SELECT id FROM job_postings WHERE active=1 AND source=? AND last_seen<? AND id IN (SELECT id FROM job_fetched)",(site,moment(core.now()-UNSEEN)))]
+    elif whole:
+        column,start = sources.scope(cfg)
+        gone = [id for id, in c.execute(f"SELECT id FROM job_postings WHERE active=1 AND source=? AND substr({column},1,?)=?",(site,len(start),start)) if id not in listed]
+    for id in gone: c.execute("UPDATE job_postings SET active=0 WHERE id=?",(id,)); wrote(id); closed += 1
+    c.executemany("INSERT OR REPLACE INTO job_dropped VALUES(?,?)",[(id,core.now()) for id in out])
+    return added,closed
+
+# ─── One run ─────────────────────────────────────────────────────────────────
+def run():
+    with store() as c:
+        rules,searches = job_search.saved(c),held_searches(c)
+        data = state(c)
+        # Other rules or lists judge everything afresh.
+        if data.get("basis")!=[rules[0],searches[0]]: c.execute("DELETE FROM job_dropped"); data["basis"] = [rules[0],searches[0]]; keep(c,data)
+        c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
+    settings,searches = rules[1],searches[1]
+    web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if t>core.now()}),[],0
+    for name,site,cfg in planned(searches):
+        boards = data.get("boards",{})
+        if site in sources.REMOTE_BOARDS and 0<=core.now()-boards.get(site,0)<BOARD_GAP:
+            results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
+        result = dict(name=name,ok=False,why=None,added=0)
+        try:
+            with store() as c:
+                known = {id for id, in c.execute("SELECT id FROM job_postings")}
+                dropped = {id for id, in c.execute("SELECT id FROM job_dropped")}
+            listed,whole,new,out,left,bad = read(site,cfg,web,settings,known,dropped)
+            with store() as c:
+                n,closed = apply(c,site,cfg,settings,listed,whole,new,out)
+                result.update(ok=True,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
+        except sources.Trouble as error: result["why"] = str(error)
+        except (ValueError,TypeError,LookupError,AttributeError,RecursionError) as error:
+            result["why"] = "answer not readable"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
+        except Exception as error:
+            result["why"] = "Atlas could not store what it gave"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
+        # A failed request counts too: it was asked. So does how long a site wants to be left alone.
+        if site in sources.REMOTE_BOARDS and web.source: data.setdefault("boards",{})[site] = core.now()
+        for limit,seconds in web.asked.items(): data.setdefault("later",{})[limit] = core.now()+seconds
+        web.asked.clear()
+        with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later") if k in data}})
+        results.append(result)
+    with store() as c:
+        keep(c,{**state(c),"last":dict(at=moment(),added=added,sources=results)})
+        note(c,"owner","job-search:fetch",dict(sources=len(results),failed=sum(not r["ok"] for r in results),added=added))
+def work():
+    global _running
+    try: run()
+    except Exception as error: print("Job fetch failed:",type(error).__name__,file=sys.stderr)
+    finally:
+        with _lock: _running = False
+def problem(c): return job_search.saved(c)[2] or held_searches(c)[2]
+def start():
+    """Begin a run in a thread of its own, or say why not."""
+    global _running,_thread
+    with _lock:
+        if not allowed(): fail(409,"Fetching is switched off")
+        if _running: fail(409,"A fetch is already running")
+        with store() as c:
+            if wrong := problem(c): fail(409,wrong)
+            data = state(c)
+            if wait(data)>core.now(): fail(429,f"Atlas fetched a short time ago, or {A_DAY} times today. Try again later")
+            keep(c,{**data,"times":[*times(data),core.now()]})
+        _running = True
+        _thread = threading.Thread(target=work,daemon=True)
+        _thread.start()
+def tick():
+    """Fetch if the last run was long enough ago. Off, or without the owner's lists and rules, nothing."""
+    if not allowed() or _running: return
+    with store(False) as c:
+        if problem(c): return
+        done = times(state(c))
+    if core.now()>=max(done[-1]+EVERY if done else 0,wait(dict(times=done))): start()
+async def forever():
+    while True:
+        await asyncio.sleep(LOOK)
+        try: await asyncio.to_thread(tick)
+        except Exception as error: print("Job fetch timer failed:",type(error).__name__,file=sys.stderr)
+
+# ─── Routes, for the owner only ──────────────────────────────────────────────
+def status(c):
+    data,(_,searches,wrong) = state(c),held_searches(c)
+    at = wait(data)
+    return dict(on=allowed(),problem=job_search.saved(c)[2] or wrong,running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
+        lists=searches and dict(employers=sum(n in sources.COMPANY for _,n,_ in planned(searches)),boards=len(searches["remote_boards"]),unread=unread(searches)))
+@router.get("/fetch")
+def view(authorization:str|None=Header(None)):
+    with store(False) as c:
+        authenticate(c,authorization,"owner")
+        return status(c)
+class Press(Strict):
+    request_id:str|None=Field(default=None,max_length=96)
+@router.post("/fetch")
+def press(req:Press,authorization:str|None=Header(None)):
+    with store(False) as c: authenticate(c,authorization,"owner")
+    start()
+    with store(False) as c: return {**status(c),"running":True}
+class NewSearches(Request):
+    revision:int=Field(ge=0,strict=True)
+    searches:str=Field(max_length=200_000)   # as JSON text
+    digested:ClassVar=("searches",)
+@router.get("/searches")
+def show(authorization:str|None=Header(None)):
+    with store(False) as c:
+        authenticate(c,authorization,"owner")
+        return dict(zip(("revision","searches","problem"),held_searches(c)))
+@router.post("/searches")
+def change(req:NewSearches,authorization:str|None=Header(None)):
+    def op(c,actor):
+        try: given = job_records.searches(req.searches)
+        except ValueError as error: fail(422,f"The searches were not saved. {error}")
+        if held_searches(c)[0]!=req.revision: fail(409,"The searches changed. Refresh first")
+        c.execute("INSERT OR REPLACE INTO job_searches VALUES(1,?,?,?)",(req.revision+1,json.dumps(given),core.now()))
+        return dict(revision=req.revision+1)
+    return mutate(authorization,"owner","job-search:searches",req,op)

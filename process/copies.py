@@ -15,6 +15,8 @@ COPIES = {
     "atlas/adapters/jobsearch/synthetic_jobs.json":"jobs/synthetic_jobs.json",
     "atlas/adapters/jobsearch/posting.py":"jobs/posting.py",
     "atlas/adapters/jobsearch/example_settings.json":"jobs/example_settings.json",
+    "atlas/adapters/jobsearch/gate.py":"jobs/gate.py",
+    "atlas/adapters/jobsearch/example_searches.json":"jobs/example_searches.json",
     "atlas/rules.py":"process/rules.py",
 }
 SKIP = {".git","__pycache__","node_modules",".venv"}
