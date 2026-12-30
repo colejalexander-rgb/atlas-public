@@ -1,5 +1,5 @@
 """CHAT-01, the conversation, against a pretend OpenAI."""
-import os, sqlite3, time, unittest
+import os, sqlite3, threading, time, unittest
 from unittest.mock import patch
 from test_chatgpt import ChatCase as Base      # first, as it loads Atlas
 import chat, pauses
@@ -75,9 +75,12 @@ class Endings(Case):
             with self.slow_save(): start(id); time.sleep(.2)
         with patch.object(chat,"start",begin): id = self.send()["chat"]
         self.assertEqual("done",self.ended(id)["state"])
+        asked = threading.Event()
         def ask(id):
-            with self.slow_save(): return go(id)
-        with patch.object(chat,"may_go",ask): self.send("More",id,self.read(id)[-1]["seq"]); time.sleep(.8)
+            try:
+                with self.slow_save(): return go(id)
+            finally: asked.set()
+        with patch.object(chat,"may_go",ask): self.send("More",id,self.read(id)[-1]["seq"]); self.assertTrue(asked.wait(10))
         self.assertEqual("done",self.ended(id)["state"])
     def test_stop_keeps_the_text_and_the_next_message_sends_it(self):
         self.ai.go.clear(); id = self.send()["chat"]; self.until(id,lambda m:m["text"])
