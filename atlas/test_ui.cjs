@@ -248,6 +248,7 @@ async function test(){
  ctx.fetch=plain
  const before=asked.length
  burbleChecks()
+ finPlanChecks()
  // GIG-01: the forecast comparison also runs on the page alone.
  const shift=vm.runInNewContext('forecastForm()',ctx),labels6=shift.children.find(n=>n.className==='fields').children,typed=labels6.map(n=>n.children[0])
  assert.deepEqual(labels6.map(n=>n.textContent),['Forecast pay, $','Forecast miles','Forecast minutes','Actual pay, $','Actual miles','Actual minutes'])
@@ -362,6 +363,69 @@ async function localReportCheck(){
  input.files=[{name:'large.json',size:6*1024*1024,text:async()=>sessions(entry)}]
  await input.onchange()
  assert.match(JSON.stringify(result),/Cannot read/)
+}
+// FIN-04: what Apps > Finance says about bills, the budget and how long the cash lasts. Every record is made up, and so is the time.
+function finPlanChecks(){
+ for(const f of ['figures','plan'])vm.runInNewContext(require('node:fs').readFileSync('../finance/'+f+'.js','utf8'),ctx)
+ const owner=JSON.parse(require('node:fs').readFileSync('../finance/owner.sample.json','utf8')),lender=owner.words.lenders[0]
+ const row=(id,amount,description,date)=>[id,{id,accountId:'a',amount,date,description,counterparty:description,category:'uncategorized',status:'posted'}]
+ const rows=['06','07','08','09','10','11','12'].flatMap(m=>[row('r'+m,'300.00','Paper room','2026-'+m+'-05'),...['01','09','16','23',m==='12'?'29':'30'].map(d=>row('s'+m+d,'1.00','Paper shop','2026-'+m+'-'+d))])
+ rows.push(row('g','64.20',owner.words.categories.groceries[0],'2026-12-28'),row('d','23.50',owner.words.categories.dining[0],'2026-12-29'))
+ const item=(id,name,amount,match,decision='keep')=>({id,name,amount,kind:'bill',everyMonths:1,dueDay:5,decision,match})
+ const files=({extra=[],items=[item('c','Room',300,'paper room'),item('k','Club',100,'paper club','cancel')],budget={monthlySpendLimit:1000,categoryBudgets:{groceries:100,dining:10}}}={})=>({
+  'finance-data':{accounts:{a:{id:'a',name:'Everyday',institution:'Example Bank',type:'depository',subtype:'checking',currency:'USD',ledger:'1000.00',available:'1000.00',balanceDate:'2026-12-30',source:'feed'}},transactions:Object.fromEntries([...rows,...extra]),lastSync:'2026-12-30T12:00:00.000Z'},
+  'analysis-settings':{runway:{monthlyIncome:0,everydayMonthly:36.5,items},manualBills:[{id:'m',name:'Parcel box',amount:12.5,dueDay:31}]},'budget-settings':budget})
+ const words=n=>typeof n==='string'?n:[n.textContent||'',...(n.children||[]).map(words)].filter(Boolean).join('\n')
+ const draw=(records,settings=owner,day=[2026,11,30])=>{
+  const Real=Date,at=new Real(...day,12).getTime();ctx.Date=class extends Real{constructor(...a){super(...(a.length?a:[at]))}static now(){return at}}
+  try{vm.runInNewContext("fin.data={records:given.records,settings:given.settings,imported:''};drawFin()",Object.assign(ctx,{given:{records:records&&JSON.stringify(records),settings:settings&&JSON.stringify(settings)}}))}finally{ctx.Date=Real}
+  const box=vm.runInNewContext('finBox',ctx),all=deep(box),cards={}
+  for(const n of all)if(n.className==='host'&&n.children?.[0]?.textContent)cards[n.children[0].textContent]=words(n)
+  return {text:words(box),cards}
+ }
+ const deep=n=>typeof n==='string'?[]:[n,...(n.children||[]).flatMap(deep)]
+ const has=(text,...wants)=>{for(const w of wants)assert.ok(text.includes(w),'missing: '+w+'\n---\n'+text)}
+ // A normal owner. 1,000.00 of cash, 400.00 a month with the club that is to be cancelled, and 1.20 a day.
+ let {cards,text}=draw(files())
+ assert.doesNotMatch(text,/undefined|NaN|\[object|null/)
+ has(cards['How long the cash lasts'],'Mar 5, 2027 · 2.1 months','After planned cancellations\nMar 24, 2027 · 2.8 months','Bills and loans only\nApr 5, 2027 · 3.2 months','could make this wrong','Club was never seen in the records.','From records up to Dec 29, 2026 · 1 day old.','Starts from $1,000.00 of cash less cards')
+ has(cards['Bills due'],'$312.50 due','All bills come to $','Parcel box\n$12.50\nDec 31, 2026 · in 1 day','Paper room\n$300.00\nJan 4, 2027 · in 5 days','From records up to')
+ has(cards.Budget,'left this month','Free to spend this week','Categories with a limit','$13.50 over','$35.80 left')
+ assert.ok(cards.Budget.indexOf('$13.50 over')<cards.Budget.indexOf('$35.80 left'),'the worst category comes first')
+ assert.equal(cards['Missed payments'],undefined,'no card without a missed payment')
+ assert.ok(Object.keys(cards).indexOf('Spending')<Object.keys(cards).indexOf('How long the cash lasts'))
+ // A missed payment is counted here and named once, under Needs attention.
+ ;({cards,text}=draw(files({extra:['2026-09-20','2026-10-20','2026-11-20'].map((d,i)=>row('p'+i,'200.00',lender,d))})))
+ has(cards['Missed payments'],'1 payment looks missed','listed under Needs attention');has(cards['Needs attention'],'payment seen since 2026-11-20')
+ assert.equal(text.split('payment seen since').length,2,'a missed payment is listed twice')
+ // The runway's own warnings stand with its doubts: a charge after cancelling, a loan not seen, and purchases a card's feed left out.
+ const warn=files({items:[item('c','Room',300,'paper room'),{...item('x','Shop',1,'paper shop','cancelled'),cancelledOn:'2026-12-01'},{...item('l','Boat',40,'kite boat'),kind:'loan'}],extra:[row('b','40.00','Kite boat','2026-10-01'),row('q','30.00','Paper kite','2026-12-02')].map(([id,r])=>[id,id==='q'?{...r,accountId:'k'}:r])})
+ warn['finance-data'].accounts.k={...warn['finance-data'].accounts.a,id:'k',name:'Gap card',type:'credit',subtype:'credit_card',institution:'Made-up Card ('+owner.plan.unlistedCards[0].replace(/\*/g,'')+')',ledger:'-500.00',available:'-500.00'}
+ warn['finance-data'].cardBalanceSnapshots=[{accountId:'k',providerBalanceDate:'2026-10-31',rawBalance:'-200.00'}]
+ ;({cards}=draw(warn))
+ has(cards['How long the cash lasts'],'after you marked it cancelled on 2026-12-01','No Boat payment in your records since 2026-10-01','are in its balance, but the bank feed never listed the purchases')
+ // What is missing says why, and what would make it known. The other figures stay.
+ ;({cards}=draw(files({items:[],budget:{}})))
+ has(cards['How long the cash lasts'],'Not known','Not known: No commitments are entered.','To know it: it comes from the older Finance app’s records and cannot be changed in Atlas yet');has(cards.Budget,'Not known: No monthly limit is set.','To know it: it comes from the older Finance app’s records');has(cards['Bills due'],'due')
+ assert.doesNotMatch(cards.Budget+cards['How long the cash lasts'],/\$|No gaps/)
+ ;({cards}=draw(files(),{...owner,plan:{billWords:[]}}))
+ has(cards['How long the cash lasts'],'Not known: 2 private settings are missing','plan.unlistedCards','plan.neverBills','atlas/ledger_settings.py');has(cards.Budget,'left this month')
+ ;({cards}=draw(files(),null))
+ for(const title of ['How long the cash lasts','Bills due','Budget']){has(cards[title],'Not known','private settings are missing');assert.doesNotMatch(cards[title],/\$/)}
+ // Old records never look current, and a month they do not reach has no budget left to show.
+ const paid=files({extra:['2026-09-20','2026-10-20','2026-11-20'].map((d,i)=>row('p'+i,'200.00',lender,d))})
+ ;({cards}=draw(paid,owner,[2027,0,5]))   // 7 days after the newest row
+ has(cards['How long the cash lasts'],'months','7 days old','could make this wrong');has(cards['Bills due'],'due','7 days old');has(cards['Missed payments'],'1 payment looks missed')
+ for(const [day,age] of [[[2027,0,6],'8 days old'],[[2027,1,27],'60 days old']]){
+  ;({cards}=draw(paid,owner,day))
+  for(const title of ['How long the cash lasts','Bills due',...(day[1]?[]:['Missed payments'])]){has(cards[title],'Not known','Not known: The records end on Dec 29, 2026.','To know it: bring newer finance records into Atlas',age);assert.doesNotMatch(cards[title],/\$|months|None found|looks missed|ledger_import/)}   // by February the arithmetic no longer counts one as missed
+ }
+ ;({cards}=draw(files(),owner,[2027,0,20]))
+ has(cards.Budget,'Not known: The records end before January 2027.','bring newer finance records','22 days old');assert.doesNotMatch(cards.Budget,/\$/)
+ assert.equal(cards['Missed payments'],undefined)
+ // Without records there is nothing to work out.
+ ;({cards,text}=draw(null));has(text,'No finance records are in Atlas yet');assert.deepEqual(Object.keys(cards),[])
+ vm.runInNewContext('forgetFin()',ctx)
 }
 // BURBLE-03: which drop zones are listed, in what order and in what words. The weather is made up and nothing is asked.
 function burbleChecks(){

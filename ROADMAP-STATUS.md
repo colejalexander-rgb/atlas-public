@@ -11,7 +11,7 @@ SYNC-03 uses the [session reader and client trial](process/MEMORY.md). Record cr
 Owner decision, 29 and 30 December 2026. Atlas is hosted on the Windows desktop. No separate server is planned. It stays portable, so that a restore can bring it back on another computer. [HOME.md](HOME.md) has the order of work.
 
 - DESKTOP-01. A copy is installed and stays on. Before it replaces an app: a restore from a copy away from the computer. After it: 48 hours of normal use, games included. Results on the real devices are kept in the private notes.
-- CONTINUITY-01. Atlas succeeds every program the owner has built. Compare each app with its replacement on the same input and rehearse the way back before the older one retires. Finance, Job Search and GigCheck have their own records and screens in Atlas, brought over as a copy (FIN-05, JOB-05, GIG-03). None is replaced yet. Future experiments start in Atlas.
+- CONTINUITY-01. Atlas succeeds every program the owner has built. Compare each app with its replacement on the same input and rehearse the way back before the older one retires. Finance, Job Search and GigCheck have their own records and screens in Atlas, brought over as a copy (FIN-05, JOB-05, JOB-06, GIG-03). None is replaced yet. Future experiments start in Atlas.
 
 ## Choosing between ready tasks
 
@@ -242,7 +242,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 
 | App | Mark | Note |
 |---|---|---|
-| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The older app's rules for raw postings are in jobs/ (JOB-03), and nothing uses them yet. The made-up demo with follow-ups shows for every other sign-in |
+| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). The older app's rules for raw postings are in jobs/ (JOB-03), and nothing uses them yet. The made-up demo with follow-ups shows for every other sign-in |
 | GigCheck | simulated | Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The phone's offer reading is next |
 | Finance | simulated | The older app's records, read only: net worth, accounts, two months of spending, what needs attention and transactions (FIN-01, FIN-02, FIN-05). Bills, budget and runway are worked out (FIN-03) and not shown yet. The made-up demo with bills and runway shows for every other sign-in |
 | Host Metrics | simulated | Days and weeks, gaps shown. Windows readings blocked: desktop |

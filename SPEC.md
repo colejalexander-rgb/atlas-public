@@ -105,6 +105,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [JOB-03](process/specs/JOB-03.md) | Atlas judges a posting by the older Job Search app's rules | None, Cole's request of 30 December |
 | [JOB-04](process/specs/JOB-04.md) | Atlas keeps the owner's Job Search records | None, Cole's request of 30 December |
 | [JOB-05](process/specs/JOB-05.md) | The Job Search screen on those records | JOB-04 |
+| [JOB-06](process/specs/JOB-06.md) | Changing a Job Search decision in Atlas, with history and undo | JOB-05 |
 | [MEM-02](process/specs/MEM-02.md) | Session recovery and safe corrections of shared memory | #15 |
 | [INSTALL-01](process/specs/INSTALL-01.md) | Read-only Windows plan and a rehearsed installation | #13 |
 | [ARCH-01](process/specs/ARCH-01.md) | Architecture map, ranked backlog and one duplication removed | #14 |
@@ -142,6 +143,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [BOX-01](process/specs/BOX-01.md) | Every agent's program, test and check runs in a throwaway container that shares nothing with the computer | Cole's decision of 30 December |
 | [FIN-01](process/specs/FIN-01.md) | Atlas keeps the finance records and takes over the older app's files | None, Cole's request of 30 December |
 | [FIN-02](process/specs/FIN-02.md) | What is owed, owned and spent by category, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
+| [FIN-04](process/specs/FIN-04.md) | Bills, budget, missed payments and runway on the Finance page | FIN-02, FIN-03 |
 | [FIN-03](process/specs/FIN-03.md) | Bills, budget, missed payments and how long the cash lasts, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
 | [FIN-06](process/specs/FIN-06.md) | Live bank data through SimpleFIN Bridge, connected by the owner | FIN-01, FIN-05 |
 | [FIN-05](process/specs/FIN-05.md) | The owner's finance records on Atlas's page, read only, with their age and what is not known | None, Cole's request of 30 December |
