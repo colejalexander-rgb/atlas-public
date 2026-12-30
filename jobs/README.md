@@ -58,3 +58,13 @@ Taken are the postings the older app kept that are active and repeat no other, t
 - Decisions and answers are taken only for postings the owner has not touched in Atlas, with and without --update. The command counts and names those it kept ([JOB-06](../process/specs/JOB-06.md)). If the older app changed it too, the page shows both. Undoing the changes in Atlas takes the older app's.
 - A posting that a later copy no longer takes, because it closed, stays in Atlas as it was.
 - Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.
+
+## Compared with the older app
+
+While Atlas fetches, a card under New postings says what each app found, agreed in [JOB-08](../process/specs/JOB-08.md). It decides when the older app can go.
+
+- It counts jobs first seen from the start of Atlas's first finished fetch up to the older app's last copy. A job found under two IDs, or listed twice, counts once. An opening that was already gone when Atlas began to look does not hold a later one out.
+- Found by both, only by Atlas, or only by the older app. A posting of the older app that a fetch marked as no longer listed, without ever seeing it, was not found by Atlas.
+- A job on a board that Atlas reads is compared only once Atlas has read that board after the older app saw it. Until then, as when a site refused Atlas, it is counted apart as not read, never as missed.
+- Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it, or that it had closed before Atlas read the board.
+- Under three days of cover it is too early to tell.

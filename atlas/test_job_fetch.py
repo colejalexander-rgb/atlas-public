@@ -1,5 +1,6 @@
 """JOB-07: Atlas fetches new postings. The job boards are pretend and every employer, posting and search is made up."""
 import contextlib, hashlib, io, json, os, sqlite3, tempfile, threading, time, unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 import httpx
@@ -397,5 +398,129 @@ class Fetching(ApiCase):
         self.a_copy(self.old(other,"other",source="lever"),decisions=[self.said(other)]); self.bring()
         rows = self.ok("owner","job-search/find")["rows"]; self.assertEqual({"offer"},{p["status"] for p in rows},rows)
         self.assertEqual(["offer"],[d["status"] for d in self.get("owner","job-search/records/decisions")["rows"] if d["id"]==ident("greenhouse",1)])
+
+    # ---- JOB-08: compared with the older app
+    def compare(self): return self.get("owner","job-search/compare")
+    def counts(self):
+        got = self.compare()
+        return got["both"],got["only_atlas"],got["only_older"]
+    def later(self,days): return job_fetch.moment(self.clock+days*job_fetch.DAY)
+    def looking(self,searches=None):
+        """Fetch once while every board is empty, so that Atlas has begun to look. Returns when it did."""
+        has,self.sites.has = self.sites.has,{site:[] for site in EXTERNAL}
+        self.ready(searches); self.fetch(); self.sites.has = has
+        return self.compare()["since"]
+    def held(self,since,external,source="greenhouse",day=1,title=None,company="Sample Gardens",key=None,**more):
+        """A posting of the older app, first seen that many days after Atlas began to look."""
+        id = hashlib.sha1(f"{source}:{external}".encode()).hexdigest()[:12]; title = title or "Seed Packer "+external.split(":")[-1]
+        at = job_fetch.moment(datetime.fromisoformat(since).timestamp()+day*job_fetch.DAY)
+        return self.old(id,external_id=external,source=source,title=title,company=company,dedupe_key=key or f"{company}|{title}|exampleton".lower(),**{**dict(first_seen=at,last_seen=at),**more})
+    def copied(self,since,*posts,local=(),decisions=(),days=4,**more):
+        """The older app's copy, that many days after Atlas began to look. Those in local are only on its list of local jobs."""
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.open,self.copy = None,Path(d.name)/"copy.db"
+        end = job_fetch.moment(datetime.fromisoformat(since).timestamp()+days*job_fetch.DAY)
+        rows = [*posts,*local]
+        older.Importing.write(self,dict(postings=rows,decisions=list(decisions),ratings=[kept.rated(int(p["id"],16),passed=int(p not in local)) for p in rows],
+            locals=[kept.nearby(int(p["id"],16)) for p in local]),end=end)
+        return self.bring(**more)
+
+    def test_compared(self):
+        """MATCH-1 and MATCH-2."""
+        since = self.looking(); self.assertEqual((job_fetch.moment(),0),(since,self.compare()["days"]))
+        same = self.held(since,"samplegardens:1",title="Seed Packer",day=1)
+        here = self.held(since,"samplegardens:3",day=2)
+        elsewhere = self.held(since,"otherfarm:4",company="Other Farm",day=3)
+        unread = self.held(since,"x:5","icims",day=1.5)
+        nearby = self.held(since,"x:6","indeed",day=0.5)
+        before = self.held(since,"samplegardens:7",day=-1)
+        parks = self.held(since,"sampleville:/job/99","workday",company="Sampleville Parks",day=0.25,url="https://sampleville.wd5.myworkdayjobs.com/External/job/99")
+        board = self.held(since,"888","jobicy",company="Far Nursery",day=0.1)
+        self.copied(since,same,here,elsewhere,unread,before,parks,board,local=[nearby])
+        self.sites.has = {site:[] for site in EXTERNAL}; self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]
+        self.clock += 3.5*job_fetch.DAY; self.fetch(); got = self.compare()
+        self.assertEqual((1,1,6,0),(got["both"],got["only_atlas"],got["only_older"],got["not_read"]))
+        self.assertEqual(dict(site=1,employer=1,local=1,board=3),got["why"])
+        self.assertEqual([(elsewhere["id"],"employer"),(here["id"],"board"),(unread["id"],"site"),(nearby["id"],"local"),(parks["id"],"board"),(board["id"],"board")],[(m["id"],m["why"]) for m in got["missed"]],"Newest first")
+        self.assertEqual(dict(id=here["id"],title="Seed Packer 3",company="Sample Gardens",source="greenhouse",why="board"),got["missed"][1])
+        self.assertEqual((since,4.0,None),(got["since"],got["days"],got["problem"]))
+        self.assertEqual(job_fetch.moment(datetime.fromisoformat(since).timestamp()+4*job_fetch.DAY),got["copy_as_of"])
+        with patch.object(job_fetch,"MISSED",2): short = self.compare()
+        self.assertEqual((2,got["why"],6),(len(short["missed"]),short["why"],short["only_older"]))
+        # MATCH-5. Reading changes nothing, and it asks nothing outside.
+        asked = len(self.sites.asked)
+        everything = lambda:[self.sql("SELECT * FROM "+t) for t, in self.sql("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+        was = everything(); self.compare(); self.assertEqual(was,everything()); self.assertEqual(asked,len(self.sites.asked))
+        self.scoped("w","worker","read","task"); self.get("w","job-search/compare",403)
+        self.assertEqual(401,self.http.get("/v1/job-search/compare").status_code)
+        # A remote board that is not on the owner's list is a site Atlas does not read. A changed list does not start the count again.
+        self.ok("owner","job-search/searches",revision=1,searches=json.dumps(only("greenhouse","workday")))
+        self.fetch(); got = self.compare(); self.assertEqual((since,dict(site=2,employer=1,local=1,board=2)),(got["since"],got["why"]))
+    def test_compared_before_there_is_anything(self):
+        """MATCH-5. A missing or unfitting list is told in words."""
+        empty = dict(since=None,days=0,copy_as_of=None,both=0,only_atlas=0,only_older=0,not_read=0,missed=[],why=dict(site=0,employer=0,local=0,board=0))
+        got = self.compare(); self.assertIn("settings are missing",got.pop("problem")); self.assertEqual(empty,got)
+        self.ready(); self.assertEqual(dict(empty,problem=None),self.compare())
+        self.fetch(); got = self.compare(); self.assertEqual((self.later(0),None,0,(0,0,0)),(got["since"],got["copy_as_of"],got["days"],self.counts()),"No copy yet")
+        since = got["since"]; self.copied(since,self.held(since,"x:5","icims"))
+        self.sql("UPDATE job_searches SET data='{}'")
+        got = self.compare(); self.assertIn("no longer fit",got["problem"])
+        self.assertEqual((1,[None],dict(site=0,employer=0,local=0,board=0)),(got["only_older"],[m["why"] for m in got["missed"]],got["why"]))
+        os.environ.pop("ATLAS_JOB_FETCH"); self.assertEqual(since,self.compare()["since"])
+    def test_one_job_counts_once_when_the_copy_came_first(self):
+        """MATCH-1. The copy holds it under another ID, on a list that is read in one go and on one read in full one by one."""
+        since = self.looking(only("greenhouse","smartrecruiters"))
+        self.copied(since,self.held(since,"other:1","lever",title="Seed Packer",key="sample gardens|seed packer|exampleton"),
+            self.held(since,"other:2","lever",title="Seed Packer",company="Petal Yard",key="petal yard|seed packer|exampleton"))
+        self.assertEqual((0,0,2),self.counts())
+        self.assertEqual(0,self.fetch()["added"]); self.assertEqual((2,0,0),self.counts()); self.assertEqual(2,len(self.postings()))
+    def test_one_job_counts_once_after_a_copy_joined_two_ids(self):
+        """MATCH-1 and MATCH-5. With the fetched posting given up for the copy's, and with it kept for a decision."""
+        for decided in (False,True):
+            with self.subTest(decided=decided):
+                if decided: self.setUp()
+                since = self.looking(only("greenhouse")); self.fetch(); self.assertEqual(1,len(self.postings()))
+                if decided: self.decide(ident("greenhouse",1),"offer")
+                other = self.held(since,"other:1","lever",title="Seed Packer",key="sample gardens|seed packer|exampleton",day=0.5)
+                self.copied(since,other); self.assertEqual((1,0,0),self.counts())
+                self.assertEqual(2 if decided else 1,len(self.postings()))
+                # The next import, with and without --update.
+                again = dict(other,last_seen=self.later(1))
+                self.copied(since,again,days=5); self.assertEqual((1,0,0),self.counts())
+                self.copied(since,dict(again,description="Other words"),days=6,update=True); self.assertEqual((1,0,0),self.counts())
+                self.fetch(); self.copied(since,dict(again,description="Other words"),days=6); self.assertEqual((1,0,0),self.counts())
+    def test_closed_without_being_seen_is_not_found(self):
+        """MATCH-1 and MATCH-2. A board read in full closes a posting of the copy that Atlas never saw listed."""
+        since = self.looking(only("greenhouse")); gone = self.held(since,"samplegardens:3",title="Seed Packer III")
+        self.copied(since,gone); self.clock += 1.5*job_fetch.DAY; self.fetch()
+        self.assertEqual(0,self.postings()[gone["id"]]["active"]); self.assertEqual((0,1,1),self.counts()); self.assertEqual("board",self.compare()["missed"][0]["why"])
+        self.copied(since,dict(gone,last_seen=self.later(1)),days=5,update=True); self.assertEqual((0,1,1),self.counts(),"A later copy does not make it found")
+        self.sites.has["greenhouse"] = [1,dict(n=3,title="Seed Packer III")]; self.fetch(); self.assertEqual((1,1,0),self.counts())
+    def test_a_posting_the_older_app_found_closed_but_still_listed_was_seen(self):
+        since = self.looking(only("greenhouse")); self.copied(since,self.held(since,"samplegardens:1",title="Seed Packer",link_status="closed"))
+        self.fetch(); self.assertEqual((1,0,0),self.counts())
+    def test_an_earlier_opening_is_not_this_one(self):
+        """MATCH-1. Only an opening that was still there when Atlas began to look holds a job out of the comparison."""
+        since = self.looking(only("greenhouse")); key = "sample gardens|seed packer|exampleton"
+        then = self.held(since,"other:0","lever",title="Seed Packer",key=key,day=-30,active=0)
+        now = self.held(since,"other:1","lever",title="Seed Packer",key=key,day=1)
+        self.copied(since,then,now,decisions=[self.said(then["id"])]); self.assertEqual((0,0,1),self.counts()); self.assertEqual(now["id"],self.compare()["missed"][0]["id"])
+        # One the older app still had listed from before is outside, also when Atlas fetches it under another ID.
+        self.copied(since,dict(then,active=1,last_seen=self.later(1)),now,decisions=[self.said(then["id"])],days=5,update=True)
+        self.fetch(); self.assertEqual((0,0,0),self.counts())
+    def test_a_board_that_was_not_read_is_no_miss(self):
+        """MATCH-2. A site refuses, so nothing of its boards is missed until Atlas has read them again."""
+        since = self.looking(only("greenhouse","workday","jobicy"))
+        self.copied(since,self.held(since,"sampleville:/job/99","workday",company="Sampleville Parks",url="https://sampleville.wd5.myworkdayjobs.com/External/job/99"),
+            self.held(since,"888","jobicy",company="Far Nursery"),self.held(since,"samplegardens:3"))
+        unknown = lambda:(self.compare()["not_read"],self.compare()["only_older"],len(self.compare()["missed"]),self.compare()["why"]["board"])
+        self.assertEqual((3,0,0,0),unknown(),"Not read since the older app saw them")
+        self.sites.has = {site:[] for site in EXTERNAL}; self.sites.broken = dict(workday=(429,b"",{}),jobicy=(500,b"",{}))
+        self.clock += 2*job_fetch.DAY; self.fetch(); self.assertEqual((2,1,1,1),unknown())
+        self.sites.broken = {}; self.fetch(); self.assertEqual((0,3,3,3),unknown())
+        # Read once after the posting was seen is enough, also when the site refuses later.
+        self.sites.broken = dict(workday=(429,b"",{})); self.fetch(); self.assertEqual((0,3,3,3),unknown())
+    def test_after_the_last_copy_is_not_counted(self):
+        since = self.looking(only("greenhouse")); self.copied(since,self.held(since,"x:5","icims"),days=2)
+        self.clock += 3*job_fetch.DAY; self.fetch(); self.assertEqual((0,0,1),self.counts()); self.assertEqual(2.0,self.compare()["days"])
 
 if __name__=="__main__": unittest.main()
