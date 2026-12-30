@@ -2,12 +2,14 @@
 
 Atlas names the projects. This program has no GitHub key, so GitHub shows it public projects only, and it cannot
 merge, comment or start anything. Without a key GitHub answers 60 requests an hour for one internet address.
-This program asks at most 50, counted in its state file, and says which pull requests it left out.
+This program asks at most 50, counted in its state file, and says which pull requests it left out. The count is lost
+if that file is deleted or the clock jumps ahead, and then GitHub's own limit is what stops it.
 Run it every ten minutes. A run that gets no list tells Atlas why, and Atlas keeps the last one with its age.
 A pull request belongs to an Atlas task when its description has a line such as "Task: tidy-inbox".
+List only projects of your own: a pull request counts as yours when the account in the project's name opened it.
 Required checks are GitHub check runs. One that a service reports as an older "commit status" reads as missing.
 """
-import argparse, http.client, json, os, re, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, contextlib, http.client, json, math, os, re, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 import dns_reporter, reporter
@@ -47,7 +49,10 @@ HOUR = 3600
 MOST = 50            # requests in any hour. GitHub's own limit is 60, and others at home share it
 LISTS = 7            # kept for each project's list in any hour, so asking about checks never uses them up
 ROUNDS = 6           # runs in an hour
-PROJECTS = 5         # as many as Atlas lists
+RULES,RULES_MOST = 1500,HOUR      # what GitHub requires is asked again after 25 minutes, and not believed after an hour
+PASSED = 3300        # a passed commit is asked about again after 55 minutes, because its checks can be run again
+REQUIRED = 50        # checks that Atlas takes for one change
+PROJECTS = 3         # as many as Atlas lists
 WAIT = 15            # seconds for one whole answer
 TOGETHER = 180       # seconds for all of them
 LONGEST = 16<<20     # bytes in one answer. A list holds up to 100 descriptions
@@ -65,38 +70,68 @@ def line(text,most):
     if not isinstance(text,str): raise ValueError("no text")
     return " ".join("".join(x if x.isprintable() else " " for x in text).split())[:most]
 
+def when(t,now):
+    """A stored time. One in the future, from a clock that was ahead, is refused."""
+    if type(t) not in (int,float) or not math.isfinite(t) or t>now+60: raise ValueError
+    return min(t,now)
+def pairs(names):
+    if not isinstance(names,list) or not all(isinstance(x,list) and len(x)==2 and isinstance(x[0],str) and (x[1] is None or type(x[1]) is int) for x in names): raise ValueError
+    return names
 class Memory:
-    """What has to outlast one run: when GitHub was asked, how long to stay away, the rules and the checks read so far."""
+    """What has to outlast one run: when GitHub was asked, how long to stay away, the rules, and what was read of each change."""
     def __init__(self,path):
-        self.path,self.asked,self.away,self.rules,self.checks = path and Path(path),[],0,{},{}
+        self.path,self.asked,self.away,self.rules,self.changes = path and Path(path),[],0,{},{}
         if not self.path or not self.path.exists(): return
+        now = time.time()
         try:
-            d = json.loads(self.path.read_text(encoding="utf-8")); now = time.time()
-            asked = [(float(t),str(kind)) for t,kind in d["asked"]]; away = float(d["away"])
-            if not isinstance(d["rules"],dict) or not isinstance(d["checks"],dict): raise ValueError
+            d = json.loads(self.path.read_text(encoding="utf-8"))
             # A clock that was set back must not lock the reader out for longer than an hour.
-            self.asked,self.away = [(min(t,now),kind) for t,kind in asked],min(away,now+HOUR)
-            self.rules,self.checks = d["rules"],d["checks"]
-        except (OSError,ValueError,KeyError,TypeError):
+            asked = [(float(t),str(kind)) for t,kind in d["asked"]]; away = float(d["away"])
+            if not all(math.isfinite(t) for t,_ in asked) or not math.isfinite(away): raise ValueError
+            rules,changes = d["rules"].items(),d["changes"].items()
+        except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError,RecursionError):
             # How much was asked is not known, so the hour counts as used up.
-            self.asked = [(time.time(),"lost")]*MOST
+            self.asked = [(now,"lost")]*MOST; return
+        self.asked,self.away = [(min(t,now),kind) for t,kind in asked],min(away,now+HOUR)
+        # The rest only saves requests. What does not make sense is read again.
+        for key,x in rules:
+            with contextlib.suppress(ValueError,KeyError,TypeError,AttributeError): self.rules[key] = dict(at=when(x["at"],now),names=pairs(x["names"]))
+        for key,x in changes:
+            with contextlib.suppress(ValueError,KeyError,TypeError,AttributeError):
+                one = dict(commit=str(x["commit"]),base=str(x["base"]),tried=when(x["tried"],now))
+                if "checks" in x:
+                    if len(x["checks"])!=len(pairs(x["names"])) or any(set(k)!={"name","state"} for k in x["checks"]): raise ValueError
+                    one.update(at=when(x["at"],now),names=x["names"],checks=x["checks"])
+                self.changes[key] = one
     def save(self):
         if not self.path: return
         try:
             with tempfile.NamedTemporaryFile("w",dir=self.path.parent,delete=False,encoding="utf-8") as f:
-                json.dump(dict(asked=self.asked,away=self.away,rules=self.rules,checks=self.checks),f)
+                json.dump(dict(asked=self.asked,away=self.away,rules=self.rules,changes=self.changes),f)
             os.replace(f.name,self.path)
         except OSError: sys.exit(f"Cannot write the state file {self.path}, so the hourly limit could not be kept")
     def used(self,kind=None):
         self.asked = [x for x in self.asked if time.time()-x[0]<HOUR]
         return sum(kind is None or k==kind for _,k in self.asked)
+    def spent(self): return self.used()-self.used("list")      # on rules and checks
+@contextlib.contextmanager
+def alone(path):
+    """Two runs at once would each count for themselves. The lock goes when the program ends, however it ends."""
+    try: f = open(str(path)+".lock","a+b")
+    except OSError: sys.exit(f"Cannot write next to the state file {path}, so the hourly limit could not be kept")
+    with f:
+        try:
+            if os.name=="nt": import msvcrt; msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+            else: import fcntl; fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError: sys.exit("Another run of this reader is not done yet")
+        yield
 
 class GitHub:
     def __init__(self,base,memory,projects):
         self.base,self.memory,self.end = base.rstrip("/"),memory,time.monotonic()+TOGETHER
         self.room = MOST-LISTS*projects        # what is left for rules and checks
     def may(self,kind="more"):
-        return self.memory.used()<MOST and (kind=="list" or self.memory.used()-self.memory.used("list")<self.room) and time.time()>=self.memory.away and time.monotonic()<self.end
+        return self.memory.used()<MOST and (kind=="list" or self.memory.spent()<self.room) and time.time()>=self.memory.away and time.monotonic()<self.end
     def get(self,path,kind="more"):
         if time.time()<self.memory.away: raise Trouble("limit")
         if not self.may(kind): raise Trouble("budget")
@@ -121,7 +156,7 @@ class GitHub:
                 self.pace(r.headers)
         except urllib.error.HTTPError as e:
             with e: self.pace(e.headers,e.code)
-            if e.code in (403,429): raise Trouble("limit")
+            if time.time()<self.memory.away: raise Trouble("limit")
             raise Trouble("not-public" if e.code in (301,302,307,308,404,451) else "unreachable" if e.code>=500 else "broken")
         except (OSError,http.client.HTTPException): raise Trouble("unreachable")
         try: return json.loads(raw)
@@ -130,7 +165,8 @@ class GitHub:
         """Stay away until GitHub's hour is over once it says that nothing is left."""
         number = lambda name:int(v) if re.fullmatch("[0-9]{1,12}",v := headers.get(name) or "") else None
         left,reset,later,now = number("X-RateLimit-Remaining"),number("X-RateLimit-Reset"),number("Retry-After"),time.time()
-        if code in (403,429) or left==0:
+        # A plain 403 may concern this one project, so it does not keep the others waiting.
+        if code==429 or left==0 or code==403 and later is not None:
             until = now+later if later is not None else reset if reset is not None and left==0 else now+(600 if code!=200 else HOUR)
             self.memory.away = min(max(until,now+60),now+HOUR)
 
@@ -145,76 +181,99 @@ def listed(found):
     for x in found:
         if x["state"]!="open": raise ValueError
         number,sha,made = x["number"],x["head"]["sha"],datetime.fromisoformat(x["created_at"])
-        if type(number) is not int or number<1 or not re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}",sha) or made.tzinfo is None or type(x["draft"]) is not bool: raise ValueError
+        if type(number) is not int or number<1 or not re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}",sha) or made.tzinfo is None or type(x["draft"]) is not bool or not isinstance(x["base"]["ref"],str): raise ValueError
         # A deleted account has no user.
         out.append(dict(number=number,title=line(x["title"],300),branch=line(x["head"]["ref"],300),author=line((x["user"] or {"login":""})["login"],100),
             draft=x["draft"],created_at=made.isoformat(),commit=sha,task=task(x["body"]),base=x["base"]["ref"],private=x["base"]["repo"]["private"] is not False))
     return out
+OTHER = dict(workflows="Required workflows",code_scanning="Code scanning",code_quality="Code quality",required_deployments="Required deployments")
 def required(github,repo,base):
-    """The checks GitHub wants before a merge into this branch: name and app. None when that cannot be read."""
-    key,rules = repo+" "+base,github.memory.rules
-    if (old := rules.get(key)) and 0<=time.time()-old["at"]<HOUR-60: return [tuple(x) for x in old["names"]]
-    where = urllib.parse.quote(base,safe="")
-    found = github.get(f"/repos/{repo}/rules/branches/{where}?per_page=100")
-    names = {(k["context"],k.get("integration_id")) for r in found if r["type"]=="required_status_checks" for k in r["parameters"]["required_status_checks"]}
-    if not names:
-        # The older kind of protection is told by the branch itself.
-        kept = (github.get(f"/repos/{repo}/branches/{where}").get("protection") or {}).get("required_status_checks") or {}
-        if kept.get("enforcement_level")!="off": names = {(k["context"],k.get("app_id")) for k in kept.get("checks") or []}|({(k,None) for k in kept.get("contexts") or []} if not kept.get("checks") else set())
-    if any(not isinstance(n,str) or not (app is None or type(app) is int) for n,app in names): raise ValueError
-    names = sorted(names,key=lambda x:(x[0],x[1] or 0))
-    # What was read by the old rules says nothing about new ones.
-    if old and [tuple(x) for x in old["names"]]!=names:
-        for k in [k for k in github.memory.checks if k.startswith(repo+" ")]: del github.memory.checks[k]
-    rules[key] = dict(at=time.time(),names=names)
-    return names
+    """The checks GitHub wants before a merge into this branch: name and app. An app of -1 is a rule this program cannot follow."""
+    where = urllib.parse.quote(base,safe=""); names = set()
+    for r in github.get(f"/repos/{repo}/rules/branches/{where}?per_page=100"):
+        if r["type"]=="required_status_checks": names |= {(k["context"],k.get("integration_id")) for k in r["parameters"]["required_status_checks"]}
+        elif r["type"] in OTHER: names.add((OTHER[r["type"]],-1))
+    # The older kind of protection is told by the branch itself. GitHub wants both kinds.
+    branch = github.get(f"/repos/{repo}/branches/{where}")
+    if type(branch["protected"]) is not bool: raise ValueError
+    if branch["protected"]:
+        old = branch["protection"]["required_status_checks"]
+        if old["enforcement_level"]!="off":
+            some = {(k["context"],k.get("app_id")) for k in old.get("checks") or []}
+            names |= some|{(k,None) for k in old["contexts"] if k not in {n for n,_ in some}}
+    if any(not isinstance(n,str) or not (app is None or type(app) is int) for n,app in names) or len(names)>REQUIRED: raise ValueError
+    return [list(x) for x in sorted(names,key=lambda x:(x[0],x[1] or 0))]
 RESULT = dict(success="passed",failure="failed",timed_out="failed",startup_failure="failed",cancelled="stopped",stale="stopped",action_required="stopped",skipped="skipped",neutral="skipped")
+WORST = ("failed","stopped","unknown","running","skipped","passed")
 def checks(github,repo,sha,names):
-    """Each required check on one commit. GitHub's newest run of a name counts."""
-    if not names: return []
-    runs,page = {},1
-    while True:
+    """Each required check on one commit. GitHub leaves out runs that were replaced, so of several with one name the worst counts."""
+    runs,page,seen = {},1,0
+    while any(app!=-1 for _,app in names):
         found = github.get(f"/repos/{repo}/commits/{sha}/check-runs?per_page=100&page={page}")
         for r in found["check_runs"]:
             if r["head_sha"]!=sha: raise ValueError
-            for name in ((r["name"],(r["app"] or {}).get("id")),(r["name"],None)):
-                if name not in runs or r["id"]>runs[name]["id"]: runs[name] = r
-        if page*100>=found["total_count"]: break
+            state = RESULT.get(r["conclusion"],"unknown") if r["status"]=="completed" else "running" if r["status"] in ("queued","in_progress","waiting","requested","pending") else "unknown"
+            for app in {(r["app"] or {}).get("id"),None}: runs.setdefault((r["name"],app),set()).add(state)
+        seen += len(found["check_runs"])
+        if page*100>=found["total_count"]:
+            if seen<found["total_count"]: raise ValueError      # a part of the answer is missing
+            break
         if page==3: raise ValueError      # some would be missed, so nothing is claimed
         page += 1
-    def state(r):
-        if r is None: return "missing"
-        return RESULT.get(r["conclusion"],"unknown") if r["status"]=="completed" else "running" if r["status"] in ("queued","in_progress","waiting","requested","pending") else "unknown"
-    return [dict(name=line(name,200),state=state(runs.get((name,app)))) for name,app in names]
+    return [dict(name=line(name,200),state="unknown" if app==-1 else next((w for w in WORST if w in runs.get((name,app),())),"missing")) for name,app in names]
 
-def settled(known): return bool(known) and all(x["state"]=="passed" for x in known["checks"])
+ODD = KeyError,TypeError,ValueError,AttributeError
 def read_checks(github,lists):
-    """Fill in the checks for every list. New commits go first, then those that can still change, longest unread first."""
-    memory,all_changes = github.memory,[(repo,x) for repo,xs in lists.items() for x in xs]
-    key = lambda repo,x:f"{repo} {x['commit']} {x['base']}"
-    # A commit that is no longer the newest of an open change is forgotten.
-    now_open = {key(r,x) for r,x in all_changes}
-    memory.checks = {k:v for k,v in memory.checks.items() if k in now_open or k.split(" ")[0] not in lists}
-    names,why = {},{}
-    for repo,base in dict.fromkeys((r,x["base"]) for r,x in all_changes):
-        try: names[repo,base] = required(github,repo,base)
-        except (Trouble,KeyError,TypeError,ValueError,AttributeError) as e: why[repo,base] = str(e) in ("budget","limit")
-    order = sorted(all_changes,key=lambda p:(k := memory.checks.get(key(*p)),0 if k is None else k["at"])[1])
-    again = max(1,github.room//ROUNDS)
-    for repo,x in order:
-        known = memory.checks.get(key(repo,x)); base = (repo,x["base"]); x["left_out"] = False
-        if base not in names:
-            x["left_out"] = why[base]; continue        # without the rules no result means anything
-        if not settled(known):
-            if not github.may() or known and not again: x["left_out"] = True
-            else:
-                again -= known is not None
-                try:
-                    known = dict(at=time.time(),checks=checks(github,repo,x["commit"],names[base])); memory.checks[key(repo,x)] = known
-                except Trouble as e: x["left_out"] = str(e) in ("budget","limit")
-                except (KeyError,TypeError,ValueError,AttributeError): known = None; memory.checks.pop(key(repo,x),None)      # it answered, but not in a way that says anything
-        if known: x["checks"],x["checked_at"] = known["checks"],stamp(known["at"])
-    memory.rules = {k:v for k,v in memory.rules.items() if 0<=time.time()-v["at"]<24*HOUR}
+    """Fill in the checks for every list, as far as the hour allows. The owner's new commits go first. The rest takes turns, longest
+    untried first, and at most one hour's share of it in a run. Of those turns every fifth goes to other people's changes."""
+    memory,now,start = github.memory,time.time(),github.memory.spent()
+    share,failed,turns = max(3,github.room//ROUNDS),{},([],[],[])
+    everything = [(repo,x) for repo,xs in lists.items() for x in xs]
+    known = lambda repo,x:memory.changes.get(f"{repo} {x['number']}") or {}
+    # A change that is no longer open is forgotten, and so is what an older commit or another base had.
+    still = {f"{repo} {x['number']}":(x["commit"],x["base"]) for repo,x in everything}
+    memory.changes = {k:v for k,v in memory.changes.items() if k in still or k.split(" ")[0] not in lists}
+    for k,at in still.items():
+        if (old := memory.changes.get(k)) and (old["commit"],old["base"])!=at: memory.changes[k] = dict(commit=at[0],base=at[1],tried=old["tried"],new=True)
+    for repo,x in everything:
+        mine,old = x["author"].lower()==repo.split("/")[0].lower(),known(repo,x)
+        turns[2 if not mine else 0 if not old or old.pop("new",False) else 1].append((repo,x))
+    for some in turns: some.sort(key=lambda p:known(*p).get("tried",0))
+    first,own,others = turns; order = [(p,True) for p in first]
+    while own or others: order += [(p,False) for p in own[:4]+others[:1]]; own,others = own[4:],others[1:]
+
+    def rules(repo,x):
+        """The names, read again when they are due. None when they are not known well enough."""
+        key = f"{repo} {x['base']}"; old = memory.rules.get(key)
+        if old and now-old["at"]<RULES: return old["names"]
+        if key not in failed:
+            try: memory.rules[key] = dict(at=time.time(),names=required(github,repo,x["base"])); return memory.rules[key]["names"]
+            except Trouble as e: failed[key] = str(e)
+            except ODD: failed[key] = "odd"; memory.rules.pop(key,None)
+        if failed[key] in ("budget","limit"): x["left_out"] = True
+        old = memory.rules.get(key); return old["names"] if old and now-old["at"]<RULES_MOST else None
+    def due(repo,x):
+        old,rule = known(repo,x),memory.rules.get(f"{repo} {x['base']}")
+        if not rule or now-rule["at"]>=RULES: return True
+        if not rule["names"]: return False
+        return old.get("names")!=rule["names"] or now-old["at"]>=(PASSED if all(k["state"]=="passed" for k in old["checks"]) else 0)
+    for (repo,x),new in order:
+        x["left_out"] = False
+        if not due(repo,x): continue
+        if not github.may() or not new and memory.spent()-start>=share: x["left_out"] = True; continue
+        one = memory.changes[f"{repo} {x['number']}"] = dict(known(repo,x),commit=x["commit"],base=x["base"],tried=time.time())
+        names = rules(repo,x)
+        if not names or not due(repo,x): continue
+        try: one.update(at=time.time(),names=names,checks=checks(github,repo,x["commit"],names))
+        except Trouble as e: x["left_out"] = str(e) in ("budget","limit")
+        except ODD:      # it answered, but not in a way that says anything
+            for k in ("at","names","checks"): one.pop(k,None)
+    for repo,x in everything:
+        old,rule = known(repo,x),memory.rules.get(f"{repo} {x['base']}")
+        if not rule or now-rule["at"]>=RULES_MOST: continue      # without the rules no result means anything
+        if not rule["names"]: x["checks"],x["checked_at"],x["left_out"] = [],stamp(rule["at"]),False
+        elif old.get("names")==rule["names"]: x["checks"],x["checked_at"] = old["checks"],stamp(old["at"])
+    memory.rules = {k:v for k,v in memory.rules.items() if now-v["at"]<RULES_MOST}
     memory.save()
 
 def readings(github,repos):
@@ -273,8 +332,9 @@ def main(argv=None):
     repos = projects(a.base,token)
     if not repos: print("No projects are listed in Atlas"); return
     if not a.live: print("Nothing was asked. With --live this asks GitHub about: "+", ".join(repos)); return
-    memory = Memory(a.state); failed = []
-    for body in readings(GitHub(a.github,memory,len(repos)),repos):
+    with alone(a.state): found = list(readings(GitHub(a.github,Memory(a.state),len(repos)),repos))
+    failed = []
+    for body in found:
         body["simulated"] = False
         if a.print: print(json.dumps(body,indent=1)); continue
         try: reporter.send(a.base,token,body,"/v1/changes/report")

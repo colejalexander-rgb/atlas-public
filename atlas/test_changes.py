@@ -1,4 +1,4 @@
-"""DEV-10 to DEV-13, DEV-15 and DEV-16: whose projects, honest states, strangers' words, the way to a task, and copies."""
+"""Atlas's side of DEV-10 to DEV-13, DEV-15 and DEV-16: whose projects, honest states, strangers' words, the way to a task, and copies."""
 import json, os, re, sqlite3, sys, unittest
 from pathlib import Path
 from datetime import datetime, timezone
@@ -48,7 +48,7 @@ class Projects(Case):
     def test_a_name_must_be_one_of_githubs(self):
         for bad in ("tool","maker/","/tool","maker/tool/x","maker/..","maker/.","ma ker/tool","maker/tool?x","maker/tool#x","../tool","-maker/tool","https://github.com/maker/tool","maker/<b>","sample/mine","Sample/mine"):
             self.refused(422,"owner","changes/projects",repo=bad)
-        for n,good in enumerate(("maker/.github","m/t","my-name/a.b_c-d")): self.add(good)
+        for good in ("maker/.github","m/t","my-name/a.b_c-d"): self.add(good)
     def test_the_list_has_a_limit(self):
         for n in range(changes.MAX_PROJECTS): self.add(f"maker/t{n}")
         self.assertIn("At most",self.refused(409,"owner","changes/projects",repo="maker/more"))
@@ -84,7 +84,8 @@ class Readings(Case):
     def test_a_result_that_can_change_gets_old_by_itself(self):
         for state in ("failed","running","stopped","missing","skipped"):
             self.send(self.change(states=(state,),ago=changes.MAX_AGE+5)); self.assertEqual("unknown",self.one()["state"],state)
-        self.send(self.change(ago=9*3600)); self.assertEqual("passed",self.one()["state"])      # the same commit, and every required check passed on it
+        for states,state in ((("passed",),"passed"),((),"none")):
+            self.send(self.change(states=states,ago=changes.PASS_AGE-5)); self.assertEqual(state,self.one()["state"]); self.clock += 6; self.assertEqual(("unknown","waiting"),(self.one()["state"],self.one()["need"]))
     def test_a_failed_try_changes_only_what_is_said_about_the_try(self):
         self.trouble(); p = self.project(); self.assertEqual((None,None,"unreachable",False),(p["open"],p["read_at"],p["trouble"],p["stale"]))
         self.send(self.change()); read = self.project()["read_at"]
@@ -124,7 +125,7 @@ class Strangers(Case):
         self.send(self.change(title="\u200b",branch="ghp_"+"a1B2"*9)); x = self.one(); self.assertEqual("(no title)",x["title"]); self.assertNotIn("ghp_",self.everything())
         self.assertEqual("https://github.com/maker/tool/pull/1",x["url"])
     def test_a_stranger_is_marked_never_ready_and_tied_to_nothing(self):
-        for author in ("stranger","maker-","maker[bot]",""):
+        for author in ("stranger","maker-","maker[bot]","maker\u200b"," maker\u202e",""):
             self.send(self.change(author=author,task="real-task")); x = self.one()
             self.assertEqual((False,"waiting","passed",None),(x["mine"],x["need"],x["state"],x["task"]),author)
     def test_no_agent_gets_any_of_it(self):
@@ -156,6 +157,7 @@ class Together(Case):
             if "/pulls" in path: return [dict(number=n,state="open",title=HOSTILE,user=dict(login=who),created_at="2026-12-28T10:00:00Z",draft=False,body="Task: a-1",
                 head=dict(sha=str(n)*40,ref="work"),base=dict(ref="main",repo=dict(private=False))) for n,who in ((1,"maker"),(2,"stranger"),(3,"maker"))]
             if "/rules/" in path: return [dict(type="required_status_checks",parameters=dict(required_status_checks=[dict(context="build",integration_id=7)]))]
+            if "/branches/" in path: return dict(protected=False)
             sha = re.search("commits/([0-9]+)",path)[1]
             return dict(total_count=1,check_runs=[dict(id=1,head_sha=sha,name="build",status="completed",conclusion="failure" if sha[0]=="3" else "success",app=dict(id=7))])
         self.add(); self.ok("owner","tasks",id="a-1",title="A job")

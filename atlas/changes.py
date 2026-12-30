@@ -14,8 +14,9 @@ from settings import setting
 from core import Request, Rev, Strict, acting, authenticate, fail, mutate, store, stringify
 
 router = APIRouter(prefix="/v1/changes")
-MAX_PROJECTS = 5         # what a reader without a key can ask about within GitHub's hourly limit
+MAX_PROJECTS = 3         # what a reader without a key can ask about within GitHub's hourly limit
 MAX_AGE = 30*60          # seconds before a reading says nothing about now
+PASS_AGE = 2*3600        # and before a pass does. A reader without a key asks about those less often, as they rarely change
 SLACK = 60
 SAMPLE = "sample/"
 BAD,STOPPED = "failed","stopped"
@@ -65,7 +66,7 @@ class Change(Strict):
         return self
 class Report(Request):
     repo:Repo
-    private:bool                                            # as GitHub said it
+    private:bool                                            # whether GitHub called any of it private. A reader without a key gets no private project at all
     simulated:bool=True
     observed_at:core.When
     trouble:Literal[TROUBLE]|None=None
@@ -83,9 +84,9 @@ def shown(text,most,empty):
     text = screen.tidy(text)
     if screen.hidden(text): return "(left out: it looks like it holds a password or key)"
     return (text if len(text)<=most else text[:most-1].rstrip()+"…") or empty
-def kept(x):
-    """What is stored of one change."""
-    return dict(number=x.number,title=shown(x.title,160,"(no title)"),branch=shown(x.branch,100,"(no branch)"),author=shown(x.author,60,"(unknown)"),
+def kept(repo,x):
+    """What is stored of one change. It is the owner's when the account in the project's name opened it, letter for letter."""
+    return dict(mine=x.author.lower()==repo.split("/")[0].lower(),number=x.number,title=shown(x.title,160,"(no title)"),branch=shown(x.branch,100,"(no branch)"),author=shown(x.author,60,"(unknown)"),
         draft=x.draft,created=x.created_at.timestamp(),commit=x.commit,task=x.task,left_out=x.left_out,
         checked=x.checked_at and x.checked_at.timestamp(),checks=None if x.checks is None else [dict(name=shown(k.name,80,"(no name)"),state=k.state) for k in x.checks])
 
@@ -95,7 +96,8 @@ def find(c,repo):
     return dict(repo=row[0],revision=row[1],simulated=bool(row[2]),added=iso(row[3]))
 def add(c,repo,simulated):
     if c.execute("SELECT 1 FROM change_projects WHERE repo=?",(repo,)).fetchone(): fail(409,"This project is already listed")
-    if c.execute("SELECT count(*) FROM change_projects WHERE simulated=?",(simulated,)).fetchone()[0]>=MAX_PROJECTS: fail(409,f"At most {MAX_PROJECTS} projects can be listed")
+    # The made-up ones are never asked about, so they do not count.
+    if not simulated and c.execute("SELECT count(*) FROM change_projects WHERE simulated=0").fetchone()[0]>=MAX_PROJECTS: fail(409,f"At most {MAX_PROJECTS} projects can be listed")
     c.execute("INSERT INTO change_projects VALUES(?,1,?,?)",(repo,simulated,core.now()))
 
 def verdict(checks):
@@ -112,18 +114,17 @@ def owned_task(c,id):
     agent = did[0] if did else row[2]
     name = agent and c.execute("SELECT name FROM crew WHERE id=?",(agent,)).fetchone()
     return dict(id=id,title=row[0],status=row[1],agent=agent,agent_name=name[0] if name else agent)
-def current(at,now): return at is not None and -SLACK<=now-at<=MAX_AGE
+def current(at,now,most=MAX_AGE): return at is not None and -SLACK<=now-at<=most
 def show(c,repo,x,fresh,now):
-    # The one thing that cannot change by itself is a commit whose required checks all passed. The rest has to be asked again.
+    # Checks can be run again on the same commit, so a pass gets old too, only more slowly.
     last = verdict(x["checks"])
-    state = last if fresh and (last=="passed" or current(x["checked"],now)) else "unknown"
-    mine = x["author"].lower()==repo.split("/")[0].lower()
-    need = "draft" if x["draft"] else "failed" if state in (BAD,STOPPED) else "ready" if state=="passed" and mine else "waiting"
-    return dict(repo=repo,number=x["number"],url=f"https://github.com/{repo}/pull/{x['number']}",title=x["title"],branch=x["branch"],author=x["author"],mine=mine,
+    state = last if fresh and current(x["checked"],now,PASS_AGE if last in ("passed","none") else MAX_AGE) else "unknown"
+    need = "draft" if x["draft"] else "failed" if state in (BAD,STOPPED) else "ready" if state=="passed" and x["mine"] else "waiting"
+    return dict(repo=repo,number=x["number"],url=f"https://github.com/{repo}/pull/{x['number']}",title=x["title"],branch=x["branch"],author=x["author"],mine=x["mine"],
         draft=x["draft"],created_at=iso(x["created"]),commit=x["commit"],need=need,state=state,last_state=last if x["checks"] is not None else None,
         checks=x["checks"],passed=None if state=="unknown" and last!="unknown" or x["checks"] is None else sum(k["state"]=="passed" for k in x["checks"]),
         required=None if x["checks"] is None else len(x["checks"]),checked_at=iso(x["checked"]),left_out=x["left_out"],
-        task=owned_task(c,x["task"]) if mine and x["task"] else None)
+        task=owned_task(c,x["task"]) if x["mine"] and x["task"] else None)
 
 @router.get("")
 def listing(authorization:str|None=Header(None)):
@@ -158,7 +159,7 @@ def new(req:Project,authorization:str|None=Header(None)):
     return mutate(authorization,"owner","change-project-add",req,op)
 @router.post("/projects/remove")
 def remove(req:Remove,authorization:str|None=Header(None)):
-    """Takes the project and its last reading out of Atlas. Nothing changes at GitHub."""
+    """Takes the project off the list and deletes its last reading. The history keeps its name. Nothing changes at GitHub."""
     def op(c,actor):
         p = find(c,req.repo)
         if p["revision"]!=req.revision: fail(409,"Stale revision")
@@ -187,13 +188,13 @@ def report(req:Report,authorization:str|None=Header(None)):
             if at<=old[3]: fail(409,"A newer reading is already stored")
         # A failed try is remembered beside the last list and never replaces it.
         if req.trouble: last = old[4:] if old else (None,None,0)
-        else: last = at,stringify(dict(changes=[kept(x) for x in req.changes],more=req.more)),0
+        else: last = at,stringify(dict(changes=[kept(p["repo"],x) for x in req.changes],more=req.more)),0
         c.execute("INSERT OR REPLACE INTO change_latest VALUES(?,?,?,?,?,?,?,?,?)",(p["repo"],actor,req.request_id,payload,at,req.trouble,*last))
         return dict(repo=p["repo"],accepted=True)
 
 def made_up(number,title,branch,hours,states,now,author="sample",draft=False,task=None,left_out=False):
     names = ("build","tests","browser")
-    return dict(number=number,title=title,branch=branch,author=author,draft=draft,created=now-hours*3600,commit=hashlib.sha1(str(number).encode()).hexdigest(),task=task,
+    return dict(mine=author=="sample",number=number,title=title,branch=branch,author=author,draft=draft,created=now-hours*3600,commit=hashlib.sha1(str(number).encode()).hexdigest(),task=task,
         left_out=left_out,checked=now if states else None,checks=[dict(name=n,state=s) for n,s in zip(names,states)] if states else None)
 # Made up. Each project shows one thing the page must tell apart: read now, nothing open, not reachable, old and never read.
 @router.post("/sample")

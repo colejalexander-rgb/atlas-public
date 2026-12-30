@@ -8,7 +8,7 @@ import changes_reader as cr
 APP,OK = 15368,("completed","success")
 class Pretend:
     """One pretend repository."""
-    def __init__(self): self.pulls,self.runs,self.names,self.classic = [],{},[("build",APP),("tests",APP)],None
+    def __init__(self): self.pulls,self.runs,self.names,self.classic,self.rules = [],{},[("build",APP),("tests",APP)],None,[]
     def pull(self,number,build=OK,tests=OK,sha=None,**more):
         sha = sha or f"{number:040x}"
         self.pulls = [p for p in self.pulls if p["number"]!=number]+[{**dict(number=number,state="open",title=f"Change {number}",user=dict(login="maker"),created_at="2026-12-30T10:00:00Z",draft=False,
@@ -31,8 +31,8 @@ class GitHub(BaseHTTPRequestHandler):
         if not r: return self.answer(404,b"{}")
         q = dict(urllib.parse.parse_qsl(parts.query)); page = int(q.get("page",1))
         if m[2]=="pulls": out = r.pulls[:100]
-        elif m[2].startswith("rules/branches/"): out = [dict(type="deletion"),dict(type="required_status_checks",parameters=dict(required_status_checks=[{"context":n,**({} if a is None else dict(integration_id=a))} for n,a in r.names]))] if r.names else []
-        elif m[2].startswith("branches/"): out = dict(protection=dict(required_status_checks=r.classic or dict(enforcement_level="off",contexts=[],checks=[])))
+        elif m[2].startswith("rules/branches/"): out = [dict(type="deletion"),dict(type="required_status_checks",parameters=dict(required_status_checks=[{"context":n,**({} if a is None else dict(integration_id=a))} for n,a in r.names]))]*bool(r.names)+r.rules
+        elif m[2].startswith("branches/"): out = dict(protected=True,protection=dict(required_status_checks=r.classic or dict(enforcement_level="off",contexts=[],checks=[])))
         else:
             runs = r.runs[m[2].split("/")[1]]; out = dict(total_count=len(runs),check_runs=runs[100*(page-1):100*page])
         self.answer(200,json.dumps(out).encode())
@@ -84,22 +84,28 @@ class Reading(Case):
         for n,state in cases.items(): self.repo.pull(n,tests=state)
         want = ("passed","failed","running","running","skipped","missing","stopped","failed","skipped","unknown","unknown")
         self.assertEqual({n:["passed",w] for n,w in enumerate(want,1)},self.states(self.read()))
-    def test_only_the_newest_run_by_the_right_app_counts(self):
+    def test_the_right_app_and_the_worst_of_several_runs_count(self):
         self.repo.pull(1); sha = f"{1:040x}"; run = self.repo.run
-        self.repo.runs[sha] = [run(9,sha,"build",*OK),run(5,sha,"build","completed","failure"),run(12,sha,"tests",*OK,app=666),run(3,sha,"tests","completed","failure"),run(4,sha,"other","completed","failure")]
-        self.assertEqual({1:["passed","failed"]},self.states(self.read()))
+        self.repo.runs[sha] = [run(9,sha,"build",*OK),run(5,sha,"build",*OK),run(12,sha,"tests",*OK,app=666),run(3,sha,"tests","in_progress"),run(4,sha,"other","completed","failure")]
+        self.assertEqual({1:["passed","running"]},self.states(self.read()))
+        self.repo.runs[sha].append(run(1,sha,"build","completed","failure")); self.late = 600; self.assertEqual({1:["failed","running"]},self.states(self.read()))
     def test_a_new_commit_takes_the_old_result_away(self):
         self.repo.pull(1); self.read(); self.repo.pull(1,sha="b"*40,tests=("queued",None)); sent = self.read()
         self.assertEqual({1:["passed","running"]},self.states(sent)); self.assertEqual("b"*40,sent["changes"][0]["commit"])
     def test_unreadable_checks_are_not_guessed(self):
         self.repo.pull(1)
-        for start,raw in (("/rules/",b"[{}]"),("/rules/",b"nonsense"),("/check-runs",b"{}"),("/check-runs",b"[1"),("/check-runs",json.dumps(dict(total_count=999,check_runs=[])).encode())):
+        for start,raw in (("/rules/",b"[{}]"),("/rules/",b"nonsense"),("/check-runs",b"{}"),("/check-runs",b"[1"),("/check-runs",json.dumps(dict(total_count=999,check_runs=[])).encode()),("/check-runs",json.dumps(dict(total_count=2,check_runs=[])).encode()),("/branches/main",b"{}")):
             self.hub.instead = {start:(200,raw,{})}; self.state.unlink(missing_ok=True); sent = self.read(); self.assertEqual({1:None},self.states(sent),raw); self.assertFalse(sent["changes"][0]["left_out"])
         self.hub.instead = {}; self.assertEqual({1:["passed","passed"]},self.states(self.read()))
-    def test_the_older_kind_of_protection_and_none_at_all(self):
-        self.repo.pull(1); self.repo.names = []; self.assertEqual({1:[]},self.states(self.read()))
-        self.late = cr.HOUR; self.repo.classic = dict(enforcement_level="everyone",contexts=["build"],checks=[dict(context="build",app_id=None)])
-        self.assertEqual({1:["passed"]},self.states(self.read()))      # new rules take the old result away too
+    def test_both_kinds_of_protection_count(self):
+        self.repo.pull(1,tests=("completed","failure")); self.repo.names = []; [x] = self.read()["changes"]; self.assertEqual([],x["checks"]); self.assertEqual([],self.asked("/check-runs"))
+        self.repo.names = [("build",APP)]; self.repo.classic = dict(enforcement_level="everyone",contexts=["build","tests"],checks=[dict(context="build",app_id=APP)])
+        self.late = cr.RULES; self.assertEqual({1:["passed","failed"]},self.states(self.read()))      # a new rule takes the old result away too
+    def test_a_rule_it_cannot_follow_is_unknown(self):
+        self.repo.pull(1); self.repo.rules = [dict(type="code_scanning")]; self.assertEqual({1:["unknown","passed","passed"]},self.states(self.read()))
+        self.repo.names = []; self.late = cr.RULES; self.assertEqual({1:["unknown"]},self.states(self.read()))
+    def test_too_many_required_checks_are_unreadable(self):
+        self.repo.pull(1); self.repo.names = [(f"n{n}",APP) for n in range(51)]; self.assertEqual({1:None},self.states(self.read()))
     def test_more_than_a_page_of_runs(self):
         self.repo.pull(1); sha = f"{1:040x}"; self.repo.runs[sha] = [self.repo.run(n,sha,f"share-{n}",*OK) for n in range(10,140)]+self.repo.runs[sha]
         self.assertEqual({1:["passed","passed"]},self.states(self.read()))
@@ -117,11 +123,12 @@ class Trouble(Case):
     def test_no_list_says_why(self):
         far = str(int(time.time())+1200)
         for instead,why in (((500,b"",{}),"unreachable"),((404,b"{}",{}),"not-public"),((301,b"",{"Location":"/repos/maker/other/pulls"}),"not-public"),((200,b"<html>",{}),"broken"),((200,b"{}",{}),"broken"),((200,b"[{}]",{}),"broken"),((200,b"["*100000,{}),"broken"),
-                ((403,b"{}",{"X-RateLimit-Remaining":"0","X-RateLimit-Reset":far}),"limit"),((429,b"",{"Retry-After":"100"}),"limit")):
+                ((403,b"{}",{"X-RateLimit-Remaining":"40"}),"broken"),((403,b"{}",{"X-RateLimit-Remaining":"0","X-RateLimit-Reset":far}),"limit"),((429,b"",{"Retry-After":"100"}),"limit")):
             self.state.unlink(missing_ok=True); self.hub.instead = {"/pulls":instead}; sent = self.read(); self.assertEqual(why,sent["trouble"],instead[:2]); self.assertNotIn("changes",sent); self.assertEqual(1,len(self.asked()))
     def test_one_private_change_stops_the_list(self):
         self.repo.pull(1,base=dict(ref="main",repo=dict(private=True)),title="Zebra"); sent = self.read(); self.assertEqual("not-public",sent["trouble"]); self.assertNotIn("Zebra",json.dumps(sent))
         del self.repo.pulls[0]["base"]["repo"]["private"]; self.assertEqual("broken",self.read()["trouble"])
+        self.repo.pull(1,base=dict(ref=["main"],repo=dict(private=False))); self.assertEqual("broken",self.read()["trouble"])
     def test_a_slow_or_dripping_github_ends_in_time(self):
         self.repo.pull(1)
         with mock.patch.object(cr,"WAIT",.4):
@@ -149,17 +156,60 @@ class Limit(Case):
             for x in sent["changes"]: self.assertTrue(x["left_out"] or "checks" in x)
         self.assertTrue(40<=self.most<=50,self.most); self.assertGreater(left,0)
     def test_every_project_keeps_its_list(self):
-        names = [f"maker/t{n}" for n in range(5)]; self.atlas.projects = [dict(repo=n,simulated=False) for n in names]; self.hub.repos = {}
+        names = [f"maker/t{n}" for n in range(3)]; self.atlas.projects = [dict(repo=n,simulated=False) for n in names]; self.hub.repos = {}
         for name in names:
             self.hub.repos[name] = r = Pretend()
             for n in range(1,21): r.pull(n,tests=("completed","failure"))
         for n,got in self.day(13): self.assertEqual(names,[s["repo"] for _,_,s in got]); self.assertTrue(all("changes" in s for _,_,s in got),n)
         self.assertLessEqual(self.most,50)
-    def test_a_passed_commit_is_not_asked_about_again(self):
+    def reads(self,runs):
+        """How often the checks of each change arrived freshly read, over a number of runs."""
+        fresh,last = {},{}
+        for _,got in self.day(runs):
+            for _,_,sent in got:
+                for x in sent["changes"]:
+                    k = sent["repo"],x["number"]; fresh.setdefault(k,0)
+                    if x.get("checked_at")!=last.get(k): fresh[k] += 1; last[k] = x.get("checked_at")
+        self.assertLessEqual(self.most,50); return fresh
+    def test_no_change_waits_for_ever(self):
+        # Seven whose checks always break, three with too many runs, and one stranger with forty changes.
+        for n in range(1,21): self.repo.pull(n,tests=("completed","failure"))
+        for n in range(14,17): sha = f"{n:040x}"; self.repo.runs[sha] = [self.repo.run(k,sha,"x",*OK) for k in range(301)]
+        for n in range(30,70): self.repo.pull(n,user=dict(login="stranger"))
+        self.hub.instead = {f"/commits/{n:040x}/":(500,b"",{}) for n in range(1,8)}
+        fresh = self.reads(24); self.assertGreaterEqual(min(fresh["maker/tool",n] for n in (*range(8,14),*range(17,21))),4,fresh); self.assertGreaterEqual(sum(fresh["maker/tool",n]>0 for n in range(30,70)),4,fresh)
+    def test_many_bases_do_not_use_up_the_checks(self):
+        for n in range(1,24): self.repo.pull(n,base=dict(ref=f"stack/{n}",repo=dict(private=False)),tests=("in_progress",None))
+        self.assertGreater(min(self.reads(24).values()),0)
+    def test_a_passed_commit_is_asked_about_less_often(self):
         self.repo.pull(1); self.repo.pull(2,tests=("completed","failure")); self.read(); self.late = 600; sent = self.read()
         self.assertEqual([f"/repos/maker/tool/commits/{2:040x}/check-runs?per_page=100&page=1"],self.asked("/commits/")); self.assertEqual([],self.asked("/rules/")); self.assertEqual({1:["passed","passed"],2:["passed","failed"]},self.states(sent))
-    def test_a_lost_state_file_counts_as_a_used_up_hour(self):
-        self.repo.pull(1); self.state.write_text("nonsense"); self.assertEqual("budget",self.read()["trouble"]); self.assertEqual([],self.asked()); self.late = 3700; self.assertIn("changes",self.read())
+        self.repo.pull(1,tests=("completed","failure")); self.late = cr.PASSED; self.assertEqual({1:["passed","failed"],2:["passed","failed"]},self.states(self.read()))      # run again on the same commit
+    def test_a_new_rule_counts_within_half_an_hour(self):
+        self.repo.pull(1); self.read(); self.repo.names.append(("lint",APP)); self.late = cr.RULES; self.assertEqual({1:["passed","missing","passed"]},self.states(self.read()))
+    def test_rules_that_stay_unreadable_take_the_result_away(self):
+        self.repo.pull(1); self.read(); self.hub.instead = {"/rules/":(500,b"",{})}; self.late = 1800; self.assertEqual({1:["passed","passed"]},self.states(self.read())); self.late = cr.HOUR; self.assertEqual({1:None},self.states(self.read()))
+    def test_a_long_absence_does_not_bring_back_an_old_result(self):
+        self.repo.pull(1); self.read(); self.hub.instead = {"/pulls":(500,b"",{})}; self.late = 25*3600; self.read(); self.repo.names.append(("lint",APP)); self.hub.instead = {}; self.late += 600
+        self.assertEqual({1:["passed","missing","passed"]},self.states(self.read()))
+    def test_a_damaged_state_file_counts_as_a_used_up_hour(self):
+        self.repo.pull(1)
+        for bad in ("nonsense","[]","["*100000,'{"asked":[],"away":NaN,"rules":{},"changes":{}}','{"asked":[[1e999,"list"]],"away":0,"rules":{},"changes":{}}','{"asked":[['+"9"*400+',"list"]],"away":0,"rules":{},"changes":{}}'):
+            self.state.write_text(bad); self.late = 0; self.assertEqual("budget",self.read()["trouble"],bad[:40]); self.assertEqual([],self.asked()); self.late = 3700; self.assertIn("changes",self.read())
+    def test_odd_or_future_entries_are_read_again(self):
+        self.repo.pull(1); self.read(); good = self.state.read_text()
+        def spoil(where,key,value):
+            d = json.loads(good); d["asked"] = []; [one] = d[where].values()
+            if key: one[key] = value
+            else: d[where] = {k:value for k in d[where]}
+            self.state.write_text(json.dumps(d)); self.assertEqual({1:["passed","passed"]},self.states(self.read()),(where,key,value)); self.assertTrue(self.asked("/check-runs" if where=="changes" else "/rules/"),(where,key,value))
+        for where in ("rules","changes"):
+            for value in (time.time()+86400,"soon",None,[]): spoil(where,"at",value)
+            spoil(where,"names",[["build"]]); spoil(where,None,5)
+        spoil("changes","checks",[{}])
+    def test_two_runs_at_once_do_not_both_ask(self):
+        with cr.alone(self.state): self.assertIn("not done yet",self.run_it()[1]); self.assertEqual([],self.asked())
+        self.repo.pull(1); self.read()
     def test_a_run_that_is_cut_short_still_counts(self):
         with mock.patch.object(cr.GitHub,"fetch",side_effect=KeyboardInterrupt), mock.patch.object(threading,"excepthook",lambda *a:None): self.read()
         self.assertEqual(1,len(json.loads(self.state.read_text())["asked"]))
