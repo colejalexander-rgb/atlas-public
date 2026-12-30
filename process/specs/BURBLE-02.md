@@ -56,6 +56,13 @@
    - The number of stations left out for want of a position goes to the page as `stations_left_out`. **A low cloud over such a station goes unseen**, because nobody can say which drop zone it is near.
 5. SKY-7. As version 2.
 
+## BURBLE-02 v4
+
+30 December 2026. The owner prefers to enter the settings again by hand on the page of BURBLE-03, but the list of drop zones came over only together with the older app's settings. What is not named here is as version 3. Affected files: atlas/burble_import.py, atlas/test_burble.py, atlas/index.html. No route changes.
+
+1. SKY-1, SKY-2 and SKY-4 to SKY-7. As version 3.
+2. SKY-3. As version 3, and the importer also takes the list alone. It then leaves the settings in Atlas as they are, also with `--replace`, and says so. Settings that came over or were typed in earlier stay. Example: an empty Atlas gets a list of 4 drop zones. It has the 4, still no home position, and the usual wishes. A settings export can still be imported later, as long as nothing was typed in.
+
 ## How the owner takes the settings over
 
 1. In the browser that holds the settings, open the older app at the address you always use. Each browser and each address has its own.
@@ -64,7 +71,9 @@
 4. Run `python atlas/burble_import.py --settings burble-settings.json --places dropzones.json` to check both. Add `--url ADDRESS` to import.
 5. Delete both copies afterwards. They say where the owner jumps.
 
-If the older page has no Export settings button, it is an older copy. Its settings are then typed in again on the coming screen.
+If the older page has no Export settings button, it is an older copy. Its settings are then typed in again, as below.
+
+To type the settings in again instead, bring only the list: `python atlas/burble_import.py --places dropzones.json --url ADDRESS`. Then open Apps, Burble, Settings and enter the home position, the distance and the wishes.
 
 ## Decisions for the owner
 
