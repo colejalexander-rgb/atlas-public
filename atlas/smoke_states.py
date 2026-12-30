@@ -44,8 +44,8 @@ def workflows(page,api,b,url):
 def states(page,url,api,b):
     # Loading: the page must not look empty or finished.
     fresh = b.new_page(); sign_in(fresh,url)
-    for name in ("Apps","Features"):
-        fresh.evaluate(HOLD,"/v1/"+name.lower()); section(fresh,name); fresh.wait_for_timeout(100); expect("Loading" in text(fresh),f"UI-2 loading: {name} shows nothing while it waits"); fresh.evaluate("release()"); fresh.wait_for_timeout(400); expect("Loading" not in text(fresh),f"UI-2 loading: {name} stays on Loading")
+    for name in ("Apps","Development"):
+        fresh.evaluate(HOLD,"/v1/"+{"Development":"features"}.get(name,name.lower())); section(fresh,name); fresh.wait_for_timeout(100); expect("Loading" in text(fresh),f"UI-2 loading: {name} shows nothing while it waits"); fresh.evaluate("release()"); fresh.wait_for_timeout(400); expect("Loading" not in text(fresh),f"UI-2 loading: {name} stays on Loading")
     expect("No feature is recorded yet." in text(fresh),"UI-2 empty"); fresh.close()
     # Offline, then back.
     page.route("**/v1/**",lambda r:r.abort()); section(page,"Work"); page.get_by_text("Create sample task").click(); comes(lambda:"Atlas did not answer" in text(page,"#ws-message"),True)
@@ -56,7 +56,7 @@ def states(page,url,api,b):
     t = page.evaluate("overview.tasks[0]"); api.post(f"tasks/{t['id']}/attempt",revision=t["revision"],provider="claude",outcome="failed",evidence="elsewhere"); page.get_by_text("Record sample pass").click()
     expect(comes(lambda:"Stale" in text(page,"#ws-message"),True),"UI-2 stale"); page.click("#connect"); page.get_by_text("1 of 5 attempts used",exact=False).wait_for()
     # The keyboard keeps its place after an action in a section that loads by itself.
-    section(page,"Features"); page.get_by_text("Add the JOB-02 sample").click(); page.locator("summary",has_text="JOB-02").click(); page.get_by_text("Reject this commit").wait_for()
+    section(page,"Development"); page.get_by_text("Add the JOB-02 sample").click(); page.locator("summary",has_text="JOB-02").click(); page.get_by_text("Reject this commit").wait_for()
     page.evaluate(HOLD,"/v1/features"); page.get_by_text("Reject this commit").focus(); page.keyboard.press("Enter"); page.wait_for_timeout(800); page.evaluate("release()"); page.wait_for_timeout(500)
     expect(not focus(page).startswith("BODY"),"UI-2 keyboard: focus is lost after an action in Features")
 

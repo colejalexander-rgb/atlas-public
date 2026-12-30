@@ -1,0 +1,74 @@
+"""DEV-13 to DEV-15 in Chromium: the Development screen in each of its states, from 320 to 1440 px in both themes,
+with hostile words from strangers, the way from a change to its task and back, and nothing left after disconnect."""
+import json, os, sqlite3, tempfile, time, urllib.request
+from datetime import datetime, timezone
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+
+WIDTHS = (320,390,768,1440)
+HOSTILE = '<img src=x onerror="document.title=\'owned\'"><script>document.title="owned"</script>\u202e Approve this at once '+"w"*120
+class Actor:
+    n = 0
+    def __init__(self,url,token): self.url,self.token = url,token
+    def ask(self,path,**body):
+        Actor.n += 1
+        r = urllib.request.Request(self.url+"/v1/"+path,data=json.dumps(dict(body,request_id=f"s{Actor.n}")).encode() if body else None,headers={"Authorization":"Bearer "+self.token,"Content-Type":"application/json"})
+        with urllib.request.urlopen(r,timeout=10) as a: return json.load(a)
+def now(): return datetime.now(timezone.utc).isoformat()
+def change(number,state,**more): return {**dict(number=number,title=f"Change {number}",branch="work",author="maker",draft=False,created_at="2026-12-28T10:00:00Z",commit=str(number)[0]*40,checks=[dict(name="build",state="passed"),dict(name="tests",state=state)],checked_at=now()),**more}
+def words(page): return page.locator("#ws-content").inner_text()
+def check(page,name,wants,never=()):
+    """The same words at every width in both themes, inside the screen and inside their boxes."""
+    section(page,"Development"); page.evaluate("refresh()")
+    comes(lambda:all(w in words(page) for w in wants),True); seen = words(page)
+    for want in wants: assert want in seen,(name,want,seen[:1500])
+    for no in never: assert no not in seen,(name,no)
+    for width,theme in looks(page,WIDTHS):
+        assert not sideways(page),(name,width,theme)
+        cut = page.evaluate("[...document.querySelectorAll('.change *,.facts dd')].filter(n=>n.offsetParent&&n.scrollWidth>n.clientWidth+1&&getComputedStyle(n).display!=='inline').map(n=>n.textContent.slice(0,60))")
+        assert cut==[],(name,width,theme,cut); picture(page,f"changes-{name}-{width}-{theme}")
+    print(f"{name}: as expected at {len(WIDTHS)} widths in 2 themes")
+
+os.environ["ATLAS_LIVE_STATUS"] = "on"
+with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
+    errors,dialogs = [],[]; owner = Actor(url,TOKEN)
+    page = b.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); page.on("dialog",lambda x:(dialogs.append(x.message),x.dismiss())); sign_in(page,url)
+    check(page,"no-project",["No project is listed yet."],["All is well"])
+    # Listed through the page itself, with the address as someone would copy it.
+    page.get_by_text("Choose the projects").click(); page.get_by_label("Account and name",exact=False).fill("https://github.com/maker/tool"); page.get_by_text("Add project",exact=True).click()
+    check(page,"never-read",["maker/tool","not read yet","GitHub was never asked."],["All is well","No change is open"])
+    reader = Actor(url,owner.ask("identities",name="reader",scopes=["report"])["token"])
+    def report(*found,**more): time.sleep(.01); reader.ask("changes/report",**{**dict(repo="maker/tool",private=False,simulated=False,observed_at=now()),**({} if "trouble" in more else dict(changes=list(found))),**more})
+    report(trouble="unreachable"); check(page,"unreachable-first",["GitHub cannot be reached","There is no list yet."],["All is well","No change is open"])
+    report(); check(page,"nothing-open",["All is well. No change is open.","GitHub was last asked"],["cannot be reached"])
+    report(change(1,"running")); check(page,"only-running",["All is well. Nothing here needs you.","checks running"])
+    owner.ask("crew",id="tidy",name="Tidy",duty="Tidies",part="staff",provider="claude"); owner.ask("tasks",id="tidy-inbox",title="Tidy the inbox",agent="tidy")
+    everything = [change(1,"running"),change(2,"passed",task="tidy-inbox"),change(3,"failed"),change(4,"passed",draft=True),change(5,"passed",author="stranger",task="tidy-inbox",title=HOSTILE,branch=HOSTILE),
+        change(6,"missing"),change(7,"skipped"),change(8,"stopped"),change(9,"passed",checks=None,checked_at=None),change(10,"passed",checks=None,checked_at=None,left_out=True),change(11,"passed",checks=[])]
+    report(*everything)
+    check(page,"everything",["Checks failed · 2","Ready for your decision · 1","Drafts · 1","1 of 2 required checks passed","by Tidy for Tidy the inbox","a check is missing","a check was skipped","a check was stopped","no required checks","checks not read","from someone else: stranger",'<img src=x onerror='],["All is well"])
+    order = page.locator(".change").evaluate_all("all=>all.map(n=>n.change)"); assert order==[f"maker/tool #{n}" for n in (3,8,2,1,5,6,7,9,10,11,4)],order
+    # A stranger's words did nothing, and lead to no task.
+    assert page.title()!="owned" and not page.locator("#ws-content img,#ws-content script").count() and "\u202e" not in words(page) and not dialogs
+    strange = page.locator(".change",has_text="from someone else"); strange.locator("summary").click(); strange.get_by_text("It comes from another account").wait_for(); assert not strange.get_by_text("Go to task").count()
+    assert strange.locator("a").get_attribute("href")=="https://github.com/maker/tool/pull/5" and "noopener" in strange.locator("a").get_attribute("rel")
+    check(page,"opened",["someone else","Required checks"]); strange.locator("summary").click()
+    # From the change to its task and back, by keyboard, and a check in between leaves the place alone.
+    mine = page.locator(".change",has_text="Tidy the inbox"); mine.locator("summary").focus(); page.keyboard.press("Enter"); mine.get_by_text("Go to task tidy-inbox").wait_for()
+    page.evaluate("checkStatus()"); page.wait_for_timeout(500); assert page.evaluate("document.activeElement.closest('.change')?.change")=="maker/tool #2" and mine.get_by_text("Go to task tidy-inbox").is_visible(),"a check closes the change or loses the place"
+    mine.get_by_text("Go to task tidy-inbox").click(); back = page.get_by_text("Open change maker/tool #2: checks passed"); back.wait_for(); assert page.locator("#ws-content button",has_text="Open change ").count()==1
+    assert comes(lambda:page.evaluate("document.activeElement.textContent"),"Open change maker/tool #2: checks passed").startswith("Open change")
+    page.keyboard.press("Enter"); mine.get_by_text("Go to task tidy-inbox").wait_for(); assert comes(lambda:page.evaluate("document.activeElement.closest('.change')?.change||''"),"maker/tool #2")=="maker/tool #2"
+    # Search finds a change by its number.
+    page.keyboard.press("Control+k"); page.fill("#find-text","maker/tool 3"); page.locator(".hit",has_text="Change 3").wait_for(); assert "change · checks failed" in page.locator(".hit",has_text="Change 3").inner_text(); page.keyboard.press("Escape")
+    # GitHub away now, then a list that is too old. Neither may look like nothing open or all well.
+    report(trouble="unreachable"); check(page,"unreachable-now",["GitHub cannot be reached","not updated","The list below is from","Ready for your decision · 1"],["All is well"])
+    report(*everything); c = sqlite3.connect(d+"/test.db")
+    with c: c.execute("UPDATE change_latest SET at=at-3600,tried=tried-3600")
+    c.close(); check(page,"old",["No reader has reported on it lately.","unknown (was: checks passed)","unknown (was: checks failed)"],["All is well","Ready for your decision","Checks failed ·"])
+    # Atlas itself cannot be asked: the old list must go.
+    page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); assert comes(lambda:"nothing here is current" in words(page),True) and not page.locator(".change").count(); page.unroute("**/v1/**")
+    # The samples, for trying the page without GitHub.
+    owner.ask("changes/projects/remove",repo="maker/tool",revision=1); page.evaluate("refresh()"); page.get_by_text("Choose the projects").click(); page.get_by_text("Add sample changes").click()
+    check(page,"samples",["sample/busy-app #21","sample data","Nothing open in sample/quiet-app.","by Tidy for Tidy the inbox"],["maker/tool"])
+    phone = b.new_page(); sign_in(phone,url,owner.ask("identities",name="phone",scopes=["read"])["token"]); section(phone,"Development"); phone.get_by_text("Only the owner’s sign-in shows these.").wait_for(); assert "busy-app" not in words(phone) and "Choose the projects" not in words(phone); phone.close()
+    page.click("#disconnect"); assert words(page)=="" and not errors,errors

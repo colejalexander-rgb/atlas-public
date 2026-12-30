@@ -216,11 +216,22 @@ Press a **line**, or the number on it, to read the messages between those two, n
 
 The box above the map chooses the last 7 days, 30 days or year. New messages appear by themselves every 30 seconds.
 
-### Features
+### Development
 
-This shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
+**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows all of them for the public projects you choose. For now it only has made-up ones, because the program that asks GitHub is not running yet. Open **Choose the projects** and press **Add sample changes** to try it.
 
-<img src="images/atlas-features.png" width="320" alt="The Features section on a phone. JOB-02 is in progress, and a list says who must act on each of four blockers: the reviewer, the implementer twice, and the owner.">
+The changes are sorted by what they need:
+
+- **Checks failed** needs a repair.
+- **Ready for your decision** passed every check that GitHub requires, and comes from your own GitHub account. Assistants use that account too, so Atlas cannot say who wrote it.
+- **Waiting** has checks that are still running, missing or unknown. A change from **someone else** also stays here, even when its checks passed.
+- **Drafts** are not finished.
+
+**Unknown** means that Atlas cannot tell right now, never that all is well. The line at the top says when GitHub was last asked. If GitHub cannot be reached, or the list is older than 30 minutes, the page says so. Press a change to see each check, open it at GitHub, or go to the Atlas task it belongs to. You cannot merge anything here.
+
+**Features**, below it, shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
+
+<img src="images/atlas-features.png" width="320" alt="The Features part of Development on a phone. JOB-02 is in progress, and a list says who must act on each of four blockers: the reviewer, the implementer twice, and the owner.">
 
 Press **Add the JOB-02 sample**, then press its title to open it. Read the **Next** line first. **What blocks completion** then names each missing item and whose turn it is:
 

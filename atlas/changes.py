@@ -142,7 +142,7 @@ def listing(authorization:str|None=Header(None)):
                 open=len(reading["changes"]) if reading else None,more=bool(reading and reading["more"])))
             if reading: changes += [dict(show(c,repo,x,fresh,now),simulated=p["simulated"],stale=not fresh) for x in reading["changes"]]
         changes.sort(key=lambda x:(NEEDS.index(x["need"]),x["created_at"],x["repo"],x["number"]))
-        return dict(projects=projects,changes=changes,max_age_minutes=MAX_AGE//60)
+        return dict(projects=projects,changes=changes,max_age_minutes=MAX_AGE//60,max_projects=MAX_PROJECTS)
 @router.get("/projects")
 def names(authorization:str|None=Header(None)):
     """What a reader has to ask about. It holds the names of public projects and nothing about their changes."""
