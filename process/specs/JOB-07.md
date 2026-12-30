@@ -2,9 +2,11 @@
 
 *Last edited 30 December 2026.*
 
-## JOB-07 v1
+## JOB-07 v2
 
 30 December 2026. Follows [JOB-03](JOB-03.md), which holds the rules, and [JOB-04](JOB-04.md) and [JOB-06](JOB-06.md), which keep the records and the decisions. Part of CONTINUITY-01, for roadmap G2. Requested by the owner on 30 December 2026. Owner acceptance is pending.
+
+v2 follows a review of the first build on the same day. It says which boards count as read in full, that one unreadable posting is left out alone, that only https links are kept, and that a site which says how long to wait is left alone that long.
 
 **Outcome.** Once the owner switches it on, Atlas asks public job boards for new postings by itself and with a Fetch now button, judges them by the rules of JOB-03 and lists the ones kept under Apps > Job Search. The older app and its daily copy are then no longer needed for these sources.
 
@@ -19,12 +21,12 @@
 1. FETCH-1. Off until the owner switches it on with `ATLAS_JOB_FETCH=on`. Off, or without the owner's lists or rules, Atlas asks nothing outside. Only the owner's sign-in reads or starts anything here.
 2. FETCH-2. The lists of employers and searches are private. They come from a file of the owner's through the importer and are kept only in the database. A wrong value is refused by name, and the example is refused as the owner's. An employer on a site Atlas cannot read is counted and named by site, not left out silently.
 3. FETCH-3. Fixed hosts. Atlas talks https to the hosts of those sources only, follows no redirect, takes no address to ask from an answer, and limits the time, the size and the number of requests. It asks one thing at a time with a pause between, one source after another, in one run at a time, and never holds up the rest of Atlas.
-4. FETCH-4. All or nothing for each source. A source that fails changes no record and is told on the page in plain words. The others go on.
+4. FETCH-4. All or nothing for each source. A source that fails changes no record and is told on the page in plain words. The others go on. One posting that cannot be read or stored is left out and counted, and the rest of its source is kept. Only https links are kept.
 5. FETCH-5. A posting is kept when the rules keep it, with their labels and no score. One ID rule holds for both apps, so a posting that the copy and the fetch both bring is one posting with one decision, in either order. The same job under a second ID, as the older app counts two postings as one job, is not listed a second time. The daily import goes on working, with and without --update, and no fetch or import changes what the owner decided in Atlas.
-6. FETCH-6. A company board that was read in full and no longer lists a posting marks it as no longer listed. A board that answers with nothing marks nothing. A posting that Atlas fetched from a remote board is marked after 30 days unseen.
-7. FETCH-7. Atlas fetches every 12 hours while on, and when the owner presses Fetch now, at most once in 15 minutes and 8 times in a day. A remote board is read at most once in 6 hours.
+6. FETCH-6. A company board that was read in full and no longer lists a posting marks it as no longer listed. A board searched by words, or one that gives fewer postings than it counts, was not read in full. A board that answers with nothing marks nothing. A posting that Atlas fetched from a remote board is marked after 30 days unseen.
+7. FETCH-7. Atlas fetches every 12 hours while on, and when the owner presses Fetch now, at most once in 15 minutes and 8 times in a day. A remote board is asked at most once in 6 hours, whether or not it answered.
 8. FETCH-8. The page shows when it last fetched, how many postings are new, what failed and Fetch now. At 320, 390, 768 and 1440 pixels in both themes nothing scrolls sideways, and every control has a label and is at least 44 pixels high.
 
-**Different from the older app, on purpose.** One request at a time instead of several, and no retry inside a run: a source that asks Atlas to slow down is tried at the next run. A source with a failed request gives nothing that time.
+**Different from the older app, on purpose.** One request at a time instead of several, and no retry inside a run: a source that asks Atlas to slow down is tried at the next run, and one that says how long to wait is not asked before then, up to a day. A source with a failed request gives nothing that time.
 
 **Rollback target.** Switch it off, then revert the implementation commit. The fetched postings stay. The new tables can stay unused.
