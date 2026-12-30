@@ -17,6 +17,13 @@ URL,EXTERNAL,SALARY = 1000,600,500      # characters of a link, of a site's own 
 LONGEST = 45                      # seconds for one request in all
 MOST_SOURCE,MOST_RUN = 150,1000   # requests
 GAP,SLOW_GAP = 1.0,2.0            # seconds between two requests. Jobicy limits quick ones
+# Workday (JOB-07 v3). Every employer there is behind one front door, so all of this is shared between them
+WAITS = (5,10,20,30)              # seconds before the same thing is asked again when Workday names none
+MOST_WAIT = 60                    # a longer named wait is not waited out: the run asks Workday nothing more
+WARNED_GAP = 3.0                  # seconds between two Workday requests after it first said to slow down
+IN_A_ROW = 3                      # employers refused one after another before Workday is left for the run
+WORKDAY_MOST,WORKDAY_TIME = 600,900      # requests and seconds Workday may take of one run, waits included
+SLOWED = "the site asked Atlas to slow down"
 HTML = 400_000                    # characters of a description that are read
 WORKDAY = r"[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com"
 SLUG = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}"
@@ -26,6 +33,12 @@ BAD = (ValueError,TypeError,LookupError,AttributeError,OverflowError,RecursionEr
 class Trouble(Exception):
     """A source did not give a usable answer. The words are shown to the owner."""
 class Gone(Trouble): pass
+class Refused(Trouble):
+    """Workday said to slow down and this employer is given up for the run."""
+class Limit(Trouble):
+    """A limit on requests or time is reached."""
+class Stopped(Limit):
+    """Nothing more is asked in this run, so what was not read yet was not reached."""
 
 def pause(v):
     """The seconds a Retry-After asks for, up to a day."""
@@ -38,7 +51,13 @@ class Web:
     def __init__(self,seconds,slow=()):
         self.until,self.run,self.source,self.bad,self.last = time.monotonic()+seconds,0,0,0,0.0
         self.slow,self.asked = set(slow),{}      # who asked to be left alone, and for how many seconds
-    def next_source(self): self.source = self.bad = 0
+        self.warned,self.row = False,0           # has Workday said to slow down, and how many employers in a row it then refused
+        self.share,self.spent,self.resume = 0,0.0,0.0      # Workday's requests and seconds, and when it may be asked again
+        self.workday,self.gave_up,self.named = False,False,None      # of the source in hand
+    def next_source(self):
+        if self.workday and not self.gave_up: self.row = 0
+        self.source = self.bad = 0
+        self.workday,self.gave_up,self.named = False,False,None
     @contextlib.contextmanager
     def one(self):
         """One posting. One of another shape is left out and counted."""
@@ -50,22 +69,48 @@ class Web:
     def ask(self,url,params=None,body=None):
         host = urllib.parse.urlsplit(url).hostname
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
-        if limit in self.slow: raise Trouble("the site asked Atlas to slow down")
-        if time.monotonic()>self.until: raise Trouble("the run took too long")
-        if self.source>=MOST_SOURCE or self.run>=MOST_RUN: raise Trouble("needs more requests than one run allows")
-        time.sleep(max(0,self.last+(SLOW_GAP if host=="jobicy.com" else GAP)-time.monotonic()))
-        self.source += 1; self.run += 1
-        try: code,data,retry = asyncio.run(asyncio.wait_for(fetch(url,params,body),LONGEST))
-        except TimeoutError: raise Trouble("no answer in time") from None
-        except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
-        finally: self.last = time.monotonic()
-        wanted = pause(retry) if code in (429,503) else 0
-        if wanted: self.asked[limit] = wanted
-        if code==429 or wanted: self.slow.add(limit); raise Trouble("the site asked Atlas to slow down")
+        if limit in self.slow or limit=="workday" and self.row>=IN_A_ROW: raise Stopped(SLOWED)
+        for again in range(len(WAITS)+1):
+            try: code,data,retry = self.send(url,params,body,host,limit=="workday")
+            except Trouble:
+                if again: self.gave_up = True      # refused, and no later answer cleared it
+                raise
+            wanted = pause(retry) if code in (429,503) else 0
+            if code!=429 and not wanted: break
+            if limit!="workday":
+                if wanted: self.asked[limit] = wanted
+                self.slow.add(limit); raise Trouble(SLOWED)
+            self.warned,self.named = True,wanted or self.named
+            if wanted>MOST_WAIT:
+                self.asked[limit] = wanted; self.slow.add(limit); self.gave_up = True
+                raise Refused(SLOWED)
+            self.resume = time.monotonic()+(wanted or WAITS[min(again,len(WAITS)-1)])      # also before the next employer
+        else:
+            self.gave_up = True; self.row += 1
+            raise Refused(SLOWED)
         if code==404: raise Gone("there is no such board at this site")
         if 300<=code<400: raise Trouble("sent Atlas to another address")
         if code!=200: raise Trouble(f"refused with status {code}")
         return data
+    def send(self,url,params,body,host,workday):
+        """One request, when its turn comes and if the run's limits allow it."""
+        now = time.monotonic()
+        if now>self.until: raise Stopped("the run took too long")
+        if self.source>=MOST_SOURCE: raise Limit("needs more requests than one run allows")
+        if self.run>=MOST_RUN: raise Stopped("needs more requests than one run allows")
+        gap = SLOW_GAP if host=="jobicy.com" else WARNED_GAP if workday and self.warned else GAP
+        wait = max(0,self.last+gap-now,self.resume-now if workday else 0)
+        if now+wait>self.until: raise Stopped("the run took too long")
+        if workday and (self.share>=WORKDAY_MOST or self.spent+wait>=WORKDAY_TIME): raise Stopped("Workday employers had used their share of this run")
+        time.sleep(wait)
+        self.source += 1; self.run += 1
+        if workday: self.share += 1; self.workday = True
+        try: return asyncio.run(asyncio.wait_for(fetch(url,params,body),LONGEST))
+        except TimeoutError: raise Trouble("no answer in time") from None
+        except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
+        finally:
+            self.last = time.monotonic()
+            if workday: self.spent += self.last-now
     def json(self,url,params=None,body=None):
         try: return json.loads(self.ask(url,params,body))
         except (ValueError,RecursionError): raise Trouble("answer not readable") from None

@@ -66,15 +66,14 @@ def unread(searches):
 # ─── One source ──────────────────────────────────────────────────────────────
 def read(site,cfg,web,settings,known,dropped):
     """(IDs listed, read in full, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
-    IDs under which jobs that were not read in full are listed already)"""
-    web.next_source()
+    IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
     if site in sources.REMOTE_BOARDS: found,whole,details = sources.REMOTE_BOARDS[site](cfg,web),False,{}
     else: found,whole,details = sources.COMPANY[site](cfg,web)
     listed = {j.id for j in found}
     def judge(job):
         place = posting.where(job,settings)
         return gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place
-    new,out,same,asked,left,bad,done = [],[],[],0,0,0,set()
+    new,out,same,asked,left,bad,done,cut = [],[],[],0,0,0,set(),None
     for job in found:
         if job.id in done or job.id in known or job.id in dropped: continue
         done.add(job.id)
@@ -83,15 +82,19 @@ def read(site,cfg,web,settings,known,dropped):
             g,place = judge(job)
             if job.id in details and (g.passed or g.read_posting):
                 if other := repeat(job,settings): same.append(other); continue
-                if asked==DETAILS: left += 1; continue
+                if asked==DETAILS or cut: left += 1; continue
                 asked += 1
                 try: job = sources.placed(sources.filled(job,web.json(details[job.id])),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
+                except (sources.Refused,sources.Limit) as error:
+                    # Workday's list is read, so what was read counts and the rest wait for the next run (FETCH-10).
+                    if site!="workday": raise
+                    cut = str(error); left += 1; continue
                 g,place = judge(job)
             if g.passed: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False)); new.append((job,g,place))
             else: out.append(job.id)
         except sources.BAD: bad += 1
-    return listed,whole and not web.bad,new,out,left,bad+web.bad,same
+    return listed,whole and not web.bad and not cut,new,out,left,bad+web.bad,same,cut
 def sound(job,made):
     """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
     if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
@@ -200,6 +203,13 @@ def rate_found():
         with store() as c: keep(c,{**state(c),"rated":basis})
 
 # ─── One run ─────────────────────────────────────────────────────────────────
+def in_turn(sources_planned,turns):
+    """The sources of one run. Among the Workday employers, those not reached in the last run come first, then those it
+    refused (FETCH-11). The other sources keep their places."""
+    before = [*turns.get("unreached",()),*turns.get("refused",())]
+    rank = lambda s:before.index(k) if (k := board(s[1],s[2])) in before else len(before)
+    workday = iter(sorted((s for s in sources_planned if s[1]=="workday"),key=rank))
+    return [next(workday) if s[1]=="workday" else s for s in sources_planned]
 def run():
     with store() as c:
         rules,searches = job_search.saved(c),held_searches(c)
@@ -209,40 +219,50 @@ def run():
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
     web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if t>core.now()}),[],0
-    for name,site,cfg in planned(searches):
+    before,turns,done = data.get("turns",{}),dict(unreached=[],refused=[]),set()
+    for name,site,cfg in in_turn(planned(searches),before):
         boards = data.get("boards",{})
         if site in sources.REMOTE_BOARDS and 0<=core.now()-boards.get(site,0)<BOARD_GAP:
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
-        result = dict(name=name,ok=False,why=None,added=0)
+        result,stopped = dict(name=name,ok=False,why=None,added=0),False
+        web.next_source()      # here, so that nothing of the last source is taken for this one's
         try:
             asked = moment()
             with store() as c:
                 known = {id for id, in c.execute("SELECT id FROM job_postings")}
                 dropped = {id for id, in c.execute("SELECT id FROM job_dropped")}
-            listed,whole,new,out,left,bad,same = read(site,cfg,web,settings,known,dropped)
+            listed,whole,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped)
             with store() as c:
                 n,closed = apply(c,site,cfg,settings,listed,whole,new,out,same)
-                result.update(ok=True,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
-            reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])      # when it was read (JOB-08)
-            today = [t for t in old if t[:10]==asked[:10]]
-            reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]
-        except sources.Trouble as error: result["why"] = str(error)
+                result.update(ok=True,why=cut,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
+            if not cut:      # when it was read (JOB-08). One read only in part shows nothing about what was not brought
+                reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])
+                today = [t for t in old if t[:10]==asked[:10]]
+                reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]
+        except sources.Trouble as error:
+            result["why"],stopped = str(error),isinstance(error,sources.Stopped)
         except (ValueError,TypeError,LookupError,AttributeError,RecursionError) as error:
             result["why"] = "answer not readable"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
         except Exception as error:
             result["why"] = "Atlas could not store what it gave"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
+        if web.gave_up: result.update(requests=web.source,wait=web.named)
+        if site=="workday":      # whose turn comes first next time (FETCH-11). It is kept until the employer is read
+            key = board(site,cfg); done.add(key)
+            turn = "refused" if web.gave_up else "unreached" if stopped else None if result["ok"] else next((t for t in turns if key in before.get(t,())),None)
+            if turn: turns[turn].append(key)
+            data["turns"] = {t:[*(k for k in before.get(t,()) if k not in done),*turns[t]] for t in turns}      # also right if the run stops half way
         # A failed request counts too: it was asked. So does how long a site wants to be left alone.
         if site in sources.REMOTE_BOARDS and web.source: data.setdefault("boards",{})[site] = core.now()
         for limit,seconds in web.asked.items(): data.setdefault("later",{})[limit] = core.now()+seconds
         web.asked.clear()
-        with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later","read") if k in data}})
+        with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later","read","turns") if k in data}})
         results.append(result)
     try: rate_found()
     except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
     with store() as c:
         data = state(c)
         # since: the second after the first run finished, so that nothing of that run counts in the comparison (JOB-08).
-        keep(c,{**data,"since":data.get("since") or moment(core.now()+1),"last":dict(at=moment(),added=added,sources=results)})
+        keep(c,{**data,"turns":turns,"since":data.get("since") or moment(core.now()+1),"last":dict(at=moment(),added=added,sources=results)})
         note(c,"owner","job-search:fetch",dict(sources=len(results),failed=sum(not r["ok"] for r in results),added=added))
 def work():
     global _running
@@ -252,7 +272,7 @@ def work():
         with _lock: _running = False
 def problem(c): return job_search.saved(c)[2] or held_searches(c)[2]
 def start():
-    """Begin a run in a thread of its own, or say why not."""
+    """Begin a run in a thread of its own, or say why not. Gives the status as it is just before the run."""
     global _running,_thread
     with _lock:
         if not allowed(): fail(409,"Fetching is switched off")
@@ -262,9 +282,11 @@ def start():
             data = state(c)
             if wait(data)>core.now(): fail(429,f"Atlas fetched a short time ago, or {A_DAY} times today. Try again later")
             keep(c,{**data,"times":[*times(data),core.now()]})
+            answer = status(c)      # now, as the run may hold the database longer than a page read waits
         _running = True
         _thread = threading.Thread(target=work,daemon=True)
         _thread.start()
+    return answer
 def tick():
     """Fetch if the last run was long enough ago. Off, or without the owner's lists and rules, nothing."""
     if not allowed() or _running: return
@@ -343,8 +365,7 @@ class Press(Strict):
 @router.post("/fetch")
 def press(req:Press,authorization:str|None=Header(None)):
     with store(False) as c: authenticate(c,authorization,"owner")
-    start()
-    with store(False) as c: return {**status(c),"running":True}
+    return {**start(),"running":True}
 @router.get("/compare")
 def versus(authorization:str|None=Header(None)):
     with store(False) as c:

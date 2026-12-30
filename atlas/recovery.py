@@ -1,7 +1,9 @@
 """Create a verified, deauthorized recovery copy without replacing any file."""
-import argparse, hashlib, os, sqlite3, tempfile
+import argparse, hashlib, json, os, sqlite3, tempfile
+from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
+from itertools import zip_longest
 from pathlib import Path
 
 REQUIRED=set("job reminders events identities tasks attempts request_log audit project_memory project_history device_state worker_leases".split())
@@ -111,6 +113,14 @@ KEEP = dict(
     burble_settings="The owner's own settings. They allow nothing",
     burble_places="The owner's own list of drop zones. It allows nothing")
 
+# What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
+# job, without anything after it, is the practice step and belongs to no app.
+APPS = {
+    "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_fetch job_fetched job_dropped".split()),
+    "gigcheck":{"gig_settings","gig_shifts"},
+    "burble":{"burble_settings","burble_places"}}
+
 def check(src,dst):
     src,dst=Path(src),Path(dst)
     if not src.is_file() or dst.exists() or src.resolve()==dst.resolve():
@@ -162,6 +172,61 @@ def check(src,dst):
         os.chmod(tmp,0o600)
         os.link(tmp,dst)  # Atomic no-replace publication on a local filesystem.
     return {"path":str(dst),"sha256":digest,"counts":counts}
+
+def quoted(name): return '"'+name.replace('"','""')+'"'
+def named(c,part="main"): return {r[0] for r in c.execute(f"SELECT name FROM {part}.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'")}
+def columns(c,table,part="main"):
+    """Each column, and whether a row has to bring a value for it."""
+    return {name:bool(key or needed and default is None) for _,name,_,needed,default,key in c.execute(f"PRAGMA {part}.table_info({quoted(table)})")}
+def rows(c,table,names=("*",),part="main"): return c.execute(f"SELECT {','.join(names)} FROM {part}.{quoted(table)} ORDER BY rowid")
+def same(one,two): return all(repr(a)==repr(b) for a,b in zip_longest(one,two))      # 1 and 1.0 are two things
+def one(live,copy,app,dst):
+    """Write a new file: the live database, with one app's tables as they are in the copy and one more line in the history.
+
+    Everything else, sign-ins included, stays as it is in the live one, so nothing has to be reset. It raises before the file
+    exists if any other row differs. What it gives back, and what it says when it refuses, holds names of tables and counts only.
+    """
+    live,copy,dst = Path(live),Path(copy),Path(dst)
+    if app not in APPS: raise ValueError("There is no such app")
+    if not live.is_file() or not copy.is_file() or dst.exists(): raise ValueError("Both sources must exist and destination must be new")
+    with tempfile.TemporaryDirectory(dir=dst.parent,ignore_cleanup_errors=True) as folder:
+        tmp = Path(folder)/"one.db"
+        with closing(sqlite3.connect(live.resolve().as_uri()+"?mode=ro",uri=True)) as a, closing(sqlite3.connect(tmp.resolve().as_uri(),uri=True)) as b:
+            a.backup(b); b.execute("ATTACH ? AS old",(copy.resolve().as_uri()+"?mode=ro",))
+            here,there = named(b),named(b,"old")
+            if not REQUIRED<=here&there: raise ValueError("Missing Atlas tables")
+            prefix = min(APPS[app]).split("_")[0]+"_"
+            if odd := there-here-set(RESET)-set(KEEP)|{t for t in here|there if t.startswith(prefix)}-APPS[app]:
+                raise ValueError("This version of Atlas does not know: "+", ".join(sorted(odd)))
+            if not there&APPS[app]: raise ValueError("This copy is older than the app in Atlas and holds nothing of it")
+            start = ". If Atlas was not started since its last update, start it once, stop it and try again"
+            if late := there&APPS[app]-here: raise ValueError("The database lacks: "+", ".join(sorted(late))+start)
+            mine,shared = sorted(APPS[app]&here),{}
+            for t in mine:
+                if t not in there: continue                 # made after the copy, so it was empty then
+                new,old = columns(b,t),columns(b,t,"old")
+                if odd := [n for n in old if n not in new]: raise ValueError("This version of Atlas does not know: "+", ".join(t+"."+n for n in odd)+start)
+                if odd := [n for n,needed in new.items() if needed and n not in old]: raise ValueError("The copy lacks what has no default: "+", ".join(t+"."+n for n in odd))
+                shared[t] = [quoted(n) for n in old]
+            with b:
+                for t in mine:
+                    b.execute(f"DELETE FROM main.{quoted(t)}")
+                    # In the same order, because the finance records are read by it. IDs that Atlas gave since are not given again.
+                    if t in shared: b.execute(f"INSERT INTO main.{quoted(t)}({','.join(shared[t])}) SELECT {','.join(shared[t])} FROM old.{quoted(t)} ORDER BY rowid")
+                b.execute("INSERT INTO audit(at,actor,action,result) VALUES(?,'recovery',?,?)",(datetime.now(timezone.utc).isoformat(),"recover:"+app,json.dumps(dict(copy=copy.name))))
+            # From here on a text is its bytes. One that cannot be read as text may be the damage, and an error would repeat it.
+            a.text_factory = b.text_factory = lambda text:("text",text)
+            wrong = [t for t in sorted(here-APPS[app]-{"audit"}) if not same(rows(a,t),rows(b,t))]
+            wrong += [t for t,names in shared.items() if not same(rows(b,t,names,"old"),rows(b,t,names))]
+            if not same(rows(a,"audit"),rows(b,"audit").fetchall()[:-1]): wrong.append("audit")
+            if wrong: raise ValueError("The new file is not right, so it was not made: "+", ".join(wrong))
+            told = {}
+            for t in mine:
+                was,now = Counter(rows(a,t)),Counter(rows(b,t))
+                told[t] = dict(go=(was-now).total(),come=(now-was).total(),stay=(was&now).total())
+        os.chmod(tmp,0o600)
+        os.link(tmp,dst)
+    return told
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)

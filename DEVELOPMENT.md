@@ -40,7 +40,9 @@ A small change needs tests of what it changes and a short description in the pul
 
 Everything else is **large or risky**. It gets a written spec before the code and a second reader before the merge, by the steps below. When in doubt, treat a change as large.
 
-For both, the rest holds: your own branch, every check passing on the final commit, nothing personal in the repository, the owner's yes where it is asked for, a merge commit and the handoff rules.
+For both, the rest holds: your own branch, every check passing on the final commit, nothing personal in the repository, the owner's yes where it is asked for and a merge commit.
+
+A small change needs no handoff file unless work is left open: its pull request says enough. A large change follows the handoff rules.
 
 ## Delivery record
 
