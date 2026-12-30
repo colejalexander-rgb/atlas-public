@@ -2,6 +2,9 @@
 
 One notice covers every problem found by the same check, and a problem is told once however often it repeats.
 Recovery is told after ten clear minutes, so a service that comes and goes causes two notices, not twenty.
+After a start, a silence that began before it is not told for a quarter of an hour: a computer that was off for the night has
+not had time to send its first reading (SAFE-5). Waking from sleep counts as a start, as Atlas did not run meanwhile.
+
 A service that vanishes from the readings has not recovered. Its alert stays open, unchecked, until the service is seen
 running for ten minutes, or has been missing for a day (it was removed), or the owner removes the host.
 """
@@ -21,6 +24,10 @@ LONGEST_PLAN = 7*24*3600
 KEPT,SHOWN = 200,20
 PER_SOURCE = 50      # open alerts kept for one host, so a faulty reporter cannot fill the list
 SILENCE = ("contact","condition")
+QUIET = 15*60        # after Atlas starts, a silence that began before the start waits this long
+started = core.now()     # when this Atlas started, which is when the server loaded this module, or when it last woke
+ASLEEP = 5*60            # a longer pause between two looks of the running server means that the computer slept
+looked = None            # when the running server last looked. None while no server runs
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS alerts(source TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, opened REAL NOT NULL,
@@ -29,9 +36,15 @@ def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY, at REAL NOT NULL, kind TEXT NOT NULL, lines TEXT NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS planned(source TEXT PRIMARY KEY, until REAL NOT NULL)")
 
+def woke(now):
+    """A computer that sleeps pauses Atlas and does not restart it. The long gap is taken as a start.
+    Every check asks, because a reading can arrive before the server's own next look."""
+    global started,looked
+    if looked is not None and now-looked>ASLEEP: started = looked = now
 def check(c):
     """Compare the latest readings with what has already been told."""
     now = core.now()
+    woke(now)
     c.execute("DELETE FROM planned WHERE until<=?",(now,))
     plans = {s for s, in c.execute("SELECT source FROM planned")}
     old = {(s,k):dict(told=t,clear=x,held=h,opened=o,text=text,times=n,missing=m) for s,k,t,x,h,o,text,n,m in
@@ -40,8 +53,11 @@ def check(c):
     hold = {}   # per source, whether an open problem could not be checked this time
     absent = {} # per host, whether an open problem is about a service the reading leaves out
     found = []
+    heard = {}   # per source, when it last reported, while the start is recent
+    starting = started<=now<started+QUIET
     for envelope, in c.execute("SELECT envelope FROM readings ORDER BY source").fetchall():
         r = json.loads(envelope); s = monitor.show(r); name = s["id"]
+        heard[name] = monitor.epoch(r["last_attempt_at"])
         last = monitor.epoch(r["last_success_at"])
         away = name in plans or (r["payload"]["planned"] and last is not None and now-last<SELF_PLANNED)
         found.append((name,s["feed"],s["planned"],away,monitor.problems(s)))
@@ -49,6 +65,9 @@ def check(c):
     # A home DNS resolver is watched the same way, but has no planned shutdown: the house depends on it.
     # So are the listed services, which are quiet while their host is off.
     import resolver, services
+    if starting:
+        heard.update(("dns:"+n,at) for n,at in c.execute("SELECT name,at FROM resolvers"))
+        heard.update(("service:"+i,at) for i,at in c.execute("SELECT service,at FROM service_latest"))
     for name,feed,problems,unread in resolver.alerting(c)+services.alerting(c):
         found.append((name,feed,False,False,problems)); hold[name] = unread.__contains__
     for name,feed,planned,away,problems in found:
@@ -65,7 +84,8 @@ def check(c):
                 c.execute("UPDATE alerts SET text=?,held=?,times=times+?,clear_since=NULL,missing_since=NULL WHERE source=? AND key=?",
                     (row["text"] if fainter else a["text"],held,row["clear"] is not None and not fainter,name,key))
             waited = level=="problem" or now-row["opened"]>=GRACE
-            if not held and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):
+            quiet = starting and key=="contact" and heard.get(name,now)<started
+            if not held and not quiet and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):
                 c.execute("UPDATE alerts SET told=? WHERE source=? AND key=?",(level,name,key)); problem.append(a["text"])
     for (name,key),row in old.items():
         if (name,key) in seen: continue
@@ -98,10 +118,16 @@ def check(c):
 def tick():
     with store() as c: check(c)
 async def forever():
-    while True:
-        await asyncio.sleep(EVERY)
-        try: await asyncio.to_thread(tick)
-        except Exception as error: print("Alert check failed:",error,file=sys.stderr)
+    global looked
+    looked = core.now()
+    try:
+        while True:
+            await asyncio.sleep(EVERY)
+            woke(core.now())      # before the check, so that a check that fails does not lose the gap
+            looked = core.now()
+            try: await asyncio.to_thread(tick)
+            except Exception as error: print("Alert check failed:",error,file=sys.stderr)
+    finally: looked = None
 
 def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
 def view(c):

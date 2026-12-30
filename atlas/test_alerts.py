@@ -1,5 +1,5 @@
 """Alerts: one notice per problem, one per recovery, and silence during a planned shutdown."""
-import contextlib, io, sqlite3, time, unittest
+import contextlib, io, os, sqlite3, time, unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 from fastapi.testclient import TestClient
@@ -108,6 +108,65 @@ class Alerts(ApiCase):
         self.refused(404,"owner","alerts/planned",source="nope",until=self.iso(HOUR))
         for who in ("rep","phone"): self.refused(403,who,"alerts/planned",source="pc",until=self.iso(HOUR))
         self.planned(); self.ok("owner","alerts/planned",source="pc",until=None); self.assertEqual(self.view()["planned"],[])
+    def restart(self,off):
+        """The computer, and Atlas with it, was off this long. No check ran meanwhile."""
+        self.clock += off
+        p = patch.object(alerts,"started",self.clock); p.start(); self.addCleanup(p.stop)
+    def test_after_a_night_off_the_silence_waits_a_quarter_of_an_hour(self):
+        self.report(); self.restart(9*HOUR)
+        for _ in range(14): self.later(MIN)
+        self.assertEqual(self.told(),[])
+        self.later(2*MIN); self.later(HOUR)
+        self.assertEqual(self.told(),[("problem",["No current reading from pc"])])
+    def sleep(self,long):
+        """The computer slept with Atlas running: its clock moved on and nothing looked meanwhile."""
+        for name,value in (("started",self.clock-HOUR),("looked",self.clock)):
+            p = patch.object(alerts,name,value); p.start(); self.addCleanup(p.stop)
+        self.clock += long
+    def test_after_a_night_asleep_the_silence_waits_too(self):
+        self.report(); self.sleep(9*HOUR)
+        for _ in range(8): self.later(MIN); alerts.looked = self.clock      # as the running server does
+        self.assertEqual(self.told(),[])
+        self.report(); self.later(30); self.assertEqual((self.told(),self.view()["open"]),([],[]))
+    def test_a_host_still_silent_after_a_sleep_is_told_once(self):
+        self.report(); self.sleep(9*HOUR)
+        for _ in range(20): self.later(MIN); alerts.looked = self.clock
+        self.assertEqual(self.told(),[("problem",["No current reading from pc"])])
+    def test_a_reading_that_arrives_before_the_first_look_after_a_sleep_tells_nothing(self):
+        self.report(); self.later(5*MIN+30)      # silent for a moment when the computer fell asleep, and not told yet
+        self.sleep(9*HOUR); self.report("nas")
+        self.assertEqual(self.told(),[])
+    def test_the_running_server_notices_a_sleep_by_itself(self):
+        self.report(); p = patch.object(alerts,"started",self.clock-HOUR); p.start(); self.addCleanup(p.stop)
+        def until(what):
+            end = time.time()+5
+            while not what() and time.time()<end: time.sleep(.01)
+            self.assertTrue(what())
+        with patch.object(alerts,"EVERY",.02), TestClient(app.app,base_url="http://localhost"):
+            until(lambda:alerts.looked==self.clock)
+            self.clock += 9*HOUR
+            until(lambda:alerts.looked==self.clock)
+            self.assertEqual(alerts.started,self.clock)
+        self.assertEqual((alerts.looked,self.told()),(None,[]))
+    def test_a_host_that_reports_within_the_quarter_is_never_told(self):
+        self.report(); self.restart(9*HOUR); self.later(30); self.later(10*MIN); self.report(); self.later(30)
+        self.assertEqual((self.told(),self.view()["open"]),([],[]))
+    def test_a_silence_that_begins_while_atlas_runs_is_told_as_before(self):
+        self.report(); self.restart(9*HOUR); self.report()
+        self.later(5*MIN+5); self.later(2*MIN)
+        self.assertEqual(self.told(),[("problem",["No current reading from pc"])])
+    def test_after_a_start_other_problems_are_told_at_once(self):
+        self.report(); self.restart(9*HOUR); self.later(30); self.report("nas",down=["web"])
+        self.assertEqual(self.told(),[("problem",["nas: web is stopped"])])
+        self.report(disk_pct=95); self.assertEqual(self.told()[-1],("problem",["pc: disk is 95% full"]))
+    def test_a_silent_resolver_and_service_wait_too(self):
+        dns = dict(resolver="pihole",answering=True,api_ok=True,blocking="enabled")
+        self.ok("rep","dns/report",**dns)
+        self.ok("owner","services",id="files",name="Files")
+        with patch.dict(os.environ,ATLAS_LIVE_STATUS="on"): self.ok("rep","services/report",service="files",simulated=False,observed_at=self.iso(),state="running")
+        self.restart(9*HOUR); self.later(3*MIN); self.later(3*MIN); self.assertEqual(self.told(),[])
+        self.later(10*MIN); self.later(3*MIN)
+        self.assertEqual(sorted(l for _,lines in self.told() for l in lines),["No current DNS reading from pihole","No current reading for Files"])
     def test_alerts_keep_working_while_work_is_stopped(self):
         self.report(); self.ok("owner","controls/stop"); self.report(down=["web"]); self.later(MIN)
         self.assertEqual([n["lines"] for n in self.get("owner","overview")["alerts"]["notices"]],[["pc: web is stopped"]])
