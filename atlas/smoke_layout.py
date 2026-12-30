@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as d:
                 note(f"{theme} signed out",page.evaluate(CHECK,True)); page.click("#theme")
             # Sign in and move around without a mouse.
             page.focus("#token"); page.keyboard.type(TOKEN); page.keyboard.press("Tab"); page.keyboard.press("Enter")
-            page.get_by_text("Authenticated simulation").wait_for()
+            page.get_by_text("Signed in to Atlas").wait_for()
             reached,first = {},None
             page.evaluate("document.activeElement.blur()")
             for _ in range(60):   # Tab passes through the page itself once, then starts again at the top.
@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory() as d:
             page.get_by_text("Stop all work").press("Enter"); page.get_by_text("Resume work").wait_for()
             if not lands(page,"n.textContent.trim()==='Show menu'"): found.append("keyboard: focus is lost with the menu hidden")
             note("stopped",page.evaluate(CHECK,False)); page.get_by_text("Resume work").click(); page.get_by_text("Stop all work").wait_for()
-            page.reload(); page.fill("#token",TOKEN); page.click("#connect"); page.get_by_text("Authenticated simulation").wait_for()
+            page.reload(); page.fill("#token",TOKEN); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for()
             if hidden.is_visible(): found.append("The hidden menu came back after a reload")
             page.get_by_text("Show menu").click(); hidden.wait_for()
             note("page",errors)

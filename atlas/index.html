@@ -2438,7 +2438,7 @@ function forecastForm(){
 }
 const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readings · Controls simulated'
 // GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
-function showTag(live=overview?.live){const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',hunt.data?.held&&'Job Search',fin.data?.records&&'Finance',bur.data?.places.length&&'Burble'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showTag(live=overview?.live){const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',hunt.data?.held&&'Job Search',fin.data?.records&&'Finance',bur.data?.places.length&&'Burble',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)
@@ -3095,7 +3095,7 @@ function signedIn(yes){
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')
 // Copying on a phone can add space around a sign-in. Space inside stays, because an owner's own one may have it.
-$('#connect').onclick=async()=>{const typed=$('#token').value.replace(/[\r\n\t]+/g,'').trim();if(overview&&!typed)return again($('#connect'));if(typed&&typed!==credential){pendingWrites.clear();if(overview){overview=null;signedIn(false)}}const current=++session;ws.replaceChildren();credential=typed||credential;$('#token').value='';try{await refresh();if(current===session){signedIn(true);wm.textContent="Authenticated simulation"}}catch(e){if(current!==session)return;wm.textContent=e.message+(typed&&/revoked identity/.test(e.message)?'. You entered '+typed.length+' characters'+(/\s/.test(typed)?', with a space inside':'')+'. A sign-in made by Atlas has 43 and no spaces.':'');overview=null;signedIn(false)}}
+$('#connect').onclick=async()=>{const typed=$('#token').value.replace(/[\r\n\t]+/g,'').trim();if(overview&&!typed)return again($('#connect'));if(typed&&typed!==credential){pendingWrites.clear();if(overview){overview=null;signedIn(false)}}const current=++session;ws.replaceChildren();credential=typed||credential;$('#token').value='';try{await refresh();if(current===session){signedIn(true);wm.textContent="Signed in to Atlas"}}catch(e){if(current!==session)return;wm.textContent=e.message+(typed&&/revoked identity/.test(e.message)?'. You entered '+typed.length+' characters'+(/\s/.test(typed)?', with a space inside':'')+'. A sign-in made by Atlas has 43 and no spaces.':'');overview=null;signedIn(false)}}
 function leave(why){session++;pendingWrites.clear();credential='';endPasskey(passkeys.token);passkeys.token='';devicesBox.replaceChildren();deviceName.value='';deviceSaid.textContent='';overview=null;$('#token').value='';signedIn(false);wm.textContent=why}
 $('#disconnect').onclick=()=>leave('Disconnected')
 </script></html>

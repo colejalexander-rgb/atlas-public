@@ -36,7 +36,7 @@ def comes(read,want,seconds=8):
 
 def sign_in(page,url,token=TOKEN):
     page.set_default_timeout(8000); page.goto(url)
-    page.fill("#token",token); page.click("#connect"); page.get_by_text("Authenticated simulation").wait_for()
+    page.fill("#token",token); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for()
 
 def looks(page,widths=WIDTHS):
     """Every width in both themes, as (width, theme)."""

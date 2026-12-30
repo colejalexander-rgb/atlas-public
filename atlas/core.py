@@ -304,7 +304,7 @@ def apply_home(c,actor,req):
 @router.post("/home")
 def home(req:Device,authorization:str|None=Header(None)):
     return mutate(authorization,"home","home",req,lambda c,actor:apply_home(c,actor,req))
-import alerts, controls, costs, crew, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, versions, workflow
+import alerts, changes, controls, costs, crew, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, versions, workflow
 from insights import usage, samples
 
 @router.get("/audit")
@@ -341,7 +341,7 @@ def overview(authorization:str|None=Header(None)):
         notes=[dict(project=x[0],revision=x[1],note=x[2]) for x in c.execute("SELECT * FROM project_memory")]
         shown_device=device(c)
         shown_device["power"]=power.view(c,shown_device["state"])
-        return dict(identity=identity(c,actor),usage_log=usage_log.view(c,attempts),history=metrics.view(c),radio=radio.view(c),compare=compare.view(c),projects=projects.view(c),dns=resolver.view(c,actor=="owner"),status=monitor.view(c),live=monitor.live(c),controls=controls.controls(c),providers=pauses.listing(c),pool=pool.view(c),modes=modes.view(c),schedules=schedules.view(c),presence=presence.view(c),costs=costs.view(c),fuel=fuel.view(c),crew=crew.view(c),opinions=opinions.waiting(c),alerts=alerts.view(c),approvals=controls.listing(c,actor),tasks=tasks,reviews=reviews.listing(c),usage=usage(attempts),attempts=attempts,accepted=sum(t["status"]=="accepted" for t in tasks),actual_paid_spend=0,mode="simulation",device=shown_device,memory=notes,audit_count=c.execute("SELECT count(*) FROM audit").fetchone()[0])
+        return dict(identity=identity(c,actor),usage_log=usage_log.view(c,attempts),history=metrics.view(c),radio=radio.view(c),compare=compare.view(c),projects=projects.view(c),dns=resolver.view(c,actor=="owner"),status=monitor.view(c),live=monitor.live(c),real_changes=actor=="owner" and changes.real(c),controls=controls.controls(c),providers=pauses.listing(c),pool=pool.view(c),modes=modes.view(c),schedules=schedules.view(c),presence=presence.view(c),costs=costs.view(c),fuel=fuel.view(c),crew=crew.view(c),opinions=opinions.waiting(c),alerts=alerts.view(c),approvals=controls.listing(c,actor),tasks=tasks,reviews=reviews.listing(c),usage=usage(attempts),attempts=attempts,accepted=sum(t["status"]=="accepted" for t in tasks),actual_paid_spend=0,mode="simulation",device=shown_device,memory=notes,audit_count=c.execute("SELECT count(*) FROM audit").fetchone()[0])
 
 # Imported only after the existing router and helpers are defined.
 from worker_api import worker_router

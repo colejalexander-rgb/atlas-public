@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The check every 30 seconds leaves the page and the keyboard alone.
     open_row(page,"zz-stopped"); page.evaluate("scrollTo(0,600)"); at = page.evaluate("scrollY"); page.evaluate("loadServices()"); page.wait_for_timeout(300); expect(at>0 and page.evaluate("scrollY")==at,"a refresh scrolls the page")
     row(page,"zz-stopped").locator("summary").focus(); page.evaluate("window.wait=loadServices(),document.querySelector('#theme').focus(),window.wait"); expect(page.evaluate("document.activeElement.id")=="theme","a refresh takes the keyboard back")
-    page.click("#disconnect"); page.fill("#token",TOKEN); page.click("#connect"); page.get_by_text("Authenticated simulation").wait_for(); section(page,"Services"); row(page,"zz-stopped").wait_for(); expect(row(page,"zz-stopped").get_attribute("open") is None,"an open row survives signing out")
+    page.click("#disconnect"); page.fill("#token",TOKEN); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for(); section(page,"Services"); row(page,"zz-stopped").wait_for(); expect(row(page,"zz-stopped").get_attribute("open") is None,"an open row survives signing out")
     page.click("#disconnect"); expect(text(page)=="","something stays after disconnect"); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("The Services section passed at 4 widths and in every state")

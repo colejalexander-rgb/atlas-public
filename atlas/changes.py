@@ -126,6 +126,10 @@ def show(c,repo,x,fresh,now):
         required=None if x["checks"] is None else len(x["checks"]),checked_at=iso(x["checked"]),left_out=x["left_out"],
         task=owned_task(c,x["task"]) if x["mine"] and x["task"] else None)
 
+def real(c):
+    """Whether a list from GitHub itself is held, so the page never calls it sample data."""
+    return c.execute("SELECT EXISTS(SELECT 1 FROM change_projects p JOIN change_latest l ON l.repo=p.repo WHERE p.simulated=0 AND l.reading IS NOT NULL)").fetchone()[0]==1
+
 @router.get("")
 def listing(authorization:str|None=Header(None)):
     """For the owner alone: a sign-in that may read could belong to an agent, and strangers write these titles."""
