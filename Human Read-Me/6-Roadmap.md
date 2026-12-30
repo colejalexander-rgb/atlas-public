@@ -47,7 +47,7 @@ Each app is compared with the old one on the same input, and has a tested way ba
 
 ### Also next: Atlas as the place where you build software
 
-You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done. The second works with made-up changes and waits for your yes before it asks GitHub. Each step is useful alone:
+You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done. You said yes to the second, and it is being switched on for the desktop. Each step is useful alone:
 
 1. **Public projects are tested by GitHub**, which is free for them.
 2. **You see every change and its tests in Atlas**, on your phone too.

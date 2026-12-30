@@ -1,9 +1,9 @@
 """The pull request reader against a pretend GitHub and a pretend Atlas on this machine. Nothing outside is contacted."""
-import contextlib, io, json, os, re, sys, tempfile, threading, time, unittest, urllib.parse
+import contextlib, io, json, os, re, subprocess, sys, tempfile, threading, time, unittest, urllib.parse
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
-import changes_reader as cr
+import changes_reader as cr, dns_reporter
 
 APP,OK = 15368,("completed","success")
 class Pretend:
@@ -242,5 +242,38 @@ class Program(Case):
             for flag in ("--base","--github"): self.assertIn("must use https",self.run_it(flag,bad)[1])
     def test_units(self):
         out,_ = self.run_it("--units",str(self.dir/"u")); text = (self.dir/"u/atlas-changes.service").read_text(); self.assertIn("Nothing is scheduled",out); self.assertIn(" --live",text); self.assertNotIn("{",text); self.assertIn("600",(self.dir/"u/atlas-changes.timer").read_text())
+    def test_the_log_says_how_each_run_ended(self):
+        log = self.dir/"log.txt"; self.repo.pull(1); run = lambda:(self.run_it("--log",str(log)),log.read_text().splitlines()[-1])[1]
+        self.assertRegex(run(),r"^\d{4}-\d\d-\d\d \d\d:\d\d UTC Told Atlas: maker/tool 1 open$")
+        self.hub.instead = {"/pulls":(500,b"",{})}; self.assertIn("Told Atlas: maker/tool unreachable",run())
+        self.atlas.code = 403; self.assertIn("Failed: maker/tool: Atlas refused",run())
+        with mock.patch.object(cr,"readings",side_effect=ZeroDivisionError("private words")), self.assertRaises(ZeroDivisionError): run()
+        self.assertIn("Failed: ZeroDivisionError",(text := log.read_text())); self.assertNotIn("private words",text); self.assertNotIn("sample-token",text)
+        log.write_text("old\n"*1000); run(); self.assertEqual(cr.KEEP,len(log.read_text().splitlines()))
+        log.unlink(); log.mkdir(); self.atlas.code = 200; self.hub.instead = {}; self.assertEqual(("",None),self.run_it("--log",str(log)))
+        self.assertIsNone(cr.options([]).log)
+    def test_without_a_window_there_is_nowhere_to_print(self):
+        self.repo.pull(1)      # as under pythonw
+        with mock.patch.object(sys,"stdout",None), mock.patch.object(sys,"stderr",None):
+            cr.main(["--base",self.base,"--github",self.hub_url,"--token-file",str(self.dir/"token"),"--state",str(self.state),"--live"])
+        self.assertEqual(1,len(self.atlas.got))
+
+ME = "S-1-5-21-1-2-3-1001"
+class Windows(Case):
+    """The Windows side with a pretend answer from PowerShell. What Windows itself says is not tried here."""
+    def test_only_the_owners_own_file_will_do(self):
+        good = f"{ME}\r\nAllow S-1-5-18\r\nAllow S-1-5-32-544\r\nAllow {ME}\r\n"; self.assertTrue(dns_reporter.private(good)); self.assertTrue(dns_reporter.private(good+"Deny S-1-1-0\r\n"))
+        for other in ("S-1-1-0","S-1-5-11","S-1-5-32-545","S-1-5-21-1-2-3-1002","S-1-5-21-1-2-3-10011",""): self.assertFalse(dns_reporter.private(good+f"Allow {other}\r\n"),other)
+        for odd in ("",ME,"Allow S-1-5-18","\n\n",f"Allow {ME}\nAllow {ME}",good+"Something else"): self.assertFalse(dns_reporter.private(odd),odd)
+    def test_a_token_others_can_read_is_refused(self):
+        self.repo.pull(1); os.chmod(self.dir/"token",0o644); says = dict(return_value=f"{ME}\nAllow {ME}\n")
+        with mock.patch.object(dns_reporter,"WINDOWS",True):
+            with mock.patch.object(dns_reporter,"windows_access",**says): self.read("--log",str(self.dir/"log"))
+            for wrong,why in ((dict(return_value=f"{ME}\nAllow S-1-5-11\n"),"Other users can read"),(dict(side_effect=FileNotFoundError),"Cannot tell"),(dict(side_effect=subprocess.TimeoutExpired("x",1)),"Cannot tell")):
+                with mock.patch.object(dns_reporter,"windows_access",**wrong): self.assertIn(why,self.run_it("--log",str(self.dir/"log"))[1]); self.assertEqual([],self.asked())
+            (self.dir/"token").unlink(); self.assertIn("Cannot read",self.run_it("--log",str(self.dir/"log"))[1])
+    def test_its_files_have_a_place_of_their_own(self):
+        with mock.patch.object(dns_reporter,"WINDOWS",True): a = cr.options([])
+        self.assertEqual([str(Path.home()/"AtlasReader"/n) for n in ("token","state.json","log.txt")],[a.token_file,a.state,a.log])
 
 if __name__=="__main__": unittest.main()

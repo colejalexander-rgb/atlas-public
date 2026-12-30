@@ -65,5 +65,9 @@ class Syntax(unittest.TestCase):
         # Everything else is what was rehearsed.
         first = config(*files[:3],whole=True,ATLAS_OWNER_TOKEN="made-up-"*5)["services"]["atlas"]
         self.assertEqual({**first,"restart":"unless-stopped"},s)
+        # Real readings are off until the owner says on, and then only here, not in a rehearsal.
+        self.assertEqual("",s["environment"]["ATLAS_LIVE_STATUS"])
+        for some,want in ((files[:3],""),(files,"on")):
+            self.assertEqual(want,config(*some,whole=True,ATLAS_OWNER_TOKEN="made-up-"*5,ATLAS_LIVE_STATUS="on")["services"]["atlas"]["environment"]["ATLAS_LIVE_STATUS"])
 
 if __name__=="__main__": unittest.main()
