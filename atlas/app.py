@@ -3,6 +3,7 @@ import asyncio, importlib, os, sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 from settings import database, setting
+import sections
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
@@ -179,8 +180,10 @@ async def private_access(request,call_next):
                  and "https" in (request.url.scheme,forwarded))
     if not allowed:
         return JSONResponse({"detail":"Invalid host or transport"},400)
-    if private and request.url.path.rstrip("/") in ("/state","/event"):
-        return JSONResponse({"detail":"Practice disabled"},404)
+    if request.url.path.rstrip("/") in ("/state","/event"):
+        # The page reads "Practice off" as: no demo before the sign-in, and nothing to call sample data (PAGE-01).
+        if not sections.practice(): return JSONResponse({"detail":"Practice off"},404)
+        if private: return JSONResponse({"detail":"Practice disabled"},404)
     return await call_next(request)
 
 app.add_middleware(Guard)      # added last, so it is asked first
