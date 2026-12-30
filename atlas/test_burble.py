@@ -92,6 +92,22 @@ class Importing(Private):
         self.bring(); s = self.get("owner","burble")["settings"]; self.change(2,dict(s,maxDistanceMi=300))
         self.assertEqual(dict(settings="kept",places="same"),self.bring()); self.assertEqual(300,self.get("owner","burble")["settings"]["maxDistanceMi"])
         self.assertEqual(dict(settings="imported",places="same"),self.bring(replace=True)); self.assertEqual(175,self.get("owner","burble")["settings"]["maxDistanceMi"])
+    def test_the_list_alone_leaves_the_settings(self):
+        def alone(places=PLACES,**more): return burble_import.bring(burble_import.read(None,self.write(places=places)[1]),self.http,OWNER,**more)
+        fresh = self.get("owner","burble")["settings"]
+        self.assertEqual(dict(places="imported"),alone()); here = self.get("owner","burble")
+        self.assertEqual((fresh,len(PLACES),(1,2)),(here["settings"],len(here["places"]),self.state())); self.assertIsNone(here["settings"]["homeLat"])
+        self.assertEqual(dict(places="same"),alone())
+        self.assertEqual(dict(settings="imported",places="same"),self.bring())       # an export can still follow
+        self.change(2,dict(self.get("owner","burble")["settings"],maxDistanceMi=300)); typed = self.get("owner","burble")["settings"]
+        self.assertEqual(dict(places="kept"),alone(PLACES[:2])); self.assertEqual(dict(places="imported"),alone(PLACES[:2],replace=True))
+        self.assertEqual((typed,2,(3,3)),(self.get("owner","burble")["settings"],len(self.get("owner","burble")["places"]),self.state()))
+    def test_a_setting_typed_during_the_list_import_is_not_lost(self):
+        class Busy:
+            def get(me,*a,**k): return self.http.get(*a,**k)
+            def post(me,*a,**k): self.change(1,dict(self.get("owner","burble")["settings"],maxDistanceMi=300)); return self.http.post(*a,**k)
+        with self.assertRaisesRegex(burble_import.Problem,"at the same moment"): burble_import.bring(burble_import.read(None,self.write()[1]),Busy(),OWNER)
+        self.assertEqual(300,self.get("owner","burble")["settings"]["maxDistanceMi"])
     def test_one_bad_value_stops_all_of_it(self):
         cases = [(changed(EXPORT,p,v),PLACES) for p,v in ((("weather","homeLat"),0),(("weather","homeLat"),None),(("weather","homeLat"),"1"),(("weather","maxDistanceMi"),True),(("weather","homeLat"),0),(("weather","homeLon"),0),(("weather","preferences","maximumWindKt"),40),
             (("weather","dzOverrides","900002"),5),(("weather","dzOverrides","900002","extra"),5),(("weather","hiddenDzIds"),"900003"),(("boards",0,"dzId"),0),(("boards",1,"dzId"),900001),(("columns",),"4"),(("columns",),2),(("version",),2))]
@@ -141,6 +157,11 @@ class Importing(Private):
                 self.change(2,dict(self.get("owner","burble")["settings"],columns=1)); self.assertEqual(0,burble_import.main([*run,"--url","http://localhost"]))
             self.assertEqual(1,burble_import.main([*run,"--url","http://atlas.example"]))
             with patch.dict(os.environ,{"ATLAS_OWNER_TOKEN":""}): self.assertEqual(1,burble_import.main([*run,"--url","http://localhost"]))
+        few = io.StringIO()
+        with contextlib.redirect_stdout(few),patch.object(burble_import.httpx,"Client",Client):
+            for more in ([],["--url","http://localhost"]): self.assertEqual(0,burble_import.main(["--places",p,*more]))
+        self.assertIn("a list of 4 drop zones. The settings in Atlas stay",few.getvalue()); self.assertIn("The places were already there",few.getvalue())
+        self.assertNotIn("The settings were",few.getvalue()); self.assertFalse([w for w in PRIVATE if w in few.getvalue()])
         for words in ("2 boards, 1 hidden, 1 corrected positions and a list of 4 drop zones","settings were imported and match","settings DIFFER","has to start with https"): self.assertIn(words,out.getvalue())
         self.assertFalse([w for w in PRIVATE if w in out.getvalue()])
 

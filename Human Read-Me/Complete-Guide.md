@@ -708,7 +708,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
     node test.js
 
-**Not yet.** Your drop zones and settings have to be brought over from the older app first. The load boards are not in Atlas.
+**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not in Atlas.
 
 ### Parked projects
 
