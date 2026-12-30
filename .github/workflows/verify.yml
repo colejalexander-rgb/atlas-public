@@ -1,4 +1,6 @@
 name: Portable acceptance
+# The work is divided over several computers. GitHub requires the jobs named portable, docker and browser before a merge.
+# Each of them only reports whether all of its shares passed, so a share can be added without changing that rule. A new job must also be listed in their needs.
 on:
   workflow_dispatch:
   pull_request:
@@ -9,10 +11,14 @@ concurrency:   # A newer push to the same pull request stops the run it replaces
   group: verify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 jobs:
-  portable:
+  portable-share:
     if: vars.ATLAS_CI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,8 +30,10 @@ jobs:
         with:
           node-version: '24'
       - run: python -m pip install -r atlas/requirements.txt
-      - run: python verify.py
-  docker:
+      - run: python verify.py --part ${{ matrix.part }}/${{ strategy.job-total }}
+        env:
+          ATLAS_JOBS: '4'
+  sandbox:
     if: vars.ATLAS_CI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -41,9 +49,22 @@ jobs:
       - name: Try to break out of the agents' sandbox
         run: ATLAS_NEEDS_BOX=1 python -m unittest -v test_box
         working-directory: atlas
+  image:
+    if: vars.ATLAS_CI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker compose config --quiet
       - run: docker compose build atlas
-      - run: docker compose run --rm --no-deps atlas python -m unittest -v
+      - name: Run every Atlas test in the image, a few files at a time
+        run: |   # The slowest file goes first. Each group prints its own output in one piece. xargs fails when any group fails.
+          set -o pipefail
+          (cd atlas && ls test_hostile.py && ls test_*.py | grep -vx test_hostile.py) | sed 's/\.py$//' | xargs -P 4 -n 2 sh -c '
+            said=$(docker compose run --rm --no-deps -T atlas python -m unittest -v "$@" 2>&1 </dev/null); code=$?
+            printf "%s\n" "== $*" "$said"; exit $code' sh
       - name: Start the desktop rehearsal, ask it two questions and stop it
         run: |
           ATLAS_OWNER_TOKEN=$(openssl rand -hex 32); export ATLAS_OWNER_TOKEN
@@ -54,10 +75,14 @@ jobs:
           curl -fsS http://127.0.0.1:8876/v1/health
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8876/v1/overview)" = 401
           docker compose $files down
-  browser:
+  browser-share:
     if: vars.ATLAS_CI_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,8 +92,35 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r atlas/requirements.txt playwright==1.66.1
       - run: python -m playwright install --with-deps chromium
-      - name: python verify.py --browser-only
+      - name: python verify.py --browser-only, one share
         run: |
           CHROMIUM_PATH=$(python -c "from playwright.sync_api import sync_playwright as p; b = p().start(); print(b.chromium.executable_path); b.stop()")
           export CHROMIUM_PATH
-          python verify.py --browser-only
+          python verify.py --browser-only --part ${{ matrix.part }}/${{ strategy.job-total }}
+  portable:   # Runs even after a failure, because GitHub counts a skipped job as passed.
+    if: always() && vars.ATLAS_CI_ENABLED == 'true'
+    needs: [portable-share]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ', ') }}
+  docker:   # Runs even after a failure, because GitHub counts a skipped job as passed.
+    if: always() && vars.ATLAS_CI_ENABLED == 'true'
+    needs: [sandbox, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success, success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ', ') }}
+  browser:   # Runs even after a failure, because GitHub counts a skipped job as passed.
+    if: always() && vars.ATLAS_CI_ENABLED == 'true'
+    needs: [browser-share]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ', ') }}

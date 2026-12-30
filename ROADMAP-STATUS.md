@@ -36,7 +36,7 @@ For later agent changes see the [usage and worker references](DEVELOPMENT.md#whe
 | Going back to an earlier commit brought back its old approval | 27 | ec1903eafaf0 | No way past it found |
 
 - **Tests.** On 30 December `python verify.py --browser` passed 50 of 50 gates on Linux with made-up data. The tests that need restic and PowerShell were run there separately and passed. The sandbox's escape tests run in the hosted Docker job. Nothing has been run by the browser checks on Windows or a phone.
-- **Hosted CI** is on since 28 December, by Cole's decision. On each pull request it runs three jobs side by side: the portable checks, the Docker checks and the browser checks. It does not include the encrypted restore rehearsal, so `python verify.py --browser` is still run locally with restic.
+- **Hosted CI** is on since 28 December, by Cole's decision. On each pull request it runs every portable, Docker and browser check, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic after a change to backups.
 
 ## What is next
 

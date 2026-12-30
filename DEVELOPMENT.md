@@ -54,10 +54,10 @@ For agent work, check the archived Harness quota freshness rules and routing tes
 
 | Check | Trigger and limits |
 | --- | --- |
-| Portable tests and replicated files | Run `python verify.py` locally. Inspect skips even on success. |
+| Portable tests and replicated files | The pull request runs `python verify.py`. Locally run the tests of what changed. Inspect skips even on success. |
 | Date under each title | `python process/dates.py`, also inside verify.py. The hosted check has no Git history, so it finds missing dates but not old ones. |
 | Browser workflows | Run `CHROMIUM_PATH=/path/to/chromium python verify.py --browser` with Playwright for UI changes. GitHub also runs the browser checks on each pull request. |
-| Hosted tests and Docker | [Workflow](.github/workflows/verify.yml) runs on PRs to main or dispatch only with ATLAS_CI_ENABLED set to true. Check actual run status. Since 30 December 2026 main takes changes only through a pull request and refuses force pushes and deletion. The checks are not required by GitHub yet, so confirm that they passed before a merge. Never connect a home computer as a runner here: a stranger's pull request can rewrite the workflow. |
+| Hosted tests and Docker | [Workflow](.github/workflows/verify.yml) runs on PRs to main or dispatch only with ATLAS_CI_ENABLED set to true. Check actual run status. Since 30 December 2026 main takes changes only through a pull request and refuses force pushes and deletion. GitHub also refuses a merge until the jobs named portable, docker and browser have passed. Those three only report on the shares that do the work, so the shares can change as long as each job of shares stays in their `needs`. Renaming one of the three blocks every merge until the owner changes the rule for main. Never connect a home computer as a runner here: a stranger's pull request can rewrite the workflow. |
 | Completion of a feature recorded in Atlas | Atlas refuses it until every agreed check, a review by a separate credential and the owner's decision are in for the current commit. It cannot see GitHub, so it does not stop a merge. |
 | Scope, review, acceptance, release, rollback and handoff in GitHub | Manual. The [PR template](.github/pull_request_template.md) prompts for evidence. It cannot enforce decisions. |
 
