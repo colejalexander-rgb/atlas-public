@@ -44,7 +44,7 @@ def stations():
     row = lambda id,lat,lon:[f"METAR {id} AUTO 10SM CLR 07/05",id,at,lat,lon,*[""]*9]
     out = io.StringIO(); csv.writer(out).writerows([head,row("ZZZA","12.4","-30.3"),*(row(f"X{n}","-99.99","-99.99") for n in range(3)),*(row(f"Y{n}","-70.0","100.0") for n in range(4100))]); return gzip.compress(out.getvalue().encode(),1)
 
-START = "import os,sys,uvicorn,app,burble_weather as w; w.HOSTS.update(dict.fromkeys(w.HOSTS,sys.argv[2])); uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),log_level='critical')"
+START = "import os,sys,uvicorn,app,burble_weather as w; w.HOSTS.update(dict.fromkeys(w.HOSTS,sys.argv[2])); app.READ_WAIT=app.WRITE_WAIT; uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),log_level='critical')"
 @contextmanager
 def fetching(source,broken=(),slow=0):
     """Atlas with fetching switched on for this check only, and pointed at the made-up services."""
