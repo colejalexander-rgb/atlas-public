@@ -1,0 +1,27 @@
+# A second Atlas beside the installed one, to try a rebuild from a copy of the backup. See HOST.md section 7.
+# It has a project, a volume and a port of its own, every switch that lets Atlas ask outside is off, and it starts only
+# when told. From the repository root, with ATLAS_OTHER_TOKEN set to a fresh random owner token:
+#   docker compose -p atlas-rebuild -f atlas/compose.yaml -f atlas/compose.rebuild.yaml up --build -d --wait
+# Keep the -p. Without it a COMPOSE_PROJECT_NAME set elsewhere would decide which project these words act on.
+name: atlas-rebuild
+services:
+  atlas:
+    restart: "no"
+    ports: !override ["127.0.0.1:8877:8000"]
+    environment:   # empty here wins over anything in a .env file
+      ATLAS_OWNER_TOKEN: ${ATLAS_OTHER_TOKEN:?set ATLAS_OTHER_TOKEN to a fresh random owner token for the rebuild}
+      ATLAS_TS_HOST: ""
+      ATLAS_PASSKEYS: ""
+      ATLAS_CHAT: ""
+      ATLAS_BURBLE_WEATHER: ""
+      ATLAS_JOB_FETCH: ""
+      ATLAS_LIVE_STATUS: ""
+    volumes: !override ["state:/state"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 384m
+    memswap_limit: 384m
+    pids_limit: 128

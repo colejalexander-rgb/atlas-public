@@ -2,7 +2,15 @@
 
 *Last edited 30 December 2026.*
 
-Four tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. One copies the database of an installed Atlas to another disk, as in [HOST.md section 6](../HOST.md#6-installed-on-the-desktop). None installs anything on a real computer.
+Six tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Three look after an installed Atlas:
+
+| Program | What it does | Exact lines |
+|---|---|---|
+| desktop_backup.py | Copies the database to another disk, tests a restore and puts a copy back. With `--unless-newer 20` an hourly task makes about one copy a day | [HOST.md section 6](../HOST.md#6-installed-on-the-desktop) |
+| rebuild_check.py | Compares a second Atlas, rebuilt from a copy, with the running one. Says same or different and nothing else | [HOST.md section 7](../HOST.md#try-the-rebuild-beside-the-running-atlas) |
+| desktop_reporter.py | Sends the desktop's state and backup age to Status, with a sign-in that can only send readings | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
+
+None installs anything on a real computer.
 
 ## Plan, on Windows
 
