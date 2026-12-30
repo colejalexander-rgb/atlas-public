@@ -9,7 +9,7 @@ Anything that cannot be read is sent as missing, never as zero.
 The API paths and field names are those of Pi-hole v6. Each Pi-hole serves its own reference at
 /api/docs: check it there after installing or upgrading.
 """
-import argparse, http.client, json, os, re, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, http.client, json, os, re, socket, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from pathlib import Path
 import reporter
 
@@ -109,9 +109,29 @@ def reading(a,password):
     except (OSError,http.client.HTTPException,ValueError,KeyError,TypeError,AttributeError): pass
     return out
 
+WINDOWS = os.name=="nt"
+# Windows has no such mode, so its own access list is read: first the account that runs this, then each entry.
+ACCESS = """$ErrorActionPreference='Stop'; $sid=[Security.Principal.SecurityIdentifier]
+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+foreach($r in [IO.File]::GetAccessControl($env:ATLAS_SECRET_FILE).GetAccessRules($true,$true,$sid)){"$($r.AccessControlType) $($r.IdentityReference.Value)"}"""
+def private(said):
+    """True when only this account, Windows itself and its administrators may open the file."""
+    me,*rules = said.split("\n") if (said := said.replace("\r","").strip()) else [""]
+    fine = {"Allow "+who for who in (me,"S-1-5-18","S-1-5-32-544","S-1-3-4")}
+    return me.startswith("S-1-") and bool(rules) and all(r in fine or r.startswith("Deny ") for r in rules)
+def windows_access(path):
+    shell = Path(os.environ.get("SystemRoot",r"C:\Windows"))/"System32/WindowsPowerShell/v1.0/powershell.exe"
+    return subprocess.run([str(shell),"-NoProfile","-NonInteractive","-Command",ACCESS],env={**os.environ,"ATLAS_SECRET_FILE":str(Path(path).resolve())},stdin=subprocess.DEVNULL,
+        capture_output=True,text=True,check=True,timeout=60,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)).stdout
+
 def secret(path,label):
     try:
-        if os.stat(path).st_mode & 0o077 and "CREDENTIALS_DIRECTORY" not in os.environ:
+        if WINDOWS:
+            os.stat(path)
+            try: fine = private(windows_access(path))
+            except (OSError,subprocess.SubprocessError): sys.exit(f"Cannot tell who may read the {label} file {path}")
+            if not fine: sys.exit(f"Other users can read the {label}. Keep it in a folder of your own, such as {Path.home()/'AtlasReader'}")
+        elif os.stat(path).st_mode & 0o077 and "CREDENTIALS_DIRECTORY" not in os.environ:
             sys.exit(f"Other users can read the {label}. Run: chmod 600 {path}")
         return Path(path).read_text().strip()
     except OSError: sys.exit(f"Cannot read the {label} file {path}")
