@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The same months added up here, from the rows: everything the made-up shops took, but for the hotel, which is work travel in the sample settings.
     records = made_up(400)["finance-data"]["transactions"].values(); hotel = json.loads(OWNER.read_text(encoding="utf8"))["words"]["categories"]["travel"][0]
     for month,v in zip(("2026-12","2026-11"),own): expect(round(sum(float(t["amount"]) for t in records if t["date"][:7]==month and t["status"]=="posted" and float(t["amount"])>0 and t["counterparty"]!=hotel)-v,2)==0,f"FINVIEW-1 {month} adds up to another sum than {v}")
-    expect("things could make this wrong" in card("Net worth") or "thing could make this wrong" in card("Net worth"),"FINVIEW-3 the doubts: "+card("Net worth")); expect("6 days old" in card("Needs attention") and "This list does not check yet: work trips" in card("Needs attention"),"FINVIEW-1 attention: "+card("Needs attention"))
+    expect("things could make this wrong" in card("Net worth") or "thing could make this wrong" in card("Net worth"),"FINVIEW-3 the doubts: "+card("Net worth")); expect(" of cash and cards comes from " in card("Net worth") and "old or undated balance" in card("Net worth"),"FINVIEW-3 how much rests on old balances: "+card("Net worth")); expect("6 days old" in card("Needs attention") and "This list does not check yet: work trips" in card("Needs attention"),"FINVIEW-1 attention: "+card("Needs attention"))
     every("full")
     # Bills, budget and how long the cash lasts, below the two top figures, with their age and their gaps.
     cash,due,budget = (card(t) for t in PLANS)
