@@ -3,10 +3,18 @@ import io, json, os, sqlite3, threading, time, unittest, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from unittest.mock import patch
-import app, test_worker, worker
+import api_case, app, test_worker, worker
 
 def http_error(code):
     return urllib.error.HTTPError('http://localhost',code,'x',{},io.BytesIO(b'{}'))
+
+class SlowDisk(api_case.ApiCase):
+    def test_the_shared_setup_waits_for_a_slow_save(self):
+        """A read during another's save, on a disk slower than a page read may wait. Without this, checks failed by chance."""
+        self.get('owner','overview')
+        c=sqlite3.connect(self.path,check_same_thread=False,isolation_level=None); c.execute('BEGIN EXCLUSIVE')
+        timer=threading.Timer(.6,lambda:(c.execute('ROLLBACK'),c.close())); timer.start(); self.addCleanup(timer.join)
+        self.get('owner','overview')
 
 class Busy(unittest.TestCase):
     setUp = test_worker.Worker.setUp
@@ -23,6 +31,15 @@ class Busy(unittest.TestCase):
     def test_write_outwaits_a_short_lock(self):
         self.hold_lock(0.8)
         self.assertEqual(self.post('tasks',dict(id='z',title='t',request_id='z')).status_code,200)
+
+    def test_a_page_read_gives_up_soon(self):
+        self.get('overview')
+        with closing(sqlite3.connect(os.environ['ATLAS_DB'],isolation_level=None)) as c:
+            c.execute('BEGIN EXCLUSIVE')
+            start=time.monotonic()
+            r=self.get('overview')
+        self.assertEqual((r.status_code,r.headers['retry-after']),(503,'1'))
+        self.assertLess(time.monotonic()-start,2)
 
     def test_write_wait_is_limited(self):
         with patch('app.WRITE_WAIT',0.1), closing(sqlite3.connect(os.environ['ATLAS_DB'])) as c:

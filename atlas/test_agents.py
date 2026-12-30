@@ -119,6 +119,20 @@ class Rehearsal(unittest.TestCase):
     def test_every_scene_on_a_real_server(self):
         with tempfile.TemporaryDirectory() as d: seen = {x["scene"]:x["seen"] for x in agents.scenes(d)}
         self.assertEqual(len(seen),12); self.assertEqual(seen["Accepted features, paid spend"],[3,0])
+    def test_another_server_never_answers_in_the_place_of_atlas(self):
+        """A pretend service of another test that got the port answered 200 to the first question, and Atlas was taken to be up."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from acceptance import Server
+        class Yes(BaseHTTPRequestHandler):
+            def do_GET(self): self.send_response(200); self.send_header("Content-Length","0"); self.end_headers()
+            def log_message(self,*a): pass
+        other = ThreadingHTTPServer(("127.0.0.1",0),Yes); self.addCleanup(other.server_close); self.addCleanup(other.shutdown); threading.Thread(target=other.serve_forever,args=(.01,),daemon=True).start()
+        with tempfile.TemporaryDirectory() as d:
+            s = Server(d); s.port = other.server_port
+            with self.assertRaisesRegex(RuntimeError,"(?s)Atlas did not start.*address already in use"): s.start()
+            s = Server(d); s.start(); self.addCleanup(s.stop); base = s.base; s.ok("overview")
+            s.stop(); s.start(); self.assertEqual(base,s.base,"Started again it keeps its address")
     def test_a_read_waits_for_a_busy_database(self):
         import sqlite3, threading
         from acceptance import Server

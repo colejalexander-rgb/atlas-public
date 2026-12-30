@@ -1,24 +1,17 @@
 """Shared setup for browser checks: a temporary Atlas on loopback and one signed-in page."""
-import os, socket, subprocess, sys, tempfile, time, urllib.request
+import os, time
 from contextlib import contextmanager
 from playwright.sync_api import sync_playwright
+from acceptance import serve
 
 TOKEN = "test-browser-case-owner-"*2
 WIDTHS = (360,390,768,1440)
 
 @contextmanager
-def server(folder,token=TOKEN):
-    """Atlas on a free port with its database in folder. Stopped on the way out."""
-    with socket.socket() as k: k.bind(("127.0.0.1",0)); port = k.getsockname()[1]
-    p = subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port)],
-        env={**os.environ,"ATLAS_DB":folder+"/test.db","ATLAS_OWNER_TOKEN":token},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    url = f"http://127.0.0.1:{port}"
-    try:
-        for _ in range(100):
-            try: urllib.request.urlopen(url+"/v1/health").close(); break
-            except OSError: time.sleep(.1)
-        else: raise RuntimeError("Server did not start")
-        yield url
+def server(folder,token=TOKEN,settings=None):
+    """Atlas on a free port with its database in folder. Stopped on the way out. settings adds to its environment."""
+    p,port = serve(folder,{**os.environ,"ATLAS_DB":folder+"/test.db","ATLAS_OWNER_TOKEN":token,**(settings or {})})
+    try: yield f"http://127.0.0.1:{port}"
     finally: p.terminate(); p.wait(timeout=10)
 
 @contextmanager

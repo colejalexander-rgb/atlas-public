@@ -10,6 +10,7 @@ from time import monotonic as clock
 from settings import database
 
 WINDOW = 60
+WAIT = 0.25      # seconds. Audit traffic never queues behind real writes
 _lock = Lock()
 _seen = {}
 
@@ -17,11 +18,11 @@ def _path():
     return database()
 
 def _write(key, count, first, last):
-    from app import db, READ_WAIT
+    from app import db
     _,actor,route,status = key
     try:
-        # Audit traffic never queues behind real writes. Counts are kept for the next try.
-        with db(wait=READ_WAIT) as c:
+        # When the database is held for longer, the counts are kept for the next try.
+        with db(wait=WAIT) as c:
             c.execute("INSERT INTO audit(at,actor,action,result) VALUES(?,?,'denied',?)",
                       (last,actor,json.dumps(dict(route=route,status=status,count=count,first=first),sort_keys=True)))
     except sqlite3.OperationalError:
