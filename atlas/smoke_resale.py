@@ -139,17 +139,28 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     section(page,"Apps","Resale test"); box.get_by_role("button",name="Check an item").click()
     field("Item").fill("Made-up clock"); field("Condition").select_option("Used"); form.get_by_label("Shop",exact=True).fill("Sample shop"); field("Price in the shop").fill("15.00")
     with context.expect_page() as opened: box.locator(".look").click()
-    opened.value.close(); said("Close, keep in the list")
+    opened.value.close(); said("Close, keep in the list"); comes(lambda:len(held(url)["items"]),1)
+    page.clock.fast_forward("06:00")
     page.reload(); sign_in(page,url); section(page,"Apps","Resale test"); said("Not finished")
     kept = held(url)["items"]; expect([(i["name"],i["price"],i["place"],i["finished"]) for i in kept]==[("Made-up clock","15.00","Sample shop",False)],f"RESALE-7 the press did not keep the item: {kept}")
     box.get_by_role("button",name="Change Made-up clock").click(); expect(field("Price in the shop").input_value()=="15.00","RESALE-7 the kept item lost its price")
-    # RESALE-5. An unfinished item goes on counting from the minutes it has.
-    page.clock.fast_forward("02:00"); expect(comes(lambda:field("Lookup minutes").input_value() in ("3","4"),True),"RESALE-5 the clock stands still on Change: "+field("Lookup minutes").input_value())
+    # RESALE-5. The minutes go on from when the lookup began, through the reload.
+    expect(comes(lambda:field("Lookup minutes").input_value() in ("7","8"),True),"RESALE-5 the reload lost the lookup minutes: "+field("Lookup minutes").input_value())
+    page.clock.fast_forward("02:00"); expect(comes(lambda:field("Lookup minutes").input_value() in ("9","10"),True),"RESALE-5 the clock stands still on Change: "+field("Lookup minutes").input_value())
     box.get_by_role("button",name="Clear and close").click()
     # Closing after the press says that the item stays in the list.
     box.get_by_role("button",name="Check an item").click(); field("Item").fill("Made-up fan")
     with context.expect_page() as opened: box.locator(".look").click()
-    opened.value.close(); box.get_by_role("button",name="Close, keep in the list").click(); said("Made-up fan is kept in the list as not finished.")
+    opened.value.close(); comes(lambda:len(held(url)["items"]),2); box.get_by_role("button",name="Close, keep in the list").click(); said("Made-up fan is kept in the list as not finished.")
+    # Empty minutes are never turned into a number by opening the item again.
+    box.get_by_role("button",name="Check an item").click(); field("Item").fill("Made-up rug"); field("Lookup minutes").fill(""); box.get_by_role("button",name="Save item").click(); said("Lookup minutes is empty")
+    box.get_by_role("button",name="Change Made-up rug").click(); page.clock.fast_forward("03:00"); expect(field("Lookup minutes").input_value()=="","empty minutes became "+field("Lookup minutes").input_value())
+    box.get_by_role("button",name="Clear and close").click()
+    # Hours on an open form are not sent with the press on the link.
+    box.get_by_role("button",name="Check an item").click(); field("Item").fill("Made-up tent"); page.clock.fast_forward("06:00:00")
+    with context.expect_page() as opened: box.locator(".look").click()
+    opened.value.close(); comes(lambda:len(held(url)["items"]),4)
+    expect(next(i["lookup"] for i in held(url)["items"] if i["name"]=="Made-up tent")=="" and held(url)["verdict"]["lookup"]<60,f"hours were stored by the press: {held(url)['verdict']}")
     expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("The resale test passed at 4 widths, 2 themes, empty, worth it, no, not finished and with a verdict")

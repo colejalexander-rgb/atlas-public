@@ -41,7 +41,7 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS resale_items(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, revision INTEGER NOT NULL, day TEXT NOT NULL,
         name TEXT NOT NULL, condition TEXT NOT NULL, place TEXT NOT NULL, price TEXT NOT NULL, sold_price TEXT NOT NULL, sold TEXT NOT NULL, tax TEXT NOT NULL,
         shipping TEXT NOT NULL, packaging TEXT NOT NULL, travel TEXT NOT NULL, returns TEXT NOT NULL, handling TEXT NOT NULL, lookup TEXT NOT NULL,
-        finished INTEGER, taken INTEGER NOT NULL DEFAULT 0, turn INTEGER NOT NULL DEFAULT 0)""")
+        finished INTEGER, taken INTEGER NOT NULL DEFAULT 0, turn INTEGER NOT NULL DEFAULT 0, since INTEGER)""")
 
 def real_day(text):
     if date.fromisoformat(text).isoformat()!=text: raise ValueError("Write the day as YYYY-MM-DD")
@@ -50,6 +50,7 @@ Day = Annotated[str,Field(pattern=r'^\d{4}-\d\d-\d\d$'),AfterValidator(real_day)
 ItemId = Annotated[str,Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')]
 Typed = Annotated[str,Field(max_length=12)]
 Words = Annotated[str,Field(max_length=80)]
+LAST = 100000      # the highest turn a form can send. A change sets one above it, so no send of the first form lands after it
 
 class Costs(Strict):
     tax:Typed=""
@@ -70,7 +71,8 @@ class Usual(Rev,Costs): pass
 class NewItem(Request,Entries):
     id:ItemId
     day:Day
-    turn:int=Field(default=0,ge=0,le=100000)      # which send of its form this is, so that a late one changes nothing
+    turn:int=Field(default=0,ge=0,le=LAST)        # which send of its form this is, so that a late one changes nothing
+    since:int|None=Field(default=None,ge=0,le=10**10)   # with the lookup link: when its clock started, in case the page is reloaded
 class ChangedItem(Rev,Entries): pass
 class Taken(Request): taken:bool
 
@@ -121,7 +123,7 @@ def usual(c):
     revision,*values = c.execute(f"SELECT revision,{','.join(USUAL)} FROM resale_about").fetchone()
     return dict(revision=revision,**dict(zip(USUAL,values)))
 
-FIELDS = ("seq","id","revision","day",*ENTRIES,"finished","taken","turn")
+FIELDS = ("seq","id","revision","day",*ENTRIES,"finished","taken","turn","since")
 def items(c,where="",*given):
     return [dict(zip(FIELDS,row)) for row in c.execute(f"SELECT {','.join(FIELDS)} FROM resale_items {where} ORDER BY seq",given)]
 
@@ -139,7 +141,7 @@ def view(c,today):
         out,tax = worked[i["seq"]]
         headline,reasons = answer(out)
         n = counted.get(i["seq"])
-        shown.append(dict({k:i[k] for k in ("id","revision","day",*ENTRIES)},taken=bool(i["taken"]),finished=n is not None,
+        shown.append(dict({k:i[k] for k in ("id","revision","day","since",*ENTRIES)},taken=bool(i["taken"]),finished=n is not None,
             number=n,counts=n is not None and n<=LIMITS["items"],passed=out["passed"],headline=headline,reasons=reasons,
             tax_amount=tax,fees=out.get("fees"),left=out.get("left"),left_low=out.get("left_low"),
             low_says=None if out["problems"] else f"{lab.dollars(out['left_low'])} left" if out["left_low"]>=0 else f"a loss of {lab.dollars(-out['left_low'])}"))
@@ -187,12 +189,14 @@ def add(req:NewItem,today:Day|None=None,authorization:str|None=Header(None)):
         # The page makes the ID once. Sent again after a lost answer, it is the same item and never a second one.
         if found := items(c,"WHERE id=?",req.id):
             old = found[0]
-            if req.turn>=old["turn"]:      # an earlier send that arrives late changes nothing
-                if any(old[k]!=new[k] for k in ENTRIES): keep(c,old,dict(old,**new))
-                c.execute("UPDATE resale_items SET turn=? WHERE seq=?",(req.turn,old["seq"]))
+            differs = any(old[k]!=new[k] for k in ENTRIES)
+            if old["turn"]>LAST and differs: fail(409,"This item was changed after it was first sent. Close this form and press Change on it in the list")
+            if old["turn"]<=req.turn:      # an earlier send that arrives late changes nothing
+                if differs: keep(c,old,dict(old,**new))
+                c.execute("UPDATE resale_items SET turn=?,since=? WHERE seq=?",(req.turn,req.since,old["seq"]))
             return dict(id=req.id,added=False)
-        seq = c.execute(f"INSERT INTO resale_items(id,revision,day,turn,{','.join(ENTRIES)}) VALUES(?,1,?,?,{','.join('?'*len(ENTRIES))})",
-                        [req.id,req.day,req.turn,*[new[k] for k in ENTRIES]]).lastrowid
+        seq = c.execute(f"INSERT INTO resale_items(id,revision,day,turn,since,{','.join(ENTRIES)}) VALUES(?,1,?,?,?,{','.join('?'*len(ENTRIES))})",
+                        [req.id,req.day,req.turn,req.since,*[new[k] for k in ENTRIES]]).lastrowid
         keep(c,None,dict(new,seq=seq,day=req.day))
         return dict(id=req.id,added=True)
     return written(mutate(authorization,"owner","resale:add",req,op),today)
@@ -204,6 +208,7 @@ def change(id:ItemId,req:ChangedItem,today:Day|None=None,authorization:str|None=
         old = found[0]
         if old["revision"]!=req.revision: fail(409,"This item changed somewhere else. Refresh first")
         keep(c,old,dict(old,**req.model_dump(include=set(ENTRIES))))
+        c.execute("UPDATE resale_items SET turn=?,since=NULL WHERE seq=?",(LAST+1,old["seq"]))
         return dict(id=id)
     return written(mutate(authorization,"owner",f"resale:item:{id}",req,op),today)
 

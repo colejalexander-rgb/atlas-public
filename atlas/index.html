@@ -1575,21 +1575,25 @@ function resaleForm(){
  costs.append(el('summary','Costs for this item'),extra);close.type='button'
  f.box.append(look,later,costs,shops);f.end();f.box.append(close);f.box.hidden=true
  const go=f.go,title=f.box.children[0]
- let id='',editing=null,started=0,running=false,typed=false,base=0,turn=0,asked=false
+ let id='',editing=null,started=0,running=false,typed=false,base=0,least=1,turn=0,asked=false,pressed=false
  // The lookup is timed from opening the form until saving, unless the minutes are corrected by hand. An item that is not
  // finished yet goes on from the minutes it has.
- const tick=()=>{if(running)n.lookup.value=String(base+Math.max(editing?0:1,Math.ceil((Date.now()-started)/60000)))}
+ const tick=()=>{if(running)n.lookup.value=String(base+Math.max(least,Math.ceil((Date.now()-started)/60000)))}
  const entries=()=>{const body={};for(const k in n)body[k]=['name','condition','place'].includes(k)?n[k].value.trim():resaleFigure(n[k].value.trim());return body}
  // An iPhone may reload Atlas while the lookup is open. So the press on the link also keeps a new item, as not finished:
  // the number sold is left out, so it cannot count before it is saved. It holds nothing up, and if it fails the form is as it was.
+ // keepalive lets the request leave even if the phone suspends the page at once, which api() does not ask for.
  function keepDraft(){
   if(editing||go.ariaDisabled==='true')return
-  const current=session,sent=id,mine=++resale.asked
-  api('resale/items?today='+today(),{...entries(),sold:'',id:sent,day:today(),turn:++turn}).then(r=>{
-   if(current!==session)return
-   if(sent===id)close.textContent='Close, keep in the list'
-   resaleTook(r,mine)
-  }).catch(()=>{})
+  const current=session,sent=id,mine=++resale.asked,body=entries()
+  // Hours on the clock are not a lookup. They are left out here, and a save asks about them.
+  if(running&&+body.lookup>30)body.lookup=''
+  pressed=true;close.textContent='Close, keep in the list'
+  fetch('/v1/resale/items?today='+today(),{method:'POST',keepalive:true,cache:'no-store',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
+   body:JSON.stringify({...body,sold:'',id:sent,day:today(),turn:++turn,since:running?Math.floor(started/1000):null,request_id:crypto.randomUUID()})})
+  .then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(current===session&&mine===resale.asked)resaleTook(d,mine)})
+  // A read that was on its way has been set aside for this, so read again.
+  .catch(()=>{if(current!==session)return;if(sent===id)close.textContent='Clear and close';if(mine===resale.asked)loadResale()})
  }
  const link=()=>{
   const words=n.name.value.trim();look.ariaDisabled=String(!words)
@@ -1611,22 +1615,24 @@ function resaleForm(){
  // What the link kept, or a save that got no answer, may be in Atlas, so the list is read again and says so.
  close.onclick=async()=>{
   if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
-  const current=session,was=editing?'':id;f.release();shut();resale.views.check.focus();await loadResale();if(current!==session)return
-  const left=resale.data.items.find(x=>x.id===was&&!x.finished)
-  resale.views.told.textContent=left?resaleName(left)+' is kept in the list as not finished. Press Change to finish it.':''
+  const current=session,was=editing?'':id,linked=pressed;f.release();shut();resale.views.check.focus();await loadResale();if(current!==session)return
+  const left=resale.data.items.find(x=>x.id===was)
+  resale.views.told.textContent=left&&!left.finished?resaleName(left)+' is kept in the list as not finished. Press Change to finish it.':!left&&linked?'The item may take a moment to show in the list.':''
  }
  function open(i){
   // Opening another item never throws away what was typed.
   if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
   if(!f.box.hidden&&typed){f.said.textContent='Save this item or close it first.';n.name.focus();return}
-  f.release();typed=asked=false;turn=0;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
+  f.release();typed=asked=pressed=false;turn=0;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
   const from=i||resale.data.usual,was=i?.condition
   n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>{const o=el('option',c||'Choose');o.value=c;return o}))
   for(const k in n)n[k].value=i?i[k]:from[k]||''
   title.textContent=i?'Change '+resaleName(i):'Check an item';go.textContent=i?'Save change':'Save item'
   costs.open=RESALE_COSTS.some(([k])=>!n[k].value)
-  base=i?+i.lookup||0:0
-  started=Date.now();running=!i||(!i.finished&&/^\d*$/.test(i.lookup));tick();link();resale.answer='';f.box.hidden=false;drawResale();n.name.focus()
+  // An item the link kept not long ago goes on from when its clock started, through a reload. Empty minutes stay empty.
+  const recent=!!i&&!i.finished&&!!i.since&&Date.now()/1000-i.since<7200
+  base=i&&!recent?+i.lookup||0:0;least=i&&!recent?0:1;started=recent?i.since*1000:Date.now()
+  running=!i||recent||(!i.finished&&/^\d+$/.test(i.lookup));tick();link();resale.answer='';f.box.hidden=false;drawResale();n.name.focus()
  }
  async function send(){
   const current=session,item=editing,sent=id,timed=running
@@ -1639,6 +1645,7 @@ function resaleForm(){
   try{r=await resaleWithin(api((item?'resale/items/'+item.id:'resale/items')+'?today='+today(),item?{...body,revision:item.revision}:{...body,id:sent,day:today(),turn:++turn}))}
   catch(e){
    if(current!==session)return
+   if(e.status!==409)loadResale()      // a read on its way was set aside for this save
    if(e.status===409&&item){
     await loadResale();const now=resale.data.items.find(x=>x.id===item.id);if(now)editing=now
     throw Error('This item has changed since it was opened, perhaps by your earlier try. Check it in the list, then save again to replace it with what is here.')
@@ -1668,7 +1675,8 @@ function resaleUsual(){
   let r
   try{r=await resaleWithin(api('resale/usual?today='+today(),body))}
   catch(e){
-   if(current!==session||e.status!==409)throw e
+   if(current!==session)throw e
+   if(e.status!==409){loadResale();throw e}
    // What was typed stays. Only the revision is brought up to date, so that saving again replaces the others.
    await loadResale();known=resale.data.usual.revision
    throw Error('The usual costs were changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')
@@ -1717,7 +1725,7 @@ function resaleRow(i){
    const idle=[take,document.body,null].includes(document.activeElement)
    await resaleTook(r,mine);if(current!==session)return
    v.told.textContent=(i.taken?'Put back ':'Took out ')+resaleName(i)+'.'+(i.taken?'':' It still counts in the test.');if(idle)v.told.focus()}
-  catch(e){if(current===session){v.told.textContent=e.message;take.disabled=false}}
+  catch(e){if(current===session){v.told.textContent=e.message;take.disabled=false;loadResale()}}
  }
  acts.append(change,take);row.append(more,acts)
  return row

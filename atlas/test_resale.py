@@ -155,6 +155,17 @@ class Resale(ApiCase):
         self.ok("owner","resale/items",**dict(body,sold="3",turn=2))
         self.assertEqual((1,1),(self.view()["verdict"]["done"],len(self.view()["items"])))
 
+    def test_no_send_of_the_first_form_lands_after_a_change(self):
+        body = dict(id="a",day=TODAY,**USUAL,**GOOD)
+        self.ok("owner","resale/items",**dict(body,sold="",turn=1,since=1798459000))
+        self.assertEqual(1798459000,self.one("a")["since"])
+        self.change("a",price="29.00",sold="7")
+        self.assertIsNone(self.one("a")["since"])
+        self.assertIn("changed after",self.refused(409,"owner","resale/items",**dict(body,turn=2)))      # it arrives late
+        a = self.one("a")
+        self.assertEqual(("29.00","7",False),(a["price"],a["sold"],a["passed"]))
+        self.assertFalse(self.ok("owner","resale/items",**dict(body,price="29.00",sold="7",turn=2))["added"])
+
     def test_a_write_given_a_day_answers_with_the_test_and_the_log_does_not_keep_it(self):
         r = self.ok("owner",f"resale/usual?today={TODAY}",revision=1,**USUAL)
         self.assertEqual(2,r["view"]["usual"]["revision"])
