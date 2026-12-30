@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as d:
             press("Work"); page.get_by_text("Create sample task").press("Enter"); page.get_by_text("Record sample pass").press("Enter")
             page.get_by_text("Accept reviewed result").wait_for()
             if not lands(page,"n!==document.body"): found.append("keyboard: focus is lost after an action")
-            press("Features"); page.get_by_text("Add the JOB-02 sample").press("Enter"); page.locator("#ws-content summary",has_text="JOB-02").press("Enter"); page.get_by_text("What blocks completion").wait_for()
+            press("Development"); page.get_by_text("Choose the projects").press("Enter"); page.get_by_text("Add sample changes").press("Enter"); page.locator(".change summary",has_text="Remember the last filter").press("Enter"); page.get_by_text("Add the JOB-02 sample").press("Enter"); page.locator("#ws-content summary",has_text="JOB-02").press("Enter"); page.get_by_text("What blocks completion").wait_for()
             press("Services"); page.get_by_text("Add sample services").press("Enter"); page.locator(".service summary",has_text="Sample GigCheck").press("Enter"); page.get_by_text("History of Sample GigCheck").press("Enter"); page.get_by_text("Day by day (UTC)").wait_for(); page.get_by_text("Add or change a service").press("Enter")
             press("Apps"); page.locator("#apps").wait_for()
             if page.evaluate(FOCUS)["text"]!="More": found.append("keyboard: focus leaves the section button after choosing it")
@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as d:
                 page.set_viewport_size({"width":width,"height":844})
                 for theme in ("light","dark"):
                     if page.locator("body.light").count()!=(theme=="light"): page.click("#theme")
-                    for name in ("Status","Services","Work","Agents","Features","Usage","Apps","Home","Network","Records"):
+                    for name in ("Status","Services","Work","Agents","Development","Usage","Apps","Home","Network","Records"):
                         tab(page,name).click()
                         note(f"{width} {theme} {name}",page.evaluate(PLACES))
                         for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):
