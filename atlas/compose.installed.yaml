@@ -6,3 +6,4 @@ services:
     restart: unless-stopped
     environment:
       ATLAS_LIVE_STATUS: ${ATLAS_LIVE_STATUS:-}   # "on" lets Atlas take real readings, see HOST.md section 8
+      ATLAS_PRACTICE: ${ATLAS_PRACTICE:-off}   # the installed page shows only real things. "on" brings the practice parts back

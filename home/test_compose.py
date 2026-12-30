@@ -62,9 +62,12 @@ class Syntax(unittest.TestCase):
         atlas = HERE.parent/"atlas"; files = (atlas/"compose.yaml","-f",str(atlas/"compose.desktop.yaml"),"-f",str(atlas/"compose.installed.yaml"))
         got = config(*files,whole=True,ATLAS_OWNER_TOKEN="made-up-"*5); s = got["services"]["atlas"]
         self.assertEqual((got["name"],s["restart"],got["volumes"]["state"]["name"]),("atlas","unless-stopped","atlas_state"))
-        # Everything else is what was rehearsed.
+        # Everything else is what was rehearsed, but for two things only a kept copy does: it starts again,
+        # and it leaves the practice parts out of the page (PAGE-01).
         first = config(*files[:3],whole=True,ATLAS_OWNER_TOKEN="made-up-"*5)["services"]["atlas"]
-        self.assertEqual({**first,"restart":"unless-stopped"},s)
+        self.assertEqual({**first,"restart":"unless-stopped","environment":{**first["environment"],"ATLAS_PRACTICE":"off"}},s)
+        self.assertEqual("",first["environment"]["ATLAS_PRACTICE"])
+        self.assertEqual("on",config(*files,whole=True,ATLAS_OWNER_TOKEN="made-up-"*5,ATLAS_PRACTICE="on")["services"]["atlas"]["environment"]["ATLAS_PRACTICE"])
         # Real readings are off until the owner says on, and then only here, not in a rehearsal.
         self.assertEqual("",s["environment"]["ATLAS_LIVE_STATUS"])
         for some,want in ((files[:3],""),(files,"on")):
