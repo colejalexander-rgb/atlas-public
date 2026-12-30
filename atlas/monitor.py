@@ -136,10 +136,15 @@ def left_out(c,sources):
                  "This clears once it is seen running for 10 minutes, or after 24 hours missing if it was removed")
             for s in sources for name,k in keys if name==s["id"] and missing(s,k)]
 
-def view(c):
+def view(c,real=False):
+    """The status. real leaves out sample hosts, resolvers and services, for a page without practice parts (PAGE-01 REAL-4)."""
     sources = [show(json.loads(x[0])) for x in c.execute("SELECT envelope FROM readings ORDER BY source")]
     import resolver, services
-    alerts = [a for s in sources for a in problems(s)]+left_out(c,sources)+[a for _,_,found,_ in resolver.alerting(c) for a in found]+services.attention(c)
+    made_up = set()
+    if real:
+        sources = [s for s in sources if not s["simulated"]]
+        made_up = {"dns:"+n for n, in c.execute("SELECT name FROM resolvers WHERE simulated=1")}|{"service:"+i for i, in c.execute("SELECT id FROM services WHERE simulated=1")}
+    alerts = [a for s in sources for a in problems(s)]+left_out(c,sources)+[a for source,_,found,_ in resolver.alerting(c) if source not in made_up for a in found]+services.attention(c,made_up)
     if any(a["level"]=="problem" for a in alerts): overall = "attention"
     elif not sources or alerts or any(s["feed"]!="healthy" for s in sources): overall = "unknown"
     else: overall = "ok"
