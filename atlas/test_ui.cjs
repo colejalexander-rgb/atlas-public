@@ -247,6 +247,7 @@ async function test(){
  assert.equal(sent.length,2)
  ctx.fetch=plain
  const before=asked.length
+ burbleChecks()
  // GIG-01: the forecast comparison also runs on the page alone.
  const shift=vm.runInNewContext('forecastForm()',ctx),labels6=shift.children.find(n=>n.className==='fields').children,typed=labels6.map(n=>n.children[0])
  assert.deepEqual(labels6.map(n=>n.textContent),['Forecast pay, $','Forecast miles','Forecast minutes','Actual pay, $','Actual miles','Actual minutes'])
@@ -361,6 +362,55 @@ async function localReportCheck(){
  input.files=[{name:'large.json',size:6*1024*1024,text:async()=>sessions(entry)}]
  await input.onchange()
  assert.match(JSON.stringify(result),/Cannot read/)
+}
+// BURBLE-03: which drop zones are listed, in what order and in what words. The weather is made up and nothing is asked.
+function burbleChecks(){
+ vm.runInNewContext(require('node:fs').readFileSync('../burble/weather.js','utf8'),ctx)
+ const now=Date.UTC(2030,5,10,15),day='2030-06-11',plain=x=>JSON.parse(JSON.stringify(x)),run=(code,given)=>plain(vm.runInNewContext(code,Object.assign(ctx,{given})))   // one name, so that nothing of the page stands in its way
+ const hours=Array.from({length:96},(_,n)=>new Date(Date.UTC(2030,5,9,n)).toISOString().slice(0,16)),units={time:'iso8601',cloud_cover_low:'%',cloud_cover_mid:'%',cloud_cover_high:'%',precipitation_probability:'%',precipitation:'mm',wind_speed_10m:'kn',wind_gusts_10m:'kn',visibility:'m'}
+ const forecast=(p,change={})=>({latitude:p.lat,longitude:p.lon,utc_offset_seconds:-7200,hourly_units:units,hourly:{time:hours,...Object.fromEntries(Object.entries({cloud_cover_low:5,cloud_cover_mid:5,cloud_cover_high:0,precipitation_probability:5,precipitation:0,wind_speed_10m:6,wind_gusts_10m:8,visibility:16000,...change}).map(([k,v])=>[k,hours.map(()=>v)]))}})
+ const places=[{name:'Calm',dzId:1,lat:12.5,lon:-30.2},{name:'Windy',dzId:2,lat:12,lon:-30.5},{name:'Breeze',dzId:3,lat:11.6,lon:-30.1},{name:'Silent',dzId:4,lat:11.3,lon:-30.6},{name:'Far',dzId:5,lat:40,lon:-60},{name:'Doubtful',dzId:6,lat:12.1,lon:-30.2,geoConfidence:'low'},{name:'Unplaced',dzId:7},{name:'Hidden',dzId:8,lat:12.2,lon:-30.3}]
+ const d={places,settings:{homeLat:12.3,homeLon:-30.4,maxDistanceMi:175,preferences:{minimumCeilingFt:8000,maximumWindKt:18,maximumPrecipChance:30,minimumVisibilitySm:5},boards:[],hiddenDzIds:[8],dzOverrides:{}}}
+ const services=(a='ok',b='ok')=>[{name:'Open-Meteo',state:a,asked:1,failed:a==='ok'?0:1,why:'timed out'},{name:'Aviation Weather Center',state:b,asked:1,failed:b==='ok'?0:1,why:'timed out'}]
+ const w={fetching:true,stations_left_out:2,services:services(),got:{forecasts:{1:forecast(places[0]),2:forecast(places[1],{wind_speed_10m:30}),3:forecast(places[2],{wind_speed_10m:25})},grids:{},metars:[],fetchedAt:{1:now,2:now,3:now},stationsMissing:[]}}
+ const list=(more={})=>{const x=run('burList(given.d,given.w,given.day,given.now)',{d,w,day,now,...more});return {...x,sorted:order=>run('burSort(given.rows,given.order)',{rows:x.rows,order}).map(r=>r.name+' '+r.word+' '+(r.score===null?'-':'#'))}}
+ const live=list()
+ assert.deepEqual(live.sorted('first').map(t=>t.replace(/(Good|Excellent|Marginal)/,'word')),['Windy No-Go -','Silent Not known -','Breeze word #','Calm word #'])
+ assert.equal(live.sorted('best')[0],'Calm Excellent #');assert.equal(live.sorted('best').at(-1),'Windy No-Go -');assert.equal(live.sorted('near')[0].split(' ')[0],'Calm')
+ assert.deepEqual(live.aside,[['Farther than 175 miles',['Far']],['Hidden by you',['Hidden']],['Position not trusted',['Doubtful']],['Position not known',['Unplaced']]])
+ assert.deepEqual(live.rows.find(r=>r.name==='Windy').why,['Effective wind at or above 28 kt.']);assert.deepEqual(live.rows.find(r=>r.name==='Silent').why,['No forecast came for this place.'])
+ // Nothing but a row that weather.js itself scores may have a score or a good word.
+ const none=(x,why)=>{assert.equal(x.rows.length,4);for(const r of x.rows){assert.ok(['Not known','No-Go'].includes(r.word),r.word);assert.equal(r.score,null);if(why&&r.word==='Not known')assert.ok(r.why.some(t=>t.includes(why)),r.why.join())}}
+ none(list({now:now+20*60000}));assert.ok(list({now:now+20*60000}).rows.find(r=>r.name==='Calm').why.some(t=>t.includes('20 minutes old or more')))
+ const empty={forecasts:{},grids:{},metars:[],fetchedAt:{},stationsMissing:[1,2,3,4]},off={fetching:false,stations_left_out:null,services:services('off','off'),got:empty},dead={...w,stations_left_out:null,services:services('failed','failed'),got:empty}
+ none(list({w:off}),'switched off');none(list({w:null}),'has not come yet');none(list({w:dead}),'Open-Meteo gave no forecast: timed out')
+ const blind=list({w:{...w,got:{...w.got,stationsMissing:[1,2,3,4]}}});none(blind);assert.match(blind.rows.find(r=>r.name==='Calm').why.join(),/low cloud could go unseen/)
+ const nowhere=list({d:{...d,settings:{...d.settings,homeLat:null,homeLon:null}},w:null});assert.equal(nowhere.rows.length,7);assert.ok(nowhere.rows.every(r=>r.word==='Not known'&&r.score===null))
+ const state=(more,at=now)=>run('burState(given.d,given.w,given.now,given.more)',{d,w,now:at,more:{},...more}),title=(more,at)=>state(more,at).title
+ assert.match(title({}),/^Weather from/);assert.match(state({}).lines.join(),/2 stations gave no position and are left out/)
+ assert.deepEqual([title({},now+20*60000),title({w:off}),title({w:dead}),title({w:{...w,services:services('ok','failed')}}),title({w:{...dead,services:services('failed','ok')}}),title({w:null,more:{asking:true}}),title({w:null,more:{missed:'No answer'}}),title({d:{...d,settings:{...d.settings,homeLat:null}},w:null})],
+  ['This weather is old','Weather fetching is switched off','Neither weather service answered','Part of the weather is missing','No forecast came','Asking for the weather','Atlas did not give the weather','No home position is set'])
+ assert.deepEqual(state({w:dead}).figures.at(-1),['Stations left out','not known'])
+ // The owner's own wishes are what the scores are for.
+ const wishes=more=>list({d:{...d,settings:{...d.settings,preferences:{...d.settings.preferences,...more}}}}).rows,score=(rows,name)=>rows.find(r=>r.name===name)
+ const calm=score(live.rows,'Calm'),breeze=score(live.rows,'Breeze')
+ assert.equal(calm.score,100);assert.ok(score(wishes({maximumWindKt:8}),'Breeze').score<breeze.score);assert.ok(score(wishes({maximumWindKt:27}),'Breeze').score>breeze.score)
+ for(const [wish,part,value] of [['minimumCeilingFt','ceiling',9000],['maximumWindKt','wind',12],['maximumPrecipChance','precip',45],['minimumVisibilitySm','visibility',8]])assert.equal(score(wishes({[wish]:value}),'Calm').scoreBreakdown[part].target,value,wish)
+ assert.match(score(wishes({maximumWindKt:12}),'Breeze').why[0],/25 kt, and you like up to 12 kt/)
+ // Forecasts of different ages: the top holds for every row, whichever of them is hidden.
+ const at=now+21*60000,mixed={...w,got:{...w.got,fetchedAt:{1:now,2:at-60000,3:at-60000}}},half=list({w:mixed,now:at}),top=state({w:mixed},at)
+ assert.deepEqual(half.rows.filter(r=>r.score!==null).map(r=>r.name),['Breeze']);assert.equal(top.title,'Part of this weather is old');assert.doesNotMatch(top.lines.join(),/nothing/);assert.match(top.figures[0][1],/ to .*, the oldest 21 minutes old/)
+ assert.match(state({w:{...mixed,got:{...mixed.got,fetchedAt:{8:now,3:at-60000}}}},at).title,/^Weather from/)
+ // A day whose hours are over says so in a sentence.
+ const evening=Date.UTC(2030,5,11,19),late=list({now:evening,w:{...w,got:{...w.got,fetchedAt:{1:evening,2:evening,3:evening}}}})
+ assert.deepEqual(score(late.rows,'Calm').why,['The hours that count, 10:00 to 16:00, are over there.'])
+ // The report time belongs to the row, so that a newer one is drawn.
+ const report=time=>({icaoId:'ZZZA',lat:12.5,lon:-30.2,obsTime:time/1000,clouds:[{cover:'CLR',base:null}],vertVis:null}),times=[now-600000,now-300000].map(t=>score(list({w:{...w,got:{...w.got,metars:[report(t)]}}}).rows,'Calm').reported*1000)
+ assert.deepEqual(times,[now-600000,now-300000])
+ // The age grows by whichever clock went further: one can be set back, the other can stand still while the device sleeps.
+ const clock=ctx.performance;ctx.performance={now:()=>70000}
+ assert.equal(run('burNow(given)',{now:5,at:Date.now()+36e5,tick:10000}),60005);assert.ok(run('burNow(given)',{now:0,at:Date.now()-9e5,tick:70000})>=9e5)
+ ctx.performance=clock
 }
 localReportCheck().catch(e=>{console.error(e);process.exitCode=1})
 assert.throws(()=>preview(JSON.stringify({...legacy,freshInput:'true'}),true))

@@ -2,7 +2,7 @@
 
 *Last edited 30 December 2026.*
 
-The weather score of the older Burble app, without its page and its requests. **This is weather arithmetic, not a safety decision.** Nothing here says that jumping is safe.
+The weather score of the older Burble app, without its requests. The page in Atlas uses it (BURBLE-03). **This is weather arithmetic, not a safety decision.** Nothing here says that jumping is safe.
 
 `weather.js` works in Node and in a page. Hand it weather and the time, and `board()` gives the rows a screen may show. Run `node test.js` for the checks.
 

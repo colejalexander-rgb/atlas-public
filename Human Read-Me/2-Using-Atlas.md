@@ -253,7 +253,7 @@ The figures come from the readings you type in, so for now this is practice.
 
 ### Apps
 
-This has a page each for **Job Search**, **GigCheck** and **Finance**. What you see depends on how you signed in:
+This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble**. What you see depends on how you signed in:
 
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
@@ -272,6 +272,8 @@ What is left of your weekly goal always comes first.
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
 **Finance** is also a copy for reading only. It shows what you own and owe, each account with the date of its balance, this month's and last month's spending, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. Bills, budget and how long the cash lasts are not there yet.
+
+**Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
 
 [Your Apps](3-Your-Apps.md) explains each one.
 

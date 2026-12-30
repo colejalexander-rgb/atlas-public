@@ -83,7 +83,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
 | `monitoring` | A watcher that notices, from another computer, when Atlas goes silent |
 | `process` | The working rules, agreed specifications and list of requirements |
-| `burble` | Burble: weather scores for a drop zone, as numbers only. It has no screen yet |
+| `burble` | Burble: weather scores for a drop zone. The page in Atlas uses them |
 | `parked` | Older projects set aside for later |
 | `.github` | Settings GitHub uses when someone proposes a change |
 

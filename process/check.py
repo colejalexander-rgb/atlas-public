@@ -27,6 +27,7 @@ SPECS = {
     'process/specs/HOME-01.md': ('ebaecbf3a576', 'HOME-01 v1', {'HOME-1','HOME-2','HOME-3','HOME-4','HOME-5'}),
     'process/specs/GIG-01.md': ('ebaecbf3a576', 'GIG-01 v1', {'GIG-1','GIG-2','GIG-3'}),
     'process/specs/BURBLE-01.md': ('ebaecbf3a576', 'BURBLE-01 v2', {'JUMP-1','JUMP-2','JUMP-3','JUMP-4','JUMP-5'}),
+    'process/specs/BURBLE-03.md': ('59a120715498', 'BURBLE-03 v2', {'DZVIEW-1','DZVIEW-2','DZVIEW-3','DZVIEW-4','DZVIEW-5','DZVIEW-6','DZVIEW-7','DZVIEW-8'}),
     'process/specs/BURBLE-02.md': ('ebaecbf3a576', 'BURBLE-02 v3', {'SKY-1','SKY-2','SKY-3','SKY-4','SKY-5','SKY-6','SKY-7'}),
     'process/specs/GIG-03.md': ('ebaecbf3a576', 'GIG-03 v1', {'SCREEN-1','SCREEN-2','SCREEN-3','SCREEN-4','SCREEN-5','SCREEN-6'}),
     'process/specs/GIG-02.md': ('ebaecbf3a576', 'GIG-02 v1', {'SHIFT-1','SHIFT-2','SHIFT-3','SHIFT-4','SHIFT-5'}),

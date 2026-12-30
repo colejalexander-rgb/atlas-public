@@ -17,6 +17,8 @@
 !finance/figures.js
 !gigcheck/
 !gigcheck/core.js
+!burble/
+!burble/weather.js
 !sdr/
 !sdr/sdr.py
 !media/
