@@ -3,8 +3,13 @@
 These are the owner's own records, not sample data, so only the owner's sign-in reads or writes them. They come from the older
 Job Search app through job_search_import.py. An import travels in parts, because one request could not hold it. The parts wait in
 job_staged, where nothing reads them, and the last step takes all of them or none.
+
+The owner changes a decision here too (JOB-06). Every change is kept with the rows as they were before and after it, so it can be
+undone, and so that an import knows what is the owner's own. What the owner changed in Atlas wins. What the older app says instead
+is kept beside it, in job_theirs.
 """
 import json, re
+from datetime import datetime, timedelta, timezone
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, Query
 from pydantic import Field
@@ -16,6 +21,7 @@ from job_records import KINDS, PART, STATUSES, Moment
 router = APIRouter(prefix="/v1/job-search")
 # A posting's text is kept once, under its digest. It is most of the size, so the last step has little to write.
 FIELDS = {kind:tuple("text" if name=="description" else name for name in model.model_fields) for kind,model in KINDS.items()}
+MINE = 1_000_000_000   # IDs of answers given in Atlas start here, so that no answer of the older app has the same one
 SAID = dict(decisions=("notes","next_action"),passes=("detail","note"))        # the owner's own words
 
 def tables(c):
@@ -25,6 +31,9 @@ def tables(c):
     # 1 is the one under way, 2 the last one that finished. as_of is the last time the older app wrote in that copy.
     c.execute("CREATE TABLE IF NOT EXISTS job_import(one INTEGER PRIMARY KEY CHECK(one IN (1,2)), id TEXT NOT NULL, as_of TEXT NOT NULL, parts INTEGER NOT NULL, got INTEGER NOT NULL, counts TEXT NOT NULL, finished REAL)")
     c.execute("CREATE TABLE IF NOT EXISTS job_settings(one INTEGER PRIMARY KEY CHECK(one=1), revision INTEGER NOT NULL, data TEXT NOT NULL, saved REAL NOT NULL)")
+    # what: [stage before, stage after, what else]. rows: [[kind, ID, the row before, the row after]]. Either row can be missing.
+    c.execute("CREATE TABLE IF NOT EXISTS job_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, at TEXT NOT NULL, what TEXT NOT NULL, rows TEXT NOT NULL, undone TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
 
 ImportId = Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_-]+$')
 Count = Field(ge=0,le=10_000_000,strict=True)
@@ -53,9 +62,17 @@ class NewSettings(Request):
     digested:ClassVar=("settings",)
 class Find(Request):
     words:str=Field(default="",max_length=200)
-    status:Literal[("",*STATUSES,"hidden","none")]=""
+    status:Literal[("",*STATUSES,"hidden","none","differs")]=""
     order:Literal["best","newest"]="best"
     start:int=Field(default=0,ge=0,le=1_000_000,strict=True)
+
+class Undo(Request):
+    posting:str=Field(min_length=1,max_length=64)
+    version:str=Field(min_length=1,max_length=64)   # of what the page showed
+    digested:ClassVar=("posting","version")
+class Decide(Undo):
+    change:str=Field(max_length=20_000)             # a job_records.Change, as JSON text
+    digested:ClassVar=("posting","version","change")
 
 def saved(c):
     """(revision, settings, what is wrong with them). Never the example, which would judge real postings by made-up facts."""
@@ -94,7 +111,7 @@ def records(kind:Literal[tuple(KINDS)],after:int=0,limit:int=Query(500,ge=1,le=1
         authenticate(c,authorization,"owner")
         found = rows(c,kind,"rowid>? ORDER BY rowid LIMIT ?",after,limit)
         full = len(found)==limit
-        return dict(rows=found,after=c.execute(f"SELECT rowid FROM job_{kind} WHERE id=?",(found[-1]["id"],)).fetchone()[0] if full else None)
+        return dict(rows=found,yours=sorted({*(id for k,id in mine(c) if k==kind),*(id for id, in c.execute("SELECT id FROM job_theirs WHERE kind=?",(kind,)))}),after=c.execute(f"SELECT rowid FROM job_{kind} WHERE id=?",(found[-1]["id"],)).fetchone()[0] if full else None)
 @router.get("/postings/{id}")
 def one(id:str,authorization:str|None=Header(None)):
     with store(False) as c:
@@ -103,7 +120,7 @@ def one(id:str,authorization:str|None=Header(None)):
         text = c.execute("SELECT text FROM job_texts WHERE digest=?",(found[0]["text"],)).fetchone()
         first = lambda kind:next(iter(rows(c,kind,"id=?",id)),None)
         return dict(posting=dict(found[0],text=text[0] if text else found[0]["text"]),decision=first("decisions"),rating=first("ratings"),local=first("locals"),passes=[dict(p,why=words_of(p["reasons"])) for p in rows(c,"passes","job_id=?",id)],
-            shown=next(reasons(c,p) for p in shown(c) if p["id"]==id),repeats=[i for i, in c.execute("SELECT id FROM job_postings WHERE duplicate_of=? ORDER BY id",(id,))])
+            change=standing(c,p := listed(c,id)),shown=reasons(c,p),repeats=[i for i, in c.execute("SELECT id FROM job_postings WHERE duplicate_of=? ORDER BY id",(id,))])
 
 # ---- The screen (JOB-05)
 PAGE = 25
@@ -139,6 +156,11 @@ def pay(p):
     if max(low or 0,high or 0)<300: return span(low,high," an hour"),wording   # too little for a year
     made = worked_from(low,high,wording)
     return span(low,high," a year")+(f", worked out from {made} pay" if made else ""),wording
+def lead(c,id): return (c.execute("SELECT coalesce(duplicate_of,id) FROM job_postings WHERE id=?",(id,)).fetchone() or (id,))[0]
+def about(c,kind,row):
+    """The job a decision or answer is about, by the first of its copies, or else the employer."""
+    job = row["id"] if kind=="decisions" else row["job_id"]
+    return lead(c,job) if job else company_key(row["company"])
 def shown(c):
     """Every posting as the list needs it, with the owner's status and the one rating that counts."""
     cursor = c.execute(SHOWN); names = [n for n,*_ in cursor.description]; found = [dict(zip(names,r)) for r in cursor]
@@ -147,6 +169,8 @@ def shown(c):
         if job: refused.add(job)
         if company and "company" in words_of(reasons): employers.add(company_key(company))
     for p in found: p["status"] = p["status"] or ("passed" if p["id"] in refused else None)
+    other = {about(c,kind,json.loads(d)) for kind,d in c.execute("SELECT kind,data FROM job_theirs")}
+    for p in found: p["differs"] = bool(other and {p["duplicate_of"] or p["id"],company_key(p["company"])}&other)
     # A decision about one copy of a posting is about the same job. The copy that is shown for the others goes first.
     decided = {}
     for p in sorted(found,key=lambda p:(bool(p["duplicate_of"]),p["id"])):
@@ -181,12 +205,59 @@ def find(req:Find,authorization:str|None=Header(None)):
         every,typed = shown(c),req.words.casefold().split()
         statuses = {}
         for p in every: statuses[p["status"]] = statuses.get(p["status"],0)+1
-        found = [p for p in every if (not req.status or p["status"]==req.status) and all(w in f"{p['title']} {p['company']} {p['location'] or ''}".casefold() for w in typed)]
+        found = [p for p in every if (not req.status or (p["differs"] if req.status=="differs" else p["status"]==req.status)) and all(w in f"{p['title']} {p['company']} {p['location'] or ''}".casefold() for w in typed)]
         found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True)
         if req.order=="best": found.sort(key=lambda p:-1 if p["rank"] is None else p["rank"],reverse=True)
         last = c.execute("SELECT as_of,finished FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),found=len(found),start=req.start,size=PAGE,rows=[reasons(c,p) for p in found[req.start:req.start+PAGE]],statuses=statuses,
+        hiding = hidings(c)
+        return dict(held=len(every),found=len(found),start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,differs=sum(p["differs"] for p in every),
             newest=max((p["first_seen"] for p in every),default=None),as_of=last and last[0],finished=last and last[1])
+
+# ---- What the owner changes (JOB-06)
+def listed(c,id): return next((p for p in shown(c) if p["id"]==id),None) or fail(404,"No such posting")
+def hidings(c): return [p for p in rows(c,"passes","active=1 AND company IS NOT NULL ORDER BY id") if "company" in words_of(p["reasons"])]
+def live(c): return [(id,json.loads(r)) for id,r in c.execute("SELECT id,rows FROM job_changes WHERE undone IS NULL ORDER BY id")]
+def mine(c):
+    """Every row that a change of the owner's stands on, with what it was before the first of them."""
+    first = {}
+    for _,changed in live(c):
+        for kind,id,before,_ in changed: first.setdefault((kind,id),before)
+    return first
+def touched(c): return {lead(c,job) for job, in c.execute("SELECT DISTINCT job_id FROM job_changes WHERE undone IS NULL")}
+def held(c,kind,id): return next(iter(rows(c,kind,"id=?",id)),None)
+def put(c,kind,id,row):
+    names = FIELDS[kind]
+    if row is None: c.execute(f"DELETE FROM job_{kind} WHERE id=?",(id,))
+    else: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))}) ON CONFLICT(id) DO UPDATE SET {','.join(f'{n}=excluded.{n}' for n in names)}",[row[n] for n in names])
+def standing(c,p,hiding=None):
+    """What stands about one posting, and its version. A page sends the version back, so that nothing is changed from an old view."""
+    on,key = p["decided_on"] or p["id"],company_key(p["company"])   # a repeat has its decision on another copy
+    hiding = [h for h in (hidings(c) if hiding is None else hiding) if key and company_key(h["company"])==key]
+    decision,answers = held(c,"decisions",on),rows(c,"passes","job_id=? ORDER BY id",on)
+    changes = c.execute("SELECT id,at,what,rows,undone FROM job_changes WHERE job_id=? ORDER BY id DESC",(on,)).fetchall()
+    theirs = [dict(kind=k,row=json.loads(d),as_of=t) for k,d,t in c.execute("SELECT kind,data,as_of FROM job_theirs ORDER BY kind,id")]
+    theirs = [t for t in theirs if about(c,t["kind"],t["row"]) in (lead(c,on),key)]
+    last = next((r for r in changes if not r[4]),None)
+    # An employer can be shown again from another of its postings. That one is undone first.
+    undo = last and dict(what=json.loads(last[2]),at=last[1],later=any(held(c,k,i)!=after for k,i,_,after in json.loads(last[3])))
+    return dict(on=on,decision=decision,answers=[dict(a,why=words_of(a["reasons"])) for a in answers],hiding=hiding,theirs=theirs,undo=undo,
+        history=[dict(at=at,what=json.loads(what),undone=undone) for _,at,what,_,undone in changes],resumes=[r for r, in c.execute("SELECT DISTINCT resume_variant FROM job_decisions WHERE resume_variant<>'' ORDER BY 1")],
+        version=digest(json.dumps([on,decision,answers,hiding,theirs,[(r[0],r[4]) for r in changes],undo])))
+def current(c,req):
+    p = listed(c,req.posting); s = standing(c,p)
+    if s["version"]!=req.version: fail(409,"What you decided about this posting has changed since this page read it. Nothing was saved")
+    return p,s
+def moment(): return datetime.fromtimestamp(core.now(),timezone.utc).isoformat(timespec="seconds")
+def teaches(reasons,note): return bool(job_records.LESSONS&{*reasons} or "other" in reasons and note)
+def keep(c,on,what,changed):
+    """Write the rows and the change itself. changed: (kind, ID or None for a new answer, the new row)."""
+    n = c.execute("INSERT INTO job_changes(job_id,at,what,rows) VALUES(?,?,?,'')",(on,moment(),json.dumps(what))).lastrowid
+    done = []
+    for kind,id,row in changed:
+        if id is None: id = MINE+n; row = dict(row,id=id)
+        before = held(c,kind,id); put(c,kind,id,job_records.checked(kind,row)); done.append([kind,id,before,row])
+    c.execute("UPDATE job_changes SET rows=? WHERE id=?",(json.dumps(done),n))
+def answer(on,posting,reasons,**more): return dict(dict.fromkeys(FIELDS["passes"]),job_id=on,company=posting["company"].strip(),reasons=json.dumps(reasons),created_at=moment(),active=1,**more)
 
 # What a change returns is written to the audit list, so it holds counts and never a record.
 @router.post("/import")
@@ -219,18 +290,24 @@ def take(req:Part,authorization:str|None=Header(None)):
     return mutate(authorization,"owner","job-search:import-part",req,op)
 @router.post("/import/finish")
 def finish(req:Finish,authorization:str|None=Header(None)):
-    """All of the parts or none. A row that only Atlas holds stays."""
+    """All of the parts or none. A row that only Atlas holds stays, and so does what the owner decided in Atlas."""
     def op(c,actor):
         parts,got,counts,as_of = under_way(c,req.import_id)
-        held = {k:0 for k in KINDS}|dict(c.execute("SELECT kind,count(*) FROM job_staged GROUP BY kind"))
-        if got!=parts or held!=json.loads(counts): fail(409,"Parts are missing. Nothing was imported")
+        staged = {k:0 for k in KINDS}|dict(c.execute("SELECT kind,count(*) FROM job_staged GROUP BY kind"))
+        if got!=parts or staged!=json.loads(counts): fail(409,"Parts are missing. Nothing was imported")
         latest = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
+        ours,jobs,news,kept,both = mine(c),touched(c),not latest or as_of>=latest[0],0,0
         added,changed,first = 0,dict.fromkeys(KINDS,0),""
         for kind,names in FIELDS.items():
             for id,data in c.execute("SELECT id,data FROM job_staged WHERE kind=? ORDER BY rowid",(kind,)):
                 new = json.loads(data); row = tuple(new[n] for n in names)
                 here = c.execute(f"SELECT {','.join(names)} FROM job_{kind} WHERE id=?",(id,)).fetchone()
-                if not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
+                # The older app's word counts only for a posting the owner has not touched in Atlas.
+                if (kind,id) in ours or kind in ("decisions","passes") and about(c,kind,new) in jobs:
+                    differ = row!=here; kept += differ; differ = differ and ((kind,id) not in ours or new!=ours[kind,id]); both += differ
+                    if news: c.execute("DELETE FROM job_theirs WHERE kind=? AND id=?",(kind,id))
+                    if news and differ: c.execute("INSERT INTO job_theirs VALUES(?,?,?,?)",(kind,id,data,as_of))
+                elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
                     changed[kind] += 1; first = first or f"{kind}, ID {id}"
                     if req.update: c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
@@ -242,7 +319,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         alone = c.execute("SELECT count(*) FROM job_postings WHERE id NOT IN (SELECT id FROM job_staged WHERE kind='postings')").fetchone()[0]
         forget_parts(c)
         c.execute("DELETE FROM job_import WHERE one=2"); c.execute("UPDATE job_import SET one=2,finished=?,as_of=?",(core.now(),max(as_of,latest[0]) if latest else as_of))   # an older copy that says the same makes nothing older
-        return dict(added=added,changed=sum(changed.values()),already=sum(held.values())-added-sum(changed.values()),only_here=alone)
+        return dict(added=added,changed=sum(changed.values()),already=sum(staged.values())-added-sum(changed.values())-kept,only_here=alone,**dict(kept=kept,both=both) if kept else {})
     return mutate(authorization,"owner","job-search:import",req,op)
 
 @router.get("/settings")
@@ -259,3 +336,72 @@ def change(req:NewSettings,authorization:str|None=Header(None)):
         c.execute("INSERT OR REPLACE INTO job_settings VALUES(1,?,?,?)",(req.revision+1,json.dumps(given),core.now()))
         return dict(revision=req.revision+1)
     return mutate(authorization,"owner","job-search:settings",req,op)
+@router.post("/decide")
+def decide(req:Decide,authorization:str|None=Header(None)):
+    """One change to what the owner decided, by the older app's rules."""
+    def op(c,actor):
+        try: given = job_records.change(req.change)
+        except ValueError as error: fail(422,f"Nothing was saved. {error}")
+        if any(screen.secret(t) for t in (given.note,given.detail,given.next_action,given.resume_variant) if t): fail(422,screen.MESSAGE)
+        p,s = current(c,req)
+        on,was = s["on"],s["decision"] or dict.fromkeys(FIELDS["decisions"],None)
+        posting = held(c,"postings",on); stage = was["status"]
+        if given.take_back is not None:
+            taken = next((a for a in rows(c,"passes","job_id=? AND active=1",on) if a["id"]==given.take_back),None)
+            if not taken: fail(404,"No such answer")
+            if taken["id"] in [h["id"] for h in s["hiding"]]: fail(409,"This answer hides an employer. Show the employer again instead")
+            keep(c,on,[stage,stage,"back"],[("passes",taken["id"],dict(taken,active=0))])
+        elif given.employer=="hide":
+            if not company_key(p["company"]): fail(422,"This posting names no employer")
+            if s["hiding"]: return dict(changed=0)
+            keep(c,on,[stage,stage,"hide"],[("passes",None,answer(None,p,["company"]))])
+        elif given.employer=="show":
+            if not s["hiding"]: return dict(changed=0)
+            changed = []
+            for h in s["hiding"]:
+                rest = [r for r in words_of(h["reasons"]) if r!="company"]
+                changed.append(("passes",h["id"],dict(h,reasons=json.dumps(rest)) if teaches(rest,h["note"]) else dict(h,active=0)))
+            keep(c,on,[stage,stage,"show"],changed)
+        else:
+            row = dict(was,id=on,status=given.status or stage,lane=was["lane"] or ("bridge" if p["local"] else None))   # the older app's word for its local list
+            if not row["status"]: fail(422,"Nothing was saved. Choose a status first")
+            if given.status=="applied": row["applied_at"] = was["applied_at"] or moment()
+            for name in ("next_action","next_action_at","resume_variant"):
+                if (typed := getattr(given,name)) is not None and typed!=(was[name] or ""): row[name] = typed or None
+            if row["next_action_at"] and not row["next_action"]: row["next_action"] = "Follow up"
+            reasons,note = [r for r in job_records.REASONS if r in (given.reasons or ())]," ".join(given.note.split())
+            detail = given.detail if "experience" in reasons else ""
+            line = note
+            if given.reasons is not None:
+                said = ", ".join(job_records.REASONS[r]+(f" ({detail})" if r=="experience" and detail else "") for r in reasons)
+                line = "Not interested"+(f": {said}" if said else "")+(f". {note}" if note else "")
+            if line:
+                try: near = abs(job_records.date(given.day)-datetime.fromtimestamp(core.now(),timezone.utc).date())<=timedelta(days=1)
+                except ValueError: near = False
+                if not near: fail(422,"Nothing was saved. The day on this device is not today's")
+                row["notes"] = (was["notes"]+"\n" if was["notes"] else "")+f"[{given.day}] {line}"
+            if row==dict(was,id=on,lane=row["lane"]): return dict(changed=0)
+            changed = [("decisions",on,dict(row,updated_at=moment()))]
+            # An answer that teaches nothing and hides nobody is only in the notes.
+            if given.reasons is not None and (teaches(reasons,"") or note or "company" in reasons): changed.append(("passes",None,answer(on,posting,reasons,title=posting["title"],detail=detail or None,note=note or None)))
+            also = [name for name,yes in (("reasons",reasons),("note",note),("next",any(row[n]!=was[n] for n in ("next_action","next_action_at"))),("resume",row["resume_variant"]!=was["resume_variant"]),("hide","company" in reasons)) if yes]
+            keep(c,on,[stage,row["status"],*also],changed)
+        return dict(changed=1)
+    return mutate(authorization,"owner","job-search:decide",req,op)
+@router.post("/undo")
+def undo(req:Undo,authorization:str|None=Header(None)):
+    """Put back what was there before the last change. Under the first one that is what the older app said last."""
+    def op(c,actor):
+        _,s = current(c,req)
+        last = c.execute("SELECT id,rows FROM job_changes WHERE job_id=? AND undone IS NULL ORDER BY id DESC LIMIT 1",(s["on"],)).fetchone()
+        if not last: fail(409,"There is no change to undo")
+        if s["undo"]["later"]: fail(409,"The same employer was changed from another posting after this. Undo that change first")
+        for kind,id,before,_ in json.loads(last[1]): put(c,kind,id,before)
+        c.execute("UPDATE job_changes SET undone=? WHERE id=?",(moment(),last[0]))
+        # What an import kept apart is taken once nothing of the owner's stands against it.
+        ours,jobs = mine(c),touched(c)
+        for kind,id,data in c.execute("SELECT kind,id,data FROM job_theirs").fetchall():
+            if (kind,id) in ours or about(c,kind,row := json.loads(data)) in jobs: continue
+            put(c,kind,id,row); c.execute("DELETE FROM job_theirs WHERE kind=? AND id=?",(kind,id))
+        return dict(changed=1)
+    return mutate(authorization,"owner","job-search:undo",req,op)

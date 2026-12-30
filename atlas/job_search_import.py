@@ -7,7 +7,8 @@
 Use a finished copy, never the file of a running app. The app's own backup makes one. The copy is only read, and nothing beside it.
 Taken are the postings the older app kept that are active, and every posting the owner decided about. The address has to be https, or this computer. The
 owner's sign-in comes from ATLAS_OWNER_TOKEN, so it is not in the command. Only counts, record IDs and names of settings are printed.
-Running it again adds nothing. A later copy that differs from Atlas is refused unless --update is given.
+Running it again adds nothing. A later copy that differs from Atlas is refused unless --update is given. Decisions and answers
+are taken only for postings the owner has not touched in Atlas, with or without it. What was kept is counted and named.
 """
 import argparse, hashlib, json, os, re, sqlite3, sys, urllib.parse, uuid
 from contextlib import closing
@@ -158,19 +159,23 @@ def bring(copy,http,token,update=False):
     copy.unchanged()
     try: done = post("import/finish",("added","already","changed"),update=update)
     except NO_ANSWER as error: raise lost(error,"IT IS UNKNOWN WHETHER THE RECORDS WERE STORED. Run it again: nothing is added twice") from None
-    try: wrong = differences(copy,lambda path:answer(http.get("/v1/job-search/"+path,headers=head),("rows","after")))
+    kept = []
+    try: wrong = differences(copy,lambda path:answer(http.get("/v1/job-search/"+path,headers=head),("rows","after","yours")),kept)
     except NO_ANSWER as error: raise lost(error,"The records were stored, but not yet compared. Run it again: nothing is added twice") from None
     if wrong: raise Problem("Atlas does not hold the same records:\n"+"\n".join(wrong[:20]))
-    return done
-def differences(copy,get):
-    """The copy's rows that Atlas holds otherwise or not at all."""
+    return dict(done,names=kept) if kept else done
+def differences(copy,get,kept=None):
+    """The copy's rows that Atlas holds otherwise or not at all. Those that wait beside a decision of the owner's are no fault, and go into kept."""
     mark,wrong = lambda row:hashlib.sha256(json.dumps(row,sort_keys=True).encode()).digest(),[]
     for kind in KINDS:
         ours,after = {row["id"]:mark(held(row)) for row in copy.rows(kind)},0
         while after is not None:
             page = get(f"records/{kind}?after={after}"); after = page["after"]
-            wrong += [f"{kind}, ID {r['id']} differs" for r in page["rows"] if ours.pop(r["id"],None) not in (None,mark(r))]
-        wrong += [f"{kind}, ID {id} is missing" for id in ours]
+            differ = [r["id"] for r in page["rows"] if ours.pop(r["id"],None) not in (None,mark(r))]
+            wrong += [f"{kind}, ID {id} differs" for id in differ if id not in page["yours"]]
+            if kept is not None: kept += [f"{kind}, ID {id}" for id in differ if id in page["yours"]]
+        wrong += [f"{kind}, ID {id} is missing" for id in ours if id not in page["yours"]]
+        if kept is not None: kept += [f"{kind}, ID {id}" for id in ours if id in page["yours"]]
     return wrong
 def save_settings(given,http,token,replace=False):
     head = {"Authorization":"Bearer "+token}
@@ -211,7 +216,10 @@ def run(chosen):
         if not chosen.url: print("Nothing was imported. Give --url to import"); return
         client,token = reach(chosen.url)
         with client as http: done = bring(copy,http,token,chosen.update)
-    print(f"{done['added']} added, {done['changed']} changed, {done['already']} already there. Every row was read back and matches")
+    print(f"{done['added']} added, {done['changed']} changed, {done['already']} already there. Every {'other ' if done.get('names') else ''}row was read back and matches")
+    if names := done.get("names"):
+        print(f"{done['kept']} decisions and answers kept as you left them in Atlas. The copy has other values for them:\n"+"\n".join("  "+n for n in names))
+        if done.get("both"): print(f"{done['both']} of those changed in the older app too. In Atlas, the filter Differs from the older app shows them")
     if done["only_here"]: print(f"{done['only_here']} postings Atlas already held are not among those of this copy. They stay as they were")
 def main(argv=None):
     p = argparse.ArgumentParser(description="Bring the older Job Search app's records or the private settings into Atlas")

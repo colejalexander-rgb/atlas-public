@@ -36,7 +36,7 @@ GigCheck's shift log is the first of four exceptions. atlas/gig.py keeps the own
 
 The owner's finance records are the second. atlas/ledger.py keeps them in atlas.db, and nothing but the owner's sign-in reads them. A positive transaction amount is money in, as in the finance package. The older finance app has it the other way round, and atlas/ledger_shape.py is the only place that turns the sign. finance/figures.js works out the figures from those records in the older form, inside the page, and has no other source. The private words it sorts by are in the same database, set by atlas/ledger_settings.py. The page shows a copy that nothing updates.
 
-The owner's Job Search records are kept the same way by atlas/job_search.py. jobs/gate.py and jobs/posting.py hold the older app's rules for a raw posting, and nothing calls them yet.
+The owner's Job Search records are kept the same way by atlas/job_search.py. A decision the owner changes there is kept in job_changes with the rows before and after it. The import reads that to know which rows are the owner's own. It leaves those alone and puts what the older app says beside them in job_theirs. jobs/gate.py and jobs/posting.py hold the older app's rules for a raw posting, and nothing calls them yet.
 
 The owner's chat is the one part that can reach an AI service, and it is off until `ATLAS_CHAT=on`. atlas/chat.py keeps the conversations in atlas.db. atlas/chatgpt.py talks to OpenAI and keeps the sign-in in chatgpt.json beside the database, which no backup reads.
 

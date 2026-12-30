@@ -55,5 +55,6 @@ Taken are the postings the older app kept that are active and repeat no other, t
 
 - The import is all or nothing. Until its last step Atlas shows what it showed before.
 - Run it again at any time. The same copy adds nothing. A later copy that differs is refused until --update is given, and an older one always.
+- Decisions and answers are taken only for postings the owner has not touched in Atlas, with and without --update. The command counts and names those it kept ([JOB-06](../process/specs/JOB-06.md)). If the older app changed it too, the page shows both. Undoing the changes in Atlas takes the older app's.
 - A posting that a later copy no longer takes, because it closed, stays in Atlas as it was.
 - Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.
