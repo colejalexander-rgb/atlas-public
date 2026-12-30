@@ -4,7 +4,7 @@ Every line is "simulated pass", "failed" or "blocked". Nothing here is a live pa
 desktop and real providers are not involved. Uses a temporary database and repository.
 Exit code 1 if any line failed.
 """
-import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import json, os, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,20 +13,25 @@ HERE = Path(__file__).resolve().parent
 OWNER = "rehearsal-owner-token-"*2
 ROWS = []
 
+def serve(folder,env,port=0):
+    """Start Atlas on this computer and give the program and its port once it answers. Port 0 lets the computer give a free one.
+    One that is looked up beforehand can go to another test's server meanwhile, which then answers in Atlas's place."""
+    log = Path(folder)/"server.log"
+    with open(log,"wb") as f: p = subprocess.Popen([sys.executable,"-B","-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port),"--no-access-log"],cwd=HERE,env=env,stdout=f,stderr=f)
+    end = time.monotonic()+20
+    while True:
+        over = p.poll() is not None or time.monotonic()>end; said = log.read_text(encoding="utf-8",errors="replace")
+        if up := re.search(r"running on http://127\.0\.0\.1:(\d+)",said): return p,int(up[1])
+        if over: p.kill(); p.wait(); raise RuntimeError("Atlas did not start: "+said[-600:])
+        time.sleep(.05)
+
 class Server:
-    def __init__(self,folder):
-        self.folder,self.n,self.p = Path(folder),0,None
-        with socket.socket() as s: s.bind(("127.0.0.1",0)); self.port = s.getsockname()[1]
-        self.base = f"http://127.0.0.1:{self.port}"
+    def __init__(self,folder): self.folder,self.n,self.p,self.port = Path(folder),0,None,0
     def start(self):
         env = {k:v for k,v in os.environ.items() if not k.startswith(("ATLAS_","RELAY_"))}
-        self.p = subprocess.Popen([sys.executable,"-B","-m","uvicorn","app:app","--host","127.0.0.1","--port",str(self.port)],cwd=HERE,
-            env={**env,"ATLAS_DB":str(self.folder/"atlas.db"),"ATLAS_OWNER_TOKEN":OWNER},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        for _ in range(200):
-            try: opener.open(self.base+"/v1/health",timeout=2).close(); return
-            except OSError: time.sleep(.05)
-        raise RuntimeError("Atlas did not start")
+        # Started again it keeps its port, as the programs that use it know it by that.
+        self.p,self.port = serve(self.folder,{**env,"ATLAS_DB":str(self.folder/"atlas.db"),"ATLAS_OWNER_TOKEN":OWNER},self.port)
+        self.base = f"http://127.0.0.1:{self.port}"
     def stop(self):
         if self.p: self.p.terminate(); self.p.wait(timeout=10); self.p = None
     def call(self,path,body=None,token=OWNER,rid=None):

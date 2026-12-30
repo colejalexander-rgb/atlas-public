@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py) job boards (job_sources.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
 import asyncio, importlib, os, sqlite3
 from pathlib import Path
 from contextlib import contextmanager
@@ -89,14 +89,15 @@ def db(write=True,wait=None):
 
 @asynccontextmanager
 async def lifespan(app):
-    import alerts, bank, chat, denials, job_fetch, push
+    import alerts, bank, chat, denials, job_fetch, push, upkeep
     with db(False):
         pass
     chat.sweep()
     checks,banking = asyncio.create_task(alerts.forever()),asyncio.create_task(bank.forever())
-    hunting,ringing = asyncio.create_task(job_fetch.forever()),asyncio.create_task(push.forever())
+    hunting,upkeeping = asyncio.create_task(job_fetch.forever()),asyncio.create_task(upkeep.forever())
+    ringing = asyncio.create_task(push.forever())
     yield
-    checks.cancel(); banking.cancel(); hunting.cancel(); ringing.cancel()
+    checks.cancel(); banking.cancel(); hunting.cancel(); upkeeping.cancel(); ringing.cancel()
     denials.flush()
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)

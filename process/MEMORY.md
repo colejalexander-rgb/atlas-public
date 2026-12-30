@@ -19,6 +19,8 @@ Use this paragraph in project instructions when a client does not load AGENTS.md
 
 ## Close
 
+A [small change](../DEVELOPMENT.md#small-changes-and-large-ones) that leaves nothing open needs no note here: its pull request says enough.
+
 Add a new file process/handoffs/ID.md on a branch, using [this five-field example](handoffs/git-memory-20261229.md). Use a unique dated ID, the current logical Base, tested commit, checks, skips and one next action. A note may add one `Choice:` line for a decision made on the way. No other field is allowed. Use a private journal entry for a pointer or anything personal. Never commit personal facts, local paths, tokens or private links here.
 
 The designated writer checks the proposal against the diff and latest main. Stage with atlas/handoff.py if using the local inbox. It takes only the five fields, so leave a `Choice:` line out there. Merging a note alone preserves a proposal. To accept, advance BRIEF.md exactly one revision on a PR and name the accepted note. Preserve old notes and prior decisions. A correction or restore uses a fresh ID, cites the superseded ID and restates the intended content.
