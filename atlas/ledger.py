@@ -1,14 +1,14 @@
 """The older finance app's records, kept in Atlas. ledger_shape.py says what each column holds and which way the sign goes.
 
 These are the owner's own records, not sample data, so only the owner's sign-in reads or writes them. There is no
-editing yet: an import is the only thing that writes here, so replacing one import by a newer one loses no work.
-A later change that lets the owner edit records here has to look at that again.
+editing yet: an import and bank.py are all that write here. Once the bank has added records, an import of another copy
+is refused, so that it cannot undo them. A later change that lets the owner edit records here has to look at that again.
 """
 import json
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
-from core import Request, authenticate, fail, mutate, stamp, store
+from core import Request, add_columns, authenticate, fail, mutate, stamp, store
 import ledger_shape as shape
 
 router = APIRouter(prefix="/v1/ledger")
@@ -22,6 +22,7 @@ def tables(c):
     # When the records came in, and the private words figures.js sorts them by. One row.
     c.execute("CREATE TABLE IF NOT EXISTS ledger_about(id INTEGER PRIMARY KEY CHECK(id=1), imported TEXT, settings TEXT, settings_at TEXT)")
     c.execute("INSERT OR IGNORE INTO ledger_about(id) VALUES(1)")
+    add_columns(c,"ledger_about",synced="TEXT")      # the last time the bank gave records. In the database, so a restored copy knows too
 
 class Import(Request):
     records:str=Field(max_length=64_000_000)   # the six files as one JSON object. The request log keeps its digest only
@@ -31,12 +32,12 @@ class Import(Request):
 class Settings(Request):
     settings:str=Field(max_length=400_000)   # one JSON object. The request log keeps its digest only
     digested:ClassVar=("settings",)
-PARTS = {"profile","words"}
+PARTS = {"profile","words","plan"}
 def private(text):
     """The owner's settings, read but not judged: figures.js says on the page whether it can use them."""
     try: given = shape.load(text)
     except shape.Problem as why: fail(422,f"The settings file {why}. Nothing was changed")
-    if not isinstance(given,dict) or not given or set(given)-PARTS or not all(isinstance(v,dict) for v in given.values()): fail(422,"The settings file has to hold profile and words, as in finance/owner.sample.json. Nothing was changed")
+    if not isinstance(given,dict) or not given or set(given)-PARTS or not all(isinstance(v,dict) for v in given.values()): fail(422,"The settings file has to hold profile, words and plan, as in finance/owner.sample.json. Nothing was changed")
     if shape.secret(given,()) is not None: fail(422,"The settings file holds something that looks like a password, token or key. Nothing was changed")
     return given
 def number(value): return sum(map(number,value.values())) if isinstance(value,dict) else 1
@@ -99,6 +100,7 @@ def bring(req:Import,authorization:str|None=Header(None)):
         now = held(c)
         changes = shape.differences(files,now) if now else []
         if now and not changes: return dict(result="same",changes=[],emptied=[],**counts(c))
+        if c.execute("SELECT synced FROM ledger_about").fetchone()[0]: fail(409,"Atlas holds records from the bank now, and another copy would undo them. Nothing was imported")
         if now and not req.replace: fail(409,f"Atlas already holds another copy of these records ({', '.join(changes)}). Nothing was imported")
         lost,empty = shape.emptied(now,files)
         if lost: fail(409,f"This copy would empty what Atlas holds: {', '.join(lost)}. Nothing was imported")

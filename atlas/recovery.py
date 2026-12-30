@@ -27,6 +27,7 @@ RESET = dict(
     planned_log="A planned shutdown would still excuse missing hours",
     readings="An old host reading is not its health now",
     service_latest="An old reading of a service is not its state now",
+    change_latest="Its last reading of GitHub is not how the changes stand now",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
     passkey_sessions="A page signed in then would still be signed in")
@@ -72,6 +73,7 @@ KEEP = dict(
     features="Revision of each feature's history",
     feature_events="History that is only added to. A decision counts for one commit",
     services="The owner's list. An entry only names a service and allows nothing",
+    change_projects="The owner's list of public projects. It allows nothing",
     service_days="Dated daily history",
     service_slots="Dated half-hourly history",
     service_changes="Dated history of when a state changed",
@@ -142,6 +144,7 @@ def check(src,dst):
                     b.execute("UPDATE planned_log SET until=? WHERE until>?",(at,at))
                 if "readings" in tables: b.execute("DELETE FROM readings")
                 if "service_latest" in tables: b.execute("DELETE FROM service_latest")
+                if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
                 if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
                 for gone in ("passkey_code","passkey_sessions"):
                     if gone in tables: b.execute(f"DELETE FROM {gone}")

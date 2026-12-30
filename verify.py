@@ -17,9 +17,9 @@ gates = [
     ("atlas", [python,"-B","acceptance.py"]),
     ("host-readiness", [python,"-B","static_validate.py"]),
     ("jobs", unit), ("experiments", unit), ("gigcheck", ["node","test.js"]), ("burble", ["node","test.js"]),
-    ("finance", unit), ("finance", [python,"-B","demo.py"]), ("finance", ["node","test_figures.js"]),
+    ("finance", unit), ("finance", [python,"-B","demo.py"]), ("finance", ["node","test_figures.js"]), ("finance", ["node","test_plan.js"]),
     ("bridge", unit), ("home", [python,"-B","validate.py"]), ("home", unit), ("network", unit),
-    ("monitoring", ["node","--test","test.mjs"]), ("monitoring", unit), ("sdr", unit), ("media", unit), ("parked", unit), ("linux", unit+["test_backup"]), ("linux", unit+["test_readiness","test_reporter","test_energy","test_dns_reporter","test_checkin","test_service_reporter","test_usage"]), ("migration", unit), ("install", unit),
+    ("monitoring", ["node","--test","test.mjs"]), ("monitoring", unit), ("sdr", unit), ("media", unit), ("parked", unit), ("linux", unit+["test_backup"]), ("linux", unit+["test_readiness","test_reporter","test_energy","test_dns_reporter","test_checkin","test_service_reporter","test_changes_reader","test_usage"]), ("migration", unit), ("install", unit),
     ("atlas", ["node","test_ui.cjs"])
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
@@ -47,7 +47,7 @@ if __name__ == "__main__":
     folders = sorted({g[0] for g in gates})   # All of them: Atlas reads files in other folders.
     if chosen.browser_only: gates = []
     if chosen.browser or chosen.browser_only:
-        gates += [("atlas",[python,"-B","smoke_browser.py"]),("atlas",[python,"-B","smoke_layout.py"]),("atlas",[python,"-B","smoke_followups.py"]),("atlas",[python,"-B","smoke_features.py"]),("atlas",[python,"-B","smoke_states.py"]),("atlas",[python,"-B","smoke_services.py"]),("atlas",[python,"-B","smoke_search.py"]),("atlas",[python,"-B","smoke_crewmap.py"]),("atlas",[python,"-B","smoke_fuel.py"]),("atlas",[python,"-B","smoke_jobs.py"]),("atlas",[python,"-B","smoke_versions.py"]),("atlas",[python,"-B","smoke_place.py"]),("atlas",[python,"-B","smoke_tasks.py"]),("atlas",[python,"-B","smoke_modes.py"]),("atlas",[python,"-B","smoke_apps.py"]),("atlas",[python,"-B","smoke_passkeys.py"]),("atlas",[python,"-B","smoke_chat.py"]),("atlas",[python,"-B","smoke_gig.py"]),("atlas",[python,"-B","smoke_jobsearch.py"]),("atlas",[python,"-B","smoke_finance.py"]),("atlas",[python,"-B","smoke_burble.py"]),("atlas",[python,"-B","smoke_ownapps.py"])]
+        gates += [("atlas",[python,"-B","smoke_browser.py"]),("atlas",[python,"-B","smoke_layout.py"]),("atlas",[python,"-B","smoke_followups.py"]),("atlas",[python,"-B","smoke_features.py"]),("atlas",[python,"-B","smoke_states.py"]),("atlas",[python,"-B","smoke_services.py"]),("atlas",[python,"-B","smoke_search.py"]),("atlas",[python,"-B","smoke_crewmap.py"]),("atlas",[python,"-B","smoke_fuel.py"]),("atlas",[python,"-B","smoke_jobs.py"]),("atlas",[python,"-B","smoke_versions.py"]),("atlas",[python,"-B","smoke_place.py"]),("atlas",[python,"-B","smoke_tasks.py"]),("atlas",[python,"-B","smoke_modes.py"]),("atlas",[python,"-B","smoke_apps.py"]),("atlas",[python,"-B","smoke_passkeys.py"]),("atlas",[python,"-B","smoke_chat.py"]),("atlas",[python,"-B","smoke_gig.py"]),("atlas",[python,"-B","smoke_jobsearch.py"]),("atlas",[python,"-B","smoke_finance.py"]),("atlas",[python,"-B","smoke_bank.py"]),("atlas",[python,"-B","smoke_burble.py"]),("atlas",[python,"-B","smoke_ownapps.py"])]
     sys.path.insert(0,str(root/"process"))
     from copies import differences
     if drift := differences(): sys.exit("Copied files need attention:\n"+"\n".join(drift))

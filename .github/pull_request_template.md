@@ -1,4 +1,4 @@
-<!-- Last edited 29 December 2026 -->
+<!-- Last edited 30 December 2026 -->
 **Phone summary** — What can the owner do now? What remains blocked or needs a decision?
 
 ## User outcome and scope
@@ -13,7 +13,7 @@ Give the tested SHA and environment once. For each applicable SPEC.md outcome li
 Record reviewer, commit, deviations and unresolved risks. Include authorization, retries and restore checks where relevant.
 
 ## Rollback and handoff
-Identify the previous revision, data recovery path, brief revision and one next action or command. On a provider switch include the task ID and first unresolved check.
+Identify the previous revision, data recovery path, brief revision and one next action or command. On a provider switch include the task ID and first unresolved check. For work that belongs to a task in Atlas, add a line of its own, `Task: the-id`. The Development screen reads it.
 
 ## Demonstration and decision
 Show expected and actual results by criterion. Record owner decision, release verification, rollback drill, roadmap update and dated handoff link. Mark missing evidence pending.
