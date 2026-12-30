@@ -3,6 +3,14 @@
   python job_search_import.py COPY.db                  read the copy, check every row and say what is in it. Changes nothing
   python job_search_import.py COPY.db --url ADDRESS    import into the Atlas at that address, all of it or nothing
   python job_search_import.py --settings FILE.json     check the private settings, and with --url save them
+  python job_search_import.py --settings FILE.json --resume KIND=RESUME.txt... --leave-out WORD...
+                                                       first put into FILE's rating part which words each resume has and
+                                                       how often, never its text. Links, addresses with @ and every word
+                                                       after --leave-out are not counted (JOB-09)
+  python job_search_import.py COPY.db --compare-ratings FILE.json
+                                                       rate the copy's postings with these settings beside the older
+                                                       app's rating by rules, and print how far apart they are. Sends
+                                                       and saves nothing
   python job_search_import.py --searches FILE...       check the private employers and searches that Atlas asks for new
                                                        postings, and with --url save them. JSON as jobs/example_searches.json,
                                                        or the older app's own list and profile files (that needs PyYAML)
@@ -15,9 +23,11 @@ are taken only for postings the owner has not touched in Atlas, with or without 
 """
 import argparse, hashlib, json, os, re, sqlite3, sys, urllib.parse, uuid
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 import httpx
 import job_records, job_sources as sources, screen
+from adapters.jobsearch import posting, rating
 from job_records import KINDS
 
 LIVE = ("app.json","refresh.lock","logs")   # what a running app has beside its jobs.db, and its own backup leaves out
@@ -224,10 +234,66 @@ def reach(url):
     # The last step takes a while for a large file, and other writes may be waiting in front of it.
     return httpx.Client(base_url=url,timeout=600,trust_env=False),token
 def private_settings(path):
-    try: return job_records.settings(Path(path).read_text(encoding="utf-8-sig"))
+    try:
+        given = job_records.settings(Path(path).read_text(encoding="utf-8-sig"))
+        if "rating" in given: rating.check(given["rating"])
+        return given
+    except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
+    except (ValueError,RecursionError) as error: raise Problem(f"The settings cannot be used. {error}") from None
+
+# ---- The rating of postings (JOB-09)
+def resume_counts(path,resumes,leave_out):
+    """Put the word counts of each resume into the settings file, in place of the ones there. The resumes stay as they are."""
+    counted = {}
+    for given in resumes:
+        kind,_,name = given.partition("=")
+        if not kind or not name: raise Problem("Give each resume as KIND=FILE, where KIND is one of the kinds of job in the rating part")
+        try: raw = Path(name).read_bytes()
+        except OSError as error: raise Problem(f"The resume for {kind} cannot be read: {error.strerror or type(error).__name__}") from None
+        try: text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError: text = None
+        if text is None or "\0" in text or text.startswith(("%PDF","PK",r"{\rtf")): raise Problem(f"The resume for {kind} is not a plain text file. Save it as text, in UTF-8")
+        counted[kind] = rating.counts(text,leave_out)
+        if not counted[kind]: raise Problem(f"The resume for {kind} has no words to count")
+    path = Path(path)
+    try: settings = job_records.loaded(path.read_text(encoding="utf-8-sig"))
     except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
     except ValueError as error: raise Problem(f"The settings cannot be used. {error}") from None
+    part = isinstance(settings,dict) and settings.get("rating")
+    if not isinstance(part,dict) or not isinstance(part.get("families"),dict): raise Problem("The settings have no rating part to put the word counts in")
+    if unknown := counted.keys()-part["families"].keys(): raise Problem("The rating part has no such kind of job: "+", ".join(sorted(unknown)))
+    part["resumes"] = counted
+    new = path.with_name(path.name+".new")
+    new.write_text(json.dumps(settings,indent=1,ensure_ascii=False),encoding="utf-8"); os.replace(new,path)
+    for kind,held in counted.items(): print(f"The resume for {kind}: {len(held)} different words counted")
+def compare(copy,given):
+    """JOB-09 RATE-7. Only counts are printed, and nothing is sent or saved."""
+    if wrong := rating.problem(given): raise Problem(wrong)
+    postings = {p["id"]:p for p in copy.rows("postings")}
+    stock = rating.stock(p["description"] for p in postings.values() if p["active"] and not p["duplicate_of"])
+    lessons,now = rating.lessons(copy.rows("passes")),datetime.now(timezone.utc)
+    verdicts,parts,unread = {},{},0
+    for row in copy.rows("ratings"):
+        if not row["rule_components"] or not row["rule_verdict"]: continue
+        try: theirs = json.loads(row["rule_components"]); ours = rating.stored(postings[row["id"]],row,given,now,stock,lessons)
+        except (ValueError,TypeError,KeyError,RecursionError): theirs = None
+        if not isinstance(theirs,dict) or not ours: unread += 1; continue
+        both = row["rule_verdict"],ours["rule_verdict"]
+        verdicts[both] = verdicts.get(both,0)+1
+        for name,value in json.loads(ours["rule_components"]).items():
+            apart = parts.setdefault(name,[])
+            if type(theirs.get(name)) in (int,float): apart.append(abs(value-theirs[name]))
+    total = sum(verdicts.values())
+    print(f"Rated beside the older app's rules: {total} postings. The same verdict: {sum(n for (a,b),n in verdicts.items() if a==b)}")
+    for (a,b),n in sorted(verdicts.items()):
+        if a!=b: print(f"  older app {a if a in ('apply','maybe','skip') else 'other'}, Atlas {b}: {n}")
+    for name,apart in parts.items():
+        if apart: print(f"  {name}: the same in {sum(d==0 for d in apart)} of {len(apart)}, apart by {sum(apart)/len(apart):.1f} on average and {max(apart):g} at most")
+        else: print(f"  {name}: the older app's rating has no such part")
+    if unread: print(f"{unread} could not be compared")
 def run(chosen):
+    if (chosen.resume or chosen.leave_out) and not (chosen.settings and chosen.resume): raise Problem("--resume and --leave-out go with --settings, and --leave-out with --resume")
+    if chosen.compare_ratings and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
     if chosen.searches:
         given = private_searches(chosen.searches)
         unread = {}
@@ -240,12 +306,16 @@ def run(chosen):
         with client as http: print(save_settings(given,http,token,chosen.replace_searches,"searches"))
         return
     if chosen.settings:
+        if chosen.resume: resume_counts(chosen.settings,chosen.resume,chosen.leave_out or ())
         given = private_settings(chosen.settings); print("The settings are complete")
+        if "rating" not in given: print("They have no rating part, so no posting will be rated")
+        elif given["rating"]==posting.EXAMPLE["rating"]: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return
         client,token = reach(chosen.url)
         with client as http: print(save_settings(given,http,token,chosen.replace_settings))
         return
     with closing(Copy(chosen.copy)) as copy:
+        if chosen.compare_ratings: return compare(copy,private_settings(chosen.compare_ratings))
         print("To take: "+", ".join(f"{n} {kind}" for kind,n in copy.counts.items())+f". {copy.size:,} bytes in {copy.parts} parts. Every row was checked")
         print(f"The older app last wrote in this copy at {copy.as_of}")
         print("Left out:\n"+"\n".join(f"  {n} x {what}" for what,n in copy.left.items()))
@@ -263,6 +333,7 @@ def main(argv=None):
     what = p.add_mutually_exclusive_group(required=True)
     what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE"); what.add_argument("--searches",metavar="FILE",nargs="+")
     p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
+    p.add_argument("--resume",metavar="KIND=FILE",nargs="+"); p.add_argument("--leave-out",metavar="WORD",nargs="+"); p.add_argument("--compare-ratings",metavar="SETTINGS")
     try: run(p.parse_args(argv))
     except httpx.InvalidURL: print("That is not an address",file=sys.stderr); return 1
     except Problem as error: print(error,file=sys.stderr); return 1
