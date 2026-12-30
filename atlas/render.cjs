@@ -10,6 +10,7 @@ const ctx={$,URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:requ
 vm.createContext(ctx)
 vm.runInContext(fs.readFileSync('../gigcheck/core.js','utf8'),ctx)
 vm.runInContext(fs.readFileSync('../finance/figures.js','utf8'),ctx)
+vm.runInContext(fs.readFileSync('../finance/plan.js','utf8'),ctx)
 vm.runInContext(fs.readFileSync('../burble/weather.js','utf8'),ctx)
 vm.runInContext(code,ctx)
 const walk=(n,out)=>{if(typeof n==='string'){out.push(n);return out}
