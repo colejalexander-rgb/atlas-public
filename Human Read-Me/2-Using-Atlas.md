@@ -91,7 +91,7 @@ The second and third lines are needed only once. Leave the window open while you
 
 One section shows at a time. How you switch depends on the screen:
 
-- **On a phone,** Status, Services, Work and Home sit along the bottom. **More** opens the other six.
+- **On a phone,** Status, Services, Work and Home sit along the bottom of a practice copy, and **More** opens the other six. In the installed Atlas, Status, Apps, Development and, once a service is listed, Services sit there.
 - **On a computer,** all ten are in a menu on the left. **Hide menu** at the top gives the page more room, and Atlas remembers your choice in that browser.
 - **In between,** such as on a tablet, all ten are in a row.
 
@@ -127,9 +127,17 @@ On sample data the machines are one pretend computer and the pretend desktop. If
 
 ## The ten sections
 
+This part describes a practice copy, which has all ten.
+
+**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Status**, **Apps**, **Development** and **Records** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, and **Home** once a radio receiver has. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
+
 ### Status
 
 This shows how the machines are doing.
+
+**Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. **After a night off** there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. Nothing is sent to your phone. You have to open Status.
+
+This needs the two tasks in [HOST.md](../HOST.md) sections 6 and 9 on the desktop. Their Windows parts had not been tried on Windows when this was written, on 30 December 2026.
 
 <img src="images/atlas-status.png" width="320" alt="The Status section on a phone, showing All reporting and healthy, the section buttons along the bottom, and a sample computer with backup age 5 hours, restore test passed, disk 72 percent and temperature unknown.">
 
@@ -269,7 +277,11 @@ This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble*
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Those have no score, so choose **Newest found first** to see them at the top, and your older app is still the one that rates and looks on the large job sites. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
+**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Those have no score, and your older app is still the one that rates and looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
+
+**Compared with your older app.** While Atlas fetches, Job Search shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
+
+ Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
 
 To decide about a posting:
 
