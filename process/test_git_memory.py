@@ -17,6 +17,14 @@ class GitMemory(unittest.TestCase):
         old = {k: v.replace('Project: ATLAS', 'Project: RELAY') for k, v in snapshot().items()}
         self.assertEqual(compare(old, {**old, **snapshot(9,'next')}), [])
 
+    def test_one_choice_line_and_no_other_extra(self):
+        path = FOLDER+'git-memory-20261229.md'
+        with_line = lambda extra: {**snapshot(), path: snapshot()[path]+extra}
+        self.assertEqual(inspect(with_line('\nChoice: kept it simple'))[0], 8)
+        for extra in ('\nNote: other', '\nChoice:', '\nChoice: a\nChoice: b'):
+            with self.assertRaises(ValueError):
+                inspect(with_line(extra))
+
     def test_import_and_replay(self):
         self.assertEqual(compare({}, snapshot()), [])
         self.assertEqual(compare(snapshot(), snapshot()), [])
