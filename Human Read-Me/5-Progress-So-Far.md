@@ -10,7 +10,8 @@ This page tells you what has been built, how well it has been checked, and what 
 - **Checked:** the automatic tests pass. That includes the tests that open Atlas in a real web browser.
 - **At home:** Atlas runs on your Windows desktop, and you have signed in from your phone with Face ID.
 - **Your records:** Finance, Job Search and GigCheck have pages that can show your own records, once a copy is brought over.
-- **Not done:** none of the older apps is replaced, and no bank, lamp or AI service is connected.
+- **Live data:** Finance can update itself from the bank, and Job Search can fetch new postings, once you switch each on.
+- **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works for Atlas's agents.
 - **Waiting for you:** see [what is waiting for you](6-Roadmap.md#what-is-waiting-for-you).
 
 ## Four different kinds of "done"

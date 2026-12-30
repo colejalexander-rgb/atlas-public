@@ -2,7 +2,7 @@
 
 *Last edited 30 December 2026.*
 
-Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. On the desktop only the portal and its nightly copy are installed. Which records that copy holds is in the private notes.
+Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. On the desktop the portal, its nightly copy and the pull request reader are installed. Which records that copy holds is in the private notes.
 
 **Where it runs.** Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off or restarting, so nothing essential at home may depend on Atlas. Portability is a rule: one database file, settings instead of fixed paths, and pinned images, so that a restore brings Atlas back on any computer with Docker. [HOME.md](HOME.md#moving-to-another-computer) lists what keeps that true. The rows marked Linux below are for such a move and do not run on the desktop.
 
@@ -35,9 +35,9 @@ jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migrat
 
 GigCheck's shift log is the first of four exceptions. atlas/gig.py keeps the owner's own records in atlas.db, and nothing but the owner's sign-in reads them.
 
-The owner's finance records are the second. atlas/ledger.py keeps them in atlas.db, and nothing but the owner's sign-in reads them. A positive transaction amount is money in, as in the finance package. The older finance app has it the other way round, and atlas/ledger_shape.py is the only place that turns the sign. finance/figures.js works out the figures from those records in the older form, inside the page, and has no other source. The private words it sorts by are in the same database, set by atlas/ledger_settings.py. The page shows a copy that nothing updates.
+The owner's finance records are the second. atlas/ledger.py keeps them in atlas.db, and nothing but the owner's sign-in reads them. A positive transaction amount is money in, as in the finance package. The older finance app has it the other way round, and atlas/ledger_shape.py is the only place that turns the sign. finance/figures.js works out the figures from those records in the older form, inside the page, and has no other source. The private words it sorts by are in the same database, set by atlas/ledger_settings.py. The records start as a copy of the older app's. Once the owner connects SimpleFIN Bridge on the page, atlas/bank.py asks that one outside service every 6 hours and atlas/bank_merge.py adds what is new ([FIN-06](process/specs/FIN-06.md)). The access address is kept in bank.json beside the database, which no backup reads.
 
-The owner's Job Search records are kept the same way by atlas/job_search.py. A decision the owner changes there is kept in job_changes with the rows before and after it. The import reads that to know which rows are the owner's own. It leaves those alone and puts what the older app says beside them in job_theirs. jobs/gate.py and jobs/posting.py hold the older app's rules for a raw posting, and nothing calls them yet.
+The owner's Job Search records are kept the same way by atlas/job_search.py. A decision the owner changes there is kept in job_changes with the rows before and after it. The import reads that to know which rows are the owner's own. It leaves those alone and puts what the older app says beside them in job_theirs. jobs/gate.py and jobs/posting.py hold the older app's rules for a raw posting, and the job fetch below judges with them.
 
 The owner's chat is the one part that can reach an AI service, and it is off until `ATLAS_CHAT=on`. atlas/chat.py keeps the conversations in atlas.db. atlas/chatgpt.py talks to OpenAI and keeps the sign-in in chatgpt.json beside the database, which no backup reads.
 

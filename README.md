@@ -6,9 +6,12 @@ Atlas continues all software developed by the owner and hosts future development
 
 **What Atlas should make easier.** Open it on a phone to see which application needs a follow-up, whether a shift covered the drive back, or which home service needs attention. Use the desktop to inspect the numbers or recover a failed job. These are goals for the sandbox.
 
+**The goals** are in [GOALS.md](GOALS.md). **What comes next:** make Atlas safe to rely on and useful every day for Job Search and Finance. The [roadmap](ROADMAP-STATUS.md#what-is-next) has the detail.
+
 | What you want to do | Start here |
 | --- | --- |
 | Decide what deserves time next | [Open work](ROADMAP-STATUS.md#what-is-next) |
+| See what Atlas is for, and when it is finished | [Goals](GOALS.md) |
 | Check a result against the original idea | [Acceptance examples](SPEC.md) |
 | Continue a coding task after a usage limit | [Resume instructions](AGENTS.md) |
 | Prepare a real device | [Home checklist](HOME.md) |
@@ -18,7 +21,7 @@ Atlas continues all software developed by the owner and hosts future development
 
 **Not a programmer?** Read the [Human Read-Me][human] for how it works, what is done and what comes next.
 
-Atlas contains the portal and the companion packages in the source map below. It is tested on sample data, and can keep a copy of the owner's Finance, Job Search and GigCheck records. It is made for the owner's Windows desktop and stays portable to another Windows or Linux computer with Docker. The older Windows apps and their databases remain separate until each replacement is proven.
+Atlas contains the portal and the companion packages in the source map below. It is tested on sample data. It can keep a copy of the owner's Finance, Job Search and GigCheck records. Finance can then update itself from the bank and Job Search can fetch new postings, each once the owner switches it on. It is made for the owner's Windows desktop and stays portable to another Windows or Linux computer with Docker. The older Windows apps and their databases remain separate until each replacement is proven.
 
 ## Verify
 
