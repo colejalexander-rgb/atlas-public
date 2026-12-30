@@ -23,9 +23,10 @@ gates = [
     ("atlas", ["node","test_ui.cjs"])
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
-SECONDS = {"test_agents":30,"test_burble_weather":15,"test_hostile":35,"test_isolated":14,"test_loop":13,"test_workflow":13,
-    "test_backup":15,"test_readiness":30,"smoke_pool.py":12,"smoke_jobs.py":38,"smoke_chat.py":30,"smoke_layout.py":60,"smoke_browser.py":20}
-def seconds(gate): return sum(SECONDS.get(word,2 if word.startswith("test_") else 0) for word in gate[1]) or 5
+SECONDS = {"test_agents":35,"test_burble_weather":18,"test_hostile":38,"test_isolated":14,"test_loop":15,"test_workflow":5,
+    "install":36,"jobs":18,"test_backup":8,"test_readiness":30,"smoke_pool.py":14,"smoke_gaming.py":10,"smoke_jobs.py":42,"smoke_chat.py":42,"smoke_versions.py":22,"smoke_finance.py":15,
+    "smoke_crewmap.py":15,"smoke_browser.py":13,"smoke_jobsearch.py":13,"smoke_layout.py":12,"smoke_states.py":12,"smoke_search.py":12,"smoke_gig.py":11,"smoke_passkeys.py":9}
+def seconds(gate): return SECONDS.get(gate[0]) or sum(SECONDS.get(word,2 if word.startswith("test_") else 0) for word in gate[1]) or 5
 def share(gates,part,parts):
     """One computer's share of the gates, slowest first. Together the shares hold every gate once."""
     shares = [[] for _ in range(parts)]
