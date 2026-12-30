@@ -2,11 +2,13 @@
 
 Nothing here changes a value: a space at the end of a note stays. A problem names the record and the field, never what was in it.
 """
-import json
+import json, re
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from adapters.jobsearch import posting
+import job_sources as sources
 
 # The older app's stages. Shortlisted is saved, and passed is hidden: the owner decided not to apply.
 STATUSES = ("shortlisted","ready_to_apply","applied","recruiter_screen","interview","offer","rejected","withdrawn","closed","passed")
@@ -117,14 +119,71 @@ def date(text):
     try: return datetime.strptime(text,"%Y-%m-%d").date()
     except ValueError: raise ValueError("That is not a day") from None
 
-def settings(text):
-    """The owner's own settings, checked by the rules that use them. The order is kept, as the first job family wins."""
+def loaded(text):
+    """JSON from the owner's own file. A name given twice is refused."""
     def once(pairs):
         if len(found := dict(pairs))<len(pairs): raise ValueError("The file names a setting twice: "+", ".join(sorted({k for k,_ in pairs if sum(k==q for q,_ in pairs)>1})))
         return found
-    try: given = json.loads(text,object_pairs_hook=once)
+    try: return json.loads(text,object_pairs_hook=once)
     except json.JSONDecodeError as error: raise ValueError(f"The file is not JSON: line {error.lineno}, {error.msg}") from None
     except RecursionError: raise ValueError("The file is nested too deeply") from None
+def settings(text):
+    """The owner's own settings, checked by the rules that use them. The order is kept, as the first job family wins."""
+    given = loaded(text)
     posting.settings(given)
     if given==posting.EXAMPLE: raise ValueError("These are the made-up example settings. Give your own")
     return given
+
+# ---- Where new postings are asked for (JOB-07). The names are the older app's own, so that its lists fit.
+Term = Annotated[str,Field(min_length=1,max_length=100)]
+Terms = Annotated[list[Term],Field(max_length=30)]
+Category = Annotated[str,Field(pattern=r'^[a-z0-9&-]{1,80}$')]
+class Listed(BaseModel): model_config = ConfigDict(extra="ignore",strict=True)     # the older app has more settings than Atlas reads
+class Employer(Listed):
+    name:Annotated[str,Field(min_length=1,max_length=200)]
+    ats:Annotated[str,Field(pattern=r'^[a-z0-9_]{1,30}$')]
+    slug:str|None=None
+    url:Annotated[str,Field(max_length=500)]|None=None
+    search:Terms=[]
+    max_pages:int=Field(default=5,ge=1,le=10)
+    region:str|None=None
+    place:Annotated[str,Field(max_length=100)]|None=None
+    enabled:bool=True
+class Himalayas(Listed): enabled:bool=True; searches:Terms=[]; pages:int=Field(default=2,ge=1,le=3)
+class Jobicy(Listed): enabled:bool=True; industries:Annotated[list[Category],Field(max_length=10)]=[]
+class Categories(Listed): enabled:bool=True; categories:Annotated[list[Category],Field(max_length=10)]=[]
+BOARDS = dict(himalayas=(Himalayas,"searches"),jobicy=(Jobicy,None),remotive=(Categories,"categories"),weworkremotely=(Categories,"categories"))
+EXAMPLE_SEARCHES = Path(__file__).parent/"adapters/jobsearch/example_searches.json"
+
+def part(model,given,where):
+    try: return model.model_validate(given).model_dump()
+    except ValidationError as error:
+        first = error.errors()[0]
+        raise ValueError(f"{'.'.join([where,*(str(p)[:40] for p in first['loc'])])}: {first['msg'][:200]}") from None
+def searches(text):
+    """The employers and searches, checked. A board is read only when it is named here."""
+    given = loaded(text)
+    if not isinstance(given,dict) or set(given)-{"companies","remote_boards"}: raise ValueError("Give companies and remote_boards, and nothing else")
+    companies,boards = given.get("companies") or [],given.get("remote_boards") or {}
+    if not isinstance(companies,list) or not isinstance(boards,dict) or len(companies)>300: raise ValueError("companies is a list of at most 300, and remote_boards a group")
+    out = dict(companies=[],remote_boards={})
+    for n,entry in enumerate(companies,1):
+        e = part(Employer,entry,f"companies.{n}")
+        bad = lambda what:ValueError(f"companies.{n}.{what}")
+        if e["ats"]=="workday":
+            if not e["url"] or not sources.workday_board(e["url"]): raise bad("url must be a careers address at myworkdayjobs.com, with the site's name after it")
+        elif e["ats"] in sources.COMPANY and not re.fullmatch(sources.SLUG,e["slug"] or ""): raise bad("slug must be the board's short name")
+        out["companies"].append(e)
+    for name,(model,needs) in BOARDS.items():
+        if name not in boards: continue
+        cfg = part(model,boards[name] or {},f"remote_boards.{name}")
+        if not cfg.pop("enabled") or boards.get("enabled") is False: continue
+        if needs and not cfg[needs]: raise ValueError(f"remote_boards.{name}.{needs} needs at least one entry")
+        out["remote_boards"][name] = cfg
+    if not out["companies"] and not out["remote_boards"]: raise ValueError("The file names no employer and no board")
+    if out==example_searches(): raise ValueError("These are the made-up example searches. Give your own")
+    return out
+def example_searches():
+    given = json.loads(EXAMPLE_SEARCHES.read_text(encoding="utf-8"))
+    return dict(companies=[Employer.model_validate(e).model_dump() for e in given["companies"]],
+        remote_boards={n:{k:v for k,v in BOARDS[n][0].model_validate(c).model_dump().items() if k!="enabled"} for n,c in given["remote_boards"].items()})

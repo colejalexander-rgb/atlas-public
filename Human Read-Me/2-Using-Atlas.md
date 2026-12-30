@@ -269,7 +269,7 @@ This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble*
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** shows a copy of the postings from your older app. It does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
+**Job Search** shows a copy of the postings from your older app. The copy does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Those have no score, so choose **Newest found first** to see them at the top, and your older app is still the one that rates and looks on the large job sites. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
 
 To decide about a posting:
 

@@ -13,7 +13,7 @@ Integration next: inspect existing Job Search application API and DB; map fields
 
 ## Rules for raw postings
 
-posting.py and gate.py hold the rules of the older Job Search app, agreed in [JOB-03](../process/specs/JOB-03.md). They read a posting as a site gives it, and say which job it is, where it is worked from, and whether it is kept or dropped and why. The screen in jobsearch.py comes later: it judges facts a person has already checked against dated evidence. Nothing fetches postings here yet. Atlas keeps them, see below.
+posting.py and gate.py hold the rules of the older Job Search app, agreed in [JOB-03](../process/specs/JOB-03.md). They read a posting as a site gives it, and say which job it is, where it is worked from, and whether it is kept or dropped and why. The screen in jobsearch.py comes later: it judges facts a person has already checked against dated evidence. Nothing in this folder fetches postings. Atlas does ([JOB-07](../process/specs/JOB-07.md)), with these rules and with lists shaped as example_searches.json, and keeps them, see below.
 
 ```python
 from datetime import datetime, timezone

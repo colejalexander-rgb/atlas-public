@@ -3,6 +3,9 @@
   python job_search_import.py COPY.db                  read the copy, check every row and say what is in it. Changes nothing
   python job_search_import.py COPY.db --url ADDRESS    import into the Atlas at that address, all of it or nothing
   python job_search_import.py --settings FILE.json     check the private settings, and with --url save them
+  python job_search_import.py --searches FILE...       check the private employers and searches that Atlas asks for new
+                                                       postings, and with --url save them. JSON as jobs/example_searches.json,
+                                                       or the older app's own list and profile files (that needs PyYAML)
 
 Use a finished copy, never the file of a running app. The app's own backup makes one. The copy is only read, and nothing beside it.
 Taken are the postings the older app kept that are active, and every posting the owner decided about. The address has to be https, or this computer. The
@@ -14,7 +17,7 @@ import argparse, hashlib, json, os, re, sqlite3, sys, urllib.parse, uuid
 from contextlib import closing
 from pathlib import Path
 import httpx
-import job_records, screen
+import job_records, job_sources as sources, screen
 from job_records import KINDS
 
 LIVE = ("app.json","refresh.lock","logs")   # what a running app has beside its jobs.db, and its own backup leaves out
@@ -177,15 +180,38 @@ def differences(copy,get,kept=None):
         wrong += [f"{kind}, ID {id} is missing" for id in ours if id not in page["yours"]]
         if kept is not None: kept += [f"{kind}, ID {id}" for id in ours if id in page["yours"]]
     return wrong
-def save_settings(given,http,token,replace=False):
+def save_settings(given,http,token,replace=False,what="settings"):
     head = {"Authorization":"Bearer "+token}
-    try: here = answer(http.get("/v1/job-search/settings",headers=head),("revision","settings"))
+    try: here = answer(http.get("/v1/job-search/"+what,headers=head),("revision",what))
     except NO_ANSWER as error: raise lost(error,"Nothing was saved") from None
-    if json.dumps(here["settings"])==json.dumps(given): return "The settings are the same as in Atlas"      # the order counts too
-    if here["revision"] and not replace: raise Problem("ATLAS HOLDS OTHER SETTINGS AND KEPT THEM. Give --replace-settings to take these")
-    try: answer(http.post("/v1/job-search/settings",headers=head,json=dict(request_id=uuid.uuid4().hex,revision=here["revision"],settings=json.dumps(given))),("revision",))
-    except NO_ANSWER as error: raise lost(error,"It is unknown whether the settings were saved. Run it again") from None
-    return "The settings were saved"
+    if json.dumps(here[what])==json.dumps(given): return f"The {what} are the same as in Atlas"      # the order counts too
+    if here["revision"] and not replace: raise Problem(f"ATLAS HOLDS OTHER {what.upper()} AND KEPT THEM. Give --replace-{what} to take these")
+    try: answer(http.post("/v1/job-search/"+what,headers=head,json={"request_id":uuid.uuid4().hex,"revision":here["revision"],what:json.dumps(given)}),("revision",))
+    except NO_ANSWER as error: raise lost(error,f"It is unknown whether the {what} were saved. Run it again") from None
+    return f"The {what} were saved"
+
+def private_searches(paths):
+    """Only the employers and the remote boards are taken from a file. Whatever else it holds stays where it is."""
+    out = dict(companies=[],remote_boards={})
+    for path in map(Path,paths):
+        try: text = path.read_text(encoding="utf-8-sig")
+        except (OSError,UnicodeDecodeError) as error: raise Problem(f"The searches cannot be read: {getattr(error,'strerror',None) or type(error).__name__}") from None
+        try:
+            if path.suffix.lower() in (".yaml",".yml"):
+                try: import yaml
+                except ImportError: raise Problem("Reading the older app's files needs PyYAML: python -m pip install pyyaml") from None
+                try: given = yaml.safe_load(text)
+                except yaml.YAMLError: raise ValueError("The file is not YAML") from None
+            else:
+                given = job_records.loaded(text)
+                if isinstance(given,dict) and set(given)-{"companies","remote_boards"}: raise ValueError("Give companies and remote_boards, and nothing else")
+            if not isinstance(given,dict): raise ValueError("The file holds no settings")
+            if not isinstance(given.get("companies") or [],list) or not isinstance(given.get("remote_boards") or {},dict): raise ValueError("companies is a list, and remote_boards a group")
+        except ValueError as error: raise Problem(f"The searches cannot be used. {error}") from None
+        out["companies"] += given.get("companies") or []
+        out["remote_boards"].update(given.get("remote_boards") or {})
+    try: return job_records.searches(json.dumps(out,default=str))
+    except ValueError as error: raise Problem(f"The searches cannot be used. {error}") from None
 
 def safe(url):
     """The owner's sign-in and the records must not cross the network in the clear."""
@@ -202,6 +228,17 @@ def private_settings(path):
     except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
     except ValueError as error: raise Problem(f"The settings cannot be used. {error}") from None
 def run(chosen):
+    if chosen.searches:
+        given = private_searches(chosen.searches)
+        unread = {}
+        for e in given["companies"]:
+            if e["ats"] not in sources.COMPANY: unread[e["ats"]] = unread.get(e["ats"],0)+1
+        print(f"The searches can be used: {len(given['companies'])-sum(unread.values())} employers and {len(given['remote_boards'])} remote boards")
+        for site,n in unread.items(): print(f"  Employers on {site}, which Atlas does not read yet: {n}")
+        if not chosen.url: print("Nothing was saved. Give --url to save them"); return
+        client,token = reach(chosen.url)
+        with client as http: print(save_settings(given,http,token,chosen.replace_searches,"searches"))
+        return
     if chosen.settings:
         given = private_settings(chosen.settings); print("The settings are complete")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return
@@ -224,8 +261,8 @@ def run(chosen):
 def main(argv=None):
     p = argparse.ArgumentParser(description="Bring the older Job Search app's records or the private settings into Atlas")
     what = p.add_mutually_exclusive_group(required=True)
-    what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE")
-    p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--replace-settings",action="store_true")
+    what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE"); what.add_argument("--searches",metavar="FILE",nargs="+")
+    p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
     try: run(p.parse_args(argv))
     except httpx.InvalidURL: print("That is not an address",file=sys.stderr); return 1
     except Problem as error: print(error,file=sys.stderr); return 1

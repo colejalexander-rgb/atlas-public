@@ -7,6 +7,9 @@ job_staged, where nothing reads them, and the last step takes all of them or non
 The owner changes a decision here too (JOB-06). Every change is kept with the rows as they were before and after it, so it can be
 undone, and so that an import knows what is the owner's own. What the owner changed in Atlas wins. What the older app says instead
 is kept beside it, in job_theirs.
+
+Atlas also fetches postings itself (job_fetch.py, JOB-07). Where it wrote a posting, the older app's row takes its
+place without --update, as the two only differ in when each of them looked.
 """
 import json, re
 from datetime import datetime, timedelta, timezone
@@ -34,6 +37,7 @@ def tables(c):
     # what: [stage before, stage after, what else]. rows: [[kind, ID, the row before, the row after]]. Either row can be missing.
     c.execute("CREATE TABLE IF NOT EXISTS job_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, at TEXT NOT NULL, what TEXT NOT NULL, rows TEXT NOT NULL, undone TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
+    c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py wrote (JOB-07)
 
 ImportId = Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_-]+$')
 Count = Field(ge=0,le=10_000_000,strict=True)
@@ -120,6 +124,7 @@ def one(id:str,authorization:str|None=Header(None)):
         text = c.execute("SELECT text FROM job_texts WHERE digest=?",(found[0]["text"],)).fetchone()
         first = lambda kind:next(iter(rows(c,kind,"id=?",id)),None)
         return dict(posting=dict(found[0],text=text[0] if text else found[0]["text"]),decision=first("decisions"),rating=first("ratings"),local=first("locals"),passes=[dict(p,why=words_of(p["reasons"])) for p in rows(c,"passes","job_id=?",id)],
+            fetched=bool(c.execute("SELECT 1 FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.id=? AND r.rank IS NULL",(id,)).fetchone()),
             change=standing(c,p := listed(c,id)),shown=reasons(c,p),repeats=[i for i, in c.execute("SELECT id FROM job_postings WHERE duplicate_of=? ORDER BY id",(id,))])
 
 # ---- The screen (JOB-05)
@@ -260,6 +265,23 @@ def keep(c,on,what,changed):
 def answer(on,posting,reasons,**more): return dict(dict.fromkeys(FIELDS["passes"]),job_id=on,company=posting["company"].strip(),reasons=json.dumps(reasons),created_at=moment(),active=1,**more)
 
 # What a change returns is written to the audit list, so it holds counts and never a record.
+def only_fetched(c):
+    """A job that Atlas's fetch added, and that this copy brings under another ID, is listed once: under the older
+    app's ID. Where something is decided about Atlas's one, it stays and points there, so the decision holds for both."""
+    staged = {}
+    for id,data in c.execute("SELECT id,data FROM job_staged WHERE kind='postings'"):
+        row = json.loads(data)
+        if not row["duplicate_of"] and row["dedupe_key"]: staged.setdefault(row["dedupe_key"],id)
+    here = {id for id, in c.execute("SELECT id FROM job_staged WHERE kind='postings'")}
+    said = {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
+    added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first
+    for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
+        if id not in added or id in here or key not in staged: continue
+        if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
+            c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
+        else:
+            for table in ("postings","ratings","fetched"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
+
 @router.post("/import")
 def start(req:Start,authorization:str|None=Header(None)):
     def op(c,actor):
@@ -296,6 +318,8 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         staged = {k:0 for k in KINDS}|dict(c.execute("SELECT kind,count(*) FROM job_staged GROUP BY kind"))
         if got!=parts or staged!=json.loads(counts): fail(409,"Parts are missing. Nothing was imported")
         latest = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
+        fetched = {id for id, in c.execute("SELECT id FROM job_fetched")}
+        only_fetched(c)
         ours,jobs,news,kept,both = mine(c),touched(c),not latest or as_of>=latest[0],0,0
         added,changed,first = 0,dict.fromkeys(KINDS,0),""
         for kind,names in FIELDS.items():
@@ -309,8 +333,9 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                     if news and differ: c.execute("INSERT INTO job_theirs VALUES(?,?,?,?)",(kind,id,data,as_of))
                 elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
-                    changed[kind] += 1; first = first or f"{kind}, ID {id}"
-                    if req.update: c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
+                    ask = not (kind in ("postings","ratings") and id in fetched)      # Atlas's own fetch needs no word
+                    if ask: changed[kind] += 1; first = first or f"{kind}, ID {id}"
+                    if req.update or not ask: c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
         if first and latest and as_of<latest[0]: fail(409,f"This copy is older than what Atlas holds. The first difference is {first}. Nothing was imported")
         if first and not req.update: fail(409,"Atlas holds other values for "+", ".join(f"{n} {k}" for k,n in changed.items() if n)+f". The first is {first}. Nothing was imported")
         for kind,name in (("postings","duplicate_of"),("decisions","id"),("ratings","id"),("locals","id")):

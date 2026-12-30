@@ -160,6 +160,15 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 
 Atlas asks only while someone looks at the weather. To switch it off, remove the line and use the same `up` line.
 
+### New job postings
+
+Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md).
+
+1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers and remote boards are taken from a file.
+2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
+
+Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
+
 Beyond those steps, confirm the proxy preserves Host and indicates HTTPS. If rejected, inspect the proxy configuration and keep the allowlist strict. Check /state is disabled and /v1/overview rejects anonymous calls. An unrelated device must be denied. Open the authenticated workspace on iPhone over cellular with Tailscale active. Create one sample, record its ID and revision, refresh on desktop, record a sample pass there and refresh on phone. Repeat in reverse. Verify stale changes fail and only the desktop owner accepts. Restart the sandbox and reconnect both clients. Confirm task counts, acceptance and audit history persist. Revoke the scoped identity and verify denial. Disconnect Tailscale on cellular and verify loss of access. Never use a production credential for this rehearsal.
 
 Separately complete SYNC-03 in fresh desktop assistant sessions, as in line A of [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread). Recover the brief revision, latest handoff ID and next action from GitHub. Use a separate test note, verify it from the other client and leave the canonical brief to its designated writer.
