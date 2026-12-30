@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The same months added up here, from the rows: everything the made-up shops took, but for the hotel, which is work travel in the sample settings.
     records = made_up(400)["finance-data"]["transactions"].values(); hotel = json.loads(OWNER.read_text(encoding="utf8"))["words"]["categories"]["travel"][0]
     for month,v in zip(("2026-12","2026-11"),own): expect(round(sum(float(t["amount"]) for t in records if t["date"][:7]==month and t["status"]=="posted" and float(t["amount"])>0 and t["counterparty"]!=hotel)-v,2)==0,f"FINVIEW-1 {month} adds up to another sum than {v}")
-    expect("things could make this wrong" in card("Net worth") or "thing could make this wrong" in card("Net worth"),"FINVIEW-3 the doubts: "+card("Net worth")); expect("6 days old" in card("Needs attention") and "Not checked here yet: bills" in card("Needs attention"),"FINVIEW-1 attention: "+card("Needs attention"))
+    expect("things could make this wrong" in card("Net worth") or "thing could make this wrong" in card("Net worth"),"FINVIEW-3 the doubts: "+card("Net worth")); expect("6 days old" in card("Needs attention") and "Not checked here yet: work trips" in card("Needs attention"),"FINVIEW-1 attention: "+card("Needs attention"))
     every("full")
     # Search and month.
     rows = fin.locator(".host",has=page.locator("h3",has_text=re.compile("^Transactions$"))); count = lambda:rows.locator("[role=status]").inner_text(); expect(count()=="403 transactions, newest first. The first 50 are shown.",count()); rows.get_by_text("Show more").click(); expect(rows.locator(".item").count()==100,"Show more")
@@ -79,6 +79,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect("All spending\tNot known\t$" in seen and "Not known: The records end before January 2027." in seen and "Records up to Dec 30, 2026" in text(),"FINVIEW-2 a month with a pending row only: "+seen)
     gap = made_up(400); gap["finance-data"]["transactions"] = {k:t for k,t in gap["finance-data"]["transactions"].items() if t["date"][:7]!="2026-11"}; bring(gap,"--replace"); page.clock.set_fixed_time("2026-12-30T17:00:00"); again(); comes(lambda:"No posted transaction is in November 2026." in card("Spending"),True); seen = card("Spending")
     expect(re.search(r"All spending\t\$[0-9.,]+\tNot known",seen) and "No posted transaction is in November 2026." in seen,"FINVIEW-2 an empty month before: "+seen)
+    # A payment that came every month and stopped is missed.
+    late = made_up(400); lender = json.loads(OWNER.read_text(encoding="utf8"))["words"]["lenders"][0]
+    late["finance-data"]["transactions"].update({f"m{i}":dict(late["finance-data"]["transactions"]["t00001"],id=f"m{i}",accountId="a",accountSubtype="checking",amount="55.00",date=day,description=lender,counterparty=lender,status="posted") for i,day in enumerate(("2026-09-14","2026-10-14","2026-11-14"))})
+    bring(late,"--replace"); again(); comes(lambda:"payment seen since 2026-11-14" in card("Needs attention"),True); expect(f"No {lender} payment seen since 2026-11-14" in card("Needs attention"),"PLAN-8 a missed payment: "+card("Needs attention"))
     # A card paid too much, and names that turn the reading direction.
     odd = made_up(20); odd["finance-data"]["accounts"]["c"].update(ledger="642.18",name="Blue\u202ecard"); odd["finance-data"]["transactions"]["t00001"]["counterparty"] = "Turned\u202eshop"; bring(odd,"--replace"); again(); fin.get_by_text("paid too much",exact=False).first.wait_for(state="attached")
     for title in ("Net worth","Accounts and cards"): expect("is a credit, but it is counted as owed" in fin.locator(".host",has=page.locator("h3",has_text=re.compile(f"^{title}$"))).evaluate("n=>n.textContent"),"FINVIEW-3 a card with a credit: "+title)
@@ -88,6 +92,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     bad = json.loads(OWNER.read_text(encoding="utf8")); bad["words"]["neeeds"] = ["made up"]; wrong = Path(d)/"bad.json"; wrong.write_text(json.dumps(bad)); code,said = run(ledger_settings,wrong,"--url",url); expect(code==1 and "neeeds" in said,"the command takes a bad file: "+said)
     ask = urllib.request.Request(url+"/v1/ledger/settings",json.dumps(dict(request_id="bad",settings=json.dumps(bad))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}); urllib.request.urlopen(ask,timeout=10).close()
     again(); fin.get_by_text("Your private settings are not used",exact=False).wait_for(); expect("neeeds" in text() and "$11,520.55" in text(),"FINVIEW-4 a refused setting: "+text()[:400])
+    # A mistake in the part for bills and runway takes nothing off the page.
+    half = {**json.loads(OWNER.read_text(encoding="utf8")),"plan":{"neverBil":["made up"],"unlistedCards":["card"]}}
+    ask = urllib.request.Request(url+"/v1/ledger/settings",json.dumps(dict(request_id="half",settings=json.dumps(half))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}); urllib.request.urlopen(ask,timeout=10).close()
+    again(); comes(lambda:"are not used" in text(),False); expect("are not used" not in text() and not re.search(r"All spending\tNot known",card("Spending")),"PLAN-3 a mistake in plan: "+text()[:400])
     # A hostile name is text.
     evil = made_up(20); evil["finance-data"]["transactions"]["t00000"]["counterparty"] = "<img src=x onerror=alert(1)><script>1</script>"; run(ledger_settings,OWNER,"--url",url); bring(evil,"--replace"); again(); fin.get_by_text("<img src=x",exact=False).first.wait_for(); expect(not fin.locator("img,script").count(),"a name becomes part of the page")
     # A few thousand rows on a slow phone.

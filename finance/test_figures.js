@@ -48,7 +48,25 @@ test("SUM-1 a confirmed card payment counts only while both rows still fit", () 
   assert.equal(pair(), 50);
   for (const [bank, other] of [[{ amount: "50.01" }], [{ date: "2026-12-01" }, { date: "2026-12-30", amount: "-50.02" }], [{ description: `${ISSUER[1]} autopay`, counterparty: "" }], [{ provisional: true }], [{}, { description: "Payment refund", counterparty: "" }], [{}, { status: "pending" }]]) assert.equal(pair(bank, other), 0);
 });
+test("SUM-1 the two halves of a card payment lie at most 30 days apart", () => {
+  const paid = (date) => work(set({ accounts: [account("a", "1.00"), card(ISSUER[0], "-1.00")], settings: { rollingDays: 365 }, rows: [row("x", "50.00", `${ISSUER[0]} pmt`, { date }), row("y", "-50.00", "Mobile payment", { accountId: ISSUER[0], date: "2026-12-30" })],
+    more: { "card-payment-decisions": { d: { checkingId: "x", cardId: "y", decision: "confirmed" } } } })).spending.value.totals.debtPayments;
+  assert.deepEqual([paid("2026-11-30"), paid("2026-11-29")], [50, 0]);
+});
 const OLD = row("old", "1.00", "Paper", { date: "2026-10-01" });
+test("SUM-1 a bank's own charge pays no loan, even when it names the lender", () => {
+  const owed = (text) => work(set({ loans: [loan()], rows: [OLD, row("p", "400.00", text)] })).loans.value.total;
+  assert.equal(owed("Example Lender"), 4600);
+  for (const charge of ["service fee", "monthly fee", "overdraft fee", "ATM fee", "annual fee", "late fee", "interest charge", "purchase"]) assert.equal(owed(`Example Lender ${charge}`), 5000, charge);
+});
+test("SUM-1 the day a balance is from does not count, and the last day of a period does", () => {
+  const paidOn = (date) => work(set({ loans: [loan()], rows: [OLD, row("p", "400.00", "Example Lender", { date })] })).loans.value.total;
+  assert.deepEqual([paidOn("2026-12-01"), paidOn("2026-12-02")], [5000, 4600]);
+  const paychecks = (date) => work(set({ settings: { profile: { retirementAsOf: "2026-12-01", retirementBalance: 1000, retirementPerPaycheck: 50 } }, rows: [OLD, row("p", "-500.00", PAY, { date })] })).netWorth.value.retirement.paychecks;
+  assert.deepEqual([paychecks("2026-12-01"), paychecks("2026-12-02")], [0, 1]);
+  const guess = (date) => { const { totals, expectedReimbursements } = work(set({ rows: [OLD], data: { manualSpendingEstimate: { date, amount: 20 }, expectedReimbursements: { e: { date, amount: 5 } } } })).spending.value; return [totals.spending, expectedReimbursements]; };
+  assert.deepEqual([guess("2026-12-30"), guess("2026-12-31")], [[20, 5], [0, 0]]);
+});
 test("SUM-1 rows after today count nowhere", () => {
   const f = work(set({ loans: [loan()], settings: { profile: { retirementAsOf: "2026-12-01", retirementBalance: 1000, retirementPerPaycheck: 50 } },
     rows: [OLD, row("t", "5.00", "Grocery"), row("u", "7.00", "Grocery", { date: "2026-12-31" }), row("p", "-500.00", PAY), row("q", "-500.00", PAY, { date: "2026-12-31" }), row("l", "400.00", "Example Lender", { date: "2026-12-31" })] }));
@@ -60,7 +78,7 @@ test("SUM-1 the day is the day where it runs", () => {
   const code = `process.env.TZ = process.argv[1]; const { figures } = require("./figures.js"), owner = require("./owner.sample.json"), t = { x: { id: "x", accountId: "a", amount: "1", date: "2026-10-01", description: "x", status: "posted" } };
     console.log(JSON.stringify(process.argv.slice(2).map((now) => { const f = figures({ "finance-data": { accounts: {}, transactions: t } }, owner, { now: new Date(now) }); return [f.today, f.spending.value.range.end, f.month.value.range.start, f.month.value.range.today]; })))`;
   const run = (...args) => { const ran = spawnSync(process.execPath, ["-e", code, ...args], { cwd: __dirname, encoding: "utf8" }); assert.equal(ran.status, 0, ran.stderr); return JSON.parse(ran.stdout); };
-  assert.deepEqual(run("America/Chicago", "2026-12-31T03:00:00Z", "2026-12-01T03:00:00Z"), [["2026-12-30", "2026-12-30", "2026-12-01", "2026-12-30"], ["2026-11-30", "2026-11-30", "2026-11-01", "2026-11-30"]]);
+  assert.deepEqual(run("America/Winnipeg", "2026-12-31T03:00:00Z", "2026-12-01T03:00:00Z"), [["2026-12-30", "2026-12-30", "2026-12-01", "2026-12-30"], ["2026-11-30", "2026-11-30", "2026-11-01", "2026-11-30"]]);
   assert.deepEqual(run("Asia/Tokyo", "2026-12-30T18:00:00Z", "2026-11-30T18:00:00Z"), [["2026-12-31", "2026-12-31", "2026-12-01", "2026-12-31"], ["2026-12-01", "2026-12-01", "2026-12-01", "2026-12-01"]]);
 });
 test("SUM-1 which rows pay which loan", () => {
@@ -83,6 +101,8 @@ test("SUM-1 a merchant's category is learned from the owner's own choices", () =
   const rows = [OLD, ...["a1", "a2", "a3", "b1", "b2"].map((id, i) => row(id, "1.00", i < 3 ? `Paper Shop ${100 + i}` : "Other Place"))];
   const f = work(set({ rows, settings: { expenseCategoryOverrides: { a1: "shopping", b1: "travel", b2: "dining" } } }));
   assert.deepEqual({ ...f.spending.value.categories }, { shopping: 3, travel: 1, dining: 1 });
+  const even = work(set({ rows: [...rows, row("b3", "1.00", "Other Place")], settings: { expenseCategoryOverrides: { b1: "travel", b2: "dining" } } }));
+  assert.equal(even.transactions.find((t) => t.id === "b3").category, "uncategorized");   // as many for one as for the other
 });
 
 test("SUM-2 the private file stays out of Git, and the records come before it", () => {
@@ -135,6 +155,7 @@ test("SUM-4 every kind of missing or old data is a doubt", () => {
   for (const [more, pattern] of [[{ balanceDate: "2026-12-26", balanceAt: null }, /4 days old/], [{ balanceDate: null, balanceAt: null }, /no balance date/], [{ syncMissing: true }, /not returned by the latest sync/], [{ ledger: null, available: null }, /counted as 0/],
     [{ ledger: null }, /available amount/], [{ ledger: "n/a", available: "50.00" }, /cannot be read and is counted as 0/], [{ currency: undefined }, /does not say its currency/], [{ currency: "" }, /does not say its currency/], [{ currency: "EUR" }, /not in dollars/], [{ balanceDate: "2027-01-01", balanceAt: null }, /in the future/], [{ type: "other", subtype: "other" }, /neither cash/]])
     for (const part of ["accounts", "netWorth"]) says(part, set({ accounts: [account("a", "1.00", more), account("b", "1.00")] }), pattern);
+  assert.equal(work(set({ accounts: [account("a", "1.00", { balanceDate: "2026-12-31", balanceAt: null })] })).accounts.complete, true);   // a day ahead can be the bank's own day
   assert.equal(work(set({ accounts: [account("a", "1.00", { balanceDate: "2026-12-27", balanceAt: null })] })).accounts.complete, true);   // three days, on the limit
   for (const [data, pattern] of [[{ lastSync: null }, /never synced/], [{ lastSync: "2026-12-28T17:00:00.000Z" }, /2 days ago/], [{ lastSync: "2027-02-01T00:00:00.000Z" }, /cannot be right/], [{ lastSync: "soon" }, /cannot be right/], [{ lastSyncAttempt: { status: "failed" } }, /update failed/],
     [{ providerErrors: [{ code: "act.slow" }] }, /act\.slow/], [{ unsupportedAccounts: { x: { id: "x" } } }, /1 account\(s\) need a type/]])
@@ -240,10 +261,14 @@ test("FINVIEW-3 a card with a credit is still counted as owed, and says so", () 
   const f = work(set({ accounts: [account("a", "100.00"), card("Blue", "12.50")] }));
   assert.deepEqual([f.accounts.value.cardDebt, f.netWorth.value.netWorth], [12.5, 87.5]);
   for (const part of [f.accounts, f.netWorth]) { assert.equal(part.complete, false); assert.match(part.doubts.join(), /Blue was paid too much: its balance of \$12\.50 is a credit, but it is counted as owed/); }
+  for (const ledger of [null, undefined, "", " ", "n/a"]) {   // the room left on the card is not a credit
+    const { doubts } = work(set({ accounts: [account("a", "100.00"), card("Blue", ledger, { available: "900.00" })] })).accounts;
+    assert.doesNotMatch(doubts.join(), /paid too much/); assert.match(doubts.join(), ledger === "n/a" ? /cannot be read/ : /available amount is used/);
+  }
   for (const ledger of ["-12.50", "0", "0.00"]) assert.doesNotMatch(work(set({ accounts: [account("a", "100.00"), card("Blue", ledger)] })).accounts.doubts.join(), /paid too much/);
 });
 test("FINVIEW-3 the last update counts on the day where it runs", () => {
-  const code = `process.env.TZ = "America/Chicago"; const { figures } = require("./figures.js"), row = (id, date) => ({ id, accountId: "a", amount: "1.00", date, description: "x", status: "posted" });
+  const code = `process.env.TZ = "America/Winnipeg"; const { figures } = require("./figures.js"), row = (id, date) => ({ id, accountId: "a", amount: "1.00", date, description: "x", status: "posted" });
     console.log(JSON.stringify(process.argv.slice(1).map((lastSync) => figures({ "finance-data": { accounts: { a: { id: "a", name: "a", type: "depository", ledger: "1", currency: "USD" } }, transactions: { o: row("o", "2026-10-01"), n: row("n", "2026-11-30") }, lastSync } }, require("./owner.sample.json"), { now: new Date("2026-12-02T18:00:00Z") }).lastMonth.doubts.some((text) => /before this month was over/.test(text)))))`;
   const ran = spawnSync(process.execPath, ["-e", code, "2026-12-01T03:00:00.000Z", "2026-12-01T07:00:00.000Z"], { cwd: __dirname, encoding: "utf8" });
   assert.equal(ran.stdout.trim(), "[true,false]", ran.stderr);   // 9 pm on 30 November, 1 am on 1 December
@@ -256,6 +281,6 @@ test("FINVIEW-1 the list of transactions, with and without the owner's words", (
   assert.deepEqual([bare.x.text, bare.x.amount, bare.x.kind, bare.x.category], ["Corner shop", 12, null, null]);
 });
 test("SUM-8 the attention list says what it leaves out", () => {
-  const { attention } = work(set());
-  assert.deepEqual([attention.items, attention.notChecked.length], [[], 4]);
+  const { attention } = work(set());   // test_plan.js has the missed payments, which it now holds
+  assert.deepEqual([attention.items, attention.notChecked], [[], ["work trips and repayments", "the ledger by month", "late bills, budget and runway"]]);
 });

@@ -62,6 +62,7 @@
 
   const STALE_BALANCE_DAYS = 3;
   const STALE_SYNC_DAYS = 2;
+  const PAYMENT_GRACE_DAYS = 7;
   const LOAN_PAYMENT_PATTERN = /\b(?:loan|mortgage)\s+(?:pmt|payments?|repayments?|autopay)\b/;
   const BANK_CHARGE_PATTERN = /\b(?:(?:service|monthly|overdraft|atm|annual|late) fee|interest charge|purchase)\b/;
   const CARD_FEE_PATTERN = /\b(?:membership fee|annual fee|payment|thank you|interest charge)\b/;
@@ -177,6 +178,11 @@
 
   function shiftIsoDate(date, days) {
     return isoDate(new Date(Date.parse(date + "T00:00:00Z") + days * 86400000));
+  }
+
+  function addMonthsIso(month, count) {
+    const [year, number] = month.split("-").map(Number);
+    return isoDate(new Date(Date.UTC(year, number - 1 + count, 1))).slice(0, 7);
   }
 
   function localIsoDate(now) {
@@ -539,9 +545,13 @@
     return { words, missing };
   }
 
-  function tooGeneral(name, where) {
+  function isTooGeneral(name) {
     const text = typeof name === "string" ? normalizeText(name) : "";
-    if (signs(text) < 3 || EVERYDAY.some((everyday) => everyday.includes(text))) throw new TypeError(`${where} is too short or too general, so it would catch other rows.`);
+    return signs(text) < 3 || EVERYDAY.some((everyday) => everyday.includes(text));
+  }
+
+  function tooGeneral(name, where) {
+    if (isTooGeneral(name)) throw new TypeError(`${where} is too short or too general, so it would catch other rows.`);
   }
 
   // What the records carry comes first, then the private file. Nothing else is tried.
@@ -1184,8 +1194,51 @@
       return ids;
     }
 
+    // A lender paid in two of the last three months, whose payments no longer cover this one.
+    function detectMissedPayments(transactions, rawSettings, today) {
+      const settings = sanitizeSettings(rawSettings);
+      const lenders = new Map();
+      for (const transaction of transactions || []) {
+        if (transaction?.status !== "posted" || !isRealDay(transaction.date) || transaction.date > today) continue;
+        if (transaction.accountSubtype === "credit_card") continue;
+        const amount = toNumber(transaction.amount);
+        const text = transactionText(transaction);
+        if (!(amount > 0) || CARD_PAYMENT_PATTERN.test(text) || words.cardNames.test(text)) continue;
+        if (classifyTransaction(transaction, settings).classification !== "debt_payment") continue;
+        const key = merchantKey(transaction) || text;
+        if (!lenders.has(key)) lenders.set(key, { name: String(transaction.description || key).replace(/\s+/g, " ").trim().slice(0, 40), payments: [] });
+        lenders.get(key).payments.push({ id: transaction.id, date: transaction.date, amount });
+      }
+      const currentMonth = today.slice(0, 7);
+      const recentMonths = [1, 2, 3].map((offset) => addMonthsIso(currentMonth, -offset));
+      const issues = [];
+      for (const lender of lenders.values()) {
+        const payments = lender.payments.sort((a, b) => a.date.localeCompare(b.date));
+        const last = payments[payments.length - 1];
+        const monthsPaid = new Set(payments.map((payment) => payment.date.slice(0, 7)).filter((month) => recentMonths.includes(month)));
+        if (monthsPaid.size < 2) continue;
+        const amounts = payments.map((payment) => payment.amount).sort((a, b) => a - b);
+        const median = amounts[Math.floor(amounts.length / 2)];
+        if (payments.length >= 3 && last.amount > median * 3) continue;   // paid off
+        const windowStart = addMonthsIso(currentMonth, -6);
+        const regular = payments.filter((payment) => payment.date.slice(0, 7) >= windowStart &&
+          Math.abs(payment.amount - median) <= median * 0.05);
+        if (!regular.length) continue;
+        const paidThrough = addMonthsIso(regular[0].date.slice(0, 7), regular.length - 1);
+        const days = regular.map((payment) => Number(payment.date.slice(8, 10))).sort((a, b) => a - b);
+        const usualDay = String(days[Math.floor(days.length / 2)]).padStart(2, "0");
+        const nextDue = `${addMonthsIso(paidThrough, 1)}-${usualDay}`;
+        const overdueDays = Math.round(daysBetween(nextDue, today));
+        if (today > nextDue && overdueDays > PAYMENT_GRACE_DAYS) {
+          issues.push({ severity: 1, kind: "missed_payment", text: `No ${lender.name} payment seen since ${last.date}. Payments cover through ${paidThrough}; the next was due around ${nextDue}. Check it was paid.`, action: "records", ids: payments.map((payment) => payment.id) });
+        }
+      }
+      return issues;
+    }
+
     return { analyzeTransactions, matchTransactionsToLoans, withConfirmedTransfers, withRecognizedLoanPayments,
-      buildAccountTotalsCheck, buildSpendingCheck, buildNetWorth, confirmedCardPayments,
+      buildAccountTotalsCheck, buildSpendingCheck, buildNetWorth, confirmedCardPayments, detectMissedPayments,
+      automaticSpendingType, automaticExpenseCategory,
       classifyTransaction, buildLearnedCategoryRules, classifyExpenseCategoryLearned };
   }
 
@@ -1196,8 +1249,8 @@
   const RECORDS_OLD_DAYS = 7;
   const RHYTHM_DAYS = 180;
   const QUIET_ACCOUNT_DAYS = 95;     // interest every quarter
-  // Left for FIN-03. The attention list is not finished without them.
-  const NOT_CHECKED = ["bills and missed payments", "work trips and repayments", "the ledger by month", "budget and runway"];
+  // The attention list is not finished without them. plan.js has bills, budget and runway, but the page does not show it yet.
+  const NOT_CHECKED = ["work trips and repayments", "the ledger by month", "late bills, budget and runway"];
   const isRealDay = (value) => typeof value === "string" && value.length === 10 && isIsoDate(value) && isoDate(new Date(`${value}T00:00:00Z`)) === value;
   const isAmount = (value) => value !== null && value !== undefined && String(value).trim() !== "" &&
     Number.isFinite(Number(String(value).replace(/[$,\s]/g, "")));
@@ -1219,7 +1272,7 @@
       else if (account.currency !== "USD") found.push(issue("other_currency", `${name} is not in dollars and is counted as if it were.`));
       if (String(account.balanceAt || account.balanceDate || "").slice(0, 10) > shiftIsoDate(today, 1)) found.push(issue("future_balance", `${name} has a balance dated in the future.`));
       // The older app drops the sign of a card's balance, and so does the figure.
-      if (account.subtype === "credit_card" && accountBalance(account) > 0) found.push(issue("card_credit", `${name} was paid too much: its balance of ${moneyText(accountBalance(account))} is a credit, but it is counted as owed.`));
+      if (account.subtype === "credit_card" && isAmount(account.ledger) && toNumber(account.ledger) > 0) found.push(issue("card_credit", `${name} was paid too much: its balance of ${moneyText(accountBalance(account))} is a credit, but it is counted as owed.`));
       if (account.type !== "depository" && account.subtype !== "credit_card") found.push(issue("excluded_account", `${name} is neither cash nor a credit card and is not included.`));
       if (account.subtype === "credit_card" && !missing.includes("words.monthlyCards") && words.monthlyCards.test(String(account.institution || ""))) {
         found.push(issue("monthly_card", `${name} reports once a month, so recent purchases may be missing.`, 3));
@@ -1293,18 +1346,39 @@
     return found;
   }
 
+  // The lists of plan.js. A mistake in them costs only the figures there that need them, so nothing is thrown.
+  // ledger_settings.py still refuses such a file, before it is stored.
+  const PLAN_LISTS = ["unlistedCards", "neverBills", "billWords"];
+  function readPlan(given) {
+    const lists = {}, missing = [], refused = {}, attempt = (key, run) => { try { run(); } catch (error) { if (!(error instanceof TypeError)) throw error; refused[key] = error.message; } };
+    const raw = isRecord(given) ? given : {};
+    if (given !== undefined && given !== null && !isRecord(given)) refused.plan = "plan has to hold the lists by name.";
+    else attempt("plan", () => onlyKnown(raw, PLAN_LISTS, "plan"));
+    for (const key of PLAN_LISTS) {
+      if (raw[key] === undefined || raw[key] === null) missing.push(`plan.${key}`);
+      else attempt(key, () => { lists[key] = anyOf(raw[key], `plan.${key}`); });
+    }
+    return { lists, missing, refused };
+  }
+
   /**
    * records  the six files as GET /v1/ledger/records gives them, already parsed
    * owner    the private settings, in the form of owner.sample.json
    * now      a Date. Its day is the day in the time zone this runs in
    */
-  function figures(records, owner, { now } = {}) {
+  function figures(records, owner, options) {
+    return report(prepare(records, owner, options));
+  }
+
+  // What figures() and plan.js both start from.
+  function prepare(records, owner, { now } = {}) {
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError("Say what the time is.");
     const data = records?.["finance-data"];
     if (!isRecord(data) || !isRecord(data.accounts) || !isRecord(data.transactions)) throw new TypeError("These are not the finance records.");
     if (![...Object.values(data.accounts), ...Object.values(data.transactions)].every(isRecord)) throw new TypeError("The finance records hold an account or a transaction that cannot be read.");
     if (owner !== undefined && owner !== null && !isRecord(owner)) throw new TypeError("The owner's settings have to be one object.");
-    onlyKnown(owner, ["profile", "words"], "The file");
+    onlyKnown(owner, ["profile", "words", "plan"], "The file");
+    const plan = readPlan(owner?.plan);
     const { words, missing: noWords } = readWords(owner?.words);
     const { profile, missing: noProfile } = readProfile(records["analysis-settings"]?.profile, owner?.profile);
     const lacks = [...noProfile, ...noWords], has = (name) => !lacks.includes(name);
@@ -1341,7 +1415,23 @@
     const old = [...sync, ...failed, ...totalsOf(accounts.filter((account) => !account.closed)).issues];
     const accountGaps = accountDoubts(accounts, words, noWords, today);
     const noAccounts = accounts.length ? [] : ["No accounts are here."];
+    const raw = records["analysis-settings"] || {}, lists = ["rules", "spendingTypeRules", "expenseCategoryRules"], choices = ["overrides", "spendingTypeOverrides", "expenseCategoryOverrides"];
+    const tooMany = lists.some((key) => (raw[key] || []).length > 250) || choices.some((key) => Object.keys(raw[key] || {}).length > 10000)
+      ? [issue("too_many_rules", "There are more rules or choices than are read, so the last ones are not used.")] : [];
+    const unknownSpending = [...lacks, ...(transactions.length ? [] : ["No transactions are here."])];
+    const month = unknownSpending.length ? null : older.buildSpendingCheck(transactions, settings, { now, accounts, spendingAdjustments: estimates, expectedReimbursements: expected, loans });
+    const thisMonth = monthRange(now);
+    const guessed = (range) => estimates.filter((entry) => entry.date >= range.start && entry.date <= range.end && toNumber(entry.amount) > 0)
+      .map((entry) => issue("estimate", `Includes your own estimate of ${moneyText(toNumber(entry.amount))}.`));
+    const spent = (range) => [...old, ...tooMany, ...accountGaps.filter((entry) => entry.kind === "monthly_card"), ...guessed(range), ...spendingDoubts(transactions, accounts, range)];
+    const review = (check) => (check?.issues || []).filter((entry) => !["uncategorized", "coverage_unknown", "provisional"].includes(entry.kind));
+    const monthDoubts = [...spent({ start: thisMonth.start, end: thisMonth.today }), ...review(month)];
+    return { records, data, now, today, plan, profile, lacks, words, settings, older, accounts, loans, noLoanWords, noLoanBalance, transactions, estimates, expected, connected,
+      totals, sync, failed, old, accountGaps, noAccounts, tooMany, unknownSpending, month, monthDoubts, guessed, spent, review };
+  }
 
+  function report({ data, now, today, plan, profile, lacks, settings, older, accounts, loans, noLoanWords, noLoanBalance, transactions, estimates, expected, connected,
+    totals, sync, failed, old, accountGaps, noAccounts, tooMany, unknownSpending, month, monthDoubts, guessed, spent, review }) {
     const paid = transactions.filter((row) => row.status === "posted" && isIsoDate(row.date) && row.date <= today), ambiguous = [];
     const matches = noLoanWords.length ? new Map() : older.matchTransactionsToLoans(paid, loans, ambiguous);
     const loanGaps = noLoanWords.length ? [] : loanDoubts(data.manualLoans, loans, matches, ambiguous, today);
@@ -1349,17 +1439,9 @@
     const retirementGaps = retirementDoubts(profile, Boolean(settings.profile.retirementAsOf), today);
     const unknownWorth = [...new Set([...noAccounts, ...noLoanWords, ...noLoanBalance, ...noRetirement])];
 
-    const unknownSpending = [...lacks, ...(transactions.length ? [] : ["No transactions are here."])];
-    const month = unknownSpending.length ? null : older.buildSpendingCheck(transactions, settings, { now, accounts, spendingAdjustments: estimates, expectedReimbursements: expected, loans });
-    const window = rollingRange(settings.rollingDays, now), thisMonth = monthRange(now);
-    const guessed = (range) => estimates.filter((entry) => entry.date >= range.start && entry.date <= range.end && toNumber(entry.amount) > 0)
-      .map((entry) => issue("estimate", `Includes your own estimate of ${moneyText(toNumber(entry.amount))}.`));
-    const spent = (range) => [...old, ...tooMany, ...accountGaps.filter((entry) => entry.kind === "monthly_card"), ...guessed(range), ...spendingDoubts(transactions, accounts, range)];
-    const review = (check) => (check?.issues || []).filter((entry) => !["uncategorized", "coverage_unknown", "provisional"].includes(entry.kind));
+    const window = rollingRange(settings.rollingDays, now);
+    const missed = unknownSpending.length ? [] : older.detectMissedPayments(transactions, settings, today);
     const rolling = unknownSpending.length ? null : older.analyzeTransactions(transactions, settings, now, estimates, expected);
-    const raw = records["analysis-settings"] || {}, lists = ["rules", "spendingTypeRules", "expenseCategoryRules"], choices = ["overrides", "spendingTypeOverrides", "expenseCategoryOverrides"];
-    const tooMany = lists.some((key) => (raw[key] || []).length > 250) || choices.some((key) => Object.keys(raw[key] || {}).length > 10000)
-      ? [issue("too_many_rules", "There are more rules or choices than are read, so the last ones are not used.")] : [];
     // Last month, by the same rules. The age of a balance says nothing about it, but an update before its end does.
     const lastEnd = new Date(now.getFullYear(), now.getMonth(), 0, 12), last = monthRange(lastEnd);
     const previous = unknownSpending.length ? null : older.buildSpendingCheck(transactions, settings, { now: lastEnd, accounts, spendingAdjustments: estimates, expectedReimbursements: expected, loans });
@@ -1380,6 +1462,7 @@
     return {
       today,
       missing: lacks,
+      refused: Object.values(plan.refused),
       labels: Object.fromEntries(settings.expenseCategories.map((category) => [category.id, category.label])),
       accounts: figure(() => ({ cash: totals.displayed.cash, cardDebt: totals.displayed.cardDebt, position: totals.displayed.position,
         rows: totals.rows, calculation: totals.calculation, notes: totals.notes }), noAccounts, [...old, ...accountGaps]),
@@ -1398,19 +1481,20 @@
       month: figure(() => {
         const { result, issues, ...rest } = month;
         return { ...rest, categories: result.categories };
-      }, unknownSpending, [...spent({ start: thisMonth.start, end: thisMonth.today }), ...review(month)]),
+      }, unknownSpending, monthDoubts),
       lastMonth: figure(() => {
         const { result, issues, ...rest } = previous;
         return { ...rest, categories: result.categories };
       }, unknownSpending, [...lasting, ...early, ...tooMany, ...accountGaps.filter((entry) => entry.kind === "monthly_card"), ...guessed(last), ...spendingDoubts(transactions, accounts, last, today), ...review(previous)]),
       transactions: listed(),
       attention: {
-        items: collectAttentionItems(totals.issues.filter((entry) => entry.kind === "calculation"), sync, month?.issues.filter((entry) => entry.kind !== "calculation" && entry.kind !== "uncategorized") || [],
+        items: collectAttentionItems(totals.issues.filter((entry) => entry.kind === "calculation"), missed, sync, month?.issues.filter((entry) => entry.kind !== "calculation" && entry.kind !== "uncategorized") || [],
           totals.issues.filter((entry) => entry.kind !== "calculation"), missing, failed, accountGaps.filter((entry) => entry.kind !== "monthly_card"), loanGaps, noLoanBalance.map((text) => issue("unread_loan", text)), retirementGaps),
-        notChecked: NOT_CHECKED
+        notChecked: lacks.length ? ["missed payments", ...NOT_CHECKED] : NOT_CHECKED
       }
     };
   }
 
-  return { figures };
+  return { figures, parts: { prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
+    isIsoDate, isRealDay, isAmount, isRecord, isTooGeneral, EVERYDAY, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, merchantKey, creditCardDebt, DEFAULT_EXPENSE_CATEGORY_DEFINITIONS } };
 }));

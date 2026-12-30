@@ -142,6 +142,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [BOX-01](process/specs/BOX-01.md) | Every agent's program, test and check runs in a throwaway container that shares nothing with the computer | Cole's decision of 30 December |
 | [FIN-01](process/specs/FIN-01.md) | Atlas keeps the finance records and takes over the older app's files | None, Cole's request of 30 December |
 | [FIN-02](process/specs/FIN-02.md) | What is owed, owned and spent by category, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
+| [FIN-03](process/specs/FIN-03.md) | Bills, budget, missed payments and how long the cash lasts, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
 | [FIN-06](process/specs/FIN-06.md) | Live bank data through SimpleFIN Bridge, connected by the owner | FIN-01, FIN-05 |
 | [FIN-05](process/specs/FIN-05.md) | The owner's finance records on Atlas's page, read only, with their age and what is not known | None, Cole's request of 30 December |
 | [SIGN-01](process/specs/SIGN-01.md) | Sign in with Face ID or Windows Hello at the private address, off until the owner switches it on | Cole's choice of 29 December. Rehearsal on the real devices before use |
