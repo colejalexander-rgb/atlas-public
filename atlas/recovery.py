@@ -109,7 +109,9 @@ KEEP = dict(
     ledger_changes="What the owner changed in the finance records, so that it can be undone",
     ledger_kept="The rest of the older finance app's files, as they were written",
     burble_settings="The owner's own settings. They allow nothing",
-    burble_places="The owner's own list of drop zones. It allows nothing")
+    burble_places="The owner's own list of drop zones. It allows nothing",
+    resale_about="The owner's usual costs for the resale test. They allow nothing",
+    resale_items="The owner's looked-up items and their dates. They allow nothing")
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)

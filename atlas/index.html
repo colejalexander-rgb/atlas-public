@@ -67,8 +67,13 @@ div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;al
 /* Finance: two cards side by side where there is room. */
 #fin .field{min-width:0;min-height:44px}#fin button{min-height:44px}#fin .edit{margin:8px 0;padding:0 0 4px;border-bottom:1px solid var(--line)}#fin .edit button{margin:0 8px 8px 0}#fin .edit .tick{flex-direction:row;justify-content:flex-start;align-items:center;align-self:end}#fin>div>.told{padding-inline:8px}#fin .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}#fin h4{margin:12px 0 4px;font-size:14px}#fin ul{margin:0;padding-left:18px;color:var(--soft)}#fin li{margin:4px 0;overflow-wrap:anywhere}#fin p,#fin .item span,#fin summary{overflow-wrap:anywhere}#fin .item span{min-width:0}#fin .item span,#fin bdi{unicode-bidi:isolate}#fin table{width:100%;border-collapse:collapse;margin:8px 0}#fin th,#fin td{padding:7px 0 7px 10px;border-top:1px solid var(--line);text-align:right;vertical-align:baseline;font-weight:400}#fin th:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}#fin thead th{border:0;font-size:13px;color:var(--soft)}#fin tbody tr:first-child>*{font-weight:600}
 @media(min-width:900px){#fin .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}}
+/* Resale test: the answer and the form, with the items beside them where there is room. */
+#resale .field{min-width:0;min-height:44px}#resale .wide{grid-column:1/-1}#resale .check{width:100%}#resale [type=submit]{margin-right:8px}
+#resale .look{display:flex;align-items:center;justify-content:center;min-height:44px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--accent);border-radius:var(--radius);text-decoration:none;cursor:pointer}#resale .look[aria-disabled=true]{border-color:var(--edge);color:var(--soft)}
+#resale .item b{white-space:normal}#resale .item span,#resale .item p,#resale h3,#resale .big{min-width:0;overflow-wrap:anywhere}#resale .verdict{color:var(--ink)}#resale .acts{display:flex;flex-wrap:wrap;gap:8px}
+@media(min-width:900px){#resale .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}}
 /* Burble: a row for each drop zone, in as many columns as the owner chose where there is room. */
-#apps:has(:nth-child(4)){grid-template-columns:repeat(4,1fr)}#bur .tabs{grid-template-columns:repeat(2,1fr)}#bur .field{min-width:0;min-height:44px}#bur h4{margin:12px 0 0;font-size:14px}#bur ul{margin:0;padding-left:18px;color:var(--soft)}#bur li{margin:4px 0;overflow-wrap:anywhere}#bur [aria-disabled=true]{opacity:.6}
+#apps:has(:nth-child(4)){grid-template-columns:repeat(4,1fr)}#apps:has(:nth-child(5)){grid-template-columns:repeat(3,1fr)}@media(min-width:700px){#apps:has(:nth-child(5)){grid-template-columns:repeat(5,1fr)}}#bur .tabs{grid-template-columns:repeat(2,1fr)}#bur .field{min-width:0;min-height:44px}#bur h4{margin:12px 0 0;font-size:14px}#bur ul{margin:0;padding-left:18px;color:var(--soft)}#bur li{margin:4px 0;overflow-wrap:anywhere}#bur [aria-disabled=true]{opacity:.6}
 .zones{display:grid;gap:8px;align-items:start;margin:8px 0}.zones>*{min-width:0}.dz{margin:0;padding:0 14px}.dz[open]{padding-bottom:12px}.dz>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;min-height:44px;padding:10px 0;list-style:none}.dz>summary::-webkit-details-marker{display:none}.dz>summary>*{overflow-wrap:anywhere;min-width:0}.dz>summary>b{white-space:nowrap}.dz small,.dz .why{grid-column:1/-1}.dz small::after{content:' · more'}.dz[open] small::after{content:' · less'}#bur .fields{margin-top:8px}@media(max-width:379px){#bur .picks{grid-template-columns:minmax(0,1fr)}}.dz .why{font-size:14px;color:var(--soft)}.dz button{margin-top:8px}
 @media(min-width:700px){.zones{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.zones.cols1{grid-template-columns:minmax(0,1fr)}.zones.cols2,.zones.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1100px){.zones.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* The week as one bar. The two parts differ in pattern as well as tone. */
@@ -653,7 +658,7 @@ function showTab(name){
  $('#tabs').children[held]?.focus?.()
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
- return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 function item(title,value,...lines){
  const box=el('div',''),row=el('div','');box.className='item';row.className='row'
@@ -1309,9 +1314,10 @@ async function loadApps(){
    item('Sample loan',f.loan.months+' months',usd(f.loan.interest)+' interest. With $100 extra a month: '+f.loan_extra.months+' months and '+usd(f.loan_extra.interest)+' interest.'),
    el('h3','Bank entries'),facts([['Calculated balance',usd(r.calculated_ending)],['Reported balance',usd(r.reported_ending)],['Difference',usd(r.difference)]]),...f.transactions.map(t=>item(t.description,usd(t.amount),t.date))]}
  if(owner)pages.Burble=[burBox]
+ if(owner)pages['Resale test']=[resaleBox]
  const row=el('div',''),page=el('div','')
  row.id='apps';row.className='tabs';row.role='group';row.ariaLabel='Apps'
- const show=name=>{for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';samples.hidden=owner;page.replaceChildren(el('h2',name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
+ const show=name=>{for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';resale.shown=own==='Resale test';samples.hidden=owner;page.replaceChildren(el('h2',name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(resale.shown){drawResale();return loadResale()}if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
  for(const name of Object.keys(pages)){const b=el('button',name);b.onclick=()=>show(name);row.append(b)}
  appsBox.replaceChildren(row,page)
  show('Job Search')
@@ -1355,7 +1361,7 @@ function gigForm(title,button,work,keeps=true){
  }
  // Let go of an answer that is no longer wanted.
  const release=()=>{turn++;go.ariaDisabled='false';said.textContent=''}
- return {box,fields,said,release,end:()=>box.append(go,said)}
+ return {box,fields,said,go,release,end:()=>box.append(go,said)}
 }
 async function loadGig(){
  const current=session,mine=++gig.asked,old=()=>current!==session||mine!==gig.asked
@@ -1518,6 +1524,172 @@ function drawGig(){
  if(gig.body.children[0]!==view)gig.body.replaceChildren(view)
 }
 function forgetGig(){gig.shown=samples.hidden=false;gig.asked++;gigBox.replaceChildren();Object.assign(gig,{data:null,lost:'',view:'Offer',views:{},top:null,tabs:null,body:null,shift:'',costs:'',open:new Set()})}
+// The resale test on the owner's own records (INCOME-02). Atlas does every sum, with the rules of experiments/lab.py, and words each
+// answer. The page keeps what is being typed and times the lookup. It asks no marketplace for anything: the link is the owner's to press.
+const resaleBox=el('div',''),resale={data:null,lost:'',read:'',asked:0,shown:false,views:null,answer:'',open:new Set()}
+resaleBox.id='resale'
+const soldItems=words=>'https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(words)+'&LH_Sold=1&LH_Complete=1'
+const RESALE_COSTS=[['tax','Sales tax, %'],['shipping','Shipping, $'],['packaging','Packaging, $'],['travel','Travel, $'],['returns','Return allowance, $'],['handling','Handling minutes']]
+const resaleName=i=>i.name||'Item without a name'
+// Plain text fields: what is typed is sent as it is, and lab.py says what it cannot read.
+function resaleField(box,label,mode,most=12,wide=false){
+ const n=gigField(box,label,'text');if(mode)n.inputMode=mode;n.maxLength=most;n.autocomplete='off'
+ if(wide)box.children[box.children.length-1].className='wide'
+ return n
+}
+function resaleCount(i){
+ const of=resale.data.limits.items,taken=i.taken?'Taken out. ':''
+ return taken+(!i.finished?'Not counted until it is finished.':!i.counts?'Finished after the first '+of+', so it does not count.':(i.taken?'It still counts':'Counts')+' as item '+i.number+' of '+of+'.')
+}
+async function loadResale(){
+ const current=session,mine=++resale.asked,old=()=>current!==session||mine!==resale.asked
+ try{const d=await api('resale?today='+today(),undefined,false,10);if(old())return;if(!d.verdict)throw Error('Atlas sent nothing to show.');resale.data=d;resale.lost='';resale.read=new Date().toLocaleTimeString()}
+ catch(e){if(old())return;resale.lost=e.message}
+ drawResale();showTag()
+}
+// One form for a new item and for changing one. It is made once, so nothing typed is lost when the list is read again.
+function resaleForm(){
+ const f=gigForm('Check an item','Save item',send),n={},later=el('div',''),costs=el('details',''),extra=el('div',''),look=el('a','See what it sold for'),shops=el('datalist',''),close=el('button','Clear and close')
+ n.name=resaleField(f.fields,'Item','',120,true)
+ const l=el('label','Condition');n.condition=el('select','');n.condition.className='field';l.append(n.condition);f.fields.append(l)
+ n.place=resaleField(f.fields,'Shop','',80);n.place.setAttribute?.('list','resale-shops');shops.id='resale-shops'
+ n.price=resaleField(f.fields,'Price in the shop, $','decimal',12,true)
+ look.className='look';look.target='_blank';look.rel='noopener noreferrer';look.referrerPolicy='no-referrer'
+ later.className=extra.className='fields'
+ n.sold_price=resaleField(later,'Low sold price with shipping, $','decimal')
+ n.sold=resaleField(later,'Sold in 14 days','numeric')
+ n.lookup=resaleField(later,'Lookup minutes','numeric',12,true)
+ for(const [k,label] of RESALE_COSTS)n[k]=resaleField(extra,label,k==='handling'?'numeric':'decimal')
+ costs.append(el('summary','Costs for this item'),extra);close.type='button'
+ f.box.append(look,later,costs,shops);f.end();f.box.append(close);f.box.hidden=true
+ const go=f.go,title=f.box.children[0]
+ let id='',editing=null,started=0,running=false
+ // The lookup is timed from opening the form until saving, unless the minutes are corrected by hand.
+ const tick=()=>{if(running)n.lookup.value=String(Math.max(1,Math.ceil((Date.now()-started)/60000)))}
+ const link=()=>{
+  const words=n.name.value.trim();look.ariaDisabled=String(!words)
+  if(words){look.href=soldItems(words);look.removeAttribute?.('tabindex')}else{look.removeAttribute?.('href');look.tabIndex=0}
+ }
+ const nameFirst=()=>{f.said.textContent='Type the item first.';n.name.focus()}
+ look.onclick=()=>n.name.value.trim()?tick():nameFirst()
+ look.onkeydown=e=>{if(e.key==='Enter'&&!n.name.value.trim()){e.preventDefault();nameFirst()}}
+ f.box.oninput=e=>{if(e.target===n.lookup)running=false;else tick();link();f.said.textContent=''}
+ const shut=()=>{f.box.hidden=true;running=false;id='';editing=null;for(const k in n)n[k].value='';drawResale()}
+ close.onclick=()=>{if(go.ariaDisabled==='true')return;f.release();shut();resale.views.check.focus()}
+ function open(i){
+  f.release();editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
+  const from=i||resale.data.usual,was=i?.condition
+  n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>{const o=el('option',c||'Choose');o.value=c;return o}))
+  for(const k in n)n[k].value=i?i[k]:from[k]||''
+  title.textContent=i?'Change '+resaleName(i):'Check an item';go.textContent=i?'Save change':'Save item'
+  costs.open=RESALE_COSTS.some(([k])=>!n[k].value)
+  started=Date.now();running=!i;tick();link();resale.answer='';f.box.hidden=false;drawResale();n.name.focus()
+ }
+ async function send(){
+  const current=session,item=editing,sent=id,timed=running
+  tick();running=false   // a second try sends the same minutes
+  const body={};for(const k in n)body[k]=n[k].value.trim()
+  try{await api(item?'resale/items/'+item.id:'resale/items',item?{...body,revision:item.revision}:{...body,id:sent,day:today()})}
+  catch(e){
+   if(current!==session)return
+   if(e.status===409&&item){
+    await loadResale();const now=resale.data.items.find(x=>x.id===item.id);if(now)editing=now
+    throw Error('This item was changed somewhere else. Check it in the list, then save again to replace it with what is here.')
+   }
+   if(!e.lost)running=timed
+   go.textContent='Try again'
+   throw e.lost?Error('Atlas did not answer. What you typed is still here. Try again: it cannot be added twice.'):e
+  }
+  if(current!==session)return
+  resale.answer=sent;shut();await loadResale();if(current!==session)return
+  resale.views.answer.querySelector?.('.answer')?.focus()
+ }
+ return {box:f.box,open,tick,shops,
+  // Usual costs saved while a new item is open fill the fields that are still empty.
+  usual:u=>{if(!f.box.hidden&&!editing)for(const [k] of RESALE_COSTS)n[k].value||=u[k]}}
+}
+function resaleUsual(){
+ const f=gigForm('Usual costs','Save usual costs',send),box=el('details',''),sum=el('summary',''),n={}
+ for(const [k,label] of RESALE_COSTS)n[k]=resaleField(f.fields,label,k==='handling'?'numeric':'decimal')
+ f.box.append(el('p','Each new item starts with these, and can differ. Type 0 for a cost you do not have. An empty one is not counted as zero.'));f.end()
+ box.append(sum,f.box)
+ let known=null,edited=false,first=true
+ f.box.oninput=()=>{edited=true;f.said.textContent=''}
+ async function send(){
+  const current=session,body={revision:known};for(const k in n)body[k]=n[k].value.trim()
+  try{await api('resale/usual',body)}
+  catch(e){
+   if(current!==session||e.status!==409)throw e
+   edited=false;await loadResale();throw Error('The usual costs were changed somewhere else, so yours were not saved. The current ones are shown now.')
+  }
+  edited=false;await loadResale();if(current!==session)return
+  resale.views.form.usual(resale.data.usual)
+  return 'Usual costs saved.'
+ }
+ box.draw=u=>{
+  if(!edited&&u.revision!==known){known=u.revision;for(const k in n)n[k].value=u[k]}
+  const missing=RESALE_COSTS.filter(([k])=>!u[k]).length
+  sum.textContent='Usual costs'+(missing?': '+missing+' not set yet':'')
+  if(first){first=false;box.open=!!missing}
+ }
+ return box
+}
+function resaleVerdict(d){
+ const box=el('div',''),v=d.verdict,l=d.limits,bar=el('div',''),fill=el('i',''),big=el('strong',v.done+' of '+l.items+' items, '+v.passes+' passed, '+v.lookup+' of '+l.lookup_minutes+' minutes')
+ box.className='host';big.className='big';bar.className='goal';bar.ariaHidden='true';fill.style.width=Math.min(100,v.done/l.items*100)+'%';bar.append(fill)
+ const word=v.answer[0].toUpperCase()+v.answer.slice(1),said=el('p','');said.className='verdict';said.append(el('b',word+': '),v.why+'.')
+ box.append(big,bar,said,el('p','Promising needs '+l.passes+' passes that pay $'+l.hourly_dollars+' an hour or more'+(v.passes?'. So far '+usd(v.hourly)+' an hour':'')+'. The test ends on '+l.end_date+'.'))
+ return box
+}
+function resaleAnswer(i){
+ const box=el('div',''),big=el('strong',i.headline);box.className='host answer';box.tabIndex=-1;big.className='big'
+ box.append(el('h3',resaleName(i)),big,...i.reasons.map(t=>el('p',t+'.')),
+  ...(i.finished?[facts([['If it sells for 15% less',usd(i.left_low)+' left'],['Selling fees',usd(i.fees)],['Sales tax','$'+i.tax_amount]])]:[]),el('p',resaleCount(i)))
+ return box
+}
+function resaleRow(i){
+ const row=item(resaleName(i),i.headline,[i.condition,i.place,i.price&&'$'+i.price+' in the shop',i.sold_price&&'sold for $'+i.sold_price,i.sold&&i.sold+' sold in 14 days'].filter(Boolean).join(' · '),
+  i.passed?'':i.reasons.join('. ')+'.',resaleCount(i))
+ const more=el('details',''),acts=el('div',''),change=el('button','Change'),take=el('button',i.taken?'Put back':'Take out'),typed=(v,unit='$')=>v===''?'empty':unit+v
+ more.open=resale.open.has(i.id);more.ontoggle=()=>more.open?resale.open.add(i.id):resale.open.delete(i.id)
+ more.append(el('summary','Figures'),facts([['Day',i.day],['Sales tax',typed(i.tax,'')+(i.tax===''?'':'%')+(i.tax_amount?' · $'+i.tax_amount:'')],
+  ...RESALE_COSTS.slice(1,5).map(([k,label])=>[label.replace(', $',''),typed(i[k])]),['Handling minutes',typed(i.handling,'')],['Lookup minutes',typed(i.lookup,'')],
+  ...(i.finished?[['Selling fees',usd(i.fees)],['Left',usd(i.left)],['If it sells for 15% less',usd(i.left_low)+' left']]:[])]))
+ acts.className='acts';change.type=take.type='button'
+ change.ariaLabel='Change '+resaleName(i);take.ariaLabel=(i.taken?'Put back ':'Take out ')+resaleName(i)
+ change.onclick=()=>{const v=resale.views;v.form.open(i);v.form.box.scrollIntoView?.({block:'nearest'})}
+ take.onclick=async()=>{
+  const current=session,v=resale.views;take.disabled=true;v.told.textContent=''
+  try{await api('resale/items/'+i.id+'/taken',{taken:!i.taken},true);if(current!==session)return;await loadResale();if(current!==session)return
+   v.told.textContent=(i.taken?'Put back ':'Took out ')+resaleName(i)+'.'+(i.taken?'':' It still counts in the test.');v.told.focus()}
+  catch(e){if(current===session){v.told.textContent=e.message;take.disabled=false}}
+ }
+ acts.append(change,take);row.append(more,acts)
+ return row
+}
+function drawResale(){
+ const d=resale.data
+ if(!d){resaleBox.replaceChildren(el('p',resale.lost?'Your resale test could not be read. '+resale.lost:'Loading your resale test…'),...(resale.lost?[action('Try again',loadResale)]:[]));return}
+ let v=resale.views
+ if(!v){
+  v=resale.views={note:el('p',''),top:el('div',''),answer:el('div',''),check:el('button','Check an item'),form:resaleForm(),usual:resaleUsual(),list:el('div',''),told:el('p','')}
+  const split=el('div',''),left=el('div',''),right=el('div','')
+  split.className='split';right.className='host';v.check.className='primary check';v.check.type='button';v.check.onclick=()=>v.form.open();v.told.role='status';v.told.tabIndex=-1
+  left.append(v.answer,v.check,v.form.box,v.usual);right.append(el('h3','Items'),v.told,v.list);split.append(left,right);resaleBox.replaceChildren(v.note,v.top,split)
+ }
+ v.note.textContent=resale.lost?'Read at '+resale.read+'. Not updated, so this may be old. '+resale.lost:'Your own records, kept in Atlas. Nothing is bought, and Atlas asks no shop or marketplace for anything.'
+ v.top.replaceChildren(resaleVerdict(d))
+ const answered=d.items.find(i=>i.id===resale.answer)
+ v.answer.replaceChildren(...(answered?[resaleAnswer(answered)]:[]))
+ v.check.hidden=!v.form.box.hidden
+ v.usual.draw(d.usual)
+ v.form.shops.replaceChildren(...[...new Set(d.items.map(i=>i.place).filter(Boolean))].map(p=>{const o=el('option','');o.value=p;return o}))
+ v.list.replaceChildren(...(d.items.length?d.items.map(resaleRow):[el('p','No items yet. In a shop, press Check an item.')]))
+}
+// Coming back from the lookup, and while the form stays open, the minutes move on.
+setInterval(()=>resale.views?.form.tick(),5000)
+document.addEventListener('visibilitychange',()=>resale.views?.form.tick())
+function forgetResale(){resale.shown=false;resale.asked++;resaleBox.replaceChildren();Object.assign(resale,{data:null,lost:'',views:null,answer:'',open:new Set()})}
 // Job Search on the owner's own records, kept in Atlas (JOB-05). The postings are a copy. What the owner decides about them is changed here (JOB-06).
 // Whatever a posting says goes in as text.
 const huntBox=el('div',''),hunt={data:null,shown:false,lost:'',asked:0,start:0,parts:null,open:'',view:0,busy:false,told:{},forms:new Map(),body:null,past:false}
@@ -2487,7 +2659,7 @@ function forecastForm(){
 }
 const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readings · Controls simulated'
 // GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
-function showTag(live=overview?.live){const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',hunt.data?.held&&'Job Search',fin.data?.records&&'Finance',bur.data?.places.length&&'Burble',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showTag(live=overview?.live){const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',hunt.data?.held&&'Job Search',fin.data?.records&&'Finance',bur.data?.places.length&&'Burble',resale.data?.items.length&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)
@@ -3066,7 +3238,7 @@ function goAgent(id){
 function fixedThings(){
  const row=(name,kind,run,extra='')=>({name,kind,run,extra})
  return [...tabs.map((t,i)=>row(t,'section '+(i+1),()=>goTo(t),about[t])),
-  ...['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble']:[])].map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===a);if(b&&b.ariaCurrent!=='true')b.click();return b}))),
+  ...['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Resale test']:[])].map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===a);if(b&&b.ariaCurrent!=='true')b.click();return b}))),
   row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();$('#theme').focus()},'theme'),
   ...($('#menu').offsetParent?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
   ...[...controlBox.children].filter(b=>/^(Stop all|Resume) work$/.test(b.textContent)).map(b=>row('Go to '+b.textContent,'button',()=>[...controlBox.children].find(x=>x.textContent===b.textContent)?.focus(),'emergency'))]
@@ -3139,7 +3311,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=SAMPLE;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
+ $('.tag').textContent=SAMPLE;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')
