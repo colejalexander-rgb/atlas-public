@@ -53,14 +53,14 @@ GitHub issues 12 (the queue) and 17 (the process trial) are open. Issue 20 cover
 
 ## Software development platform
 
-Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the goals, the rules and the checks. In short: GitHub keeps the code and checks public projects for free. Atlas checks private projects on the desktop, in its sandbox. Code from a public repository never runs there as a check.
+Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the goals, the rules and the checks. In short: GitHub keeps the code and checks public projects for free. Atlas checks private projects on the desktop, in its sandbox. Pull requests of a public repository are never checked there. It is one system with the persistent agents under [AG](#ag-agents-and-costs): the same jobs, agents, allowance, sandbox and checker, with real projects to work on.
 
 | Phase | Mark | Waits for |
 |---|---|---|
 | P1 public checks at GitHub, each test once | started: the checks run at GitHub | The faster checks. Atlas's tests still run more than once |
 | P2 real pull requests and checks on the Development screen | not done | P1, and Cole's yes to let Atlas's helper ask GitHub |
 | P3 Atlas's own checks for private projects | not done | P2, a limited GitHub key, and Cole's yes for the helper |
-| P4 a task in Atlas becomes a checked change | not done; rehearsed with fake programs under AG | AG3, the go-ahead for a live provider |
+| P4 Atlas's agents build real projects | not done. The agents are rehearsed with fake programs under AG | AG3, a gateway from the sandbox to one provider, and a key that can push branches |
 | P5 a template for new projects | not done | P3 |
 | P6 releases with a way back | not done | P4 |
 

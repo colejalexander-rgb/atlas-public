@@ -988,7 +988,7 @@ You want your future software to be made through Atlas, whether a project is pub
 1. **Public projects are tested by GitHub**, which is free for them.
 2. **You see every change and its tests in Atlas**, on your phone too.
 3. **Private projects are tested by Atlas on your desktop**, in a sealed box and at no cost per minute. Tests wait while you play or while the desktop is off.
-4. **You write a task in Atlas**, an agent builds it in the sealed box, and it comes back to you for a decision.
+4. **You give a task to one of your agents**, and it builds the change in the sealed box. A second agent checks it, and it comes back to you for a decision. These are the agents Atlas already has, with their switches, their weekly allowance and their map. Today they practise with a pretend AI.
 5. **A new project starts ready**, with its rules and tests in place.
 6. **You approve each release** and can go back to the version before.
 
