@@ -205,6 +205,14 @@ class Fixed(Jobs):
         self.connect(); self.watch.tick(); self.clock += 1
         self.assertEqual(self.refused(403,"probe","services/report",**self.body("atlas-bank-sync")),"Another reporter owns this service")
 
+class Busy(Jobs):
+    def test_a_slow_save_leaves_no_job_unreadable(self):
+        self.fetching(); self.project(); self.read(); self.copied(); self.connect()
+        for check in (upkeep.job_fetching,upkeep.job_copy,upkeep.pr_reader):
+            with self.slow_save(): self.assertTrue(check(None),check.__name__)
+        with self.slow_save(): self.watch.tick()
+        self.assertEqual(({s for s,_ in self.states().values()},len(self.states()),self.said.getvalue()),({"running"},4,""))
+
 class Running(Jobs):
     def test_atlas_sends_by_itself_once_it_starts(self):
         self.connect()

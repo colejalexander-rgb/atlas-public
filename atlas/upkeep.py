@@ -30,7 +30,7 @@ def bank_sync(added):
     return moment(data["last_good"] or data["since"]),None,bank.times(bank.load())
 def job_fetching(added):
     if not job_fetch.allowed(): return None
-    with store(False) as c:
+    with store(False,patient=True) as c:
         if job_fetch.problem(c): return None
         data = job_fetch.state(c)
     last,tries = data.get("last"),job_fetch.times(data)
@@ -38,12 +38,12 @@ def job_fetching(added):
     failed = last["sources"] and not any(x["ok"] for x in last["sources"])
     return moment(last["at"]),"Every source of the last run failed" if failed else None,tries
 def job_copy(added):
-    with store(False) as c: row = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone()
+    with store(False,patient=True) as c: row = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone()
     # An import made once, long ago, does not mean that a copy comes every day.
     if added is None and (not row or core.now()-row[0]>COPY): return None
     return row[0] if row else added,None,()
 def pr_reader(added):
-    with store(False) as c:
+    with store(False,patient=True) as c:
         heard, = c.execute("SELECT max(tried) FROM change_latest JOIN change_projects USING(repo) WHERE simulated=0").fetchone()
     return None if heard is None else (heard,None,())
 
@@ -77,7 +77,7 @@ def said(job,error): print("Atlas job reading failed:",job,type(error).__name__,
 def turn(catching_up):
     """Send one reading for each job. One that fails holds up no other."""
     if setting("LIVE_STATUS")!="on": return
-    with store(False) as c:
+    with store(False,patient=True) as c:
         listed = {r[0]:r[1:] for r in c.execute("SELECT id,added,retired FROM services")}
         # The alerts remember a problem across a restart, a restore and a minute in which the job could not be read.
         told = {s for s, in c.execute("SELECT source FROM alerts WHERE key='state' AND told='problem' AND clear_since IS NULL")}
