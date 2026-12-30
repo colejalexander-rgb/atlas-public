@@ -635,9 +635,11 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **Try it.** Open `finance-demo.html` in the `finance` folder. The calculated balance should be $2,150.00, with a difference of $0.00. The figures are fixed examples, so there is nothing to type.
 
-**In Atlas.** You can read the records copied from your older Finance app: net worth, accounts, two months of spending, what needs attention and every transaction. The page always says how old they are.
+**In Atlas.** You can read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours.
 
-**Not yet.** Atlas has no bank connection, so the copy gets older every day. Bills, budget and how long the cash lasts are not worked out from your own records yet, and nothing can be edited. It does not give tax advice.
+**Changing things.** Press the button beside what you want to change. On a transaction you can set its category, or say that it is not spending, for that one or for every row with the same text. You can set the budget limits, add, change or remove commitments, bills and monthly income, say that something is not a bill, and set an account's type or leave it out. A message says what happened, and Undo takes back the newest change. A pending purchase can come back as a new row when the bank posts it, and then it loses what you changed. A commitment has no last day: mark it cancelled with a date when it ends.
+
+**Not yet.** You cannot change amounts, dates or names that came from the bank, loans, the list of categories or the private settings. Once you have changed something or the bank has added rows, Atlas refuses a new copy from the older app. It does not give tax advice.
 
 ### Finance and GigCheck bridge
 

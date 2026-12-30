@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(all(w in budget for w in ("this month","Free to spend this week","Categories with a limit","From records up to")),"FIN-04 budget: "+budget)
     expect(text().index("Net worth")<text().index("How long the cash lasts")<text().index("Accounts and cards"),"FIN-04 the order of the cards")
     expect(not fin.locator(".host",has=page.locator("h3",has_text=re.compile("^Missed payments$"))).count(),"FIN-04 a card for no missed payment")
-    doubts = fin.locator(".host",has=page.locator("h3",has_text=re.compile("^How long the cash lasts$"))).locator("details"); doubts.locator("summary").focus(); page.keyboard.press("Enter")
+    doubts = fin.locator(".host",has=page.locator("h3",has_text=re.compile("^How long the cash lasts$"))).locator("details").first; doubts.locator("summary").focus(); page.keyboard.press("Enter")
     expect(doubts.get_attribute("open") is not None and "was never seen in the records" in doubts.inner_text(),"FIN-04 the doubts by keyboard: "+doubts.inner_text()); page.keyboard.press("Enter")
     for width,theme in looks(page,(390,1440)):
         page.locator("#fin h3",has_text=re.compile("^How long the cash lasts$")).scroll_into_view_if_needed()
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect("1 payment looks missed" in card("Missed payments") and text().count("payment seen since 2026-11-14")==1,"FIN-04 a missed payment is counted once and listed once: "+card("Missed payments"))
     # No commitments and no limit, and then one private list short: each says why and what would make it known.
     bare = made_up(400); del bare["analysis-settings"]["runway"]; bare["budget-settings"] = {}; bring(bare,"--replace"); again(); comes(lambda:"No commitments are entered." in text(),True)
-    expect("cannot be changed in Atlas yet" in card("How long the cash lasts") and "Not known: No monthly limit is set." in card("Budget") and "cannot be changed in Atlas yet" in card("Budget") and "$1,234.56" in card("Bills due"),"FIN-04 nothing entered: "+card("How long the cash lasts")+card("Budget")); every("nothing-entered")
+    expect("under Monthly income and commitments" in card("How long the cash lasts") and "Not known: No monthly limit is set." in card("Budget") and "set it with Set the limits" in card("Budget") and "$1,234.56" in card("Bills due"),"FIN-04 nothing entered: "+card("How long the cash lasts")+card("Budget")); every("nothing-entered")
     short = json.loads(OWNER.read_text(encoding="utf8")); del short["plan"]["unlistedCards"]; one = Path(d)/"short.json"; one.write_text(json.dumps(short)); code,said = run(ledger_settings,one,"--url",url); expect(code==0,"the command: "+said)
     bring(made_up(400),"--replace"); again(); comes(lambda:"private setting is missing" in text(),True); expect("Not known: 1 private setting is missing" in card("How long the cash lasts") and "this month" in card("Budget"),"FIN-04 a missing setting: "+card("How long the cash lasts")); run(ledger_settings,OWNER,"--url",url)
     # A card paid too much, and names that turn the reading direction.

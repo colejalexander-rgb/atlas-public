@@ -1,8 +1,8 @@
 """The older finance app's records, kept in Atlas. ledger_shape.py says what each column holds and which way the sign goes.
 
-These are the owner's own records, not sample data, so only the owner's sign-in reads or writes them. There is no
-editing yet: an import and bank.py are all that write here. Once the bank has added records, an import of another copy
-is refused, so that it cannot undo them. A later change that lets the owner edit records here has to look at that again.
+These are the owner's own records, not sample data, so only the owner's sign-in reads or writes them. An import, bank.py
+and ledger_edit.py write here. Once the bank has added records or the owner has changed one, an import of another copy is
+refused, so that it cannot undo them.
 """
 import json
 from typing import ClassVar
@@ -81,10 +81,12 @@ def screen(authorization:str|None=Header(None)):
     """What the Finance page needs: the records and the settings as text, and when they came in."""
     with store(False) as c:
         authenticate(c,authorization,"owner")
+        import ledger_edit      # it imports this module
         files = held(c)
+        edit = ledger_edit.state(c,files) if files else None
         imported,settings,at = c.execute("SELECT imported,settings,settings_at FROM ledger_about").fetchone()
         if files: files[shape.RECORDS] = {k:v for k,v in files[shape.RECORDS].items() if k not in UNSEEN}
-        return dict(records=shape.write(files) if files else None,imported=imported,settings=settings,settings_at=at)
+        return dict(records=shape.write(files) if files else None,imported=imported,settings=settings,settings_at=at,edit=edit)
 @router.get("/settings")
 def settings(authorization:str|None=Header(None)):
     with store(False) as c:
@@ -101,6 +103,7 @@ def bring(req:Import,authorization:str|None=Header(None)):
         changes = shape.differences(files,now) if now else []
         if now and not changes: return dict(result="same",changes=[],emptied=[],**counts(c))
         if c.execute("SELECT synced FROM ledger_about").fetchone()[0]: fail(409,"Atlas holds records from the bank now, and another copy would undo them. Nothing was imported")
+        if now and c.execute("SELECT 1 FROM ledger_changes WHERE undone IS NULL").fetchone(): fail(409,"Atlas holds changes you made here, and another copy would undo them. Nothing was imported")
         if now and not req.replace: fail(409,f"Atlas already holds another copy of these records ({', '.join(changes)}). Nothing was imported")
         lost,empty = shape.emptied(now,files)
         if lost: fail(409,f"This copy would empty what Atlas holds: {', '.join(lost)}. Nothing was imported")
