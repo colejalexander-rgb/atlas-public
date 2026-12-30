@@ -88,14 +88,14 @@ def db(write=True,wait=None):
 
 @asynccontextmanager
 async def lifespan(app):
-    import alerts, bank, chat, denials, job_fetch
+    import alerts, bank, chat, denials, job_fetch, upkeep
     with db(False):
         pass
     chat.sweep()
     checks,banking = asyncio.create_task(alerts.forever()),asyncio.create_task(bank.forever())
-    hunting = asyncio.create_task(job_fetch.forever())
+    hunting,upkeeping = asyncio.create_task(job_fetch.forever()),asyncio.create_task(upkeep.forever())
     yield
-    checks.cancel(); banking.cancel(); hunting.cancel()
+    checks.cancel(); banking.cancel(); hunting.cancel(); upkeeping.cancel()
     denials.flush()
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)

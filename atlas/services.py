@@ -257,32 +257,37 @@ def report(req:Report,authorization:str|None=Header(None)):
     at = req.observed_at.timestamp()
     if at>core.now()+SLACK: fail(422,"The reading's time is in the future")
     with store() as c, acting(authenticate(c,authorization,"report")) as actor:
-        if not req.simulated and setting("LIVE_STATUS")!="on": fail(403,"Live readings are switched off")
-        s = find(c,req.service)
-        if s["retired"] is not None: fail(409,"This service is retired")
-        if bool(s["simulated"])!=req.simulated: fail(409,"Sample and real readings cannot share a history")
-        payload = stringify(req.model_dump(mode="json"))
-        old = c.execute("SELECT actor,request_id,payload,at,state,opens_total,errors_total FROM service_latest WHERE service=?",(req.service,)).fetchone()
-        if old:
-            # The owner may try a service out without keeping its real reporter away.
-            if old[0] not in (actor,"owner") and not c.execute("SELECT 1 FROM identities WHERE name=? AND revoked=1",(old[0],)).fetchone(): fail(403,"Another reporter owns this service")
-            if old[:2]==(actor,req.request_id):
-                if old[2]!=payload: fail(409,"Request ID reused with different input")
-                return dict(service=req.service,accepted=True)
-            if at<=old[3]: fail(409,"A newer reading is already stored")
-        before = old or (None,)*7
-        record(c,req.service,at,req.state,grown(req.opens_total,before[5]),grown(req.errors_total,before[6]),req.memory_mb,req.storage_mb)
-        # Silence is part of what happened, and is only known to have ended now.
-        silent = old and at-old[3]>MAX_AGE
-        if silent: changed(c,req.service,old[3]+MAX_AGE,"silent")
-        if not old or silent or old[4]!=req.state: changed(c,req.service,at,req.state)
-        # A total left out this time does not lose the last one known.
-        c.execute("INSERT OR REPLACE INTO service_latest VALUES(?,?,?,?,?,?,?,?,?)",(req.service,actor,req.request_id,payload,at,req.state,
-            before[5] if req.opens_total is None else req.opens_total,before[6] if req.errors_total is None else req.errors_total,req.reason))
-        prune(c,req.service)
-        # The check every 30 seconds does the rest, so services that come back together share one notice.
-        if not old or silent or old[4]!=req.state: noticed(c)
-        return dict(service=req.service,accepted=True)
+        return take(c,actor,req)
+
+def take(c,actor,req):
+    """One reading, checked and stored inside a write. Atlas sends the readings on its own jobs through here too (upkeep.py)."""
+    at = req.observed_at.timestamp()
+    if not req.simulated and setting("LIVE_STATUS")!="on": fail(403,"Live readings are switched off")
+    s = find(c,req.service)
+    if s["retired"] is not None: fail(409,"This service is retired")
+    if bool(s["simulated"])!=req.simulated: fail(409,"Sample and real readings cannot share a history")
+    payload = stringify(req.model_dump(mode="json"))
+    old = c.execute("SELECT actor,request_id,payload,at,state,opens_total,errors_total FROM service_latest WHERE service=?",(req.service,)).fetchone()
+    if old:
+        # The owner may try a service out without keeping its real reporter away.
+        if old[0] not in (actor,"owner") and not c.execute("SELECT 1 FROM identities WHERE name=? AND revoked=1",(old[0],)).fetchone(): fail(403,"Another reporter owns this service")
+        if old[:2]==(actor,req.request_id):
+            if old[2]!=payload: fail(409,"Request ID reused with different input")
+            return dict(service=req.service,accepted=True)
+        if at<=old[3]: fail(409,"A newer reading is already stored")
+    before = old or (None,)*7
+    record(c,req.service,at,req.state,grown(req.opens_total,before[5]),grown(req.errors_total,before[6]),req.memory_mb,req.storage_mb)
+    # Silence is part of what happened, and is only known to have ended now.
+    silent = old and at-old[3]>MAX_AGE
+    if silent: changed(c,req.service,old[3]+MAX_AGE,"silent")
+    if not old or silent or old[4]!=req.state: changed(c,req.service,at,req.state)
+    # A total left out this time does not lose the last one known.
+    c.execute("INSERT OR REPLACE INTO service_latest VALUES(?,?,?,?,?,?,?,?,?)",(req.service,actor,req.request_id,payload,at,req.state,
+        before[5] if req.opens_total is None else req.opens_total,before[6] if req.errors_total is None else req.errors_total,req.reason))
+    prune(c,req.service)
+    # The check every 30 seconds does the rest, so services that come back together share one notice.
+    if not old or silent or old[4]!=req.state: noticed(c)
+    return dict(service=req.service,accepted=True)
 
 # Made up. Each shows one thing the page must tell apart: fine, failed once, stopped now, gone silent and never heard from.
 # An ID, a name, its group, times opened a day and what happened to it.
