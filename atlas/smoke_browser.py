@@ -1,24 +1,16 @@
 """Optional Chromium browser smoke test; requires playwright and local Chromium."""
-import json, re, os, shutil, sys, subprocess, tempfile, time, socket
+import json, re, os, shutil, sys, subprocess, tempfile, urllib.request
 from playwright.sync_api import sync_playwright
+from acceptance import serve
 from browser_case import tab
 HOST="atlas.example.ts.net"
 def private_view(pw):
     """The phone's private page, with the Tailscale name and headers simulated."""
-    import json, urllib.request
     with tempfile.TemporaryDirectory() as d:
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1",0))
-            port=sock.getsockname()[1]
         token="private-owner-"*3
         env={**os.environ,"ATLAS_DB":d+"/p.db","ATLAS_OWNER_TOKEN":token,"ATLAS_TS_HOST":HOST}
-        p=subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        p,port=serve(d,env,patient=True)
         try:
-            for _ in range(50):
-                try:
-                    socket.create_connection(("127.0.0.1",port)).close()
-                    break
-                except OSError: time.sleep(.1)
             body=json.dumps(dict(name="phone",request_id="i",scopes=["read","task"])).encode()
             issue=urllib.request.Request(f"http://127.0.0.1:{port}/v1/identities",data=body,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
             phone=json.load(urllib.request.urlopen(issue))["token"]
@@ -50,21 +42,11 @@ def private_view(pw):
             p.wait(timeout=10)
 
 with tempfile.TemporaryDirectory() as d:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1",0))
-        port=sock.getsockname()[1]
     token="test-browser-owner-secret-"*2
     env={**os.environ,"ATLAS_DB":d+"/test.db","ATLAS_OWNER_TOKEN":token}
-    p=subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    p,port=serve(d,env,patient=True)
     try:
-        import urllib.request
         url=f"http://127.0.0.1:{port}"
-        for _ in range(50):
-            try:
-                urllib.request.urlopen(url+"/v1/health").close()
-                break
-            except OSError: time.sleep(.1)
-        else: raise RuntimeError("Server did not start")
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox"])
             # The system's setting picks the theme until the button is pressed. The choice then survives a reload.

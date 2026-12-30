@@ -417,7 +417,7 @@ function codeView(data){
   el('p','Revision '+data.revision+' of '+atTime(data.at)+'. '+(data.recorded?'This copy could not count its own history, so these are the figures recorded on '+codeDay(data.read)+'.':'Counted '+atTime(data.read)+', when this copy of Atlas was built.')),
   ...codeChart(trend),
   el('p','Physical lines of Python, JavaScript, HTML, shell and PowerShell, with tests and blank lines.'+(data.joined?' Up to '+codeDay(data.joined)+' the history comes from the private archive.':'')),
-  codeFold('Day by day (UTC)',...daily),
+  codeFold('Lines by day (UTC)',...daily),
   codeFold('By model',el('p','Estimates from the credit on each pull request. Removed counts deletions made by that model. Retained is how much of its own work remains.'),
    ...data.rows.map(([name,added,removed,left])=>item(name,percent(left,total),
     left.toLocaleString()+' remaining · '+added.toLocaleString()+' added · '+removed.toLocaleString()+' removed · '+percent(left,added)+' retained')))]

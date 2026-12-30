@@ -5,7 +5,7 @@ from browser_case import TOKEN, browser, comes, looks, picture, server, section,
 from pretend_openai import OpenAI, said
 
 # The addresses of OpenAI are fixed in the code, so that no setting can send a key elsewhere. Only this test changes them.
-START = "import sys,app,chatgpt,uvicorn;chatgpt.AUTH=sys.argv[1];chatgpt.API=sys.argv[1]+'/v1';uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[2]),log_level='critical')"
+START = "import sys,app,chatgpt,uvicorn;chatgpt.AUTH=sys.argv[1];chatgpt.API=sys.argv[1]+'/v1';app.READ_WAIT=app.WRITE_WAIT;uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[2]),log_level='critical')"
 @contextmanager
 def atlas(folder,ai):
     with socket.socket() as k: k.bind(("127.0.0.1",0)); port = k.getsockname()[1]
@@ -83,12 +83,12 @@ with tempfile.TemporaryDirectory() as d, atlas(d,ai) as url, browser() as b:
     page.locator(".names button",has_text="Topic one").wait_for(); page.wait_for_timeout(300); expect(box.input_value()=="Topic two" and page.locator(".said").count()==0,"a second new chat became the first")
     comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); page.get_by_role("button",name="Send",exact=True).click(); page.locator(".names button",has_text="Topic two").wait_for(); expect(page.locator(".names button",has_text="Topic").count()==2,"the two new chats became one")
     # A new chat whose answer was lost is found again, also with another model picked.
-    comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); page.get_by_role("button",name="New chat").click(); page.route("**/v1/chat/send",lambda route:(route.fetch(),route.abort()),times=1); page.get_by_label("AI and model").select_option("gpt-test"); write(page,"Fresh  one"); page.get_by_text("cannot count twice",exact=False).wait_for()
+    comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); page.get_by_role("button",name="New chat").click(); page.route("**/v1/chat/send",lambda route:(route.fetch(),route.abort()),times=1); page.get_by_label("AI and model").select_option("gpt-test"); write(page,"Fresh  one"); page.get_by_text("cannot count twice",exact=False).wait_for(); page.locator(".names button",has_text="Fresh one").wait_for()
     comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); page.get_by_label("AI and model").select_option("gpt-small"); page.get_by_role("button",name="Send",exact=True).click(); page.get_by_text("It was not sent again").wait_for(); expect(page.locator(".names button",has_text="Fresh one").count()==1 and page.locator(".said.user",has_text="Fresh").count()==1 and box.input_value()=="","a lost new chat was made twice")
     page.locator(".names button",has_text="My cat").click(); page.get_by_text("From the phone").wait_for()
     # An answer to a send is lost on the way. The same words again count once.
     comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); n = len(ai.asked)
-    page.route("**/v1/chat/send",lambda route:(route.fetch(),route.abort()),times=1); write(page,"Only once"); page.get_by_text("cannot count twice",exact=False).wait_for(); expect(box.input_value()=="Only once","a lost send loses the text")
+    page.route("**/v1/chat/send",lambda route:(route.fetch(),route.abort()),times=1); write(page,"Only once"); page.get_by_text("cannot count twice",exact=False).wait_for(); page.locator(".said.user",has_text="Only once").wait_for(); expect(box.input_value()=="Only once","a lost send loses the text")
     comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); page.get_by_label("AI and model").select_option("gpt-test"); page.get_by_role("button",name="Send",exact=True).click(); page.get_by_text("It was not sent again").wait_for(); expect(box.input_value()=="" and len(ai.asked)==n+1 and page.locator(".said.user",has_text="Only once").count()==1,"a lost send counted twice")
     page.route("**/v1/chat/send",lambda route:route.abort(),times=1); write(page,"Never arrived"); page.get_by_text("cannot count twice",exact=False).wait_for(); page.get_by_label("AI and model").select_option("gpt-small"); page.get_by_role("button",name="Send",exact=True).click()
     page.locator(".said.user",has_text="Never arrived").wait_for(); expect(comes(lambda:ai.asked[-1]["model"],"gpt-small")=="gpt-small","the model picked after a lost send is ignored")

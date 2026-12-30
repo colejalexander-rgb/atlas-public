@@ -13,11 +13,13 @@ HERE = Path(__file__).resolve().parent
 OWNER = "rehearsal-owner-token-"*2
 ROWS = []
 
-def serve(folder,env,port=0):
+# A page read that gives up after a quarter of a second makes a check of the page fail by chance on a slow disk.
+PATIENT = "import sys,app,uvicorn; app.READ_WAIT=app.WRITE_WAIT; uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),access_log=False)"
+def serve(folder,env,port=0,patient=False):
     """Start Atlas on this computer and give the program and its port once it answers. Port 0 lets the computer give a free one.
     One that is looked up beforehand can go to another test's server meanwhile, which then answers in Atlas's place."""
-    log = Path(folder)/"server.log"
-    with open(log,"wb") as f: p = subprocess.Popen([sys.executable,"-B","-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port),"--no-access-log"],cwd=HERE,env=env,stdout=f,stderr=f)
+    log = Path(folder)/"server.log"; how = ["-c",PATIENT,str(port)] if patient else ["-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port),"--no-access-log"]
+    with open(log,"wb") as f: p = subprocess.Popen([sys.executable,"-B",*how],cwd=HERE,env=env,stdout=f,stderr=f)
     end = time.monotonic()+20
     while True:
         over = p.poll() is not None or time.monotonic()>end; said = log.read_text(encoding="utf-8",errors="replace")

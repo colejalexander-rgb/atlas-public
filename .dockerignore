@@ -4,7 +4,10 @@
 !atlas/*.py
 !atlas/requirements.txt
 !atlas/index.html
+!atlas/adapters/*.py
 !atlas/adapters/jobsearch/*.py
+!atlas/adapters/jobsearch/README.md
+!atlas/adapters/jobsearch/example_searches.json
 !atlas/adapters/jobsearch/synthetic_jobs.json
 !atlas/adapters/jobsearch/example_settings.json
 !bridge/bridge.py

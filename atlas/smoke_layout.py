@@ -1,6 +1,7 @@
 """Every section, at phone to desktop width, in both themes: it fits, it is readable, and the keyboard reaches it."""
-import os, socket, subprocess, sys, tempfile, time, urllib.request
+import os, sys, tempfile
 from playwright.sync_api import TimeoutError, sync_playwright
+import acceptance
 from browser_case import tab
 
 TOKEN = "test-layout-owner-secret-"*2
@@ -48,14 +49,8 @@ FOCUS = """()=>{const n=document.activeElement,s=getComputedStyle(n),b=n.getBoun
  return {text:n.textContent.trim().slice(0,60)||n.id,tag:n.tagName,seen:s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>=1,on:b.width>0}}"""
 
 def serve(d):
-    with socket.socket() as k: k.bind(("127.0.0.1",0)); port = k.getsockname()[1]
-    p = subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port)],
-        env={**os.environ,"ATLAS_DB":d+"/test.db","ATLAS_OWNER_TOKEN":TOKEN},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    url = f"http://127.0.0.1:{port}"
-    for _ in range(80):
-        try: urllib.request.urlopen(url+"/v1/health").close(); return p,url
-        except OSError: time.sleep(.1)
-    p.terminate(); raise RuntimeError("Server did not start")
+    p,port = acceptance.serve(d,{**os.environ,"ATLAS_DB":d+"/test.db","ATLAS_OWNER_TOKEN":TOKEN},patient=True)
+    return p,f"http://127.0.0.1:{port}"
 
 def lands(page,test):
     """Whether the keyboard gets where test says. The page puts it back once the refresh after an action is done, so wait for that."""

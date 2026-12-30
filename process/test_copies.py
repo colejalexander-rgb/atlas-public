@@ -94,7 +94,15 @@ class Image(unittest.TestCase):
         """A line that lets a folder through sends everything in it to the build, the owner's .env too."""
         git = {".git/HEAD",".git/objects",".git/refs",".git/packed-refs",".git/shallow"}   # History alone, to count lines.
         let = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").splitlines() if l.startswith("!")]
-        self.assertEqual([],[l for l in let if l not in git and (l.endswith("/") or "." not in posixpath.basename(l))])
+        named = lambda l: not l.endswith("/") and "." in posixpath.basename(l) and not posixpath.basename(l).startswith(".")
+        self.assertEqual([],[l for l in let if l not in git and not named(l)])
+
+    def test_a_folder_copied_whole_arrives_whole(self):
+        """Atlas reads some of these files while it runs, so one that is not named would go missing in the image alone."""
+        let = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").splitlines() if l.startswith("!")]
+        held = [p.relative_to(ROOT).as_posix() for p in (ROOT/"atlas/adapters").rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+        self.assertIn("atlas/adapters/jobsearch/example_searches.json",held)
+        self.assertEqual([],[n for n in held if not any(fnmatch(n,p) and n.count("/")==p.count("/") for p in let)])
 
     @unittest.skipUnless(importlib.util.find_spec("fastapi") and importlib.util.find_spec("httpx"),"Atlas's packages are not installed")
     def test_atlas_answers_with_only_what_the_image_holds(self):

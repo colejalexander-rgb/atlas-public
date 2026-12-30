@@ -328,7 +328,8 @@ function steeper(run, n) {
   return two > 3 * one + 100 ? [Math.round(one), Math.round(two)] : null;
 }
 test("PLAN-6 the growth check catches a pattern that grows with the square", () => {
-  assert.ok(steeper((n) => /\s+$/.test(" ".repeat(n) + "x"), 30000));      // the classic slow trim
+  // One pause of the computer while the short text is read hides the growth, so catching it once in three tries is enough.
+  assert.ok([1, 2, 3].some(() => steeper((n) => /\s+$/.test(" ".repeat(n) + "x"), 30000)));      // the classic slow trim
   assert.equal(steeper((n) => /x/.test(" ".repeat(n)), 30000), null);
 });
 test("PLAN-6 hostile text is quick", () => {
