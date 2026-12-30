@@ -4,7 +4,7 @@
 
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
-**What you can try on this page uses made-up data.** In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Nothing is connected to your bank or your home. Words you do not know are in the [glossary](8-Glossary.md).
+**What you can try on this page uses made-up data.** In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Atlas connects to your bank only if you switch that on, and to nothing in your home. Words you do not know are in the [glossary](8-Glossary.md).
 
 ## Before you try anything
 
@@ -36,11 +36,13 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. The older app's rules for keeping or dropping a posting are in Atlas too, but nothing uses them yet.
+**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It gives them no score.
 
-**Not yet.** It does not search for jobs, send applications or remind you. What you decide in Atlas does not go back to the older app. New postings in the older app do not come over by themselves. The follow-up split has been built, and your decision on that demonstration is still open.
+**Not yet.** It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ## GigCheck
+
+**Set aside for now.** Nothing was deleted, and it can be taken up again.
 
 **What it is for.** Checking whether a delivery offer is worth it, and what a finished shift really earned.
 
@@ -188,7 +190,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 
 | Program | What Atlas has of it |
 |---|---|
-| Finance | Its records can be copied over, and a page to read them |
+| Finance | Its records can be copied over, and a page to read and change them |
 | Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
