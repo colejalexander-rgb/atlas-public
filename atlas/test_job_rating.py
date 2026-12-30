@@ -109,5 +109,41 @@ class Rating(ApiCase):
             last = self.begin()
         self.assertEqual((1,True),(last["added"],last["sources"][0]["ok"])); self.assertIsNone(self.listed()["rank"])
         self.fetch(); self.assertEqual("atlas",self.listed()["by"])
+    def test_a_rating_again_that_fails_is_tried_in_the_next_run(self):
+        self.begin(); self.save(with_settings(lambda s:s["pay"].update(target=52000)))
+        with patch.object(scoring,"rate",side_effect=KeyError("boom")): self.fetch()
+        self.assertEqual(55,json.loads(self.stored()["rule_components"])["compensation"])
+        self.fetch(); self.assertEqual(78,json.loads(self.stored()["rule_components"])["compensation"])
+
+    def three(self): self.sites.has["greenhouse"] = [dict(n=n,title=t,text=PAY) for n,t in ((1,"Seed Packer"),(2,"Bulb Packer"),(3,"Night Seed Packer"))]
+    def test_every_posting_and_the_words_of_those_listed(self):
+        """More than one batch is rated, and how rare a word is, is counted over the postings listed."""
+        self.three(); counted,real = [],scoring.stock
+        def counting(texts): counted.append(real(texts)); return counted[-1]
+        with patch.object(job_fetch,"BATCH",1),patch.object(scoring,"stock",counting):
+            self.begin(); self.assertEqual((3,["atlas"]*3),(counted[-1][0],[r["by"] for r in self.ok("owner","job-search/find")["rows"]]))
+            del self.sites.has["greenhouse"][2]; self.sql("UPDATE job_postings SET duplicate_of=? WHERE id=?",FIRST,jobs.ident("greenhouse",2))
+            self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch()
+        self.assertEqual(1,counted[-1][0])
+    def test_a_copy_that_takes_a_posting_over_during_a_run(self):
+        """RATE-4, when the copy comes between what is read and what is written."""
+        real = scoring.stored
+        def taken(*given):
+            self.sql("UPDATE job_fetched SET added=0"); self.sql("UPDATE job_ratings SET rank=61.5"); return real(*given)
+        with patch.object(scoring,"stored",taken): self.begin()
+        self.assertEqual((61.5,None),(self.stored()["rank"],self.stored()["rule_components"]))
+    def test_a_posting_that_goes_during_a_run(self):
+        self.three(); real,gone = scoring.stored,[]
+        def removing(held,*given):
+            if not gone:
+                gone.append(next(jobs.ident("greenhouse",n) for n in (1,2,3) if jobs.ident("greenhouse",n)!=held["id"]))
+                for table in ("postings","ratings","fetched"): self.sql(f"DELETE FROM job_{table} WHERE id=?",gone[0])
+            return real(held,*given)
+        with patch.object(job_fetch,"BATCH",1),patch.object(scoring,"stored",removing): self.begin()
+        self.assertEqual(["atlas"]*2,[r["by"] for r in self.ok("owner","job-search/find")["rows"]])
+    def test_a_pay_label_does_not_contradict_the_rating(self):
+        self.begin(); self.assertTrue(any(f.startswith("compromise pay") for f in self.opened()["shown"]["flags"]))
+        self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch(); p = self.opened()["shown"]
+        self.assertIn("pay meets your target",p["why"]); self.assertFalse(any(f.startswith("compromise pay") for f in p["flags"]))
 
 if __name__=="__main__": unittest.main()

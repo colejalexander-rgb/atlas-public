@@ -158,16 +158,17 @@ def listed_texts():
     """The text of every posting listed, a batch at a time, to count how rare each word is."""
     after = 0
     while True:
-        with store(False) as c:
+        with store() as c:      # waits its turn, as a run is in no hurry
             found = c.execute("SELECT p.rowid,t.text FROM job_postings p LEFT JOIN job_texts t ON t.digest=p.text WHERE p.active AND p.duplicate_of IS NULL AND p.rowid>? ORDER BY p.rowid LIMIT ?",(after,BATCH)).fetchall()
         if not found: return
         after = found[-1][0]
         yield from (text or "" for _,text in found)
 def held_job(c,id):
-    """(the posting with its text, the row of its rating) as they are held."""
-    held = job_search.held(c,"postings",id)
+    """(the posting with its text, the row of its rating) as they are held, or None. A copy can have removed it."""
+    held,row = job_search.held(c,"postings",id),job_search.held(c,"ratings",id)
+    if not held or not row: return None
     text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
-    return dict(held,description=text[0] if text else ""),job_search.held(c,"ratings",id)
+    return dict(held,description=text[0] if text else ""),row
 def today(held,row,settings):
     """The row with job family, seniority, pay and place as today's settings judge them. What was kept stays kept."""
     job = posting.Job(held["source"],held["external_id"],held["company"],held["title"],held["url"],held["location"] or "",held["description"],work_mode_hint=held["work_mode_hint"])
@@ -176,7 +177,7 @@ def today(held,row,settings):
 def rate_found():
     """Rate what Atlas's fetch added and no copy holds: what has no rating yet, or all of it after the settings or an
     answer "Needs experience I don't have" changed. A rating that fails leaves the posting as it was."""
-    with store(False) as c:
+    with store() as c:
         revision,settings,_ = job_search.saved(c)
         if not settings or scoring.problem(settings): return
         lessons = scoring.lessons(job_search.rows(c,"passes","active=1 ORDER BY id"))
@@ -186,7 +187,7 @@ def rate_found():
     stock = scoring.stock(listed_texts()) if ids and any(settings["rating"].get("resumes",{}).values()) else None
     failed = 0
     for start in range(0,len(ids),BATCH):
-        with store(False) as c: jobs = [held_job(c,id) for id in ids[start:start+BATCH]]
+        with store() as c: jobs = [job for id in ids[start:start+BATCH] if (job := held_job(c,id))]
         made = []
         for held,row in jobs:
             try: made.append((held["id"],scoring.stored(held,today(held,row,settings),settings,core.now(),stock,lessons)))

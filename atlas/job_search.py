@@ -206,6 +206,8 @@ def reasons(c,p):
     elif row := c.execute(f"SELECT ai_summary,{'ai_why,why_not,gaps' if p['by']=='ai' else 'rule_why,rule_why_not,rule_gaps'},reasons,ai_flags,kw_missing FROM job_ratings WHERE id=?",(p["id"],)).fetchone():
         p.update(dict(zip(("why","why_not","gaps"),map(words_of,row[1:4]))),summary=row[0] if p["by"]=="ai" else None,flags=words_of(row[4])+(words_of(row[5]) if p["by"]=="ai" else []))
         if p["by"]=="atlas" and row[6] is None: p["flags"].append(UNCOMPARED)      # Atlas holds no words of a resume
+        # A label of the pay settings at the fetch would say the opposite of a rating made with today's.
+        if p["by"]=="atlas" and "pay meets your target" in p["why"]: p["flags"] = [f for f in p["flags"] if not f.startswith("compromise pay")]
     return p
 @router.post("/find")
 def find(req:Find,authorization:str|None=Header(None)):

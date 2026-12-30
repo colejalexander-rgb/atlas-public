@@ -72,6 +72,10 @@ with browser() as b:
         said("Fetch now can be used again at"); expect(press.get_attribute("aria-disabled")=="true","FETCH-7 the button just after a fetch"); every(page,"after")
         hunt.locator(".post").first.click(); hunt.get_by_text("Atlas rated it on ",exact=False).wait_for(); picture(page,"fetch-rated-390")
         expect(not card.is_visible(),"the card stays out of the way of an opened posting"); hunt.get_by_text("Back to the list").click()
+        def wordless(route):
+            answer = route.fetch(); given = answer.json(); route.fulfill(response=answer,json=dict(given,posting=dict(given["posting"],text="")))
+        page.route("**/v1/job-search/postings/*",wordless); hunt.locator(".post").first.click(); hunt.get_by_text("Atlas got no text for this posting.").wait_for()
+        hunt.get_by_text("Back to the list").click(); page.unroute("**/v1/job-search/postings/*")
         # MATCH-4. While fetching is on the newest come first, and the owner's own pick stays.
         order = hunt.get_by_label("Order"); expect(order.input_value()=="newest","MATCH-4 the order while fetching: "+order.input_value()); expect("rated by Atlas" in hunt.inner_text(),"MATCH-4 the ratings in the newest order")
         order.select_option("best"); section(page,"Status"); section(page,"Apps"); hunt.get_by_text("9 postings").wait_for(); page.wait_for_timeout(300); expect(order.input_value()=="best","MATCH-4 the pick is lost: "+order.input_value())
@@ -98,7 +102,7 @@ with browser() as b:
     with atlas(True) as url:
         bare = kept.own(); del bare["rating"]
         call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(bare)); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))
-        page = opened(url); card = page.locator("#fetch"); why = "The settings have no rating part, so no posting is rated."
+        page = opened(url); card = page.locator("#fetch"); why = "The settings have no rating part, so no posting is rated."   # the card adds that ratings made before stay
         card.get_by_text(why).wait_for(); card.get_by_role("button",name="Fetch now").click(); card.get_by_text("Last fetched ",exact=False).wait_for(); every(page,"unrated")
         hunt = page.locator("#hunt"); hunt.locator(".post").first.wait_for(); expect("Not rated yet" in hunt.inner_text(),"RATE-2 the list without a rating part")
         hunt.locator(".post").first.click(); hunt.get_by_text("Not rated. Atlas fetched this posting. "+why).wait_for(); page.close()
