@@ -6,7 +6,7 @@ These pages explain Atlas in everyday language. They are for anyone who wants to
 
 **In one sentence:** Atlas is a private project that will give you one web page for your home computers, your small apps and the work your AI assistants do.
 
-**Where it stands on 30 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records. No older app is replaced yet.
+**Where it stands on 30 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. No older app is replaced yet.
 
 <!-- separate pages only -->
 **Prefer one file?** Everything is also in [Complete-Guide.md](Complete-Guide.md). [Complete-Guide.html](Complete-Guide.html) is the same guide as a web page: click **Download raw file** on GitHub, then open it. It works offline.
