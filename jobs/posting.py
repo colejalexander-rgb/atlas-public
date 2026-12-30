@@ -10,9 +10,11 @@ from pathlib import Path
 
 REMOTE,HYBRID,ONSITE,UNKNOWN = "remote","hybrid","onsite","unknown"
 EXAMPLE = json.loads((Path(__file__).parent/"example_settings.json").read_text(encoding="utf-8"))
-NAMED = {"commute.towns","employers.aliases","employers.starts_with","titles.families"}   # the owner chooses the names inside
+NAMED = {"commute.towns","employers.aliases","employers.starts_with","titles.families","rating.families","rating.lenses"}   # the owner chooses the names inside
 NEEDED = {"commute.towns","titles.families"}
-PATTERNS = {"titles.exclude","titles.off_lane","titles.exclude_unless_in_lane"}
+PATTERNS = {"titles.exclude","titles.off_lane","titles.exclude_unless_in_lane","rating.growth_words"}
+# An empty one switches its rule off.
+MAY_BE_EMPTY = {"conflict.name","rating.certificates","rating.missing_degree.pattern","rating.front_line_titles.pattern","rating.unwanted_duties.pattern"}
 STATES = dict(zip("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(),
     """Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming,District of Columbia""".split(",")))
 CODES = {name.lower():code.lower() for code,name in STATES.items()}
@@ -21,8 +23,10 @@ def example():
     """A copy of the made-up settings, for tests and as a pattern."""
     return copy.deepcopy(EXAMPLE)
 def settings(given):
-    """The owner's own full set, checked. Nothing missing is filled in: a made-up town must not judge a real job."""
-    alike(given,EXAMPLE,"")
+    """The owner's own full set, checked. Nothing missing is filled in: a made-up town must not judge a real job. The
+    "rating" part may be left out and is not looked at here: one that does not fit must not stop the filters. rating.py
+    checks it."""
+    alike(unrated(given),unrated(EXAMPLE),"")
     if given["home"]["state"] not in STATES: raise ValueError("home.state is not a two-letter state code")
     c,t = given["commute"],given["titles"]
     if not c["ideal"]<=c["acceptable"]<=c["max"]: raise ValueError("commute.ideal, acceptable and max must rise")
@@ -33,6 +37,7 @@ def settings(given):
         if lost := set(names)-t["families"].keys(): raise ValueError(f"{where} names an unknown family: {', '.join(sorted(lost))}")
     if set(t["exclude_unless_in_lane"])-set(t["exclude"]): raise ValueError("titles.exclude_unless_in_lane has a pattern that is not in titles.exclude")
     return given
+def unrated(group): return {k:v for k,v in group.items() if k!="rating"} if isinstance(group,dict) else group
 def alike(given,example,where):
     """The same shape as the example, with values that can work. The first problem is named."""
     def bad(what): raise ValueError(f"{where or 'The file'} {what}")
@@ -58,7 +63,7 @@ def alike(given,example,where):
         if given>(36500 if where=="max_age_days" else 10**9): bad("is too large")
         if isinstance(example,int) and not isinstance(given,int): bad("must be a whole number")
     elif not isinstance(given,str): bad("must be text")
-    elif not (given=="" and where=="conflict.name"):
+    elif not (given=="" and where in MAY_BE_EMPTY):
         if not any(ch.isalnum() for ch in given): bad("has an entry without a letter or number")
         if given!=" ".join(given.split()): bad(f"has a space too many: {given!r}")   # it would never match
 TRIED = [("Zq Xw","7 Kp","Mv-9 Jj"),("Baker","Bus driver","Night guard II","Cook, days","Florist","Path layer","Tour guide","Welder")]
