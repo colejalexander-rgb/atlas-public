@@ -1,5 +1,5 @@
 """GIG-03 in Chromium: check an offer, log a shift, see the week, change the costs, and lose the connection in between. Every record is made up."""
-import json, sys, tempfile, urllib.request
+import json, re, sys, tempfile, urllib.request
 from datetime import date, timedelta
 from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     gig = page.locator("#gig"); text = lambda:gig.inner_text(); show = lambda name:gig.locator(".tabs").get_by_text(name,exact=True).click()
     fill = lambda **f:[gig.get_by_label(k.replace("_"," "),exact=False).fill(v) for k,v in f.items()]
     said = lambda t:gig.get_by_text(t,exact=False).first.wait_for()
+    saved = lambda:gig.get_by_text(re.compile(r"^Saved\.")).first.wait_for()      # saved() also finds "by when they were saved.", which is there before the save
     tag = lambda:page.locator("header .tag").inner_text()
     def every(name):
         for width,theme in looks(page,(320,390,430,768,1440)):
@@ -46,7 +47,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     show("Shifts"); lost = []
     def drop(r): r.fetch(); lost.append(1); r.abort()
     fill(Total_pay="100",All_miles="60",Minutes_online="240"); gig.get_by_label("Start time").fill("17:30"); page.route("**/v1/gig/shifts",drop); gig.get_by_text("Save shift").click(); said("cannot count twice"); page.unroute("**/v1/gig/shifts")
-    expect(gig.get_by_label("Total pay").input_value()=="100","SCREEN-2 a lost answer empties the form"); gig.get_by_text("Save shift").click(); said("Saved."); held = call(url,"gig/shifts")["shifts"]
+    expect(gig.get_by_label("Total pay").input_value()=="100","SCREEN-2 a lost answer empties the form"); gig.get_by_text("Save shift").click(); saved(); held = call(url,"gig/shifts")["shifts"]
     expect(lost==[1] and [(s["net_cents"],s["rate_cents"],s["start"]) for s in held]==[(8500,25,"17:30")],f"SCREEN-2 a retry saved {held}"); expect("$21.25/h" in text() and "$115.00 to go this week" in text() and "short of" not in text(),"SCREEN-3 after a shift: "+text())
     # Sent again after a lost answer with other figures: the first one is shown, not overwritten.
     fill(Total_pay="20",All_miles="10",Minutes_online="60"); page.route("**/v1/gig/shifts",drop); gig.get_by_text("Save shift").click(); said("cannot count twice"); page.unroute("**/v1/gig/shifts"); fill(Total_pay="21"); gig.get_by_text("Save shift").click(); said("An earlier try was saved")
@@ -65,7 +66,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     section(page,"Status"); expect(not page.get_by_text("Check sample workflows").is_visible(),"SCREEN-5 the sample button is on Status"); section(page,"Apps"); said("Your own records, kept in Atlas"); expect(not page.get_by_text("Check sample workflows").is_visible(),"SCREEN-5 sample sums come back under the owner's records")
     # Nothing typed during a save is lost, because nothing can be typed.
     held = []; page.route("**/v1/gig/shifts",lambda r:held.append(r)); fill(Total_pay="10",All_miles=".5",Minutes_online="20"); gig.get_by_text("Save shift").click(); said("Working…"); gig.get_by_label("Total pay").evaluate("n=>n.focus()"); page.keyboard.type("99")
-    expect(gig.get_by_label("Total pay").input_value()=="10","SCREEN-2 typing during a save"); expect(gig.is_visible(),"typing during a save goes to another section"); held[0].continue_(); page.unroute("**/v1/gig/shifts"); said("Saved."); expect(call(url,"gig/shifts")["shifts"][-1]["miles100"]==50,"a leading decimal point")
+    expect(gig.get_by_label("Total pay").input_value()=="10","SCREEN-2 typing during a save"); expect(gig.is_visible(),"typing during a save goes to another section"); held[0].continue_(); page.unroute("**/v1/gig/shifts"); saved(); expect(call(url,"gig/shifts")["shifts"][-1]["miles100"]==50,"a leading decimal point")
     gig.get_by_label("Day",exact=True).fill("2031-01-01"); fill(Total_pay="1",All_miles="1",Minutes_online="1"); gig.get_by_text("Save shift").click(); said("that day has not come yet"); [fill(**{k:""}) for k in ("Total_pay","All_miles","Minutes_online")]
     # An offer check that hangs is given up, and an edit lets go of it.
     show("Offer"); page.route("**/v1/gig/offer",lambda r:held.append(r)); fill(Pay_offered="12",Miles_to_drop_off="6"); gig.get_by_text("Work it out").click(); said("Working…"); fill(Pay_offered="13"); expect(gig.get_by_text("Work it out").get_attribute("aria-disabled")!="true" and "Working" not in text(),"SCREEN-5 an edit does not free the form")
