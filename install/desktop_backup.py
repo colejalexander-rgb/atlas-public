@@ -1,6 +1,7 @@
 """Copies of the installed Atlas database on another disk of the Windows desktop. Standard library only.
 
   python install/desktop_backup.py run FOLDER      copy it while Atlas runs, check the copy, keep seven days and four weeks
+      --unless-newer HOURS                         do nothing while the newest copy is younger, so an hourly task catches up
   python install/desktop_backup.py drill FOLDER    restore the newest copy to a temporary place and compare it
   python install/desktop_backup.py restore FOLDER  put the newest copy back into a stopped Atlas, with every limited sign-in and device
                                                    signed out. The replaced file stays beside it under a dated name
@@ -9,7 +10,7 @@
 A failed run changes no earlier copy. linux/backup.py does the same with encryption on a Linux host.
 The copies hold hashes and public keys, not sign-ins. A second disk does not protect against losing the whole computer.
 """
-import argparse, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
+import argparse, contextlib, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -84,6 +85,10 @@ def spare(found):
         keep |= set(list(firsts.values())[:size])
     return [p for p in found if p not in keep]
 
+def fresh(folder,hours):
+    """Whether the newest finished copy is younger than this. One dated in the future does not count: the clock was wrong."""
+    found = copies(folder) if Path(folder).is_dir() else []
+    return bool(found) and timedelta(0)<=now()-when(found[0])<timedelta(hours=hours)
 def run(folder):
     folder = Path(folder); folder.mkdir(parents=True,exist_ok=True)
     name = f"atlas-{now():%Y%m%d-%H%M%S}"
@@ -125,7 +130,13 @@ def main(args=None):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("action",choices=["run","drill","restore","status"]); p.add_argument("folder",type=Path)
     p.add_argument("--project",default=PROJECT,help="another Compose project, such as atlas-rehearsal")
+    p.add_argument("--unless-newer",type=float,metavar="HOURS",help="run only: no copy, and no line in the log, while the newest one is younger")
     a = p.parse_args(args); PROJECT = a.project
+    if a.unless_newer is not None and a.action!="run": p.error("--unless-newer belongs to run")
+    with contextlib.suppress(OSError,ValueError,OverflowError):      # in doubt, make the copy
+        if a.unless_newer is not None and fresh(a.folder,a.unless_newer):
+            if sys.stdout: print("The newest copy is recent enough, so no new one was made")
+            return 0
     try: said = dict(run=run,drill=drill,restore=restore,status=status)[a.action](a.folder)
     except (OSError,RuntimeError,ValueError,sqlite3.Error,subprocess.SubprocessError) as e: said = dict(ok=False,error=str(e))
     said = dict(at=f"{now():%Y-%m-%d %H:%M} UTC",action=a.action,**{"ok":True,**said})
