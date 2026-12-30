@@ -31,6 +31,13 @@ def inputs(case):
 def rated(case,settings=S,stock=STOCK,lessons=LESSONS):
     j,g,place = inputs(case)
     return rating.rate(j,g,place,settings,NOW,stock,lessons)
+def judge(description="",title="Plant Care Assistant",settings=S,years=None,family="plants",lane="unknown",high=None,weight=0.9,lessons=(),stock=STOCK,employment_type=None):
+    """One made-up posting, rated. The lists come back as lists, and the parts as a group."""
+    j = posting.Job("greenhouse","1","Acme",title,"https://example.invalid/1",description=description); j.employment_type = employment_type
+    g = gate.Gate(True,[],years,family,high=high,lane=lane,eligible=True)
+    return answer(rating.rate(j,g,posting.Where("remote","remote",weight,""),settings,NOW,stock,lessons))
+def changed(**more):
+    s = own(); s["rating"].update(more); return s
 def answer(out): return {k:json.loads(v) if isinstance(v,str) and k!="rule_verdict" else v for k,v in out.items()}
 def case(id): return next(c for c in CASES["cases"] if c["id"]==id)
 
@@ -78,10 +85,11 @@ class OnlySettings(unittest.TestCase):
         for path,value in (("resumes",{}),("resumes",None),("families.plants.why",None),("families.adjacent",None),("certificates",""),("missing_degree.pattern",""),("front_line_titles.pattern",""),("unwanted_duties.pattern",""),
             ("skills",[]),("growth_words",[])):
             with self.subTest(path,value=value): rating.check(with_(path,value))
-        for path,value,said in (("skills",None,"rating lacks skills"),("resumes",[],"group of word counts"),("resumes.shop","Built the display.","never the text"),("resumes.shop",{"till and display":1},"never the text"),("resumes.shop",{"till":0},"never the text"),
+        for path,value,said in (("skills",None,"rating lacks skills"),("resumes",[],"group of word counts"),("resumes.shop","Built the display.","never the text"),("resumes.shop",{"till and display":1},"never the text"),("resumes.shop",{"till":-1},"never the text"),
             ("resumes.shop",{"person@example.com":1},"never the text"),("lens","quick","names no set"),("families.other",None,"lacks other"),("families.plants.skill",101,"above 100"),("families.plants.why","","families.plants.why"),
             ("lenses.steady",{k:0 for k in S["rating"]["lenses"]["steady"]},"only zero"),("certificates","(","a letter or number"),("certificates","(CGK","cannot be read"),("certificates","x*","matches any title"),
-            ("growth_words",["soil("],"cannot be read"),("experience_years",-1,"zero or more"),("surprise",1,"unknown surprise")):
+            ("growth_words",["soil("],"cannot be read"),("experience_years",-1,"zero or more"),("surprise",1,"unknown surprise"),
+            ("fallback_family","attic","names no kind"),("resumes",{"attic":{"till":1}},"for no kind"),("resumes.shop",{"beekeeping bees":0},"no longer listed"),("tiers.good",90,"above tiers.strong"),("verdict.skip_gaps",0,"skip every posting")):
             with self.subTest(path,value=value), self.assertRaisesRegex(ValueError,said): rating.check(with_(path,value))
 
 class Resumes(unittest.TestCase):
@@ -98,6 +106,22 @@ class Resumes(unittest.TestCase):
                 self.assertEqual((None,None),(out["kw_score"],out["kw_missing"])); self.assertFalse([g for g in json.loads(out["rule_gaps"]) if "years of" in g])
         start = S["rating"]["families"]["plants"]["skill"]+4*2
         for given,stock in ((s,STOCK),(S,None)): self.assertEqual(start,json.loads(rated(case("no-years"),given,stock,())["rule_components"])["skill_fit"])
+    def test_no_address_and_no_named_word_gets_through(self):
+        """However it is written."""
+        texts = ("robinsample.com.","(robinsample.com/cv)","[site](robinsample.dev)","LinkedIn:linkedin.com/in/robinsample","robinsample.ai","robinsample.co.uk","robinsample.us/cv","robinsample.app","robinsample.com:80/robin",
+            "robin [at] sample.invalid","robin (at) sample.invalid","www.robinsample.org","ftp://robinsample/cv")
+        for text in texts:
+            with self.subTest(text): self.assertEqual(dict(grew=1),rating.counts("Grew "+text))
+        named = ("Robin","Sample","Smith-Jones")
+        self.assertEqual(dict(grew=1),rating.counts("Grew Robin Sample robinsample samplerobin Smith Jones Smith‑Jones smithjones robin/sample",named))
+    def test_a_listed_skill_that_the_words_would_not_show(self):
+        listed = ["QA","HTML","5S","seed","compost","window display","beekeeping"]
+        held = rating.counts("QA checks. HTML/CSS pages. 5S. Care of seed/bulb and compost. A window display.",skills=listed)
+        self.assertEqual({"qa":0,"html":0,"5s":0,"seed":0},{w:n for w,n in held.items() if not n})
+        s = changed(skills=[],common_skills=listed,resumes={"plants":held}); rating.check(s["rating"])
+        self.assertEqual(["beekeeping"],judge("We use QA, HTML, 5S, seed, compost, a window display and beekeeping.",settings=s)["kw_missing"])
+        self.assertEqual(judge("Care of compost.",settings=s),judge("Care of compost.",settings=changed(skills=[],common_skills=listed,resumes={"plants":{w:n for w,n in held.items() if n}})))   # the count 0 weighs nothing
+        self.assertEqual({},{w:n for w,n in rating.counts("I am QA.",("qa",),listed).items() if w=="qa"})      # a named word is not kept as a skill either
     def test_a_skill_of_several_words_needs_each(self):
         s = own(); s["rating"].update(common_skills=["window display","seed trays"],skills=["compost"],resumes={"plants":dict(window=1,trays=1,seed=1)})
         self.assertEqual(["window display"],json.loads(rated(dict(case("no-years"),description="Window display and seed trays."),s)["kw_missing"]))
@@ -109,6 +133,65 @@ class Lessons(unittest.TestCase):
     def test_from_the_stored_answers(self):
         row = lambda **more:dict(dict(title="Orchid Helper",detail="orchid grafting",reasons='["experience","pay"]',active=1),**more)
         self.assertEqual([("Orchid Helper","orchid grafting")],rating.lessons([row(),row(active=0),row(detail=None),row(reasons='["pay"]'),row(reasons="not JSON"),row(reasons=None)]))
+
+class Limits(unittest.TestCase):
+    """What the recorded postings do not reach."""
+    def test_a_lesson_alone_means_skip(self):
+        out = judge("Care for compost. Some orchid grafting.",years=1,lane="meets",high=74000,lessons=LESSONS)
+        self.assertEqual("skip",out["rule_verdict"]); self.assertGreaterEqual(out["rule_components"]["actionable"],S["rating"]["verdict"]["skip_below"])
+    def test_the_larger_number_of_years_counts(self):
+        for words_,filters,asked in (("Requires 1 year of experience.",5,5),("Requires 6 years of experience.",2,6)):
+            self.assertEqual([f"asks for {asked}+ years"],judge(words_,years=filters)["rule_why_not"])
+    def test_apply_needs_all_of_it(self):
+        good = dict(lane="meets",high=74000)
+        text = case("apply")["description"]
+        self.assertEqual("apply",judge(text,**good)["rule_verdict"])
+        for more in (dict(lane="below"),dict(title="Greeter"),dict(settings=changed(families={**S["rating"]["families"],"plants":dict(skill=54,growth=62)},resumes={}),stock=None,years=2,description="Nothing listed.")):
+            with self.subTest(more): self.assertEqual("maybe",judge(**{**dict(description=text),**good,**more})["rule_verdict"])
+        lenient = changed(verdict=dict(skip_below=40,apply_from=50,skip_gaps=2))
+        self.assertEqual(["2+ years of pottery glazing"],judge(text+" Requires 2 years of pottery glazing experience.",settings=lenient,**good)["rule_gaps"])
+        self.assertEqual("maybe",judge(text+" Requires 2 years of pottery glazing experience.",settings=lenient,**good)["rule_verdict"])
+        self.assertEqual("apply",judge(text,settings=changed(families={**S["rating"]["families"],"plants":dict(skill=55,growth=62)},resumes={}),stock=None,years=2,**good)["rule_verdict"])
+    def test_the_counts_that_are_limited(self):
+        self.assertEqual((None,[]),rating.read_asks("16 years of pottery experience",set()))
+        self.assertEqual(15,rating.read_asks("15 years of pottery experience",set())[0])
+        asked = " ".join(f"Requires 2 years of {w} experience." for w in ("pottery","glazing","weaving","carving","dyeing","felting"))
+        self.assertEqual(4,len(rating.read_asks(asked,set())[1]))
+        many = [f"craft{chr(97+n)}" for n in range(14)]; s = changed(common_skills=many,skills=[])
+        out = judge(" ".join(many),settings=s,stock=None)
+        self.assertEqual(12,len(out["kw_missing"])); self.assertEqual(0,out["kw_score"]); self.assertEqual(S["rating"]["families"]["plants"]["skill"]-2*5,out["rule_components"]["skill_fit"])
+        s = changed(skills=many)
+        self.assertEqual(S["rating"]["families"]["plants"]["skill"]+4*6,judge(" ".join(many),settings=s,stock=None)["rule_components"]["skill_fit"])
+    def test_every_wording(self):
+        base = judge("Care for compost.")["rule_components"]["sustainability"]
+        for words_,off,said in (("Open 24/7.",15,"on-call or after-hours support"),("Some after-hours support.",15,"on-call or after-hours support"),("30% travel.",25,"travel up to 30%"),("Travel 25 %.",25,"travel up to 25%"),
+            ("Travel 24%.",0,None),("Weekends as needed.",10,"overtime or weekends"),("150 hours of training.",0,None)):
+            with self.subTest(words_):
+                out = judge("Care for compost. "+words_); self.assertEqual(base-off,out["rule_components"]["sustainability"]); self.assertEqual([said] if said else [],out["rule_why_not"])
+        for kind in ("Temporary","Temp-to-hire","Part-time","Contract"): self.assertIn("contract, temp or part-time",judge("Care.",employment_type=kind)["rule_why_not"],kind)
+        self.assertEqual(2,rating.read_asks("2 years of work experience. Or 6 years of work experience in lieu of school.",set())[0])
+        self.assertEqual([],rating.read_asks("2 years of seedlings experience",{"seedling"})[1])
+    def test_how_far_around_an_ask_is_read(self):
+        ask = "2 years of pottery experience"
+        self.assertEqual(None,rating.read_asks("preferred"+"~"*40+ask,set())[0]); self.assertEqual(2,rating.read_asks("preferred"+"~"*60+ask,set())[0])
+        self.assertEqual(None,rating.read_asks(ask+"~"*15+"preferred",set())[0]); self.assertEqual(2,rating.read_asks(ask+"~"*30+"preferred",set())[0])
+        for text,found_ in (("Required: "+"."*60+"CGK",True),("Required: "+"."*90+"CGK",False),("CGK"+"."*25+"required",True),("CGK"+"."*40+"required",False)):
+            with self.subTest(text): self.assertEqual(found_,bool(rating.certificates(S["rating"]["certificates"],text)))
+    def test_the_ends_of_the_scales(self):
+        s = changed(families={**S["rating"]["families"],"plants":dict(skill=50,growth=95)})
+        self.assertEqual(100,judge("soil propagation planting harvest",settings=s)["rule_components"]["trajectory"])
+        s = changed(lens="only",lenses={"only":dict(actionable=1,skill_fit=0,compensation=0,trajectory=0,sustainability=0,location=0)})
+        worst = judge("Requires 9 years of pottery experience. CGK required.",settings=s,lane="compromise",years=9)
+        self.assertEqual(0,worst["rank"])
+    def test_a_kind_without_a_resume_uses_the_fallback_not_the_closest(self):
+        s = changed(resumes={"shop":rating.counts("till and window display"),"grounds":rating.counts("gravel lawns hedges fences")})
+        text = "Trim hedges, mow lawns and repair fences."
+        stock = rating.stock([text,"till and window display","something else entirely"])
+        self.assertEqual(36,judge(text,family="tools",settings=s,stock=stock)["rule_components"]["skill_fit"])
+    def test_very_long_runs_of_small_gaps(self):
+        gap = " "*8
+        text = (f"5{gap}{gap}-{gap}8{gap}5{gap}years{gap}"*5000)[:200000]
+        start = time.monotonic(); judge(text); self.assertLess(time.monotonic()-start,3)
 
 class Decision(unittest.TestCase):
     def test_a_posting_dropped_for_good_is_not_rated(self):

@@ -5,7 +5,8 @@ part of the settings. Without that part, or with one that does not fit, nothing 
 older app's own, tuned by hand there. rating-cases.json holds what its own code answers, and test_rating.py compares.
 
 Of a resume only its words and how often it has each are kept, never its text. Without them no posting is compared
-with a resume, and no experience gap or missing skill is named.
+with a resume, and no experience gap or missing skill is named. A listed skill that the resume has, and that its words
+alone would not show, such as one of two letters or a part of "HTML/CSS", is kept with the count 0: it weighs nothing.
 
 Only what is given decides: no file, clock or connection.
 """
@@ -36,13 +37,23 @@ demonstrated work working workplace experience experiences years year minimum pr
 industry industries organization organizations company companies team teams level type types area areas background knowledge skills skill ability abilities""".split())
 WORD = re.compile(r"[a-z][a-z&/-]+")
 def words(text): return [w for w in WORD.findall((text or "").lower()) if len(w)>2 and w not in EMPTY]
-# A mail or web address says who someone is, so none of its words is counted.
-ADDRESS = re.compile(r"(?<!\S)(?:\S*@\S*|\S*://\S*|www\.\S*|[\w.-]+\.(?:com|org|net|io|dev|me|edu|info)(?:/\S*)?(?![\w.]))",re.I)
-def counts(text,leave_out=()):
-    """The words of a resume and how often it has each. A word is left out when it, or a part of it such as one half
-    of a double name, is in leave_out."""
-    out = {w for name in leave_out for w in WORD.findall(name.lower())}
-    return dict(Counter(w for w in words(ADDRESS.sub(" ",text or "")) if w not in out and not out&set(re.split(r"[&/-]",w))))
+# A mail or web address says who someone is, so none of its words is counted: the whole run of signs without a space.
+ADDRESS = re.compile(r"@|://|www\.|[\w-]\.(?:com|org|net|io|dev|me|edu|info|ai|app|co|uk|us|ca|au|de|gov|biz|xyz|tech|site|online)(?![a-z0-9])",re.I)
+AT = re.compile(r"\s?[\[({]\s?at\s?[\])}]\s?",re.I)
+DASHES = str.maketrans(dict.fromkeys("‐‑‒–—―−","-"))
+def parts(word): return [p for p in re.split(r"[&/-]",word) if p]
+def counts(text,leave_out=(),skills=()):
+    """The words of a resume and how often it has each, without addresses. A word is left out when it or a part of it,
+    such as one half of a double name, is in leave_out, or when it is two of those run together. skills are the listed
+    ones: see the count 0 above."""
+    named = {p for name in leave_out for w in re.findall(r"[a-z]+(?:[&/-][a-z]+)*",name.lower().translate(DASHES)) for p in parts(w) if len(p)>1}
+    out = named|{a+b for a in named for b in named if a!=b}
+    clean = " ".join(run for run in AT.sub("@",(text or "").translate(DASHES)).split() if not ADDRESS.search(run))
+    found = dict(Counter(w for w in words(clean) if w not in out and not out&set(parts(w))))
+    for term in skills:
+        key = term.lower()
+        if has(clean,key) and not (words(key) and found.keys()>=set(words(key))) and not out&{p for w in key.split() for p in parts(w)}: found[key] = 0
+    return found
 def stock(descriptions):
     """How many postings there are, and how many of them hold each word. Made once for all the postings rated at one time."""
     count,held = 0,Counter()
@@ -51,7 +62,7 @@ def stock(descriptions):
 def weighed(found,stock):
     """found: words and how often, as counts() gives them."""
     count,held = stock
-    return {w:(1+math.log(n))*math.log((count+1)/(held[w]+1)) for w,n in found.items()}
+    return {w:(1+math.log(n))*math.log((count+1)/(held[w]+1)) for w,n in found.items() if n}
 def closeness(a,b):
     """The cosine of two weighed texts, from 0 to 1."""
     long = math.sqrt(sum(v*v for v in a.values()))*math.sqrt(sum(v*v for v in b.values()))
@@ -61,7 +72,8 @@ def has(text,term): return bool(re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z]
 # ---- The years asked for. These read for the largest, where gate.py reads for the smallest.
 NUMBERS = dict(one=1,two=2,three=3,four=4,five=5,six=6,seven=7,eight=8,ten=10)
 NUM = r"(\d{1,2}|"+"|".join(NUMBERS)+")"
-COUNT = rf"(?<![\d.]){NUM}\s*(?:\+|or more|plus)?\s*(?:(?:-|–|to)\s*\d{{1,2}}\s*)?\+?\s*"
+# Each optional piece takes the spaces before it, so no two free runs of spaces meet: that would slow down steeply.
+COUNT = rf"(?<![\d.]){NUM}(?:\s*(?:\+|or more|plus))?(?:\s*(?:-|–|to)\s*\d{{1,2}})?(?:\s*\+)?\s*"
 AFTER = r"([\w&/,-]+(?:\s+[\w&/,-]+){0,6})"
 ASKS = (re.compile(COUNT+r"years?(?:'|’)?\s+(?:of\s+)?((?:[\w&/,()-]+\s+){0,14}?)experience(?:\s+(?:in|with|working\s+(?:in|with)|supporting|performing|managing)\s+"+AFTER+")?",re.I),
     re.compile(COUNT+r"years?\s+(?:in|supporting|working (?:in|with)|performing|managing|doing)\s+"+AFTER,re.I))
@@ -130,9 +142,16 @@ def check(given):
     alike(shape(given),shape(EXAMPLE["rating"]),"rating")
     resumes = given.get("resumes",{})
     if not isinstance(resumes,dict): raise ValueError("rating.resumes must be a group of word counts")
+    skills = {t.lower() for t in (*given["skills"],*given["common_skills"])}
     for name,held in resumes.items():
-        if not isinstance(held,dict) or not all(WORD.fullmatch(w) and type(n) is int and 0<n<=10**6 for w,n in held.items()):
-            raise ValueError(f"rating.resumes.{str(name)[:40]} must be word counts, never the text of a resume")
+        where = f"rating.resumes.{str(name)[:40]}"
+        if name not in given["families"]: raise ValueError(f"{where} is for no kind in rating.families")
+        if not isinstance(held,dict) or not all(type(n) is int and 0<=n<=10**6 and (n==0 or WORD.fullmatch(w)) for w,n in held.items()):
+            raise ValueError(f"{where} must be word counts, never the text of a resume")
+        if any(n==0 and w not in skills for w,n in held.items()): raise ValueError(f"{where} has a skill that is no longer listed. Make the word counts again")
+    if given["fallback_family"] not in given["families"]: raise ValueError("rating.fallback_family names no kind in rating.families")
+    if given["tiers"]["good"]>given["tiers"]["strong"]: raise ValueError("rating.tiers.good is above tiers.strong")
+    if not given["verdict"]["skip_gaps"]: raise ValueError("rating.verdict.skip_gaps 0 would skip every posting")
     for name,kind in given["families"].items():
         if "why" in kind: alike(kind["why"],"",f"rating.families.{name}.why")
         if max(kind["skill"],kind["growth"])>100: raise ValueError(f"rating.families.{name} has a start above 100")
@@ -171,9 +190,9 @@ def rate(job,gated,place,settings,now,stock=None,lessons=()):
     blank = not text.strip()
     resumes = {k:v for k,v in s.get("resumes",{}).items() if v}
     listed = "\n".join(s["skills"])
-    held = set(words(listed)).union(*resumes.values())
+    held = set(words(listed)).union(*({w for w,n in r.items() if n} for r in resumes.values()))
     # Of the resumes only words are known, so a skill of several words is held when each of them is.
-    mine = lambda term:has(listed,term) or bool(words(term)) and held.issuperset(words(term))
+    mine = lambda term:has(listed,term) or any(term.lower() in r for r in resumes.values()) or bool(words(term)) and held.issuperset(words(term))
     kinds = s["families"]
     kind = gated.family if gated.family in kinds else "other"
 

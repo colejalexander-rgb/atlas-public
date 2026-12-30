@@ -209,14 +209,29 @@ class Importing(ApiCase):
         self.assertEqual({"plants":{"grew":2,"seedlings":1,"ferns":1}},written["rating"]["resumes"]); self.assertEqual(dict(s["rating"],resumes=written["rating"]["resumes"]),written["rating"])
         self.assertNotIn("made-up",said)
         before = private.read_text(encoding="utf-8")
-        for words,why in ((("--resume",f"attic={resume}"),"no such kind of job: attic"),(("--resume",f"plants={folder/'none.txt'}"),"cannot be read"),(("--resume",str(resume)),"KIND=FILE")):
-            self.assertIn(why,self.command("--settings",private,*words,code=1))
-        resume.write_bytes(b"%PDF-1.7 seedlings"); self.assertIn("not a plain text file",self.command("--settings",private,"--resume",f"plants={resume}",code=1))
+        out = ("--leave-out","Robin")
+        for words,why in ((("--resume",f"attic={resume}"),"no such kind of job: attic"),(("--resume",f"plants={folder/'none.txt'}"),"cannot be read"),(("--resume",str(resume)),"KIND=FILE"),(("--resume",f"plants={resume}",f"plants={resume}"),"given twice")):
+            self.assertIn(why,self.command("--settings",private,*words,*out,code=1))
+        self.assertIn("with --leave-out",self.command("--settings",private,"--resume",f"plants={resume}",code=1))
+        resume.write_bytes(b"%PDF-1.7 seedlings"); self.assertIn("not a plain text file",self.command("--settings",private,"--resume",f"plants={resume}",*out,code=1))
+        self.assertEqual(before,private.read_text(encoding="utf-8"))
+        resume.write_text("Served visitors.",encoding="utf-8")      # another kind is added, and the first stays
+        self.command("--settings",private,"--resume",f"shop={resume}",*out); self.assertEqual(["plants","shop"],list(json.loads(private.read_text(encoding="utf-8"))["rating"]["resumes"]))
+        os.chmod(private,0o600); link = folder/"link.json"
+        try: link.symlink_to(private)
+        except OSError: link = private      # Windows lets few people make links
+        self.command("--settings",link,"--resume",f"plants={resume}",*out)
+        self.assertEqual({"served":1,"visitors":1},json.loads(private.read_text(encoding="utf-8"))["rating"]["resumes"]["plants"])
+        if os.name=="posix": self.assertEqual(0o600,private.stat().st_mode&0o777); self.assertTrue(link.is_symlink())
+        good = json.loads(private.read_text(encoding="utf-8"))
+        private.write_text(json.dumps(dict(good,rating=dict(good["rating"],lens="quick")))); before = private.read_text(encoding="utf-8")
+        self.assertIn("left as it was",self.command("--settings",private,"--resume",f"plants={resume}",*out,code=1))
         self.assertEqual(before,private.read_text(encoding="utf-8"))
         written["rating"]["resumes"] = {"plants":"Grew seedlings."}; private.write_text(json.dumps(written))
         self.assertIn("never the text of a resume",self.command("--settings",private,code=1))
         del written["rating"]; private.write_text(json.dumps(written)); self.assertIn("no posting will be rated",self.command("--settings",private))
-        resume.write_text("Grew ferns.",encoding="utf-8"); self.assertIn("no rating part to put",self.command("--settings",private,"--resume",f"plants={resume}",code=1))
+        self.assertIn("no rating part to put",self.command("--settings",private,"--resume",f"plants={resume}",*out,code=1))
+        self.assertEqual([],[p.name for p in folder.iterdir() if p.name.startswith("mine.json.")])
     def test_the_ratings_compared(self):
         """JOB-09 RATE-7. Counts only. Nothing is sent or saved."""
         parts = dict(actionable=58,skill_fit=10,compensation=50,trajectory=62,sustainability=64)

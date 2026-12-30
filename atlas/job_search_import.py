@@ -6,7 +6,9 @@
   python job_search_import.py --settings FILE.json --resume KIND=RESUME.txt... --leave-out WORD...
                                                        first put into FILE's rating part which words each resume has and
                                                        how often, never its text. Links, addresses with @ and every word
-                                                       after --leave-out are not counted (JOB-09)
+                                                       after --leave-out, such as your name and town, are not counted.
+                                                       A kind not named keeps its counts. Make them again after changing
+                                                       the lists of skills (JOB-09)
   python job_search_import.py COPY.db --compare-ratings FILE.json
                                                        rate the copy's postings with these settings beside the older
                                                        app's rating by rules, and print how far apart they are. Sends
@@ -21,7 +23,7 @@ owner's sign-in comes from ATLAS_OWNER_TOKEN, so it is not in the command. Only 
 Running it again adds nothing. A later copy that differs from Atlas is refused unless --update is given. Decisions and answers
 are taken only for postings the owner has not touched in Atlas, with or without it. What was kept is counted and named.
 """
-import argparse, hashlib, json, os, re, sqlite3, sys, urllib.parse, uuid
+import argparse, hashlib, json, os, re, shutil, sqlite3, sys, tempfile, urllib.parse, uuid
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -243,32 +245,46 @@ def private_settings(path):
 
 # ---- The rating of postings (JOB-09)
 def resume_counts(path,resumes,leave_out):
-    """Put the word counts of each resume into the settings file, in place of the ones there. The resumes stay as they are."""
+    """Put the word counts of the resumes into the settings file. The file is written only when the result can be used,
+    and in one step, so that it is never half written. The resumes stay as they are."""
+    try:
+        path = Path(path).resolve()      # a link stays a link, and the file it points to is written
+        settings = job_records.loaded(path.read_text(encoding="utf-8-sig"))
+    except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
+    except ValueError as error: raise Problem(f"The settings cannot be used. {error}") from None
+    part = isinstance(settings,dict) and settings.get("rating")
+    listed = lambda name:[t for t in part.get(name) or () if isinstance(t,str)] if isinstance(part.get(name) or [],list) else []
+    if not isinstance(part,dict) or not isinstance(part.get("families"),dict): raise Problem("The settings have no rating part to put the word counts in")
     counted = {}
     for given in resumes:
         kind,_,name = given.partition("=")
         if not kind or not name: raise Problem("Give each resume as KIND=FILE, where KIND is one of the kinds of job in the rating part")
+        if kind in counted: raise Problem(f"The kind {kind} is given twice")
+        if kind not in part["families"]: raise Problem(f"The rating part has no such kind of job: {kind}")
         try: raw = Path(name).read_bytes()
         except OSError as error: raise Problem(f"The resume for {kind} cannot be read: {error.strerror or type(error).__name__}") from None
         try: text = raw.decode("utf-8-sig")
         except UnicodeDecodeError: text = None
         if text is None or "\0" in text or text.startswith(("%PDF","PK",r"{\rtf")): raise Problem(f"The resume for {kind} is not a plain text file. Save it as text, in UTF-8")
-        counted[kind] = rating.counts(text,leave_out)
-        if not counted[kind]: raise Problem(f"The resume for {kind} has no words to count")
-    path = Path(path)
-    try: settings = job_records.loaded(path.read_text(encoding="utf-8-sig"))
-    except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
-    except ValueError as error: raise Problem(f"The settings cannot be used. {error}") from None
-    part = isinstance(settings,dict) and settings.get("rating")
-    if not isinstance(part,dict) or not isinstance(part.get("families"),dict): raise Problem("The settings have no rating part to put the word counts in")
-    if unknown := counted.keys()-part["families"].keys(): raise Problem("The rating part has no such kind of job: "+", ".join(sorted(unknown)))
-    part["resumes"] = counted
-    new = path.with_name(path.name+".new")
-    new.write_text(json.dumps(settings,indent=1,ensure_ascii=False),encoding="utf-8"); os.replace(new,path)
-    for kind,held in counted.items(): print(f"The resume for {kind}: {len(held)} different words counted")
+        counted[kind] = rating.counts(text,leave_out,[*listed("skills"),*listed("common_skills")])
+        if not any(counted[kind].values()): raise Problem(f"The resume for {kind} has no words to count")
+    part["resumes"] = {**(part["resumes"] if isinstance(part.get("resumes"),dict) else {}),**counted}
+    new = None
+    try:
+        written = json.dumps(settings,indent=1,ensure_ascii=False)
+        job_records.settings(written); rating.check(part)
+        with tempfile.NamedTemporaryFile("w",encoding="utf-8",dir=path.parent,prefix=path.name+".",delete=False) as f: new = Path(f.name); f.write(written)
+        shutil.copymode(path,new); os.replace(new,path); new = None
+    except OSError as error: raise Problem(f"The settings could not be written: {error.strerror or type(error).__name__}") from None
+    except UnicodeError: raise Problem("The settings could not be written: they hold broken text") from None
+    except (ValueError,RecursionError) as error: raise Problem(f"The settings cannot be used, so the file was left as it was. {error}") from None
+    finally:
+        if new: new.unlink(missing_ok=True)
+    for kind,held in counted.items(): print(f"The resume for {kind}: {sum(1 for n in held.values() if n)} different words counted")
 def compare(copy,given):
     """JOB-09 RATE-7. Only counts are printed, and nothing is sent or saved."""
     if wrong := rating.problem(given): raise Problem(wrong)
+    if not any(given["rating"].get("resumes",{}).values()): print("The settings have no word counts of a resume, so closeness, experience gaps and missing skills are left out")
     postings = {p["id"]:p for p in copy.rows("postings")}
     stock = rating.stock(p["description"] for p in postings.values() if p["active"] and not p["duplicate_of"])
     lessons,now = rating.lessons(copy.rows("passes")),datetime.now(timezone.utc)
@@ -293,6 +309,7 @@ def compare(copy,given):
     if unread: print(f"{unread} could not be compared")
 def run(chosen):
     if (chosen.resume or chosen.leave_out) and not (chosen.settings and chosen.resume): raise Problem("--resume and --leave-out go with --settings, and --leave-out with --resume")
+    if chosen.resume and not chosen.leave_out: raise Problem("Name the words that must not be counted, such as your name and town, with --leave-out")
     if chosen.compare_ratings and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
     if chosen.searches:
         given = private_searches(chosen.searches)
@@ -309,7 +326,7 @@ def run(chosen):
         if chosen.resume: resume_counts(chosen.settings,chosen.resume,chosen.leave_out or ())
         given = private_settings(chosen.settings); print("The settings are complete")
         if "rating" not in given: print("They have no rating part, so no posting will be rated")
-        elif given["rating"]==posting.EXAMPLE["rating"]: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
+        elif {**given["rating"],"resumes":0}=={**posting.EXAMPLE["rating"],"resumes":0}: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return
         client,token = reach(chosen.url)
         with client as http: print(save_settings(given,http,token,chosen.replace_settings))
