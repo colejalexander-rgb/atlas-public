@@ -90,6 +90,12 @@ class Image(unittest.TestCase):
                                   env={k:v for k,v in os.environ.items() if not k.startswith(("ATLAS_","RELAY_"))})
         return json.loads(done.stdout) if done.returncode==0 else done.stderr
 
+    def test_the_build_is_sent_only_named_files(self):
+        """A line that lets a folder through sends everything in it to the build, the owner's .env too."""
+        git = {".git/HEAD",".git/objects",".git/refs",".git/packed-refs",".git/shallow"}   # History alone, to count lines.
+        let = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").splitlines() if l.startswith("!")]
+        self.assertEqual([],[l for l in let if l not in git and (l.endswith("/") or "." not in posixpath.basename(l))])
+
     @unittest.skipUnless(importlib.util.find_spec("fastapi") and importlib.util.find_spec("httpx"),"Atlas's packages are not installed")
     def test_atlas_answers_with_only_what_the_image_holds(self):
         with tempfile.TemporaryDirectory() as d:

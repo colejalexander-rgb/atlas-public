@@ -46,6 +46,14 @@ class Credits(unittest.TestCase):
         self.assertEqual((short[0], short[-1]), ([0,0], [4999,4999]))
         self.assertEqual(short, sorted(short))
 
+    def test_day_totals_survive_thinning(self):
+        # Far more merges than points, two hours apart, each adding a line. Every day keeps its own closing total.
+        rows = [(f'#{n+3}','A',str(n),[('a.py',f'@@ -{n},0 +{n+1} @@\n+x')],n*7200) for n in range(600)]
+        data = loc.report(rows)
+        self.assertLessEqual(len(data['trend']), loc.POINTS)
+        self.assertEqual([n for _, n in data['days']], [12*day for day in range(1, 51)])
+        self.assertEqual(data['days'][:2], [('1970-01-01', 12), ('1970-01-02', 24)])
+
     def test_full_git_walk(self):
         import json
         import subprocess

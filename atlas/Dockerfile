@@ -2,9 +2,9 @@
 # Git is installed in this stage alone, which is thrown away. A chart never stops a build: without Git or
 # the full history, Atlas shows the recorded figures and says so. Counting tries Git again if the first try failed.
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS lines
-ARG GET_GIT="apt-get -o Acquire::http::Timeout=20 update && apt-get -o Acquire::http::Timeout=20 install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*"
-RUN mkdir /out && (eval "$GET_GIT" || echo "Git not installed. Counting will try again")
-RUN --mount=type=bind,target=/src (command -v git || eval "$GET_GIT") && cd /src && python -B process/loc.py HEAD /out/loc.json || echo "Lines of code not counted here"
+ARG GET_GIT="apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=20 update && apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=20 install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*"
+RUN mkdir /out && (timeout 120 sh -c "$GET_GIT" || echo "Git not installed. Counting will try again")
+RUN --mount=type=bind,target=/src (command -v git || timeout 120 sh -c "$GET_GIT") && cd /src && python -B process/loc.py HEAD /out/loc.json || echo "Lines of code not counted here"
 
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 WORKDIR /srv/atlas

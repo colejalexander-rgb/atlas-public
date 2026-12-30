@@ -107,7 +107,9 @@ def report(rows, seed=None):
         trend.append([when, sum(map(len, files.values()))])
     remaining = Counter(x for lines in files.values() for x in lines)
     joined = dict(joined=seed['trend'][-1][0]) if seed else {}
-    return dict(revision=sha[:12], at=when, **joined, trend=thin(trend), rows=[
+    # Each day's last total, taken before thinning, which may drop it.
+    days = {time.strftime('%Y-%m-%d', time.gmtime(t)): total for t, total in trend}
+    return dict(revision=sha[:12], at=when, **joined, trend=thin(trend), days=sorted(days.items()), rows=[
         [g, added[g], removed[g], remaining[g]]
         for g in sorted(added.keys() | removed.keys(), key=lambda g: (-remaining[g], g))])
 
