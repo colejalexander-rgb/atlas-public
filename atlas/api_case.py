@@ -1,5 +1,6 @@
 """Shared setup for API tests: a fresh database, an owner, scoped identities and a clock that only moves when told."""
-import os, re, sqlite3, tempfile, unittest
+import os, re, sqlite3, tempfile, threading, unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from isolation import isolate
@@ -45,6 +46,14 @@ class ApiCase(unittest.TestCase):
         r = self.post(who,path,**body)
         self.assertEqual(r.status_code,code,r.text)
         return r.json()["detail"]
+    @contextmanager
+    def slow_save(self,seconds=.5):
+        """Another save holds the whole database for this long, and a page read gives up at once, sooner than in the program."""
+        c = sqlite3.connect(self.path,isolation_level=None,check_same_thread=False); c.execute("BEGIN EXCLUSIVE")
+        done = threading.Timer(seconds,lambda:(c.execute("ROLLBACK"),c.close())); done.start()
+        try:
+            with patch.object(app,"READ_WAIT",.05): yield
+        finally: done.join()
     def sql(self,text,*args):
         c = sqlite3.connect(self.path)
         try:
