@@ -98,6 +98,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     def change():
         if not form.is_visible(): spot.locator("summary").first.click()
     def told(where,words): got = comes(lambda:words in where.inner_text(),True); expect(got,f"JOB-06 not said: {words}: {where.inner_text()}")
+    # Far down a long list the message and its Undo still show.
+    hunt.get_by_label("Your status").select_option("none"); hunt.get_by_label("Title, employer or place").fill(""); comes(lambda:rows()>12,True); far = hunt.locator(".quick").nth(12).get_by_role("button",name="Save"); far.scroll_into_view_if_needed(); far.click(); comes(lambda:strip.get_by_role("button",name="Undo").count(),1); near = strip.bounding_box(); expect(near and 0<=near["y"]<page.viewport_size["height"]-near["height"],f"DECIDE-3 Undo is out of sight: {near}"); strip.get_by_role("button",name="Undo").click(); comes(lambda:strip.get_by_role("button",name="Undo").count(),0)
     def row(name): return hunt.locator(".quick").get_by_role("button",name=name)
     seek("Seed Packer 40"); expect(hunt.locator(".quick button").all_inner_texts()==["Save","Applied","Not interested"],f"DECIDE-1 the row's buttons: {hunt.locator('.quick button').all_inner_texts()}"); row("Save").dblclick(); told(strip,"“Seed Packer 40” is now Saved.")
     expect("Saved · found" in hunt.locator(".post").inner_text() and hunt.locator(".quick button").all_inner_texts()==["Applied","Not interested"],"DECIDE-1 a saved row: "+text()); expect(len(about(40)["history"])==1,"DECIDE-5 a double press counts twice"); expect(page.evaluate("document.activeElement.className")=="post","DECIDE-8 the focus after a press on a row")
