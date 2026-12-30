@@ -34,7 +34,7 @@ def acting(actor):
         error.actor=actor
         raise
 SCOPES=("read","task","memory","home","worker","report","review")
-RESERVED=("owner","unverified","scheduler","recovery")
+RESERVED=("owner","unverified","scheduler","recovery","atlas")
 def stringify(obj):
     return json.dumps(obj, sort_keys=True, separators=(',', ':'))
 

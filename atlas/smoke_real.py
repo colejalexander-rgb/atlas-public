@@ -47,6 +47,9 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     def reread(): page.evaluate("wm.textContent=''"); page.click("#connect"); page.get_by_text("Updated",exact=True).wait_for()
     def go(name): tab(page,name).click()
     # REAL-3 and REAL-5: before the sign-in there is no demo, and nothing calls this sample data.
+    # Before the page's script has run, or if it never does, the words on screen are already the right ones.
+    still = b.new_page(java_script_enabled=False); still.goto(url); words = still.locator("body").inner_text(); still.close()
+    expect("Live data" in words and not any(w in words for w in ("Reset demo","Sandbox","pretend","Sample data")),"made-up words while loading: "+words[:300])
     asked = []; page.on("request",lambda r:asked.append(r.url))
     # Also with no answer from the demo address, the page holds nothing made up.
     page.route("**/state",lambda route:route.abort())
@@ -79,6 +82,13 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
         page.wait_for_timeout(200)
         expect(not [w for w in MADE_UP if w in body()],f"{name}: {[w for w in MADE_UP if w in body()]}")
         expect(comes(header.inner_text,"Live data")=="Live data",f"{name}: the header reads {header.inner_text()}")
+    # A page that was drawn with the practice parts loses them at the next check.
+    def practising(route):
+        answer = route.fetch(); data = answer.json()
+        route.fulfill(response=answer,json=dict(data,practice=True,sections=["Status",*data["sections"][1:]]))
+    page.route("**/v1/overview",practising); go("Status"); reread(); page.get_by_text("Send sample readings").wait_for()
+    page.unroute("**/v1/overview"); page.evaluate("checkStatus()")
+    expect(comes(lambda:"Send sample readings" in body(),False) is False,"practice buttons stay after practice is off")
     # REAL-7: GigCheck comes back with its first shift, and the app that was open stays open.
     go("Apps"); page.locator("#apps").get_by_text("Finance",exact=True).click()
     call(url,"gig/shifts",id="made-up",day="2026-12-20",platform="Spark",gross_cents=10000,miles100=6000,minutes=240); reread()

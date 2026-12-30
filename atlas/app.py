@@ -221,10 +221,15 @@ def snapshot(c):
                 attempts=["Codex sample failed","Claude sample passed"][:step],
                 tokens=None,spend=0,simulated=True)
 
+# Without practice parts the page is served saying so, so that no made-up words show while its script is still loading (PAGE-01).
+BARE = PAGE
+for old,new in (("<html lang=en>","<html lang=en data-bare>"),("<span class=tag>Sandbox · Sample data</span>","<span class=tag>Live data</span>"),
+    (" No real devices are connected, and agents run on a pretend AI.</p>","</p>"),('<label for="token">Sandbox credential<','<label for="token">Credential<')):
+    BARE = BARE.replace(old,new,1)
+
 @app.get("/")
 def home():
-    # Without practice parts the page says so itself, so that nothing made up shows before Atlas has been asked (PAGE-01).
-    return HTMLResponse(PAGE if sections.practice() else PAGE.replace("<html lang=en>","<html lang=en data-bare>",1))
+    return HTMLResponse(PAGE if sections.practice() else BARE)
 
 @app.get("/state")
 def state():

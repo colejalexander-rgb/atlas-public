@@ -95,10 +95,17 @@ class Sections(ApiCase):
         del os.environ["ATLAS_PRACTICE"]
         self.assertEqual(0,self.http.get("/state").json()["step"],"The refused event changed something")
     def test_the_served_page_says_that_practice_is_off(self):
-        self.assertNotIn("data-bare>",self.http.get("/").text)
+        said = lambda:self.http.get("/").text.split("<script>")[0]
+        self.assertNotIn("data-bare>",said()); self.assertIn("agents run on a pretend AI",said())
         for value in ("off","OFF","Off"):
             os.environ["ATLAS_PRACTICE"] = value
-            self.assertIn("<html lang=en data-bare>",self.http.get("/").text,value)
+            self.assertIn("<html lang=en data-bare>",said(),value)
+            for word in ("Sandbox","Sample data","pretend AI"): self.assertNotIn(word,said(),value)
+            for kept in ("<span class=tag>Live data</span>",">Credential<","The credential stays in page memory.</p>"): self.assertIn(kept,said(),value)
+    def test_no_sign_in_may_be_named_atlas(self):
+        # Atlas writes its own entries under this name.
+        for name in ("atlas","Atlas","a.t.l.a.s"):
+            self.assertEqual("Identity exists",self.refused(409,"owner","identities",name=name,scopes=["report"]),name)
     def test_a_real_name_inside_a_sample_name_does_not_keep_the_line(self):
         self.ok("owner","services",id="finance",name="Finance")
         self.ok("owner","services",id="pretend-finance",name="Sample Finance")
