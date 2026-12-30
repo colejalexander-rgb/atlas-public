@@ -19,7 +19,7 @@ gates = [
     ("jobs", unit), ("experiments", unit), ("gigcheck", ["node","test.js"]), ("burble", ["node","test.js"]),
     ("finance", unit), ("finance", [python,"-B","demo.py"]), ("finance", ["node","test_figures.js"]),
     ("bridge", unit), ("home", [python,"-B","validate.py"]), ("home", unit), ("network", unit),
-    ("monitoring", ["node","--test","test.mjs"]), ("monitoring", unit), ("sdr", unit), ("media", unit), ("parked", unit), ("linux", unit+["test_backup"]), ("linux", unit+["test_readiness","test_reporter","test_energy","test_dns_reporter","test_checkin","test_service_reporter","test_usage"]), ("migration", unit), ("install", unit),
+    ("monitoring", ["node","--test","test.mjs"]), ("monitoring", unit), ("sdr", unit), ("media", unit), ("parked", unit), ("linux", unit+["test_backup"]), ("linux", unit+["test_readiness","test_reporter","test_energy","test_dns_reporter","test_checkin","test_service_reporter","test_changes_reader","test_usage"]), ("migration", unit), ("install", unit),
     ("atlas", ["node","test_ui.cjs"])
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
