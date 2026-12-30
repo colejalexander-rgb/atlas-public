@@ -1563,7 +1563,7 @@ function resaleForm(){
  costs.append(el('summary','Costs for this item'),extra);close.type='button'
  f.box.append(look,later,costs,shops);f.end();f.box.append(close);f.box.hidden=true
  const go=f.go,title=f.box.children[0]
- let id='',editing=null,started=0,running=false
+ let id='',editing=null,started=0,running=false,typed=false
  // The lookup is timed from opening the form until saving, unless the minutes are corrected by hand.
  const tick=()=>{if(running)n.lookup.value=String(Math.max(1,Math.ceil((Date.now()-started)/60000)))}
  const link=()=>{
@@ -1573,11 +1573,14 @@ function resaleForm(){
  const nameFirst=()=>{f.said.textContent='Type the item first.';n.name.focus()}
  look.onclick=()=>n.name.value.trim()?tick():nameFirst()
  look.onkeydown=e=>{if(e.key==='Enter'&&!n.name.value.trim()){e.preventDefault();nameFirst()}}
- f.box.oninput=e=>{if(e.target===n.lookup)running=false;else tick();link();f.said.textContent=''}
- const shut=()=>{f.box.hidden=true;running=false;id='';editing=null;for(const k in n)n[k].value='';drawResale()}
- close.onclick=()=>{if(go.ariaDisabled==='true')return;f.release();shut();resale.views.check.focus()}
+ f.box.oninput=e=>{typed=true;if(e.target===n.lookup)running=false;else tick();link();f.said.textContent=''}
+ const shut=()=>{f.box.hidden=true;running=typed=false;id='';editing=null;for(const k in n)n[k].value='';drawResale()}
+ // A save that got no answer may have arrived, so the list is read again.
+ close.onclick=()=>{if(go.ariaDisabled==='true')return;f.release();shut();resale.views.check.focus();loadResale()}
  function open(i){
-  f.release();editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
+  // Opening another item never throws away what was typed.
+  if(!f.box.hidden&&typed){f.said.textContent='Save this item or close it first.';n.name.focus();return}
+  f.release();typed=false;editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
   const from=i||resale.data.usual,was=i?.condition
   n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>{const o=el('option',c||'Choose');o.value=c;return o}))
   for(const k in n)n[k].value=i?i[k]:from[k]||''
