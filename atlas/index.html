@@ -581,6 +581,7 @@ const apple=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform
 const atHome=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
 async function pushId(sub){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)))].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('')}
 function forgetPush(){pushBox.replaceChildren();pushSaid.textContent=pushDrawn=pushState='';pushNew=undefined}
+const ownerIn=()=>!!credential&&!!overview&&overview.identity.scopes.includes('owner')
 async function showPush(said){
  // Two questions can overlap. Only the newest one draws, or an old answer would call a phone off that is on.
  if(said!==undefined)pushNew=said      // whichever question draws says it
@@ -597,7 +598,7 @@ async function showPush(said){
  const button=(text,work,main)=>{const n=el('button',text);n.style.margin='4px 8px 4px 0';if(main)n.className='primary'
   n.onclick=async()=>{if(pushBusy)return;pushBusy=true;pushDrawn='';for(const b of pushBox.querySelectorAll('button'))b.disabled=true;let words
    try{words=await work()}catch(e){words=e.name==='NotAllowedError'?'The iPhone did not allow it.':e.message}
-   pushBusy=false;if(current!==session)return void(credential&&overview&&showPush())      // signed in again meanwhile
+   pushBusy=false;if(current!==session)return void(ownerIn()&&showPush())      // signed in again meanwhile
    pushSaid.textContent=words;await refresh().catch(()=>{})      // the notices above say whether they ring too
    if(current!==session)return
    await showPush(words);refocus(text)}
@@ -638,12 +639,12 @@ async function showPush(said){
  // What a press led to is said until the state is another one. Then it would contradict it.
  if(pushNew!==undefined)pushSaid.textContent=pushNew;else if(now!==pushState)pushSaid.textContent=''
  pushState=now;pushNew=undefined
- const drawn=now+out.map(n=>n.textContent).join('\n');if(drawn===pushDrawn)return      // nothing is new, so the keyboard keeps its place
+ const drawn=data.key+now+out.map(n=>n.textContent).join('\n');if(drawn===pushDrawn)return      // nothing is new, so the keyboard keeps its place
  pushDrawn=drawn
  const held=pushBox.contains(document.activeElement)&&document.activeElement.textContent
  pushBox.replaceChildren(...out);if(held)refocus(held)
 }
-const lookAgain=()=>{if(!document.hidden&&credential&&overview&&pushBox.children.length)showPush()}
+const lookAgain=()=>{if(!document.hidden&&ownerIn()&&pushBox.children.length)showPush()}
 document.addEventListener('visibilitychange',lookAgain);setInterval(lookAgain,30000)
 // The fuel gauge. Atlas measures and decides; the page only words it. A card is made once and only its figures are
 // renewed, at every check, so "now" stays true and nothing that is being typed is lost.

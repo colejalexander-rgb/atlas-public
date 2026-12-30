@@ -101,7 +101,15 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
     press(idle,"Turn on again"); shows(idle,"Alerts are on."); late[0][0].fulfill(response=late[0][1]); idle.wait_for_timeout(1000); shows(idle,"Send a test alert"); expect("no longer" not in idle.card.inner_text(),"a late answer was drawn"); idle.unroute("**/v1/push")
     # The session ends while a press waits. After signing in again the card is there.
     held = []; idle.route("**/v1/push/test",held.append); press(idle,"Send a test alert"); comes(lambda:idle.evaluate("1") and bool(held),True); idle.click("#disconnect"); idle.fill("#token",TOKEN); idle.click("#connect"); idle.get_by_text("Signed in to Atlas").wait_for()
-    held[0].abort(); shows(idle,"Send a test alert"); expect(idle.card.locator("button:disabled").count()==0,"dead buttons"); press(idle,"Turn off"); shows(idle,"Alerts are off on this phone."); idle.context.close()
+    held[0].abort(); shows(idle,"Send a test alert"); expect(idle.card.locator("button:disabled").count()==0,"dead buttons"); press(idle,"Turn off"); shows(idle,"Alerts are off on this phone.")
+    # Atlas made itself a new key while the card was open: the next press uses the new one.
+    kept = push.load(); push.file().unlink(); fresh = push.public(); push.save({**kept,"key":push.load()["key"]}); idle.clock.fast_forward(31000); idle.wait_for_timeout(500); press(idle,"Turn on alerts"); shows(idle,"Alerts are on.")
+    expect(idle.evaluate("window.given[1]")==list(push.unb64(fresh)),"an old key was given to the phone"); push.save(kept)
+    # Someone else signs in here while the owner's press waits: nothing of the card, and no question that Atlas has to refuse.
+    held.clear(); idle.clock.fast_forward(31000); press(idle,"Turn on again"); shows(idle,"Alerts are on."); press(idle,"Send a test alert"); comes(lambda:idle.evaluate("1") and bool(held),True); idle.click("#disconnect")
+    other = httpx.post(url+"/v1/identities",headers={"Authorization":"Bearer "+TOKEN},json=dict(name="other",scopes=["read"],request_id="other-sign-in"),trust_env=False).json()["token"]
+    idle.fill("#token",other); idle.click("#connect"); idle.get_by_text("Signed in to Atlas").wait_for(); refused = []; idle.on("response",lambda r:refused.append(r.url) if r.status==403 and r.url.endswith("/push") else None)
+    held[0].abort(); idle.wait_for_timeout(300); idle.clock.fast_forward(31000); idle.wait_for_timeout(500); expect(not refused and not idle.locator("#push button").count(),f"another sign-in gets the card or asks for it: {refused}"); idle.context.close(); push.remove(push.name(idle.phones[-1].endpoint))
     # Atlas does not answer: said so, nothing guessed, and the buttons work again.
     page.route("**/v1/push/test",lambda r:r.abort()); press(page,"Send a test alert"); shows(page,"Atlas did not answer"); page.unroute("**/v1/push/test"); press(page,"Send a test alert"); shows(page,"It should arrive")
     page.route("**/v1/push",lambda r:r.fulfill(status=503,json=dict(detail="Database busy. Retry shortly."))); page.click("#connect"); shows(page,"Whether alerts are on is unknown. Database busy."); every(page,"unknown"); page.unroute("**/v1/push"); page.click("#connect"); shows(page,"Turned on")

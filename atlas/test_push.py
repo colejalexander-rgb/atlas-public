@@ -360,6 +360,7 @@ class Routes(PushCase):
             push.save({**held,"sent":odd,"gone":odd}); self.assertEqual(("phone",[0]),said()); self.assertEqual([],self.get("owner","push")["gone"])
             self.notice("b"); self.assertEqual(1,len(self.pass_())); self.assertEqual([],self.pass_()); self.sql("DELETE FROM notices WHERE id>1"); self.clock += 1      # it rings once
         for text in ("{","[]","\xff"): push.file().write_bytes(text.encode("latin-1")); self.assertEqual(("page",[0]),said())
+        for odd in (5,[1],["a","b"]): push.save({**held,"devices":[{**held["devices"][0],"tried":odd}]}); self.assertEqual([],self.get("owner","push")["devices"])
         push.file().unlink(); push.file().mkdir()      # there, but no program can read it as a file
         self.assertEqual(("page",[0]),said()); self.assertIn("list of phones",self.get("owner","push",503)["detail"])
     def test_what_waits_is_said(self):
