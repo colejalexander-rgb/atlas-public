@@ -32,6 +32,15 @@ class Busy(unittest.TestCase):
         self.hold_lock(0.8)
         self.assertEqual(self.post('tasks',dict(id='z',title='t',request_id='z')).status_code,200)
 
+    def test_a_page_read_gives_up_soon(self):
+        self.get('overview')
+        with closing(sqlite3.connect(os.environ['ATLAS_DB'],isolation_level=None)) as c:
+            c.execute('BEGIN EXCLUSIVE')
+            start=time.monotonic()
+            r=self.get('overview')
+        self.assertEqual((r.status_code,r.headers['retry-after']),(503,'1'))
+        self.assertLess(time.monotonic()-start,2)
+
     def test_write_wait_is_limited(self):
         with patch('app.WRITE_WAIT',0.1), closing(sqlite3.connect(os.environ['ATLAS_DB'])) as c:
             c.execute('BEGIN IMMEDIATE')
