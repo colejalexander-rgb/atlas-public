@@ -106,6 +106,7 @@ KEEP = dict(
     ledger_rules="The owner's rules for sorting transactions",
     ledger_bills="Bills the owner typed in",
     ledger_about="When the finance records came in, and the owner's private words for sorting them",
+    ledger_changes="What the owner changed in the finance records, so that it can be undone",
     ledger_kept="The rest of the older finance app's files, as they were written",
     burble_settings="The owner's own settings. They allow nothing",
     burble_places="The owner's own list of drop zones. It allows nothing")

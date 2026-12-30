@@ -271,7 +271,7 @@ def merge(files,result,start_day,now,zone):
     snapshot(data,today)
     observe_cards(data,stamp)
     after = data["transactions"]
-    missing = sum(truthy(a.get("syncMissing")) for a in data["accounts"].values())
+    missing = sum(truthy(a.get("syncMissing")) for id,a in data["accounts"].items() if types.get(id)!="ignore" and id not in data["unsupportedAccounts"])     # one left out or waiting is not missed
     data["lastSync"] = stamp
     data["lastSyncAttempt"] = dict(startedAt=stamp,finishedAt=stamp,status="warnings" if data["providerErrors"] else "complete",
         accountsReturned=len(result["accounts"]),warningCount=len(data["providerErrors"]),missingAccountCount=missing)
