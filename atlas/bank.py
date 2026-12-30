@@ -19,7 +19,7 @@ from settings import database
 router = APIRouter(prefix="/v1/bank")
 HOSTS = ("bridge.simplefin.org","beta-bridge.simplefin.org")
 EVERY,PAUSE,DAY,A_DAY = 6*3600,300,86400,20      # seconds between syncs by itself and by hand, and the most in a day
-DAYS,FARTHEST = 45,90            # how far back a sync asks: usually, and at most after a long break
+DAYS,FARTHEST = 44,89            # how far back a sync asks: usually, and at most after a long break. SimpleFIN allows 45 and 90 with today
 MOST = 25<<20                    # bytes in one answer
 LONGEST = 60                     # seconds one call may take in all
 LOOK = 60                        # seconds between two looks at the clock
@@ -228,9 +228,12 @@ def connect(req:Connect,authorization:str|None=Header(None)):
     except Exception: fail(422,"Atlas does not know that time zone")
     if not _connecting.acquire(blocking=False): fail(409,"Atlas is connecting already")
     try:
-        with _lock: data,mine = load(),_ends
-        if data.get("access"): fail(409,"Already connected. Disconnect first")
-        if wait(data,True)>core.now(): fail(429,"Atlas asked the bank 20 times today. Try again later")
+        with _lock:
+            data,mine = load(),_ends
+            if data.get("access"): fail(409,"Already connected. Disconnect first")
+            if wait(data,True)>core.now(): fail(429,"Atlas asked the bank 20 times today. Try again later")
+            try: save(data)
+            except OSError: fail(503,"Atlas cannot store the bank access on this computer, so the token was not used")
         try: given = claim(req.token)
         except Trouble as e: fail(422,str(e))
         with _lock:

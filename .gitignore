@@ -18,6 +18,8 @@ my-*
 # The sign-in to ChatGPT
 chatgpt*.json
 chatgpt*.new
+bank.json
+bank.*.new
 # The owner's own words for the finance figures
 /finance/owner.json
 # The real list of drop zones

@@ -124,7 +124,10 @@ class Merge(unittest.TestCase):
         for bad in ("1.005","NaN","Infinity","1e3","$5","",None,True,[],{},.1+.2,float("nan"),Decimal("1.001"),Decimal("NaN")):
             self.refused(said(account(rows=[row("ok"),row("t9",bad)])),"transaction amount")
         for bad in ("1.005","twelve",False,[1]):
-            for result in (account(balance=bad),account(**{"available-balance":bad}),account(name="Thing",balance=bad)): self.refused(said(result),"balance")
+            for result in (account(balance=bad),account(**{"available-balance":bad})): self.refused(said(result),"balance")
+        # One that Atlas does not count may be a fund or a coin. Its balance is left out, and the rest comes in.
+        out,summary = merge({},said(account(),account("x",name="Thing",balance="0.01234567")))
+        self.assertEqual(1,summary["unsupported"]); self.assertNotIn("ledger",out[DATA]["unsupportedAccounts"]["simplefin:c1:x"]); self.assertIn(A,out[DATA]["accounts"])
 
     def test_bad_ids_and_a_missing_account_list_are_refused(self):
         """BANK-5."""
@@ -181,6 +184,8 @@ class Merge(unittest.TestCase):
         new = [row(f"n{n}",day=d,amount=f"-{n+1}") for n,d in enumerate(days)]
         self.renumbered(one,said(account(rows=new)))
         self.renumbered(one,said(account(rows=new[4:]+[row(f"l{n}",day=f"2026-12-{20+n}") for n in range(8)])))
+        for code in ("gen.api","con.auth","act.failed"):       # also when the answer reports a problem
+            self.renumbered(one,said(account(rows=new),errlist=[dict(code=code,msg="Made up",conn_id="c7",account_id="a1")]))
         merge(one,said(account(rows=new[:4])))                                       # too few to tell
         merge(one,said(account(rows=[*new[:9],row("t9",day=days[9],amount="-10")])))   # one known ID
         merge(one,said(account(rows=[dict(r,amount=f"-{n+500}") for n,r in enumerate(new)])))  # other purchases

@@ -188,7 +188,10 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
         place = institutions.get(connection,{}).get("name") or clean(account.get("conn_name"),"Financial institution")
         if id not in known and renumbered(held_accounts,answered,id,remote,place,clean(account.get("name"),"Account"),clean(account.get("currency"),"USD")):
             raise Problem(RENUMBERED)
-        ledger = dict(ledger=balance(account["balance"])) if "balance" in account else {}
+        try: ledger = dict(ledger=balance(account["balance"])) if "balance" in account else {}
+        except Problem:
+            if subtype!="other": raise
+            ledger = {}      # a fund or a coin that Atlas does not count may have more decimals
         if subtype=="other":
             unsupported[id] = dict(id=id,remoteAccountId=remote,connectionId=connection,institution=place,name=clean(account.get("name"),"Unrecognized account"),
                 currency=clean(account.get("currency"),"USD"),**ledger,source="simplefin")
@@ -213,9 +216,9 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
                 description=clean(row.get("description"),"Transaction"),counterparty=clean(row.get("description"),"Transaction"),
                 category=clean(extra.get("category"),"uncategorized"),type="credit" if n>=0 else "debit",status="pending" if pending else "posted",source="simplefin")
 
-        if broad or any(e["accountId"]==remote and e["code"].startswith("act") for e in errors): continue
         if id in held_accounts and rows_renumbered({k:r for k,r in before.items() if r.get("source")=="simplefin" and r.get("accountId")==id},sent):
             raise Problem(RENUMBERED)
+        if broad or any(e["accountId"]==remote and e["code"].startswith("act") for e in errors): continue
         inside = lambda r:r.get("source")=="simplefin" and r.get("accountId")==id and r.get("date")>=start_day
         gone = [k for k,r in data["transactions"].items() if inside(r) and k not in sent]
         held = sum(map(inside,before.values()))

@@ -1,6 +1,7 @@
 """FIN-06, the connection to SimpleFIN, against a pretend one. BANK-1, 2, 3, 5, 6 and 7. Everything here is made up.
 The merge is a small stand-in here, apart from one test: test_bank_merge.py is where the real one is checked."""
 import asyncio, base64, io, json, logging, os, stat, tempfile, threading, unittest
+from datetime import datetime, timezone
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -61,7 +62,7 @@ class Connect(BankCase):
         post,get = self.asked
         self.assertEqual(("POST",CLAIM,b""),(post.method,str(post.url),post.content)); self.assertNotIn("authorization",post.headers)
         self.assertEqual(("GET",HOST,"/simplefin/accounts","Basic "+BASIC),(get.method,get.url.host,get.url.path,get.headers["authorization"]))
-        self.assertEqual(dict(version="2",pending="1",**{"start-date":str(int((self.clock//86400-90)*86400))}),dict(get.url.params))
+        self.assertEqual(dict(version="2",pending="1",**{"start-date":str(int((self.clock//86400-89)*86400))}),dict(get.url.params))
         self.assertEqual("",get.url.userinfo.decode())
         now = self.bank(); at = bank.iso(self.clock)
         self.assertEqual((True,at,at,dict(at=at,ok=True,why=None),False,1),(now["connected"],now["since"],now["last_good"],now["last_try"],now["running"],now["summary"]["added"]))
@@ -80,7 +81,7 @@ class Connect(BankCase):
         self.connect(given=token(CLAIM.replace(HOST,beta))); self.assertEqual({beta},{r.url.host for r in self.asked})
     def test_a_used_token(self):
         self.claimed = httpx.Response(403)
-        self.assertIn("already used",self.connect(422)["detail"]); self.assertFalse(self.bank()["connected"]); self.assertFalse(bank.file().exists())
+        self.assertIn("already used",self.connect(422)["detail"]); self.assertFalse(self.bank()["connected"]); self.assertNotIn("access",bank.load())
         self.claimed = httpx.Response(500); self.assertIn("500",self.connect(422)["detail"])
     def test_only_the_two_hosts_over_https(self):
         for bad in ("https://evil.example/claim/x",f"http://{HOST}/claim/x",f"https://{HOST}.evil.example/claim/x",f"https://u:p@{HOST}/claim/x",f"https://@{HOST}/x",
@@ -103,6 +104,15 @@ class Connect(BankCase):
         for zone in ("Nowhere/Here","../etc","America"):
             self.act("connect",422,token=token(),zone=zone)
         self.assertEqual([],self.asked)
+    def test_a_file_that_cannot_be_written_keeps_the_token(self):
+        with patch.object(bank,"save",side_effect=PermissionError("made up")): self.connect(503)
+        self.assertEqual([],self.asked); self.connect(); self.assertTrue(self.bank()["connected"])
+    def test_how_far_back(self):
+        self.connect()
+        for newest,days in (("2026-12-28",44),(None,89)):
+            with bank.store() as c: c.execute("UPDATE ledger_transactions SET source='simplefin',day=?",(newest,) if newest else ("2020-01-01",))
+            at = datetime(2026,12,30,18,tzinfo=timezone.utc).timestamp()
+            self.assertEqual({44:"2026-11-16",89:"2026-10-02"}[days],bank.since(at))
     def test_only_once(self):
         self.connect(); self.assertIn("Disconnect first",self.connect(409)["detail"]); self.assertEqual(2,len(self.asked))
     def test_only_the_owner(self):
@@ -114,7 +124,7 @@ class Connect(BankCase):
         for method,path in (("get",""),("post","/connect"),("post","/sync"),("post","/disconnect")):
             more = dict(json=dict(token=token(),zone="UTC") if path=="/connect" else {}) if method=="post" else {}
             self.assertEqual(401,getattr(self.http,method)("/v1/bank"+path,**more).status_code)
-        self.assertEqual([],self.asked); self.assertFalse(bank.file().exists())
+        self.assertEqual([],self.asked); self.assertNotIn("access",bank.load())
 
 class Failures(BankCase):
     def setUp(self):
