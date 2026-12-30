@@ -71,7 +71,10 @@ class Web:
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
         if limit in self.slow or limit=="workday" and self.row>=IN_A_ROW: raise Stopped(SLOWED)
         for again in range(len(WAITS)+1):
-            code,data,retry = self.send(url,params,body,host,limit=="workday")
+            try: code,data,retry = self.send(url,params,body,host,limit=="workday")
+            except Trouble:
+                if again: self.gave_up = True      # refused, and no later answer cleared it
+                raise
             wanted = pause(retry) if code in (429,503) else 0
             if code!=429 and not wanted: break
             if limit!="workday":

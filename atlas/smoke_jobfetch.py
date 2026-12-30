@@ -122,6 +122,17 @@ with browser() as b:
         # Signing out forgets the card and the order that was picked.
         page.locator("#hunt").wait_for(); page.evaluate("forgetHunt()"); expect(page.evaluate("!seek.versus&&!hunt.picked&&!document.querySelector('#fetch').children.length"),"MATCH-4 sign-out keeps the card or the order")
         page.close()
+    # FETCH-10. Employers only partly read are said on the card, which lists no failure for them.
+    with atlas(True) as url:
+        call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(kept.own())); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))
+        page = b.new_page(viewport=dict(width=390,height=844)); page.on("pageerror",lambda e:errors.append(str(e)))
+        part = dict(ok=True,why="the site asked Atlas to slow down",added=0,found=30,closed=0,waiting=14,skipped=0)
+        last = dict(at="2026-12-30T12:00:00+00:00",added=0,sources=[dict(part,name="Alder Parks (workday)"),dict(part,name="Birch Parks (workday)"),dict(name="Remotive",ok=True,why="asked a short time ago",added=0)])
+        def partly(route):
+            answer = route.fetch(); route.fulfill(response=answer,json={**answer.json(),"last":last})
+        page.route("**/v1/job-search/fetch",partly); sign_in(page,url); section(page,"Apps"); card = page.locator("#fetch")
+        card.get_by_text("2 employers only partly read: the site asked Atlas to slow down. 28 postings left for the next fetch.",exact=False).wait_for()
+        expect("failed" not in card.inner_text(),"FETCH-10 a partly read employer is called failed"); every(page,"partly"); page.close()
     # A card opened while a run goes on is asked for at once, not after the run.
     with atlas(True) as url:
         call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(kept.own())); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))

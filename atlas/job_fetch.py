@@ -65,7 +65,6 @@ def unread(searches):
 def read(site,cfg,web,settings,known,dropped):
     """(IDs listed, read in full, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
     IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
-    web.next_source()
     if site in sources.REMOTE_BOARDS: found,whole,details = sources.REMOTE_BOARDS[site](cfg,web),False,{}
     else: found,whole,details = sources.COMPANY[site](cfg,web)
     listed = {j.id for j in found}
@@ -171,12 +170,13 @@ def run():
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
     web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if t>core.now()}),[],0
-    turns = dict(unreached=[],refused=[])
-    for name,site,cfg in in_turn(planned(searches),data.get("turns",{})):
+    before,turns,done = data.get("turns",{}),dict(unreached=[],refused=[]),set()
+    for name,site,cfg in in_turn(planned(searches),before):
         boards = data.get("boards",{})
         if site in sources.REMOTE_BOARDS and 0<=core.now()-boards.get(site,0)<BOARD_GAP:
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
-        result = dict(name=name,ok=False,why=None,added=0)
+        result,stopped = dict(name=name,ok=False,why=None,added=0),False
+        web.next_source()      # here, so that nothing of the last source is taken for this one's
         try:
             asked = moment()
             with store() as c:
@@ -186,22 +186,27 @@ def run():
             with store() as c:
                 n,closed = apply(c,site,cfg,settings,listed,whole,new,out,same)
                 result.update(ok=True,why=cut,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
-            reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])      # when it was read (JOB-08)
-            today = [t for t in old if t[:10]==asked[:10]]
-            reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]
+            if not cut:      # when it was read (JOB-08). One read only in part shows nothing about what was not brought
+                reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])
+                today = [t for t in old if t[:10]==asked[:10]]
+                reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]
         except sources.Trouble as error:
-            result["why"] = str(error)
-            if site=="workday" and isinstance(error,sources.Stopped): turns["unreached"].append(board(site,cfg))
+            result["why"],stopped = str(error),isinstance(error,sources.Stopped)
         except (ValueError,TypeError,LookupError,AttributeError,RecursionError) as error:
             result["why"] = "answer not readable"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
         except Exception as error:
             result["why"] = "Atlas could not store what it gave"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
-        if web.gave_up: result.update(requests=web.source,wait=web.named); turns["refused"].append(board(site,cfg))
+        if web.gave_up: result.update(requests=web.source,wait=web.named)
+        if site=="workday":      # whose turn comes first next time (FETCH-11). It is kept until the employer is read
+            key = board(site,cfg); done.add(key)
+            turn = "refused" if web.gave_up else "unreached" if stopped else None if result["ok"] else next((t for t in turns if key in before.get(t,())),None)
+            if turn: turns[turn].append(key)
+            data["turns"] = {t:[*(k for k in before.get(t,()) if k not in done),*turns[t]] for t in turns}      # also right if the run stops half way
         # A failed request counts too: it was asked. So does how long a site wants to be left alone.
         if site in sources.REMOTE_BOARDS and web.source: data.setdefault("boards",{})[site] = core.now()
         for limit,seconds in web.asked.items(): data.setdefault("later",{})[limit] = core.now()+seconds
         web.asked.clear()
-        with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later","read") if k in data}})
+        with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later","read","turns") if k in data}})
         results.append(result)
     with store() as c:
         data = state(c)
