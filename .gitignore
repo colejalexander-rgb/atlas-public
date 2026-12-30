@@ -20,6 +20,9 @@ chatgpt*.json
 chatgpt*.new
 bank.json
 bank.*.new
+# The keys and phones for alerts
+push.json
+push.*.new
 # The owner's own words for the finance figures
 /finance/owner.json
 # The real list of drop zones

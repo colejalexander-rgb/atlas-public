@@ -22,10 +22,29 @@
 | Can another job start? | AG5a–c, [meter](process/specs/FUEL-01.md), [display](process/specs/FUEL-02.md) | Current reading, reserve, reset and existing attempts |
 | Did a worker really stop? | [Loop](process/specs/LOOP-01.md), atlas/test_loop.py | Inspect the final attempt and preserve the recorded verdict |
 
+## Small changes and large ones
+
+Agreed by the owner on 30 December 2026. It decides how much is written and who reads it. It weakens no safety rule.
+
+A change is **small** when it fixes or corrects something already agreed, can be read in one sitting and touches none of these:
+
+- a change to what was agreed, or a new feature
+- sign-ins, permissions, secrets, approvals or Stop all work
+- what agents may do: their sandbox, limits and allowance
+- stored data: how it is written, merged, imported, undone, deleted, moved, backed up or restored
+- how money figures are worked out
+- a connection outside the computer, control of a device, spending or deployment
+- a dependency, the checks and workflows, or the rules for assistants
+
+A small change needs tests of what it changes and a short description in the pull request: that it is small, what changed, how it was checked, what was skipped and how to undo it. It needs no new spec and no second reader. Of the numbered steps below, only step 4 applies, for what it changes. Correct any page the change makes wrong.
+
+Everything else is **large or risky**. It gets a written spec before the code and a second reader before the merge, by the steps below. When in doubt, treat a change as large.
+
+For both, the rest holds: your own branch, every check passing on the final commit, nothing personal in the repository, the owner's yes where it is asked for, a merge commit and the handoff rules.
+
 ## Delivery record
 
-
-Use one feature record per outcome. Keep the record in [SPEC.md](SPEC.md) or link a versioned Markdown file from it. For a documentation correction, use the PR description and mark irrelevant steps with a reason. Follow [AGENTS.md](AGENTS.md) for access and environment limits.
+For a large or risky change, use one feature record per outcome. Keep the record in [SPEC.md](SPEC.md) or link a versioned Markdown file from it. For a documentation correction, use the PR description and mark irrelevant steps with a reason. Follow [AGENTS.md](AGENTS.md) for access and environment limits.
 
 ## Reuse before building
 
@@ -39,6 +58,8 @@ For agent work, check the archived Harness quota freshness rules and routing tes
 
 ## Before implementation
 
+For a large or risky change.
+
 1. Read the current project brief and the relevant notes in shared memory, following [MEMORY.md](process/MEMORY.md). Check the open PRs, branch, working tree and latest roadmap. Record the source revision and original request or a private reference. Keep private details outside Git.
 2. Give the outcome a stable ID and revision. Describe what the user should see, exclusions, affected packages and dependencies. Give each acceptance check an ID, concrete input, expected result and verification method. Link the baseline commit before implementation. Preserve that baseline when scope changes. Record the reason, decision and new revision separately.
 3. Order tasks by dependency. Identify the smallest demonstration, failure cases, data at risk and rollback target. Work on an isolated branch. Preserve unrelated changes.
@@ -46,7 +67,7 @@ For agent work, check the archived Harness quota freshness rules and routing tes
 ## Verification and acceptance
 
 4. Test each criterion, including applicable denial, replay, restore and isolation paths. Record command, environment, tested SHA, actual result and skips. Keep simulated and live evidence separate. A skip remains unverified.
-5. A different assistant compares the baseline request and spec with the entire diff and reruns key checks. Record reviewer, reviewed SHA, gaps by ID and retest evidence. Revisit affected checks after fixes. Self-review leaves independent review open.
+5. For a large or risky change, a different assistant compares the baseline request and spec with the entire diff and reruns key checks. Record reviewer, reviewed SHA, gaps by ID and retest evidence. Revisit affected checks after fixes. Self-review leaves independent review open.
 6. Show the user the agreed example and any deviations. Record acceptance, rejection or pending status with the decision source. Keep merge, release and live verification separate. For an authorized release, record the prior version, verify a restore before data changes, smoke-test the released revision and compare with expected results. On failure stop writes, revert the change, restore affected data if needed and repeat the checks.
 7. Update the project docs, requirement index and [roadmap](ROADMAP-STATUS.md). Write a dated GitHub handoff in process/handoffs with commit, evidence, open risks and next action. Only the reviewed writer reconciles it against a freshly read brief. A stale or conflicting update stays pending.
 
