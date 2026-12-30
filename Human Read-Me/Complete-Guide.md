@@ -985,6 +985,19 @@ Finance, Job Search, GigCheck and Burble have pages for your own records now. St
 
 Each app is compared with the old one on the same input, and has a tested way back. The old app keeps running until you say its replacement is right. Nothing is deleted without your separate yes.
 
+#### Also next: Atlas as the place where you build software
+
+You want your future software to be made through Atlas, whether a project is public or private. This is a plan. The first step is done and the second is next. Each step is useful alone:
+
+1. **Public projects are tested by GitHub**, which is free for them.
+2. **You see every change and its tests in Atlas**, on your phone too.
+3. **Private projects are tested by Atlas on your desktop**, in a sealed box and at no cost per minute. Tests wait while you play or while the desktop is off.
+4. **You give a task to one of your agents**, and it builds the change in the sealed box. A second agent checks it, and it comes back to you for a decision. These are the agents Atlas already has, with their switches, their weekly allowance and their map. Today they practise with a pretend AI.
+5. **A new project starts ready**, with its rules and tests in place.
+6. **You approve each release** and can go back to the version before.
+
+GitHub keeps the code, so losing the desktop never loses your work. The goals and safety rules are in [the full plan](../process/specs/DEV-01.md).
+
 #### Also open: finish the foundation
 
 - Get ChatGPT's review of the latest fixes.
