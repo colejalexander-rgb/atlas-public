@@ -4,3 +4,5 @@ name: atlas
 services:
   atlas:
     restart: unless-stopped
+    environment:
+      ATLAS_LIVE_STATUS: ${ATLAS_LIVE_STATUS:-}   # "on" lets Atlas take real readings, see HOST.md section 8

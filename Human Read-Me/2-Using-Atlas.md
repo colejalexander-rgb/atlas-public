@@ -218,7 +218,7 @@ The box above the map chooses the last 7 days, 30 days or year. New messages app
 
 ### Development
 
-**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. For now it only has made-up ones, because the program that asks GitHub is not running yet. Open **Choose the projects** and press **Add sample changes** to try it.
+**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
 The changes are sorted by what they need:
 
