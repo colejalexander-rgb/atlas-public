@@ -158,11 +158,13 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. **It is weather arithmetic, not a safety decision.**
 
+**In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
+
 **Try it.** In the `burble` folder, with Node, a free program that runs this kind of code:
 
     node test.js
 
-**Not yet.** It fetches no weather and has no page in Atlas.
+**Not yet.** Your drop zones and settings have to be brought over from the older app first. The load boards are not in Atlas.
 
 ## Parked projects
 
@@ -187,7 +189,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 | Finance | Its records can be copied over, and a page to read them |
 | Job Search | Its postings, ratings and decisions can be copied over, and a page to read them |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
-| Burble | Its weather scores, without a page |
+| Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
 | Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
 | Harness | Nothing. You decided not to bring it over |
 

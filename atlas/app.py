@@ -100,8 +100,8 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 
 HERE = Path(__file__).parent
-# The offer calculator is GigCheck's own code and the finance figures are finance/figures.js, placed inside the one script the page may run.
-PAGE = (HERE/"index.html").read_text(encoding="utf-8").replace("/*GIGCHECK*/",(HERE.parent/"gigcheck/core.js").read_text(encoding="utf-8"),1).replace("/*FIGURES*/",(HERE.parent/"finance/figures.js").read_text(encoding="utf-8"),1)
+# The offer calculator is GigCheck's own code, the finance figures are finance/figures.js and the drop zone scores are burble/weather.js, placed inside the one script the page may run.
+PAGE = (HERE/"index.html").read_text(encoding="utf-8").replace("/*GIGCHECK*/",(HERE.parent/"gigcheck/core.js").read_text(encoding="utf-8"),1).replace("/*FIGURES*/",(HERE.parent/"finance/figures.js").read_text(encoding="utf-8"),1).replace("/*BURBLE*/",(HERE.parent/"burble/weather.js").read_text(encoding="utf-8"),1)
 # Name the page's one script by its hash. Anything injected into the page cannot run.
 SCRIPT = base64.b64encode(hashlib.sha256(re.search(r"<script>([\s\S]*?)</script>",PAGE)[1].encode()).digest()).decode()
 HEADERS = {

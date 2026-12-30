@@ -40,7 +40,7 @@ The owner's Job Search records are kept the same way by atlas/job_search.py. job
 
 The owner's chat is the one part that can reach an AI service, and it is off until `ATLAS_CHAT=on`. atlas/chat.py keeps the conversations in atlas.db. atlas/chatgpt.py talks to OpenAI and keeps the sign-in in chatgpt.json beside the database, which no backup reads.
 
-The owner's Burble settings and drop zone list are the fourth, kept by atlas/burble.py. atlas/burble_weather.py is the only other code in the portal that can ask anything outside the home. It asks two public weather services and is off unless `ATLAS_BURBLE_WEATHER=on`, which no compose file passes on.
+The owner's Burble settings and drop zone list are the fourth, kept by atlas/burble.py. atlas/burble_weather.py is the only other code in the portal that can ask anything outside the home. It asks two public weather services and is off unless `ATLAS_BURBLE_WEATHER=on`. atlas/compose.yaml passes that on, empty unless the owner sets it. burble/weather.js scores that weather inside the page, and the page asks for it only when it is opened, when a setting is saved or when the owner presses the button.
 
 ## Installed programs nobody has inspected
 

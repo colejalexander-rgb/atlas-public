@@ -140,7 +140,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
 | `monitoring` | A watcher that notices, from another computer, when Atlas goes silent |
 | `process` | The working rules, agreed specifications and list of requirements |
-| `burble` | Burble: weather scores for a drop zone, as numbers only. It has no screen yet |
+| `burble` | Burble: weather scores for a drop zone. The page in Atlas uses them |
 | `parked` | Older projects set aside for later |
 | `.github` | Settings GitHub uses when someone proposes a change |
 
@@ -436,7 +436,7 @@ The figures come from the readings you type in, so for now this is practice.
 
 #### Apps
 
-This has a page each for **Job Search**, **GigCheck** and **Finance**. What you see depends on how you signed in:
+This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble**. What you see depends on how you signed in:
 
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
@@ -455,6 +455,8 @@ What is left of your weekly goal always comes first.
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
 **Finance** is also a copy for reading only. It shows what you own and owe, each account with the date of its balance, this month's and last month's spending, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. Bills, budget and how long the cash lasts are not there yet.
+
+**Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
 
 [Your Apps](#3-your-apps) explains each one.
 
@@ -700,11 +702,13 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. **It is weather arithmetic, not a safety decision.**
 
+**In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
+
 **Try it.** In the `burble` folder, with Node, a free program that runs this kind of code:
 
     node test.js
 
-**Not yet.** It fetches no weather and has no page in Atlas.
+**Not yet.** Your drop zones and settings have to be brought over from the older app first. The load boards are not in Atlas.
 
 ### Parked projects
 
@@ -729,7 +733,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 | Finance | Its records can be copied over, and a page to read them |
 | Job Search | Its postings, ratings and decisions can be copied over, and a page to read them |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
-| Burble | Its weather scores, without a page |
+| Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
 | Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
 | Harness | Nothing. You decided not to bring it over |
 
@@ -977,7 +981,7 @@ This is the nine-step list explained in [Home Setup](#4-home-setup-explained). A
 
 #### Next: finish bringing your older apps in
 
-Finance, Job Search and GigCheck have pages for your own records now. Still to come: bills, budget and how long the cash lasts, changing a Job Search decision, reading an offer on the phone, Burble's weather and page, and a way for newer records to come over.
+Finance, Job Search, GigCheck and Burble have pages for your own records now. Still to come: bills, budget and how long the cash lasts, changing a Job Search decision, reading an offer on the phone, and a way for newer records to come over.
 
 Each app is compared with the old one on the same input, and has a tested way back. The old app keeps running until you say its replacement is right. Nothing is deleted without your separate yes.
 

@@ -7,6 +7,7 @@ COPY atlas/adapters ./adapters
 COPY bridge/bridge.py bridge/sample-GigCheck-shifts.csv /srv/bridge/
 COPY finance/finance.py finance/bills.py finance/figures.js /srv/finance/
 COPY gigcheck/core.js /srv/gigcheck/
+COPY burble/weather.js /srv/burble/
 COPY sdr/sdr.py /srv/sdr/
 COPY media/media.py /srv/media/
 USER 10001
