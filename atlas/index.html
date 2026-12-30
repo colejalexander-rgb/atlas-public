@@ -60,7 +60,7 @@ section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 /* Job Search: the list, and beside it the posting that is open. On a narrow page the posting takes the place of the list. */
 .sift{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.sift label{min-width:0}.sift label:first-child{grid-column:1/-1}#hunt .field{min-width:0;min-height:44px;margin-bottom:10px}
 .post{display:block;width:100%;text-align:left;margin:0;border-width:1px 0 0;border-color:var(--line);border-radius:0;padding:10px 12px;font-weight:400}.post>*{display:block;overflow-wrap:anywhere}.post>*+*{margin-top:2px}.post b{font-size:15px}.post small{line-height:1.45}.post[aria-current=true]{background:var(--open);box-shadow:inset 3px 0 var(--accent)}
-#fetch ul{margin:6px 0;padding-left:20px}#fetch:has(+#hunt.reading){display:none}#hunt.reading .sift,#hunt.reading .tally,#hunt.reading div.told,#hunt.reading .listed{display:none}.posting>button{margin-bottom:12px}.posting{overflow-wrap:anywhere}.posting:empty{display:none}.posting pre{font:15px/1.55 var(--sans);background:none;border:0;padding:0;margin:8px 0}.posting ul{margin:6px 0;padding-left:20px}.away{display:inline-flex;align-items:center;min-height:44px}.turn{display:flex;align-items:center;gap:12px;margin-top:12px}
+#fetch ul{margin:6px 0;padding-left:20px}#fetch:has(+#hunt.reading){display:none}#hunt.reading .sift,#hunt.reading .tally,#hunt.reading div.told,#hunt.reading .listed{display:none}.posting>button{margin-bottom:12px}.posting{overflow-wrap:anywhere}.posting:empty{display:none}.posting pre{font:15px/1.55 var(--sans);background:none;border:0;padding:0;margin:8px 0}.posting ul{margin:6px 0;padding-left:20px}.away,a.service-open{display:inline-flex;align-items:center;min-height:44px}#keys summary{padding-block:13px}.turn{display:flex;align-items:center;gap:12px;margin-top:12px}
 div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}div.told p{margin:0;color:var(--ink);overflow-wrap:anywhere;min-width:0}.told:empty,.told>:empty{display:none}p.told{color:var(--ink)}.job-row{border-top:1px solid var(--line)}.job-row .post{border-top:0}.quick{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px 10px}.quick button{padding:8px 12px;font-size:14px}.decision .quick{padding:0;margin:8px 0}.decision{border:solid var(--line);border-width:1px 0;padding-bottom:12px;margin:12px 0}.decision>h3{margin-top:12px}.decision form button{margin-bottom:8px}.decision h4{margin:12px 0 0;font-size:14px}.decision fieldset{border:0;padding:0;margin:0 0 8px;min-width:0}.decision legend{padding:0}.decision [aria-disabled=true]{opacity:.6}.decision .notice{border:1px solid var(--warn);border-radius:var(--radius);padding:0 12px 8px;margin:12px 0}
 @media(min-width:700px){.decision fieldset{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.decision legend,.decision fieldset>p{grid-column:1/-1}.sift{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.sift label:first-child{grid-column:auto}}
 @media(min-width:1100px){#hunt:not(.reading) .post{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2px 24px}#hunt:not(.reading) .post>*{margin:0;grid-column:1}#hunt:not(.reading) .post>.money{grid-area:1/2}#hunt:not(.reading) .post>.stage{grid-area:2/2}#hunt.reading .sift{display:grid}#hunt.reading .tally{display:block}#hunt.reading div.told{display:flex}#hunt:not(.reading) .job-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:center}#hunt:not(.reading) .quick{justify-content:end}#hunt:not(.reading) .quick{padding:10px 12px}#hunt.reading .listed{display:block}#hunt.reading .panes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}#hunt.reading .posting{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;margin:0}}
@@ -154,7 +154,7 @@ async function sync(action){
  busy=true
  try{
  const r=await fetch(action?'/event':'/state',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:crypto.randomUUID(),revision:rev,action})}:{cache:'no-store'})
- if(r.status===404)return noDemo(await r.json())
+ if(r.status===404)return noDemo()
  if(!r.ok)throw Error()
  const state=await r.json()
  rev=state.revision;step=state.step
@@ -188,20 +188,16 @@ if(location.hostname.endsWith('.ts.net')){
  $('nav').hidden=true
  $('#view').hidden=true
  $('#demo-row').hidden=true
- // The demo is never here. Atlas is only asked whether the practice parts are left out.
- fetch('/state',{cache:'no-store'}).then(r=>r.status===404&&r.json().then(noDemo)).catch(()=>{})
-}else sync()
+}else if(document.documentElement.dataset.bare===undefined)sync()
 let session=0, privateMode=globalThis.location?.hostname.endsWith('.ts.net')||false, credential='', overview=null
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n}
 const ws=$('#ws-content'), wm=$('#ws-message')
 // PAGE-01. bare: Atlas leaves the practice parts out, so nothing made up is offered and the header never calls a record sample data.
 let bare=false,demoGone=false,offerApps=null
-function noDemo(why){
+function noDemo(){
  demoGone=true
  for(const p of practice)$(p).hidden=true
  $('#control').open=true
- if(why?.detail!=='Practice off'||overview)return
- bare=true;plainSignIn();$('.tag').textContent=LIVE_ONLY
 }
 // The sign-in of an installed Atlas says nothing about a sandbox or a pretend AI.
 function plainSignIn(){$('#signin>p').textContent='The credential stays in page memory.';$('#signin>label').textContent='Credential'}
@@ -275,7 +271,10 @@ function showStatus(s,problem,device){
  box.append(el('h2',headline[state]))
  if(problem)box.append(el('p',problem))
  else if(!s||(!s.sources.length&&!s.alerts.length))box.append(el('p','No host has reported yet.'))
- else for(const a of s.alerts)box.append(el('p',(a.level==='problem'?'Alert: ':'Unknown: ')+a.text))
+ else{
+  if(bare&&!s.sources.length)box.append(el('p','No host has reported yet.'))
+  for(const a of s.alerts)box.append(el('p',(a.level==='problem'?'Alert: ':'Unknown: ')+a.text))
+ }
  for(const w of wrong)box.append(el('p','Alert: '+w))
  if(missing.length)box.append(el('p','Unknown: No current desktop reading for '+missing.join(', ')))
  const cards=problem||!s?[]:s.sources.map(h=>{
@@ -338,7 +337,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text.
@@ -670,7 +669,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tabs').classNam
 const focusTab=()=>[...document.querySelectorAll?.('#tabs [aria-current=true],#tabs .here')||[]].concat($('#menu')).find(n=>n?.offsetParent)?.focus()
 function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
- const held=[...$('#tabs').children].indexOf(document.activeElement),open=name===tab&&$('#tabs').className!=='tabs'
+ const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs'
  if(tab==='Agents'&&name!==tab)lostAgents()
  // Work and Development share one list. Coming from elsewhere, what is left of it is old.
  if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
@@ -679,7 +678,7 @@ function showTab(name){
  more.className=main.includes(tab)?'more':'more here';more.onclick=()=>openMore($('#tabs').className==='tabs')
  $('#tabs').replaceChildren(...tabs.map(t=>{const n=el('button',t);n.ariaCurrent=String(t===tab);if(!main.includes(t))n.className='extra';n.onclick=()=>{openMore(false);showTab(t);focusTab();globalThis.scrollTo?.(0,0)};return n}),more)
  openMore(open);drawOld()
- $('#tabs').children[held]?.focus?.()
+ if(held)[...$('#tabs').children].find(n=>n.textContent===held)?.focus?.()
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
  if(bare&&overview)showTag()
@@ -1055,7 +1054,7 @@ async function askAgents(){
 const short=h=>h?h.slice(0,12):'none',said=e=>e||'none recorded',opened=new Set()
 function proof(where,label='Open evidence'){
  if(!/^https:\/\//.test(where||''))return el('span',said(where))
- const a=el('a',label);a.href=where;a.target='_blank';a.rel='noopener noreferrer';return a
+ const a=el('a',label);a.className='away';a.href=where;a.target='_blank';a.rel='noopener noreferrer';return a
 }
 function criterion(x,f){
  const r=x.result,box=item(x.id,!r?'missing':x.counts?'passed':r.commit!==f.commit?'out of date':r.status==='pass'?'not counted':r.status,'Expected: '+x.expected,'Actual: '+(r?r.actual:'nothing recorded'),
@@ -1225,7 +1224,7 @@ async function loadServices(){
  const row=control&&card.service,held=inside&&!row&&at.textContent
  servicesBox.replaceChildren(el('h2','Services'),el('p','Atlas only listens. It does not start, stop or call a service.'),...serviceList(d.services,owner),
   ...(d.services.length?[]:[el('p','No service is listed yet.')]),
-  ...(d.retired.length?[el('h2','Retired'),...d.retired.flatMap(s=>[item(s.name,'since '+day(s.retired)),historyOf(s),...(owner?[action('Bring back '+s.name,()=>api('services/'+s.id+'/retire',{revision:s.revision,retired:false}))]:[])])]:[]),
+  ...(d.retired.length?[el('h2','Retired'),...d.retired.flatMap(s=>[item(s.name+(bare&&s.simulated?' · sample data':''),'since '+day(s.retired)),historyOf(s),...(owner?[action('Bring back '+s.name,()=>api('services/'+s.id+'/retire',{revision:s.revision,retired:false}))]:[])])]:[]),
   ...(owner&&(sample||!bare)?[sample?action('Remove sample services',()=>api('services/sample/clear',{},true)):action('Add sample services',()=>api('services/sample',{},true))]:[]))
  if(row){
   const restored=[...servicesBox.children].find(n=>n.service===row)?.querySelector(control)
@@ -2539,7 +2538,8 @@ function showControls(data){
   rows.push(s.stopped?action('Resume work',()=>api('controls/resume',{revision:s.revision})):stop)
  }
  for(const a of data.approvals||[]){
-  if(!['waiting','approved'].includes(a.status))continue
+  // A restart of the pretend desktop and a pause of the pretend resolver are practice too.
+  if(!['waiting','approved'].includes(a.status)||bare&&['restart','dns-pause'].includes(a.action))continue
   rows.push(el('p',(a.status==='waiting'?'Waiting for approval: ':'Approved until '+new Date(a.expires_epoch*1000).toLocaleTimeString()+', once: ')+a.action+' '+a.target+', asked by '+a.actor))
   if(can('owner')&&a.status==='waiting')rows.push(action('Approve for 10 minutes',()=>api('approvals/'+a.id+'/approve',{minutes:10})),action('Deny',()=>api('approvals/'+a.id+'/deny',{})))
   if(!can('owner')&&a.status==='approved'&&a.action==='restart')rows.push(action('Restart once',()=>api('home',{action:'restart',revision:a.revision,approval:a.id})))
@@ -2720,7 +2720,7 @@ async function refresh(){
  }
  }
  const remote=el('a','Open Chrome Remote Desktop')
- remote.href='https://remotedesktop.google.com/access';remote.target='_blank';remote.rel='noopener noreferrer'
+ remote.className='away';remote.href='https://remotedesktop.google.com/access';remote.target='_blank';remote.rel='noopener noreferrer'
  const remoteLine=el('p','');remoteLine.append(remote)
  ws.append(remoteLine)
  showLive(data)
@@ -3142,7 +3142,7 @@ async function openFind(keys){
  if(current!==session||mine!==asking||!find.open)return
  find.loading=false
  if(s.value)things.push(...s.value.services.map(x=>({name:x.name,kind:'service · '+x.state+(x.simulated?' · sample data':''),extra:x.group,trouble:x.state!=='running',run:()=>{opened.add('service '+x.id);goTo('Services',()=>[...servicesBox.children].find(n=>n.service===x.id)?.firstChild)}})))
- if(f.value)things.push(...f.value.features.map(x=>({name:x.id+' · '+x.title,kind:'feature · '+x.stage,extra:'',run:()=>{opened.add(x.id);goTo('Development',()=>[...featuresBox.children].find(n=>n.feature===x.id)?.firstChild)}})))
+ if(f.value)things.push(...f.value.features.map(x=>({name:x.id+' · '+x.title,kind:'feature · '+x.stage+(bare&&x.simulated?' · sample data':''),extra:'',run:()=>{opened.add(x.id);goTo('Development',()=>[...featuresBox.children].find(n=>n.feature===x.id)?.firstChild)}})))
  if(g.value)things.push(...g.value.changes.map(x=>({name:x.title,kind:'change · '+changeState(x)+(x.mine?'':' · from someone else')+(x.simulated?' · sample data':''),extra:x.repo+' '+x.number+' '+(x.task?.id||''),trouble:x.need==='failed'||x.need==='ready',run:()=>goChange(x)})))
  if(m.value)things.push(...m.value.nodes.filter(n=>n.agent).map(n=>({name:n.name,kind:'agent · '+stand(n.agent)[1],extra:n.id+' '+n.agent.duty,trouble:stand(n.agent)[1]==='waiting',run:()=>goAgent(n.id)})))
  const lost=[s.value?'':'services',g.value?'':'open changes',f.value?'':'features',m.value?'':'agents'].filter(Boolean)
@@ -3191,4 +3191,6 @@ $('#show-token').onclick=()=>showToken($('#token').type==='password')
 $('#connect').onclick=async()=>{const typed=$('#token').value.replace(/[\r\n\t]+/g,'').trim();if(overview&&!typed)return again($('#connect'));if(typed&&typed!==credential){pendingWrites.clear();if(overview){overview=null;signedIn(false)}}const current=++session;ws.replaceChildren();credential=typed||credential;$('#token').value='';try{await refresh();if(current===session){signedIn(true);wm.textContent="Signed in to Atlas"}}catch(e){if(current!==session)return;wm.textContent=e.message+(typed&&/revoked identity/.test(e.message)?'. You entered '+typed.length+' characters'+(/\s/.test(typed)?', with a space inside':'')+'. A sign-in made by Atlas has 43 and no spaces.':'');overview=null;signedIn(false)}}
 function leave(why){session++;pendingWrites.clear();credential='';endPasskey(passkeys.token);passkeys.token='';devicesBox.replaceChildren();deviceName.value='';deviceSaid.textContent='';overview=null;$('#token').value='';signedIn(false);wm.textContent=why}
 $('#disconnect').onclick=()=>leave('Disconnected')
+// An installed Atlas marks the page it serves (PAGE-01): no demo, and nothing called sample data before anyone signs in.
+if(document.documentElement?.dataset?.bare!==undefined){bare=true;noDemo();plainSignIn();$('.tag').textContent=LIVE_ONLY;document.body.classList.toggle('bare',true)}
 </script></html>

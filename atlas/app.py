@@ -180,10 +180,8 @@ async def private_access(request,call_next):
                  and "https" in (request.url.scheme,forwarded))
     if not allowed:
         return JSONResponse({"detail":"Invalid host or transport"},400)
-    if request.url.path.rstrip("/") in ("/state","/event"):
-        # The page reads "Practice off" as: no demo before the sign-in, and nothing to call sample data (PAGE-01).
-        if not sections.practice(): return JSONResponse({"detail":"Practice off"},404)
-        if private: return JSONResponse({"detail":"Practice disabled"},404)
+    if (private or not sections.practice()) and request.url.path.rstrip("/") in ("/state","/event"):
+        return JSONResponse({"detail":"Practice disabled"},404)
     return await call_next(request)
 
 app.add_middleware(Guard)      # added last, so it is asked first
@@ -225,7 +223,8 @@ def snapshot(c):
 
 @app.get("/")
 def home():
-    return HTMLResponse(PAGE)
+    # Without practice parts the page says so itself, so that nothing made up shows before Atlas has been asked (PAGE-01).
+    return HTMLResponse(PAGE if sections.practice() else PAGE.replace("<html lang=en>","<html lang=en data-bare>",1))
 
 @app.get("/state")
 def state():

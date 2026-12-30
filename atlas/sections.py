@@ -3,12 +3,12 @@
 With ATLAS_PRACTICE=off the practice parts are left out, so that an installed Atlas shows only what is real.
 Nothing is deleted: the routes, tables and records all stay. This only reads.
 """
-import re
+import json, re
 from settings import setting
 
 def practice():
     """Whether the made-up screens and buttons are offered. Only "off" leaves them out."""
-    return setting("PRACTICE")!="off"
+    return setting("PRACTICE").lower()!="off"
 
 def holds(c,query): return c.execute(f"SELECT EXISTS({query})").fetchone()[0]==1
 
@@ -35,17 +35,27 @@ def apps(c,actor):
 
 def notices(c,view):
     """alerts.view without what was told about sample hosts, resolvers and services. A notice keeps only its words, so a name is what tells."""
-    import services      # here, because app.py reads this file before the database it needs is set up
+    import alerts, services      # here, because app.py reads this file before the database it needs is set up
     def names(simulated): return {n for n, in c.execute("""SELECT source FROM readings WHERE json_extract(envelope,'$.simulated')=:s
-        UNION SELECT name FROM resolvers WHERE simulated=:s UNION SELECT name FROM services WHERE simulated=:s""",dict(s=simulated))}
+        UNION SELECT name FROM resolvers WHERE simulated=:s UNION SELECT name FROM services WHERE simulated=:s
+        UNION SELECT id FROM services WHERE simulated=:s""",dict(s=simulated))}
     real = names(0)
     # The practice buttons' own names count also once they are removed.
-    made_up = (names(1)|{"sample-computer","sample-laptop",*(x[1] for x in services.SAMPLES)})-real
-    def about(line,found): return any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])",line) for n in found)
+    made_up = (names(1)|{"sample-computer","sample-laptop",*(word for x in services.SAMPLES for word in x[:2])})-real
+    def word(name): return rf"(?<![\w-]){re.escape(name)}(?![\w-])"
+    def about(line,found): return any(re.search(word(n),line) for n in found)
+    def told(line):
+        """The line as it may be shown, or nothing. One that names a real one too is kept, and says that a sample is in it."""
+        if not about(line,made_up): return line
+        # The sample names go first: a real "Finance" is not named by "Sample Finance".
+        left = line
+        for name in sorted(made_up,key=len,reverse=True): left = re.sub(word(name),"",left)
+        return line+" · sample data" if about(left,real) else None
     kept = []
-    for notice in view["notices"]:
-        # A line that names a real one too is kept, and says that a sample is in it.
-        lines = [line+(" · sample data" if about(line,made_up) else "") for line in notice["lines"] if not about(line,made_up) or about(line,real)]
-        if lines: kept.append(dict(notice,lines=lines))
-    return dict(view,notices=kept,open=[a for a in view["open"] if a["source"] in real or not about(a["source"],made_up)],
+    # Every stored notice is looked at, so that newer sample ones cannot push a real one off the list.
+    for at,kind,lines in c.execute("SELECT at,kind,lines FROM notices ORDER BY id DESC"):
+        if shown := [t for line in json.loads(lines) if (t:=told(line))]:
+            kept.append(dict(at=alerts.iso(at),kind=kind,lines=shown,delivery="simulated"))
+        if len(kept)==alerts.SHOWN: break
+    return dict(view,notices=kept,open=[a for a in view["open"] if a["source"].split(":",1)[-1] not in made_up],
                 planned=[x for x in view["planned"] if x["source"] not in made_up])

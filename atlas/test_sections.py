@@ -22,7 +22,7 @@ class Sections(ApiCase):
     def receiver(self,name,simulated): self.ok("owner","radio/report",receiver=name,simulated=simulated,decoder="ok",headers=[])
     def test_unset_offers_everything_as_before(self):
         self.scoped("phone","read")
-        for value in (None,"","on","yes"):
+        for value in (None,"","on","yes","offline"):
             if value is not None: os.environ["ATLAS_PRACTICE"] = value
             self.assertEqual((True,EVERY,["Job Search","GigCheck","Finance","Burble"]),self.seen(),value)
             self.assertEqual((True,EVERY,["Job Search","GigCheck","Finance"]),self.seen("phone"),value)
@@ -91,9 +91,38 @@ class Sections(ApiCase):
         self.assertEqual(200,self.http.get("/state").status_code)
         self.off()
         for got in (self.http.get("/state"),self.http.get("/state/"),self.http.post("/event",json=event)):
-            self.assertEqual((404,{"detail":"Practice off"}),(got.status_code,got.json()))
+            self.assertEqual((404,{"detail":"Practice disabled"}),(got.status_code,got.json()))
         del os.environ["ATLAS_PRACTICE"]
         self.assertEqual(0,self.http.get("/state").json()["step"],"The refused event changed something")
+    def test_the_served_page_says_that_practice_is_off(self):
+        self.assertNotIn("data-bare>",self.http.get("/").text)
+        for value in ("off","OFF","Off"):
+            os.environ["ATLAS_PRACTICE"] = value
+            self.assertIn("<html lang=en data-bare>",self.http.get("/").text,value)
+    def test_a_real_name_inside_a_sample_name_does_not_keep_the_line(self):
+        self.ok("owner","services",id="finance",name="Finance")
+        self.ok("owner","services",id="pretend-finance",name="Sample Finance")
+        self.sql("UPDATE services SET simulated=1 WHERE id='pretend-finance'")
+        add = lambda line:self.sql("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",self.clock,"problem",'["%s"]'%line)
+        add("Sample Finance is stopped"); add("Finance is stopped"); add("Finance, Sample Finance are silent")
+        self.off()
+        lines = [line for n in self.get("owner","overview")["alerts"]["notices"] for line in n["lines"]]
+        self.assertEqual(["Finance, Sample Finance are silent · sample data","Finance is stopped"],lines)
+    def test_newer_sample_notices_do_not_push_a_real_one_away(self):
+        self.ok("owner","services",id="web",name="Web app")
+        self.sql("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",self.clock,"problem",'["Web app is stopped"]')
+        for _ in range(alerts.SHOWN+1):
+            self.sql("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",self.clock,"problem",'["sample-computer is down"]')
+        self.off()
+        self.assertEqual([["Web app is stopped"]],[n["lines"] for n in self.get("owner","overview")["alerts"]["notices"]])
+    def test_a_sample_service_has_no_open_alert(self):
+        self.ok("owner","services",id="pretend-web",name="Pretend web")
+        self.sql("UPDATE services SET simulated=1 WHERE id='pretend-web'")
+        for source in ("service:pretend-web","service:web"):
+            self.sql("INSERT INTO alerts(source,key,text,opened) VALUES(?,?,?,?)",source,"down",source+" is stopped",self.clock)
+        self.ok("owner","services",id="web",name="Web app")
+        self.off()
+        self.assertEqual(["service:web"],[a["source"] for a in self.get("owner","overview")["alerts"]["open"]])
     def test_the_installed_copy_leaves_practice_off(self):
         # The image holds no Compose files, so there is nothing to read there.
         for name,line in (("compose.installed.yaml","ATLAS_PRACTICE: ${ATLAS_PRACTICE:-off}"),("compose.yaml","ATLAS_PRACTICE: ${ATLAS_PRACTICE:-}")):
