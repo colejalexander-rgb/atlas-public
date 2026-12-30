@@ -1,7 +1,7 @@
 # Counts this copy's lines of code over time (LOC-01). Only the counts reach Atlas: no history, no Git.
-# The full Python image holds Git already, so nothing is installed. A copy without its history still builds.
-FROM python:3.12-trixie@sha256:6a5147c10864953ec4f0bfb231392018cf6eef451f6226a1355f8009864d4a31 AS lines
-RUN mkdir /out
+# Git is installed in this stage alone, which is thrown away. A copy without its history still builds.
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS lines
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/* && mkdir /out
 RUN --mount=type=bind,target=/src cd /src && python -B process/loc.py HEAD /out/loc.json || echo "Lines of code not counted here"
 
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
