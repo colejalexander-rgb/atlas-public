@@ -1,0 +1,257 @@
+"""ALERT-01, the sender, against a pretend Apple and a pretend phone. PUSH-1 to PUSH-5. No real phone and no real push service."""
+import base64, contextlib, io, json, logging, os, stat, threading, time, unittest
+from email.utils import formatdate
+from pathlib import Path
+from unittest.mock import patch
+import httpx, jwt
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from api_case import ApiCase, lasting
+import alerts, app, push, recovery
+
+MIN,HOUR = 60,3600
+HOST = "atlas.example.ts.net"
+b64,unb64 = push.b64,push.unb64
+def number(text): return ec.derive_private_key(int.from_bytes(unb64(text),"big"),ec.SECP256R1())
+
+class Phone:
+    """What an iPhone holds and does: its own key pair, and opening a message by RFC 8291."""
+    def __init__(self,name):
+        self.key,self.auth = ec.generate_private_key(ec.SECP256R1()),os.urandom(16)
+        self.point = push.point(self.key); self.endpoint = f"https://web.push.apple.com/SECRET-{name}"
+    def keys(self): return dict(endpoint=self.endpoint,p256dh=b64(self.point),auth=b64(self.auth))
+    def open(self,body):
+        salt,size,length = body[:16],int.from_bytes(body[16:20],"big"),body[20]
+        sender,sealed = body[21:21+length],body[21+length:]
+        assert length==65 and len(sealed)<=size and len(body)<=4096
+        shared = self.key.exchange(ec.ECDH(),ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),sender))
+        secret = push.derive(self.auth,shared,b"WebPush: info\0"+self.point+sender,32)
+        text = AESGCM(push.derive(salt,secret,b"Content-Encoding: aes128gcm\0",16)).decrypt(push.derive(salt,secret,b"Content-Encoding: nonce\0",12),sealed,None)
+        assert text[-1]==2
+        return json.loads(text[:-1])
+
+class PushCase(ApiCase):
+    def setUp(self):
+        super().setUp(); os.environ["ATLAS_TS_HOST"] = HOST
+        self.asked,self.answers = [],{}      # answers: what Apple says to one phone, else 201
+        for p in (patch.object(push,"TRANSPORT",httpx.MockTransport(self.apple)),patch.object(push,"_unsaved",None),patch.object(push,"_signed",{})): p.start(); self.addCleanup(p.stop)
+        with push.store() as c: pass
+    def apple(self,request):
+        self.asked.append(request); given = self.answers.get(str(request.url),201)
+        if isinstance(given,Exception): raise given
+        return given if isinstance(given,httpx.Response) else httpx.Response(given)
+    def phone(self,name="one"):
+        push.public(); p = Phone(name); p.id = push.add(**p.keys()); return p
+    def notice(self,*lines,kind="problem",ago=0):
+        self.sql("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",self.clock-ago,kind,json.dumps(lines))
+    def pass_(self,seconds=20): self.clock += seconds; before = len(self.asked); push.tick(); return self.asked[before:]
+    def got(self,phone,requests=None): return [phone.open(r.content)["notification"] for r in (self.asked if requests is None else requests) if str(r.url)==phone.endpoint]
+    def device(self,phone): return next((d for d in push.status()["devices"] if d["id"]==phone.id),None)
+
+class Secrecy(PushCase):
+    def test_the_example_of_rfc_8291(self):
+        # Section 5 and appendix A, as printed there.
+        text = b"When I grow up, I want to be a watermelon"
+        own,phone = number("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"),number("q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94")
+        sender = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8"
+        self.assertEqual(sender,b64(push.point(own)))
+        self.assertEqual("kyrL1jIIOHEzg3sM2ZWRHDRB62YACZhhSlknJ672kSs",b64(own.exchange(ec.ECDH(),phone.public_key())))
+        body = push.encrypt(text,push.point(phone),unb64("BTBZMqHH6r4Tts7J_aSIgg"),own,unb64("DGv6ra1nlYgDCS1FRnbzlw"))
+        self.assertEqual(unb64("DGv6ra1nlYgDCS1FRnbzlw")+b"\0\0\x10\0\x41"+unb64(sender)+unb64("8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ"),body)
+        self.assertEqual(144,len(body))
+    def test_only_that_phone_can_read_it(self):
+        one,two = self.phone(),self.phone("two"); self.notice("pc: web is stopped"); sent = self.pass_(); self.assertEqual(2,len(sent))
+        self.assertEqual(dict(title="Atlas: a problem",body="pc: web is stopped",navigate=f"https://{HOST}/",silent=False),self.got(one)[0])
+        body = next(r for r in sent if str(r.url)==one.endpoint).content
+        with self.assertRaises(InvalidTag): two.open(body)
+        outside = b"\n".join(x for r in sent for x in (str(r.url).encode(),str(r.headers).encode(),r.content))
+        for word in (b"web is",b"stopped",HOST.encode(),b"atlas.example.ts",b64(one.auth).encode()): self.assertNotIn(word,outside)
+    def test_salt_and_key_are_new_each_time(self):
+        p = self.phone(); push.trial(p.id); push.trial(p.id); a,b = (r.content for r in self.asked)
+        self.assertNotEqual(a[:16],b[:16]); self.assertNotEqual(a[21:86],b[21:86]); self.assertEqual(p.open(a),p.open(b)); self.assertEqual(8030,p.open(a)["web_push"])
+    def test_the_signature(self):
+        p = self.phone(); self.assertIsNone(push.trial(p.id)); r = self.asked[0]
+        kind,t,k = r.headers["authorization"].replace(","," ").split(); self.assertEqual("vapid",kind); k = k.removeprefix("k="); t = t.removeprefix("t=")
+        self.assertEqual(push.public(),k); key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),unb64(k))
+        self.assertEqual("ES256",jwt.get_unverified_header(t)["alg"])
+        self.assertEqual(dict(aud="https://web.push.apple.com",exp=int(self.clock+12*HOUR),sub="mailto:atlas@example.com"),jwt.decode(t,key,algorithms=["ES256"],audience="https://web.push.apple.com",options=dict(verify_exp=False)))
+        self.assertEqual(("POST","aes128gcm","86400","high"),(r.method,*(r.headers[h] for h in ("content-encoding","ttl","urgency"))))
+    def test_a_signature_is_used_again_but_never_too_long(self):
+        p = self.phone(); used = lambda: (push.trial(p.id),self.asked[-1].headers["authorization"])[1]
+        first = used(); self.clock += 5*HOUR; self.assertEqual(first,used()); self.clock += HOUR; second = used(); self.assertNotEqual(first,second)
+        self.clock -= 3*HOUR; self.assertNotEqual(second,used())      # the clock was put right
+
+class Place(PushCase):
+    BAD = ("https://evil.example/x","http://web.push.apple.com/x","https://push.apple.com/x","https://web.push.apple.com.evil.example/x","https://evilpush.apple.com/x","https://web.push.apple.com:8443/x",
+           *(f"https://{x}@web.push.apple.com/x" for x in ("u:p","","evil.example\\")),"https://web.push.apple.com/a b","https://web.push.apple.com/x\n","https://evil.example#.push.apple.com","https://evil.example?.push.apple.com","https://.push.apple.com/x","","x"*3000,None)
+    def test_another_address_is_not_added(self):
+        push.public()
+        for bad in self.BAD:
+            with self.subTest(bad), self.assertRaisesRegex(push.Trouble,"Apple only"): push.add(**{**Phone("x").keys(),"endpoint":bad})
+        self.assertEqual([],push.status()["devices"])
+    def test_another_address_is_refused_again_when_sending(self):
+        p = self.phone(); data = push.load()
+        for bad in self.BAD:
+            data["devices"][0]["endpoint"] = bad; push.save(data)
+            with self.subTest(bad): self.assertIn("not one of Apple's",push.trial(p.id))
+        self.assertEqual([],self.asked)
+    def test_no_redirect_is_followed(self):
+        p = self.phone(); self.answers[p.endpoint] = httpx.Response(307,headers={"Location":"https://evil.example/x"})
+        self.assertIn("(307)",push.trial(p.id)); self.assertEqual(["web.push.apple.com"],[r.url.host for r in self.asked])
+    def test_no_proxy_from_the_environment(self):
+        real,seen = httpx.AsyncClient,[]
+        with patch.object(httpx,"AsyncClient",lambda **k:(seen.append(k),real(**k))[1]): push.trial(self.phone().id)
+        self.assertEqual((False,False,10),tuple(seen[0][k] for k in ("trust_env","follow_redirects","timeout")))
+    def test_a_key_that_is_none(self):
+        push.public(); good = Phone("x").keys()
+        for bad in (dict(p256dh="AAAA"),dict(p256dh=b64(b"\4"+b"\1"*64)),dict(p256dh="%%%"),dict(auth="AAAA"),dict(auth=""),dict(auth="é")):
+            with self.subTest(bad), self.assertRaisesRegex(push.Trouble,"no usable key"): push.add(**{**good,**bad})
+    def test_without_a_private_address_nothing_is_added_or_sent(self):
+        p = self.phone(); self.notice("a"); del os.environ["ATLAS_TS_HOST"]; self.assertEqual([],self.pass_())
+        with self.assertRaisesRegex(push.Trouble,"https address"): push.add(**Phone("x").keys())
+
+class Right(PushCase):
+    def test_a_real_problem_and_its_end(self):
+        """From a host's report to the phone, with alerts.py deciding as ever."""
+        self.scoped("rep","report"); p = self.phone(); iso = lambda: push.iso(self.clock)
+        def report(state):
+            self.clock += 1
+            self.ok("rep","status/report",reading=dict(id="pc",kind="host",mode="active",last_attempt="success",last_attempt_at=iso(),last_success_at=iso(),max_age_minutes=5,
+                payload=dict(condition="up",services=[dict(name="web",state=state)],backup=dict(result="success",completed_at=iso(),restore_verified=True,restore_at=iso()))))
+            alerts.tick()
+        report("running"); self.assertEqual([],self.pass_()); report("stopped"); self.pass_(); report("running"); self.pass_(11*MIN); report("running"); self.pass_()
+        self.assertEqual([("Atlas: a problem","pc: web is stopped",False),("Atlas: over","Over: pc: web is stopped",True)],[(n["title"],n["body"],n["silent"]) for n in self.got(p)])
+    def test_once_to_each_phone_within_a_minute(self):
+        self.assertLess(alerts.EVERY+push.LOOK+push.SECONDS,60+1)
+        one,two = self.phone(),self.phone("two"); self.notice("a"); self.assertEqual(2,len(self.pass_()))
+        for _ in range(5): self.assertEqual([],self.pass_())
+        self.assertEqual((1,1),(len(self.got(one)),len(self.got(two)))); self.notice("b"); self.pass_(); self.assertEqual(["a","b"],[n["body"] for n in self.got(one)])
+    def test_several_are_one_message_with_problems_first(self):
+        p = self.phone(); self.notice("Over: x",kind="recovery"); self.notice("a","b"); self.notice("gone",kind="unchecked"); self.assertEqual(1,len(self.pass_()))
+        n = self.got(p)[0]; self.assertEqual(("Atlas: 2 problems","a\nb\nOver: x\ngone",False),(n["title"],n["body"],n["silent"]))
+    def test_what_is_over_is_silent(self):
+        for kinds,title in ((("recovery",),"over"),(("unchecked",),"no longer checked"),(("recovery","unchecked"),"news")):
+            n = json.loads(push.message([(1,0,k,'["x"]') for k in kinds]))["notification"]; self.assertEqual(("Atlas: "+title,True),(n["title"],n["silent"]))
+    def test_none_from_before_and_none_that_is_old(self):
+        self.notice("before"); p = self.phone(); self.assertEqual([],self.pass_())
+        self.notice("old",ago=6*HOUR); self.assertEqual([],self.pass_()); self.notice("late",ago=5*HOUR); self.pass_(); self.assertEqual(["late"],[n["body"] for n in self.got(p)])
+    def test_off_and_on_again_sends_nothing_from_between(self):
+        p = self.phone(); push.remove(p.id); self.notice("between"); self.pass_(); p.id = push.add(**p.keys()); self.assertEqual([],self.pass_())
+    def test_the_same_phone_twice_is_one(self):
+        p = self.phone(); self.notice("a"); self.assertEqual(p.id,push.add(**p.keys())); self.assertEqual(1,len(self.pass_())); self.assertEqual(1,len(push.status()["devices"]))
+    def test_five_at_most(self):
+        for n in range(5): self.phone(str(n))
+        with self.assertRaisesRegex(push.Trouble,"5 phones at most"): push.add(**Phone("x").keys())
+    def test_a_long_message_fits(self):
+        p = self.phone(); self.notice(*("\U0001f600\"\\\x07"*200 for _ in range(40))); self.pass_(); n = self.got(p)[0]
+        self.assertTrue(n["body"].endswith("\nand 35 more")); self.assertEqual("Atlas: 40 problems",n["title"]); self.assertEqual(6,len(n["body"].split("\n")))
+    def test_a_line_that_is_no_proper_text_stops_nothing(self):
+        p = self.phone(); self.sql("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",self.clock,"problem",'["a\\ud800"]'); self.pass_(); self.assertEqual(1,len(self.got(p)))
+    def test_many_notices_do_not_lose_the_place(self):
+        p = self.phone(); self.notice("a"); self.pass_()
+        self.sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<300) INSERT INTO notices(at,kind,lines) SELECT ?,'problem','[\"z\"]' FROM n",self.clock)
+        self.sql("DELETE FROM notices WHERE id<=(SELECT max(id) FROM notices)-200"); self.pass_(); self.assertEqual("Atlas: 200 problems",self.got(p)[-1]["title"]); self.assertEqual([],self.pass_())
+    def test_a_database_put_back_from_a_backup(self):
+        for n in range(3): self.notice(f"old {n}")
+        p = self.phone(); self.notice("known"); self.pass_(); self.clock += HOUR; self.sql("DELETE FROM notices WHERE id>2"); self.assertEqual([],self.pass_())
+        self.notice("new"); self.pass_(); self.assertEqual(["known","new"],[n["body"] for n in self.got(p)]); self.assertEqual([],self.pass_())
+
+class Failing(PushCase):
+    def test_again_after_1_5_and_15_minutes_then_hourly_for_six_hours(self):
+        p = self.phone(); self.notice("a"); self.answers[p.endpoint] = 503; start = self.clock; tries = []
+        while self.clock<start+9*HOUR:
+            if self.pass_(10): tries.append(self.clock-start-10)
+        self.assertEqual([0,60,360,1260,4860,8460,12060,15660,19260],tries)
+        self.assertIn("(503)",self.device(p)["trouble"]["why"]); self.assertEqual(push.iso(start+10),self.device(p)["trouble"]["since"])
+        self.answers.clear(); self.notice("b"); self.pass_(); self.assertEqual("b",self.got(p)[-1]["body"])      # what was too old is not sent
+        self.assertIsNone(self.device(p)["trouble"]); self.assertEqual(push.iso(self.clock),self.device(p)["last_good"])
+    def test_it_arrives_once_when_apple_is_back(self):
+        p = self.phone(); self.notice("a"); self.answers[p.endpoint] = httpx.ConnectError("no network"); self.pass_(); self.assertIn("could not be reached",self.device(p)["trouble"]["why"])
+        self.answers.clear(); self.assertEqual([],self.pass_(30)); self.assertEqual(1,len(self.pass_(30))); self.assertEqual([],self.pass_(HOUR))
+    def test_a_new_notice_does_not_wait_for_the_next_try(self):
+        p = self.phone(); self.notice("a"); self.answers[p.endpoint] = 503
+        for wait in (20,60,300): self.pass_(wait)
+        self.answers.clear(); self.notice("b"); self.assertEqual(1,len(self.pass_())); self.assertEqual("a\nb",self.got(p)[-1]["body"])
+    def test_a_clock_put_back_does_not_stop_the_tries(self):
+        p = self.phone(); self.notice("a"); self.answers[p.endpoint] = 503; self.pass_(); self.clock -= 5*HOUR; self.assertEqual(1,len(self.pass_()))
+    def test_one_phone_does_not_hold_up_another(self):
+        bad,good = self.phone("bad"),self.phone("good"); self.answers[bad.endpoint] = 500; self.notice("a"); self.pass_()
+        self.assertEqual(1,len(self.got(good))); self.assertIsNone(self.device(good)["trouble"]); self.assertEqual(1,len(self.pass_(60)))
+    def test_a_slow_apple_ends_after_a_while_and_holds_no_lock(self):
+        import asyncio
+        p,free = self.phone(),[]
+        async def slow(request):
+            with push.store() as c: c.execute("DELETE FROM planned")      # the database takes a write meanwhile
+            free.append(push.status()); await asyncio.sleep(30)
+        with patch.object(push,"TRANSPORT",httpx.MockTransport(slow)), patch.object(push,"SECONDS",.2):
+            began = time.monotonic(); self.notice("a"); self.pass_(); self.assertLess(time.monotonic()-began,5)
+        self.assertEqual(1,len(free)); self.assertIn("too long",self.device(p)["trouble"]["why"])
+    def test_a_phone_apple_no_longer_knows_is_taken_off(self):
+        for code in (404,410):
+            p,other = self.phone(str(code)),self.phone(f"other{code}"); self.answers[p.endpoint] = code; self.notice("a"); self.pass_()
+            self.assertIsNone(self.device(p)); self.assertTrue(self.device(other)); self.assertEqual(dict(id=p.id,at=push.iso(self.clock)),push.status()["gone"][-1])
+        self.assertNotIn("SECRET-404",push.file().read_text())
+    def test_apples_reasons_in_words(self):
+        p = self.phone(); at = self.clock
+        def said(code,why,date=at): self.answers[p.endpoint] = httpx.Response(code,json=dict(reason=why),headers={"Date":formatdate(date,usegmt=True)}); return push.trial(p.id)
+        self.assertIn("wrong by about 180 minutes",said(403,"BadJwtToken",at-3*HOUR)); self.assertIn("Check this computer's clock",said(403,"BadJwtToken"))
+        self.assertIn("off and on again",said(400,"VapidPkHashMismatch")); self.assertIn("too many",said(429,"TooManyRequests"))
+        self.assertEqual("Apple refused the message (400)",said(400,"<script>words from outside"))
+        self.answers[p.endpoint] = httpx.Response(403,content=b"["*9000); self.assertIn("(403)",push.trial(p.id))
+    def test_a_full_disk_does_not_repeat_a_message(self):
+        p = self.phone(); self.notice("a")
+        with patch.object(push,"save",side_effect=OSError("full")), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(1,len(self.pass_()))
+            for _ in range(3): self.assertEqual([],self.pass_())
+        self.assertNotIn("SECRET",err.getvalue()); self.pass_(); push._unsaved = None; self.assertEqual([],self.pass_(HOUR)); self.assertEqual(1,len(self.got(p)))
+    def test_turned_off_while_apple_is_asked(self):
+        p = self.phone()
+        def off(request): push.remove(p.id); return httpx.Response(503)
+        with patch.object(push,"TRANSPORT",httpx.MockTransport(off)): self.notice("a"); self.pass_()
+        self.assertEqual(dict(devices=[],gone=[]),push.status())
+    def test_the_loop_goes_on_after_a_failure(self):
+        import asyncio
+        calls = []
+        def flaky(): calls.append(1); raise ValueError("SECRET words")
+        async def run():
+            t = asyncio.create_task(push.forever())
+            while len(calls)<3: await asyncio.sleep(.01)
+            t.cancel()
+        with patch.object(push,"LOOK",.01), patch.object(push,"tick",flaky), contextlib.redirect_stderr(io.StringIO()) as err: asyncio.run(asyncio.wait_for(run(),10))
+        self.assertIn("ValueError",err.getvalue()); self.assertNotIn("SECRET",err.getvalue())
+
+class Kept(PushCase):
+    def test_a_restored_copy_sends_nothing(self):
+        p = self.phone(); self.notice("a"); copy = str(Path(self.path).parent/"elsewhere"/"t.db"); recovery.check(self.path,copy)
+        os.environ["ATLAS_DB"] = copy; self.assertEqual([],self.pass_()); self.assertFalse(push.file().exists()); self.assertEqual([],push.status()["devices"])
+        os.environ["ATLAS_DB"] = self.path; self.assertEqual(1,len(self.pass_())); self.assertEqual(1,len(self.got(p)))
+    def test_without_the_file_nothing_is_read_or_made(self):
+        self.notice("a")
+        with patch.object(push,"store",side_effect=AssertionError("not needed")): self.assertEqual([],self.pass_())
+        self.assertFalse(push.file().exists()); push.public(); self.assertEqual([],self.pass_())
+    def test_the_file_is_private_and_nothing_else_holds_a_secret(self):
+        records = []; handler = logging.Handler(); handler.emit = lambda r: records.append(r.getMessage())
+        root = logging.getLogger(); level = root.level; root.addHandler(handler); root.setLevel(logging.DEBUG); self.addCleanup(root.setLevel,level); self.addCleanup(root.removeHandler,handler)
+        p = self.phone(); self.answers[p.endpoint] = 503; self.notice("a"); out = io.StringIO()
+        with contextlib.redirect_stderr(out), contextlib.redirect_stdout(out): self.pass_(); push.trial(p.id)
+        self.assertEqual(0o600,stat.S_IMODE(push.file().stat().st_mode)); folder = push.file().parent; self.assertEqual(["push.json"],[x.name for x in folder.glob("push*")])
+        whole = b"".join(x.read_bytes() for x in folder.glob("t.db*")); shown = lasting(json.dumps(push.status()))+out.getvalue()+"\n".join(records)
+        for secret in ("SECRET-one",b64(p.auth),b64(p.point),push.load()["key"],"PRIVATE KEY"): self.assertNotIn(secret.encode(),whole); self.assertNotIn(secret,shown)
+    def test_the_key_stays_the_same(self):
+        first = push.public(); self.phone(); self.assertEqual(first,push.public()); self.assertEqual(65,len(unb64(first)))
+    def test_a_damaged_file_means_off(self):
+        p = self.phone(); push.file().write_text("{"); self.notice("a"); self.assertEqual([],self.pass_())
+        with self.assertRaisesRegex(push.Trouble,"key has changed"): push.add(**p.keys())
+        push.public(); push.add(**p.keys()); self.assertEqual(1,len(push.status()["devices"]))
+    def test_adding_fails_openly_when_the_disk_is_full(self):
+        push.public()
+        with patch.object(push.os,"replace",side_effect=OSError("full")), self.assertRaises(OSError): push.add(**Phone("x").keys())
+        self.assertEqual([],push.status()["devices"]); self.assertEqual(1,len(list(push.file().parent.glob("push*"))))
+    def test_only_the_id_removes(self):
+        p = self.phone(); self.assertFalse(push.remove("x")); self.assertTrue(push.remove(p.id)); self.assertFalse(push.remove(p.id))
+        with self.assertRaises(KeyError): push.trial(p.id)
+    def test_nothing_switches_it_on_yet(self):
+        self.assertNotIn("push",app.MODULES); self.assertNotIn("push.forever",Path(app.__file__).read_text(encoding="utf-8"))
+
+if __name__=="__main__": unittest.main()
