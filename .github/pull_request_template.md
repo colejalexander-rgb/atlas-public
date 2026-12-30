@@ -13,7 +13,7 @@ Give the tested SHA and environment once. List each command or check, the expect
 Large changes only: record reviewer, commit, deviations and unresolved risks. Include authorization, retries and restore checks where relevant. For a small change write "not needed: small".
 
 ## Rollback and handoff
-Say how to undo it. For a large change add the data recovery path, brief revision and one next action or command. On a provider switch include the task ID and first unresolved check. For work that belongs to a task in Atlas, add a line of its own, `Task: the-id`. The Development screen reads it.
+Say how to undo it. A small change needs no handoff file unless work is left open. For a large change add the data recovery path, brief revision and one next action or command. On a provider switch include the task ID and first unresolved check. For work that belongs to a task in Atlas, add a line of its own, `Task: the-id`. The Development screen reads it.
 
 ## Demonstration and decision
 Large changes with something to see: show expected and actual results by criterion. Record owner decision, release verification, rollback drill, roadmap update and dated handoff link. Mark missing evidence pending.
