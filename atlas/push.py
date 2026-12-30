@@ -29,6 +29,7 @@ SECONDS = 10                     # one message may take this long in all
 SIGNED,RENEW = 12*3600,6*3600    # how long a signature counts, and when a new one is made. Apple wants at most one an hour
 MOST = 5                         # phones
 LINES,WIDTH = 6,120              # what a lock screen shows. Longer would not fit Apple's limit of 4 KB either
+FIELDS = {"id","endpoint","p256dh","auth","added","last","tried","tries","next","last_good","trouble"}      # of one phone
 TRANSPORT = None                 # tests put a pretend Apple here
 # At INFO these write each address, and a phone's address is a secret.
 for name in ("httpx","httpcore"): logging.getLogger(name).setLevel(logging.WARNING)
@@ -44,14 +45,20 @@ def b64(data): return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 def unb64(text): return base64.b64decode(text+"="*(-len(text)%4),altchars=b"-_",validate=True)
 
 def file(): return Path(database()).with_name("push.json")
+def whole(d):
+    """Whether one phone's entry can be used. A damaged one is left out, so that it holds up no other phone."""
+    return isinstance(d,dict) and FIELDS<=d.keys() and isinstance(d["last"],list) and len(d["last"])==2 and all(isinstance(x,(int,float)) for x in (*d["last"],d["tries"],d["next"]))
 def load():
-    """What is held. A damaged file means that the owner turns alerts on again."""
+    """What is held. A damaged file or key means that the owner turns alerts on again."""
     with _lock:
         if _unsaved and _unsaved[0]==file(): return copy.deepcopy(_unsaved[1])
         try: data = json.loads(file().read_text("utf-8"))
         except (FileNotFoundError,ValueError): data = None
         data = data if isinstance(data,dict) else {}
-        return {**data,"devices":data.get("devices") or [],"gone":data.get("gone") or []}
+        if data.get("key"):
+            try: private(data)
+            except (ValueError,TypeError,AttributeError): data = {}      # no phone would take a message signed with another key
+        return {**data,"devices":[d for d in data.get("devices") or [] if whole(d)],"gone":data.get("gone") or []}
 def save(data):
     global _unsaved
     with _lock:
@@ -63,7 +70,8 @@ def save(data):
         finally: new.unlink(missing_ok=True)
         _unsaved = None
 def keep(data):
-    """Save how far the sending came. On a full disk remember it, or the same message would go out again and again."""
+    """Save how far the sending came. On a full disk remember it, or the same message would go out again and again.
+    Only a stop of Atlas between sending and saving can repeat one. A repeated alert is better than a lost one."""
     global _unsaved
     try: save(data)
     except OSError as e: _unsaved = (file(),data); print("Alert state not saved:",type(e).__name__,file=sys.stderr)
@@ -121,12 +129,12 @@ def add(endpoint,p256dh,auth):
         if len(phone)!=65 or len(secret)!=16: raise ValueError
         ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),phone)
     except ValueError: raise Trouble("The phone gave no usable key. Try again") from None
-    with store(False) as c: last = c.execute("SELECT id,at FROM notices ORDER BY id DESC LIMIT 1").fetchone() or (0,core.now())
+    with store(False) as c: last = c.execute("SELECT id,at FROM notices ORDER BY id DESC LIMIT 1").fetchone() or (0,core.now()-.001)
     with _lock:
         data = load()
         if not data.get("key"): raise Trouble("Atlas's own key has changed. Reload the page and try again")
         same = next((d for d in data["devices"] if d["endpoint"]==endpoint),None)
-        if same: same.update(p256dh=p256dh,auth=auth); id = same["id"]
+        if same: same.update(p256dh=p256dh,auth=auth,trouble=None); id = same["id"]
         else:
             if len(data["devices"])>=MOST: raise Trouble(f"Atlas sends to {MOST} phones at most. Turn one off first")
             id = secrets.token_hex(8)
@@ -149,9 +157,9 @@ def since(c,last):
     """The notices after the last one dealt with, oldest first."""
     id,at = last
     row,first = c.execute("SELECT at FROM notices WHERE id=?",(id,)).fetchone(),c.execute("SELECT min(id) FROM notices").fetchone()[0]
-    # That notice is still there, or there was none yet, or it was so long ago that newer ones replaced it. If none of these
-    # is true, this is another database, put back from a backup, where the numbers mean something else. Then only the time counts.
-    known = row[0]==at if row else id==0 or (first or 0)>id
+    # That notice is still there, or it was so long ago that newer ones replaced it. If neither is true, there was none yet, or
+    # this is another database, put back from a backup, where the numbers mean something else. Then only the time counts.
+    known = row[0]==at if row else id>0 and (first or 0)>id
     return c.execute(f"SELECT id,at,kind,lines FROM notices WHERE {'id>?' if known else 'at>?'} ORDER BY id",(id if known else at,)).fetchall()
 def message(notices):
     """Several notices as one. Problems ring and come first. What is over arrives silently."""
@@ -183,6 +191,7 @@ async def post(url,headers,body):
     async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=SECONDS,transport=TRANSPORT) as http:
         async with http.stream("POST",url,headers=headers,content=body) as r:
             got = bytearray()
+            if r.is_success: return r.status_code,None,b""      # Apple has it, whatever becomes of the rest of the answer
             async for part in r.aiter_bytes():
                 got += part
                 if len(got)>4096: break
@@ -234,7 +243,9 @@ def settle(id,why,last=None):
 def deliver(work):
     """Send to all phones at the same time, so that none waits for another. Only for a thread: it waits."""
     key = private(load())
-    async def one(d,text,last): settle(d["id"],await send(key,d,text),last)
+    async def one(d,text,last):
+        try: settle(d["id"],await send(key,d,text),last)
+        except Exception as e: print("Alert not settled:",type(e).__name__,file=sys.stderr)      # an error here must not end the others
     async def every(): await asyncio.gather(*(one(*w) for w in work))
     asyncio.run(every())
 def trial(id):
@@ -248,7 +259,8 @@ def trial(id):
 def tick():
     # No file, no phone: a restored copy or a second Atlas stops here.
     if not file().is_file() or not load()["devices"]: return
-    if _unsaved: keep(load())
+    with _lock:
+        if _unsaved: keep(load())
     with store(False) as c: work = after(c)      # the database is not held while Apple is asked
     if work: deliver(work)
 async def forever():

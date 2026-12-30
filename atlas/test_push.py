@@ -150,12 +150,16 @@ class Right(PushCase):
         p = self.phone(); self.sql("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",self.clock,"problem",'["a\\ud800"]'); self.pass_(); self.assertEqual(1,len(self.got(p)))
     def test_many_notices_do_not_lose_the_place(self):
         p = self.phone(); self.notice("a"); self.pass_()
-        self.sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<300) INSERT INTO notices(at,kind,lines) SELECT ?,'problem','[\"z\"]' FROM n",self.clock)
+        self.sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<300) INSERT INTO notices(at,kind,lines) SELECT ?,'problem','[\"z\"]' FROM n",self.clock-HOUR)      # and the clock was put back
         self.sql("DELETE FROM notices WHERE id<=(SELECT max(id) FROM notices)-200"); self.pass_(); self.assertEqual("Atlas: 200 problems",self.got(p)[-1]["title"]); self.assertEqual([],self.pass_())
     def test_a_database_put_back_from_a_backup(self):
         for n in range(3): self.notice(f"old {n}")
         p = self.phone(); self.notice("known"); self.pass_(); self.clock += HOUR; self.sql("DELETE FROM notices WHERE id>2"); self.assertEqual([],self.pass_())
         self.notice("new"); self.pass_(); self.assertEqual(["known","new"],[n["body"] for n in self.got(p)]); self.assertEqual([],self.pass_())
+        # The same number, but another notice: only what is newer than the last one sent counts.
+        self.sql("DELETE FROM notices"); self.notice("old",ago=HOUR); self.notice("older too",ago=HOUR); self.sql("UPDATE notices SET id=id+2"); self.assertEqual([],self.pass_())
+    def test_a_backup_put_back_when_there_was_no_notice_yet(self):
+        p = self.phone(); self.notice("from before",ago=HOUR); self.assertEqual([],self.pass_()); self.notice("new"); self.pass_(); self.assertEqual(["new"],[n["body"] for n in self.got(p)])
 
 class Failing(PushCase):
     def test_again_after_1_5_and_15_minutes_then_hourly_for_six_hours(self):
@@ -175,6 +179,49 @@ class Failing(PushCase):
         self.answers.clear(); self.notice("b"); self.assertEqual(1,len(self.pass_())); self.assertEqual("a\nb",self.got(p)[-1]["body"])
     def test_a_clock_put_back_does_not_stop_the_tries(self):
         p = self.phone(); self.notice("a"); self.answers[p.endpoint] = 503; self.pass_(); self.clock -= 5*HOUR; self.assertEqual(1,len(self.pass_()))
+    def test_a_phone_that_hangs_does_not_hold_up_another(self):
+        import asyncio
+        bad,good = self.phone("bad"),self.phone("good"); there = asyncio.Event()
+        async def apple(request):
+            if str(request.url)==bad.endpoint: await asyncio.wait_for(there.wait(),5); return httpx.Response(201)      # answered only after the other
+            there.set(); return self.apple(request)
+        with patch.object(push,"TRANSPORT",httpx.MockTransport(apple)): self.notice("a"); self.pass_()
+        self.assertEqual(1,len(self.got(good))); self.assertIsNone(self.device(bad)["trouble"])
+    def test_a_damaged_entry_holds_up_no_other_and_repeats_nothing(self):
+        for name in sorted(push.FIELDS):
+            with self.subTest(name):
+                good,bad = self.phone("good"+name),self.phone("bad"+name); data = push.load(); del data["devices"][-1][name]; push.save(data)
+                self.notice("a"); self.pass_(); self.pass_(); self.assertEqual(1,len(self.got(good))); self.assertIsNone(self.device(bad)); push.remove(good.id)
+    def test_an_error_with_one_phone_does_not_end_the_others(self):
+        import asyncio
+        bad,good = self.phone("bad"),self.phone("good"); real = push.settle
+        async def apple(request): await asyncio.sleep(0 if str(request.url)==bad.endpoint else .1); return self.apple(request)
+        def settle(id,why,last=None):
+            if id==bad.id: raise OSError("SECRET")
+            real(id,why,last)
+        with patch.object(push,"TRANSPORT",httpx.MockTransport(apple)), patch.object(push,"settle",settle), contextlib.redirect_stderr(io.StringIO()) as err: self.notice("a"); self.pass_()
+        self.assertTrue(self.device(good)["last_good"]); self.assertNotIn("SECRET",err.getvalue())
+    def test_taken_counts_even_if_the_answer_breaks_off(self):
+        class Broken(httpx.AsyncByteStream):
+            async def __aiter__(self): yield b"x"; raise httpx.ReadError("gone")
+        p = self.phone(); self.answers[p.endpoint] = httpx.Response(201,stream=Broken()); self.notice("a"); self.pass_()
+        self.assertIsNone(self.device(p)["trouble"]); self.assertEqual([],self.pass_(HOUR))
+    def test_a_test_message_is_written_down_too(self):
+        p = self.phone(); self.answers[p.endpoint] = 500; push.trial(p.id); self.assertIn("(500)",self.device(p)["trouble"]["why"])
+        self.answers.clear(); push.trial(p.id); self.assertIsNone(self.device(p)["trouble"]); self.answers[p.endpoint] = 410; self.assertEqual("gone",push.trial(p.id)); self.assertIsNone(self.device(p))
+    def test_a_new_notice_starts_the_waits_again(self):
+        p = self.phone(); self.notice("a"); self.answers[p.endpoint] = 503
+        for wait in (20,60,300): self.pass_(wait)
+        self.notice("b"); self.pass_(); self.assertEqual([],self.pass_(50)); self.assertEqual(1,len(self.pass_(10)))
+    def test_the_state_is_changed_under_the_lock_only(self):
+        p = self.phone(); real,free = push.save,[]
+        def look():
+            free.append(push._lock.acquire(blocking=False))
+            if free[-1]: push._lock.release()
+        def save(data): t = threading.Thread(target=look); t.start(); t.join(); real(data)
+        with patch.object(push,"save",save):
+            self.notice("a"); self.pass_(); push.trial(p.id); push._unsaved = (push.file(),push.load()); self.pass_(); push.remove(p.id)
+        self.assertEqual([False]*4,free)
     def test_one_phone_does_not_hold_up_another(self):
         bad,good = self.phone("bad"),self.phone("good"); self.answers[bad.endpoint] = 500; self.notice("a"); self.pass_()
         self.assertEqual(1,len(self.got(good))); self.assertIsNone(self.device(good)["trouble"]); self.assertEqual(1,len(self.pass_(60)))
@@ -244,6 +291,7 @@ class Kept(PushCase):
         p = self.phone(); push.file().write_text("{"); self.notice("a"); self.assertEqual([],self.pass_())
         with self.assertRaisesRegex(push.Trouble,"key has changed"): push.add(**p.keys())
         push.public(); push.add(**p.keys()); self.assertEqual(1,len(push.status()["devices"]))
+        push.file().write_text(json.dumps({**push.load(),"key":"damaged"})); self.assertEqual([],push.status()["devices"]); self.assertEqual(65,len(unb64(push.public())))
     def test_adding_fails_openly_when_the_disk_is_full(self):
         push.public()
         with patch.object(push.os,"replace",side_effect=OSError("full")), self.assertRaises(OSError): push.add(**Phone("x").keys())
