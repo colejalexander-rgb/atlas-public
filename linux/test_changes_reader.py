@@ -92,6 +92,9 @@ class Reading(Case):
     def test_a_new_commit_takes_the_old_result_away(self):
         self.repo.pull(1); self.read(); self.repo.pull(1,sha="b"*40,tests=("queued",None)); sent = self.read()
         self.assertEqual({1:["passed","running"]},self.states(sent)); self.assertEqual("b"*40,sent["changes"][0]["commit"])
+    def test_a_name_like_the_owners_is_not_the_owners(self):
+        for n,name in enumerate(("maker\u200b"," maker","maker[bot]","maker"),1): self.repo.pull(n,user=dict(login=name))
+        self.repo.pull(5,user=None); self.assertEqual(["maker (odd name)","maker (odd name)","maker[bot]","maker",""],[x["author"] for x in self.read()["changes"]])
     def test_unreadable_checks_are_not_guessed(self):
         self.repo.pull(1)
         for start,raw in (("/rules/",b"[{}]"),("/rules/",b"nonsense"),("/check-runs",b"{}"),("/check-runs",b"[1"),("/check-runs",json.dumps(dict(total_count=999,check_runs=[])).encode()),("/check-runs",json.dumps(dict(total_count=2,check_runs=[])).encode()),("/branches/main",b"{}")):
@@ -171,6 +174,15 @@ class Limit(Case):
                     k = sent["repo"],x["number"]; fresh.setdefault(k,0)
                     if x.get("checked_at")!=last.get(k): fresh[k] += 1; last[k] = x.get("checked_at")
         self.assertLessEqual(self.most,50); return fresh
+    def test_a_new_commit_keeps_its_place_until_it_was_tried(self):
+        for n in range(1,41): self.repo.pull(n,tests=("in_progress",None))
+        for _ in self.day(4): pass
+        self.repo.pull(9,sha="b"*40); d = json.loads(self.state.read_text()); d["asked"] = [[time.time(),"lost"]]*43; self.state.write_text(json.dumps(d))
+        self.late += 600; self.assertIsNone(self.states(self.read())[9]); d = json.loads(self.state.read_text()); d["asked"] = []; self.state.write_text(json.dumps(d))
+        self.late += 600; self.assertEqual(["passed","passed"],self.states(self.read())[9]); self.assertIn("b"*40,self.asked("/commits/")[0])
+    def test_a_third_plain_refusal_stops_the_run(self):
+        for n in range(1,9): self.repo.pull(n)
+        self.hub.instead = {"/check-runs":(403,b"{}",{"X-RateLimit-Remaining":"40"})}; self.read(); self.assertEqual(3,len(self.asked("/check-runs"))); self.late = 300; self.assertEqual("limit",self.read()["trouble"])
     def test_no_change_waits_for_ever(self):
         # Seven whose checks always break, three with too many runs, and one stranger with forty changes.
         for n in range(1,21): self.repo.pull(n,tests=("completed","failure"))
@@ -204,7 +216,7 @@ class Limit(Case):
             else: d[where] = {k:value for k in d[where]}
             self.state.write_text(json.dumps(d)); self.assertEqual({1:["passed","passed"]},self.states(self.read()),(where,key,value)); self.assertTrue(self.asked("/check-runs" if where=="changes" else "/rules/"),(where,key,value))
         for where in ("rules","changes"):
-            for value in (time.time()+86400,"soon",None,[]): spoil(where,"at",value)
+            for value in (time.time()+86400,"soon",None,[],10**400): spoil(where,"at",value)
             spoil(where,"names",[["build"]]); spoil(where,None,5)
         spoil("changes","checks",[{}])
     def test_two_runs_at_once_do_not_both_ask(self):

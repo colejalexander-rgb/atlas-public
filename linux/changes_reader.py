@@ -95,10 +95,11 @@ class Memory:
         self.asked,self.away = [(min(t,now),kind) for t,kind in asked],min(away,now+HOUR)
         # The rest only saves requests. What does not make sense is read again.
         for key,x in rules:
-            with contextlib.suppress(ValueError,KeyError,TypeError,AttributeError): self.rules[key] = dict(at=when(x["at"],now),names=pairs(x["names"]))
+            with contextlib.suppress(ValueError,KeyError,TypeError,AttributeError,OverflowError): self.rules[key] = dict(at=when(x["at"],now),names=pairs(x["names"]))
         for key,x in changes:
-            with contextlib.suppress(ValueError,KeyError,TypeError,AttributeError):
+            with contextlib.suppress(ValueError,KeyError,TypeError,AttributeError,OverflowError):
                 one = dict(commit=str(x["commit"]),base=str(x["base"]),tried=when(x["tried"],now))
+                if x.get("new") is True: one["new"] = True
                 if "checks" in x:
                     if len(x["checks"])!=len(pairs(x["names"])) or any(set(k)!={"name","state"} for k in x["checks"]): raise ValueError
                     one.update(at=when(x["at"],now),names=x["names"],checks=x["checks"])
@@ -129,7 +130,7 @@ def alone(path):
 class GitHub:
     def __init__(self,base,memory,projects):
         self.base,self.memory,self.end = base.rstrip("/"),memory,time.monotonic()+TOGETHER
-        self.room = MOST-LISTS*projects        # what is left for rules and checks
+        self.refused = 0; self.room = MOST-LISTS*projects        # what is left for rules and checks
     def may(self,kind="more"):
         return self.memory.used()<MOST and (kind=="list" or self.memory.spent()<self.room) and time.time()>=self.memory.away and time.monotonic()<self.end
     def get(self,path,kind="more"):
@@ -165,8 +166,9 @@ class GitHub:
         """Stay away until GitHub's hour is over once it says that nothing is left."""
         number = lambda name:int(v) if re.fullmatch("[0-9]{1,12}",v := headers.get(name) or "") else None
         left,reset,later,now = number("X-RateLimit-Remaining"),number("X-RateLimit-Reset"),number("Retry-After"),time.time()
-        # A plain 403 may concern this one project, so it does not keep the others waiting.
-        if code==429 or left==0 or code==403 and later is not None:
+        # A plain 403 may concern this one project, so it does not keep the others waiting. A third one in a run does.
+        self.refused += code==403
+        if code==429 or left==0 or code==403 and (later is not None or self.refused>2):
             until = now+later if later is not None else reset if reset is not None and left==0 else now+(600 if code!=200 else HOUR)
             self.memory.away = min(max(until,now+60),now+HOUR)
 
@@ -182,8 +184,9 @@ def listed(found):
         if x["state"]!="open": raise ValueError
         number,sha,made = x["number"],x["head"]["sha"],datetime.fromisoformat(x["created_at"])
         if type(number) is not int or number<1 or not re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}",sha) or made.tzinfo is None or type(x["draft"]) is not bool or not isinstance(x["base"]["ref"],str): raise ValueError
-        # A deleted account has no user.
-        out.append(dict(number=number,title=line(x["title"],300),branch=line(x["head"]["ref"],300),author=line((x["user"] or {"login":""})["login"],100),
+        # A deleted account has no user. A name that GitHub would not give anyone must not look like the owner's once it is tidied.
+        who = (x["user"] or {"login":""})["login"]; author = line(who,100)+("" if re.fullmatch(r"([A-Za-z0-9-]+(\[bot\])?)?",who) else " (odd name)")
+        out.append(dict(number=number,title=line(x["title"],300),branch=line(x["head"]["ref"],300),author=author,
             draft=x["draft"],created_at=made.isoformat(),commit=sha,task=task(x["body"]),base=x["base"]["ref"],private=x["base"]["repo"]["private"] is not False))
     return out
 OTHER = dict(workflows="Required workflows",code_scanning="Code scanning",code_quality="Code quality",required_deployments="Required deployments")
@@ -237,7 +240,7 @@ def read_checks(github,lists):
         if (old := memory.changes.get(k)) and (old["commit"],old["base"])!=at: memory.changes[k] = dict(commit=at[0],base=at[1],tried=old["tried"],new=True)
     for repo,x in everything:
         mine,old = x["author"].lower()==repo.split("/")[0].lower(),known(repo,x)
-        turns[2 if not mine else 0 if not old or old.pop("new",False) else 1].append((repo,x))
+        turns[2 if not mine else 0 if not old or old.get("new") else 1].append((repo,x))
     for some in turns: some.sort(key=lambda p:known(*p).get("tried",0))
     first,own,others = turns; order = [(p,True) for p in first]
     while own or others: order += [(p,False) for p in own[:4]+others[:1]]; own,others = own[4:],others[1:]
@@ -262,7 +265,7 @@ def read_checks(github,lists):
         if not due(repo,x): continue
         if not github.may() or not new and memory.spent()-start>=share: x["left_out"] = True; continue
         one = memory.changes[f"{repo} {x['number']}"] = dict(known(repo,x),commit=x["commit"],base=x["base"],tried=time.time())
-        names = rules(repo,x)
+        one.pop("new",None); names = rules(repo,x)
         if not names or not due(repo,x): continue
         try: one.update(at=time.time(),names=names,checks=checks(github,repo,x["commit"],names))
         except Trouble as e: x["left_out"] = str(e) in ("budget","limit")
