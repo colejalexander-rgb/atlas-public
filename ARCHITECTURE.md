@@ -19,6 +19,7 @@ Identify the decision the service improves, the existing owner of the data and w
 | Agent loop | atlas/loop.py, by hand. Not installed anywhere | Nothing. It reads what to do next from Atlas each time | Three tokens: read, worker and review. Never the owner's. Atlas checks every claim and review again | Atlas, the repository, Docker, and fake programs only. Programs run in a sandbox (atlas/box.py) and reach none of these | Jobs wait. A running lease expires, and the attempt reads interrupted | atlas/test_loop.py |
 | Host reporter, Linux | linux/reporter.py on a systemd timer | Nothing | The report scope only | Atlas | The page reads unknown after a few minutes | linux/test_reporter.py |
 | DNS reporter, Linux | linux/dns_reporter.py on a timer | Nothing | The report scope. The Pi-hole password stays on the server | Pi-hole, Atlas | The page reads stale | linux/test_dns_reporter.py |
+| Pull request reader, never run for real | linux/changes_reader.py, meant for a ten-minute timer | When it asked GitHub and what it read, in one small file | The report scope. No GitHub key, public projects only, reading only | GitHub, Atlas | The Development list reads old after 30 minutes and its checks unknown | linux/test_changes_reader.py |
 | Service reporter, scheduled on Linux only | linux/service_reporter.py on a timer | Nothing | The report scope. The apps' addresses stay on that computer | The listed apps, Atlas | The Services list reads unknown after five minutes | linux/test_service_reporter.py |
 | Usage counter | linux/usage.py, copied into an app | Two totals in the app's memory | Told only to the service reporter | The app it sits in | Opens and errors read unknown | linux/test_usage.py |
 | Backup on the desktop | install/desktop_backup.py, a Windows scheduled task every night | Plain copies on a second disk, seven daily and four weekly | Runs as the owner. The copies are not encrypted | Docker, the second disk | `status` fails after 48 hours. Nothing sends an alert | install/test_desktop_backup.py |
@@ -53,7 +54,7 @@ GigCheck's source was read on 30 December 2026 and its rules are in atlas/gig.py
 | The page | Keeps the same request after a lost answer | Atlas's request_log returns the first result |
 | atlas/worker.py post | Three tries, or until the lease ends | Same request ID, and a lease ID that only one worker holds |
 | atlas/loop.py | Leaves a step that failed alone for five minutes. Sends a verdict that did not arrive again after 30 seconds, without checking the work again | Atlas allows one lease per job and per worker, and refuses a changed revision |
-| linux/reporter.py, also used by the DNS and service reporters | Repeats the same reading for a few seconds | Same request ID |
+| linux/reporter.py, also used by the DNS and service reporters and the pull request reader | Repeats the same reading for a few seconds | Same request ID |
 | Atlas itself | Never repeats a power action, a provider call or a write | |
 | process/memory.py | Never repeats. It reads the journal first | One entry per ID |
 
