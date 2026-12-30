@@ -26,7 +26,7 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 
 - **Atlas** starts with Docker.
 - **Bank and job updates**, if you switched them on, run about a minute after the start when one was missed.
-- **The backup** that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from [HOST.md section 6](../HOST.md#6-installed-on-the-desktop). Open **Status** to see how old the newest copy is. The Windows parts had not been tried on Windows on 30 December 2026.
+- **The backup** that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from [HOST.md section 6](../HOST.md#6-installed-on-the-desktop). Open **Status** to see how old the newest copy is.
 - **Your phone** cannot reach Atlas while the desktop is off.
 
 ## Bring back one app

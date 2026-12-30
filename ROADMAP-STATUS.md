@@ -18,7 +18,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 
 ## What is next
 
-**Milestones 1 and 2.** The owner approved this sprint on 30 December 2026. The goal: the owner opens Atlas every day for Job Search and Finance, sees only real things and can trust the backup. The agreed specs are merged ([PAGE-01](process/specs/PAGE-01.md), [SAFE-01](process/specs/SAFE-01.md), [JOB-08](process/specs/JOB-08.md), [ONE-01](process/specs/ONE-01.md)). Packages A to D and the documents are merged. Installing them on the desktop and the rebuild test come next.
+**Milestones 1 and 2.** The owner approved this sprint on 30 December 2026. The goal: the owner opens Atlas every day for Job Search and Finance, sees only real things and can trust the backup. The agreed specs are merged ([PAGE-01](process/specs/PAGE-01.md), [SAFE-01](process/specs/SAFE-01.md), [JOB-08](process/specs/JOB-08.md), [ONE-01](process/specs/ONE-01.md)). Packages A to D and the documents are merged. The rest of the desktop steps and the rebuild test come next.
 
 | Package | What it gives | State, or what it waits for |
 |---|---|---|
@@ -46,7 +46,7 @@ What Atlas can do. What the owner's own copy holds, and results on the owner's d
 
 - **Records.** Finance, Job Search, GigCheck and Burble have their own screens, and can take over a copy of the older records.
 - **Live data.** Each is off until the owner switches it on. Finance can update itself from the bank through SimpleFIN Bridge (FIN-06) and the owner can change what it shows (FIN-07). Job Search can take a fresh copy from the older app every day (JOB-06) and fetch new postings itself (JOB-07). Burble can fetch weather (BURBLE-02). The Development page can list pull requests (DEV-02). The chat with ChatGPT is built (CHAT-01).
-- **An installed copy.** It shows only real things (PAGE-01), shows the computer's state and backup age on Status (SAFE-01), compares its job search with the older app (JOB-08) and can bring back one app from a backup (ONE-01). The Windows parts of the last three had not been tried on Windows on 30 December 2026.
+- **An installed copy.** It shows only real things (PAGE-01), shows the computer's state and backup age on Status (SAFE-01), compares its job search with the older app (JOB-08) and can bring back one app from a backup (ONE-01). Bringing back one app had not been tried on Windows on 30 December 2026.
 - **Not connected.** No home device, and no real AI does agent work.
 - **Not accepted.** No acceptance of a feature is recorded.
 - **Review.** A large or risky change gets a second reader, so far another Claude session. **That is not an independent review:** the same model wrote and checked the work. ChatGPT's review of the fixes to pull requests 21 to 29 is still open ([history](docs/history/ROADMAP-2026-12-30.md)).

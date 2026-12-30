@@ -86,7 +86,7 @@ Each group arrived through pull requests, which are proposed changes. The ones l
 | 135, 136 and 137 | Small fixes: the history no longer fills with signs of life, and a restore test counts only once its date has come |
 | 138 | Every document describes Atlas on the desktop, without a second computer |
 
-Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes. Then an installed copy that shows only real things, the computer's state and backup age on Status, a comparison of the job search with the older app, and bringing back one app from a backup. The Windows parts of the last three had not been tried on Windows on 30 December 2026.
+Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes. Then an installed copy that shows only real things, the computer's state and backup age on Status, a comparison of the job search with the older app, and bringing back one app from a backup. Bringing back one app had not been tried on Windows on 30 December 2026.
 
 Numbers that are missing here were small fixes, were closed without being used, or are to-do items. GitHub numbers its to-do items, called issues, in the same series.
 

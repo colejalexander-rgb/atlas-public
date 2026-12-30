@@ -137,7 +137,7 @@ This shows how the machines are doing.
 
 **Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. **After a night off** there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. Nothing is sent to your phone. You have to open Status.
 
-This needs the two tasks in [HOST.md](../HOST.md) sections 6 and 9 on the desktop. Their Windows parts had not been tried on Windows when this was written, on 30 December 2026.
+This needs the two tasks in [HOST.md](../HOST.md) sections 6 and 9 on the desktop.
 
 <img src="images/atlas-status.png" width="320" alt="The Status section on a phone, showing All reporting and healthy, the section buttons along the bottom, and a sample computer with backup age 5 hours, restore test passed, disk 72 percent and temperature unknown.">
 
