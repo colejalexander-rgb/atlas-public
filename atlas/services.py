@@ -199,10 +199,11 @@ def brief(lines):
         names = [l[len(start):] for l in lines if l.startswith(start)]
         if names: lines = [l for l in lines if not l.startswith(start)]+[start+", ".join(names[:3])+(f" and {len(names)-3} more" if len(names)>3 else "")]
     return lines
-def attention(c):
-    """The same problems as lines for the status box."""
+def attention(c,skip=()):
+    """The same problems as lines for the status box. A source named in skip is left out."""
     found = []
     for source,feed,x,_ in alerting(c):
+        if source in skip: continue
         # Its host is off and nothing newer is known, so what was told still stands.
         if feed=="covered" and not x: x = [dict(source=source,key=k,level=l,text=t) for k,l,t in
             c.execute("SELECT key,told,text FROM alerts WHERE source=? AND told IS NOT NULL AND clear_since IS NULL ORDER BY key",(source,))]
