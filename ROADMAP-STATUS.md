@@ -43,7 +43,7 @@ For later agent changes see the [usage and worker references](DEVELOPMENT.md#whe
 1. Finish the desktop route: the open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
 2. Finish the older apps in Atlas: bills, budget and runway (FIN-03), changing a Job Search decision, GigCheck's offer reading on the phone (GIG-04), and Burble's weather and screen. Then a way for newer records to come over.
 3. One chat in Atlas that works with both assistants, issue 120. Cole approved building it on 30 December.
-4. Atlas as a software development platform, [the section below](#software-development-platform). First faster checks in the public repository, then real pull requests on the Development screen.
+4. Atlas as a software development platform, [the section below](#software-development-platform). Next, real pull requests on the Development screen.
 5. Cole's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
 6. The memory trial in four clients, [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread) line A.
 7. `python verify.py --browser` on Windows. It passes on Linux.
@@ -57,8 +57,8 @@ Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the g
 
 | Phase | Mark | Waits for |
 |---|---|---|
-| P1 public checks at GitHub, each test once | started: the checks run at GitHub | The faster checks. Atlas's tests still run more than once |
-| P2 real pull requests and checks on the Development screen | not done | P1, and Cole's yes to let Atlas's helper ask GitHub |
+| P1 public checks at GitHub | done, pull request 5: about 2 minutes instead of about 6 | Nothing. One difference from the plan: Atlas's own tests still run three times on purpose, side by side, in three different settings |
+| P2 real pull requests and checks on the Development screen | next, not started | Its spec, and Cole's yes to let Atlas's helper ask GitHub |
 | P3 Atlas's own checks for private projects | not done | P2, a limited GitHub key, and Cole's yes for the helper |
 | P4 Atlas's agents build real projects | not done. The agents are rehearsed with fake programs under AG | AG3, a gateway from the sandbox to one provider, and a key that can push branches |
 | P5 a template for new projects | not done | P3 |
