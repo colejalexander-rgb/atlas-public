@@ -65,6 +65,41 @@ class Importing(ApiCase):
         self.assertEqual(dict(added=0,changed=1,already=8,only_here=0),self.bring(update=True)); self.assertEqual([3,2,2,2,1],self.held())
         self.write(end=T2)
         with self.assertRaisesRegex(imp.Problem,"copy is older"): self.bring(update=True)
+    def change(self,n,**change):
+        at = f"{n:012x}"; self.ok("owner","job-search/decide",posting=at,version=self.get("owner","job-search/postings/"+at)["change"]["version"],change=json.dumps(change))
+    def test_what_the_owner_changed_in_atlas_is_kept_and_named(self):
+        """JOB-06 DECIDE-4. The comparison after the import still finds what is truly wrong."""
+        self.write(); self.bring(); self.change(1,status="offer"); self.change(3,take_back=1); names = [f"decisions, ID {1:012x}","passes, ID 1"]
+        self.assertEqual(dict(added=0,changed=0,already=8,only_here=0,kept=2,both=0,names=names),self.bring())
+        self.write({**ROWS,"decisions":[dict(ROWS["decisions"][0],status="rejected",updated_at=T3),dict(ROWS["decisions"][1],notes="More")]})
+        self.assertEqual(dict(added=0,changed=0,already=7,only_here=0,kept=3,both=2,names=[names[0],f"decisions, ID {3:012x}",names[1]]),self.bring(update=True)); self.assertEqual(["offer","passed"],[d["status"] for d in self.get("owner","job-search/records/decisions")["rows"]])
+        self.sql("UPDATE job_ratings SET rank=1 WHERE passed=0"); self.assertEqual([f"ratings, ID {3:012x} differs"],imp.differences(self.read(),lambda path:self.get("owner","job-search/"+path)))
+    def test_the_morning_update(self):
+        """JOB-06 DECIDE-4. The same command line two days in a row, after decisions were changed in Atlas."""
+        old = ROWS["postings"]; posts = [*old,one(5),one(6),one(7,duplicate_of=f"{5:012x}")]; first = dict(ROWS,postings=posts,decisions=[*ROWS["decisions"],decided(6)],ratings=[*ROWS["ratings"],rated(5)])
+        self.write(first); self.bring(); at = lambda n:self.get("owner",f"job-search/postings/{n:012x}")
+        self.change(1,status="interview",note="Went well",day="2026-12-28",next_action="Write back",next_action_at="2027-01-09"); self.change(3,take_back=1); self.change(5,status="shortlisted"); mine = [at(n)["decision"] for n in (1,3,5)]
+        class Client:
+            def __init__(me,**kw): pass
+            def __enter__(me): return self.http
+            def __exit__(me,*a): pass
+        def update():
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out),contextlib.redirect_stderr(out),patch.object(imp.httpx,"Client",Client),patch.dict(os.environ,{"ATLAS_OWNER_TOKEN":OWNER}): self.assertEqual(0,imp.main([str(self.copy),"--url","http://localhost","--update"]),out.getvalue())
+            return out.getvalue()
+        def stands(title,rank): # the owner's own stay, and the rest is the older app's
+            self.assertEqual(mine,[at(n)["decision"] for n in (1,3,5)]); self.assertEqual([0],[p["active"] for p in at(3)["passes"]]); self.assertEqual([],at(1)["passes"]); self.assertIsNone(at(7)["decision"]); self.assertEqual((title,rank),(at(1)["posting"]["title"],at(1)["rating"]["rank"]))
+        rows = dict(first,postings=[dict(posts[0],title="Seed Packer II"),*posts[1:],one(8)],ratings=[dict(ROWS["ratings"][0],rank=70),ROWS["ratings"][1],rated(5),rated(8)],passes=[*ROWS["passes"],refusal(9,job_id=f"{1:012x}",reasons='["pay"]')],
+            decisions=[dict(ROWS["decisions"][0],status="rejected",notes="Other words",next_action_at="2027-02-02"),dict(ROWS["decisions"][1],notes="More"),decided(6,status="closed"),decided(7),decided(8)])
+        self.write(rows,end="2026-12-29T10:00:00+00:00"); said = update(); stands("Seed Packer II",70); self.assertEqual(("closed","applied"),(at(6)["decision"]["status"],at(8)["decision"]["status"]))
+        self.assertIn("4 added, 3 changed, ",said); self.assertIn("5 decisions and answers kept as you left them in Atlas",said); self.assertIn("4 of those changed in the older app too",said)
+        for name in (f"decisions, ID {1:012x}",f"decisions, ID {3:012x}",f"decisions, ID {7:012x}","passes, ID 1","passes, ID 9"): self.assertIn("  "+name+"\n",said)
+        self.write(dict(rows,postings=[dict(posts[0],title="Seed Packer III"),*posts[1:],one(8),one(9)],ratings=[dict(ROWS["ratings"][0],rank=75),ROWS["ratings"][1],rated(5),rated(8),rated(9)],decisions=[*rows["decisions"][:2],decided(6,status="offer"),*rows["decisions"][3:]]),end="2026-12-30T10:00:00+00:00")
+        said = update(); stands("Seed Packer III",75); self.assertEqual("offer",at(6)["decision"]["status"]); self.assertIn("2 added, 3 changed, ",said); self.assertIn("5 decisions and answers kept",said)
+        # Undone, what waited is taken, also what the older app decided about another copy.
+        def undo(n): self.ok("owner","job-search/undo",posting=f"{n:012x}",version=at(n)["change"]["version"])
+        self.assertEqual([f"{7:012x}"],[t["row"]["id"] for t in at(5)["change"]["theirs"]]); undo(5); self.assertEqual([],at(1)["passes"],"Another posting's wait goes on"); self.assertEqual(("applied",f"{7:012x}"),(at(7)["decision"]["status"],at(5)["change"]["on"])); undo(1); self.assertEqual(("rejected",[9]),(at(1)["decision"]["status"],[p["id"] for p in at(1)["passes"]]))
+        undo(3); self.assertIn("0 added, 0 changed, ",said := update()); self.assertNotIn("kept",said)
     def test_what_is_left_out_is_said(self):
         """STORE-6."""
         self.write({**ROWS,"decisions":[decided(1,notes="Portal password: hunter2hunter2")]})
@@ -151,6 +186,8 @@ class Importing(ApiCase):
         self.assertIn("Nothing was imported",say(self.copy)); self.assertEqual([0]*5,self.held())
         self.assertIn("ATLAS_OWNER_TOKEN",say(self.copy,*at,code=1,token="")); self.assertIn("https://",say(self.copy,"--url","http://atlas.example",code=1))
         said = say(self.copy,*at); self.assertIn("10 added, 0 changed, 0 already",said); self.assertIn("2 x contact details",said)
+        self.change(1,status="offer"); said = say(self.copy,*at); self.assertIn(f"1 decisions and answers kept as you left them in Atlas. The copy has other values for them:\n  decisions, ID {1:012x}\n",said); self.assertIn("Every other row was read back",said); self.assertNotIn("too",said)
+        self.write({**ROWS,"decisions":[dict(ROWS["decisions"][0],status="rejected"),ROWS["decisions"][1]]}); self.assertIn("1 of those changed in the older app too",say(self.copy,*at))
         self.assertIn("Nothing was saved",say("--settings",private)); self.assertEqual(0,self.get("owner","job-search/settings")["revision"])
         self.assertIn("were saved",say("--settings",private,*at)); self.assertIn("the same",say("--settings",private,*at))
         s = own(); s["years"]["max"] = 5; private.write_text(json.dumps(s)); self.assertIn("KEPT THEM",say("--settings",private,*at,code=1))

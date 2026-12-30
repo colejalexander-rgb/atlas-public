@@ -60,9 +60,10 @@ section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 /* Job Search: the list, and beside it the posting that is open. On a narrow page the posting takes the place of the list. */
 .sift{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.sift label{min-width:0}.sift label:first-child{grid-column:1/-1}#hunt .field{min-width:0;min-height:44px;margin-bottom:10px}
 .post{display:block;width:100%;text-align:left;margin:0;border-width:1px 0 0;border-color:var(--line);border-radius:0;padding:10px 12px;font-weight:400}.post>*{display:block;overflow-wrap:anywhere}.post>*+*{margin-top:2px}.post b{font-size:15px}.post small{line-height:1.45}.post[aria-current=true]{background:var(--open);box-shadow:inset 3px 0 var(--accent)}
-#hunt.reading .sift,#hunt.reading .tally,#hunt.reading .listed{display:none}.posting>button{margin-bottom:12px}.posting{overflow-wrap:anywhere}.posting:empty{display:none}.posting pre{font:15px/1.55 var(--sans);background:none;border:0;padding:0;margin:8px 0}.posting ul{margin:6px 0;padding-left:20px}.away{display:inline-flex;align-items:center;min-height:44px}.turn{display:flex;align-items:center;gap:12px;margin-top:12px}
-@media(min-width:700px){.sift{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.sift label:first-child{grid-column:auto}}
-@media(min-width:1100px){#hunt:not(.reading) .post{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2px 24px}#hunt:not(.reading) .post>*{margin:0;grid-column:1}#hunt:not(.reading) .post>.money{grid-area:1/2}#hunt:not(.reading) .post>.stage{grid-area:2/2}#hunt.reading .sift{display:grid}#hunt.reading .tally{display:block}#hunt.reading .listed{display:block}#hunt.reading .panes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}#hunt.reading .posting{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;margin:0}}
+#hunt.reading .sift,#hunt.reading .tally,#hunt.reading div.told,#hunt.reading .listed{display:none}.posting>button{margin-bottom:12px}.posting{overflow-wrap:anywhere}.posting:empty{display:none}.posting pre{font:15px/1.55 var(--sans);background:none;border:0;padding:0;margin:8px 0}.posting ul{margin:6px 0;padding-left:20px}.away{display:inline-flex;align-items:center;min-height:44px}.turn{display:flex;align-items:center;gap:12px;margin-top:12px}
+div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}div.told p{margin:0;color:var(--ink);overflow-wrap:anywhere;min-width:0}.told:empty,.told>:empty{display:none}p.told{color:var(--ink)}.job-row{border-top:1px solid var(--line)}.job-row .post{border-top:0}.quick{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px 10px}.quick button{padding:8px 12px;font-size:14px}.decision .quick{padding:0;margin:8px 0}.decision{border:solid var(--line);border-width:1px 0;padding-bottom:12px;margin:12px 0}.decision>h3{margin-top:12px}.decision form button{margin-bottom:8px}.decision h4{margin:12px 0 0;font-size:14px}.decision fieldset{border:0;padding:0;margin:0 0 8px;min-width:0}.decision legend{padding:0}.decision [aria-disabled=true]{opacity:.6}.decision .notice{border:1px solid var(--warn);border-radius:var(--radius);padding:0 12px 8px;margin:12px 0}
+@media(min-width:700px){.decision fieldset{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.decision legend,.decision fieldset>p{grid-column:1/-1}.sift{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.sift label:first-child{grid-column:auto}}
+@media(min-width:1100px){#hunt:not(.reading) .post{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2px 24px}#hunt:not(.reading) .post>*{margin:0;grid-column:1}#hunt:not(.reading) .post>.money{grid-area:1/2}#hunt:not(.reading) .post>.stage{grid-area:2/2}#hunt.reading .sift{display:grid}#hunt.reading .tally{display:block}#hunt.reading div.told{display:flex}#hunt:not(.reading) .job-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:center}#hunt:not(.reading) .quick{justify-content:end}#hunt:not(.reading) .quick{padding:10px 12px}#hunt.reading .listed{display:block}#hunt.reading .panes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}#hunt.reading .posting{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;margin:0}}
 /* Finance: two cards side by side where there is room. */
 #fin .field{min-width:0;min-height:44px}#fin .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}#fin h4{margin:12px 0 4px;font-size:14px}#fin ul{margin:0;padding-left:18px;color:var(--soft)}#fin li{margin:4px 0;overflow-wrap:anywhere}#fin p,#fin .item span,#fin summary{overflow-wrap:anywhere}#fin .item span{min-width:0}#fin .item span,#fin bdi{unicode-bidi:isolate}#fin table{width:100%;border-collapse:collapse;margin:8px 0}#fin th,#fin td{padding:7px 0 7px 10px;border-top:1px solid var(--line);text-align:right;vertical-align:baseline;font-weight:400}#fin th:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}#fin thead th{border:0;font-size:13px;color:var(--soft)}#fin tbody tr:first-child>*{font-weight:600}
 @media(min-width:900px){#fin .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}}
@@ -1516,11 +1517,12 @@ function drawGig(){
  if(gig.body.children[0]!==view)gig.body.replaceChildren(view)
 }
 function forgetGig(){gig.shown=samples.hidden=false;gig.asked++;gigBox.replaceChildren();Object.assign(gig,{data:null,lost:'',view:'Offer',views:{},top:null,tabs:null,body:null,shift:'',costs:'',open:new Set()})}
-// Job Search on the owner's own records, kept in Atlas (JOB-05). A copy for reading only. Whatever a posting says goes in as text.
-const huntBox=el('div',''),hunt={data:null,shown:false,lost:'',asked:0,start:0,parts:null,open:'',view:0}
+// Job Search on the owner's own records, kept in Atlas (JOB-05). The postings are a copy. What the owner decides about them is changed here (JOB-06).
+// Whatever a posting says goes in as text.
+const huntBox=el('div',''),hunt={data:null,shown:false,lost:'',asked:0,start:0,parts:null,open:'',view:0,busy:false,told:{},forms:new Map(),body:null,past:false}
 huntBox.id='hunt'
 const STAGES={none:'No decision yet',shortlisted:'Saved',ready_to_apply:'Ready to apply',applied:'Applied',recruiter_screen:'Recruiter screen',interview:'Interview',offer:'Offer',rejected:'Rejected',withdrawn:'Withdrawn',closed:'Closed',passed:'Not interested',hidden:'Hidden employer'}
-const REFUSED={experience:'Needs other experience',too_senior:'Too senior',work:'Not the kind of work I want',pay:'Pay too low',schedule:'Hours, travel or on-call',location:'Location or commute',company:'Not this company',closed:'Closed or filled',other:'Something else'}
+const REFUSED={experience:"Needs experience I don't have",too_senior:'Too senior for me',work:'Not the kind of work I want',pay:'Pay too low',schedule:'Hours, travel or on-call',location:'Location or commute',company:'Not this company',closed:'Posting is closed or filled',other:'Something else'}
 const stage=p=>STAGES[p.status]+(p.decided_on?', on another copy of this posting':'')
 const dayOf=t=>t?new Date(t).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'unknown'
 const clipped=t=>t.length>120?t.slice(0,119)+'…':t,payOf=p=>p.pay+(p.pay.includes(', worked out from ')&&p.posted_pay?'. Posted as “'+clipped(p.posted_pay)+'”':'')
@@ -1546,12 +1548,13 @@ async function loadHunt(focus){
   hunt.data=d;hunt.start=d.start;hunt.lost='';hunt.read=new Date().toLocaleTimeString()
  }catch(e){if(old())return;hunt.lost=e.message}
  drawHunt()
- if(focus&&!hunt.lost)(hunt.parts.list.children[0]||hunt.parts.count).focus()
+ if(focus&&!hunt.lost)(hunt.parts.list.children[0]?.post||hunt.parts.count).focus()
 }
 function huntParts(){
  const q={note:el('div',''),sift:el('form',''),count:el('p',''),listed:el('div',''),list:el('div',''),turn:el('div',''),posting:el('div',''),panes:el('div','')}
  q.sift.className='sift';q.count.className='tally';q.listed.className='listed';q.turn.className='turn';q.panes.className='panes';q.posting.className='posting host';q.count.role='status';q.count.tabIndex=-1
  const put=(label,n)=>{const l=el('label',label);n.className='field';l.append(n);q.sift.append(l);return n}
+ q.told=el('div','');q.told.className='told'
  q.words=put('Title, employer or place',el('input',''));q.words.type='search';q.words.autocomplete='off';q.words.spellcheck=false;q.words.maxLength=200;q.words.enterKeyHint='search'
  q.status=put('Your status',el('select',''));q.order=put('Order',el('select',''))
  for(const [value,name] of [['best','Best rating first'],['newest','Newest found first']]){const o=el('option',name);o.value=value;q.order.append(o)}
@@ -1564,7 +1567,8 @@ function postRow(p){
  const b=el('button','');b.type='button';b.className='post';b.posting=p.id;b.ariaCurrent=String(p.id===hunt.open)
  const money=el('span',payOf(p)+' · '+ratingOf(p)),state=el('small',stage(p)+' · found '+dayOf(p.first_seen)+(p.active?'':' · no longer listed')+(gone(p)?' · its link was '+p.link_status:''));money.className='money';state.className='stage'
  b.append(el('b',p.title),el('span',p.company+' · '+(p.location||'place unknown')),money,el('small',reasonOf(p)),state)
- b.onclick=()=>openPosting(p.id);return b
+ b.onclick=()=>openPosting(p.id)
+ const row=el('div','');row.className='job-row';row.post=b;row.append(b);const go=quickBar(p,()=>openPosting(p.id,true));if(go)row.append(go);return row
 }
 function drawHunt(){
  const d=hunt.data
@@ -1572,44 +1576,160 @@ function drawHunt(){
  showTag()
  if(!d.held){hunt.parts=null;huntBox.replaceChildren(el('p',hunt.lost||'Atlas holds no Job Search records yet. They are brought over from a copy of the older app with atlas/job_search_import.py.'));return}
  const q=hunt.parts||=huntParts()
- if(!q.sift.parentNode)huntBox.replaceChildren(q.note,q.sift,q.count,q.panes)
- q.note.replaceChildren(el('p','A copy of your records from '+dayOf(d.as_of)+'. It does not update by itself. The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
+ if(!q.sift.parentNode)huntBox.replaceChildren(q.note,q.sift,q.count,q.told,q.panes)
+ q.note.replaceChildren(el('p','A copy of your records from '+dayOf(d.as_of)+'. It does not update by itself. The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'),...(d.differs?[el('p','The older app says something else about '+many(d.differs,'posting')+'. Atlas kept what you decided here. The filter “Differs from the older app” shows '+(d.differs===1?'it.':'them.'))]:[]),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
  const chosen=q.status.value||''
- q.status.replaceChildren(...[['','Any status ('+d.held+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')'])].map(([value,name])=>{const o=el('option',name);o.value=value;return o}))
+ q.status.replaceChildren(...[['','Any status ('+d.held+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[])].map(([value,name])=>{const o=el('option',name);o.value=value;return o}))
  q.status.value=chosen
  const last=d.start+d.rows.length
  q.count.textContent=d.found?(d.found>d.size?(d.start+1)+' to '+last+' of ':'')+many(d.found,'posting'):'No posting matches. Change the words or the status.'
- const held=q.list.contains?.(document.activeElement)&&document.activeElement.posting
+ const n=document.activeElement,held=q.list.contains?.(n)&&(n.posting||n.of),name=n?.stage
  q.list.replaceChildren(...d.rows.map(postRow))
- if(held)[...q.list.children].find(b=>b.posting===held)?.focus({preventScroll:true})
+ // The same button again, or the posting when its button is gone.
+ if(held){const row=[...q.list.children].find(r=>r.post.posting===held);([...(row?.querySelectorAll('.quick button')||[])].find(b=>name&&b.stage===name)||row?.post)?.focus({preventScroll:true})}
  const go=(name,start,on)=>{const b=el('button',name);b.type='button';b.disabled=!on;b.onclick=()=>{hunt.start=start;loadHunt(true)};return b}
  q.turn.replaceChildren(...(d.found>d.size?[go('Previous '+d.size,Math.max(0,d.start-d.size),d.start>0),go('Next '+d.size,d.start+d.size,last<d.found)]:[]))
 }
 function closePosting(){
- const id=hunt.open;hunt.open='';hunt.view++;huntBox.className='';hunt.parts.posting.replaceChildren()
- for(const b of hunt.parts.list.children){b.ariaCurrent='false';if(b.posting===id)b.focus()}
+ const id=hunt.open;hunt.open='';hunt.view++;tidyHunt();huntBox.className='';hunt.body=null;hunt.parts.posting.replaceChildren()
+ for(const {post:b} of hunt.parts.list.children){b.ariaCurrent='false';if(b.posting===id)b.focus()}
  if(document.activeElement===document.body)hunt.parts.words.focus()
 }
-async function openPosting(id){
+// What is typed about a posting is kept while others are read. A form with nothing typed is let go.
+function tidyHunt(){for(const [id,f] of hunt.forms)if(!f.mine().length)hunt.forms.delete(id)}
+// pass: open it at the reasons for not being interested.
+async function openPosting(id,pass){
  const current=session,mine=++hunt.view,q=hunt.parts,body=el('div',''),back=el('button','Back to the list');back.type='button';back.onclick=closePosting
- hunt.open=id;huntBox.className='reading';for(const b of q.list.children)b.ariaCurrent=String(b.posting===id)
+ tidyHunt();hunt.open=id;hunt.body=body;hunt.past=false;if(hunt.told.id!==id)tellHunt();huntBox.className='reading';for(const {post:b} of q.list.children)b.ariaCurrent=String(b.posting===id)
  body.append(el('p','Loading the posting…'));q.posting.replaceChildren(back,body);q.posting.scrollTop=0;back.focus({preventScroll:true});back.scrollIntoView?.({block:'nearest'})
- try{const d=await api('job-search/postings/'+encodeURIComponent(id),undefined,false,10);if(current===session&&mine===hunt.view)drawPosting(body,d)}
- catch(e){if(current===session&&mine===hunt.view){const again=el('button','Try again');again.type='button';again.onclick=()=>openPosting(id);body.replaceChildren(el('p','The posting could not be read. '+e.message),again)}}
+ try{const d=await api('job-search/postings/'+encodeURIComponent(id),undefined,false,10);if(current===session&&mine===hunt.view){drawPosting(body,d);if(pass)hunt.forms.get(id).pass()}}
+ catch(e){if(current===session&&mine===hunt.view){const again=el('button','Try again');again.type='button';again.onclick=()=>openPosting(id,pass);body.replaceChildren(el('p','The posting could not be read. '+e.message),again)}}
 }
 function drawPosting(body,d){
- const {posting:o,shown:p,decision:n,rating:r,local:l}=d,part=(title,...lines)=>lines.length?[el('h3',title),...lines]:[],list=(title,words)=>{if(!words.length)return [];const u=el('ul','');u.append(...words.map(w=>el('li',w)));return [el('h3',title),u]},said=t=>{const x=el('pre',t);return x}
+ const {posting:o,shown:p,rating:r,local:l}=d,held=body.contains?.(document.activeElement)&&document.activeElement,part=(title,...lines)=>lines.length?[el('h3',title),...lines]:[],list=(title,words)=>{if(!words.length)return [];const u=el('ul','');u.append(...words.map(w=>el('li',w)));return [el('h3',title),u]},said=t=>{const x=el('pre',t);return x}
  const minutes=p.local?l?.commute_min:r?.commute_min,also=[...(p.decided_on?[['Open the copy you decided about',p.decided_on]]:[]),...d.repeats.map(i=>['Open a repeat of this posting',i]),...(o.duplicate_of?[['Open the posting this one repeats',o.duplicate_of]]:[])].filter(([,i],n,all)=>all.findIndex(x=>x[1]===i)===n)
  body.replaceChildren(el('h3',o.title),el('p',o.company+' · '+(o.location||'place unknown')),original(o.url),el('p',listing(p)),
   facts([['Your status',stage(p)],['Pay',p.pay],...(p.posted_pay&&p.posted_pay!==p.pay?[['Pay as posted',p.posted_pay]]:[]),['Rating',ratingOf(p)],['Found',dayOf(o.first_seen)],['Posted',/^\d{4}-\d\d-\d\d/.exec(o.posted_at||'')?.[0]||o.posted_at||'unknown'],['Commute',minutes==null?'unknown':many(minutes,'minute')],['Years asked for',r?.yoe==null?'unknown':r.yoe]]),
   ...also.map(([name,i])=>{const b=el('button',name);b.type='button';b.onclick=()=>openPosting(i);return b}),
-  ...(n?part('What you decided',facts([['Status',STAGES[n.status]],['Changed',dayOf(n.updated_at)],...(n.applied_at?[['Applied',dayOf(n.applied_at)]]:[]),...(n.next_action?[['Next',n.next_action+(n.next_action_at?' · '+n.next_action_at:'')]]:[]),...(n.resume_variant?[['Resume sent',n.resume_variant]]:[])]),...(n.notes?[said(n.notes)]:[])):[]),
-  ...d.passes.flatMap(x=>part(x.active?'Why you were not interested':'“Not interested”, taken back',el('p',(x.why.map(w=>REFUSED[w]||w).join(', ')||(x.reasons&&x.reasons!=='[]'?x.reasons:'No reason given'))+' · '+dayOf(x.created_at)),...[x.detail,x.note].filter(Boolean).map(said))),
+  huntDecision(d),
   ...part('Rating',el('p',p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[])),
   ...(p.dropped?list('Why it was dropped',p.flags):[...list('For',p.why),...list('Against',p.why_not),...list('Missing',p.gaps),...list('Remarks',p.flags)]),
   ...part('What the posting said',o.text?said(o.text):el('p','The older app saved no text for this posting.')))
+ if(held&&document.activeElement!==held)(held.isConnected&&held.offsetParent?held:[...body.querySelectorAll('button')].find(b=>b.textContent===held.textContent)||hunt.said).focus({preventScroll:true})
 }
-function forgetHunt(){if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:''})}
+// ---- Changing what was decided (JOB-06)
+const QUICK=[['shortlisted','Save',['none','hidden']],['applied','Applied',['none','hidden','shortlisted','ready_to_apply']],['passed','Not interested',['none','hidden','shortlisted','ready_to_apply']]]
+const ALSO={reasons:'reasons given',note:'a note added',next:'next step changed',resume:'resume changed',hide:'employer hidden',show:'employer shown again',back:'answer taken back'}
+const changeOf=([from,to,...also])=>{const t=[...(from===to?[]:[(from?STAGES[from]:'No decision')+' to '+STAGES[to]]),...also.map(a=>ALSO[a])].join(', ');return t.charAt(0).toUpperCase()+t.slice(1)}
+const passLine=(reasons,detail,note)=>{const said=reasons.map(r=>REFUSED[r]+(r==='experience'&&detail?' ('+detail+')':'')).join(', ');return 'Not interested'+(said?': '+said:'')+(note?'. '+note:'')}
+const postingOf=id=>api('job-search/postings/'+encodeURIComponent(id),undefined,false,10),oneLine=t=>t.trim().split(/\s+/).join(' ')
+hunt.said=el('p','');hunt.said.role='status';hunt.said.tabIndex=-1;hunt.said.className='told'
+// What became of a press on a row stands above the list, and of one in the posting beside its buttons.
+function tellHunt(told={}){
+ hunt.told=told;const q=hunt.parts,inside=told.id&&told.id===hunt.open;hunt.said.textContent=inside?told.text:'';if(!q)return
+ const p=el('p',inside?'':told.text||'');p.role='status';q.told.replaceChildren(p)
+ if(!inside&&told.undo){const b=el('button','Undo');b.type='button';b.ariaLabel='Undo: '+told.text;b.onclick=()=>undoHunt(told.id,told.undo,told.title);q.told.append(b)}
+}
+// One press at a time. The same press again after a lost answer sends the same request, so it counts once.
+// stands says whether Atlas now holds what was asked for, which it also does when an answer was lost before.
+async function huntDo({id,title,path,body,done,stands}){
+ if(hunt.busy)return
+ const current=session,from=document.activeElement,inside=hunt.open===id;hunt.busy=true;tellHunt({id,text:'Saving…'})
+ let text,d=null,undo=''
+ try{
+  let clash=''
+  try{await api('job-search/'+path,{posting:id,...body})}catch(e){if(e.status!==409)throw e;clash=e.message}
+  if(current!==session)return
+  try{d=await postingOf(id)}catch(e){throw Error((clash||done)+' The posting could not be read again. '+e.message)}
+  const ok=stands?stands(d):!clash
+  text=ok?done:clash?clash+'. This shows what Atlas holds now. Press again if you still want it.':'Atlas took this earlier, and it has been changed again since. This shows what it holds now.'
+  if(ok&&path==='decide'&&d.change.undo&&!d.change.undo.later)undo=d.change.version
+ }catch(e){text=e.message}
+ finally{hunt.busy=false}
+ if(current!==session)return
+ if(d&&hunt.open===id)drawPosting(hunt.body,d)
+ else if(d&&hunt.open){const other=hunt.open,o=await postingOf(other).catch(()=>null);if(current!==session)return;if(o&&hunt.open===other)drawPosting(hunt.body,o)}
+ tellHunt({id,text,undo,title})
+ if(d)await loadHunt()
+ // The row can be gone from a filtered list, and the keyboard must not be lost with it.
+ if(current===session&&from!==document.body&&(!document.activeElement||document.activeElement===document.body))(inside?hunt.said:hunt.parts.told.querySelector('button')||hunt.parts.count).focus({preventScroll:true})
+}
+const setStage=(id,version,title,status)=>huntDo({id,title,path:'decide',body:{version,change:JSON.stringify({status})},done:'“'+clipped(title)+'” is now '+STAGES[status]+'.',stands:d=>d.change.decision?.status===status})
+const undoHunt=(id,version,title)=>huntDo({id,title,path:'undo',body:{version},done:'Undone. “'+clipped(title)+'” is as it was before.'})
+// The presses that fit what was decided so far. Not interested asks for the reasons first.
+function quickBar(p,pass){
+ const box=el('div','');box.className='quick'
+ for(const [status,name,when] of QUICK)if(when.includes(p.status)){const b=el('button',name);b.type='button';b.of=p.id;b.stage=status;b.ariaLabel=name+': '+p.title;b.onclick=()=>status==='passed'?pass():setStage(p.id,p.version,p.title,status);box.append(b)}
+ return box.children.length?box:null
+}
+function huntForm(id){
+ const f=gigForm('Change what you decided','Save changes',()=>send()),l=el('label','Status'),status=el('select',''),why=el('fieldset',''),names=el('datalist','')
+ status.className='field';l.append(status);f.fields.append(l);why.append(el('legend','Why not? Pick any, or none to only hide it'))
+ const next=burText(f,'Next step'),due=gigField(f.fields,'Do it by','date'),sent=burText(f,'Resume you sent',200),note=burText(f,'Add a note',2000);note.parentNode?.style.setProperty('grid-column','1/-1')
+ names.id='hunt-resumes';sent.setAttribute('list',names.id);f.fields.append(names)
+ const ticks=Object.entries(REFUSED).map(([k,t])=>{const n=burTick(t);n.reason=k;why.append(n.row);return n}),into={fields:el('div','')},detail=burText(into,'Which experience?',200);detail.row=into.fields;into.fields.className='missing';why.children[1].after(into.fields)
+ const hint=el('p','');why.append(hint);f.box.append(why);f.end();f.box.className='';f.box.children[0].hidden=true;f.box.ariaLabel='Change what you decided'
+ const passed=()=>status.value==='passed',picked=()=>ticks.filter(n=>n.checked).map(n=>n.reason),looks=()=>{why.hidden=!passed();detail.row.hidden=!ticks[0].checked;hint.textContent=ticks.find(n=>n.reason==='company').checked?'Every posting of this employer will be hidden. You can show them again.':''}
+ // Notes are only added to, so what was typed is the last line once Atlas has it. A dismissal writes its reasons and the note in one line.
+ const line=()=>passed()&&(units[0].mine()||units[5].mine())?passLine(picked(),ticks[0].checked?oneLine(detail.value):'',oneLine(note.value)):oneLine(note.value),noted=n=>(n?.notes||'').split('\n').at(-1).replace(/^\[[\d-]+\] /,'')===line()
+ const field=(label,n,key)=>({label,inputs:[n],show:d=>{n.value=d.change.decision?.[key]??''},put:()=>({[key]:n.value.trim()}),has:n2=>(n2?.[key]||'').trim()===n.value.trim()||key==='next_action'&&!n.value.trim()&&n2?.next_action==='Follow up'})
+ const units=[
+  {label:'Status',inputs:[status],show:d=>{const at=d.change.decision?.status||'';status.replaceChildren(...[...(at?[]:[['','No decision yet']]),...Object.entries(STAGES).filter(([k])=>!['none','hidden'].includes(k))].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));status.value=at},put:()=>status.value?{status:status.value}:{},has:n=>(n?.status||'')===status.value},
+  field('Next step',next,'next_action'),field('Do it by',due,'next_action_at'),field('Resume you sent',sent,'resume_variant'),
+  {label:'The note',inputs:[note],show:()=>{note.value=''},put:()=>({note:oneLine(note.value)}),has:noted},
+  {label:'The reasons',inputs:[...ticks,detail],unused:()=>!passed(),show:()=>{for(const n of ticks)n.checked=false;detail.value=''},put:()=>({}),has:noted}]
+ burUnits(f,units);for(const u of units)u.mine=()=>f.mine().includes(u)
+ f.box.oninput=()=>{f.said.textContent='';looks()}
+ // Fresh from Atlas. What was typed stays, and the rest shows what Atlas holds now.
+ f.take=d=>{
+  const mine=f.version?f.mine():[],there=f.lost&&mine.every(u=>u.has(d.change.decision))   // the answer to a save was lost, and the save was not
+  if(there)f.said.textContent='Saved. Atlas already holds this.'
+  f.lost=false;if(mine.length&&!there)f.rebase(d);else f.fill(d)
+  f.version=d.change.version;names.replaceChildren(...d.change.resumes.map(r=>{const o=el('option','');o.value=r;return o}));looks()}
+ f.pass=()=>{f.more.open=true;status.value='passed';looks();ticks[0].focus({preventScroll:true});f.more.scrollIntoView?.({block:'nearest'})}
+ const send=async()=>{
+  const current=session,mine=f.mine(),redraw=d=>{if(hunt.open===id)drawPosting(hunt.body,d);loadHunt()}
+  if(!mine.length){const d=await postingOf(id);redraw(d);return 'Nothing was changed. This shows what Atlas holds now.'}
+  const change=Object.assign({},...mine.map(u=>u.put()))
+  if(passed()&&(units[0].mine()||units[5].mine()))Object.assign(change,{status:'passed',reasons:picked()},ticks[0].checked?{detail:oneLine(detail.value)}:{})
+  if(change.note||change.reasons)change.day=today()
+  let clash=false,d
+  try{await api('job-search/decide',{posting:id,version:f.version,change:JSON.stringify(change)})}catch(e){if(e.lost)f.lost=true;if(e.status!==409)throw e;clash=true}
+  try{d=await postingOf(id)}catch(e){throw Error((clash?'This was not saved, because what you decided has changed since you opened it.':'Saved.')+' The posting could not be read again. '+e.message)}
+  if(current!==session)return ''
+  tellHunt()
+  if(mine.every(u=>u.has(d.change.decision))){f.fill(d);redraw(d);return clash?'Saved. Atlas already holds this.':'Saved.'}
+  if(!clash){f.fill(d);redraw(d);return 'Atlas took this earlier, and it has been changed again since. This shows what it holds now.'}
+  redraw(d);throw Error('What you decided about this posting has changed since you opened it, so this was not saved: '+mine.map(u=>u.label).join(', ')+'. It is still here as you typed it, and the rest shows what Atlas holds now. Save again to put yours in.')
+ }
+ f.more=el('details','');f.more.append(el('summary','Change status, next step or notes'),f.box);return f
+}
+function huntDecision(d){
+ const id=d.posting.id,c=d.change,n=c.decision,title=d.posting.title,box=el('div',''),said=t=>el('pre',t),state=n=>[['Status',STAGES[n.status]],['Changed',dayOf(n.updated_at)],...(n.applied_at?[['Applied',dayOf(n.applied_at)]]:[]),...(n.next_action||n.next_action_at?[['Next',[n.next_action,n.next_action_at].filter(Boolean).join(' · ')]]:[]),...(n.resume_variant?[['Resume sent',n.resume_variant]]:[])]
+ let f=hunt.forms.get(id);if(!f)hunt.forms.set(id,f=huntForm(id));f.take(d)
+ const press=(name,change,done,stands)=>{const b=el('button',name);b.type='button';b.onclick=()=>huntDo({id,title,path:'decide',body:{version:c.version,change:JSON.stringify(change)},done,stands});return b}
+ const why=x=>(x.why||[]).map(w=>REFUSED[w]||w).join(', ')||(x.reasons&&x.reasons!=='[]'?x.reasons:'No reason given'),hides=new Set(c.hiding.map(h=>h.id)),quick=quickBar({...d.shown,version:c.version},()=>f.pass()),employer=clipped(d.posting.company)
+ box.className='decision';box.append(el('h3','Your decision'),...(c.on===id?[]:[el('p','It is kept on another copy of this posting. What you change here goes there.')]),...(n?[facts(state(n)),...(n.notes?[said(n.notes)]:[])]:[el('p','No decision yet.')]))
+ for(const x of c.answers){
+  box.append(el('h4',x.active?'Why you were not interested':'“Not interested”, taken back'),el('p',why(x)+' · '+dayOf(x.created_at)),...[x.detail,x.note].filter(Boolean).map(said))
+  if(x.active&&!hides.has(x.id))box.append(press('Take this answer back',{take_back:x.id},'The answer was taken back. The posting stays as it is until you give it another status.',d=>d.change.answers.some(a=>a.id===x.id&&!a.active)))
+ }
+ if(c.hiding.length)box.append(el('p','You hid every posting of this employer on '+dayOf(c.hiding[0].created_at)+'.'),press('Show this employer again',{employer:'show'},'Postings of '+employer+' are shown again.',d=>!d.change.hiding.length))
+ for(const t of c.theirs){
+  const other=el('div',''),r=t.row;other.className='notice';other.append(el('h4','The older app says something else'),el('p','Its copy of '+dayOf(t.as_of)+' differs. Atlas kept yours. Undo your changes here, down to the first, to take the older app’s.'),
+   ...(t.kind==='decisions'?[facts(state(r)),...(r.notes&&r.notes!==n?.notes?[said(r.notes)]:[])]:[el('p',(r.active?'Not interested: ':'“Not interested”, taken back: ')+why({...r,why:[]})),...(r.note?[said(r.note)]:[])]));box.append(other)
+ }
+ if(quick)box.append(quick)
+ box.append(hunt.said)
+ if(c.undo?.later)box.append(el('p','Your last change here cannot be undone yet, because this employer was changed from another posting after it. Undo that one first.'))
+ else if(c.undo){const b=el('button','Undo the last change');b.type='button';b.onclick=()=>undoHunt(id,c.version,title);box.append(el('p','Last change: '+changeOf(c.undo.what)+' · '+ago(c.undo.at)),b)}
+ box.append(f.more)
+ if(!c.hiding.length)f.hide=press('Hide this employer',{employer:'hide'},'Every posting of '+employer+' is hidden, except those you decided about.',d=>d.change.hiding.length>0);else f.hide=null
+ f.more.replaceChildren(f.more.children[0],f.box,...(f.hide?[f.hide]:[]))
+ if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
+ return box
+}
+function forgetHunt(){if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false})}
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
 const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:''}
 finBox.id='fin'

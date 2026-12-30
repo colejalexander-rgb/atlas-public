@@ -41,7 +41,7 @@ This is the nine-step list explained in [Home Setup](4-Home-Setup.md). Atlas is 
 
 ### Next: finish bringing your older apps in
 
-Finance, Job Search, GigCheck and Burble have pages for your own records now. Still to come: bills, budget and how long the cash lasts, changing a Job Search decision, reading an offer on the phone, and a way for newer records to come over.
+Finance, Job Search, GigCheck and Burble have pages for your own records now. Still to come: bills, budget and how long the cash lasts, reading an offer on the phone, and a way for newer records to come over.
 
 Each app is compared with the old one on the same input, and has a tested way back. The old app keeps running until you say its replacement is right. Nothing is deleted without your separate yes.
 

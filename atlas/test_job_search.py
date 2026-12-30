@@ -1,5 +1,5 @@
 """JOB-04: Atlas keeps the owner's Job Search records and settings. Every record here is made up."""
-import json, unittest
+import json, os, unittest
 from adapters.jobsearch import posting
 from api_case import ApiCase, lasting
 import app, job_records, job_search, recovery
@@ -27,6 +27,16 @@ class Kept(ApiCase):
     def finish(self,code=200,name="a",**more):
         r = self.post("owner","job-search/import/finish",import_id=name,**more)
         self.assertEqual(code,r.status_code,r.text); return r.json() if code==200 else r.json()["detail"]
+    def about(self,n): return self.get("owner",f"job-search/postings/{n:012x}")["change"]
+    def decide(self,n,code=200,version=None,**change):
+        """One change. A note is of today, unless a day is given."""
+        if change.get("note") or "reasons" in change: change = dict(dict(day="2026-12-28"),**change)
+        r = self.post("owner","job-search/decide",posting=f"{n:012x}",version=version or self.about(n)["version"],change=json.dumps(change))
+        self.assertEqual(code,r.status_code,r.text); return r.json()["changed"] if code==200 else r.json()["detail"]
+    def undo(self,n,code=200,version=None):
+        r = self.post("owner","job-search/undo",posting=f"{n:012x}",version=version or self.about(n)["version"])
+        self.assertEqual(code,r.status_code,r.text); return self.about(n)["decision"] if code==200 else r.json()["detail"]
+    def status(self,n): return next(p["status"] for p in self.ok("owner","job-search/find")["rows"] if p["id"]==f"{n:012x}")
     def page(self,kind): return self.get("owner","job-search/records/"+kind)["rows"]
     def counts(self): return list(self.get("owner","job-search")["counts"].values())
 
@@ -91,7 +101,7 @@ class Kept(ApiCase):
     def test_only_the_owner(self):
         """STORE-1."""
         self.scoped("helper","read","task","memory","home","report"); self.scoped("checker","read","review"); self.scoped("maker","worker")
-        posts = {"import":dict(import_id="a",parts=1,as_of=T3,counts=dict(postings=0,decisions=0,passes=0,ratings=0,locals=0)),"import/part":dict(import_id="a",part=1,records="{}"),"import/finish":dict(import_id="a"),"find":dict(words="Seed Packer"),"settings":dict(revision=0,settings="{}")}
+        posts = {"import":dict(import_id="a",parts=1,as_of=T3,counts=dict(postings=0,decisions=0,passes=0,ratings=0,locals=0)),"import/part":dict(import_id="a",part=1,records="{}"),"import/finish":dict(import_id="a"),"find":dict(words="Seed Packer"),"settings":dict(revision=0,settings="{}"),"decide":dict(posting="x",version="x",change="{}"),"undo":dict(posting="x",version="x")}
         gets = ["","/records/postings","/postings/x","/settings"]
         self.assertEqual({f"/v1/job-search{p}" for p in (*("/"+p for p in posts),"","/records/{kind}","/postings/{id}")},{r.path for r in job_search.router.routes},"Try a new route here too")
         for who in ("helper","checker","maker"):
@@ -99,9 +109,12 @@ class Kept(ApiCase):
             for path,body in posts.items(): self.refused(403,who,"job-search/"+path,**body)
         for path in gets: self.assertEqual(401,self.http.get("/v1/job-search"+path).status_code)
         self.send(FULL); self.finish(); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
+        # DECIDE-7. What the owner decides reaches no log either, and nor does a refusal of it.
+        self.decide(3,status="passed",reasons=["experience"],detail="Orchid grafting",note="Greenhouse too damp",resume_variant="Bulb resume",next_action="Ask again"); self.undo(3)
+        self.refused(409,"owner","job-search/decide",posting=f"{3:012x}",version="Orchid",change='{"note":"Orchid"}'); self.refused(422,"owner","job-search/decide",posting=f"{3:012x}",version="x",change='{"Orchid":"Greenhouse"}')
         self.assertEqual(3,self.ok("owner","job-search/find",words="seed packer SAMPLE")["found"])
         kept = lasting(json.dumps(self.sql("SELECT payload,result FROM request_log")+self.sql("SELECT action,result FROM audit"))+json.dumps(self.get("helper","overview")))
-        for word in ("SAMPLE","Sample Gardens","Seed Packer","bench 1","greenhouse","Demo Nursery","Exampleton","61000"): self.assertNotIn(word,kept)
+        for word in ("SAMPLE","Sample Gardens","Seed Packer","bench 1","greenhouse","Greenhouse","Orchid","Bulb resume","Ask again","passed","experience",f"{3:012x}","Demo Nursery","Exampleton","61000"): self.assertNotIn(word,kept)
         self.assertEqual([dict(added=8,already=0,changed=0,only_here=0)],[json.loads(r) for r, in self.sql("SELECT result FROM audit WHERE action='job-search:import'")])
     def test_the_list(self):
         """LIST-1. The status, the rating that counts and the order, worked out by hand."""
@@ -180,7 +193,106 @@ class Kept(ApiCase):
     def test_a_recovery_copy_keeps_them(self):
         """STORE-8."""
         self.send(FULL); self.finish(); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own())); self.send(FULL)
-        look = lambda:[self.sql(f"SELECT * FROM {t} ORDER BY rowid") for t in ("job_postings","job_texts","job_decisions","job_passes","job_ratings","job_locals","job_settings","job_staged","job_import")]
+        # DECIDE-7. With a change, its history, and what the older app says instead.
+        self.decide(1,status="offer",note="Said yes"); self.decide(3,employer="hide"); self.undo(3); self.send(dict(decisions=[decided(1,status="rejected")])); self.finish(); self.send(FULL)
+        look = lambda:[self.sql(f"SELECT * FROM {t} ORDER BY rowid") for t in ("job_changes","job_theirs","job_postings","job_texts","job_decisions","job_passes","job_ratings","job_locals","job_settings","job_staged","job_import")]
         before = look(); self.assertTrue(all(before)); recovery.check(self.path,self.path+".copy"); self.path += ".copy"; self.assertEqual(before,look())
+        os.environ["ATLAS_DB"] = self.path   # and the copy can still undo and still keeps the owner's
+        self.send(dict(decisions=[decided(1,status="rejected")])); self.assertEqual(1,self.finish()["kept"]); self.assertEqual("rejected",self.undo(1)["status"])
+    # JOB-06. The clock stands at 28 December 2026, 12:00 UTC.
+    def test_a_decision(self):
+        """DECIDE-1. The older app's rules, worked out by hand from its code."""
+        now = "2026-12-28T12:00:00+00:00"
+        self.send(dict(postings=[one(1),one(2),one(3)],decisions=[decided(1,resume_variant="plants ",next_action="Call ",next_action_at="soon")],ratings=[rated(1)],locals=[nearby(3)])); self.finish()
+        self.assertEqual(1,self.decide(2,status="shortlisted")); self.assertEqual(blank("decisions",id=f"{2:012x}",status="shortlisted",updated_at=now),self.about(2)["decision"]); self.assertEqual("shortlisted",self.status(2))
+        self.assertEqual(0,self.decide(2,status="shortlisted")); self.assertEqual(1,len(self.about(2)["history"]),"Nothing new is no change")
+        self.decide(2,status="applied",resume_variant="Plants",next_action_at="2027-01-04",note=" Sent \n  it ")
+        d = self.about(2)["decision"]; self.assertEqual((now,"Plants","Follow up","2027-01-04","[2026-12-28] Sent it",None),tuple(d[k] for k in ("applied_at","resume_variant","next_action","next_action_at","notes","lane")))
+        self.clock += 86400*5; self.decide(2,status="interview"); self.decide(2,status="applied"); self.decide(2,note="Again",day="2027-01-03")
+        d = self.about(2)["decision"]; self.assertEqual((now,"2027-01-02T12:00:00+00:00","[2026-12-28] Sent it\n[2027-01-03] Again"),(d["applied_at"],d["updated_at"],d["notes"]))
+        self.clock -= 86400*5; self.decide(2,next_action="",next_action_at="",resume_variant=""); self.assertEqual([None]*3,[self.about(2)["decision"][k] for k in ("next_action","next_action_at","resume_variant")])
+        self.decide(1,status="offer"); was = decided(1,resume_variant="plants ",next_action="Call ",next_action_at="soon"); self.assertEqual(dict(was,status="offer",updated_at=now),self.about(1)["decision"],"What was not changed is as it was imported")
+        self.assertEqual(["plants "],self.about(3)["resumes"])
+        self.decide(3,status="ready_to_apply"); self.assertEqual("bridge",self.about(3)["decision"]["lane"]); self.assertIsNone(self.about(1)["decision"]["lane"])
+        for status in job_records.STATUSES: self.decide(3,status=status); self.assertEqual(status,self.status(3))
+    def test_what_is_refused(self):
+        self.send(dict(postings=[one(1),one(2,company="-")],decisions=[decided(1)])); self.finish(); before = self.about(1)
+        for change,words in (({},"one change"),(dict(status="maybe"),"status"),(dict(more=1),"more"),(dict(note="x"*2001),"note"),(dict(next_action_at="soon"),"next_action_at"),(dict(next_action_at="2027-02-30"),"not a day"),(dict(status="applied",reasons=[]),"Not interested"),(dict(reasons=["pay"]),"Not interested"),(dict(status="passed",reasons=["bad"]),"reasons"),
+                (dict(status="applied",employer="hide"),"one change"),(dict(employer="hide",take_back=1),"one change"),(dict(note="x",day="2026-12-26"),"not today"),(dict(note="x",day="2026-12-30"),"not today"),(dict(note="x",day=""),"not today"),(dict(status="passed",reasons=[],day="no"),"not today"),
+                (dict(note="password: hunter2hunter2"),"password"),(dict(next_action="password: hunter2hunter2"),"password"),(dict(resume_variant="password: hunter2hunter2"),"password"),(dict(status="passed",reasons=["experience"],detail="password: hunter2hunter2"),"password")):
+            with self.subTest(change): said = self.decide(1,422,**change); self.assertIn(words,said); self.assertNotIn("hunter2",said)
+        for day in ("2026-12-27","2026-12-29"): self.decide(1,note="x",day=day); self.undo(1)
+        self.assertIn("status first",self.decide(2,422,note="A thought")); self.assertIn("answer",self.decide(1,404,take_back=1))
+        self.assertEqual(before["decision"],self.about(1)["decision"]); self.refused(404,"owner","job-search/decide",posting="none",version="x",change='{"status":"applied"}'); self.assertIn("no change to undo",self.undo(2,409))
+        self.refused(422,"owner","job-search/decide",posting=f"{1:012x}",version="x",change="no")
+    def test_not_interested(self):
+        """DECIDE-2. As the older app's pass, hide, show and forget do it."""
+        self.send(dict(postings=[one(n,company=c,title=f"Job {n}") for n,c in enumerate(("Demo Nursery","The Demo Nursery, Inc.","Sample Gardens","Sample Gardens","Sample Gardens"),1)])); self.finish(); now = "2026-12-28T12:00:00+00:00"
+        self.decide(1,status="passed",reasons=["company","pay","experience"],detail="Roses",note="Too far"); a = self.about(1)
+        self.assertEqual("[2026-12-28] Not interested: Needs experience I don't have (Roses), Pay too low, Not this company. Too far",a["decision"]["notes"]); self.assertEqual(["passed","hidden"],[self.status(1),self.status(2)],"The employer is hidden under each way to write it")
+        self.assertEqual(refusal(job_search.MINE+1,job_id=f"{1:012x}",title="Job 1",reasons='["experience", "pay", "company"]',detail="Roses",note="Too far",created_at=now),self.page("passes")[0])
+        self.assertIn("hides an employer",self.decide(1,409,take_back=job_search.MINE+1))
+        self.assertEqual((1,0),(self.decide(2,employer="show"),self.decide(2,employer="show"))); self.assertEqual((["experience","pay"],1),(json.loads(self.page("passes")[0]["reasons"]),self.page("passes")[0]["active"]),"The other reasons stay"); self.assertEqual("none",self.status(2))
+        self.decide(1,take_back=job_search.MINE+1); self.assertEqual((0,"passed"),(self.page("passes")[0]["active"],self.status(1)),"Taken back, and still not interested")
+        for n,reasons,note,kept in ((3,[],"",0),(3,["closed"],"",0),(4,["other"],"",0),(4,["other"],"Odd",1),(5,[],"Odd",1),(5,["closed","work"],"",1)):
+            before = len(self.page("passes")); self.decide(n,status="passed",reasons=reasons,note=note); self.assertEqual(kept,len(self.page("passes"))-before,(reasons,note))
+        self.assertTrue(self.about(3)["decision"]["notes"].startswith("[2026-12-28] Not interested\n[2026-12-28] Not interested: Posting is closed or filled"))
+        self.assertEqual((1,0),(self.decide(3,employer="hide"),self.decide(4,employer="hide"))); row = self.page("passes")[-1]; self.assertEqual((None,None,"Sample Gardens",'["company"]'),tuple(row[k] for k in ("job_id","title","company","reasons")))
+        self.decide(4,employer="show"); self.assertEqual(0,self.page("passes")[-1]["active"]); self.decide(3,status="passed",reasons=["company","other"],detail="Roses"); self.assertIsNone(self.page("passes")[-1]["detail"],"Only a missing experience has one")
+        self.decide(3,employer="show"); self.assertEqual(0,self.page("passes")[-1]["active"],"Something else teaches nothing without a note")
+        self.decide(3,status="passed",reasons=["company","other"],note="Odd"); self.decide(3,employer="show"); self.assertEqual((1,'["other"]'),tuple(self.page("passes")[-1][k] for k in ("active","reasons")))
+    def test_undo(self):
+        """DECIDE-3. Back to the first, exactly, and in order across postings of one employer."""
+        self.send(dict(postings=[one(1),one(2),one(3)],decisions=[decided(1)],passes=[refusal(5,company="Sample Gardens")])); self.finish(); first = self.about(1)["decision"]
+        self.decide(1,status="interview"); second = self.about(1)["decision"]; self.decide(1,note="Went well"); self.assertEqual([["interview","interview","note"],["applied","interview"]],[h["what"] for h in self.about(1)["history"]])
+        self.assertEqual(second,self.undo(1)); self.assertEqual(first,self.undo(1)); self.assertIn("no change",self.undo(1,409)); self.assertTrue(all(h["undone"] for h in self.about(1)["history"])); self.assertEqual(2,len(self.about(1)["history"]))
+        self.decide(2,status="passed",reasons=["pay"]); self.assertIsNone(self.undo(2)); self.assertEqual(([5],"hidden"),([p["id"] for p in self.page("passes")],self.status(2)))
+        self.decide(2,employer="show"); self.decide(3,employer="hide"); self.decide(2,employer="show"); self.assertTrue(self.about(3)["undo"]["later"]); self.assertIn("another posting",self.undo(3,409))
+        self.undo(2); self.undo(3); self.undo(2); self.assertEqual([refusal(5,company="Sample Gardens")],self.page("passes"))
+        self.decide(2,status="passed",reasons=["pay"]); ids = [p["id"] for p in self.page("passes")]; self.undo(2); self.decide(2,status="passed",reasons=["pay"]); self.assertEqual(1,len({p["id"] for p in self.page("passes")}&{*ids}),"An ID is not used twice")
+    def test_what_an_import_may_change(self):
+        """DECIDE-4."""
+        base = dict(postings=[one(n) for n in range(1,6)],decisions=[decided(1),decided(2),decided(3)],passes=[refusal(1,job_id=f"{4:012x}",reasons='["pay"]'),refusal(2)])
+        self.send(base); self.finish(); self.decide(1,status="recruiter_screen"); self.decide(1,status="offer"); self.decide(4,take_back=1); self.decide(5,status="shortlisted")
+        self.send(base); self.assertEqual(dict(added=0,changed=0,already=8,only_here=0,kept=2,both=0),self.finish()); self.assertEqual([],self.sql("SELECT * FROM job_theirs"),"The older app did not change them too")
+        later = dict(base,decisions=[decided(1,status="rejected",updated_at=T3),decided(2,status="interview",updated_at=T3),decided(3),decided(5)])
+        self.send(later); self.assertIn("1 decisions",self.finish(409)); self.assertEqual([],self.sql("SELECT * FROM job_theirs")); self.send(later)
+        self.assertEqual(dict(added=0,changed=1,already=7,only_here=0,kept=3,both=2),self.finish(update=True)); self.assertEqual(["offer","interview","applied","shortlisted"],[self.status(n) for n in (1,2,3,5)])
+        d = self.ok("owner","job-search/find",status="differs"); self.assertEqual(([1,5],2),(sorted(int(r["id"],16) for r in d["rows"]),d["differs"]))
+        self.assertEqual([("decisions","rejected",T3)],[(t["kind"],t["row"]["status"],t["as_of"]) for t in self.about(1)["theirs"]])
+        # A copy from before says nothing new about them.
+        self.send(dict(decisions=[decided(1,status="closed")]),as_of=T2); self.assertEqual(dict(added=0,changed=0,already=0,only_here=5,kept=1,both=1),self.finish()); self.assertEqual("rejected",self.about(1)["theirs"][0]["row"]["status"])
+        # Undone down to the first, the older app's last word stands, and the same copy finds nothing to change.
+        self.decide(1,note="Wait"); self.assertEqual("offer",self.undo(1)["status"]); self.undo(1); self.assertEqual(decided(1,status="rejected",updated_at=T3),self.undo(1)); self.assertEqual(([],"applied"),(self.about(1)["theirs"],self.undo(5)["status"]))
+        self.send(later); self.assertEqual(dict(added=0,changed=0,already=10,only_here=0,kept=1,both=0),self.finish()); self.assertEqual("rejected",self.status(1))
+        self.send(dict(decisions=[decided(1,status="closed",updated_at=T3)])); self.assertEqual(1,self.finish(update=True)["changed"],"What was undone is the older app's again"); self.assertEqual("closed",self.status(1))
+        # Both now say the same, so there is no difference left to show.
+        self.decide(3,status="offer"); self.send(dict(decisions=[decided(3,status="closed")])); self.finish(); self.assertEqual(1,len(self.about(3)["theirs"])); same = self.about(3)["decision"]; self.send(dict(decisions=[same])); self.assertEqual(1,self.finish()["already"]); self.assertEqual([],self.about(3)["theirs"])
+        self.send(dict(decisions=[decided(3,status="closed")])); self.finish(); self.send(dict(decisions=[decided(3)])); self.finish(); self.assertEqual([],self.about(3)["theirs"],"The older app went back to what it said")
+    def test_a_hidden_employer_and_an_import(self):
+        """DECIDE-4 for an employer that was hidden without a posting."""
+        self.send(dict(postings=[one(1),one(2,company="Demo Nursery")],passes=[refusal(1,company="Sample Gardens")])); self.finish(); self.decide(1,employer="show")
+        self.send(dict(passes=[refusal(1,company="Sample Gardens",note="Rude")])); self.assertEqual(1,self.finish(update=True)["both"]); self.assertEqual("none",self.status(1)); d = self.ok("owner","job-search/find",status="differs")
+        self.assertEqual([f"{1:012x}"],[r["id"] for r in d["rows"]]); self.assertEqual(["Rude"],[t["row"]["note"] for t in self.about(1)["theirs"]]); self.assertEqual([],self.about(2)["theirs"]); self.undo(1); self.assertEqual(("hidden","Rude"),(self.status(1),self.page("passes")[0]["note"]))
+    def test_a_change_counts_once(self):
+        """DECIDE-5."""
+        self.send(dict(postings=[one(1),one(2)],decisions=[decided(1)])); self.finish(); old = self.about(1)["version"]
+        body = dict(posting=f"{1:012x}",version=old,change=json.dumps(dict(note="Rang",day="2026-12-28")))
+        for _ in range(2): self.assertEqual(dict(changed=1),self.post("owner","job-search/decide",rid="same",**body).json())
+        self.assertEqual(1,self.about(1)["decision"]["notes"].count("Rang")); self.assertIn("Nothing was saved",self.decide(1,409,version=old,status="offer")); self.assertIn("Nothing was saved",self.undo(1,409,version=old))
+        seen = self.about(1)["version"]; body = dict(posting=f"{1:012x}",version=seen)
+        for _ in range(2): self.assertEqual(200,self.post("owner","job-search/undo",rid="back",**body).status_code)
+        self.assertNotEqual(old,self.about(1)["version"],"The same words after a change and its undo are another state"); self.assertEqual(409,self.post("owner","job-search/decide",posting=f"{1:012x}",version=old,change='{"status":"offer"}').status_code)
+        self.assertEqual(self.about(1)["version"],next(r["version"] for r in self.ok("owner","job-search/find")["rows"] if r["id"]==f"{1:012x}"),"The row and the opened posting agree")
+        seen = self.about(2)["version"]; self.decide(1,employer="hide"); self.decide(2,409,version=seen,status="applied")   # the employer was hidden meanwhile
+        seen = self.about(1)["version"]; self.send(dict(decisions=[decided(1,status="offer")])); self.finish(update=True); self.decide(1,409,version=seen,status="closed")
+        seen = self.about(2)["version"]; self.send(dict(passes=[refusal(1,job_id=f"{2:012x}",reasons='["pay"]')])); self.finish(); self.decide(2,409,version=seen,status="applied")
+        # An import that Atlas kept apart changes what an undo would bring.
+        self.decide(2,status="applied"); seen = self.about(2)["version"]; self.send(dict(decisions=[decided(2,status="closed")])); self.finish(); self.undo(2,409,version=seen); self.assertEqual("closed",self.undo(2)["status"])
+    def test_a_repeat_changes_the_copy_that_was_decided(self):
+        """DECIDE-6."""
+        self.send(dict(postings=[one(1),one(2,duplicate_of=f"{1:012x}"),one(3,duplicate_of=f"{1:012x}")],decisions=[decided(2)])); self.finish()
+        self.assertEqual(f"{2:012x}",self.about(1)["on"]); self.decide(1,status="offer"); self.assertEqual([(f"{2:012x}","offer")],[(d["id"],d["status"]) for d in self.page("decisions")]); self.assertEqual(["offer"]*3,[self.status(n) for n in (1,2,3)])
+        self.decide(3,status="passed",reasons=["pay"]); self.assertEqual(f"{2:012x}",self.page("passes")[0]["job_id"]); self.undo(1); self.assertEqual("applied",self.undo(2)["status"])
 
 if __name__=="__main__": unittest.main()

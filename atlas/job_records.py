@@ -11,6 +11,10 @@ from adapters.jobsearch import posting
 # The older app's stages. Shortlisted is saved, and passed is hidden: the owner decided not to apply.
 STATUSES = ("shortlisted","ready_to_apply","applied","recruiter_screen","interview","offer","rejected","withdrawn","closed","passed")
 PART = 8_000_000   # characters in one part of an import
+# The older app's reasons for "not interested", in the words it puts into a note. It learns from LESSONS, and from other only with a note.
+REASONS = dict(experience="Needs experience I don't have",too_senior="Too senior for me",work="Not the kind of work I want",pay="Pay too low",schedule="Hours, travel or on-call",
+    location="Location or commute",company="Not this company",closed="Posting is closed or filled",other="Something else")
+LESSONS = {"experience","too_senior","work","pay","schedule","location"}
 
 def moment(text):
     """The one way the older app writes a time, so that two can be compared as text."""
@@ -75,6 +79,20 @@ class Local(Row):
     hourly_min:Number; hourly_max:Number; pay_source:Text; commute_min:Number; score:Number
     conflict:Text; conflict_why:Text
     scored_at:Moment
+class Change(BaseModel):
+    """What the owner does to a decision (JOB-06). None leaves a field as it is, and an empty text empties it."""
+    model_config = ConfigDict(extra="forbid",strict=True,str_strip_whitespace=True)
+    status:Literal[STATUSES]|None = None
+    note:str = Field(default="",max_length=2000)         # added below the earlier ones
+    day:str = Field(default="",max_length=10)            # the note's, where the owner is
+    next_action:str|None = Field(default=None,max_length=500)
+    next_action_at:Annotated[str,Field(pattern=r'^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')]|None = None
+    resume_variant:str|None = Field(default=None,max_length=200)
+    reasons:list[Literal[tuple(REASONS)]]|None = Field(default=None,max_length=len(REASONS))   # an empty list only hides
+    detail:str = Field(default="",max_length=200)        # which experience is missing
+    employer:Literal["hide","show"]|None = None
+    take_back:int|None = None                            # the ID of an answer
+
 KINDS = dict(postings=Posting,decisions=Decision,passes=Pass,ratings=Rating,locals=Local)
 
 def checked(kind,row):
@@ -83,6 +101,21 @@ def checked(kind,row):
         first = error.errors()[0]
         name = row.get("id") if isinstance(row,dict) else None
         raise ValueError(f"{kind}, ID {str(name)[:20]}: {'.'.join(str(p)[:40] for p in first['loc']) or 'the row'}: {first['msg'][:200]}") from None
+
+def change(text):
+    """The problem names the field, never what was typed."""
+    try: given = Change.model_validate_json(text)
+    except ValidationError as error:
+        first = error.errors()[0]
+        raise ValueError(f"{'.'.join(str(p)[:40] for p in first['loc']) or 'the change'}: {first['msg'][:200]}") from None
+    done = given.model_fields_set
+    if not done or ({"employer","take_back"}&done and len(done)>1): raise ValueError("Give one change at a time")
+    if given.reasons is not None and given.status!="passed": raise ValueError("Reasons belong to Not interested")
+    if given.next_action_at: date(given.next_action_at)
+    return given
+def date(text):
+    try: return datetime.strptime(text,"%Y-%m-%d").date()
+    except ValueError: raise ValueError("That is not a day") from None
 
 def settings(text):
     """The owner's own settings, checked by the rules that use them. The order is kept, as the first job family wins."""
