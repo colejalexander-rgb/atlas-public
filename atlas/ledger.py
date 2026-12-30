@@ -32,12 +32,12 @@ class Import(Request):
 class Settings(Request):
     settings:str=Field(max_length=400_000)   # one JSON object. The request log keeps its digest only
     digested:ClassVar=("settings",)
-PARTS = {"profile","words"}
+PARTS = {"profile","words","plan"}
 def private(text):
     """The owner's settings, read but not judged: figures.js says on the page whether it can use them."""
     try: given = shape.load(text)
     except shape.Problem as why: fail(422,f"The settings file {why}. Nothing was changed")
-    if not isinstance(given,dict) or not given or set(given)-PARTS or not all(isinstance(v,dict) for v in given.values()): fail(422,"The settings file has to hold profile and words, as in finance/owner.sample.json. Nothing was changed")
+    if not isinstance(given,dict) or not given or set(given)-PARTS or not all(isinstance(v,dict) for v in given.values()): fail(422,"The settings file has to hold profile, words and plan, as in finance/owner.sample.json. Nothing was changed")
     if shape.secret(given,()) is not None: fail(422,"The settings file holds something that looks like a password, token or key. Nothing was changed")
     return given
 def number(value): return sum(map(number,value.values())) if isinstance(value,dict) else 1

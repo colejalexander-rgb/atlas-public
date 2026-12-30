@@ -6,7 +6,7 @@
 FILE has the form of finance/owner.sample.json with the owner's own words in it. finance/FIGURES.md says what each one
 does. Keep the file out of Git, where finance/owner.json is ignored. The address has to be https, or this computer.
 The owner's sign-in comes from ATLAS_OWNER_TOKEN, so it is not in the command. Only a count is printed, never a word.
-Where Node is installed, the file is first tried on finance/figures.js, which refuses what it does not know.
+Where Node is installed, the file is first tried on finance/figures.js, and refused if a part of it could not be used.
 """
 import argparse, json, os, shutil, subprocess, sys, uuid
 from pathlib import Path
@@ -17,7 +17,7 @@ from ledger_shape import Problem
 
 FIGURES = Path(__file__).resolve().parent.parent/"finance/figures.js"
 TRY = """const {figures}=require(process.argv[1]);let t='';process.stdin.on('data',d=>t+=d).on('end',()=>{
-try{const f=figures({'finance-data':{accounts:{},transactions:{}}},JSON.parse(t),{now:new Date()});console.log(JSON.stringify({missing:f.missing}))}catch(e){console.log(JSON.stringify({refused:e.message}))}})"""
+try{const f=figures({'finance-data':{accounts:{},transactions:{}}},JSON.parse(t),{now:new Date()});console.log(JSON.stringify(f.refused.length?{refused:f.refused[0]}:{missing:f.missing}))}catch(e){console.log(JSON.stringify({refused:e.message}))}})"""
 
 def read(path):
     try: text = Path(path).read_text(encoding="utf-8-sig")

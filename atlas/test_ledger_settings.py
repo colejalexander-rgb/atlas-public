@@ -1,5 +1,5 @@
 """FIN-05: the private settings and what the Finance page reads. Everything here is made up."""
-import io, json, tempfile, unittest
+import io, json, shutil, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -19,6 +19,7 @@ class Settings(ApiCase):
         self.assertEqual(dict(records=None,imported=None,settings=None,settings_at=None),self.get("owner","ledger/screen"))
         self.assertEqual({"settings":3},self.ok("owner","ledger/settings",settings=json.dumps(OWN)))
         self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
+        plan = '{"plan":{"neverBills":["fern cello"]}}'; self.ok("owner","ledger/settings",settings=plan); self.assertEqual(json.loads(plan),json.loads(self.get("owner","ledger/screen")["settings"]))   # PLAN-3
         self.ok("owner","ledger/settings",settings='{"words":{}}'); self.assertEqual({"words":{}},json.loads(self.get("owner","ledger/screen")["settings"]))
     def test_no_word_reaches_the_logs(self):
         self.ok("owner","ledger/settings",settings=json.dumps(OWN)); self.ok("owner","ledger/import",records=json.dumps(FILES)); self.get("owner","ledger/screen")
@@ -26,7 +27,7 @@ class Settings(ApiCase):
         for word in ("quince","hazel","fern","kite","everyday","12.50"): self.assertNotIn(word,kept)
     def test_a_bad_file_changes_nothing(self):
         self.ok("owner","ledger/settings",settings=json.dumps(OWN))
-        for bad in ("","{","[]","{}",'{"word":{}}','{"words":[]}','{"words":{},"words":{}}','{"words":{"api_key":"x"}}','{"words":{"lenders":["https://made:up@bank.example"]}}'):
+        for bad in ("","{","[]","{}",'{"word":{}}','{"words":[]}','{"plan":[]}','{"plan":{"api_key":"x"}}','{"words":{},"words":{}}','{"words":{"api_key":"x"}}','{"words":{"lenders":["https://made:up@bank.example"]}}'):
             self.assertIn("Nothing was changed",self.refused(422,"owner","ledger/settings",settings=bad),bad)
         self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
     def test_the_page_gets_the_records_and_when_they_came(self):
@@ -37,6 +38,9 @@ class Settings(ApiCase):
         self.ok("owner","ledger/import",records=json.dumps(FILES)); self.assertEqual(seen["imported"],self.get("owner","ledger/screen")["imported"],"the same copy again is not a newer one")
     def test_a_restored_copy_keeps_them(self):
         self.ok("owner","ledger/settings",settings=json.dumps(OWN)); self.assertIn("ledger_about",recovery.KEEP)
+        both = {**OWN,"plan":{"neverBills":["fern cello"],"unlistedCards":[],"billWords":["osprey"]}}; self.ok("owner","ledger/settings",settings=json.dumps(both))   # FIN-03
+        recovery.check(self.path,self.path+".copy"); self.ok("owner","ledger/settings",settings=json.dumps(OWN)); self.path += ".copy"
+        self.assertEqual(both,json.loads(self.sql("SELECT settings FROM ledger_about")[0][0]))
 
     def run_it(self,*args,token=OWNER,text=None):
         with tempfile.TemporaryDirectory() as d:
@@ -50,6 +54,8 @@ class Settings(ApiCase):
         code,said = self.run_it(); self.assertEqual(0,code); self.assertIn("Nothing was stored",said); self.assertIsNone(self.get("owner","ledger/settings")["settings"])
         code,said = self.run_it("--url","http://localhost"); self.assertEqual(0,code,said); self.assertIn("Stored 3 settings and read them back",said); self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
         for word in ("quince","Hazel","fern"): self.assertNotIn(word,said)
+        if shutil.which("node"):   # PLAN-3: the page would lose only the runway, and the command still stops it
+            code,said = self.run_it("--url","http://localhost",text=json.dumps({**OWN,"plan":{"neverBil":["fern cello"]}})); self.assertEqual(1,code); self.assertIn("neverBil",said); self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
         self.assertEqual(1,self.run_it("--url","http://atlas.example")[0]); self.assertEqual(1,self.run_it("--url","http://localhost",token="")[0]); self.assertEqual(1,self.run_it("--url","http://localhost",text="{")[0])
         with patch.object(ledger_settings,"sign_in",lambda:"x"*40): code,said = self.run_it("--url","http://localhost"); self.assertEqual(1,code); self.assertIn("Atlas refused",said)
 

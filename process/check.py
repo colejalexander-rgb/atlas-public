@@ -55,6 +55,7 @@ SPECS = {
     'process/specs/BOX-01.md': ('ebaecbf3a576', 'BOX-01 v1', {'BOX-1','BOX-2','BOX-3','BOX-4'}),
     'process/specs/FIN-01.md': ('ebaecbf3a576', 'FIN-01 v2', {'LEDGER-1','LEDGER-2','LEDGER-3','LEDGER-4','LEDGER-5','LEDGER-6','LEDGER-7','LEDGER-8'}),
     'process/specs/FIN-02.md': ('ebaecbf3a576', 'FIN-02 v1', {'SUM-1','SUM-2','SUM-3','SUM-4','SUM-5','SUM-6','SUM-7','SUM-8'}),
+    'process/specs/FIN-03.md': ('795f221f459f', 'FIN-03 v4', {'PLAN-1','PLAN-2','PLAN-3','PLAN-4','PLAN-5','PLAN-6','PLAN-7','PLAN-8'}),
     'process/specs/FIN-06.md': ('2b0af2b7b864', 'FIN-06 v1', {'BANK-1','BANK-2','BANK-3','BANK-4','BANK-5','BANK-6','BANK-7'}),
     'process/specs/FIN-05.md': ('ebaecbf3a576', 'FIN-05 v1', {'FINVIEW-1','FINVIEW-2','FINVIEW-3','FINVIEW-4','FINVIEW-5','FINVIEW-6','FINVIEW-7'}),
     'process/specs/SIGN-01.md': ('ebaecbf3a576', 'SIGN-01 v1', {'SIGN-1','SIGN-2','SIGN-3','SIGN-4','SIGN-5','SIGN-6'}),

@@ -36,5 +36,10 @@
       "fees": [],
       "leisure": ["jacana clarinet"]
     }
+  },
+  "plan": {
+    "unlistedCards": ["*trombone*"],
+    "neverBills": ["bittern"],
+    "billWords": ["dulcimer"]
   }
 }

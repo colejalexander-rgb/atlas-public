@@ -41,7 +41,7 @@ For later agent changes see the [usage and worker references](DEVELOPMENT.md#whe
 ## What is next
 
 1. Finish the desktop route: the open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
-2. Finish the older apps in Atlas: bills, budget and runway (FIN-03), changing a Job Search decision, GigCheck's offer reading on the phone (GIG-04), and Burble's load boards. Then a way for newer records to come over.
+2. Finish the older apps in Atlas: a screen for bills, budget and runway, whose arithmetic is there (FIN-03), changing a Job Search decision, GigCheck's offer reading on the phone (GIG-04), and Burble's load boards. Then a way for newer records to come over.
 3. One chat in Atlas that works with both assistants, issue 120. Cole approved building it on 30 December.
 4. Atlas as a software development platform, [the section below](#software-development-platform). Next, real pull requests on the Development screen.
 5. Cole's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
@@ -244,7 +244,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 |---|---|---|
 | Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The older app's rules for raw postings are in jobs/ (JOB-03), and nothing uses them yet. The made-up demo with follow-ups shows for every other sign-in |
 | GigCheck | simulated | Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The phone's offer reading is next |
-| Finance | simulated | The older app's records, read only: net worth, accounts, two months of spending, what needs attention and transactions (FIN-01, FIN-02, FIN-05). Bills, budget and runway on them are next. The made-up demo with bills and runway shows for every other sign-in |
+| Finance | simulated | The older app's records, read only: net worth, accounts, two months of spending, what needs attention and transactions (FIN-01, FIN-02, FIN-05). Bills, budget and runway are worked out (FIN-03) and not shown yet. The made-up demo with bills and runway shows for every other sign-in |
 | Host Metrics | simulated | Days and weeks, gaps shown. Windows readings blocked: desktop |
 | Atlas Media | simulated queue; playback blocked: Fire TV | |
 | Gig Gateway | blocked: its source | Callers must be traced before any change |
