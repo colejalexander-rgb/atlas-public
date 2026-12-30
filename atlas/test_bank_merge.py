@@ -1,0 +1,214 @@
+"""BANK-4 and the record side of BANK-5. Everything here is made up."""
+import copy, unittest
+from datetime import datetime, timezone
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+import bank_merge
+import ledger_shape as shape
+
+NOW = datetime(2026,12,30,15,0,0,123000,tzinfo=timezone.utc)
+ZONE = ZoneInfo("America/New_York")
+START = "2026-11-16"
+A,CARD = "simplefin:c1:a1","simplefin:c1:k1"
+DATA = shape.RECORDS
+def at(day,hour=17): return int(datetime.fromisoformat(f"{day}T{hour:02d}:00:00+00:00").timestamp())
+def row(id="t1",amount="-12.50",day="2026-12-20",**more): return dict(dict(id=id,amount=amount,posted=at(day),description="Kite Shop"),**more)
+def account(id="a1",rows=(),name="Everyday Checking",balance="100.00",**more):
+    return dict(dict(id=id,conn_id="c1",name=name,balance=balance,transactions=list(rows),**{"balance-date":at("2026-12-30",12)}),**more)
+def said(*accounts,**more): return dict(accounts=list(accounts),connections=[dict(conn_id="c1",name="Made Up Bank",org_url="https://bank.example")],**more)
+def merge(files,result,now=NOW,**more): return bank_merge.merge(files,result,START,now,ZONE,**more)
+def rows(files): return files[DATA]["transactions"]
+def first(*given,**more): return merge({},said(account(rows=given or [row()]),**more))[0]
+
+class Merge(unittest.TestCase):
+    def test_the_first_answer(self):
+        files,summary = merge({},said(account(rows=[row(),row("t2","1500.00")]),account("k1",name="Rewards Card",balance="-40.10")))
+        self.assertEqual((2,2,0,0,0,0,[]),tuple(summary[k] for k in ("accounts","added","changed","removed","missing","unsupported","warnings")))
+        data = files[DATA]
+        self.assertEqual(("checking","depository","100.00","100.00","2026-12-30"),tuple(data["accounts"][A][k] for k in ("subtype","type","ledger","available","balanceDate")))
+        self.assertEqual("credit",data["accounts"][CARD]["type"])
+        self.assertEqual(dict(date="2026-12-30",cashBalance=100,checkingBalance=100,savingsBalance=0,creditCardDebt=40.1,netLiquidPosition=59.9),data["balanceSnapshots"][0])
+        self.assertEqual([(CARD,-40.1)],[(s["accountId"],s["rawBalance"]) for s in data["cardBalanceSnapshots"]])
+        self.assertEqual(("2026-12-30T15:00:00.123Z","complete",2),(data["lastSync"],data["lastSyncAttempt"]["status"],data["lastSyncAttempt"]["accountsReturned"]))
+
+    def test_money_out_is_positive_here_and_written_as_the_older_app_writes_it(self):
+        for given,kept,kind in (("-12.50","12.5","debit"),("3.00","-3","credit"),("0","0","credit"),("-0.00","0","credit"),(-7,"7","debit"),(0.29,"-0.29","credit"),(Decimal("-1.10"),"1.1","debit")):
+            t = rows(first(row(amount=given)))[f"{A}:t1"]
+            self.assertEqual((kept,kind),(t["amount"],t["type"]),given)
+
+    def test_the_owners_day(self):
+        for zone,day in (("America/New_York","2026-12-19"),("Asia/Tokyo","2026-12-20")):
+            files,_ = bank_merge.merge({},said(account(rows=[row(posted=at("2026-12-20",3))])),START,NOW,ZoneInfo(zone))
+            self.assertEqual(day,rows(files)[f"{A}:t1"]["date"],zone)
+
+    def test_the_same_answer_twice_changes_only_times(self):
+        """BANK-4: a purchase keeps its ID."""
+        answer = said(account(rows=[row(),row("t2",pending=True,posted=0,transacted_at=at("2026-12-29"))]),account("k1",name="Rewards Card"))
+        one,_ = merge({},answer)
+        two,summary = merge(one,answer,NOW.replace(hour=21))
+        self.assertEqual((0,0,0),(summary["added"],summary["changed"],summary["removed"]))
+        self.assertEqual(rows(one),rows(two))
+        self.assertEqual(1,len(two[DATA]["balanceSnapshots"]))
+        self.assertEqual(2,len(two[DATA]["cardBalanceSnapshots"]))
+        for files in (one,two):
+            for k in ("lastSync","lastSyncAttempt","cardBalanceSnapshots"): del files[DATA][k]
+            for a in files[DATA]["accounts"].values(): del a["updatedAt"]
+        self.assertTrue(shape.same(one,two))
+
+    def test_a_pending_row_posts_or_goes(self):
+        """BANK-4."""
+        one = first(row("t1",pending=True),row("t2",pending=True),row("t3",day="2026-12-01"))
+        two,summary = merge(one,said(account(rows=[row("t1"),row("t3",day="2026-12-01")])))
+        self.assertEqual(({f"{A}:t1",f"{A}:t3"},"posted",1,1),(set(rows(two)),rows(two)[f"{A}:t1"]["status"],summary["changed"],summary["removed"]))
+
+    def test_a_row_stays_when_the_bank_reported_an_error_for_its_account(self):
+        """BANK-4."""
+        one = first(row("t1"),row("t2",pending=True))
+        for error in (dict(code="act.failed",account_id="a1"),dict(code="gen.failed"),dict(code="con.auth",conn_id="c1")):
+            two,summary = merge(one,said(account(rows=[row("t1")]),errlist=[dict(error,msg="Sign in again")]))
+            self.assertEqual((2,["Sign in again"],"warnings"),(len(rows(two)),summary["warnings"],two[DATA]["lastSyncAttempt"]["status"]),error)
+        for result in (said(account(rows=[row("t1")]),errlist=[dict(code="act.failed",account_id="other")]),said(account(rows=[row("t1")]))):
+            self.assertEqual(1,len(rows(merge(one,result)[0])))
+        self.assertEqual(2,len(rows(merge(one,said(account(rows=[row("t1")]),errors=["Try later"]))[0])))
+
+    def test_rows_before_the_asked_for_days_stay(self):
+        one = first(row("old",day="2026-10-01"),row("t1"))
+        self.assertEqual({f"{A}:old",f"{A}:t1"},set(rows(merge(one,said(account(rows=[row("t1")])))[0])))
+
+    def test_an_account_the_bank_left_out_stays_marked(self):
+        """BANK-4."""
+        one,_ = merge({},said(account(rows=[row()]),account("s1",name="Rainy Day Savings")))
+        two,summary = merge(one,said(account("s1",name="Rainy Day Savings")))
+        self.assertEqual((1,True,1),(summary["missing"],two[DATA]["accounts"][A]["syncMissing"],len(rows(two))))
+        self.assertNotIn("syncMissing",merge(two,said(account(rows=[row()])))[0][DATA]["accounts"][A])
+
+    def test_ignored_overridden_and_unrecognized_accounts(self):
+        files = dict({DATA:dict(accounts={},transactions={})},**{"analysis-settings":dict(accountTypeOverrides={A:"ignore","simplefin:c1:x1":"savings"})})
+        out,summary = merge(files,said(account(rows=[row(amount="bad")]),account("x1",name="Thing"),account("x2",name="Thing",rows=[row()])))
+        self.assertEqual((["simplefin:c1:x1"],["simplefin:c1:x2"],"savings",1,{}),
+            (list(out[DATA]["accounts"]),list(out[DATA]["unsupportedAccounts"]),out[DATA]["accounts"]["simplefin:c1:x1"]["subtype"],summary["unsupported"],rows(out)))
+
+    def test_what_the_owner_made_and_imported_stays(self):
+        """BANK-4."""
+        imported = dict(id="csv-1",accountId=A,amount="5",date="2026-12-02",description="Old row",source="history-csv",status="posted")
+        files = {DATA:dict(accounts={},transactions={"csv-1":imported},manualLoans={"l1":dict(id="l1",name="Made up")},historyImports=[dict(id="h1")],note="kept"),
+            "transaction-overrides":{f"{A}:t1":dict(category="gifts",note="For Sam")},
+            "analysis-settings":dict(rules=[dict(id="r1",match="kite",classification="expense")],expenseCategories=[dict(id="gifts",label="Gifts")],
+                manualBills=[dict(id="b1",name="Rent",amount=900,dueDay=1)],overrides={f"{A}:t1":"expense"}),
+            "budget-settings":dict(categoryBudgets={"gifts":50}),"projection-settings":dict(years=5),"card-payment-decisions":{}}
+        before = copy.deepcopy(files)
+        out,_ = merge(files,said(account(rows=[row()])))
+        self.assertEqual(before,files)        # and the input is left alone
+        for name in set(files)-{DATA}: self.assertEqual(before[name],out[name])
+        self.assertEqual(imported,rows(out)["csv-1"])
+        for section in ("manualLoans","historyImports","note"): self.assertEqual(before[DATA][section],out[DATA][section])
+
+    def test_the_result_is_kept_exactly(self):
+        out,_ = merge({},said(account(rows=[row(),row("t2",description="Half \U0001F600"*60)],balance="12.50"),account("k1",name="Rewards Card",balance=-3.5),account("x",name="Thing")))
+        self.assertTrue(shape.same(out,shape.build(*shape.lay(out))))
+
+    def test_imported_history_is_not_counted_twice(self):
+        files = {DATA:dict(accounts={},transactions={"csv-1":dict(id="csv-1",accountId=A,amount="12.5",date="2026-12-20",source="history-csv")})}
+        with self.assertRaisesRegex(shape.Problem,"possible duplicate"): merge(files,said(account(rows=[row()])))
+        merge(files,said(account(rows=[row(pending=True)])))
+        merge(files,said(account(rows=[row(amount="-12.51")])))
+
+    def refused(self,result,words):
+        files = first()
+        before = copy.deepcopy(files)
+        with self.assertRaisesRegex(shape.Problem,words): merge(files,result)
+        self.assertEqual(before,files)
+
+    def test_an_amount_that_is_not_whole_cents_is_refused(self):
+        """BANK-5: never rounded, never skipped."""
+        for bad in ("1.005","NaN","Infinity","1e3","$5","",None,True,[],{},.1+.2,float("nan"),Decimal("1.001"),Decimal("NaN")):
+            self.refused(said(account(rows=[row("ok"),row("t9",bad)])),"transaction amount")
+        for bad in ("1.005","twelve",False,[1]):
+            for result in (account(balance=bad),account(**{"available-balance":bad})): self.refused(said(result),"balance")
+        # One that Atlas does not count may be a fund or a coin. Its balance is left out, and the rest comes in.
+        out,summary = merge({},said(account(),account("x",name="Thing",balance="0.01234567")))
+        self.assertEqual(1,summary["unsupported"]); self.assertNotIn("ledger",out[DATA]["unsupportedAccounts"]["simplefin:c1:x"]); self.assertIn(A,out[DATA]["accounts"])
+
+    def test_bad_ids_and_a_missing_account_list_are_refused(self):
+        """BANK-5."""
+        for result,words in ((said(account(),account()),"same account ID"),(said(account(rows=[row(),row()])),"same transaction ID"),
+                (said(account(id=7)),"account without a text ID"),(said(account(id="")),"account without a text ID"),(said(account(conn_id=1)),"account without a text ID"),
+                (said(account(rows=[row(id=5)])),"transaction without a text ID"),(said(account(rows=[row(id=None)])),"transaction without a text ID"),
+                (said(account(rows=["x"])),"damaged transaction"),(said("x"),"damaged account"),(dict(accounts={}),"account list"),(dict(errors=["no"]),"account list"),([],"account list")):
+            self.refused(result,words)
+
+    def test_something_that_looks_like_a_secret_is_refused(self):
+        self.refused(said(account(rows=[row("t9",description="https://made:up@host.example")])),"password, token or key")
+
+    def test_what_the_connection_said_is_not_stored(self):
+        out,summary = merge({},said(account(),errlist=[dict(code="con.auth",conn_id="c1",msg="Go to https://bank.example/login?x=1 or bank.example now "+"z"*400)]*12))
+        self.assertEqual(dict(code="con.auth",connectionId="c1",accountId=None),out[DATA]["providerErrors"][0])
+        self.assertNotIn("organizationUrl",out[DATA]["institutions"]["c1"])
+        self.assertNotIn("bank.example",shape.write([out,summary]))
+        self.assertEqual((10,200,12),(len(summary["warnings"]),len(summary["warnings"][0]),out[DATA]["lastSyncAttempt"]["warningCount"]))
+
+    def test_an_account_keeps_its_rows_when_the_bank_sends_none(self):
+        one = first(row(),row("t2"))
+        two,summary = merge(one,said(account()))
+        self.assertEqual(2,len(rows(two)))
+        self.assertIn("no transactions",summary["warnings"][0])
+
+    def test_an_account_keeps_its_rows_when_more_than_half_would_go(self):
+        for held,sent,left in ((10,4,10),(10,5,5),(9,1,1),(20,9,20)):
+            one = first(*(row(f"t{n}") for n in range(held)))
+            two,summary = merge(one,said(account(rows=[row(f"t{n}") for n in range(sent)])))
+            self.assertEqual((left,left==held),(len(rows(two)),bool(summary["warnings"])),(held,sent))
+
+    def renumbered(self,files,result):
+        before = copy.deepcopy(files)
+        with self.assertRaises(shape.Problem) as seen: merge(files,result)
+        self.assertEqual(("The bank feed gave known accounts new numbers, so nothing was stored",before),(str(seen.exception),files))
+
+    def test_known_accounts_under_new_numbers_are_refused(self):
+        one = first()
+        for given in (account(conn_id="c2"),account("z9"),account("z9",conn_id="c9",conn_name="Made Up Bank")):
+            self.renumbered(one,said(given))
+
+    def test_new_accounts_next_to_known_ones_pass(self):
+        one,_ = merge({},said(account(),account("a2")))       # two of one name
+        for answer in (said(account(),account("a2"),account("a3")),said(account(),account("z9",name="Holiday Savings")),said(account("a2"))):
+            merge(one,answer)
+        merge(one,said(account("z9",currency="EUR")))
+        other = said(account("z9"))
+        other["connections"][0]["org_name"] = "Another Made Up Bank"
+        merge(one,other)
+
+    def test_known_rows_under_new_numbers_are_refused(self):
+        days = [f"2026-12-{d:02d}" for d in range(1,11)]
+        one = first(*(row(f"t{n}",day=d,amount=f"-{n+1}") for n,d in enumerate(days)))
+        new = [row(f"n{n}",day=d,amount=f"-{n+1}") for n,d in enumerate(days)]
+        self.renumbered(one,said(account(rows=new)))
+        self.renumbered(one,said(account(rows=new[4:]+[row(f"l{n}",day=f"2026-12-{20+n}") for n in range(8)])))
+        for code in ("gen.api","con.auth","act.failed"):       # also when the answer reports a problem
+            self.renumbered(one,said(account(rows=new),errlist=[dict(code=code,msg="Made up",conn_id="c7",account_id="a1")]))
+        merge(one,said(account(rows=new[:4])))                                       # too few to tell
+        merge(one,said(account(rows=[*new[:9],row("t9",day=days[9],amount="-10")])))   # one known ID
+        merge(one,said(account(rows=[dict(r,amount=f"-{n+500}") for n,r in enumerate(new)])))  # other purchases
+        merge(one,said(account(rows=[dict(r,pending=True) for r in new])))
+
+    def test_records_that_end_two_weeks_before_the_answer_join_on(self):
+        old = [row(f"t{n}",day=f"2026-12-{n+1:02d}",amount=f"-{n+1}") for n in range(16)]
+        later = [row(f"t{n}",day=f"2026-12-{n+1:02d}",amount=f"-{n+1}") for n in range(16,30)]
+        one = first(*old)
+        two,summary = merge(one,said(account(rows=old+later)))
+        self.assertEqual((14,0,30),(summary["added"],summary["removed"],len(rows(two))))
+        self.renumbered(one,said(account(rows=[dict(r,id="n"+r["id"]) for r in old+later])))
+
+    def test_a_known_card_keeps_its_kind(self):
+        given = said(account(name="Zorpay"))
+        self.assertEqual({},merge({},given)[0][DATA]["accounts"])
+        held = first(row())
+        held[DATA]["accounts"][A].update(name="Zorpay",type="credit",subtype="credit_card")
+        out,summary = merge(held,given)
+        self.assertEqual(("credit_card","credit",0),(out[DATA]["accounts"][A]["subtype"],out[DATA]["accounts"][A]["type"],summary["unsupported"]))
+
+    def test_what_was_imported_about_a_monthly_card_stays(self):
+        held = first(row()); held[DATA]["delayedCardReconciliations"] = {A:dict(accountId=A,lastDebt=25)}
+        self.assertEqual({A:dict(accountId=A,lastDebt=25)},merge(held,said(account(rows=[row()])))[0][DATA]["delayedCardReconciliations"])
+
+if __name__=="__main__": unittest.main()
