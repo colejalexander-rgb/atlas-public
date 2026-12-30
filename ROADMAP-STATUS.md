@@ -41,7 +41,7 @@ For later agent changes see the [usage and worker references](DEVELOPMENT.md#whe
 ## What is next
 
 1. Finish the desktop route: the open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
-2. Finish the older apps in Atlas: bills, budget and runway (FIN-03), changing a Job Search decision, GigCheck's offer reading on the phone (GIG-04), and Burble's weather and screen. Then a way for newer records to come over.
+2. Finish the older apps in Atlas: bills, budget and runway (FIN-03), changing a Job Search decision, GigCheck's offer reading on the phone (GIG-04), and Burble's load boards. Then a way for newer records to come over.
 3. One chat in Atlas that works with both assistants, issue 120. Cole approved building it on 30 December.
 4. Atlas as a software development platform, [the section below](#software-development-platform). Next, real pull requests on the Development screen.
 5. Cole's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
@@ -249,7 +249,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 | Atlas Media | simulated queue; playback blocked: Fire TV | |
 | Gig Gateway | blocked: its source | Callers must be traced before any change |
 | Pilot Dashboard | blocked: its README and screens | Purpose not known, so nothing was guessed |
-| Burble | simulated | Drop zone weather scores, without a screen or real weather |
+| Burble | simulated | The owner's drop zones with word, score and reasons, and the settings, on a page (BURBLE-01, BURBLE-02, BURBLE-03). Weather fetching is off until the owner switches it on, and without it every drop zone reads Not known. The load boards are next |
 | Harness | not carried over | Cole's decision, 29 December. Its quota rules and routing tests may still be worth reusing |
 
 ## M: media

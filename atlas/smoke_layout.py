@@ -110,7 +110,7 @@ with tempfile.TemporaryDirectory() as d:
                     for name in ("Status","Services","Work","Agents","Features","Usage","Apps","Home","Network","Records"):
                         tab(page,name).click()
                         note(f"{width} {theme} {name}",page.evaluate(PLACES))
-                        for app in ("Job Search","GigCheck","Finance") if name=="Apps" else (None,):
+                        for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):
                             if app: page.locator("#apps").get_by_text(app,exact=True).click()
                             if name=="Usage" and not page.get_by_label("Provider",exact=True).is_visible(): page.get_by_text("Add a reading").click()
                             note(f"{width} {theme} {app or name}",page.evaluate(CHECK,width<700))

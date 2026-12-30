@@ -160,9 +160,9 @@ with tempfile.TemporaryDirectory() as d:
                     page.locator("#apps").get_by_text(name,exact=True).click()
                     page.locator("#ws-content").get_by_text(seen).first.wait_for()
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), name+" scrolls sideways"
-            every_app(page,("GigCheck","Check an offer"),("Finance","No finance records are in Atlas yet."),("Job Search","Atlas holds no Job Search records yet."))
+            every_app(page,("GigCheck","Check an offer"),("Finance","No finance records are in Atlas yet."),("Burble","No drop zones are in Atlas yet."),("Job Search","Atlas holds no Job Search records yet."))
             assert not page.get_by_text("Check sample workflows").is_visible(), "Made-up sums are offered under the owner's records"
-            # The owner's three apps hold their own records, so the made-up ones and the button that checks them are used with another sign-in.
+            # The owner's apps hold their own records, so the made-up ones and the button that checks them are used with another sign-in.
             ask=urllib.request.Request(url+"/v1/identities",data=json.dumps({"request_id":"sample-reader","name":"sample-reader","scopes":["read"]}).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
             with urllib.request.urlopen(ask) as answer: reader=json.load(answer)["token"]
             other=browser.new_page(viewport={"width":390,"height":844}); other.goto(url); other.locator("#token").fill(reader); other.locator("#connect").click(); other.get_by_text("Authenticated simulation").wait_for()

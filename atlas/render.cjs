@@ -10,6 +10,7 @@ const ctx={$,URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:requ
 vm.createContext(ctx)
 vm.runInContext(fs.readFileSync('../gigcheck/core.js','utf8'),ctx)
 vm.runInContext(fs.readFileSync('../finance/figures.js','utf8'),ctx)
+vm.runInContext(fs.readFileSync('../burble/weather.js','utf8'),ctx)
 vm.runInContext(code,ctx)
 const walk=(n,out)=>{if(typeof n==='string'){out.push(n);return out}
  if(n.tag!=='pre'){if(typeof n.textContent==='string')out.push(n.textContent);for(const c of n.children||[])walk(c,out)}return out}
@@ -28,6 +29,8 @@ async function main(){
   // The owner's GigCheck has views of its own.
   const own=apps().children.flatMap(n=>n.children||[]).find(n=>n.id==='gig')
   for(const v of [...(own?.children[1]?.children||[])]){v.onclick();walk(apps(),seen)}
+  const strips=apps().children.flatMap(n=>n.children||[]).find(n=>n.id==='bur')
+  for(const v of [...(strips?.children[0]?.children||[])]){v.onclick();walk(apps(),seen)}
  }
  press('Services')
  await new Promise(r=>setTimeout(r,20))
