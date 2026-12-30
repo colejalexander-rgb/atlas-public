@@ -15,10 +15,13 @@ class Actor:
         with urllib.request.urlopen(r,timeout=10) as a: return json.load(a)
 def now(): return datetime.now(timezone.utc).isoformat()
 def change(number,state,**more): return {**dict(number=number,title=f"Change {number}",branch="work",author="maker",draft=False,created_at="2026-12-28T10:00:00Z",commit=str(number)[0]*40,checks=[dict(name="build",state="passed"),dict(name="tests",state=state)],checked_at=now()),**more}
+def refresh(page):
+    """Atlas gives a read a quarter of a second and then says it is busy, for instance while a slow disk saves what was just pressed. This asks again."""
+    page.evaluate("(async()=>{for(let n=0;;n++)try{return await refresh()}catch(e){if(n>20||!e.message.startsWith('Database busy'))throw e;await new Promise(r=>setTimeout(r,200))}})()")
 def words(page): return page.locator("#ws-content").inner_text()
 def check(page,name,wants,never=()):
     """The same words at every width in both themes, inside the screen and inside their boxes."""
-    section(page,"Development"); page.evaluate("refresh()")
+    section(page,"Development"); refresh(page)
     comes(lambda:all(w in words(page) for w in wants),True); seen = words(page)
     for want in wants: assert want in seen,(name,want,seen[:1500])
     for no in never: assert no not in seen,(name,no)
@@ -75,7 +78,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     long = "maker/"+"long_name_"*6+"end"; owner.ask("changes/projects",repo=long); page.evaluate("checkStatus()"); page.get_by_text("Remove "+long).wait_for(); assert field.input_value()=="not a project"
     page.set_viewport_size({"width":320,"height":844}); assert not sideways(page),"a long name leaves the screen"; owner.ask("changes/projects/remove",repo=long,revision=1)
     field.fill("http://www.github.com/maker/other.git"); page.get_by_text("Add project",exact=True).focus(); page.keyboard.press("Enter"); page.get_by_text("Remove maker/other",exact=True).wait_for(); page.wait_for_timeout(400)
-    assert page.evaluate("document.activeElement!==document.body") and field.input_value()=="","the keyboard is lost after adding a project"; owner.ask("changes/projects/remove",repo="maker/other",revision=1); page.evaluate("refresh()")
+    assert page.evaluate("document.activeElement!==document.body") and field.input_value()=="","the keyboard is lost after adding a project"; owner.ask("changes/projects/remove",repo="maker/other",revision=1); refresh(page)
     # Search finds a change by its number.
     page.keyboard.press("Control+k"); page.fill("#find-text","maker/tool 3"); page.locator(".hit",has_text="Change 3").wait_for(); assert "change · checks failed" in page.locator(".hit",has_text="Change 3").inner_text(); page.keyboard.press("Escape")
     # GitHub away now, then a list that is too old. Neither may look like nothing open or all well.
@@ -84,7 +87,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     with c: c.execute("UPDATE change_latest SET at=at-3600,tried=tried-3600")
     c.close(); check(page,"old",["No reader has reported on it lately.","unknown (was: checks passed)","unknown (was: checks failed)"],["All is well","Ready for your decision","Checks failed ·"])
     # Back from GitHub after a while: the old list cannot be read until Atlas answers, an answer from before does not count, and the place stays.
-    report(*[change(n,"passed") for n in range(1,61)]); page.set_viewport_size({"width":390,"height":844}); page.evaluate("refresh()"); page.get_by_text("Change 46",exact=True).click(); page.locator(".change[open]",has_text="Change 46").locator("a").focus()
+    report(*[change(n,"passed") for n in range(1,61)]); page.set_viewport_size({"width":390,"height":844}); refresh(page); page.get_by_text("Change 46",exact=True).click(); page.locator(".change[open]",has_text="Change 46").locator("a").focus()
     page.wait_for_timeout(300); before = page.evaluate("scrollY"); held = []; page.route("**/v1/changes",lambda r:held.append(r)); page.evaluate("void loadChanges()"); page.wait_for_timeout(200); early = held[:]
     away = "h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))}"
     page.evaluate(away,True); page.evaluate("()=>{const now=Date.now;Date.now=()=>now()+90000}"); page.evaluate(away,False); page.wait_for_timeout(400)
@@ -96,7 +99,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     # Atlas itself cannot be asked: the old list must go.
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); assert comes(lambda:"nothing here is current" in words(page),True) and not page.locator(".change").count(); page.unroute("**/v1/**")
     # The samples, for trying the page without GitHub.
-    owner.ask("changes/projects/remove",repo="maker/tool",revision=1); page.evaluate("refresh()"); page.wait_for_timeout(500)
+    owner.ask("changes/projects/remove",repo="maker/tool",revision=1); refresh(page); page.wait_for_timeout(500)
     if not page.get_by_text("Add sample changes").is_visible(): page.get_by_text("Choose the projects").click()
     page.get_by_text("Add sample changes").click()
     check(page,"samples",["sample/busy-app #21","sample data","Nothing open in sample/quiet-app.","by Tidy for Tidy the inbox"],["maker/tool"])
