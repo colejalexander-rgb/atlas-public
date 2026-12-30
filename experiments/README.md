@@ -23,7 +23,7 @@ The way in is the page in Atlas: **Apps > Resale test**. It does the typing and 
 1. Set your usual costs once: sales tax in percent, shipping, packaging, travel, return allowance and handling minutes. Type 0 when there is none. An empty field means "not known yet", and the item waits.
 2. In the shop, pick an item that is on clearance and that you could really buy today. Include the ones that look bad. Leaving them out makes the answer too rosy.
 3. Press **Check an item** and type its name, condition, shop and price.
-4. Press **See what it sold for**. It opens eBay's sold items for those words. Look them up yourself: eBay's rules ban automated tools without its permission, so neither Atlas nor an assistant does it for you.
+4. Press **See what it sold for**. It opens eBay's sold items for those words, and keeps what you typed as a not finished item, in case the phone reloads Atlas meanwhile. Look them up yourself: eBay's rules ban automated tools without its permission, so neither Atlas nor an assistant does it for you.
 5. Type a low recent price for the same condition, with shipping included. Not the best one, and not an asking price. Then type how many sold in the last 14 days.
 6. Press **Save item**. The answer shows at once. Change any cost that differs for this item, and correct the lookup minutes if the clock ran while you did something else.
 

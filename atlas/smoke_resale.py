@@ -1,6 +1,8 @@
 """INCOME-02 in Chromium: set the usual costs, check an item, look it up, lose the connection, and read the verdict. Every item is made up."""
-import json, re, sys, tempfile, urllib.request
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+import json, os, re, sys, tempfile, urllib.request
+from contextlib import contextmanager
+from playwright.sync_api import sync_playwright
+from browser_case import TOKEN, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -14,6 +16,13 @@ def call(url,path,token=TOKEN,**body):
     r = urllib.request.Request(url+"/v1/"+path,json.dumps(body).encode() if body else None,{"Authorization":"Bearer "+token,"Content-Type":"application/json"})
     with urllib.request.urlopen(r,timeout=10) as a: return json.load(a)
 def held(url): return call(url,"resale?today=2026-12-30")
+@contextmanager
+def browser():
+    """As browser_case's, and no name of eBay leads anywhere: a browser may connect ahead of a press, past any route."""
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox","--no-proxy-server","--host-resolver-rules=MAP *.ebay.com 127.0.0.1:9"])
+        try: yield b
+        finally: b.close()
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     context = b.new_context(viewport=dict(width=390,height=844)); errors,asked = [],[]
@@ -43,12 +52,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     press("Check an item"); look = box.locator(".look")
     expect(page.evaluate("document.activeElement.said")=="Item" and look.get_attribute("href") is None,"a new form: the name is not in focus, or there is a link without words")
     look.click(); said("Type the item first.")
-    fill(Item="Made-up game & more"); field("Condition").select_option("New"); fill(Shop="Sample shop",Price_in_the_shop="20.00")
+    fill(Item="Made-up game & more"); field("Item").press("Enter"); expect(page.evaluate("document.activeElement.tagName")=="SELECT" and not held(url)["items"],"the return key saves a half filled item")
+    field("Condition").select_option("New"); fill(Shop="Sample shop",Price_in_the_shop="20.00")
     expect(look.get_attribute("href")=="https://www.ebay.com/sch/i.html?_nkw=Made-up%20game%20%26%20more&LH_Sold=1&LH_Complete=1","RESALE-3 the link: "+str(look.get_attribute("href")))
     expect(not any("ebay" in u for u in asked) and len(context.pages)==1,"RESALE-3 something was asked before the press")
     sent = []; context.on("request",lambda r:sent.append(r) if "ebay" in r.url else None)
-    with context.expect_page() as opened: look.click()
-    opened.value.wait_for_load_state(); expect(sent and "referer" not in sent[0].headers and opened.value.evaluate("window.opener")is None,"RESALE-3 the new tab learns where it came from"); opened.value.close()
+    def pressed():
+        with context.expect_page() as opened: look.click()
+        opened.value.wait_for_load_state(); return opened.value
+    tab = pressed(); expect(sent and "referer" not in sent[0].headers and tab.evaluate("window.opener")is None,"RESALE-3 the new tab learns where it came from"); tab.close()
+    # RESALE-7. The press also keeps the item, so a reload of Atlas while the lookup is open loses nothing.
+    said("Close, keep in the list"); kept = held(url)["items"]; expect([(i["name"],i["price"],i["finished"]) for i in kept]==[("Made-up game & more","20.00",False)],f"RESALE-7 the press did not keep the item: {kept}")
     # RESALE-5. The minutes run while the form is open.
     page.clock.fast_forward("03:30"); expect(comes(lambda:field("Lookup minutes").input_value(),"4")=="4","RESALE-5 the clock: "+field("Lookup minutes").input_value())
     fill(Low_sold_price="55.00",Sold_in_14_days="3"); expect(box.locator("form").first.get_by_label("Shipping, $",exact=True).input_value()=="8.00","RESALE-2 the usual cost is not filled in")
@@ -67,14 +81,23 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
 
     # RESALE-7. A save that does not arrive keeps what was typed. Another app and back keeps it too.
     press("Check an item"); fill(Item="Made-up toaster",Shop="Sample shop",Price_in_the_shop="12.00",Low_sold_price="45.00",Sold_in_14_days="5"); field("Condition").select_option("Used")
-    page.route("**/v1/resale/items",lambda r:r.abort()); press("Save item"); said("Try again: it cannot be added twice"); page.unroute("**/v1/resale/items")
+    minutes,bodies = field("Lookup minutes").input_value(),[]
+    page.route("**/v1/resale/items?*",lambda r:(bodies.append(r.request.post_data_json),r.abort())); press("Save item"); said("Try again: it cannot be added twice")
+    page.clock.fast_forward("04:00"); press("Try again"); comes(lambda:len(bodies),2); page.unroute("**/v1/resale/items?*")
+    expect([x["lookup"] for x in bodies]==[minutes,minutes],f"RESALE-7 a second try sends other minutes: {minutes} {[x['lookup'] for x in bodies]}")
+    hung = []; page.route("**/v1/resale/items?*",lambda r:hung.append(r)); said("Try again: it cannot be added twice"); press("Try again"); said("Working"); page.clock.fast_forward("00:21"); said("Try again: it cannot be added twice")
+    expect(not field("Item").evaluate("n=>n.readOnly"),"a save that hangs blocks the form"); [r.abort() for r in hung]; page.unroute("**/v1/resale/items?*")
     box.get_by_role("button",name="Change Made-up lamp").click(); said("Save this item or close it first.")
     section(page,"Apps","Finance"); section(page,"Apps","Resale test"); expect(field("Low sold price").input_value()=="45.00" and field("Item").input_value()=="Made-up toaster","RESALE-7 what was typed is gone")
     # This time it arrives and the answer is lost. Then a figure is corrected before trying again.
     def lose(r): r.fetch(); r.abort()
-    page.route("**/v1/resale/items",lose); press("Try again"); said("cannot be added twice"); page.wait_for_timeout(200); page.unroute("**/v1/resale/items")
+    page.route("**/v1/resale/items?*",lose); press("Try again"); said("cannot be added twice"); page.wait_for_timeout(200); page.unroute("**/v1/resale/items?*")
     fill(Sold_in_14_days="6"); press("Try again"); answered("Worth it: $13.45 left")
     toasters = [i for i in held(url)["items"] if i["name"]=="Made-up toaster"]; expect([i["sold"] for i in toasters]==["6"],f"RESALE-7 sent again: {toasters}")
+
+    # RESALE-4. The save's own answer is all it needs: no second read has to get through.
+    page.route("**/v1/resale?*",lambda r:r.abort()); press("Check an item"); fill(Item="Made-up kettle",Price_in_the_shop=".70",Low_sold_price="45.",Sold_in_14_days="3"); field("Condition").select_option("New"); fill(Shop="Sample shop"); press("Save item"); answered("Worth it:")
+    kettle = next(i for i in held(url)["items"] if i["name"]=="Made-up kettle"); expect((kettle["price"],kettle["sold_price"])==("0.70","45"),f"a figure typed as .70 or 45.: {kettle}"); page.unroute("**/v1/resale?*")
 
     # RESALE-5. Taken out, it still counts. A change puts a typing mistake right.
     box.get_by_role("button",name="Take out Made-up game & more").click(); said("It still counts in the test.")
@@ -85,13 +108,14 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     box.get_by_role("button",name="Change Made-up lamp").click(); lamp = next(i for i in held(url)["items"] if i["name"]=="Made-up lamp")
     keys = ("name","condition","place","price","sold_price","sold","tax","shipping","packaging","travel","returns","handling","lookup")
     call(url,"resale/items/"+lamp["id"],request_id="elsewhere",revision=lamp["revision"],**dict({k:lamp[k] for k in keys},price="11"))
-    fill(Sold_in_14_days="9"); press("Save change"); said("changed somewhere else"); expect(field("Sold in 14 days").input_value()=="9","a refused change loses what was typed")
+    fill(Sold_in_14_days="9"); press("Save change"); said("has changed since it was opened"); expect(field("Sold in 14 days").input_value()=="9","a refused change loses what was typed")
     press("Save change"); answered("Worth it:"); comes(lambda:box.get_by_role("button",name="Save change").is_visible(),False); expect(next((i["price"],i["sold"]) for i in held(url)["items"] if i["name"]=="Made-up lamp")==("10","9"),"the second save did not replace it")
-    press("Check an item"); fill(Item="Never saved"); press("Clear and close"); expect("Never saved" not in text() and not box.get_by_role("button",name="Save item").is_visible(),"closing keeps the form")
+    press("Check an item"); fill(Item="Never saved"); page.clock.fast_forward("45:00"); press("Save item"); said("The clock counted 4"); expect("Never saved" not in [i["name"] for i in held(url)["items"]],"an hour on the clock is saved without a word")
+    press("Clear and close"); expect("Never saved" not in text() and not box.get_by_role("button",name="Save item").is_visible(),"closing keeps the form")
 
     # RESALE-6. Twenty items, and who decides.
     good = dict(condition="New",place="Sample shop",price="20.00",sold_price="55.00",sold="3",tax="7",shipping="8",packaging="1",travel="0.7",returns="2",handling="20",lookup="1")
-    for n in range(16): call(url,"resale/items",request_id=f"m{n}",id=f"m{n}",day="2026-12-30",name=f"Made-up item {n}",**dict(good,sold="3" if n<2 else "0"))
+    for n in range(15): call(url,"resale/items",request_id=f"m{n}",id=f"m{n}",day="2026-12-30",name=f"Made-up item {n}",**dict(good,sold="3" if n<1 else "0"))
     page.evaluate("loadResale()"); said("20 of 20 items"); expect("Promising: every rule is met. Only you decide to buy anything." in text(),"RESALE-6 the verdict: "+text())
     expect(not box.get_by_role("button",name=re.compile("buy",re.I)).count(),"there is a button to buy"); every("verdict")
     box.locator("summary",has_text="Figures").first.click(); every("figures")
@@ -103,6 +127,29 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     phone = call(url,"identities",request_id="p",name="phone",scopes=["read"])["token"]
     asked.clear(); sign_in(page,url,phone); section(page,"Apps"); page.locator("#apps").wait_for()
     expect("Resale test" not in page.locator("#apps").inner_text() and not any("/v1/resale" in u for u in asked),"another sign-in is offered the resale test")
+    expect(not errors,str(errors))
+
+# RESALE-7. An iPhone may reload Atlas while the lookup is open. The press on the link keeps the item.
+with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
+    context = b.new_context(viewport=dict(width=390,height=844)); errors = []
+    context.route(SOLD_AT,lambda r:r.fulfill(status=200,content_type="text/html",body="<!doctype html><link rel=icon href=data:,><title>Sold items</title>"))
+    page = context.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); page.clock.install(); sign_in(page,url)
+    box = page.locator("#resale"); said = lambda t:box.get_by_text(t,exact=False).first.wait_for()
+    form = box.locator("form").first; field = lambda name:form.get_by_label(name,exact=False)
+    section(page,"Apps","Resale test"); box.get_by_role("button",name="Check an item").click()
+    field("Item").fill("Made-up clock"); field("Condition").select_option("Used"); form.get_by_label("Shop",exact=True).fill("Sample shop"); field("Price in the shop").fill("15.00")
+    with context.expect_page() as opened: box.locator(".look").click()
+    opened.value.close(); said("Close, keep in the list")
+    page.reload(); sign_in(page,url); section(page,"Apps","Resale test"); said("Not finished")
+    kept = held(url)["items"]; expect([(i["name"],i["price"],i["place"],i["finished"]) for i in kept]==[("Made-up clock","15.00","Sample shop",False)],f"RESALE-7 the press did not keep the item: {kept}")
+    box.get_by_role("button",name="Change Made-up clock").click(); expect(field("Price in the shop").input_value()=="15.00","RESALE-7 the kept item lost its price")
+    # RESALE-5. An unfinished item goes on counting from the minutes it has.
+    page.clock.fast_forward("02:00"); expect(comes(lambda:field("Lookup minutes").input_value() in ("3","4"),True),"RESALE-5 the clock stands still on Change: "+field("Lookup minutes").input_value())
+    box.get_by_role("button",name="Clear and close").click()
+    # Closing after the press says that the item stays in the list.
+    box.get_by_role("button",name="Check an item").click(); field("Item").fill("Made-up fan")
+    with context.expect_page() as opened: box.locator(".look").click()
+    opened.value.close(); box.get_by_role("button",name="Close, keep in the list").click(); said("Made-up fan is kept in the list as not finished.")
     expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("The resale test passed at 4 widths, 2 themes, empty, worth it, no, not finished and with a verdict")

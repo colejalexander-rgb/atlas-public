@@ -1,6 +1,7 @@
 """INCOME-02: the resale test on the page. Every item, shop and price here is made up."""
-import unittest
+import csv, tempfile, unittest
 from datetime import date
+from pathlib import Path
 from api_case import ApiCase
 import app, recovery, resale
 
@@ -25,18 +26,27 @@ class Resale(ApiCase):
     def test_the_same_arithmetic_as_the_command(self):
         cases = [GOOD,dict(GOOD,sold_price="38.00",sold="9"),dict(GOOD,sold="1"),dict(GOOD,price="90.00"),
                  dict(GOOD,price="200.00",sold_price="300.00")]
-        rows = []
-        for n,case in enumerate(cases):
-            self.item(f"i{n}",**case)
-            entries = {**USUAL,**case}
-            row = {column:entries[key] for key,column in resale.COLUMN.items()}
-            row.update({"ID":str(n),"Date":"2026-12-29","Buy tax":resale.tax_on(entries["price"],entries["tax"]),"Sold price evidence":"Seen"})
-            rows.append(lab.work_out(row))
+        taxes,rows = ["1.40","1.40","1.40","6.30","14.00"],[]
+        # The sheet as `python lab.py` reads it, with each column written out here and the tax worked out by hand.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"sheet.csv"
+            with open(path,"w",encoding="utf8",newline="") as f:
+                sheet = csv.DictWriter(f,lab.COLUMNS); sheet.writeheader()
+                for n,(case,tax) in enumerate(zip(cases,taxes)):
+                    self.item(f"i{n}",**case)
+                    sheet.writerow({"ID":str(n),"Date":"2026-12-29","Item":case["name"],"Condition":case["condition"],"Where to buy":case["place"],
+                        "Sold price evidence":"Seen","Buy price":case["price"],"Buy tax":tax,"Sale price":case["sold_price"],"Shipping":"8.00",
+                        "Packaging":"1.00","Travel":"0.70","Return allowance":"2.00","Lookup minutes":case["lookup"],"Handling minutes":"20",
+                        "Sold in 14 days":case["sold"]})
+            rows = lab.read(path)
         view = self.view()
         for row,shown in zip(rows,reversed(view["items"])):
             self.assertEqual([row[k] for k in ("fees","left","left_low","passed")],[shown[k] for k in ("fees","left","left_low","passed")])
-        expected = lab.verdict(rows,resale.LIMITS,date.fromisoformat(TODAY))
-        self.assertEqual(expected,view["verdict"])
+        limits = dict(items=20,passes=5,lookup_minutes=300,hourly_dollars=25,end_date="2027-01-31")
+        self.assertEqual(limits,view["limits"])
+        self.assertEqual(lab.verdict(rows,limits,date.fromisoformat(TODAY)),view["verdict"])
+        self.assertEqual("15% less",view["less"])
+        self.assertEqual("$6.38 left",view["items"][-1]["low_says"])
         first = view["items"][-1]
         self.assertEqual((848,1342,638,True,"1.40"),(first["fees"],first["left"],first["left_low"],first["passed"],first["tax_amount"]))
 
@@ -128,6 +138,36 @@ class Resale(ApiCase):
         self.assertFalse(self.ok("owner","resale/items",**dict(body,sold="9"))["added"])         # corrected before trying again
         items = self.view()["items"]
         self.assertEqual((1,"9",2),(len(items),items[0]["sold"],items[0]["revision"]))
+
+    def test_a_send_that_arrives_late_changes_nothing(self):
+        body = dict(id="a",day=TODAY,**USUAL,**GOOD)
+        self.ok("owner","resale/items",**dict(body,sold="",turn=1))      # kept by the press on the link
+        self.ok("owner","resale/items",**dict(body,turn=3))              # then saved
+        self.ok("owner","resale/items",**dict(body,sold="9",turn=2))     # an earlier send, arriving last
+        self.ok("owner","resale/items",**dict(body,sold="",turn=1))
+        a = self.one("a")
+        self.assertEqual(("3",1,True),(a["sold"],a["number"],a["counts"]))
+
+    def test_an_item_kept_without_the_number_sold_does_not_count_until_saved(self):
+        body = dict(id="a",day=TODAY,**USUAL,**dict(GOOD,sold=""))
+        self.ok("owner","resale/items",**dict(body,turn=1))
+        self.assertEqual((0,"Not finished"),(self.view()["verdict"]["done"],self.one("a")["headline"]))
+        self.ok("owner","resale/items",**dict(body,sold="3",turn=2))
+        self.assertEqual((1,1),(self.view()["verdict"]["done"],len(self.view()["items"])))
+
+    def test_a_write_given_a_day_answers_with_the_test_and_the_log_does_not_keep_it(self):
+        r = self.ok("owner",f"resale/usual?today={TODAY}",revision=1,**USUAL)
+        self.assertEqual(2,r["view"]["usual"]["revision"])
+        r = self.ok("owner",f"resale/items?today={TODAY}",id="a",day=TODAY,**USUAL,**GOOD)
+        self.assertEqual("Worth it: $13.42 left",r["view"]["items"][0]["headline"])
+        r = self.ok("owner",f"resale/items/a?today={TODAY}",revision=1,**USUAL,**dict(GOOD,sold="0"))
+        self.assertEqual("0",r["view"]["items"][0]["sold"])
+        r = self.ok("owner",f"resale/items/a/taken?today={TODAY}",taken=True)
+        self.assertTrue(r["view"]["items"][0]["taken"])
+        for table in ("audit","request_log"):
+            self.assertNotIn("Worth it",str(self.sql(f"SELECT * FROM {table}"))); self.assertNotIn('"view"',str(self.sql(f"SELECT * FROM {table}")))
+        self.refused(422,"owner","resale/items?today=soon",id="b",day=TODAY,**USUAL,**GOOD)
+        self.assertEqual(1,len(self.view()["items"]))
 
     def test_the_verdict_and_who_decides(self):
         for n in range(5): self.item(f"g{n}",lookup="1")

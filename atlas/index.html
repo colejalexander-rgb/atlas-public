@@ -1531,6 +1531,18 @@ resaleBox.id='resale'
 const soldItems=words=>'https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(words)+'&LH_Sold=1&LH_Complete=1'
 const RESALE_COSTS=[['tax','Sales tax, %'],['shipping','Shipping, $'],['packaging','Packaging, $'],['travel','Travel, $'],['returns','Return allowance, $'],['handling','Handling minutes']]
 const resaleName=i=>i.name||'Item without a name'
+// ".70" and "8." are how a figure is often typed on a phone. Only the zero or the stray dot is put right.
+const resaleFigure=v=>/^\.\d+$/.test(v)?'0'+v:/^\d+\.$/.test(v)?v.slice(0,-1):v
+// api() gives a write no time limit. These can all be sent again safely, so after a while they are offered again.
+function resaleWithin(asked){
+ let timer;asked.catch(()=>{})
+ return Promise.race([asked,new Promise((_,no)=>{timer=setTimeout(()=>no(Object.assign(Error('Atlas did not answer. Try again.'),{lost:true})),20000)})]).finally(()=>clearTimeout(timer))
+}
+// A write answers with the test as it now stands. One that something newer has overtaken is read again instead.
+function resaleTook(r,mine){
+ if(mine!==resale.asked||!r.view)return loadResale()
+ resale.data=r.view;resale.lost='';resale.read=new Date().toLocaleTimeString();drawResale();showTag()
+}
 // Plain text fields: what is typed is sent as it is, and lab.py says what it cannot read.
 function resaleField(box,label,mode,most=12,wide=false){
  const n=gigField(box,label,'text');if(mode)n.inputMode=mode;n.maxLength=most;n.autocomplete='off'
@@ -1539,7 +1551,7 @@ function resaleField(box,label,mode,most=12,wide=false){
 }
 function resaleCount(i){
  const of=resale.data.limits.items,taken=i.taken?'Taken out. ':''
- return taken+(!i.finished?'Not counted until it is finished.':!i.counts?'Finished after the first '+of+', so it does not count.':(i.taken?'It still counts':'Counts')+' as item '+i.number+' of '+of+'.')
+ return taken+(!i.finished?'Not counted until it is finished. Its lookup minutes already count.':!i.counts?'Finished after the first '+of+', so it does not count. Its lookup minutes still do.':(i.taken?'It still counts':'Counts')+' as item '+i.number+' of '+of+'.')
 }
 async function loadResale(){
  const current=session,mine=++resale.asked,old=()=>current!==session||mine!==resale.asked
@@ -1563,48 +1575,80 @@ function resaleForm(){
  costs.append(el('summary','Costs for this item'),extra);close.type='button'
  f.box.append(look,later,costs,shops);f.end();f.box.append(close);f.box.hidden=true
  const go=f.go,title=f.box.children[0]
- let id='',editing=null,started=0,running=false,typed=false
- // The lookup is timed from opening the form until saving, unless the minutes are corrected by hand.
- const tick=()=>{if(running)n.lookup.value=String(Math.max(1,Math.ceil((Date.now()-started)/60000)))}
+ let id='',editing=null,started=0,running=false,typed=false,base=0,turn=0,asked=false
+ // The lookup is timed from opening the form until saving, unless the minutes are corrected by hand. An item that is not
+ // finished yet goes on from the minutes it has.
+ const tick=()=>{if(running)n.lookup.value=String(base+Math.max(editing?0:1,Math.ceil((Date.now()-started)/60000)))}
+ const entries=()=>{const body={};for(const k in n)body[k]=['name','condition','place'].includes(k)?n[k].value.trim():resaleFigure(n[k].value.trim());return body}
+ // An iPhone may reload Atlas while the lookup is open. So the press on the link also keeps a new item, as not finished:
+ // the number sold is left out, so it cannot count before it is saved. It holds nothing up, and if it fails the form is as it was.
+ function keepDraft(){
+  if(editing||go.ariaDisabled==='true')return
+  const current=session,sent=id,mine=++resale.asked
+  api('resale/items?today='+today(),{...entries(),sold:'',id:sent,day:today(),turn:++turn}).then(r=>{
+   if(current!==session)return
+   if(sent===id)close.textContent='Close, keep in the list'
+   resaleTook(r,mine)
+  }).catch(()=>{})
+ }
  const link=()=>{
   const words=n.name.value.trim();look.ariaDisabled=String(!words)
   if(words){look.href=soldItems(words);look.removeAttribute?.('tabindex')}else{look.removeAttribute?.('href');look.tabIndex=0}
  }
  const nameFirst=()=>{f.said.textContent='Type the item first.';n.name.focus()}
- look.onclick=()=>n.name.value.trim()?tick():nameFirst()
+ look.onclick=()=>{if(!n.name.value.trim())return nameFirst();tick();keepDraft()}
+ // The keyboard's return key goes to the next field, so a half filled item is not saved by it.
+ for(const k in n)n[k].enterKeyHint='next'
+ f.box.onkeydown=e=>{
+  if(e.key!=='Enter'||e.target.tagName!=='INPUT')return
+  e.preventDefault()
+  const order=[n.name,n.condition,n.place,n.price,n.sold_price,n.sold,n.lookup,...(costs.open?RESALE_COSTS.map(([k])=>n[k]):[]),go]
+  order[order.indexOf(e.target)+1]?.focus()
+ }
  look.onkeydown=e=>{if(e.key==='Enter'&&!n.name.value.trim()){e.preventDefault();nameFirst()}}
  f.box.oninput=e=>{typed=true;if(e.target===n.lookup)running=false;else tick();link();f.said.textContent=''}
  const shut=()=>{f.box.hidden=true;running=typed=false;id='';editing=null;for(const k in n)n[k].value='';drawResale()}
- // A save that got no answer may have arrived, so the list is read again.
- close.onclick=()=>{if(go.ariaDisabled==='true')return;f.release();shut();resale.views.check.focus();loadResale()}
+ // What the link kept, or a save that got no answer, may be in Atlas, so the list is read again and says so.
+ close.onclick=async()=>{
+  if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
+  const current=session,was=editing?'':id;f.release();shut();resale.views.check.focus();await loadResale();if(current!==session)return
+  const left=resale.data.items.find(x=>x.id===was&&!x.finished)
+  resale.views.told.textContent=left?resaleName(left)+' is kept in the list as not finished. Press Change to finish it.':''
+ }
  function open(i){
   // Opening another item never throws away what was typed.
+  if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
   if(!f.box.hidden&&typed){f.said.textContent='Save this item or close it first.';n.name.focus();return}
-  f.release();typed=false;editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
+  f.release();typed=asked=false;turn=0;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
   const from=i||resale.data.usual,was=i?.condition
   n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>{const o=el('option',c||'Choose');o.value=c;return o}))
   for(const k in n)n[k].value=i?i[k]:from[k]||''
   title.textContent=i?'Change '+resaleName(i):'Check an item';go.textContent=i?'Save change':'Save item'
   costs.open=RESALE_COSTS.some(([k])=>!n[k].value)
-  started=Date.now();running=!i;tick();link();resale.answer='';f.box.hidden=false;drawResale();n.name.focus()
+  base=i?+i.lookup||0:0
+  started=Date.now();running=!i||(!i.finished&&/^\d*$/.test(i.lookup));tick();link();resale.answer='';f.box.hidden=false;drawResale();n.name.focus()
  }
  async function send(){
   const current=session,item=editing,sent=id,timed=running
   tick();running=false   // a second try sends the same minutes
-  const body={};for(const k in n)body[k]=n[k].value.trim()
-  try{await api(item?'resale/items/'+item.id:'resale/items',item?{...body,revision:item.revision}:{...body,id:sent,day:today()})}
+  // A form left open for hours would use up the test's lookup minutes without anyone noticing.
+  const counted=+n.lookup.value-base
+  if(timed&&!asked&&counted>30){asked=true;throw Error('The clock counted '+counted+' minutes for this lookup. Correct the lookup minutes, or save again to keep them.')}
+  const body=entries(),mine=++resale.asked
+  let r
+  try{r=await resaleWithin(api((item?'resale/items/'+item.id:'resale/items')+'?today='+today(),item?{...body,revision:item.revision}:{...body,id:sent,day:today(),turn:++turn}))}
   catch(e){
    if(current!==session)return
    if(e.status===409&&item){
     await loadResale();const now=resale.data.items.find(x=>x.id===item.id);if(now)editing=now
-    throw Error('This item was changed somewhere else. Check it in the list, then save again to replace it with what is here.')
+    throw Error('This item has changed since it was opened, perhaps by your earlier try. Check it in the list, then save again to replace it with what is here.')
    }
    if(!e.lost)running=timed
    go.textContent='Try again'
    throw e.lost?Error('Atlas did not answer. What you typed is still here. Try again: it cannot be added twice.'):e
   }
   if(current!==session)return
-  resale.answer=sent;shut();await loadResale();if(current!==session)return
+  resale.answer=sent;shut();await resaleTook(r,mine);if(current!==session)return
   resale.views.answer.querySelector?.('.answer')?.focus()
  }
  return {box:f.box,open,tick,shops,
@@ -1619,13 +1663,18 @@ function resaleUsual(){
  let known=null,edited=false,first=true
  f.box.oninput=()=>{edited=true;f.said.textContent=''}
  async function send(){
-  const current=session,body={revision:known};for(const k in n)body[k]=n[k].value.trim()
-  try{await api('resale/usual',body)}
+  const current=session,body={revision:known};for(const k in n)body[k]=resaleFigure(n[k].value.trim())
+  const mine=++resale.asked
+  let r
+  try{r=await resaleWithin(api('resale/usual?today='+today(),body))}
   catch(e){
    if(current!==session||e.status!==409)throw e
-   edited=false;await loadResale();throw Error('The usual costs were changed somewhere else, so yours were not saved. The current ones are shown now.')
+   // What was typed stays. Only the revision is brought up to date, so that saving again replaces the others.
+   await loadResale();known=resale.data.usual.revision
+   throw Error('The usual costs were changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')
   }
-  edited=false;await loadResale();if(current!==session)return
+  if(current!==session)return
+  edited=false;await resaleTook(r,mine);if(current!==session)return
   resale.views.form.usual(resale.data.usual)
   return 'Usual costs saved.'
  }
@@ -1647,7 +1696,7 @@ function resaleVerdict(d){
 function resaleAnswer(i){
  const box=el('div',''),big=el('strong',i.headline);box.className='host answer';box.tabIndex=-1;big.className='big'
  box.append(el('h3',resaleName(i)),big,...i.reasons.map(t=>el('p',t+'.')),
-  ...(i.finished?[facts([['If it sells for 15% less',usd(i.left_low)+' left'],['Selling fees',usd(i.fees)],['Sales tax','$'+i.tax_amount]])]:[]),el('p',resaleCount(i)))
+  ...(i.finished?[facts([['If it sells for '+resale.data.less,i.low_says],['Selling fees',usd(i.fees)],['Sales tax','$'+i.tax_amount]])]:[]),el('p',resaleCount(i)))
  return box
 }
 function resaleRow(i){
@@ -1657,14 +1706,17 @@ function resaleRow(i){
  more.open=resale.open.has(i.id);more.ontoggle=()=>more.open?resale.open.add(i.id):resale.open.delete(i.id)
  more.append(el('summary','Figures'),facts([['Day',i.day],['Sales tax',typed(i.tax,'')+(i.tax===''?'':'%')+(i.tax_amount?' · $'+i.tax_amount:'')],
   ...RESALE_COSTS.slice(1,5).map(([k,label])=>[label.replace(', $',''),typed(i[k])]),['Handling minutes',typed(i.handling,'')],['Lookup minutes',typed(i.lookup,'')],
-  ...(i.finished?[['Selling fees',usd(i.fees)],['Left',usd(i.left)],['If it sells for 15% less',usd(i.left_low)+' left']]:[])]))
+  ...(i.finished?[['Selling fees',usd(i.fees)],['Left',usd(i.left)],['If it sells for '+resale.data.less,i.low_says]]:[])]))
  acts.className='acts';change.type=take.type='button'
  change.ariaLabel='Change '+resaleName(i);take.ariaLabel=(i.taken?'Put back ':'Take out ')+resaleName(i)
  change.onclick=()=>{const v=resale.views;v.form.open(i);v.form.box.scrollIntoView?.({block:'nearest'})}
  take.onclick=async()=>{
-  const current=session,v=resale.views;take.disabled=true;v.told.textContent=''
-  try{await api('resale/items/'+i.id+'/taken',{taken:!i.taken},true);if(current!==session)return;await loadResale();if(current!==session)return
-   v.told.textContent=(i.taken?'Put back ':'Took out ')+resaleName(i)+'.'+(i.taken?'':' It still counts in the test.');v.told.focus()}
+  const current=session,v=resale.views,mine=++resale.asked;take.disabled=true;v.told.textContent=''
+  try{const r=await resaleWithin(api('resale/items/'+i.id+'/taken?today='+today(),{taken:!i.taken},true));if(current!==session)return
+   // The keyboard follows only if it is still here: the answer may come while another field is being typed in.
+   const idle=[take,document.body,null].includes(document.activeElement)
+   await resaleTook(r,mine);if(current!==session)return
+   v.told.textContent=(i.taken?'Put back ':'Took out ')+resaleName(i)+'.'+(i.taken?'':' It still counts in the test.');if(idle)v.told.focus()}
   catch(e){if(current===session){v.told.textContent=e.message;take.disabled=false}}
  }
  acts.append(change,take);row.append(more,acts)
@@ -1675,15 +1727,16 @@ function drawResale(){
  if(!d){resaleBox.replaceChildren(el('p',resale.lost?'Your resale test could not be read. '+resale.lost:'Loading your resale test…'),...(resale.lost?[action('Try again',loadResale)]:[]));return}
  let v=resale.views
  if(!v){
-  v=resale.views={note:el('p',''),top:el('div',''),answer:el('div',''),check:el('button','Check an item'),form:resaleForm(),usual:resaleUsual(),list:el('div',''),told:el('p','')}
+  v=resale.views={note:el('p',''),again:el('button','Try again'),top:el('div',''),answer:el('div',''),check:el('button','Check an item'),form:resaleForm(),usual:resaleUsual(),list:el('div',''),told:el('p','')}
   const split=el('div',''),left=el('div',''),right=el('div','')
-  split.className='split';right.className='host';v.check.className='primary check';v.check.type='button';v.check.onclick=()=>v.form.open();v.told.role='status';v.told.tabIndex=-1
-  left.append(v.answer,v.check,v.form.box,v.usual);right.append(el('h3','Items'),v.told,v.list);split.append(left,right);resaleBox.replaceChildren(v.note,v.top,split)
+  split.className='split';right.className='host';v.check.className='primary check';v.check.type='button';v.check.onclick=()=>v.form.open();v.told.role='status';v.told.tabIndex=-1;v.again.type='button';v.again.onclick=loadResale
+  left.append(v.answer,v.check,v.form.box,v.usual);right.append(el('h3','Items'),v.told,v.list);split.append(left,right);resaleBox.replaceChildren(v.note,v.again,v.top,split)
  }
  v.note.textContent=resale.lost?'Read at '+resale.read+'. Not updated, so this may be old. '+resale.lost:'Your own records, kept in Atlas. Nothing is bought, and Atlas asks no shop or marketplace for anything.'
+ v.again.hidden=!resale.lost
  v.top.replaceChildren(resaleVerdict(d))
  const answered=d.items.find(i=>i.id===resale.answer)
- v.answer.replaceChildren(...(answered?[resaleAnswer(answered)]:[]))
+ v.answer.replaceChildren(...(answered?[resaleAnswer(answered)]:resale.answer&&resale.lost?[el('p','Saved. The answer could not be read yet.')]:[]))
  v.check.hidden=!v.form.box.hidden
  v.usual.draw(d.usual)
  v.form.shops.replaceChildren(...[...new Set(d.items.map(i=>i.place).filter(Boolean))].map(p=>{const o=el('option','');o.value=p;return o}))
@@ -2662,7 +2715,7 @@ function forecastForm(){
 }
 const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readings · Controls simulated'
 // GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
-function showTag(live=overview?.live){const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',hunt.data?.held&&'Job Search',fin.data?.records&&'Finance',bur.data?.places.length&&'Burble',resale.data?.items.length&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showTag(live=overview?.live){const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',hunt.data?.held&&'Job Search',fin.data?.records&&'Finance',bur.data?.places.length&&'Burble',(resale.data?.items.length||resale.data?.usual.revision>1)&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)

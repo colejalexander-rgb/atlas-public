@@ -41,7 +41,7 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS resale_items(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, revision INTEGER NOT NULL, day TEXT NOT NULL,
         name TEXT NOT NULL, condition TEXT NOT NULL, place TEXT NOT NULL, price TEXT NOT NULL, sold_price TEXT NOT NULL, sold TEXT NOT NULL, tax TEXT NOT NULL,
         shipping TEXT NOT NULL, packaging TEXT NOT NULL, travel TEXT NOT NULL, returns TEXT NOT NULL, handling TEXT NOT NULL, lookup TEXT NOT NULL,
-        finished INTEGER, taken INTEGER NOT NULL DEFAULT 0)""")
+        finished INTEGER, taken INTEGER NOT NULL DEFAULT 0, turn INTEGER NOT NULL DEFAULT 0)""")
 
 def real_day(text):
     if date.fromisoformat(text).isoformat()!=text: raise ValueError("Write the day as YYYY-MM-DD")
@@ -70,6 +70,7 @@ class Usual(Rev,Costs): pass
 class NewItem(Request,Entries):
     id:ItemId
     day:Day
+    turn:int=Field(default=0,ge=0,le=100000)      # which send of its form this is, so that a late one changes nothing
 class ChangedItem(Rev,Entries): pass
 class Taken(Request): taken:bool
 
@@ -98,11 +99,12 @@ def work_out(item):
     out["problems"] = problems
     return out,row["Buy tax"]
 
+LESS = f"{round((1-lab.LOWER)*100)}% less"
+
 def answer(out):
     """Worth it or not, in words, from what lab.py worked out."""
     if out["problems"]: return "Not finished",list(out["problems"])
-    left,low,sold,money = out["left"],out["left_low"],out["sold"],lab.dollars
-    less = f"{round((1-lab.LOWER)*100)}% less"
+    left,low,sold,money,less = out["left"],out["left_low"],out["sold"],lab.dollars,LESS
     if out["passed"]:
         return f"Worth it: {money(left)} left",[f"At least {money(lab.MIN_LEFT)} is left, something is still left if it sells for {less}, and {sold} sold in 14 days"]
     why = []
@@ -119,7 +121,7 @@ def usual(c):
     revision,*values = c.execute(f"SELECT revision,{','.join(USUAL)} FROM resale_about").fetchone()
     return dict(revision=revision,**dict(zip(USUAL,values)))
 
-FIELDS = ("seq","id","revision","day",*ENTRIES,"finished","taken")
+FIELDS = ("seq","id","revision","day",*ENTRIES,"finished","taken","turn")
 def items(c,where="",*given):
     return [dict(zip(FIELDS,row)) for row in c.execute(f"SELECT {','.join(FIELDS)} FROM resale_items {where} ORDER BY seq",given)]
 
@@ -139,19 +141,24 @@ def view(c,today):
         n = counted.get(i["seq"])
         shown.append(dict({k:i[k] for k in ("id","revision","day",*ENTRIES)},taken=bool(i["taken"]),finished=n is not None,
             number=n,counts=n is not None and n<=LIMITS["items"],passed=out["passed"],headline=headline,reasons=reasons,
-            tax_amount=tax,fees=out.get("fees"),left=out.get("left"),left_low=out.get("left_low")))
-    return dict(today=today,usual=usual(c),items=shown,verdict=verdict,limits=LIMITS)
+            tax_amount=tax,fees=out.get("fees"),left=out.get("left"),left_low=out.get("left_low"),
+            low_says=None if out["problems"] else f"{lab.dollars(out['left_low'])} left" if out["left_low"]>=0 else f"a loss of {lab.dollars(-out['left_low'])}"))
+    return dict(today=today,usual=usual(c),items=shown,verdict=verdict,limits=LIMITS,less=LESS)
+
+def written(result,today):
+    """What was written, and with a day given the test as it now stands, so a poor connection needs one answer and not two.
+    The test is added here, outside the request log and the audit, which keep only what was written."""
+    if today is None: return result
+    with store(False) as c: return dict(result,view=view(c,today))
 
 @router.get("")
-def read(today:str,authorization:str|None=Header(None)):
+def read(today:Day,authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        try: real_day(today)
-        except ValueError: fail(422,"Write today as YYYY-MM-DD")
         return view(c,today)
 
 @router.post("/usual")
-def save_usual(req:Usual,authorization:str|None=Header(None)):
+def save_usual(req:Usual,today:Day|None=None,authorization:str|None=Header(None)):
     def op(c,actor):
         if usual(c)["revision"]!=req.revision: fail(409,"The usual costs changed somewhere else. Refresh first")
         given = req.model_dump(include=set(USUAL))
@@ -160,7 +167,7 @@ def save_usual(req:Usual,authorization:str|None=Header(None)):
             if value and not re.fullmatch(shape,value): fail(422,f"{'Sales tax' if key=='tax' else CALLED[COLUMN[key]]} must be {kind}, not {value!r}")
         c.execute(f"UPDATE resale_about SET revision=revision+1,{','.join(k+'=?' for k in USUAL)}",[given[k] for k in USUAL])
         return usual(c)
-    return mutate(authorization,"owner","resale:usual",req,op)
+    return written(mutate(authorization,"owner","resale:usual",req,op),today)
 
 def keep(c,old,new):
     """Save an item's entries, new or changed, and give it its place in the count once it has everything."""
@@ -173,36 +180,38 @@ def keep(c,old,new):
               [int(bool(old)),*[new[k] for k in ENTRIES],finished,new["seq"]])
 
 @router.post("/items")
-def add(req:NewItem,authorization:str|None=Header(None)):
+def add(req:NewItem,today:Day|None=None,authorization:str|None=Header(None)):
     def op(c,actor):
         new = req.model_dump(include=set(ENTRIES))
         if not any(new[k] for k in ("name","condition","place","price","sold_price","sold")): fail(422,"Type something about the item first")
         # The page makes the ID once. Sent again after a lost answer, it is the same item and never a second one.
         if found := items(c,"WHERE id=?",req.id):
             old = found[0]
-            if any(old[k]!=new[k] for k in ENTRIES): keep(c,old,dict(old,**new))
+            if req.turn>=old["turn"]:      # an earlier send that arrives late changes nothing
+                if any(old[k]!=new[k] for k in ENTRIES): keep(c,old,dict(old,**new))
+                c.execute("UPDATE resale_items SET turn=? WHERE seq=?",(req.turn,old["seq"]))
             return dict(id=req.id,added=False)
-        seq = c.execute(f"INSERT INTO resale_items(id,revision,day,{','.join(ENTRIES)}) VALUES(?,1,?,{','.join('?'*len(ENTRIES))})",
-                        [req.id,req.day,*[new[k] for k in ENTRIES]]).lastrowid
+        seq = c.execute(f"INSERT INTO resale_items(id,revision,day,turn,{','.join(ENTRIES)}) VALUES(?,1,?,?,{','.join('?'*len(ENTRIES))})",
+                        [req.id,req.day,req.turn,*[new[k] for k in ENTRIES]]).lastrowid
         keep(c,None,dict(new,seq=seq,day=req.day))
         return dict(id=req.id,added=True)
-    return mutate(authorization,"owner","resale:add",req,op)
+    return written(mutate(authorization,"owner","resale:add",req,op),today)
 
 @router.post("/items/{id}")
-def change(id:ItemId,req:ChangedItem,authorization:str|None=Header(None)):
+def change(id:ItemId,req:ChangedItem,today:Day|None=None,authorization:str|None=Header(None)):
     def op(c,actor):
         if not (found := items(c,"WHERE id=?",id)): fail(404,"No such item")
         old = found[0]
         if old["revision"]!=req.revision: fail(409,"This item changed somewhere else. Refresh first")
         keep(c,old,dict(old,**req.model_dump(include=set(ENTRIES))))
         return dict(id=id)
-    return mutate(authorization,"owner",f"resale:item:{id}",req,op)
+    return written(mutate(authorization,"owner",f"resale:item:{id}",req,op),today)
 
 @router.post("/items/{id}/taken")
-def take_out(id:ItemId,req:Taken,authorization:str|None=Header(None)):
+def take_out(id:ItemId,req:Taken,today:Day|None=None,authorization:str|None=Header(None)):
     """Marks an item as taken out of the list, or puts it back. It still counts in the test."""
     def op(c,actor):
         if not items(c,"WHERE id=?",id): fail(404,"No such item")
         c.execute("UPDATE resale_items SET taken=? WHERE id=?",(req.taken,id))
         return dict(id=id,taken=req.taken)
-    return mutate(authorization,"owner",f"resale:item:{id}:taken",req,op)
+    return written(mutate(authorization,"owner",f"resale:item:{id}:taken",req,op),today)
