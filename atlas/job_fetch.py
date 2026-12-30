@@ -3,7 +3,8 @@
 The lists of employers and searches are the owner's own, kept in the database and never in this repository. One run at
 a time, in a thread of its own. One source after another: everything of a source is asked for and judged first, and
 then stored in one step or not at all. A posting has the ID that the older app gives it, so a copy from that app and
-a fetch bring the same posting, with one decision. Only the rules of JOB-03 judge here: no AI and no score.
+a fetch bring the same posting, with one decision. The rules of JOB-03 keep or drop, and at the end of a run those of
+JOB-09 rate what Atlas found: no AI.
 """
 import asyncio, json, os, sys, threading
 from datetime import datetime, timezone
@@ -12,6 +13,7 @@ from fastapi import APIRouter, Header
 from pydantic import Field
 import core, job_records, job_search, job_sources as sources
 from adapters.jobsearch import gate, posting
+from adapters.jobsearch import rating as scoring
 from core import Request, Strict, authenticate, digest, fail, mutate, note, store
 
 router = APIRouter(prefix="/v1/job-search")
@@ -150,6 +152,52 @@ def apply(c,site,cfg,settings,listed,whole,new,out,same):
     c.executemany("INSERT OR REPLACE INTO job_dropped VALUES(?,?)",[(id,core.now()) for id in out])
     return added,closed
 
+# ─── Rating what Atlas found (JOB-09) ────────────────────────────────────────
+BATCH = 200      # postings read at a time, as the computer gives Atlas little memory
+def listed_texts():
+    """The text of every posting listed, a batch at a time, to count how rare each word is."""
+    after = 0
+    while True:
+        with store(False) as c:
+            found = c.execute("SELECT p.rowid,t.text FROM job_postings p LEFT JOIN job_texts t ON t.digest=p.text WHERE p.active AND p.duplicate_of IS NULL AND p.rowid>? ORDER BY p.rowid LIMIT ?",(after,BATCH)).fetchall()
+        if not found: return
+        after = found[-1][0]
+        yield from (text or "" for _,text in found)
+def held_job(c,id):
+    """(the posting with its text, the row of its rating) as they are held."""
+    held = job_search.held(c,"postings",id)
+    text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
+    return dict(held,description=text[0] if text else ""),job_search.held(c,"ratings",id)
+def today(held,row,settings):
+    """The row with job family, seniority, pay and place as today's settings judge them. What was kept stays kept."""
+    job = posting.Job(held["source"],held["external_id"],held["company"],held["title"],held["url"],held["location"] or "",held["description"],work_mode_hint=held["work_mode_hint"])
+    return dict(row,family=gate.job_family(job.title,job.description,settings,None),senior=int(bool(gate.title_exclusion(job.title,settings)[1])),
+        salary_lane=gate.salary_lane(row["sal_min"],row["sal_max"],settings["pay"]),loc_weight=posting.where(job,settings).weight)
+def rate_found():
+    """Rate what Atlas's fetch added and no copy holds: what has no rating yet, or all of it after the settings or an
+    answer "Needs experience I don't have" changed. A rating that fails leaves the posting as it was."""
+    with store(False) as c:
+        revision,settings,_ = job_search.saved(c)
+        if not settings or scoring.problem(settings): return
+        lessons = scoring.lessons(job_search.rows(c,"passes","active=1 ORDER BY id"))
+        basis = digest(json.dumps([revision,lessons]))
+        every = state(c).get("rated")!=basis
+        ids = [id for id, in c.execute("SELECT f.id FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.added=1 AND (? OR r.rank IS NULL)",(every,))]
+    stock = scoring.stock(listed_texts()) if ids and any(settings["rating"].get("resumes",{}).values()) else None
+    failed = 0
+    for start in range(0,len(ids),BATCH):
+        with store(False) as c: jobs = [held_job(c,id) for id in ids[start:start+BATCH]]
+        made = []
+        for held,row in jobs:
+            try: made.append((held["id"],scoring.stored(held,today(held,row,settings),settings,core.now(),stock,lessons)))
+            except Exception as error: failed += 1; print("Job rating failed:",type(error).__name__,file=sys.stderr)
+        with store() as c:
+            # A copy may have taken a posting over since it was read. Its rating stays.
+            for id,values in made:
+                c.execute(f"UPDATE job_ratings SET {','.join(n+'=?' for n in values)},scored_at=? WHERE id=? AND id IN (SELECT id FROM job_fetched WHERE added=1)",(*values.values(),moment(),id))
+    if not failed:
+        with store() as c: keep(c,{**state(c),"rated":basis})
+
 # ─── One run ─────────────────────────────────────────────────────────────────
 def run():
     with store() as c:
@@ -188,6 +236,8 @@ def run():
         web.asked.clear()
         with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later","read") if k in data}})
         results.append(result)
+    try: rate_found()
+    except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
     with store() as c:
         data = state(c)
         # since: the second after the first run finished, so that nothing of that run counts in the comparison (JOB-08).
@@ -278,9 +328,9 @@ def compare(c):
 
 # ─── Routes, for the owner only ──────────────────────────────────────────────
 def status(c):
-    data,(_,searches,wrong) = state(c),held_searches(c)
+    data,(_,searches,wrong),(_,settings,broken) = state(c),held_searches(c),job_search.saved(c)
     at = wait(data)
-    return dict(on=allowed(),problem=job_search.saved(c)[2] or wrong,running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
+    return dict(on=allowed(),problem=broken or wrong,unrated=settings and scoring.problem(settings),running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
         lists=searches and dict(employers=sum(n in sources.COMPANY for _,n,_ in planned(searches)),boards=len(searches["remote_boards"]),unread=unread(searches)))
 @router.get("/fetch")
 def view(authorization:str|None=Header(None)):

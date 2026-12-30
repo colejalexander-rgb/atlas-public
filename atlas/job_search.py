@@ -8,8 +8,8 @@ The owner changes a decision here too (JOB-06). Every change is kept with the ro
 undone, and so that an import knows what is the owner's own. What the owner changed in Atlas wins. What the older app says instead
 is kept beside it, in job_theirs.
 
-Atlas also fetches postings itself (job_fetch.py, JOB-07). A posting that the fetch added is taken over by the older
-app's row once, without --update. After that, and for a posting that a copy gave and the fetch has seen since, only
+Atlas also fetches postings itself (job_fetch.py, JOB-07) and rates them (JOB-09). A posting that the fetch added is
+taken over by the older app's row once, without --update. After that, and for a posting that a copy gave and the fetch has seen since, only
 when each of them looked, and whether it is still listed, may differ without --update.
 """
 import json, re
@@ -18,6 +18,7 @@ from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, Query
 from pydantic import Field
 import core, job_records, screen
+from adapters.jobsearch import rating as scoring
 from adapters.jobsearch.posting import company_key
 from core import Request, Strict, authenticate, digest, fail, mutate, store
 from job_records import KINDS, PART, STATUSES, Moment
@@ -28,6 +29,7 @@ FIELDS = {kind:tuple("text" if name=="description" else name for name in model.m
 MINE = 1_000_000_000   # IDs of answers given in Atlas start here, so that no answer of the older app has the same one
 SAID = dict(decisions=("notes","next_action"),passes=("detail","note"))        # the owner's own words
 LOOKED = ("last_seen","active","link_status")   # what a fetch writes on a posting it did not add
+UNCOMPARED = "not compared with a resume, so closeness, experience gaps and missing skills are left out"
 
 def tables(c):
     for kind,names in FIELDS.items(): c.execute(f"CREATE TABLE IF NOT EXISTS job_{kind}({','.join('id PRIMARY KEY NOT NULL' if n=='id' else n for n in names)})")
@@ -132,9 +134,9 @@ def one(id:str,authorization:str|None=Header(None)):
 # ---- The screen (JOB-05)
 PAGE = 25
 SHOWN = """SELECT p.id,p.title,p.company,p.location,p.salary_text,p.salary_min,p.salary_max,p.first_seen,p.last_seen,p.active,p.link_status,p.duplicate_of,d.status,
- r.passed kept,r.rank,r.sal_min,r.sal_max,r.sal_source,r.scored_at,r.ai_scored_at,r.ai_verdict,r.rule_verdict,r.rule_components IS NOT NULL ruled,r.ai_fit IS NOT NULL AND r.components IS NOT NULL ai,
+ r.passed kept,r.rank,r.sal_min,r.sal_max,r.sal_source,r.scored_at,r.ai_scored_at,r.ai_verdict,r.rule_verdict,r.rule_components IS NOT NULL ruled,r.ai_fit IS NOT NULL AND r.components IS NOT NULL ai,f.added=1 own,
  l.passed near,l.score,l.hourly_min,l.hourly_max,l.pay_source,l.scored_at near_at
- FROM job_postings p LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id"""
+ FROM job_postings p LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id LEFT JOIN job_fetched f ON f.id=p.id"""
 def words_of(text):
     """A saved JSON list of phrases. One that cannot be read is left out, not shown broken."""
     try: found = json.loads(text or "[]")
@@ -188,9 +190,9 @@ def shown(c):
         p["status"] = p["status"] or status or ("hidden" if employers and company_key(p["company"]) in employers else "none")
         # The older app's local list has its own rating, for a posting that its first list did not keep.
         near,kept = p.pop("near"),p.pop("kept"); p["local"],p["dropped"] = bool(near and not kept),kept==0 and not near
-        ai,ruled,by_ai,by_rule,near_at,score = (p.pop(k) for k in ("ai","ruled","ai_verdict","rule_verdict","near_at","score"))
+        ai,ruled,own,by_ai,by_rule,near_at,score = (p.pop(k) for k in ("ai","ruled","own","ai_verdict","rule_verdict","near_at","score"))
         if p["local"]: p.update(by="local",verdict=None,rank=score,rated=near_at)
-        else: p.update(by="ai" if ai else "rules" if ruled else None,verdict=by_ai if ai else by_rule if ruled else None,rated=ai and p["ai_scored_at"] or p["scored_at"])
+        else: p.update(by="ai" if ai else ("atlas" if own else "rules") if ruled else None,verdict=by_ai if ai else by_rule if ruled else None,rated=ai and p["ai_scored_at"] or p["scored_at"])
         if p["dropped"]: p.update(verdict=None,rank=None)   # what is left of its rating says nothing
         p["pay"],p["posted_pay"] = pay(p)
         for name in ("ai_scored_at","scored_at","salary_text","salary_min","salary_max","sal_min","sal_max","sal_source","hourly_min","hourly_max","pay_source"): del p[name]
@@ -201,8 +203,9 @@ def reasons(c,p):
     if p["local"]:
         signals,flags = c.execute("SELECT signals,reasons FROM job_locals WHERE id=?",(p["id"],)).fetchone()
         p.update(why=words_of(signals),flags=words_of(flags))
-    elif row := c.execute(f"SELECT ai_summary,{'ai_why,why_not,gaps' if p['by']=='ai' else 'rule_why,rule_why_not,rule_gaps'},reasons,ai_flags FROM job_ratings WHERE id=?",(p["id"],)).fetchone():
+    elif row := c.execute(f"SELECT ai_summary,{'ai_why,why_not,gaps' if p['by']=='ai' else 'rule_why,rule_why_not,rule_gaps'},reasons,ai_flags,kw_missing FROM job_ratings WHERE id=?",(p["id"],)).fetchone():
         p.update(dict(zip(("why","why_not","gaps"),map(words_of,row[1:4]))),summary=row[0] if p["by"]=="ai" else None,flags=words_of(row[4])+(words_of(row[5]) if p["by"]=="ai" else []))
+        if p["by"]=="atlas" and row[6] is None: p["flags"].append(UNCOMPARED)      # Atlas holds no words of a resume
     return p
 @router.post("/find")
 def find(req:Find,authorization:str|None=Header(None)):
@@ -351,6 +354,9 @@ def finish(req:Finish,authorization:str|None=Header(None)):
             if lost := c.execute(f"SELECT id FROM job_{kind} WHERE {name} NOT IN (SELECT id FROM job_postings) LIMIT 1").fetchone(): fail(422,f"{kind}, ID {lost[0]}: its posting is missing. Nothing was imported")
         if c.execute("SELECT 1 FROM job_postings WHERE text<>'' AND text NOT IN (SELECT digest FROM job_texts)").fetchone(): fail(409,"A posting's text is missing. Nothing was imported")
         alone = c.execute("SELECT count(*) FROM job_postings WHERE id NOT IN (SELECT id FROM job_staged WHERE kind='postings')").fetchone()[0]
+        # What Atlas rated is the older app's from here on. Where the copy rates none, Atlas's rating goes, so that it is not taken for that app's.
+        c.execute("""UPDATE job_ratings SET kw_score=NULL,kw_hits=NULL,kw_missing=NULL,rule_components=NULL,rule_verdict=NULL,rule_why=NULL,rule_why_not=NULL,rule_gaps=NULL,rank=NULL
+            WHERE id IN (SELECT id FROM job_fetched WHERE added=1) AND id IN (SELECT id FROM job_staged WHERE kind='postings') AND id NOT IN (SELECT id FROM job_staged WHERE kind='ratings')""")
         c.execute("UPDATE job_fetched SET added=0 WHERE added=1 AND id IN (SELECT id FROM job_staged WHERE kind='postings')")
         forget_parts(c)
         c.execute("DELETE FROM job_import WHERE one=2"); c.execute("UPDATE job_import SET one=2,finished=?,as_of=?",(core.now(),max(as_of,latest[0]) if latest else as_of))   # an older copy that says the same makes nothing older
@@ -365,8 +371,10 @@ def show(authorization:str|None=Header(None)):
 @router.post("/settings")
 def change(req:NewSettings,authorization:str|None=Header(None)):
     def op(c,actor):
-        try: given = job_records.settings(req.settings)
-        except ValueError as error: fail(422,f"The settings were not saved. {error}")
+        try:
+            given = job_records.settings(req.settings)
+            if "rating" in given: scoring.check(given["rating"])      # settings without the part are whole: nothing is rated
+        except (ValueError,RecursionError) as error: fail(422,f"The settings were not saved. {error}")
         if saved(c)[0]!=req.revision: fail(409,"The settings changed. Refresh first")
         c.execute("INSERT OR REPLACE INTO job_settings VALUES(1,?,?,?)",(req.revision+1,json.dumps(given),core.now()))
         return dict(revision=req.revision+1)

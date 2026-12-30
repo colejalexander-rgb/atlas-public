@@ -1,0 +1,113 @@
+"""JOB-09: what Atlas fetched is rated by the older app's rules without AI. Every employer, posting and word is made up."""
+import json, os, unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+import httpx
+from api_case import ApiCase
+import job_fetch, job_sources as sources
+from adapters.jobsearch import rating as scoring
+import test_job_fetch as jobs, test_job_search as kept
+
+FIRST = jobs.ident("greenhouse",1)
+PAY = "Pay $55,000 a year. "+jobs.PACK
+def with_settings(change=lambda s:None):
+    s = kept.own(); change(s); return s
+
+class Rating(ApiCase):
+    ready,ended,fetch = jobs.Fetching.ready,jobs.Fetching.ended,jobs.Fetching.fetch
+    a_copy,bring,old,said,shut = jobs.Fetching.a_copy,jobs.Fetching.bring,jobs.Fetching.old,jobs.Fetching.said,jobs.Fetching.shut
+    def setUp(self):
+        super().setUp()
+        self.sites = jobs.Sites(); self.sites.has["greenhouse"] = [dict(n=1,text=PAY)]
+        for p in (patch.object(sources,"TRANSPORT",httpx.MockTransport(self.sites)),patch.object(sources,"GAP",0),patch.object(sources,"SLOW_GAP",0),patch.dict(os.environ,{"ATLAS_JOB_FETCH":"on"})):
+            p.start(); self.addCleanup(p.stop)
+        job_fetch._running,job_fetch._thread = False,None
+        self.addCleanup(self.ended); self.get("owner","job-search")
+    def save(self,settings,code=200):
+        r = self.post("owner","job-search/settings",revision=self.get("owner","job-search/settings")["revision"],settings=json.dumps(settings))
+        self.assertEqual(code,r.status_code,r.text); return r.json()
+    def begin(self,settings=None,*sites):
+        self.ready(jobs.only(*sites or ("greenhouse",)))
+        if settings: self.save(settings)
+        return self.fetch()
+    def listed(self,id=FIRST): return next(r for r in self.ok("owner","job-search/find")["rows"] if r["id"]==id)
+    def opened(self,id=FIRST): return self.get("owner","job-search/postings/"+id)
+    def stored(self,id=FIRST): return self.opened(id)["rating"]
+    def unrated(self): return self.get("owner","job-search/fetch")["unrated"]
+    def passes(self,detail,id=FIRST):
+        day = datetime.fromtimestamp(self.clock,timezone.utc).date().isoformat()
+        self.ok("owner","job-search/decide",posting=id,version=self.opened(id)["change"]["version"],change=json.dumps(dict(status="passed",reasons=["experience"],detail=detail,day=day)))
+
+    def test_rated_by_the_end_of_the_run(self):
+        """RATE-3. Each posting says that Atlas rated it, and the best come first."""
+        self.sites.has["greenhouse"] = [dict(n=1,text=PAY),dict(n=2,title="Night Seed Packer",text="Pay $40,000 a year. Overtime and weekends required. On-call rota.")]
+        self.begin(with_settings(lambda s:s["pay"].update(floor=30000)))
+        rows = self.ok("owner","job-search/find",order="best")["rows"]
+        self.assertEqual(["atlas","atlas"],[r["by"] for r in rows]); self.assertGreater(rows[0]["rank"],rows[1]["rank"]); self.assertEqual(FIRST,rows[0]["id"])
+        d = self.opened(); self.assertFalse(d["fetched"]); self.assertIn("rule_components",d["rating"])
+        self.assertEqual((d["rating"]["rank"],d["rating"]["rule_verdict"]),(d["shown"]["rank"],d["shown"]["verdict"]))
+        self.assertTrue(d["shown"]["why"] or d["shown"]["why_not"]); self.assertIsNotNone(d["rating"]["kw_score"]); self.assertNotIn(job_fetch.job_search.UNCOMPARED,d["shown"]["flags"])
+        self.assertIsNone(self.unrated())
+    def test_without_the_part_nothing_is_rated_and_fetching_goes_on(self):
+        """RATE-2, and those fetched before get a rating in the next run."""
+        self.assertEqual(1,self.begin(with_settings(lambda s:s.pop("rating")))["added"])
+        self.assertEqual((None,None),(self.listed()["by"],self.listed()["rank"])); self.assertTrue(self.opened()["fetched"]); self.assertIn("no rating part",self.unrated())
+        self.save(kept.own()); self.assertIsNone(self.unrated()); self.assertIsNone(self.listed()["rank"],"Only a run rates")
+        self.assertEqual(0,self.fetch()["added"]); self.assertEqual("atlas",self.listed()["by"])
+    def test_a_saved_part_that_no_longer_fits(self):
+        """RATE-2."""
+        self.begin(with_settings(lambda s:s.pop("rating")))
+        broken = with_settings(lambda s:s["rating"].update(fallback_family="orchids"))
+        self.sql("UPDATE job_settings SET data=?,revision=revision+1",json.dumps(broken))
+        self.sites.has["greenhouse"].append(dict(n=2,title="Bulb Packer"))
+        last = self.fetch(); self.assertEqual((1,True),(last["added"],last["sources"][0]["ok"]))
+        self.assertIn("no longer fits",self.unrated()); self.assertEqual([None,None],[r["rank"] for r in self.ok("owner","job-search/find")["rows"]])
+    def test_a_part_that_does_not_fit_is_not_saved(self):
+        self.save(kept.own())
+        for change in (lambda s:s["rating"].update(fallback_family="orchids"),lambda s:s["rating"].pop("lens"),lambda s:s.update(rating=[])):
+            self.assertIn("The settings were not saved",self.save(with_settings(change),422)["detail"])
+        self.assertEqual(1,self.get("owner","job-search/settings")["revision"])
+        self.save(with_settings(lambda s:s.pop("rating")))
+    def test_rated_again_after_the_settings_change(self):
+        """RATE-3. Pay, place and the rest are judged by today's settings, and what was kept stays kept."""
+        self.begin(); before = self.stored()
+        self.assertEqual("compromise",before["salary_lane"]); self.assertEqual(55,json.loads(before["rule_components"])["compensation"])
+        self.fetch(); self.assertEqual(before["scored_at"],self.stored()["scored_at"],"Nothing changed")
+        self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch(); after = self.stored()
+        self.assertEqual(78,json.loads(after["rule_components"])["compensation"]); self.assertGreater(after["scored_at"],before["scored_at"])
+        self.assertEqual({k:before[k] for k in ("passed","eligible","salary_lane","loc_weight","family","reasons")},{k:after[k] for k in ("passed","eligible","salary_lane","loc_weight","family","reasons")})
+        self.save(with_settings(lambda s:s["pay"].update(floor=90000,target=99000))); self.fetch()
+        self.assertEqual(15,json.loads(self.stored()["rule_components"])["compensation"]); self.assertEqual(1,self.stored()["passed"])
+    def test_rated_again_after_an_answer_about_experience(self):
+        """RATE-3."""
+        self.sites.has["greenhouse"] = [dict(n=1,text=PAY),dict(n=2,title="Bulb Packer",text=PAY)]
+        self.begin(); other = jobs.ident("greenhouse",2); self.assertNotEqual("skip",self.listed(other)["verdict"])
+        self.passes("nursery"); self.assertNotEqual("skip",self.listed(other)["verdict"]); self.fetch()
+        p = self.listed(other); self.assertEqual("skip",p["verdict"]); self.assertIn("asks for nursery (you passed on Seed Packer for this)",p["why_not"])
+    def test_without_word_counts_the_posting_says_so(self):
+        """RATE-6."""
+        self.begin(with_settings(lambda s:s["rating"].pop("resumes")))
+        d = self.opened(); self.assertEqual((None,None),(d["rating"]["kw_score"],d["rating"]["kw_missing"])); self.assertEqual("atlas",d["shown"]["by"])
+        self.assertIn(job_fetch.job_search.UNCOMPARED,d["shown"]["flags"])
+    def test_the_copy_wins(self):
+        """RATE-4. The older app's rating takes Atlas's place, and no later run changes it."""
+        self.begin(); self.assertEqual("atlas",self.listed()["by"])
+        self.a_copy(self.old()); self.bring()
+        theirs = self.stored(); self.assertEqual((61.5,None),(theirs["rank"],theirs["rule_components"])); self.assertIsNone(self.listed()["by"])
+        self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch()
+        self.assertEqual(theirs,self.stored())
+    def test_a_copy_without_a_rating_is_not_given_atlas_s(self):
+        """RATE-4. The older app holds Atlas's posting as a repeat, which it does not rate."""
+        self.begin(); other = "0"*11+"9"
+        lead = self.old(other,"9",title="Bulb Sorter",dedupe_key="sample gardens|bulb sorter|exampleton")
+        self.a_copy(lead,self.old(duplicate_of=other),decisions=[self.said()]); self.bring()
+        p = self.listed(); self.assertEqual((None,None,None,other),(p["by"],p["rank"],p["verdict"],p["duplicate_of"])); self.assertEqual([],p["why"])
+        self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch()
+        self.assertIsNone(self.listed()["rank"])
+    def test_a_rating_that_fails_keeps_what_was_fetched(self):
+        with patch.object(scoring,"rate",side_effect=KeyError("boom")):
+            last = self.begin()
+        self.assertEqual((1,True),(last["added"],last["sources"][0]["ok"])); self.assertIsNone(self.listed()["rank"])
+        self.fetch(); self.assertEqual("atlas",self.listed()["by"])
+
+if __name__=="__main__": unittest.main()
