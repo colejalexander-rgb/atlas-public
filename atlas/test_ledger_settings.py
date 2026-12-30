@@ -3,7 +3,7 @@ import io, json, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
-from api_case import ApiCase, OWNER
+from api_case import OWNER, ApiCase, lasting
 import ledger_settings, recovery
 
 OWN = {"profile":{"employerMatch":"Hazel Tuba"},"words":{"lenders":["quince","osprey"],"categories":{"dining":["fern cello"]}}}
@@ -22,7 +22,7 @@ class Settings(ApiCase):
         self.ok("owner","ledger/settings",settings='{"words":{}}'); self.assertEqual({"words":{}},json.loads(self.get("owner","ledger/screen")["settings"]))
     def test_no_word_reaches_the_logs(self):
         self.ok("owner","ledger/settings",settings=json.dumps(OWN)); self.ok("owner","ledger/import",records=json.dumps(FILES)); self.get("owner","ledger/screen")
-        kept = json.dumps(self.sql("SELECT * FROM audit")+self.sql("SELECT * FROM request_log")).lower()
+        kept = lasting(json.dumps(self.sql("SELECT * FROM audit")+self.sql("SELECT * FROM request_log"))).lower()
         for word in ("quince","hazel","fern","kite","everyday","12.50"): self.assertNotIn(word,kept)
     def test_a_bad_file_changes_nothing(self):
         self.ok("owner","ledger/settings",settings=json.dumps(OWN))

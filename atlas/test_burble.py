@@ -3,7 +3,7 @@ import contextlib, io, json, os, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import httpx
-from api_case import OWNER, ApiCase
+from api_case import OWNER, ApiCase, lasting
 import app, burble_import, recovery
 
 HOME = (12.3456,-34.5678)     # in the ocean
@@ -71,7 +71,7 @@ class Settings(Private):
     def test_nothing_private_reaches_the_records(self):
         self.bring(); s = self.get("owner","burble")["settings"]
         self.change(2,dict(s,maxDistanceMi=176)); self.change(2,s,409); self.change(3,changed(s,("homeLat",),912.3456),422); self.get("owner","audit")
-        kept = json.dumps([self.sql("SELECT * FROM audit"),self.sql("SELECT * FROM request_log")])
+        kept = lasting(json.dumps([self.sql("SELECT * FROM audit"),self.sql("SELECT * FROM request_log")]))
         self.assertIn("burble:import",kept); self.assertFalse([w for w in PRIVATE if w in kept])
     def test_a_recovery_copy_keeps_them(self):
         self.bring(); before = self.sql("SELECT * FROM burble_settings"),self.sql("SELECT * FROM burble_places")
