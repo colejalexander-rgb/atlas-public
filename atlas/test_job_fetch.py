@@ -414,7 +414,8 @@ class Fetching(ApiCase):
         """A posting of the older app, first seen that many days after Atlas began to look."""
         id = hashlib.sha1(f"{source}:{external}".encode()).hexdigest()[:12]; title = title or "Seed Packer "+external.split(":")[-1]
         at = job_fetch.moment(datetime.fromisoformat(since).timestamp()+day*job_fetch.DAY)
-        return self.old(id,external_id=external,source=source,title=title,company=company,dedupe_key=key or f"{company}|{title}|exampleton".lower(),**{**dict(first_seen=at,last_seen=at),**more})
+        listed_until = job_fetch.moment(datetime.fromisoformat(since).timestamp()+3.9*job_fetch.DAY)      # as its copy of day 4 says
+        return self.old(id,external_id=external,source=source,title=title,company=company,dedupe_key=key or f"{company}|{title}|exampleton".lower(),**{**dict(first_seen=at,last_seen=listed_until),**more})
     def copied(self,since,*posts,local=(),decisions=(),days=4,**more):
         """The older app's copy, that many days after Atlas began to look. Those in local are only on its list of local jobs."""
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.open,self.copy = None,Path(d.name)/"copy.db"
@@ -426,7 +427,7 @@ class Fetching(ApiCase):
 
     def test_compared(self):
         """MATCH-1 and MATCH-2."""
-        since = self.looking(); self.assertEqual((job_fetch.moment(),0),(since,self.compare()["days"]))
+        since = self.looking(); self.assertEqual((job_fetch.moment(self.clock+1),0),(since,self.compare()["days"]))
         same = self.held(since,"samplegardens:1",title="Seed Packer",day=1)
         here = self.held(since,"samplegardens:3",day=2)
         elsewhere = self.held(since,"otherfarm:4",company="Other Farm",day=3)
@@ -460,11 +461,11 @@ class Fetching(ApiCase):
         empty = dict(since=None,days=0,copy_as_of=None,both=0,only_atlas=0,only_older=0,not_read=0,missed=[],why=dict(site=0,employer=0,local=0,board=0))
         got = self.compare(); self.assertIn("settings are missing",got.pop("problem")); self.assertEqual(empty,got)
         self.ready(); self.assertEqual(dict(empty,problem=None),self.compare())
-        self.fetch(); got = self.compare(); self.assertEqual((self.later(0),None,0,(0,0,0)),(got["since"],got["copy_as_of"],got["days"],self.counts()),"No copy yet")
-        since = got["since"]; self.copied(since,self.held(since,"x:5","icims"))
+        self.fetch(); got = self.compare(); self.assertEqual((job_fetch.moment(self.clock+1),None,0,(0,0,0)),(got["since"],got["copy_as_of"],got["days"],self.counts()),"No copy yet")
+        since = got["since"]; self.copied(since,self.held(since,"x:5","icims"),self.held(since,"samplegardens:3"))
         self.sql("UPDATE job_searches SET data='{}'")
         got = self.compare(); self.assertIn("no longer fit",got["problem"])
-        self.assertEqual((1,[None],dict(site=0,employer=0,local=0,board=0)),(got["only_older"],[m["why"] for m in got["missed"]],got["why"]))
+        self.assertEqual((1,1,["site"],dict(site=1,employer=0,local=0,board=0)),(got["only_older"],got["not_read"],[m["why"] for m in got["missed"]],got["why"]),"A board's posting cannot be called missed without the lists")
         os.environ.pop("ATLAS_JOB_FETCH"); self.assertEqual(since,self.compare()["since"])
     def test_one_job_counts_once_when_the_copy_came_first(self):
         """MATCH-1. The copy holds it under another ID, on a list that is read in one go and on one read in full one by one."""
@@ -484,14 +485,17 @@ class Fetching(ApiCase):
                 self.copied(since,other); self.assertEqual((1,0,0),self.counts())
                 self.assertEqual(2 if decided else 1,len(self.postings()))
                 # The next import, with and without --update.
-                again = dict(other,last_seen=self.later(1))
-                self.copied(since,again,days=5); self.assertEqual((1,0,0),self.counts())
-                self.copied(since,dict(again,description="Other words"),days=6,update=True); self.assertEqual((1,0,0),self.counts())
-                self.fetch(); self.copied(since,dict(again,description="Other words"),days=6); self.assertEqual((1,0,0),self.counts())
+                self.copied(since,other,days=5); self.assertEqual((1,0,0),self.counts())
+                again = dict(other,description="Other words")
+                with self.assertRaisesRegex(imp.Problem,"other values"): self.copied(since,again,days=6)
+                with self.assertRaisesRegex(imp.Problem,"other values"): self.copied(since,dict(other,last_seen=self.later(9)),days=10)
+                self.copied(since,again,days=6,update=True); self.assertEqual((1,0,0),self.counts())
+                self.fetch(); self.copied(since,again,days=6); self.assertEqual((1,0,0),self.counts())
     def test_closed_without_being_seen_is_not_found(self):
         """MATCH-1 and MATCH-2. A board read in full closes a posting of the copy that Atlas never saw listed."""
         since = self.looking(only("greenhouse")); gone = self.held(since,"samplegardens:3",title="Seed Packer III")
         self.copied(since,gone); self.clock += 1.5*job_fetch.DAY; self.fetch()
+        self.assertEqual(1,self.compare()["why"]["board"])
         self.assertEqual(0,self.postings()[gone["id"]]["active"]); self.assertEqual((0,1,1),self.counts()); self.assertEqual("board",self.compare()["missed"][0]["why"])
         self.copied(since,dict(gone,last_seen=self.later(1)),days=5,update=True); self.assertEqual((0,1,1),self.counts(),"A later copy does not make it found")
         self.sites.has["greenhouse"] = [1,dict(n=3,title="Seed Packer III")]; self.fetch(); self.assertEqual((1,1,0),self.counts())
@@ -501,14 +505,15 @@ class Fetching(ApiCase):
     def test_an_earlier_opening_is_not_this_one(self):
         """MATCH-1. Only an opening that was still there when Atlas began to look holds a job out of the comparison."""
         since = self.looking(only("greenhouse")); key = "sample gardens|seed packer|exampleton"
-        then = self.held(since,"other:0","lever",title="Seed Packer",key=key,day=-30,active=0)
-        now = self.held(since,"other:1","lever",title="Seed Packer",key=key,day=1)
-        self.copied(since,then,now,decisions=[self.said(then["id"])]); self.assertEqual((0,0,1),self.counts()); self.assertEqual(now["id"],self.compare()["missed"][0]["id"])
+        then = self.held(since,"samplegardens:50",title="Seed Packer",key=key,day=-30,active=0,last_seen=self.later(-20))
+        now = self.held(since,"samplegardens:51",title="Seed Packer",key=key,day=1)
+        self.copied(since,then,now,decisions=[self.said(then["id"])]); self.clock += 1.5*job_fetch.DAY; self.assertEqual((0,0,0),self.counts()); self.assertEqual(1,self.compare()["not_read"])
+        self.sites.has["greenhouse"] = []; self.fetch(); self.assertEqual((0,0,1),self.counts()); self.assertEqual(now["id"],self.compare()["missed"][0]["id"])
         # One the older app still had listed from before is outside, also when Atlas fetches it under another ID.
         self.copied(since,dict(then,active=1,last_seen=self.later(1)),now,decisions=[self.said(then["id"])],days=5,update=True)
-        self.fetch(); self.assertEqual((0,0,0),self.counts())
+        self.sites.has["greenhouse"] = [1]; self.fetch(); self.assertEqual((0,0,0),self.counts())
     def test_a_board_that_was_not_read_is_no_miss(self):
-        """MATCH-2. A site refuses, so nothing of its boards is missed until Atlas has read them again."""
+        """MATCH-2. A site refuses, so nothing of its boards is missed unless Atlas read them while they were listed."""
         since = self.looking(only("greenhouse","workday","jobicy"))
         self.copied(since,self.held(since,"sampleville:/job/99","workday",company="Sampleville Parks",url="https://sampleville.wd5.myworkdayjobs.com/External/job/99"),
             self.held(since,"888","jobicy",company="Far Nursery"),self.held(since,"samplegardens:3"))
@@ -517,10 +522,48 @@ class Fetching(ApiCase):
         self.sites.has = {site:[] for site in EXTERNAL}; self.sites.broken = dict(workday=(429,b"",{}),jobicy=(500,b"",{}))
         self.clock += 2*job_fetch.DAY; self.fetch(); self.assertEqual((2,1,1,1),unknown())
         self.sites.broken = {}; self.fetch(); self.assertEqual((0,3,3,3),unknown())
-        # Read once after the posting was seen is enough, also when the site refuses later.
+        # Read once while the posting was listed is enough, also when the site refuses later.
         self.sites.broken = dict(workday=(429,b"",{})); self.fetch(); self.assertEqual((0,3,3,3),unknown())
+    def test_one_read_after_it_closed_shows_nothing(self):
+        """MATCH-2. Atlas never had a chance to see it."""
+        since = self.looking(only("workday"))
+        self.copied(since,self.held(since,"sampleville:/job/99","workday",company="Sampleville Parks",url="https://sampleville.wd5.myworkdayjobs.com/External/job/99",
+            last_seen=job_fetch.moment(datetime.fromisoformat(since).timestamp()+1.5*job_fetch.DAY)))
+        self.sites.has["workday"] = []; self.clock += 3*job_fetch.DAY; self.fetch()
+        self.assertEqual((1,0),(self.compare()["not_read"],self.compare()["only_older"]))
+    def test_the_first_run_is_not_counted(self):
+        """MATCH-1. What the first run finds was there before Atlas began to look."""
+        self.ready(only("greenhouse")); self.fetch(); since = self.compare()["since"]
+        self.copied(since,self.held(since,"x:5","icims")); self.clock += job_fetch.DAY
+        self.assertEqual((0,0,1),self.counts())
+        self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]; self.fetch(); self.assertEqual((0,1,1),self.counts())
+    def test_an_old_posting_that_no_copy_takes_any_more_hides_nothing(self):
+        since = self.looking(only("greenhouse")); key = "sample gardens|seed packer|exampleton"
+        self.copied(since,self.held(since,"x:0","icims",title="Seed Packer",key=key,day=-30,last_seen=job_fetch.moment(datetime.fromisoformat(since).timestamp()-20*job_fetch.DAY)),
+            self.held(since,"x:1","icims",title="Seed Packer",key=key),decisions=[self.said(hashlib.sha1(b"icims:x:0").hexdigest()[:12])])
+        self.assertEqual((0,0,1),self.counts())
+    def test_an_opening_atlas_saw_before_the_older_app_is_not_its_new_one(self):
+        """MATCH-1. Atlas's own posting was gone before the older app saw one with the same employer, title and place."""
+        self.ready(only("greenhouse")); self.fetch(); since = self.compare()["since"]
+        self.sql("UPDATE job_postings SET active=0,last_seen=?",self.later(-20))
+        self.copied(since,self.held(since,"x:1","icims",title="Seed Packer",key="sample gardens|seed packer|exampleton"))
+        self.assertEqual((0,0,1),self.counts())
+    def test_of_two_reasons_the_one_that_says_most(self):
+        """MATCH-2. One job under two IDs, on a site Atlas does not read and on a board it reads."""
+        since = self.looking(only("greenhouse")); key = "sample gardens|seed packer|exampleton"
+        self.copied(since,self.held(since,"x:1","icims",title="Seed Packer",key=key,day=0.5),self.held(since,"samplegardens:3",title="Seed Packer",key=key))
+        self.sites.has["greenhouse"] = []; self.assertEqual((0,1),(self.compare()["only_older"],self.compare()["not_read"]))
+        self.clock += 1.5*job_fetch.DAY; self.fetch(); got = self.compare()
+        self.assertEqual((["board"],["greenhouse"]),([m["why"] for m in got["missed"]],[m["source"] for m in got["missed"]]))
+    def test_a_job_found_on_another_board_is_not_followed(self):
+        """FETCH-6 as before. Finding a job under another ID does not make Atlas close the copy's posting 30 days later."""
+        since = self.looking(only("greenhouse","jobicy"))
+        theirs = self.held(since,"888","jobicy",title="Seed Packer",key="sample gardens|seed packer|exampleton")
+        self.sites.has["jobicy"] = []; self.copied(since,theirs); self.fetch(); self.assertEqual((1,0,0),self.counts())
+        self.sites.has["jobicy"] = [dict(n=5,title="Head Seed Packer")]; self.fetch(job_fetch.UNSEEN+job_fetch.DAY*5)
+        self.assertEqual(1,self.postings()[theirs["id"]]["active"])
     def test_after_the_last_copy_is_not_counted(self):
-        since = self.looking(only("greenhouse")); self.copied(since,self.held(since,"x:5","icims"),days=2)
+        since = self.looking(only("greenhouse")); self.copied(since,self.held(since,"x:5","icims",last_seen=self.later(1)),days=2)
         self.clock += 3*job_fetch.DAY; self.fetch(); self.assertEqual((0,0,1),self.counts()); self.assertEqual(2.0,self.compare()["days"])
 
 if __name__=="__main__": unittest.main()

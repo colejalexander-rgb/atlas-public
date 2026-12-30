@@ -21,6 +21,7 @@ UNSEEN = 30*DAY                   # a posting from a remote board that is not se
 AGAIN = 7*DAY                     # a dropped posting is judged again after this
 DETAILS = 40                      # full postings asked for, for one source in one run. The rest come next time
 RUN,LOOK = 1800,60                # seconds for a whole run, and between two looks at the clock
+READS = 200                       # successful reads of a board kept for the comparison: the first and last of each day (JOB-08)
 
 _lock,_running,_thread = threading.RLock(),False,None
 
@@ -110,23 +111,27 @@ def add(c,kind,row):
     names = job_search.FIELDS[kind]
     c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
 def saw(c,id):
-    """Note that a fetch has seen this posting listed, under its own ID or another. 0 unless the fetch added it."""
-    c.execute("INSERT INTO job_fetched SELECT id,0 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,))
+    """Note that a fetch has seen this posting listed and marked it as seen."""
+    c.execute("INSERT INTO job_fetched SELECT id,0 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added IN (2,3)",(id,))
+def found(c,id):
+    """Note that a fetch found this job and wrote nothing on this posting: it is listed under another ID, or the older
+    app found its link closed. It is not a posting that Atlas follows."""
+    c.execute("INSERT INTO job_fetched SELECT id,3 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,))
 def apply(c,site,cfg,settings,listed,whole,new,out,same):
     """Store what one source gave. Nothing of the owner's is written: no decision, answer or change."""
     now,added,closed = moment(),0,0
     # In job_fetched, 1: the fetch added it and no copy has held it. 0: a copy holds it and a fetch saw it listed.
-    # 2: a fetch closed a copy's posting that it never saw listed.
+    # 2: a fetch closed a copy's posting that it never saw listed. 3: see found().
     wrote = lambda id,added:c.execute("INSERT OR IGNORE INTO job_fetched VALUES(?,?)",(id,added))
     for id in listed:
         # What a link check of the older app found closed stays closed.
-        c.execute("UPDATE job_postings SET active=1,last_seen=? WHERE id=? AND coalesce(link_status,'') NOT IN ('closed','broken')",(now,id))
-        saw(c,id)
-    for id in same: saw(c,id)
+        if c.execute("UPDATE job_postings SET active=1,last_seen=? WHERE id=? AND coalesce(link_status,'') NOT IN ('closed','broken')",(now,id)).rowcount: saw(c,id)
+        else: found(c,id)
+    for id in same: found(c,id)
     for job,g,place in new:
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
         key = posting.job_key(job,settings); first = lead(c,key)
-        if first and first[1]: saw(c,first[0]); continue      # the same job is listed already
+        if first and first[1]: found(c,first[0]); continue      # the same job is listed already
         row,rating = rows(job,g,place,key,first and first[0],now,site in sources.COMPANY)
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
@@ -135,7 +140,7 @@ def apply(c,site,cfg,settings,listed,whole,new,out,same):
     gone = []
     if not listed: pass      # a board that answers with nothing may be broken, so it closes nothing
     elif site in sources.REMOTE_BOARDS:
-        gone = [id for id, in c.execute("SELECT id FROM job_postings WHERE active=1 AND source=? AND last_seen<? AND id IN (SELECT id FROM job_fetched)",(site,moment(core.now()-UNSEEN))) if id not in listed]
+        gone = [id for id, in c.execute("SELECT id FROM job_postings WHERE active=1 AND source=? AND last_seen<? AND id IN (SELECT id FROM job_fetched WHERE added<3)",(site,moment(core.now()-UNSEEN)))]
     elif whole:
         column,start = sources.scope(cfg)
         gone = [id for id, in c.execute(f"SELECT id FROM job_postings WHERE active=1 AND source=? AND substr({column},1,?)=?",(site,len(start),start)) if id not in listed]
@@ -145,7 +150,6 @@ def apply(c,site,cfg,settings,listed,whole,new,out,same):
 
 # ─── One run ─────────────────────────────────────────────────────────────────
 def run():
-    began = moment()
     with store() as c:
         rules,searches = job_search.saved(c),held_searches(c)
         data = state(c)
@@ -168,7 +172,9 @@ def run():
             with store() as c:
                 n,closed = apply(c,site,cfg,settings,listed,whole,new,out,same)
                 result.update(ok=True,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
-            data.setdefault("read",{})[board(site,cfg)] = asked      # when it was last read, for the comparison (JOB-08)
+            reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])      # when it was read (JOB-08)
+            today = [t for t in old if t[:10]==asked[:10]]
+            reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]
         except sources.Trouble as error: result["why"] = str(error)
         except (ValueError,TypeError,LookupError,AttributeError,RecursionError) as error:
             result["why"] = "answer not readable"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
@@ -182,8 +188,8 @@ def run():
         results.append(result)
     with store() as c:
         data = state(c)
-        # since: when the first run that finished began. The comparison with the older app counts from then (JOB-08).
-        keep(c,{**data,"since":data.get("since") or began,"last":dict(at=moment(),added=added,sources=results)})
+        # since: the second after the first run finished, so that nothing of that run counts in the comparison (JOB-08).
+        keep(c,{**data,"since":data.get("since") or moment(core.now()+1),"last":dict(at=moment(),added=added,sources=results)})
         note(c,"owner","job-search:fetch",dict(sources=len(results),failed=sum(not r["ok"] for r in results),added=added))
 def work():
     global _running
@@ -225,47 +231,48 @@ HELD = """SELECT p.id,p.title,p.company,p.source,p.external_id,p.url,p.first_see
  f.added,coalesce(r.passed,0) kept,coalesce(l.passed,0) near FROM job_postings p LEFT JOIN job_postings o ON o.id=coalesce(p.duplicate_of,p.id)
  LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id"""
 def why(p,searches,read):
-    """Why only the older app found it. "unread": its board is on the list, but Atlas has not read it since that app saw
-    the posting, as when a site refused Atlas. That is no miss."""
+    """Why only the older app found this posting. "unread": Atlas has not read its board while that app listed it, as
+    when a site refused Atlas, or cannot tell, without the lists. That is no miss."""
     if p["near"] and not p["kept"]: return "local"      # only its list of local jobs, which Atlas does not rebuild
-    site,key = p["source"],None
+    site,keys = p["source"],[]
+    if site not in sources.COMPANY and site not in sources.REMOTE_BOARDS: return "site"
+    if not searches: return "unread"
     if site in sources.REMOTE_BOARDS:
-        if site in searches["remote_boards"]: key = site
-    elif site in sources.COMPANY:
+        if site not in searches["remote_boards"]: return "site"
+        keys = [site]
+    else:
         for _,ats,cfg in planned(searches):
             if ats==site:
                 column,start = sources.scope(cfg)
-                if (p[column] or "").startswith(start): key = board(site,cfg)
-        if not key: return "employer"
-    if not key: return "site"
-    return "board" if read.get(key,"")>=p["first_seen"] else "unread"
+                if (p[column] or "").startswith(start): keys.append(board(site,cfg))
+        if not keys: return "employer"
+    return "board" if any(p["first_seen"]<=t<=p["last_seen"] for k in keys for t in read.get(k,())) else "unread"
+TELLS = ("board","unread","employer","site","local")      # for a job under two IDs, the reason that says most comes first
 def compare(c):
     """What each app found of the jobs first seen since Atlas's first fetch and up to the older app's last copy.
     Times are all written one way (job_records), so they are compared as text."""
     data,copy = state(c),c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
     since,read = data.get("since"),data.get("read",{})
     until,searches = copy and copy[0],held_searches(c)[1]
-    jobs,found,missed,reasons = {},dict(both=0,only_atlas=0,only_older=0,not_read=0),[],dict(site=0,employer=0,local=0,board=0)
+    jobs,counted,missed,reasons = {},dict(both=0,only_atlas=0,only_older=0,not_read=0),[],dict(site=0,employer=0,local=0,board=0)
     if since and until:
         cursor = c.execute(HELD); names = [n for n,*_ in cursor.description]
         for row in cursor:
             p = dict(zip(names,row))
-            # One that was gone before Atlas began to look is an earlier opening of the same job.
-            if p["active"] or p["last_seen"]>=since: jobs.setdefault(p["job"],[]).append(p)
+            # One last seen before Atlas began to look is an earlier opening of the same job.
+            if p["last_seen"]>=since: jobs.setdefault(p["job"],[]).append(p)
     for copies in jobs.values():
         first = min(p["first_seen"] for p in copies)
         if not since<=first<=until: continue
-        atlas,older = any(p["added"] in (0,1) for p in copies),[p for p in copies if p["added"]!=1]
-        if atlas: found["both" if older else "only_atlas"] += 1; continue
-        p = min(older,key=lambda p:(bool(p["near"] and not p["kept"]),p["first_seen"],p["id"]))      # a local one only if all are
-        reason = why(p,searches,read) if searches else None
-        if reason=="unread": found["not_read"] += 1; continue
-        found["only_older"] += 1
-        if reason: reasons[reason] += 1
+        atlas,older = any(p["added"] in (0,1,3) for p in copies),[p for p in copies if p["added"]!=1]
+        if atlas: counted["both" if older else "only_atlas"] += 1; continue
+        reason,p = min(((why(p,searches,read),p) for p in older),key=lambda m:(TELLS.index(m[0]),m[1]["first_seen"],m[1]["id"]))
+        if reason=="unread": counted["not_read"] += 1; continue
+        counted["only_older"] += 1; reasons[reason] += 1
         missed.append((first,p["id"],dict(id=p["id"],title=p["title"],company=p["company"],source=p["source"],why=reason)))
     missed.sort(reverse=True,key=lambda m:m[:2])
     days = (datetime.fromisoformat(until)-datetime.fromisoformat(since)).total_seconds()/DAY if since and until else 0
-    return dict(since=since,days=max(0,int(days*10)/10),copy_as_of=until,**found,missed=[m[2] for m in missed[:MISSED]],why=reasons,problem=problem(c))
+    return dict(since=since,days=max(0,int(days*10)/10),copy_as_of=until,**counted,missed=[m[2] for m in missed[:MISSED]],why=reasons,problem=problem(c))
 
 # ─── Routes, for the owner only ──────────────────────────────────────────────
 def status(c):

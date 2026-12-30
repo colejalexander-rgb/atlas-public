@@ -32,7 +32,8 @@ def atlas(on):
         finally: p.terminate(); p.wait(timeout=10)
 
 def older(url,since):
-    """The older app's copy: three postings Atlas's boards never list, seen as Atlas began to look. The third is on the board that fails."""
+    """The older app's copy: three postings Atlas's boards never list, seen as Atlas began to look. One is on a site Atlas
+    does not read. Atlas has not read the other two boards since then, so they are not compared."""
     at = lambda s:(datetime.fromisoformat(since)+timedelta(seconds=s)).isoformat(timespec="seconds")
     blank = lambda kind,**given:{**dict.fromkeys(job_records.KINDS[kind].model_fields),**given}
     posts = [blank("postings",id=f"{n:012x}",source=source,external_id=external,company=company,title=title,location="Exampleton, OH",description="Pack seeds.",url=f"https://jobs.example.invalid/{n}",
@@ -77,10 +78,11 @@ with browser() as b:
         # MATCH-3. No copy yet, then one that is a moment old.
         said("Compared with your older app"); said("The older app has sent no copy yet, so there is nothing to compare.")
         older(url,call(url,"job-search/compare",get=True)["since"]); section(page,"Status"); section(page,"Apps")
-        said("Too early to tell. 0 days covered so far, and it takes 3."); said("1 on a site Atlas does not read"); said("1 on your list, which Atlas did not bring"); said("1 more is not compared: Atlas has not read its job board since"); every(page,"early")
-        expect("Tray Washer" not in card.inner_text(),"MATCH-2 a posting of a board that failed is listed as missed")
-        card.locator("summary").click(); missed = card.locator(".post"); expect(missed.count()==2,"MATCH-3 the missed postings"); every(page,"early-open")
-        missed.filter(has_text="Bulb Sorter").click(); hunt.get_by_text("What the posting said").wait_for(); expect(not card.is_visible(),"MATCH-3 the card beside an opened posting"); hunt.get_by_text("Back to the list").click()
+        said("Too early to tell. 0 days covered so far, and it takes 3."); said("1 on a site Atlas does not read"); said("2 more are not compared: Atlas has not read their job boards while"); every(page,"early")
+        expect("Tray Washer" not in card.inner_text() and "Bulb Sorter" not in card.inner_text(),"MATCH-2 a posting of a board that was not read is listed as missed")
+        card.locator("summary").click(); missed = card.locator(".post"); expect(missed.count()==1,"MATCH-3 the missed postings"); every(page,"early-open")
+        missed.first.focus(); page.evaluate("seek.versus={...seek.versus,days:1};drawCompare()"); expect(page.evaluate("document.activeElement.className")=="post" and card.locator("details[open]").count()==1,"MATCH-3 the keyboard is lost when the card changes")
+        missed.first.click(); hunt.get_by_text("What the posting said").wait_for(); expect(not card.is_visible(),"MATCH-3 the card beside an opened posting"); hunt.get_by_text("Back to the list").click()
         expect(card.locator(".post").first.is_visible(),"MATCH-3 the list of missed postings closes itself")
         page.close()
         # A copy's date and a problem, both pretended: the list says Atlas also fetches only when it can.
@@ -113,8 +115,21 @@ with browser() as b:
         shows(dict(base,copy_as_of=ago(days=3),problem="The list of employers and searches is missing"),"The older app has sent nothing since ","The list of employers and searches is missing.",name="stale")
         shows(dict(base,both=0,only_atlas=0,only_older=0,missed=[]),"Neither app has found a new posting in that time.",name="nothing")
         shows(None,"Not updated. This could not be read again.",name="lost")
-        answer[0] = base; card.get_by_role("button",name="Try again").click(); said("What only the older app found"); expect("Not updated" not in card.inner_text(),"MATCH-3 coming back")
+        card.get_by_role("button",name="Try again").click(); said("This comparison could not be read.")
+        answer[0] = base; card.get_by_role("button",name="Try again").click(); said("What only the older app found"); expect("could not be read" not in card.inner_text(),"MATCH-3 coming back")
+        shows(dict(base,copy_as_of=ago(days=6),since=ago(days=5),days=0,both=0,only_atlas=0,only_older=0,missed=[]),"Too early to tell.",name="before")
+        expect("Neither app" not in card.inner_text(),"MATCH-3 nothing is said of a time no copy covers")
+        # Signing out forgets the card and the order that was picked.
+        page.locator("#hunt").wait_for(); page.evaluate("forgetHunt()"); expect(page.evaluate("!seek.versus&&!hunt.picked&&!document.querySelector('#fetch').children.length"),"MATCH-4 sign-out keeps the card or the order")
         page.close()
+    # A card opened while a run goes on is asked for at once, not after the run.
+    with atlas(True) as url:
+        call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(kept.own())); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))
+        page = b.new_page(viewport=dict(width=390,height=844)); page.on("pageerror",lambda e:errors.append(str(e)))
+        def running(route):
+            answer = route.fetch(); route.fulfill(response=answer,json={**answer.json(),"running":True})
+        page.route("**/v1/job-search/fetch",running); sign_in(page,url); section(page,"Apps")
+        page.locator("#fetch").get_by_text("The older app has sent no copy yet").wait_for(); page.close()
     expect(not errors,"script errors: "+"; ".join(errors))
 
 print("\n".join(problems) or "JOB-07 and JOB-08 in the browser: all checks passed"); sys.exit(bool(problems))

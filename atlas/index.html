@@ -1653,7 +1653,7 @@ function takeFetch(d){
  // A run that ended since the last look may have brought postings. The list's order and first lines depend on the switch.
  if(before&&before.running&&!d.running||!before&&d.on&&(hunt.shown||hunt.data))loadHunt()
  // While a run goes on the card keeps what it showed.
- if(d.on&&!d.running)loadCompare();else drawCompare()
+ if(d.on&&(!d.running||!seek.versus))loadCompare();else drawCompare()
 }
 async function loadFetch(){
  const current=session,mine=++seek.asked,old=()=>current!==session||mine!==seek.asked
@@ -1676,7 +1676,8 @@ function drawCompare(){
  box.hidden=!seek.data?.on;if(box.hidden)return
  // Drawn only when it says something new, so that an open list and the keyboard stay where they are.
  const now=JSON.stringify([d,lost,stale]);if(box.drawn===now)return;box.drawn=now
- const again=()=>{const b=el('button','Try again');b.type='button';b.onclick=loadCompare;return b},say=t=>el('p',t),parts=[el('h3','Compared with your older app')]
+ const head=el('h3','Compared with your older app'),again=()=>{const b=el('button','Try again');b.type='button';b.onclick=()=>{seek.versus=null;seek.unread='';loadCompare()};return b},say=t=>el('p',t),parts=[head]
+ head.tabIndex=-1
  if(!d)parts.push(...(lost?[say('This comparison could not be read. '+lost),again()]:[say('Comparing…')]))
  else{
   if(lost)parts.push(say('Not updated. This could not be read again. '+lost),again())
@@ -1687,14 +1688,14 @@ function drawCompare(){
   else{
    const early=d.days<3,all=d.both+d.only_atlas+d.only_older+d.not_read
    parts.push(say(early?'Too early to tell. '+many(d.days,'day')+' covered so far, and it takes 3.':'Covers '+many(d.days,'day')+', from '+dayOf(d.since)+' to the older app’s last copy.'))
-   if(!all)parts.push(say('Neither app has found a new posting in that time.'))
+   if(!all){if(!early)parts.push(say('Neither app has found a new posting in that time.'))}
    else{
     parts.push(facts([['Found by both',d.both],['Only by Atlas',d.only_atlas],['Only by the older app',d.only_older]]))
-    if(d.not_read)parts.push(say(d.not_read===1?'1 more is not compared: Atlas has not read its job board since the older app saw it.':d.not_read+' more are not compared: Atlas has not read their job boards since the older app saw them.'))
+    if(d.not_read)parts.push(say(d.not_read===1?'1 more is not compared: Atlas has not read its job board while the older app listed it.':d.not_read+' more are not compared: Atlas has not read their job boards while the older app listed them.'))
     if(!d.only_older){if(!early)parts.push(say(d.not_read?'Atlas missed nothing on the job boards it has read.':'Atlas missed nothing that the older app found.'))}
     else{
      const reasons=el('ul','');reasons.append(...Object.entries(WHY).filter(([k])=>d.why[k]).map(([k,[words]])=>el('li',d.why[k]+' '+words)))
-     const more=el('details',''),list=d.missed.map(m=>{const b=el('button','');b.type='button';b.className='post';b.append(el('b',flat(m.title)),el('span',flat(m.company)),...(m.why?[el('small',WHY[m.why][1])]:[]));b.onclick=()=>{if(hunt.parts)openPosting(m.id)};return b})
+     const more=el('details',''),list=d.missed.map(m=>{const b=el('button','');b.type='button';b.className='post';b.posting=m.id;b.append(el('b',flat(m.title)),el('span',flat(m.company)),el('small',WHY[m.why][1]));b.onclick=()=>{if(hunt.parts)openPosting(m.id)};return b})
      more.open=!!box.more?.open;box.more=more
      more.append(el('summary','What only the older app found'+(d.only_older>d.missed.length?', newest '+d.missed.length+' of '+d.only_older:' ('+d.only_older+')')),...list)
      if(reasons.children.length)parts.push(say('Why Atlas did not find them:'),reasons)
@@ -1703,7 +1704,10 @@ function drawCompare(){
    }
   }
  }
+ const held=box.contains?.(document.activeElement)&&document.activeElement
  box.replaceChildren(...parts)
+ // The keyboard stays on the same posting or the list, or on the heading when neither is there now.
+ if(held&&!held.isConnected)([...box.querySelectorAll('.post')].find(b=>b.posting===held.posting)||(held.tagName==='SUMMARY'&&box.querySelector('summary'))||head).focus({preventScroll:true})
 }
 // Nothing is asked while the card is out of sight.
 function pollFetch(){if(!hunt.shown)return;if(!fetchBox.offsetParent){seek.timer=setTimeout(pollFetch,3000);return}loadFetch()}

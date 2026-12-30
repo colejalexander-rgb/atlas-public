@@ -270,17 +270,18 @@ def answer(on,posting,reasons,**more): return dict(dict.fromkeys(FIELDS["passes"
 def only_fetched(c):
     """A job that Atlas's fetch added, and that this copy brings under another ID, is listed once: under the older
     app's ID. Where something is decided about Atlas's one, it stays and points there, so the decision holds for both."""
-    staged = {}
+    staged,seen = {},{}
     for id,data in c.execute("SELECT id,data FROM job_staged WHERE kind='postings'"):
-        row = json.loads(data)
+        row = json.loads(data); seen[id] = row["first_seen"]
         if not row["duplicate_of"] and row["dedupe_key"]: staged.setdefault(row["dedupe_key"],id)
     here = {id for id, in c.execute("SELECT id FROM job_staged WHERE kind='postings'")}
     said = {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
     added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first
     for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
         if id not in added or id in here or key not in staged: continue
-        # The fetch found this job, so the copy's posting of it was found too (JOB-08).
-        c.execute("INSERT INTO job_fetched VALUES(?,0) ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(staged[key],))
+        # The fetch found this job, so the copy's posting of it was found too, unless Atlas's one was gone before the
+        # older app saw that one: then it was an earlier opening (JOB-08). 3, as the fetch wrote nothing on it.
+        c.execute("INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=?) ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(staged[key],id,seen[staged[key]]))
         if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
             c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
         else:
@@ -338,7 +339,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                 elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
                     taken = kind in ("postings","ratings") and fetched.get(id)==1      # the copy takes over what the fetch added
-                    looked = kind=="postings" and id in fetched and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
+                    looked = kind=="postings" and fetched.get(id) in (0,1,2) and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
                     if looked and not news:      # an older copy may not close what is still listed
                         was = dict(zip(names,here)); looked = new["active"]>=was["active"] and (new["link_status"] not in ("closed","broken") or new["link_status"]==was["link_status"])
                     if not (taken or looked): changed[kind] += 1; first = first or f"{kind}, ID {id}"
