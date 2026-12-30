@@ -194,7 +194,7 @@ class OneApp(Tables):
     def test_a_new_file_with_any_other_difference_is_not_made(self):
         """ONE-1 and ONE-3. A trigger stands in for whatever could go wrong."""
         self.work(); start = "CREATE TRIGGER odd AFTER INSERT ON "
-        for sql,words in (("burble_settings BEGIN UPDATE tasks SET title='x'; END","tasks"),("burble_settings BEGIN INSERT INTO reminders VALUES('one more'); END","reminders"),
+        for sql,words in (("burble_settings BEGIN UPDATE tasks SET title='x'; END","tasks"),("burble_settings BEGIN UPDATE tasks SET title=CAST(title AS BLOB); END","tasks"),("burble_settings BEGIN INSERT INTO reminders VALUES('one more'); END","reminders"),
                 ("burble_settings BEGIN DELETE FROM identities; END","identities"),("burble_settings BEGIN UPDATE burble_settings SET data='x'; END","burble_settings"),("audit BEGIN UPDATE audit SET at='x' WHERE seq=1; END","audit")):
             self.change(self.live,start+sql); self.refuse(f"not right, so it was not made: {words}$","burble"); self.change(self.live,"DROP TRIGGER odd")
         # The number is the same and its kind is not.

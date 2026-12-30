@@ -86,6 +86,11 @@ class OneApp(unittest.TestCase):
         with closing(sqlite3.connect(self.to/name)) as c, c: c.execute("DELETE FROM ledger_bills")
         self.refused(name+" changed since it was made"); self.assertFalse(self.log()[-1]["ok"]); self.assertFalse((self.to/r.KEPT).exists(),"What is refused leaves no copy behind")
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit): r.main([str(self.to),"job"])
+    def test_a_damaged_copy_is_named_and_not_the_database(self):
+        first = self.copy(); self.later(days=1); second = self.copy(); path = self.to/second; whole,note = path.read_bytes(),path.with_suffix(".json")
+        for bad in (b"garbage"*999,whole[:len(whole)//2]): path.write_bytes(bad); self.refused(second+" or its .json is damaged.*Choose another copy")
+        path.write_bytes(whole); note.write_text("{odd"); self.refused(second+" or its .json is damaged")
+        self.assertEqual(0,self.go("gigcheck","--copy",first)[0]); self.assertEqual(["one"],self.held("gig_shifts"))
     def test_atlas_started_meanwhile(self):
         """ONE-3. Whether it still runs or was stopped again."""
         self.copy(); self.later(); real = r.recovery.one
@@ -118,8 +123,8 @@ class OneApp(unittest.TestCase):
             self.assertIn("same rows in both: 2 of 2",self.go("gigcheck","--dry-run")[1])
         self.assertEqual(before,b.facts(b.copies(self.to/r.KEPT)[-1]))
     def test_an_interruption_or_a_time_out_before_the_exchange_changes_nothing(self):
-        self.copy(); self.later()
-        for error,words in ((KeyboardInterrupt(),"Interrupted"),(subprocess.TimeoutExpired("long program",300),"did not finish in time"),(sqlite3.OperationalError(PRIVATE),"could not be read or written .OperationalError")):
+        self.copy(); self.later(); full = sqlite3.OperationalError(PRIVATE); full.sqlite_errorname = "SQLITE_FULL"
+        for error,words in ((KeyboardInterrupt(),"Interrupted"),(subprocess.TimeoutExpired("long program",300),"did not finish in time"),(sqlite3.OperationalError(PRIVATE),"could not be made .OperationalError"),(full,"no room left")):
             with patch.object(r.recovery,"one",side_effect=error): self.refused(words)
         self.assertNotIn(PRIVATE,(self.to/"log.jsonl").read_text(encoding="utf-8"))
     def test_a_temporary_file_that_windows_still_holds_is_no_failure(self):
@@ -130,6 +135,7 @@ class OneApp(unittest.TestCase):
             real(path,**more)
         with patch.object(os,"unlink",unlink): code,out = self.go()
         self.assertTrue(held); self.assertEqual(0,code,out); self.assertIn("Done",out)
+        self.assertNotIn("holds a file",self.go("gigcheck","--dry-run")[1]); left = Path(out.split("holds a file in ")[1].split(", so")[0]); self.assertTrue(left.is_dir()); shutil.rmtree(left)
     def test_a_database_that_is_damaged_all_over_needs_the_full_restore(self):
         self.copy(); self.live.write_bytes(b"not a database, though long enough to look like one"*50); self.refused("desktop_backup.py restore"); self.assertFalse((self.to/r.KEPT).exists())
     def test_a_write_that_was_cut_off_is_undone_in_what_is_read_and_not_in_the_volume(self):

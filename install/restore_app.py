@@ -58,7 +58,9 @@ def keep(live,known,folder):
 def reason(e):
     """What went wrong, in words of our own where the error's could be long or repeat a record."""
     if isinstance(e,subprocess.TimeoutExpired): return "Docker did not finish in time"
-    if isinstance(e,sqlite3.Error): return f"The database could not be read or written ({type(e).__name__})"
+    if isinstance(e,sqlite3.Error):
+        code = getattr(e,"sqlite_errorname",None) or type(e).__name__
+        return "There is no room left on the disk" if code=="SQLITE_FULL" else f"The new file could not be made ({code})"
     if isinstance(e,KeyboardInterrupt): return "Interrupted"
     return str(e) or type(e).__name__
 
@@ -71,7 +73,9 @@ def restore(folder,app,name=None,trial=False):
             read(live)
             try: known = backup.facts(live)
             except (ValueError,sqlite3.Error): raise RuntimeError("The database could not be read as a whole. Try again. If it says the same, the damage is not in one app's records alone, and desktop_backup.py restore is the way") from None
-            if backup.facts(src)!=json.loads(src.with_suffix(".json").read_text(encoding="utf-8")): raise ValueError(src.name+" changed since it was made")
+            try: good = backup.facts(src)==json.loads(src.with_suffix(".json").read_text(encoding="utf-8"))
+            except (ValueError,sqlite3.Error): raise ValueError(src.name+" or its .json is damaged. Your own records are not touched. Choose another copy with --copy") from None
+            if not good: raise ValueError(src.name+" changed since it was made. Choose another copy with --copy")
             rows = recovery.one(live,src,app,new); made = backup.facts(new)["sha256"]
             if not trial:
                 fresh = keep(live,known,folder/KEPT)
@@ -82,8 +86,8 @@ def restore(folder,app,name=None,trial=False):
                 if backup.facts(after)["sha256"]!=made: raise RuntimeError("The database is not the one that was put there")
     except BaseException as e:
         if not begun: raise
-        raise Unsure(f"{reason(e)}. It is NOT certain which records are in place. Do not start Atlas yet. Wait a few minutes and run the same with --dry-run, later again if it says to stop Atlas. When no row would go or come, it was done. {KEPT}/{fresh} holds everything from before") from e
-    return dict(app=app,copy=src.name,fresh=fresh,rows=rows)
+        raise Unsure(f"{reason(e)}. It is NOT certain which records are in place. Do not start Atlas yet. Wait a few minutes and run the same with --dry-run, later again if it says to stop Atlas. When no row would go or come, it was done. Otherwise run it again. {KEPT}/{fresh} holds everything from before") from e
+    return dict(app=app,copy=src.name,fresh=fresh,rows=rows,left=d if Path(d).exists() else None)
 
 def words(done,trial):
     made = backup.when(Path(done["copy"])); hours = (backup.now()-made).total_seconds()/3600
@@ -91,6 +95,7 @@ def words(done,trial):
     moved = {table:n for table,n in done["rows"].items() if n["go"] or n["come"]}
     for table,n in moved.items(): yield f"  {table}: {n['go']} {'would go' if trial else 'went'}, {n['come']} {'would come' if trial else 'came'}, {n['stay']} the same"
     yield f"  Tables with the same rows in both: {len(done['rows'])-len(moved)} of {len(done['rows'])}"
+    if done["left"]: yield f"Another program holds a file in {done['left']}, so a whole copy of the database may still be there. Delete that folder"
     if trial: yield "A row that changed since counts once as going and once as coming"
     else: yield f"The way back: --copy {done['fresh']}. Now start Atlas in {HOME}: docker compose up -d --wait"
 
