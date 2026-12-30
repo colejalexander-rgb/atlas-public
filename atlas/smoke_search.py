@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.keyboard.type("gigcheck"); expect(hits(page)[0]=="GigCheck","a name that starts with the words is not first"); page.keyboard.press("ArrowDown"); page.keyboard.press("Enter")
     row = page.locator(".service[open]"); row.wait_for(); page.wait_for_function("document.activeElement.tagName==='SUMMARY'")
     expect(here(page)=="Services" and focus(page).startswith("Sample GigCheck") and not shown(page),f"search did not go to the service: {here(page)} {focus(page)}")
-    find(page,"overdue job"); page.keyboard.press("Enter"); page.get_by_text("What blocks completion").wait_for(); expect(here(page)=="Features","search did not open the feature")
+    find(page,"overdue job"); page.keyboard.press("Enter"); page.get_by_text("What blocks completion").wait_for(); expect(here(page)=="Development","search did not open the feature")
     find(page,"finance app"); page.keyboard.press("Enter"); page.get_by_text("No finance records are in Atlas yet.",exact=False).wait_for(); expect(here(page)=="Apps","search did not open the app")
     find(page,"pi-hole"); expect(hits(page)==["Network"],f"a word about a section does not find it: {hits(page)}")
     page.keyboard.press("Control+a"); page.keyboard.type("<img src=x>"); expect(hits(page)==[] and "Nothing matches." in page.locator("#find-note").inner_text(),"no answer when nothing matches"); page.keyboard.press("Enter"); expect(shown(page),"Enter on nothing closes the search")
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.click("#search"); page.locator(".hit").first.wait_for(); page.mouse.dblclick(under["x"]+30,under["y"]+20); page.wait_for_timeout(700)
     expect(not shown(page) and not stops,f"a double press while choosing reached a button: {stops}"); page.set_viewport_size(dict(width=1440,height=900))
     # Single keys: sections in order, and never while typing or with another key held.
-    for n,name in enumerate(("Status","Services","Work","Agents","Features","Usage","Apps","Home","Network","Records"),1):
+    for n,name in enumerate(("Status","Services","Work","Agents","Development","Usage","Apps","Home","Network","Records"),1):
         page.keyboard.press(str(n%10)); expect(here(page)==name,f"{n} opened {here(page)}, not {name}")
     page.keyboard.press("Alt+1"); expect(here(page)=="Records","a browser shortcut also changed the section")
     page.keyboard.press("2"); page.get_by_text("Add or change a service").click(); page.get_by_label("Service name").fill(""); page.get_by_label("Service name").press_sequentially("Plan 9/?"); expect(page.get_by_label("Service name").input_value()=="Plan 9/?" and here(page)=="Services" and not shown(page),"a shortcut took a key that was being typed")
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     held.clear(); page.keyboard.press("Enter"); page.wait_for_timeout(100); page.locator("#search").focus(); [r.continue_() for r in held]; page.wait_for_timeout(700); expect(focus(page).strip()=="Search Ctrl K" or focus(page)=="search",f"a late section takes the keyboard: {focus(page)}")
     page.unroute("**/v1/services")
     # An open search drops old states with the rest of the page, and signing out empties it.
-    page.keyboard.press("Control+k"); page.locator(".hit",has_text="Sample GigCheck").wait_for(); page.route("**/v1/overview",lambda r:r.abort()); page.evaluate("checkStatus()"); page.get_by_text("services, features and agents are not listed",exact=False).wait_for(); expect("Sample GigCheck" not in hits(page) and "Builder" not in hits(page),"an old state stays in an open search"); page.unroute("**/v1/overview"); page.keyboard.press("Escape"); page.evaluate("checkStatus()")
+    page.keyboard.press("Control+k"); page.locator(".hit",has_text="Sample GigCheck").wait_for(); page.route("**/v1/overview",lambda r:r.abort()); page.evaluate("checkStatus()"); page.get_by_text("services, changes, features and agents are not listed",exact=False).wait_for(); expect("Sample GigCheck" not in hits(page) and "Builder" not in hits(page),"an old state stays in an open search"); page.unroute("**/v1/overview"); page.keyboard.press("Escape"); page.evaluate("checkStatus()")
     # A hostile name is only ever text. A select keeps its keys, and a held Ctrl K does not flicker.
     post(url,"services",id="odd",name="<img src=x onerror=window.bad=1>",group="Apps"); find(page,"onerror",wait="onerror"); expect(page.locator("#find img").count()==0 and page.evaluate("window.bad")is None,"a name is drawn as code"); page.keyboard.press("Escape")
     page.keyboard.press("2"); page.wait_for_timeout(800); form = page.get_by_label("Which"); form.is_visible() or page.get_by_text("Add or change a service").click(); form.focus(); page.keyboard.press("4"); expect(here(page)=="Services","a select loses its keys")

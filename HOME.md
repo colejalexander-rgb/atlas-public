@@ -179,8 +179,8 @@ The starting budget for Atlas alone is half a processor and 384 MiB of memory. L
 
 - **Who:** you, 5 minutes. You decide whether it is accepted
 - **Before:** step 3, or `python -m uvicorn app:app --host 127.0.0.1 --port 8876` in the atlas folder as in [README.md](README.md).
-- **Do:** in the practice copy from step 3, sign in as the owner, open Features and add the JOB-02 sample. Then under Records add a limited sign-in with only `read`, sign in with that one and open Apps, then Job Search. The owner's own sign-in no longer shows the demo there.
-- **See:** one overdue and one due today. Features lists what still blocks JOB-02.
+- **Do:** in the practice copy from step 3, sign in as the owner, open Development and add the JOB-02 sample. Then under Records add a limited sign-in with only `read`, sign in with that one and open Apps, then Job Search. The owner's own sign-in no longer shows the demo there.
+- **See:** one overdue and one due today. Development lists what still blocks JOB-02.
 - **Record:** accepted or rejected, with the commit.
 - **Stop if:** the counts differ.
 - **Go back:** nothing to undo. It is sample data.

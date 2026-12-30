@@ -40,7 +40,7 @@ async function main(){
  press('Agents')
  await new Promise(r=>setTimeout(r,20))
  walk($('#ws-content'),seen)
- press('Features')
+ press('Development')
  await new Promise(r=>setTimeout(r,20))
  for(const id of ['#status','#hosts','#controls','#ws-content'])walk($(id),seen)
  const text=seen.join('\n')

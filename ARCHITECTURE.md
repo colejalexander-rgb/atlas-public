@@ -70,7 +70,7 @@ Each caller retries its own request and the server removes the repeats. Keep it 
 | Product decisions | process/BRIEF.md for project choices, private decisions for personal ones | ROADMAP-STATUS.md |
 | Backup age | The backup tool's own status, on the computer that makes the copy | The portal |
 | Task and attempt history | atlas.db | Usage and comparison pages |
-| What blocks a feature | process/rules.py, over the record or Atlas's history | The Features page |
+| What blocks a feature | process/rules.py, over the record or Atlas's history | The Development page |
 
 ROADMAP-STATUS.md and the register both carry a status per item. That is the overlap most likely to disagree.
 
