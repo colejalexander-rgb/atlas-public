@@ -2,6 +2,9 @@
 
 One notice covers every problem found by the same check, and a problem is told once however often it repeats.
 Recovery is told after ten clear minutes, so a service that comes and goes causes two notices, not twenty.
+After a start, a silence that began before it is not told for a quarter of an hour: a computer that was off for the night has
+not had time to send its first reading (SAFE-5).
+
 A service that vanishes from the readings has not recovered. Its alert stays open, unchecked, until the service is seen
 running for ten minutes, or has been missing for a day (it was removed), or the owner removes the host.
 """
@@ -21,6 +24,8 @@ LONGEST_PLAN = 7*24*3600
 KEPT,SHOWN = 200,20
 PER_SOURCE = 50      # open alerts kept for one host, so a faulty reporter cannot fill the list
 SILENCE = ("contact","condition")
+QUIET = 15*60        # after Atlas starts, a silence that began before the start waits this long
+started = core.now()     # when this Atlas started, which is when the server loaded this module
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS alerts(source TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, opened REAL NOT NULL,
@@ -40,8 +45,11 @@ def check(c):
     hold = {}   # per source, whether an open problem could not be checked this time
     absent = {} # per host, whether an open problem is about a service the reading leaves out
     found = []
+    heard = {}   # per source, when it last reported, while the start is recent
+    starting = started<=now<started+QUIET
     for envelope, in c.execute("SELECT envelope FROM readings ORDER BY source").fetchall():
         r = json.loads(envelope); s = monitor.show(r); name = s["id"]
+        heard[name] = monitor.epoch(r["last_attempt_at"])
         last = monitor.epoch(r["last_success_at"])
         away = name in plans or (r["payload"]["planned"] and last is not None and now-last<SELF_PLANNED)
         found.append((name,s["feed"],s["planned"],away,monitor.problems(s)))
@@ -49,6 +57,9 @@ def check(c):
     # A home DNS resolver is watched the same way, but has no planned shutdown: the house depends on it.
     # So are the listed services, which are quiet while their host is off.
     import resolver, services
+    if starting:
+        heard.update(("dns:"+n,at) for n,at in c.execute("SELECT name,at FROM resolvers"))
+        heard.update(("service:"+i,at) for i,at in c.execute("SELECT service,at FROM service_latest"))
     for name,feed,problems,unread in resolver.alerting(c)+services.alerting(c):
         found.append((name,feed,False,False,problems)); hold[name] = unread.__contains__
     for name,feed,planned,away,problems in found:
@@ -65,7 +76,8 @@ def check(c):
                 c.execute("UPDATE alerts SET text=?,held=?,times=times+?,clear_since=NULL,missing_since=NULL WHERE source=? AND key=?",
                     (row["text"] if fainter else a["text"],held,row["clear"] is not None and not fainter,name,key))
             waited = level=="problem" or now-row["opened"]>=GRACE
-            if not held and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):
+            quiet = starting and key=="contact" and heard.get(name,now)<started
+            if not held and not quiet and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):
                 c.execute("UPDATE alerts SET told=? WHERE source=? AND key=?",(level,name,key)); problem.append(a["text"])
     for (name,key),row in old.items():
         if (name,key) in seen: continue

@@ -191,12 +191,16 @@ After the owner says yes, Atlas can stay on the desktop beside the other apps. S
 
 2. In `C:\Atlas\atlas`, where every `docker compose` line below belongs too: `docker compose up --build -d --wait`, then `docker compose ps`. The project is called atlas, and its data is in the volume atlas_state.
 3. Give it its private address, which stays after a restart: `tailscale serve --bg --https=443 http://127.0.0.1:8876`. Check `tailscale serve status` before and after. The other routes must not change, and nothing may say Funnel.
-4. Go to `C:\Atlas`, where every `python install` line below belongs. Make a copy on another disk and restore it: `python install/desktop_backup.py run D:\AtlasBackup`, then the same with `drill`. For every night, once:
+4. Go to `C:\Atlas`, where every `python install` line below belongs. Make a copy on another disk and restore it: `python install/desktop_backup.py run D:\AtlasBackup`, then the same with `drill`. Then let Windows do both. The first task asks every hour and makes a copy only when the newest one is 20 hours old, so it makes about one a day. The second tests a restore once a week.
 
-        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_backup.py" run "D:\AtlasBackup"'
-        Register-ScheduledTask "Atlas backup" -Action $do -Trigger (New-ScheduledTaskTrigger -Daily -At 3am) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries)
+        $can = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_backup.py" run "D:\AtlasBackup" --unless-newer 20'
+        $hourly = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1)
+        Register-ScheduledTask "Atlas backup" -Action $do -Trigger $hourly -Settings $can -Force
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_backup.py" drill "D:\AtlasBackup"'
+        Register-ScheduledTask "Atlas restore test" -Action $do -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 12pm) -Settings $can -Force
 
-   A night when the desktop is off is caught up at the next sign-in. `status` says how old the newest copy is and fails after 48 hours. Nothing sends an alert yet.
+   `-Force` replaces a task of the same name, such as the nightly one from before. After a night off, the copy that was missed is made within an hour of the computer and Docker being ready. A run that finds Docker still starting writes one failed line to `D:\AtlasBackup\log.jsonl`, and the next hour tries again. `python install/desktop_backup.py status D:\AtlasBackup` says how old the newest copy is and fails after 48 hours. With section 9, Status shows a copy over 48 hours old, a failed backup and a restore test over 30 days old. Nothing sends a message to a phone yet. To undo: `Unregister-ScheduledTask "Atlas backup"` and `Unregister-ScheduledTask "Atlas restore test"`. The copies stay.
 5. Docker must be started by Windows or the Start menu. Started from an assistant's terminal it ends with that program. Atlas runs only while you are signed in to Windows.
 
 To update: `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between.
@@ -214,9 +218,36 @@ One simple way to keep a copy away from the computer. **This copy is not encrypt
 3. On the Google Drive website, open **Computers**, then this PC. The newest `atlas-DATE.db` and its `.json` must both be there. Download the pair into a new folder and run `python install/desktop_backup.py drill` on that folder. "matches": true means the copy in Google works.
 4. Copies of other apps can go in a folder of their own beside them. Leave out passwords and connection files, and never add the live data of a running app.
 
-The folder is mirrored, and it can work both ways. Never delete or change anything under **Computers** on the Google Drive website, because that can remove the copy on this computer too. A copy that is removed here also goes to the trash in Google Drive, and a damaged file replaces the good one there. The older nightly copies protect you from a damaged one, but not from somebody who gets into the account. A copy that the account cannot reach, such as one on a disk you unplug, does. The Drive app shows a stopped or full sync only in its own window. Atlas does not check it yet.
+The folder is mirrored, and it can work both ways. Never delete or change anything under **Computers** on the Google Drive website, because that can remove the copy on this computer too. A copy that is removed here also goes to the trash in Google Drive, and a damaged file replaces the good one there. The older nightly copies protect you from a damaged one, but not from somebody who gets into the account. A copy that the account cannot reach, such as one on a disk you unplug, does. The Drive app shows a stopped or full sync only in its own window. With section 9, Status shows whether the Drive app runs, not whether the newest copy arrived.
 
-**When this computer is lost,** the Google sign-in is enough: download the newest pair, then restore it into a new Atlas as section 6 says.
+**When this computer is lost,** the Google sign-in is enough: download the newest pair, then restore it into a new Atlas as section 6 says. The connection to the bank, the sign-in to ChatGPT, limited sign-ins and passkeys are not in the copy or do not survive a restore, so set them up again.
+
+### Try the rebuild beside the running Atlas
+
+This starts a second Atlas on port 8877, with a project and volume of its own and every outside connection off, restores the copy from Google Drive into it and compares the two. The running Atlas is not stopped or changed.
+
+1. In `C:\Atlas`, make a fresh copy with `python install/desktop_backup.py run D:\AtlasBackup`, and wait until the Drive app has uploaded it.
+2. On the Google Drive website, under **Computers**, download the newest `atlas-DATE.db` and its `.json` into a new folder, `AtlasRebuild` in your own user folder. If they arrive as a zip, take both files out into that folder.
+3. In a PowerShell window, make a new owner token for the second Atlas in your password manager, 40 or more letters and digits. Then enter these one at a time:
+
+        cd C:\Atlas
+        $env:ATLAS_OWNER_TOKEN = (Get-Content atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        $env:ATLAS_OTHER_TOKEN = Read-Host "Paste the new token for the rebuild"
+        $rebuild = '-p','atlas-rebuild','-f','atlas/compose.yaml','-f','atlas/compose.rebuild.yaml'
+        docker compose @rebuild up --build -d --wait
+        docker compose @rebuild stop
+        python install/desktop_backup.py restore $HOME\AtlasRebuild --project atlas-rebuild
+        docker compose @rebuild up -d --wait
+        python install/rebuild_check.py http://127.0.0.1:8876 http://127.0.0.1:8877
+
+4. The last line prints `same` or `different` for finance records, finance settings, job postings with decisions, job settings, shifts and Burble settings, and nothing else. All six should say `same`. A difference can also mean that the running Atlas changed after the copy was made, such as by a bank sync or a job fetch: start again at step 1. To look for yourself, open http://127.0.0.1:8877 and sign in with the new token.
+5. Remove the second Atlas in the same window. The first line stops it. The next two delete its data and its image. Type the names exactly: `atlas_state`, without `rebuild`, is the data of the running Atlas.
+
+        docker compose @rebuild down
+        docker volume rm atlas-rebuild_state
+        docker image rm atlas-rebuild-atlas
+
+   Then delete the `AtlasRebuild` folder, which holds your records unencrypted, and close the window.
 
 ## 8. Show your real pull requests
 
@@ -247,5 +278,35 @@ After the owner says yes, the installed Atlas can list the open pull requests of
    `$HOME\AtlasReader\log.txt` has one line for each run. Compare the page with GitHub once.
 
 To switch it off: `Disable-ScheduledTask "Atlas pull requests"`. The page then says how old its list is. To take its access away too, open **List identities** in Atlas and revoke pull-request-reader-1. After a restore the reader needs a new sign-in with a new name, because a restore signs every one of them out.
+
+## 9. Show this computer on Status
+
+After the owner says yes, the installed Atlas can show the real state of the desktop. A small program, install/desktop_reporter.py, reads every five minutes how busy the processor is, how full the memory and the fullest named drive are, how long Windows has been up, whether Docker, Tailscale and Google Drive for desktop run, and the dates and results of the backup. It sends no file name, folder or error text, and changes nothing on the computer. What it cannot read is left out. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6. They never show a token.
+
+1. As in section 8 step 1: `ATLAS_LIVE_STATUS=on` in `C:\Atlas\atlas\.env`, then `docker compose up -d --wait` in that folder.
+2. Make the reporter's own sign-in, which can only send readings. The token goes into a folder of your own, outside the repository and the backups:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        New-Item -ItemType Directory -Force $HOME\AtlasStatus | Out-Null
+        (Ask identities @{name='status-reporter-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasStatus\token -NoNewline -Encoding ascii
+
+3. Try it. Name the drives to watch with `--drive`. The first line only shows the reading. The second sends it once and marks it as real. The program refuses a token file that other people on the computer can read.
+
+        python C:\Atlas\install\desktop_reporter.py --backup D:\AtlasBackup --drive C:\ --drive D:\ --print
+        python C:\Atlas\install\desktop_reporter.py --backup D:\AtlasBackup --drive C:\ --drive D:\ --live
+
+4. At each sign-in and every five minutes, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_reporter.py" --live --backup "D:\AtlasBackup" --drive C:\ --drive D:\'
+        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))
+        Register-ScheduledTask "Atlas status" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4))
+        Start-ScheduledTask "Atlas status"
+
+   `$HOME\AtlasStatus\log.txt` has one line for each run. Open **Status** in Atlas: the computer is called desktop, and its figures are no longer marked as sample data. Remove any made-up computer there.
+
+For 15 minutes after a start, a service that does not run yet is left out instead of being called stopped. Atlas also waits a quarter of an hour after its own start before it tells of a reading that stopped while it was off. After a shutdown with Fast Startup, Windows says it has been up since before the night, and the program then takes a pause of over 15 minutes between its runs as the start.
+
+To switch it off: `Disable-ScheduledTask "Atlas status"`, or `Unregister-ScheduledTask "Atlas status"` to remove it. To take its access away too, revoke status-reporter-1 under **List identities**, and remove desktop on **Status**, or it stays there with no current reading. After a restore the reporter needs a new sign-in with a new name, because a restore signs every one of them out: repeat step 2 with `status-reporter-2`. Its log says so.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

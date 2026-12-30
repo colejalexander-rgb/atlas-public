@@ -1,6 +1,6 @@
 """The desktop backup on made-up databases. No Docker is used."""
 import io, json, shutil, sqlite3, subprocess, sys, tempfile, unittest
-from contextlib import closing, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -71,6 +71,30 @@ class Backup(unittest.TestCase):
         self.assertNotEqual(0,self.swap("atlas.db",b"cut off",at="4")[1])            # not the size that was sent
         self.assertEqual((b"old",False),((state/"atlas.db").read_bytes(),(state/"before-restore-4.db").exists()))
         self.assertEqual(0,self.swap("atlas.db",at="5")[1]); self.assertFalse((state/"atlas.db-journal").exists()); self.assertEqual(b"new",(state/"atlas.db").read_bytes())
+    def test_an_hourly_task_copies_only_when_the_newest_copy_is_old(self):
+        def hourly():
+            with redirect_stdout(io.StringIO()): return b.main(["run",str(self.to),"--unless-newer","20"])
+        lines = lambda: (self.to/"log.jsonl").read_text().splitlines()
+        self.assertEqual(0,hourly()); self.assertEqual((1,1),(len(b.copies(self.to)),len(lines())))      # the first copy, with no folder yet
+        self.time += timedelta(hours=19,minutes=59)
+        with patch.object(b,"fetch",lambda into:self.fail("no copy is due")): self.assertEqual(0,hourly())
+        self.assertEqual((1,1),(len(b.copies(self.to)),len(lines())))
+        self.time += timedelta(minutes=1); self.assertEqual(0,hourly()); self.assertEqual((2,2),(len(b.copies(self.to)),len(lines())))
+        self.time -= timedelta(hours=2)                                              # a copy from the future is no reason to wait
+        self.assertEqual(0,hourly()); self.assertEqual(3,len(lines()))
+    def test_a_missed_copy_that_fails_is_tried_again_the_next_hour(self):
+        self.go("run"); self.time += timedelta(hours=30)
+        def absent(into): raise RuntimeError("Atlas gave no copy")
+        for bad in (absent,absent):
+            with patch.object(b,"fetch",bad), redirect_stdout(io.StringIO()): self.assertEqual(1,b.main(["run",str(self.to),"--unless-newer","20"]))
+            self.time += timedelta(hours=1)
+        with redirect_stdout(io.StringIO()): self.assertEqual(0,b.main(["run",str(self.to),"--unless-newer","20"]))
+        self.assertEqual(2,len(b.copies(self.to)))
+    def test_the_age_option_belongs_to_run_alone(self):
+        self.go("run")
+        for action in ("drill","restore","status"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped: b.main([action,str(self.to),"--unless-newer","20"])
+            self.assertEqual(2,stopped.exception.code)
     def test_an_old_or_missing_copy_is_said(self):
         self.assertEqual(1,self.go("status")); self.go("run")
         self.time += timedelta(hours=48); self.assertEqual(0,self.go("status")); self.time += timedelta(minutes=5); self.assertEqual(1,self.go("status"))
