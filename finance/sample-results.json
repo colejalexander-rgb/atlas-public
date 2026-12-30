@@ -1,0 +1,133 @@
+{
+  "first": {
+    "added": 4,
+    "duplicates": 0,
+    "replay": false
+  },
+  "replay": {
+    "added": 0,
+    "duplicates": 4,
+    "replay": true
+  },
+  "reconciliation": {
+    "opening": 150000,
+    "incoming": 120000,
+    "outgoing": 55000,
+    "calculated_ending": 215000,
+    "reported_ending": 215000,
+    "difference": 0,
+    "count": 4
+  },
+  "shift": {
+    "gross": 10000,
+    "vehicle_and_tolls": 2100,
+    "net_before_reserve": 7900,
+    "spendable": 6320,
+    "minutes": 240,
+    "net_hourly": 1975
+  },
+  "scenarios": {
+    "No income": {
+      "monthly_income": 0,
+      "monthly_costs": 220000,
+      "monthly_net": -220000,
+      "opening_after_move": 400000,
+      "runway_months": 1.82,
+      "first_negative_month": 2,
+      "month_end": [
+        400000,
+        180000,
+        -40000,
+        -260000,
+        -480000,
+        -700000,
+        -920000,
+        -1140000,
+        -1360000,
+        -1580000,
+        -1800000,
+        -2020000,
+        -2240000
+      ]
+    },
+    "Sample salary": {
+      "monthly_income": 390000,
+      "monthly_costs": 220000,
+      "monthly_net": 170000,
+      "opening_after_move": 400000,
+      "runway_months": null,
+      "first_negative_month": null,
+      "month_end": [
+        400000,
+        570000,
+        740000,
+        910000,
+        1080000,
+        1250000,
+        1420000,
+        1590000,
+        1760000,
+        1930000,
+        2100000,
+        2270000,
+        2440000
+      ]
+    },
+    "Shared costs (illustrative)": {
+      "monthly_income": 390000,
+      "monthly_costs": 180000,
+      "monthly_net": 210000,
+      "opening_after_move": 300000,
+      "runway_months": null,
+      "first_negative_month": null,
+      "month_end": [
+        300000,
+        510000,
+        720000,
+        930000,
+        1140000,
+        1350000,
+        1560000,
+        1770000,
+        1980000,
+        2190000,
+        2400000,
+        2610000,
+        2820000
+      ]
+    },
+    "Gig income scenario": {
+      "monthly_income": 240000,
+      "monthly_costs": 220000,
+      "monthly_net": 20000,
+      "opening_after_move": 400000,
+      "runway_months": null,
+      "first_negative_month": null,
+      "month_end": [
+        400000,
+        420000,
+        440000,
+        460000,
+        480000,
+        500000,
+        520000,
+        540000,
+        560000,
+        580000,
+        600000,
+        620000,
+        640000
+      ]
+    }
+  },
+  "loan_base": {
+    "months": 46,
+    "interest": 113650,
+    "remaining": 0
+  },
+  "loan_extra": {
+    "months": 30,
+    "interest": 72073,
+    "remaining": 0
+  }
+}

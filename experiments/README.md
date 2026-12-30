@@ -1,0 +1,71 @@
+# Income experiments
+
+*Last edited 29 December 2026.*
+
+A place to try ways of earning money, cheaply and honestly. An experiment starts on paper, has a rule for continuing and a rule for stopping, and leaves a result either way.
+
+**Today:** the budget is $0. Nothing has been bought, sold, posted or sent.
+
+| Experiment | Stage | What happens next |
+|---|---|---|
+| Retail arbitrage, on paper | **paper**, the one to do now | Cole looks up 20 items. Nothing is bought |
+| One small, useful tool or guide | waiting | Starts after the first result, if Cole approves a page for it |
+| Grok Bot templates | parked | Read the terms again in March 2027 |
+
+Why this order: [IDEAS.md](IDEAS.md). The exact rules: [register.json](register.json).
+
+## The first test: 20 items on paper
+
+The question is whether buying discounted goods in shops and reselling them would pay a fair hourly rate. You can find out without buying anything.
+
+1. Copy `arbitrage.csv` to `my-arbitrage.csv`, which Git ignores, and open the copy in Excel or Google Sheets. Keep the first row. `sample-arbitrage.csv` shows filled rows with made-up items.
+2. Pick an item that is on clearance and that you could really buy today. Include the ones that look bad. Leaving them out makes the answer too rosy.
+3. On eBay, search for the exact model and turn on the **Sold items** filter. Do this yourself: eBay's rules ban automated tools without its permission, so an assistant must not do it for you.
+4. For **Sale price**, type a low recent price for the same condition, with shipping included. Not the best one, and not an asking price.
+5. Count how many sold in the last 14 days.
+6. Fill in the costs. Type 0 when there is none. An empty cell means "not known yet", and the item waits.
+7. Write down the minutes honestly. **Lookup** is the time you just spent. **Handling** is your guess for buying, photographing, listing, packing and posting it.
+8. Send the sheet to an assistant, or run `python lab.py my-arbitrage.csv` in this folder.
+
+An item passes when all three are true:
+
+- at least $10.00 is left after every cost
+- something is still left if it sells for 15% less
+- at least 3 sold in the last 14 days
+
+| Verdict | When |
+|---|---|
+| **Promising** | 20 items are finished, at least 5 pass, and they pay $25.00 an hour or more for all the time, including the rejected items. Then Cole decides whether to buy one item |
+| **Stop** | 5 passes are out of reach, 300 lookup minutes are used up, 31 January 2027 goes by, or the finished test misses a rule |
+| **Keep going** | Anything else |
+
+Only the first 20 finished items count. Adding more does not rescue a failed test.
+
+The $25.00 is the hourly target GigCheck already uses, before tax. The other limits are Claude's suggestions. Change them before the test starts, not after seeing results.
+
+**What it cannot tell you.** Paper prices are not sales. The test does not show how long an item sits, how often buyers return things or how you like the work. Fees are for most eBay categories. Some differ.
+
+## Who does what
+
+| An assistant may | Only Cole |
+|---|---|
+| Research from public pages and note the source and date | Spend money or open an account |
+| Do the sums and record the result | Publish, list or post anything |
+| Draft text for Cole to read | Contact people |
+| Say when a stop rule is met | Take payments and give refunds |
+
+## Rules for every experiment
+
+1. One in the paper stage at a time.
+2. The question, continue rule and stop rule are written before the first number.
+3. A stopped experiment keeps its result. A clear no is worth having.
+4. There is no "live" stage yet. Real money, even a small amount, needs a new decision by Cole and a change to this folder.
+5. No names, addresses, account details or passwords in these files.
+
+When one ends, add a line to its `results` in register.json, such as `{"date": "2027-01-20", "text": "2 of 20 passed. Stopped."}`, and change its stage. `python lab.py` lists everything and refuses a register that breaks these rules.
+
+## Later
+
+If a paper test succeeds, the next step is one tiny real trial with its own limit. Only after something earns money by hand is it worth letting an assistant run parts of it, and showing the results in Atlas.
+
+**Decide whether another hour is worthwhile.** Compare proceeds after costs, time spent and cash tied up against an ordinary shift using the same time horizon. Count unsuccessful attempts. Choose a stopping condition before the paper trial. An attractive estimate is a reason to check the assumptions. Spending and external actions require separate authorization.

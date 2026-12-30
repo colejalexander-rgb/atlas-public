@@ -1,0 +1,4 @@
+schema_version,sample_index,elapsed_ms,utc_time,latitude_deg,longitude_deg,height_msl_m,velocity_north_mps,velocity_east_mps,velocity_down_mps,ground_speed_mps,fix_type,fix_valid,satellites_used,horizontal_accuracy_est_m,vertical_accuracy_est_m,speed_accuracy_est_mps,dropped_samples_total
+1,0,0,,0,0,0,0,0,0,0,fixture,true,0,0,0,0,0
+1,1,1000,,,,,,,,,fixture,false,,,,,0
+1,2,2000,,0,0,0,0,0,0,0,fixture,true,0,0,0,0,0

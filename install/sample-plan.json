@@ -1,0 +1,151 @@
+{
+ "schema": 1,
+ "made_for": "an isolated Docker rehearsal with sample data",
+ "ready": false,
+ "first": "docker",
+ "stops": [
+  "docker",
+  "compose",
+  "e_drive",
+  "volumes",
+  "backup_folder",
+  "backup_password"
+ ],
+ "checks": [
+  {
+   "id": "git",
+   "state": "ready",
+   "reason": "Git 2.53.0 answers.",
+   "next": "",
+   "needed": true
+  },
+  {
+   "id": "python",
+   "state": "ready",
+   "reason": "Python 3.12.8 answers.",
+   "next": "",
+   "needed": true
+  },
+  {
+   "id": "node",
+   "state": "ready",
+   "reason": "Node 24.1.0 answers.",
+   "next": "",
+   "needed": true
+  },
+  {
+   "id": "checkout",
+   "state": "ready",
+   "reason": "Clean, at 83f6c2ff3060.",
+   "next": "Compare this with the reviewed commit.",
+   "needed": true
+  },
+  {
+   "id": "docker",
+   "state": "blocked",
+   "reason": "Docker did not answer.",
+   "next": "Install or start Docker Desktop, then run this again.",
+   "needed": true
+  },
+  {
+   "id": "compose",
+   "state": "blocked",
+   "reason": "Docker Compose did not answer.",
+   "next": "Update Docker Desktop.",
+   "needed": true
+  },
+  {
+   "id": "port",
+   "state": "ready",
+   "reason": "Port 8876 is free.",
+   "next": "",
+   "needed": true
+  },
+  {
+   "id": "space",
+   "state": "ready",
+   "reason": "The system drive has 180 GB free.",
+   "next": "",
+   "needed": true
+  },
+  {
+   "id": "checkout_space",
+   "state": "ready",
+   "reason": "The checkout's drive has 700 GB free.",
+   "next": "",
+   "needed": true
+  },
+  {
+   "id": "e_drive",
+   "state": "blocked",
+   "reason": "Windows reports E: healthy, but that is only a basic check.",
+   "next": "Read its SMART data, then add -EDrive Checked. Or add -EDrive NotUsed.",
+   "needed": true
+  },
+  {
+   "id": "projects",
+   "state": "note",
+   "reason": "2 project folders found, 1 with unsaved Git changes, 1 without readable Git.",
+   "next": "Save those changes in their own repositories before any of these apps is moved. Nothing here touches them.",
+   "needed": false
+  },
+  {
+   "id": "controller",
+   "state": "note",
+   "reason": "The retired controller is still here.",
+   "next": "Leave it alone and do not reuse it.",
+   "needed": false
+  },
+  {
+   "id": "databases",
+   "state": "note",
+   "reason": "1 databases found near the top of those folders, 1 still being written to.",
+   "next": "Others may be deeper or inside Docker volumes. Use each app's own export, never a plain file copy while it runs.",
+   "needed": false
+  },
+  {
+   "id": "volumes",
+   "state": "unknown",
+   "reason": "Docker volumes could not be listed.",
+   "next": "Start Docker Desktop and run this again.",
+   "needed": true
+  },
+  {
+   "id": "backup_folder",
+   "state": "blocked",
+   "reason": "No backup folder was named.",
+   "next": "Connect the drive, or make an empty folder on a healthy internal drive that is not E:, then add -BackupFolder. linux/SETUP.md step 12 shares it later.",
+   "needed": true
+  },
+  {
+   "id": "backup_password",
+   "state": "blocked",
+   "reason": "You have not confirmed that the backup password is saved.",
+   "next": "Make a long random one in your password manager now, then add -BackupPasswordSaved. linux/SETUP.md step 12 uses it. Never type it here.",
+   "needed": true
+  },
+  {
+   "id": "backup_share",
+   "state": "note",
+   "reason": "The backup share does not exist yet.",
+   "next": "Only a Linux host needs it. Make it with linux/SETUP.md step 12.",
+   "needed": false
+  },
+  {
+   "id": "remote_access",
+   "state": "note",
+   "reason": "Tailscale is running. Chrome Remote Desktop is running.",
+   "next": "Test both after a restart, before signing in to Windows.",
+   "needed": false
+  }
+ ],
+ "cannot_know": [
+  "Whether a backup restores: only a restore proves it",
+  "Whether E: is healthy inside: read its SMART data with the maker's tool",
+  "Whether the backup password you saved is the right one: the restore test proves it",
+  "Battery, charger, heat and power recovery",
+  "Whether the phone can reach Atlas",
+  "Which program is allowed to write each database"
+ ],
+ "after": "Fix the first one, then run the same command again. It changes nothing."
+}

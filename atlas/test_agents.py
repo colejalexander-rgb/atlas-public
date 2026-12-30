@@ -1,0 +1,173 @@
+"""AGENT-01. The rules for review, waiting and stopping, then the whole rehearsal on a real server."""
+import shutil, sys, tempfile, unittest
+from api_case import ApiCase
+import agents, isolated
+
+class Rules(ApiCase):
+    def setUp(self):
+        super().setUp()
+        self.scoped("claude","worker"); self.scoped("chatgpt","read","review"); self.scoped("phone","read","task"); self.scoped("other","review")
+        self.ok("owner","tasks",id="t",title="x",needs_review=True)
+    def task(self,id="t"): return next(t for t in self.get("chatgpt","overview")["tasks"] if t["id"]==id)
+    def claim(self,id="t",who="claude"): return self.post(who,"workers/claim",task_id=id,revision=self.task(id)["revision"],adapter="job-search")
+    def attempt(self,outcome="passed",id="t"):
+        r = self.claim(id); self.assertEqual(r.status_code,200,r.text)
+        return self.ok("claude","workers/finish",lease_id=r.json()["lease_id"],outcome=outcome,evidence="tests")
+    def review(self,verdict="approved",who="chatgpt",code=200,**over):
+        t = self.task(); r = self.post(who,"tasks/t/review",**{**dict(revision=t["revision"],number=t["attempts"],verdict=verdict,evidence="read the diff"),**over})
+        self.assertEqual(r.status_code,code,r.text); return r.json()
+    def accept(self): return self.post("owner","tasks/t/accept",revision=self.task()["revision"])
+
+    # AGENT-1
+    def test_only_a_separate_reviewer_opens_the_way_to_acceptance(self):
+        self.attempt(); r = self.accept()
+        self.assertEqual((r.status_code,"independent review" in r.json()["detail"]),(409,True))
+        self.assertIn("separate reviewer",self.review(who="owner",code=403)["detail"])
+        for who in ("claude","phone"): self.review(who=who,code=403)
+        self.refused(403,"chatgpt","workers/claim",task_id="t",revision=1); self.refused(403,"chatgpt","tasks/t/accept",revision=3)
+        self.review(); self.assertEqual(self.accept().status_code,200)
+        seen = self.get("chatgpt","overview")["reviews"]; self.assertEqual([(x["reviewer"],x["verdict"],x["number"]) for x in seen],[("chatgpt","approved",1)])
+    def test_one_identity_cannot_do_both_jobs(self):
+        for scopes in (["review","worker"],["task","review","read"]):
+            self.assertIn("cannot also",self.refused(422,"owner","identities",name="both",scopes=scopes))
+    def test_a_review_names_the_attempt_and_commit_it_read(self):
+        self.review(code=409,number=1); self.attempt(); self.review(code=409,number=2); self.review(code=409,commit="a"*40)
+        self.review("changes"); self.assertEqual(self.task()["status"],"failed"); self.clock += 31
+        self.attempt(); self.assertEqual(self.task()["review"],"waiting"); self.assertEqual(self.accept().status_code,409)
+        self.review(); self.review(code=409,who="other"); self.assertEqual(self.accept().status_code,200)
+    def test_the_same_name_written_differently_is_not_a_second_person(self):
+        self.assertIn("Identity exists",self.refused(409,"owner","identities",name="Claude_",scopes=["review"])); self.refused(409,"owner","identities",name="OWNER",scopes=["review"])
+        self.scoped("temp","review"); self.sql("UPDATE identities SET name='Claude.' WHERE name='temp'"); self.tokens["Claude."] = self.tokens["temp"]   # one made before that check
+        self.attempt(); self.assertIn("cannot review",self.review(who="Claude.",code=403)["detail"]); self.review()
+    def test_tasks_that_do_not_ask_are_unchanged(self):
+        self.ok("owner","tasks",id="old",title="x"); self.attempt("failed","old"); self.attempt("passed","old")
+        self.ok("owner","tasks/old/accept",revision=5); self.assertEqual(self.task("old")["needs_review"],False)
+
+    # AGENT-2
+    def test_waits_double_and_the_answer_says_how_long(self):
+        for wait in (30,60):
+            self.attempt("failed"); r = self.claim(); self.assertEqual((r.status_code,r.json()["detail"]),(409,f"Waiting after a failure. Try again in {wait+1} seconds"))
+            self.clock += wait-1; self.assertEqual(self.claim().status_code,409); self.clock += 2
+        self.attempt(); self.assertEqual((self.task()["failures"],self.task()["retry_at"]),(0,None))
+    def test_three_failures_hold_until_the_owner_looks(self):
+        self.attempt("failed"); self.clock += 700; self.attempt(); self.review("changes"); self.clock += 700; self.attempt("failed"); self.clock += 7000
+        self.assertIn("3 failures in a row",self.claim().json()["detail"]); rev = self.task()["revision"]
+        self.refused(403,"phone","tasks/t/continue",revision=rev); self.ok("owner","tasks/t/continue",revision=rev); self.refused(409,"owner","tasks/t/continue",revision=rev+1)
+        self.attempt("failed"); self.clock += 31; self.attempt("failed"); self.clock += 7000
+        self.assertIn("5 of 5 attempts",self.claim().json()["detail"],"The attempt limit still holds")
+    def test_a_stale_lease_is_a_failure_with_a_wait(self):
+        self.claim(); self.clock += 31; self.assertIn("Waiting",self.claim().json()["detail"])
+        self.clock += 31; self.assertEqual(self.claim().json()["attempt"],2)
+        self.assertEqual([a["evidence"] for a in self.get("owner","overview")["attempts"]][0],"lease expired")
+    def test_a_third_failure_by_a_dead_worker_can_be_let_go(self):
+        self.attempt("failed"); self.clock += 700; self.attempt("failed"); self.clock += 700; self.claim(); self.clock += 31
+        self.assertIn("3 failures in a row",self.claim().json()["detail"]); t = self.task(); self.assertEqual((t["status"],t["failures"]),("failed",3)); self.assertTrue(t["held"])
+        self.ok("owner","tasks/t/continue",revision=t["revision"]); self.assertEqual(self.claim().status_code,200)
+    def test_a_reported_duration_cannot_stretch_the_wait(self):
+        self.ok("phone","tasks/t/attempt",revision=1,provider="claude",outcome="failed",evidence="x",duration_ms=10**12)
+        self.assertEqual(self.task()["retry_at"],self.clock+30); self.clock += 31; self.assertEqual(self.claim().status_code,200)
+    def test_a_cancelled_task_is_not_held(self):
+        for _ in range(3): self.attempt("failed"); self.clock += 700
+        t = self.task(); self.assertTrue(t["held"]); self.ok("phone","tasks/t/cancel",revision=t["revision"]); t = self.task()
+        self.assertEqual((t["held"],t["retry_at"]),(None,None)); self.refused(409,"owner","tasks/t/continue",revision=t["revision"])
+    def test_every_stop_has_its_own_reason_and_next_step(self):
+        t = dict(self.task(),max_attempts=5); on = [dict(name="claude",enabled=True,paused=None,detail=None)]; free = dict(stopped=False,heavy=dict(paused=False))
+        def ask(providers=on,controls=free,lease=None,**task): return agents.next_step({**t,**task},providers,controls,100,lease)
+        self.assertEqual(ask()[0],"work")
+        seen = [ask(**k) for k in (dict(providers=[dict(on[0],enabled=False)]),dict(providers=[dict(on[0],paused="quota",detail="used up")]),dict(providers=[dict(on[0],paused="billing",detail="unclear")]),
+            dict(controls=dict(free,stopped=True)),dict(controls=dict(stopped=False,heavy=dict(paused=True))),dict(held="3 failures"),dict(attempts=5),dict(status="review",review="approved"))]
+        self.assertEqual({w for w,_ in seen},{"owner"}); self.assertEqual(len({y for _,y in seen}),len(seen))
+        self.assertEqual([ask(**k)[0] for k in (dict(status="review",review="waiting"),dict(status="running"),dict(status="running",lease=dict(expired=True)),dict(blocked_by=["a"]),dict(retry_at=101),dict(retry_at=99),dict(status="accepted"),dict(status="cancelled"))],
+                         ["review","wait","retry","wait","wait","work","done","done"])
+
+    # AGENT-3 and AGENT-4
+    def test_a_repeated_or_late_finish_counts_once(self):
+        lease = self.claim().json()["lease_id"]; body = dict(lease_id=lease,outcome="passed",evidence="x")
+        first = self.post("claude","workers/finish",rid="same",**body); self.assertEqual(first.json(),self.post("claude","workers/finish",rid="same",**body).json())
+        self.refused(409,"claude","workers/finish",**body); self.assertEqual(self.task()["attempts"],1)
+        self.review(); self.ok("owner","tasks/t/accept",revision=self.task()["revision"]); self.assertEqual(self.accept().status_code,409); self.assertEqual(self.get("owner","overview")["accepted"],1)
+    def test_reasons_are_kept_and_credentials_refused(self):
+        self.refused(422,"phone","tasks/t/cancel",revision=1,reason="password: hunter2-long"); self.attempt()
+        self.review(code=422,evidence="token=abcdef123456"); self.ok("phone","tasks/t/cancel",revision=self.task()["revision"],reason="No longer needed")
+        self.assertEqual((self.task()["status"],self.task()["ended_reason"]),("cancelled","No longer needed"))
+    def test_attempt_evidence_holds_no_credential(self):
+        self.assertNotIn("abcdef123456",self.refused(422,"phone","tasks/t/attempt",revision=1,provider="claude",outcome="failed",evidence="token=abcdef123456"))
+        self.refused(422,"phone","tasks/t/attempt",revision=1,provider="claude",outcome="passed",evidence="x",command="run --password=abcdef123456")
+        lease = self.claim().json()["lease_id"]; self.refused(422,"claude","workers/finish",lease_id=lease,outcome="failed",evidence="token=abcdef123456")
+        self.ok("claude","workers/finish",lease_id=lease,outcome="failed",evidence="tests")
+    def test_unknown_usage_stays_unknown(self):
+        self.attempt(); g = self.get("owner","overview")["usage_log"]["ledger"][0]
+        self.assertEqual((g["attempts"],g["fresh_tokens"],g["model"]),(1,None,None))
+    # AGENT-5
+    def test_the_manual_way_needs_no_worker(self):
+        self.ok("owner","controls/heavy",revision=1,paused=True)
+        self.ok("phone","tasks/t/attempt",revision=1,provider="claude",outcome="passed",evidence="Done by hand",commit="a"*40)
+        self.review(commit="a"*40); self.assertEqual(self.accept().status_code,200)
+    def test_the_handoff_can_be_staged(self):
+        from handoff import parse
+        self.attempt(); d = self.get("owner","overview"); note = agents.handoff(self.task(),d["attempts"])
+        self.assertEqual(parse(note)[:2],("t-r3",6)); self.assertIn("review waiting",note)
+
+    def test_a_handoff_fits_any_task_name(self):
+        from handoff import parse
+        for id in ("job-02.sample","x"*64):
+            t = dict(id=id,revision=12,status="ready",review=None); self.assertLessEqual(len(parse(agents.handoff(t,[]))[0]),64)
+        self.assertIn("Next: Nothing",agents.handoff(dict(t,status="accepted",review="approved"),[]))
+
+@unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+class Rehearsal(unittest.TestCase):
+    def test_every_scene_on_a_real_server(self):
+        with tempfile.TemporaryDirectory() as d: seen = {x["scene"]:x["seen"] for x in agents.scenes(d)}
+        self.assertEqual(len(seen),12); self.assertEqual(seen["Accepted features, paid spend"],[3,0])
+    def test_a_read_waits_for_a_busy_database(self):
+        import sqlite3, threading
+        from acceptance import Server
+        with tempfile.TemporaryDirectory() as d:
+            s = Server(d); s.start(); self.addCleanup(s.stop); s.ok("overview")
+            lock = sqlite3.connect(s.folder/"atlas.db",isolation_level=None,check_same_thread=False); self.addCleanup(lock.close); lock.execute("BEGIN EXCLUSIVE")
+            self.assertEqual(s.call("overview")[0],503)
+            free = threading.Timer(.8,lock.rollback); free.start(); self.addCleanup(free.join)
+            self.assertIn("tasks",s.ok("overview"))
+
+    def test_only_marked_worktrees_of_dead_workers_are_removed(self):
+        import os, subprocess, sample_work
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            repo = sample_work.make(Path(d)/"repo"); git = lambda *a: subprocess.run(["git","-C",str(repo),*a],check=True,capture_output=True)
+            dead = subprocess.Popen(["true"]); dead.wait()
+            for name,branch,mark in (("atlas-work-dead","atlas/a-1",f"{dead.pid} 1"),("atlas-work-live","atlas/b-1",f"{os.getpid()} {isolated.birth(os.getpid())}"),("atlas-work-unmarked","atlas/c-1",None),("mine","atlas/d-1","1 1"),("atlas-work-mine","own-branch","1 1")):
+                (Path(d)/name).mkdir(); git("worktree","add","-q","-b",branch,str(Path(d)/name/"tree"))
+                if mark: (Path(d)/name/"worker").write_text(mark)
+            self.assertEqual(isolated.tidy(repo),["atlas/a-1"])
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()),["atlas-work-live","atlas-work-mine","atlas-work-unmarked","mine","repo"])
+
+    def test_a_worker_killed_while_git_made_its_worktree_does_not_stop_the_next(self):
+        import os, subprocess, sample_work
+        from pathlib import Path
+        dead = subprocess.Popen(["true"]); dead.wait()
+        for part in ("commondir","HEAD",None):
+            with self.subTest(part), tempfile.TemporaryDirectory() as d:
+                repo = sample_work.make(Path(d)/"repo"); git = lambda *a: subprocess.run(["git","-C",str(repo),*a],capture_output=True,text=True)
+                def half(name,mark,empty):
+                    home = Path(d)/name; home.mkdir(); (home/"worker").write_text(mark); before = set((repo/".git/worktrees").glob("*"))
+                    self.assertEqual(git("worktree","add","-q","-b","atlas/"+name,str(home/"tree")).returncode,0)
+                    entry, = set((repo/".git/worktrees").glob("*"))-before; (entry/"locked").write_text("initializing\n")
+                    if empty: (entry/empty).write_text("")
+                    return home,entry
+                live = half("atlas-work-live",f"{os.getpid()} {isolated.birth(os.getpid())}",None); own = half("mine","1 1",None)
+                gone = half("atlas-work-dead",f"{dead.pid} 1",part)
+                if part=="commondir": self.assertIn("commondir",git("worktree","list").stderr)      # the fault itself
+                self.assertEqual(isolated.tidy(repo),["atlas-work-dead"])
+                self.assertEqual([p.exists() for p in (*gone,*live,*own)],[False,False,True,True,True,True])
+                self.assertEqual(git("worktree","add","-q","-b","atlas/next",str(Path(d)/"next")).returncode,0)
+
+    def test_a_live_worker_keeps_its_folder_even_without_its_worktree(self):
+        import os, subprocess, sample_work
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            repo = sample_work.make(Path(d)/"repo"); home = Path(d)/"atlas-work-live"; home.mkdir()
+            subprocess.run(["git","-C",str(repo),"worktree","add","-q","-b","atlas/b-1",str(home/"tree")],check=True,capture_output=True)
+            (home/"worker").write_text(f"{os.getpid()} {isolated.birth(os.getpid())}"); shutil.rmtree(home/"tree")
+            self.assertEqual(isolated.tidy(repo),[]); self.assertTrue((home/"worker").exists())
+
+if __name__=="__main__": unittest.main()

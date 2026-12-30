@@ -1,0 +1,194 @@
+# Your apps
+
+*Last edited 30 December 2026.*
+
+This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
+
+**What you can try on this page uses made-up data.** In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Nothing is connected to your bank or your home. Words you do not know are in the [glossary](8-Glossary.md).
+
+## Before you try anything
+
+Your own records for Job Search, GigCheck and Finance are inside Atlas, in the **Apps** section. See [Using Atlas](2-Using-Atlas.md). The steps below let you try each part on its own.
+
+Work in a practice copy, because some commands create or replace files:
+
+1. On the main page of the repository on GitHub, choose **Code**, then **Download ZIP**. Unzip it. This folder is yours to break.
+2. Some parts are a page you open by double-clicking the file. Those need nothing else.
+3. The other parts need Python, a free program that runs the code. Install version 3.12 or newer from python.org.
+4. To run a command, open the folder named in that section in File Explorer. Click the address bar, type `powershell` and press Enter. Paste the command into the window that opens.
+
+Results are printed as plain text, often with curly brackets. That is normal.
+
+## Job Search
+
+**What it is for.** Sorting job openings and remembering which ones you applied to and when to follow up.
+
+**What it can do today**
+
+- Put each job in one of four groups: ready, compromise, review or excluded, with the reasons. A job with missing facts goes to review. It never counts as a pass.
+- Give ready and compromise jobs a score out of 100. It helps you decide. It is not your odds of an offer.
+- Record each stage, such as applied or interview, and refuse a second application to the same job.
+- List follow-ups that are due. Atlas also shows them as overdue and due today, and shows how many applications were answered each week.
+
+**Try it.** In the `jobs` folder:
+
+    python jobsearch.py screen synthetic_jobs.json
+
+You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
+
+**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. The older app's rules for keeping or dropping a posting are in Atlas too, but nothing uses them yet.
+
+**Not yet.** It does not search for jobs, send applications or remind you, and you cannot change a decision in Atlas. New postings in the older app do not come over by themselves. The follow-up split has been built, and your decision on that demonstration is still open.
+
+## GigCheck
+
+**What it is for.** Checking whether a delivery offer is worth it, and what a finished shift really earned.
+
+**What it can do today**
+
+- Work out the hourly result of an offer after driving costs, counting every mile and minute.
+- Log real shifts and show what is left after costs and money set aside for tax.
+- Draw a card of minimum payouts that you can save as a picture.
+- Compare what you were paid for packing jobs with what you were owed.
+- Compare a shift's forecast pay, miles and minutes with what happened. You see this part in Atlas.
+
+**In Atlas.** Atlas has its own GigCheck page that keeps your shifts, weekly goal and costs, so they are still there after a reload.
+
+**Try it.** Open `GigCheck-Lab.html` in the `gigcheck` folder with your browser. Press **Calculate** on the example offer. It should say it is below target, at $20.06 an hour, and that the minimum payout is $20.89. Use it only while parked.
+
+**Not yet.** It cannot read offers from any delivery app. The practice page forgets your shifts when you close or reload it, so export them first. Neither page has been tried on a real iPhone.
+
+## Finance
+
+**What it is for.** Checking that your records match your bank statement, and planning ahead.
+
+**What it can do today**
+
+- Read transactions from a CSV file, a simple kind of spreadsheet file, without counting the same statement twice.
+- Compare the calculated balance with the balance on the statement.
+- Mark bills as paid, different, missing or upcoming, and show how long the cash lasts. If you paid less than a bill, the rest still counts as owed.
+- Show simple plans for income, a move and paying off a loan.
+
+**Try it.** Open `finance-demo.html` in the `finance` folder. The calculated balance should be $2,150.00, with a difference of $0.00. The figures are fixed examples, so there is nothing to type.
+
+**In Atlas.** You can read the records copied from your older Finance app: net worth, accounts, two months of spending, what needs attention and every transaction. The page always says how old they are.
+
+**Not yet.** Atlas has no bank connection, so the copy gets older every day. Bills, budget and how long the cash lasts are not worked out from your own records yet, and nothing can be edited. It does not give tax advice.
+
+## Finance and GigCheck bridge
+
+**What it is for.** Carrying finished shifts from GigCheck to Finance without counting any twice.
+
+**What it can do today.** It reads a GigCheck export, checks every sum again, and stores each shift once. If a shift has changed since the last import, it refuses the whole file and changes nothing. It keeps shifts apart from bank deposits, so the same money is not counted as income twice.
+
+**Try it.** In the `bridge` folder:
+
+    python -c "import sqlite3, bridge; c=sqlite3.connect(':memory:'); bridge.setup(c); print(bridge.import_csv(c,open('sample-GigCheck-shifts.csv').read())); print(bridge.summarize(c))"
+
+The first line should say 4 shifts were added. The next one shows `spendableCents` as 9271, which is $92.71.
+
+**Not yet.** There is no button for bringing in your own export, and it does not match shifts to bank deposits. GigCheck and Finance also set tax money aside in different ways. For the same $100 shift, GigCheck shows $59.00 to spend and the Finance demo shows $63.20. That is known and is not a sum gone wrong. You will need to choose one rule before real use.
+
+## Media
+
+**What it is for.** Bringing in video files you own safely, playing one by its exact title, and working out what cancelled subscriptions save.
+
+**What it can do today.** It holds a new file in a separate folder, called quarantine, until it is complete, is the kind of file it claims to be, and has passed a virus scan. It never replaces a file already in the library. Playing uses a pretend player.
+
+**Try it.** In the `media` folder:
+
+    python -c "import media; print(media.play(media.SamplePlayer(['Sample Film']),'Sample Film'))"
+
+It should say the pretend screen is awake and playing Sample Film. Change the last `Sample Film` to another title and it refuses.
+
+**Not yet.** No TV or media server is connected, and there is no page for adding files. Jellyfin, the program planned for real playback, has a settings file but has never been started. It would play only while the desktop is on. A real import also needs a virus scanner installed.
+
+## Radio
+
+**What it is for.** Reading public weather alerts from a radio receiver. It only listens.
+
+**What it can do today.** It decodes the short digital message at the start of a weather alert from a sound file. Atlas has a page for these alerts and never keeps the sound.
+
+**Try it.** The project has no sound file, so the first command makes one. In the `sdr` folder:
+
+    python -c "import sdr; sdr.write_wav('sample.wav', sdr.encode(['ZCZC-WXR-RWT-000000+0015-3621200-SAMPLE  -']))"
+    python sdr.py sample.wav
+
+It should print the message, with `"copies": 3` and `"minutes": 15`. This is a made-up weekly test, not an alert.
+
+**Not yet.** No receiver is connected and it has never heard a real broadcast. **Never use it as your warning system.** No alert on the page does not mean there is no danger.
+
+## Home and voice scenes
+
+**What it is for.** Setting lights to suit a moment, such as evening, movie or goodnight, and later asking for it by voice.
+
+**What it can do today.** Nine scenes exist for pretend lights in five rooms. Atlas understands a small set of typed phrases that stand in for speech, but only in its tests. There is no box for them on the page. The **Home** section in Atlas has pretend light and desktop buttons.
+
+**Try it.** In the `home` folder:
+
+    python validate.py
+
+It runs nine checks on the scenes and should end with `OK`. It shows no picture of the lights.
+
+**Not yet.** No lamp, TV, speaker or microphone is connected. The scenes have never run in Home Assistant, the free home control program they are written for.
+
+## Monitoring
+
+**What it is for.** Seeing whether your computers and backups are well, and never showing an old reading as if it were new.
+
+**What it can do today.** The demo page shows made-up computers, power and weather. A second tool, `watch.py`, is meant to run on another computer and notice if Atlas goes silent. It says so after three failed checks in a row.
+
+**Try it.** Open `dashboard.html` in the `monitoring` folder. Change **Scenario** from Mixed state to Known outage and see how the cards change.
+
+**Not yet.** The page never refreshes and watches nothing real. `watch.py` is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, `checkin.py`, lets a free outside service email you when Atlas goes silent. It is made for Linux so far, and it would also write whenever you switch the desktop off.
+
+## Pi-hole home DNS
+
+**What it is for.** Blocking many adverts for every device at home. DNS is the internet's address book, and Pi-hole is a free program that refuses to look up known advert addresses.
+
+**What it can do today.** The settings file and an install guide are ready, and the settings have started a real Pi-hole once, in a throwaway test in the cloud. Atlas's **Network** section can display Pi-hole readings and practise changes, but it sends nothing to a Pi-hole.
+
+**Try it.** There is no practice version. Read [the guide](../network/PIHOLE.md), and do not run its commands to experiment. They need a computer that is always on.
+
+**Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
+
+## Burble
+
+**What it is for.** Scoring the weather at a drop zone for skydiving.
+
+**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. **It is weather arithmetic, not a safety decision.**
+
+**Try it.** In the `burble` folder, with Node, a free program that runs this kind of code:
+
+    node test.js
+
+**Not yet.** It fetches no weather and has no page in Atlas.
+
+## Parked projects
+
+**What they are for.** Pilot Dashboard, Verbal Dashboard and a GPS device are older ideas on hold. The [parked notes](../parked/README.md) say what is known.
+
+**What it can do today.** Only one small file check exists, for the GPS idea.
+
+**Try it.** In the `parked` folder:
+
+    python archive_fixture.py
+
+It should report 3 rows, 1 of them invalid on purpose.
+
+**Not yet.** None of the three can be used from here. Work restarts only if you decide so.
+
+## Your older programs
+
+These may still run on your Windows desktop. Each keeps its own data.
+
+| Program | What Atlas has of it |
+|---|---|
+| Finance | Its records can be copied over, and a page to read them |
+| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them |
+| GigCheck | Its shifts and settings can be copied over, and a full page |
+| Burble | Its weather scores, without a page |
+| Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
+| Harness | Nothing. You decided not to bring it over |
+
+**Atlas does not replace any of them yet.** Keep using them. Do not delete, move or copy over them because something here has the same name. [Home setup](4-Home-Setup.md) explains how each is saved and checked first.

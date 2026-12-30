@@ -1,0 +1,318 @@
+"""Run one scripted worker in its own Git worktree and report its diff, test and log to Atlas.
+
+The commands come from whoever starts this program, never from Atlas. It only works on a repository
+marked disposable (git config atlas.disposable true) that has no remotes. With --box the work and its test run in
+a throwaway container (box.py). Without it they run as you, and a worktree is no sandbox, so give it only work you trust.
+"""
+import argparse, ctypes, json, os, posixpath, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
+from pathlib import Path
+import screen
+from box import NOTES, Bad, Box, quiet
+from providers import PROVIDERS, Off, program
+from settings import setting
+from worker import post
+
+FOLDER,OLD_FOLDER = "atlas-work-","relay-work-"   # the older name, from when Atlas's portal was called Relay
+LIMIT = 48_000   # characters of diff or log sent to Atlas
+LOUD = 32<<20    # bytes a program may print before it is ended, so that it cannot fill the disk
+
+class Ended(Exception): pass
+class Refused(Ended): """Git would not do something."""
+
+def git(repo,*args,check=True,attributes=None):
+    # No hooks and no prompts, whatever the repository's own configuration says.
+    for tries in (4,3,2,1):
+        r = subprocess.run(["git","-C",str(repo),"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false","-c","core.autocrlf=false","-c","user.name=Atlas worker",
+            "-c","user.email=worker@example.invalid",*args],capture_output=True,text=True,errors="replace",env={**clean("/nonexistent"),"GIT_TERMINAL_PROMPT":"0",**({"GIT_ATTR_SOURCE":attributes} if attributes else {})})
+        # Git reads every worktree's files, and stops if another worker is half way through adding or removing one. It is over in a moment.
+        if not (r.returncode and tries>1 and args[0]=="worktree" and "/commondir" in r.stderr): break
+        time.sleep(.1)
+    if check and r.returncode: raise Refused(f"git {args[0]} failed: {r.stderr.strip()[:200]}")
+    return r.stdout
+def clean(home,**extra):
+    return {**{k:os.environ[k] for k in ("PATH","LANG","LD_LIBRARY_PATH") if k in os.environ},"HOME":str(home),"PYTHONDONTWRITEBYTECODE":"1",**extra}
+def usable(repo):
+    if "true" not in [git(repo,"config","--get",k,check=False).strip() for k in ("atlas.disposable","relay.disposable")]:
+        raise Ended("This repository is not marked disposable. See isolated.py")
+    if git(repo,"remote").strip(): raise Ended("This repository has a remote. Use a disposable copy without one")
+def birth(pid):
+    """When a process started, or None if it is gone or only waiting to be collected. A reused number has another start."""
+    try: fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+    except OSError: return None
+    return None if fields[0]=="Z" else fields[19]
+def inside(path):
+    """A protected path as Git writes it. One that could never match would protect nothing."""
+    p = posixpath.normpath(path)
+    if not path or p.startswith(("/","../")) or p=="..": raise Ended("A protected path must be inside the repository")
+    return p
+def half_made(repo):
+    """Remove worktrees whose worker was killed while Git was still making them. One such leftover can make Git refuse every later job."""
+    gone,shared = [],Path(repo)/git(repo,"rev-parse","--git-common-dir").strip()
+    for entry in sorted(shared.glob("worktrees/*")):
+        try:
+            if not (entry/"locked").read_text().startswith("initializing"): continue      # Git's own word until it is done
+            tree = Path((entry/"gitdir").read_text().strip()).parent; pid,began = (tree.parent/"worker").read_text().split()
+        except (OSError,ValueError): continue
+        if tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)) or birth(pid)==began: continue
+        shutil.rmtree(entry,ignore_errors=True); shutil.rmtree(tree.parent,ignore_errors=True); gone.append(tree.parent.name)
+    return gone
+def tidy(repo):
+    """Remove worktrees whose worker was killed. Only ones this program made and marked, never a live one or your own."""
+    gone = []
+    if birth(os.getpid()) is None: return gone   # no /proc here, so nothing can be shown to be dead
+    gone += half_made(repo)
+    for block in git(repo,"worktree","list","--porcelain").split("\n\n"):
+        found = dict(line.partition(" ")[::2] for line in block.splitlines())
+        tree = Path(found.get("worktree",""))
+        if not found.get("branch","").startswith(("refs/heads/atlas/","refs/heads/relay/")) or tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)): continue
+        try: pid,began = (tree.parent/"worker").read_text().split()
+        except (OSError,ValueError): pid,began = None,None
+        if tree.exists() if pid is None else birth(pid)==began: continue   # alive, or not certain
+        git(repo,"worktree","remove","--force",str(tree),check=False); git(repo,"worktree","prune",check=False)
+        shutil.rmtree(tree.parent,ignore_errors=True); gone.append(found["branch"].removeprefix("refs/heads/"))
+    return gone
+def clash(a,b):
+    """Whether two places a job writes to are the same, or one is inside the other. None is nowhere. Windows does not tell upper from lower case."""
+    if not a or not b: return False
+    a,b = a.lower()+"/",b.lower()+"/"
+    return a.startswith(b) or b.startswith(a)
+CUT = "\n... middle removed ...\n"
+def shorten(text):
+    """The start and the end of a long text. It is cut between two lines if there are any near, so that no half of a key is left that nobody would know."""
+    if len(text)<=LIMIT: return text
+    first,last = text[:LIMIT//4],text[-LIMIT*3//4:]
+    return (first[:first.rfind("\n")] if "\n" in first[-4096:] else first)+CUT+(last[last.find("\n")+1:] if "\n" in last[:4096] else last)
+def shorten_before(text): return text if len(text)<=LIMIT else text[:LIMIT//4]+CUT+text[-LIMIT*3//4:]      # how results were cut until 30 December 2026
+
+class Lease:
+    """Keeps the lease alive in the background and notices when Atlas ends it."""
+    def __init__(self,base,token,claim,ttl):
+        self.began,self.base,self.token,self.ttl,self.claim = time.monotonic(),base,token,ttl,claim
+        self.length = claim["expires_epoch"]-claim["started_epoch"]
+        self.over,self.done,self.drain = None,threading.Event(),False
+        threading.Thread(target=self.beat,daemon=True).start()
+    def beat(self):
+        while not self.done.wait(max(.3,min(5,self.ttl/6))):
+            try:
+                said = post(self.base,self.token,"heartbeat",dict(lease_id=self.claim["lease_id"],ttl=self.ttl),2)
+                self.length,self.drain = said["expires_epoch"]-self.claim["started_epoch"],self.drain or said["drain"]      # once asked, it may stop even if the mode changes back
+            except urllib.error.HTTPError as e:
+                if e.code<500: self.over = "Atlas ended this run"; return
+            except (OSError,ValueError): pass  # keep working until the lease runs out
+    def left(self): return self.length-(time.monotonic()-self.began)
+    def check(self):
+        if self.over: raise Ended(self.over)
+        if self.left()<=0: raise Ended("This run is out of time")
+
+STOPPED_EARLY = 75      # how a program says that it saved its state and stopped because it was asked
+class Progress:
+    """How a program that can stop early talks to its worker: two files outside its folder.
+    ATLAS_STATE holds {"step": 3, "state": "..."}. It is there at the start if an earlier attempt came that far, and the program
+    replaces it after each step. The state must hold all it needs to go on: its folder starts empty of earlier work. It may add "released": false
+    while something it started still holds memory. ATLAS_DRAIN appears when it should stop. It then ends with exit 75 after its last saved step."""
+    def __init__(self,lease,folder,saved):
+        self.lease,self.state,self.ask,self.step,self.refused = lease,Path(folder)/"state.json",Path(folder)/"drain",saved["step"] if saved else 0,None
+        if saved: self.state.write_text(json.dumps(dict(step=saved["step"],state=saved["state"])),encoding="utf-8")
+        self.env = dict(ATLAS_STATE=str(self.state),ATLAS_DRAIN=str(self.ask)); self.free = None
+    def look(self,patience=2):
+        if self.lease.drain and not self.ask.exists(): self.ask.touch()
+        try: said = json.loads(self.state.read_text(encoding="utf-8"))
+        except (OSError,ValueError,RecursionError): return
+        if not isinstance(said,dict): return
+        self.free = said.get("released"); step,state = said.get("step"),said.get("state")
+        if type(step) is not int or not isinstance(state,str) or step<=self.step or self.refused and step<=self.refused[0]: return
+        # A step that cannot be saved costs only itself. The work goes on, and the log says so.
+        try: post(self.lease.base,self.lease.token,"checkpoint",dict(request_id=f"{self.lease.claim['lease_id']}-{step}",lease_id=self.lease.claim["lease_id"],step=step,state=state),patience); self.step = step
+        except urllib.error.HTTPError as e:
+            if e.code<500: self.refused = step,e.code
+        except (OSError,ValueError): pass      # it is tried again at the next look, as the same request, in case only the answer was lost
+class Inside(Progress):
+    """The same two files, for a program in a sandbox. They are copied in and out, because the sandbox shares no folder."""
+    def __init__(self,lease,folder,saved): super().__init__(lease,folder,saved); self.env = dict(ATLAS_STATE=NOTES+"/state.json",ATLAS_DRAIN=NOTES+"/drain"); self.box,self.due,self.asked = None,0,False
+    def enter(self,box):
+        self.box = box
+        if self.state.exists():
+            with tempfile.TemporaryDirectory() as d: shutil.copy(self.state,d); box.put(d,NOTES)
+    def look(self,patience=None):
+        if patience is None and time.monotonic()<self.due: return      # each look costs Docker a little
+        if self.lease.drain and not self.asked: self.box.ask(); self.asked = True
+        if said := self.box.note("state.json"): self.state.write_bytes(said)
+        super().look(2 if patience is None else patience); self.due = time.monotonic()+.5
+def gone(group):
+    """Whether nothing of this process group is left. What was just killed gets a moment to disappear."""
+    for _ in range(20):
+        try: os.killpg(group,0)
+        except ProcessLookupError: return True
+        except PermissionError: pass
+        time.sleep(.05)
+    return False
+LIBC = ctypes.CDLL(None) if sys.platform=="linux" else None
+def tied(parent):
+    """Runs in the new program before it starts. If its worker is killed outright, Linux ends it too, so that it never works
+    beside whoever takes the job over. Helpers that it started itself are not covered."""
+    if not LIBC: return
+    LIBC.prctl(1,signal.SIGKILL)      # PR_SET_PDEATHSIG
+    if os.getppid()!=parent: os._exit(1)      # the worker died before that took hold
+def run(cmd,cwd,env,lease,progress=None):
+    """Run a command, but never past the lease. Its whole process group goes with it."""
+    me,loud = os.getpid(),False
+    with tempfile.TemporaryFile() as out:
+        p = subprocess.Popen(cmd,cwd=cwd,env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=lambda:tied(me))
+        try:
+            while p.poll() is None:
+                lease.check()
+                if progress: progress.look()
+                if os.fstat(out.fileno()).st_size>LOUD: loud = True; break
+                time.sleep(.05)
+            if progress: progress.look(max(0,lease.left()))
+        finally:
+            try: os.killpg(p.pid,signal.SIGKILL)
+            except (ProcessLookupError,PermissionError): pass
+            p.wait()
+        lease.empty = gone(p.pid)
+        out.seek(0)
+        return p.returncode or int(loud),out.read(LOUD).decode(errors="replace")+("\nEnded, because it printed too much" if loud else "")
+def boxed(image,cmd,tree,env,lease,progress=None,take=False):
+    """Run a command on a copy of the tree in a fresh sandbox. Returns its exit code, its output and why its files could not be taken over."""
+    bad = None
+    with Box(image) as b:
+        b.put(tree,seconds=lease.left())
+        if progress: progress.enter(b)
+        code,log = run(b.command(cmd,**env),tree,quiet(),lease,progress)
+        if take:
+            try: b.take(tree,min(60,lease.left()))
+            except Bad as e: bad = str(e)
+            if b.left_out: log += "\nLeft in the sandbox: "+", ".join(b.left_out)
+    lease.empty = b.gone
+    return code,log,bad
+
+class Unfit(Exception): pass
+def shown(tree,base,commit):
+    """A change as Atlas stores it. The full names of the contents stand for what text cannot show, such as a picture."""
+    return git(tree,"diff","--full-index","--no-color","--no-ext-diff","--no-textconv",base,commit,attributes=commit)
+def there(tree,commit): return git(tree,"rev-parse","-q","--verify",commit+"^{commit}",check=False).strip()==commit
+def merged(tree,inputs):
+    """Inputs that the repository already holds, by a merge of their own commit or of something made from them."""
+    made,done = {i["task"]:i["made_from"] for i in inputs},set()
+    todo = [i["task"] for i in inputs if i["diff"] is not None and there(tree,i["commit"]) and not git(tree,"rev-list","-1",i["commit"],"^HEAD").strip()]
+    while todo:
+        if (t := todo.pop()) not in done: done.add(t); todo += made.get(t,[])
+    return done
+def left_out(given,done=()):
+    """The first lines of the log: which inputs the worker did not get from here, and why."""
+    if not given["workflow"]: return ""
+    absent,had = [i["task"] for i in given["inputs"] if i["diff"] is None],[i["task"] for i in given["inputs"] if i["diff"] is not None and i["task"] in done]
+    return (f"Not put in, as Atlas has no stored change: {', '.join(absent)}\n" if absent else "")+(f"Not put in, as the repository has merged it before: {', '.join(had)}\n" if had else "")
+def build_on(tree,given,folder):
+    """Put the accepted results of the same workflow into the worktree first, and return the commit that holds them.
+    The worker's own change is then measured from there, so it never claims somebody else's work."""
+    if not given["workflow"]: return None
+    done = merged(tree,given["inputs"])
+    for i in given["inputs"]:
+        if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
+        patch = Path(folder)/"input.diff"
+        # Only Git's own copy is exact. The text in Atlas is what was read and accepted, so the two have to agree.
+        if known := there(tree,i["base"]) and there(tree,i["commit"]):
+            change = shown(tree,i["base"],i["commit"])
+            if not any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before)): raise Unfit(f"The stored change of {i['task']} is not what was accepted")
+        if i["task"] in done: continue      # left_out() names it
+        if not known: raise Unfit(f"The change of {i['task']} is not in this repository, so it cannot be handed on")
+        git(tree,"diff","--binary","--no-ext-diff","--no-textconv",f"--output={patch}",i["base"],i["commit"])
+        try: git(tree,"apply","--index","--3way",str(patch))
+        except Ended: raise Unfit(f"The change of {i['task']} does not fit with the others") from None
+    git(tree,"commit","--allow-empty","-qm","Atlas inputs "+", ".join(f"{i['task']} attempt {i['attempt']}" for i in given["inputs"]))
+    return git(tree,"rev-parse","HEAD").strip()
+def work(a,token,repo,lease,folder):
+    tree,attempt = Path(folder)/"tree",lease.claim["attempt"]
+    (Path(folder)/"worker").write_text(f"{os.getpid()} {birth(os.getpid())}")
+    base = git(repo,"rev-parse","HEAD").strip()
+    git(repo,"worktree","add","-q","-B",f"atlas/{a.task}-{attempt}",str(tree),base)
+    try:
+        try: given = post(a.base,token,f"leases/{lease.claim['lease_id']}/inputs",None,max(0,lease.left()))
+        except urllib.error.HTTPError as e: raise Ended("Atlas ended this run" if e.code<500 else f"Atlas is in trouble: {e.code}") from None
+        absent = left_out(given,merged(tree,given["inputs"]) if given["workflow"] else ())
+        base = build_on(tree,given,folder) or base
+        home = Path(folder)/"home"; home.mkdir()
+        env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
+        progress = (Inside if a.box else Progress)(lease,folder,given["checkpoint"]) if a.can_yield else None
+        told = {**env,**progress.env} if progress else env
+        if a.box: code,log,bad = boxed(a.box,a.work,tree,told,lease,progress,take=True); absent = "Ran in a sandbox\n"+absent
+        else: code,log = run(a.work,tree,told,lease,progress)
+        # Its programs are gone, and it did not say itself that something is still held.
+        freed = dict(released="yes" if lease.empty and (not progress or progress.free is not False) else "no")
+        if progress and progress.refused: absent += f"Atlas refused to save step {progress.refused[0]} ({progress.refused[1]}), so a later run starts from step {progress.step}\n"
+        if progress and code==STOPPED_EARLY and lease.drain: return dict(outcome="yielded",evidence=f"Stopped when asked, after step {progress.step}",**freed)
+        seen = a.provider and PROVIDERS[a.provider].read(code,log)
+        if seen and seen.state in ("quota","billing"):
+            return dict(outcome="paused",evidence=seen.detail,pause=dict(reason=seen.state,detail=seen.detail,resets_at=seen.resets_at),**freed)
+        if bad: return dict(outcome="failed",evidence=bad[:400],**freed)
+        # Start the index again from the base, so a worker cannot hide a change by marking a file as skipped.
+        try:
+            git(tree,"read-tree",base); git(tree,"add","-A")
+            changed = git(tree,"diff","--cached","--name-only","--no-renames","-z",base).split("\0")[:-1]
+            if changed: git(tree,"commit","--allow-empty","-qm",f"Atlas {a.task} attempt {attempt}")
+            commit,diff = git(tree,"rev-parse","HEAD").strip(),shown(tree,base,"HEAD")
+        # Without a recorded failure the job would be tried for ever. Git's own words name files, and Atlas would refuse a name that looks like a secret.
+        except Refused: return dict(outcome="failed",evidence="The work left files that Git does not take",**freed)
+        guarded = [f for f in changed if any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
+        # The test runs even after a bad start, so the log shows what state the work was in.
+        tested,text = boxed(a.box,a.test,tree,env,lease)[:2] if a.box else run(a.test,tree,env,lease)
+        if not lease.empty: freed = dict(released="no")
+        problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
+                   "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
+        log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
+        return dict(outcome="failed" if problem else "passed",evidence=problem or f"The test passed. {len(changed)} files changed",
+            **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
+            **freed,result=dict(base=base,commit=commit,diff=shorten(diff.replace(token,"[removed]")),log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
+    except (Unfit,Bad) as e: return dict(outcome="failed",evidence=str(e)[:400])
+    finally: git(repo,"worktree","remove","--force",str(tree),check=False)
+
+def sign_in(box,cmd):
+    """Run one short command, in the sandbox if there is one."""
+    if box:
+        with Box(box) as b: return subprocess.run(b.command(cmd),env=quiet(),stdin=subprocess.DEVNULL,capture_output=True,text=True,errors="replace",timeout=20)
+    with tempfile.TemporaryDirectory() as home: return subprocess.run(cmd,cwd=home,env=clean(home),capture_output=True,text=True,timeout=20)
+def main():
+    p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("task"); p.add_argument("revision",type=int)
+    p.add_argument("--base",default="http://127.0.0.1:8876")
+    p.add_argument("--repo",required=True)
+    kind = p.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--work",type=json.loads,help='the worker command as a JSON list')
+    kind.add_argument("--provider",choices=sorted(PROVIDERS),help="use a provider adapter. Only fake programs can run")
+    p.add_argument("--agent",help="whose job this is. Atlas then checks that agent's switch and provider")
+    p.add_argument("--version",type=int,help="which version of that agent. Atlas refuses any but the one that applies now")
+    p.add_argument("--prompt",default="Finish the task")
+    p.add_argument("--effort",choices=["low","medium","high"],help="left out, the provider decides and Atlas shows unknown")
+    p.add_argument("--box",metavar="IMAGE",help="run the work and its test in this sandbox image. See box.Dockerfile")
+    p.add_argument("--fake",type=json.loads,help="the fake provider command as a JSON list")
+    p.add_argument("--test",type=json.loads,required=True,help='the test command as a JSON list')
+    p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
+    p.add_argument("--ttl",type=int,default=30)
+    p.add_argument("--can-yield",action="store_true",help="the program saves its state and stops when asked. See Progress")
+    a = p.parse_args()
+    token = setting("WORKER_TOKEN")
+    if not token: p.error("Set ATLAS_WORKER_TOKEN privately")
+    try:
+        a.protect = [inside(p) for p in a.protect]
+        usable(a.repo)
+        tidy(a.repo)
+        if a.provider:
+            chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake)
+            a.work = [*stand_in,*chosen.command(a.prompt,a.effort)[1:]]
+            r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]])
+            if not chosen.included(r.returncode,r.stdout+r.stderr):
+                detail = f"{a.provider} is not signed in with a subscription"
+                post(a.base,token,"pause",dict(reason="billing",detail=detail),area="providers/"+a.provider)
+                raise Ended(detail)
+        elif a.box: sign_in(a.box,["true"])      # so that nothing is claimed without a working sandbox
+        lease = Lease(a.base,token,post(a.base,token,"claim",dict(task_id=a.task,revision=a.revision,adapter=a.provider or "isolated",ttl=a.ttl,**({"agent":a.agent} if a.agent else {}),**({"version":a.version} if a.version else {}),can_yield=a.can_yield)),a.ttl)
+        try:
+            with tempfile.TemporaryDirectory(prefix=FOLDER) as folder: report = work(a,token,a.repo,lease,folder)
+            print(json.dumps(post(a.base,token,"finish",dict(lease_id=lease.claim["lease_id"],**report),max(0,lease.left()))))
+        finally: lease.done.set()
+    except (Ended,Off) as e: sys.exit(str(e))
+    except urllib.error.HTTPError as e: sys.exit(f"Atlas refused: {e.code} {e.read(300).decode(errors='replace')}")
+    except (OSError,subprocess.SubprocessError) as e: sys.exit(f"Could not run: {e}")
+
+if __name__=="__main__": main()

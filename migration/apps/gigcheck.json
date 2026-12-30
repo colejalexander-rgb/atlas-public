@@ -1,0 +1,23 @@
+{
+ "app": "GigCheck",
+ "source": {
+  "repository": "unknown",
+  "commit": "unknown"
+ },
+ "port": "unknown",
+ "data": [],
+ "writer": {
+  "before": "unknown",
+  "after": "unknown"
+ },
+ "backup": {
+  "location": "unknown",
+  "at": "unknown"
+ },
+ "restore_check": {
+  "result": "unknown",
+  "at": "unknown"
+ },
+ "rollback": [],
+ "notes": "The real app has not been inspected. Fill this in at home from the desktop, not from memory."
+}

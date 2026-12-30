@@ -1,0 +1,43 @@
+{
+  "home": {"state": "OH", "move_to": ["Texas"]},
+  "commute": {
+    "ideal": 10, "acceptable": 25, "max": 40, "unlisted_is_far": true,
+    "towns": {"Sampleville": 5, "Exampleton": 20, "Mount Sample": 25, "Fort Example": 35, "LaSample": 30, "Demo Ridge": 45, "Farsample": 70, "Testburg": 12}
+  },
+  "weights": {"remote": 0.95, "local_ideal": 0.9, "local_ok": 0.8, "local_stretch": 0.6, "commute_unverified": 0.4, "relocate": 0.2, "unknown": 0.3},
+  "employers": {
+    "aliases": {"Sample Blooms Outlet": "Sample Blooms", "Demo Area Nursery": "Demo Nursery"},
+    "starts_with": {"City of Sampleville": "City of Sampleville", "SG Exampleton": "Sample Gardens"}
+  },
+  "titles": {
+    "families": {
+      "plants": ["plant care", "seed packer", "nursery", "bulb"],
+      "shop": ["shop staff", "till", "stock keeper"],
+      "grounds": ["gardener", "pot washer", "path layer"]
+    },
+    "generic": ["helper", "assistant"],
+    "context": [
+      {"family": "plants", "terms": ["seedlings", "compost", "pruning"], "over": ["grounds"]},
+      {"family": "shop", "terms": ["window display", "price tags", "deliveries"], "over": []}
+    ],
+    "roles": ["helper", "assistant", "planner"],
+    "off_lane": ["\\bkitchen\\b", "\\bcar\\b"],
+    "adjacent": false, "min_similarity": 0.1,
+    "exclude": ["\\bsenior\\b", "\\bsr\\.?\\b", "\\bstaff\\b", "\\bhead\\b", "\\bmanager\\b", "\\bnight\\b", "\\bdriver\\b"],
+    "in_lane": ["plants", "shop"], "exclude_unless_in_lane": ["\\bnight\\b"],
+    "senior_max_years": 2
+  },
+  "pay": {"floor": 50000, "target": 60000},
+  "years": {"stretch": 1, "max": 3},
+  "max_age_days": 45,
+  "direct_sources": ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "workday", "icims", "ultipro", "oracle", "neogov", "taleo_tbe", "adp", "rippling", "paylocity"],
+  "licenses": ["pesticide", "forklift"],
+  "conflict": {
+    "name": "Petalworks", "products": ["Trellis", "Rootmap"],
+    "not_followed_by": ["street", "corner"], "not_in_title": ["paints", "tools"],
+    "credentials": ["badge", "training"], "holder": "trained",
+    "competitors": ["Bloomdemo"], "clear_employers": ["Cleared Example"],
+    "field": "garden", "field_words": ["garden", "gardens", "orchard", "seedlings"],
+    "show_red": false
+  }
+}

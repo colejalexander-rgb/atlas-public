@@ -1,0 +1,78 @@
+"""The desktop backup on made-up databases. No Docker is used."""
+import io, json, shutil, sqlite3, subprocess, sys, tempfile, unittest
+from contextlib import closing, redirect_stdout
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import desktop_backup as b
+
+class Backup(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
+        self.live,self.to = Path(d.name)/"live.db",Path(d.name)/"copies"
+        with closing(sqlite3.connect(self.live)) as c, c:
+            for t in b.recovery.REQUIRED: c.execute(f'CREATE TABLE "{t}"(x)')
+            c.execute("DROP TABLE audit"); c.execute("CREATE TABLE audit(at,actor,action,result)")
+            c.execute("DROP TABLE identities"); c.execute("CREATE TABLE identities(name,revoked)")
+            c.execute("DROP TABLE attempts"); c.execute("CREATE TABLE attempts(outcome,evidence)")
+            c.execute("DROP TABLE tasks"); c.execute("CREATE TABLE tasks(title,status,revision)"); c.execute("INSERT INTO tasks VALUES('Sample','ready',1)")
+            c.execute("DROP TABLE worker_leases"); c.execute("CREATE TABLE worker_leases(status)")
+            c.execute("DROP TABLE device_state"); c.execute("CREATE TABLE device_state(state,revision)")
+        self.time = datetime(2026,12,30,9,tzinfo=timezone.utc)
+        for name,fake in (("now",lambda:self.time),("fetch",lambda into:shutil.copy(self.live,into))):
+            p = patch.object(b,name,fake); p.start(); self.addCleanup(p.stop)
+    def go(self,action):
+        with redirect_stdout(io.StringIO()): return b.main([action,str(self.to)])
+    def test_a_copy_restores_with_the_same_counts(self):
+        self.assertEqual((0,0,0),tuple(self.go(a) for a in ("run","drill","status")))
+        self.assertEqual(["ok"]*2,["ok" if json.loads(l)["ok"] else "bad" for l in (self.to/"log.jsonl").read_text().splitlines()])
+    def test_seven_days_and_four_weeks_stay_and_other_files_are_left_alone(self):
+        self.to.mkdir(); (self.to/"mine.db").write_text("x"); (self.to/"atlas-20200101-000000.db").write_text("unfinished, so not ours to judge")
+        for _ in range(60): self.go("run"); self.time += timedelta(hours=12)
+        kept = [b.when(p) for p in b.copies(self.to)]
+        self.assertEqual(7,len({t.date() for t in kept[:7]})); self.assertEqual(4,len({t.isocalendar()[:2] for t in kept})); self.assertLessEqual(len(kept),11)
+        self.assertTrue((self.to/"mine.db").exists() and (self.to/"atlas-20200101-000000.db").exists())
+    def test_a_failed_run_keeps_the_last_copy(self):
+        self.go("run"); before = b.copies(self.to); self.time += timedelta(hours=1)
+        def broken(into): Path(into).write_bytes(b"not a database, though long enough to look like one"*50)
+        def absent(into): raise RuntimeError("Atlas gave no copy")
+        for bad in (broken,absent,lambda into:sqlite3.connect(into).close()):
+            with patch.object(b,"fetch",bad): self.assertEqual(1,self.go("run"))
+        self.assertEqual(before,b.copies(self.to)); self.assertEqual([],list(self.to.glob("unfinished-*"))); self.assertEqual(0,self.go("drill"))
+    def test_a_changed_copy_fails_the_drill(self):
+        self.go("run"); p = b.copies(self.to)[0]
+        with closing(sqlite3.connect(p)) as c, c: c.execute("DELETE FROM tasks")
+        self.assertEqual(1,self.go("drill"))
+    def test_a_restore_needs_a_stopped_atlas_and_a_good_copy(self):
+        with closing(sqlite3.connect(self.live)) as c, c: c.execute("INSERT INTO identities VALUES('agent',0)")
+        self.go("run"); given = []
+        def put(path):
+            with closing(sqlite3.connect(path)) as c: given.append((c.execute("SELECT * FROM identities").fetchall(),c.execute("SELECT title FROM tasks").fetchall()))
+        with patch.object(b,"put",put):
+            with patch.object(b,"running",lambda:True): self.assertEqual(1,self.go("restore"))
+            with patch.object(b,"running",lambda:False):
+                self.assertEqual(0,self.go("restore")); self.assertEqual([([("agent",1)],[("Sample",)])],given)      # signed out, so nothing removed since can come back
+                with open(b.copies(self.to)[0],"ab") as f: f.write(b"x")
+                self.assertEqual(1,self.go("restore"))
+        self.assertEqual(1,len(given))
+    def swap(self,name,data=b"new",at="1"):
+        """Runs what the container runs, with a folder in place of the volume."""
+        state = Path(self.live).parent/"state"; state.mkdir(exist_ok=True)
+        code = b.PUT.replace("/state/",state.as_posix()+"/").replace("from settings import database","database=lambda:"+repr((state/name).as_posix()))
+        return state,subprocess.run([sys.executable,"-c",code,"3",at],input=data,capture_output=True).returncode
+    def test_the_replaced_file_is_never_lost(self):
+        state,code = self.swap("atlas.db"); self.assertEqual((0,["atlas.db"]),(code,sorted(p.name for p in state.iterdir())))
+        shutil.copy(self.live,state/"atlas.db"); whole = b.facts(self.live)["counts"]
+        self.assertEqual(0,self.swap("atlas.db",at="2")[1]); self.assertEqual(0,self.swap("atlas.db",at="3")[1])
+        self.assertEqual(whole,b.facts(state/"before-restore-2.db")["counts"]); self.assertEqual(b"new",(state/"before-restore-3.db").read_bytes())
+        self.assertNotEqual(0,self.swap("atlas.db",at="3")[1])                       # a name that is taken
+        (state/"atlas.db").write_bytes(b"old"); (state/"atlas.db-journal").write_bytes(b"j")
+        self.assertNotEqual(0,self.swap("atlas.db",b"cut off",at="4")[1])            # not the size that was sent
+        self.assertEqual((b"old",False),((state/"atlas.db").read_bytes(),(state/"before-restore-4.db").exists()))
+        self.assertEqual(0,self.swap("atlas.db",at="5")[1]); self.assertFalse((state/"atlas.db-journal").exists()); self.assertEqual(b"new",(state/"atlas.db").read_bytes())
+    def test_an_old_or_missing_copy_is_said(self):
+        self.assertEqual(1,self.go("status")); self.go("run")
+        self.time += timedelta(hours=48); self.assertEqual(0,self.go("status")); self.time += timedelta(minutes=5); self.assertEqual(1,self.go("status"))
+
+if __name__=="__main__": unittest.main()

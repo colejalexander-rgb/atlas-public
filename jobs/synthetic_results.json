@@ -1,0 +1,256 @@
+[
+  {
+    "key": "fictionalworks|req|p1",
+    "company": "Fictional Works",
+    "title": "Records Systems Analyst I",
+    "lane": "ready",
+    "score": 95,
+    "score_components": {
+      "actionable": 20,
+      "fit": 20,
+      "compensation": 20,
+      "growth": 15,
+      "sustainability": 10,
+      "location": 10
+    },
+    "reject": [],
+    "review": [],
+    "warnings": [
+      "confirm relocation permission before moving"
+    ],
+    "resume_route": "specialist",
+    "start_state": "OH",
+    "start_eligibility": "allowed",
+    "future_state": "TX",
+    "future_eligibility": "allowed",
+    "commute_minutes": null,
+    "salary_min": 64000,
+    "salary_max": 70000,
+    "hiring_rule": "green",
+    "apply_url": "https://example.invalid/job/P-1",
+    "evidence": {
+      "vacancy": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "link": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "states": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "salary": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "hiring_rule": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "qualifications": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "role": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "employment": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "hours": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "commute": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "relocation_approval": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      }
+    },
+    "synthetic": true
+  },
+  {
+    "key": "fictionalworks|req|p2",
+    "company": "Fictional Works",
+    "title": "Specialist Analyst",
+    "lane": "review",
+    "score": null,
+    "score_components": null,
+    "reject": [],
+    "review": [
+      "employer hiring rule unknown; manual review"
+    ],
+    "warnings": [
+      "confirm relocation permission before moving"
+    ],
+    "resume_route": "specialist",
+    "start_state": "OH",
+    "start_eligibility": "allowed",
+    "future_state": "TX",
+    "future_eligibility": "allowed",
+    "commute_minutes": null,
+    "salary_min": 64000,
+    "salary_max": 70000,
+    "hiring_rule": "yellow",
+    "apply_url": "https://example.invalid/job/P-1",
+    "evidence": {
+      "vacancy": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "link": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "states": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "salary": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "hiring_rule": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "qualifications": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "role": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "employment": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "hours": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "commute": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "relocation_approval": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      }
+    },
+    "synthetic": true
+  },
+  {
+    "key": "fictionalworks|req|p3",
+    "company": "Fictional Works",
+    "title": "Records Analyst",
+    "lane": "excluded",
+    "score": null,
+    "score_components": null,
+    "reject": [
+      "start state excluded"
+    ],
+    "review": [],
+    "warnings": [
+      "confirm relocation permission before moving"
+    ],
+    "resume_route": "specialist",
+    "start_state": "OH",
+    "start_eligibility": "excluded",
+    "future_state": "TX",
+    "future_eligibility": "allowed",
+    "commute_minutes": null,
+    "salary_min": 64000,
+    "salary_max": 70000,
+    "hiring_rule": "green",
+    "apply_url": "https://example.invalid/job/P-1",
+    "evidence": {
+      "vacancy": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "link": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "states": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "salary": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "hiring_rule": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "qualifications": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "role": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "employment": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "hours": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "commute": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      },
+      "relocation_approval": {
+        "url": "https://example.invalid/synthetic",
+        "observed_at": "2026-12-27",
+        "excerpt": "synthetic fixture only"
+      }
+    },
+    "synthetic": true
+  }
+]

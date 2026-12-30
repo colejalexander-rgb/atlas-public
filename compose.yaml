@@ -1,0 +1,4 @@
+name: atlas-sandbox
+include:
+  - atlas/compose.yaml
+  - home/compose.yaml

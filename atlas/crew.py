@@ -1,0 +1,154 @@
+"""Cole's agents: who may work now, on which provider, and why.
+
+The provider is a setting of an agent, not part of it. Naming an agent only adds conditions to a claim: it never
+switches a provider on or gets past a pause or the fuel gauge. The choice is made when a job starts.
+"""
+from typing import Annotated, Literal
+from fastapi import APIRouter, Header
+from pydantic import AfterValidator, Field
+import core, controls, fuel, modes, pauses, presence
+from core import Request, Rev, add_columns, fail, mutate
+from pauses import Name
+from services import Id, Label, plain
+
+router = APIRouter(prefix="/v1/crew")
+MOST = 30
+WEEK = fuel.WEEK
+Duty = Annotated[str,Field(min_length=1,max_length=400),AfterValidator(plain)]
+FIELDS = ("name","duty","part","provider","fallback","share_pct")
+
+def tables(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS crew(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, name TEXT NOT NULL, duty TEXT NOT NULL, part TEXT NOT NULL,
+        provider TEXT NOT NULL, fallback TEXT, share_pct REAL NOT NULL, enabled INTEGER NOT NULL)""")
+    add_columns(c,"attempts",agent="TEXT")
+    add_columns(c,"tasks",agent="TEXT",priority="INTEGER")
+
+def job(c,id):
+    """Which agent must do a task, if any, and how soon it should go."""
+    agent,priority = c.execute("SELECT agent,priority FROM tasks WHERE id=?",(id,)).fetchone()
+    return dict(agent=agent,priority=priority or 5)
+def assign(c,id,agent,priority):
+    if agent and not c.execute("SELECT 1 FROM crew WHERE id=?",(agent,)).fetchone(): fail(404,"No such agent")
+    c.execute("UPDATE tasks SET agent=?,priority=? WHERE id=?",(agent,priority,id))
+
+class About(Request):
+    name:Label
+    duty:Duty
+    part:Literal["staff","experiment"]
+    provider:Name
+    fallback:Name|None=None
+    share_pct:float=Field(default=0,ge=0,le=100)   # of the week, for main staff
+class New(About):
+    id:Id
+class Change(Rev,About): pass
+class Switch(Rev):
+    enabled:bool
+
+def members(c): return [dict(zip(("id","revision",*FIELDS,"version","enabled"),(*row[:-1],bool(row[-1])))) for row in c.execute(f"SELECT id,revision,{','.join(FIELDS)},version,enabled FROM crew ORDER BY rowid")]
+def gauges(c): return {g["provider"]:g for g in fuel.view(c)}
+
+def used(c,id,tanks):
+    """Percent of a week this agent's jobs are counted as, on every provider together: it has one share."""
+    total,week = 0,core.now()-WEEK   # the last seven days, where no reset is known
+    for name,g in tanks.items():
+        n, = c.execute("""SELECT count(*) FROM worker_leases l JOIN attempts a ON a.task=l.task AND a.number=l.attempt
+            WHERE a.agent=? AND l.adapter=? AND l.started>=?""",(id,name,began:=week if g["week_began_epoch"] is None else g["week_began_epoch"])).fetchone()
+        read, = c.execute("SELECT count(*) FROM task_checks WHERE agent=? AND provider=? AND began>=?",(id,name,began)).fetchone()
+        total += (n+read)*g["job_counts_as_pct"]
+    return total
+def closed(c,name,tanks):
+    """Why nobody may use this provider now, or None."""
+    p = pauses.one(c,name)
+    return "switched off" if not p["enabled"] else f"paused, {p['detail']}" if p["paused"] else None if tanks[name]["may_start"] else tanks[name]["why"]
+def places(a): return [n for n in (a["provider"],a["fallback"]) if n]
+def sooner(names,tanks):
+    """True when only the first of two providers is forecast to run out before its reset."""
+    return len(names)==2 and [tanks[n]["enabled"] and tanks[n]["runs_out_at_epoch"] is not None for n in names]==[True,False]
+def home(c,a,tanks):
+    """Where a member of the main staff would work now, which is where its room is kept."""
+    free = [n for n in places(a) if closed(c,n,tanks) is None]
+    return a["provider"] if not free else free[1] if sooner(free,tanks) else free[0]
+def spare(c,name,crew,tanks):
+    """What the gauge allows, less what main staff who are on have left of their shares."""
+    return tanks[name]["usable_pct"]-sum(max(0,a["share_pct"]-used(c,a["id"],tanks)) for a in crew if a["enabled"] and a["part"]=="staff" and home(c,a,tanks)==name)
+def held(c,a,name,crew,tanks):
+    """Why this agent may not use this provider now, or None, and the spare capacity if it depends on that."""
+    g,why,staff = tanks[name],closed(c,name,tanks),a["part"]=="staff"
+    if why: return why,None
+    if not g["enabled"]: return (None if staff else "its fuel gauge is off, so spare capacity is unknown"),None
+    left = spare(c,name,crew,tanks)
+    job = g["job_counts_as_pct"]
+    if staff:
+        so_far,gone = used(c,a["id"],tanks),1-(g["resets_at_epoch"]-core.now())/WEEK
+        if gone>=0 and so_far<a["share_pct"] and so_far<=a["share_pct"]*gone:
+            # A staff member may spend its own remaining reservation plus spare capacity,
+            # but only on the provider where that reservation is held. A job is indivisible.
+            own = a["share_pct"]-so_far if home(c,a,tanks)==name else 0
+            if own and left+own>=job: return None,None
+            if left<=job: return "its remaining share and spare capacity cannot cover a job",left
+    if left>job: return None,left
+    return ("its share so far is used and " if staff and a["share_pct"] else "")+"no capacity is spare",left
+
+def choose(c,a,crew,tanks):
+    """Which provider an agent's next job would use: may_start, runs_on, why."""
+    if not a["enabled"]: return dict(may_start=False,runs_on=None,why=f"{a['name']} is switched off")
+    if controls.stopped(c): return dict(may_start=False,runs_on=None,why=controls.STOPPED)
+    if controls.heavy(c)["paused"]: return dict(may_start=False,runs_on=None,why="Heavy jobs are paused by the owner")
+    if (mode := modes.now_on(c)["mode"]) in ("gaming","maintenance"): return dict(may_start=False,runs_on=None,why="Heavy jobs wait while Gaming is on" if mode=="gaming" else "Only maintenance starts now")
+    if (why := presence.holds(c) or modes.pace(c)): return dict(may_start=False,runs_on=None,why=why)
+    names = places(a)
+    seen = {n:held(c,a,n,crew,tanks) for n in names}
+    free = [n for n in names if seen[n][0] is None]
+    if not free: return dict(may_start=False,runs_on=None,why=". ".join(f"{n}: {seen[n][0]}" for n in names))
+    pick,why = free[0],"First choice"
+    if pick!=a["provider"]: why = f"Shifted from {a['provider']}: {seen[a['provider']][0]}"
+    elif sooner(free,tanks): pick,why = names[1],f"Shifted from {names[0]}: it is forecast to run out before its reset"
+    elif len(free)==2 and a["part"]=="experiment" and not sooner(free[::-1],tanks) and seen[names[1]][1]>seen[names[0]][1]: pick,why = names[1],f"More is spare here than on {names[0]}"
+    return dict(may_start=True,runs_on=pick,why=why)
+
+def show(c,a,crew,tanks):
+    jobs = dict(c.execute("SELECT provider,count(*) FROM (SELECT provider FROM attempts WHERE agent=? UNION ALL SELECT provider FROM task_checks WHERE agent=?) GROUP BY provider",(a["id"],a["id"])).fetchall())
+    return dict(a,simulated=True,jobs=jobs,**choose(c,a,crew,tanks))
+def view(c):
+    crew,tanks = members(c),gauges(c)
+    return [show(c,a,crew,tanks) for a in crew]
+def one(c,id):
+    crew = members(c)
+    a = next((a for a in crew if a["id"]==id),None) or fail(404,"No such agent")
+    return show(c,a,crew,gauges(c))
+def may_run(c,id,adapter):
+    a = one(c,id)
+    if not a["may_start"]: fail(409,a["why"])
+    if a["runs_on"]!=adapter: fail(409,f"{a['name']} runs on {a['runs_on']} now. {a['why']}")
+
+def sensible(req):
+    if req.fallback==req.provider: fail(422,"The fallback must be another provider")
+    if req.part=="experiment" and req.share_pct: fail(422,"An experiment has no share. It uses spare capacity")
+    return [getattr(req,f) for f in FIELDS]
+def current(c,id,revision):
+    if one(c,id)["revision"]!=revision: fail(409,"This agent changed. Refresh first")
+
+@router.post("")
+def add(req:New,authorization:str|None=Header(None)):
+    values = sensible(req)
+    def op(c,actor):
+        if c.execute("SELECT 1 FROM crew WHERE id=?",(req.id,)).fetchone(): fail(409,"An agent with this ID exists")
+        if len(members(c))>=MOST: fail(409,f"Atlas keeps at most {MOST} agents")
+        c.execute(f"INSERT INTO crew(id,revision,{','.join(FIELDS)},enabled) VALUES(?,1,{','.join('?'*len(FIELDS))},0)",(req.id,*values))
+        return one(c,req.id)
+    return mutate(authorization,"owner","crew:add",req,op)
+@router.post("/{id}/change")
+def change(id:Id,req:Change,authorization:str|None=Header(None)):
+    values = sensible(req)
+    def op(c,actor):
+        current(c,id,req.revision)
+        c.execute(f"UPDATE crew SET revision=revision+1,{','.join(f+'=?' for f in FIELDS)} WHERE id=?",(*values,id))
+        return one(c,id)
+    return mutate(authorization,"owner",f"crew:change:{id}",req,op)
+@router.post("/{id}/switch")
+def switch(id:Id,req:Switch,authorization:str|None=Header(None)):
+    def op(c,actor):
+        current(c,id,req.revision)
+        c.execute("UPDATE crew SET revision=revision+1,enabled=? WHERE id=?",(req.enabled,id))
+        return one(c,id)
+    return mutate(authorization,"owner",f"crew:switch:{id}",req,op)

@@ -1,0 +1,10 @@
+{
+ "app": "sample-app",
+ "source": {"repository": "synthetic/sample-app", "commit": "0123abc"},
+ "port": 8901,
+ "data": ["C:\\Apps\\sample\\data"],
+ "writer": {"before": "Windows service sample-app", "after": "container sample-app on the desktop"},
+ "backup": {"location": "restic snapshot 1a2b3c", "at": "2026-12-28T10:00:00Z"},
+ "restore_check": {"result": "passed", "at": "2026-12-28T11:00:00Z"},
+ "rollback": ["Stop the new container", "Restore the old address", "Start the Windows service", "Compare again before using it"]
+}

@@ -1,0 +1,40 @@
+{
+  "profile": {
+    "employerMatch": "feldspar",
+    "reimbursementBelow": 150,
+    "autoWorkTravel": true
+  },
+  "words": {
+    "paymentCodes": ["zither mandolin"],
+    "payments": ["beryl"],
+    "banks": ["yew"],
+    "lenders": ["pumice", "yew", "teal"],
+    "loanNames": ["pumice"],
+    "transfers": ["kittiwake"],
+    "ownAccounts": ["granite thyme"],
+    "needs": ["redshank lupin", "rutile", "kestrel whimbrel"],
+    "workTravel": ["egret shale", "oboe cornet", "ruff flute"],
+    "cardNames": ["ibis", "magpie skua"],
+    "monthlyCards": [["orchid", "trombone"]],
+    "cardIssuers": [{"name": "first", "words": ["orchid"]}, {"name": "second", "words": ["magpie skua"]}, {"name": "third", "words": ["willow"]}],
+    "categories": {
+      "housing": ["kestrel whimbrel"],
+      "utilities": ["rutile"],
+      "insurance": ["redshank lupin"],
+      "memberships": ["bassoon birch", "basalt gannet"],
+      "delivery": ["paprika", "nuthatch gimlet"],
+      "groceries": ["nutmeg bellows"],
+      "dining": ["agate trowel"],
+      "alcohol": [],
+      "transportation": ["topaz sumac"],
+      "car": ["chert wagtail"],
+      "subscriptions": ["tuba anvil"],
+      "shows": ["kyanite marble"],
+      "shopping": ["*yellowhammer schist*"],
+      "travel": ["oboe cornet"],
+      "health": ["pulley warbler"],
+      "fees": [],
+      "leisure": ["jacana clarinet"]
+    }
+  }
+}

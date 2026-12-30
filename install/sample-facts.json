@@ -1,0 +1,146 @@
+{
+ "schema": 1,
+ "role": "Desktop",
+ "checkout_drive": "D",
+ "collected": {
+  "schema_version": 1,
+  "e_drive": {
+   "health": "Healthy",
+   "disk_health": "Healthy",
+   "disk_read_only": false,
+   "disk_offline": false,
+   "smart": "not_proven_by_volume_health"
+  },
+  "service_presence": [
+   {
+    "Name": "Tailscale",
+    "Status": 4
+   },
+   {
+    "Name": "chromoting",
+    "Status": 4
+   }
+  ],
+  "projects": [
+   {
+    "root": "D:\\example-projects\\example-app",
+    "status": "observed",
+    "git": {
+     "status": "observed",
+     "dirty_entries": 2
+    }
+   },
+   {
+    "root": "D:\\example-projects\\Controller",
+    "status": "observed",
+    "git": {
+     "status": "not_run"
+    }
+   },
+   {
+    "root": "E:\\gone",
+    "status": "not_found"
+   }
+  ],
+  "docker": {
+   "status": "observed",
+   "containers": [
+    {
+     "name": "/example-app-1",
+     "state": "running"
+    }
+   ]
+  },
+  "errors": []
+ },
+ "tools": {
+  "git": {
+   "present": true,
+   "version": "2.53.0",
+   "command": "x"
+  },
+  "python": {
+   "present": true,
+   "version": "3.12.8",
+   "command": "x"
+  },
+  "node": {
+   "present": true,
+   "version": "24.1.0",
+   "command": "x"
+  },
+  "docker": {
+   "present": true,
+   "version": "29.1.0",
+   "command": "x"
+  },
+  "compose": {
+   "present": true,
+   "version": "5.0.1",
+   "command": "x"
+  },
+  "restic": {
+   "present": false,
+   "version": null
+  }
+ },
+ "checkout": {
+  "status": "observed",
+  "head": "83f6c2ff30600000000000000000000000000000",
+  "branch": "main",
+  "dirty_entries": 0
+ },
+ "listening": {
+  "status": "observed",
+  "ports": [
+   135,
+   445,
+   3389
+  ]
+ },
+ "storage": [
+  {
+   "letter": "C",
+   "free_bytes": 193273528320,
+   "size_bytes": 536870912000,
+   "health": "Healthy"
+  },
+  {
+   "letter": "D",
+   "free_bytes": 751619276800,
+   "size_bytes": 1073741824000,
+   "health": "Healthy"
+  }
+ ],
+ "docker_volumes": {
+  "status": "observed",
+  "names": [
+   "example-app_data"
+  ]
+ },
+ "databases": [
+  {
+   "root": "D:\\example-projects\\example-app",
+   "databases": 1,
+   "with_unmerged_writes": 1
+  }
+ ],
+ "backup": {
+  "status": "present",
+  "newest_copy_hours": 20.5,
+  "drive": "D"
+ },
+ "share": {
+  "status": "observed",
+  "accounts": [
+   "EXAMPLE\\atlas-backup"
+  ],
+  "only_backup_account": true,
+  "other_open_shares": 0
+ },
+ "owner": {
+  "backup_password_saved": true,
+  "e_drive": "Checked"
+ },
+ "errors": []
+}

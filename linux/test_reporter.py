@@ -1,0 +1,140 @@
+"""Host reporter against a made-up machine and a real sandbox Atlas."""
+import json, os, re, socket, subprocess, sys, tempfile, time, unittest, urllib.error, urllib.request
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from threading import Thread
+
+HERE = Path(__file__).resolve().parent
+TOOL = HERE/"reporter.py"
+OWNER = "reporter-owner-token-"*2
+
+@unittest.skipIf(sys.platform=="win32","Linux host tool")
+class Reporter(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        d = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(d.cleanup)
+        with socket.socket() as s:
+            s.bind(("127.0.0.1",0)); port = s.getsockname()[1]
+        cls.base = f"http://127.0.0.1:{port}"
+        env = {**os.environ,"ATLAS_DB":d.name+"/r.db","ATLAS_OWNER_TOKEN":OWNER}
+        env.pop("ATLAS_LIVE_STATUS",None)
+        p = subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port)],
+                             cwd=HERE.parent/"atlas",env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        cls.addClassCleanup(lambda:(p.terminate(),p.wait()))
+        for _ in range(100):
+            try: urllib.request.urlopen(cls.base+"/v1/health").close(); break
+            except OSError: time.sleep(.05)
+        cls.token = cls.api("identities",dict(request_id="i",name="box-reporter",scopes=["report"]))["token"]
+
+    @classmethod
+    def api(cls,path,body=None,token=OWNER):
+        r = urllib.request.Request(cls.base+"/v1/"+path,data=body and json.dumps(body).encode(),
+            headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+        with urllib.request.urlopen(r) as f: return json.load(f)
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = Path(d.name)
+        self.root = self.dir/"root"
+        self.put("proc/uptime","900.55 100.0\n")
+        self.put("proc/meminfo","MemTotal: 8000000 kB\nMemFree: 100 kB\nMemAvailable: 6000000 kB\n")
+        self.put("proc/stat","cpu  100 0 100 800 0 0 0 0 0 0\n")
+        self.put("sys/class/hwmon/hwmon0/name","coretemp\n")
+        self.put("sys/class/hwmon/hwmon0/temp1_input","51000\n")
+        self.put("sys/class/hwmon/hwmon1/name","nvme\n")
+        self.put("sys/class/hwmon/hwmon1/temp1_input","70000\n")
+        self.secret = self.dir/"token"
+        self.secret.write_text(self.token+"\n"); self.secret.chmod(0o600)
+
+    def put(self,path,text):
+        p = self.root/path; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(text)
+    def run_tool(self,*args,ok=True,base=None):
+        r = subprocess.run([sys.executable,str(TOOL),"--id","box","--base",base or self.base,"--token-file",str(self.secret),
+            "--root",str(self.root),*map(str,args)],capture_output=True,text=True)
+        self.assertEqual(r.returncode==0,ok,r.stdout+r.stderr)
+        self.assertNotIn(self.token,r.stdout+r.stderr); self.assertNotIn("Traceback",r.stderr)
+        return r.stdout+r.stderr
+    def show(self,*args): return json.loads(self.run_tool("--print",*args))
+    def shown(self): return [s for s in self.api("status")["sources"] if s["id"]=="box"][0]
+
+    def test_reads_the_machine(self):
+        p = self.show()["payload"]
+        self.assertEqual((p["condition"],p["memory_pct"],p["temp_c"],p["uptime_s"]),("up",25.0,51.0,900))
+        self.assertTrue(0<=p["disk_pct"]<=100)
+        self.assertIsNone(p["cpu_pct"],"Two identical counters say nothing about load")
+
+    def test_missing_sources_are_unknown_not_zero(self):
+        for name in ("proc/uptime","proc/meminfo","proc/stat","sys/class/hwmon/hwmon0/temp1_input","sys/class/hwmon/hwmon1/temp1_input"): (self.root/name).unlink()
+        p = self.show()["payload"]
+        for k in ("cpu_pct","memory_pct","temp_c","uptime_s","backup"): self.assertIsNone(p[k],k)
+
+    def test_reaches_atlas_with_its_own_identity(self):
+        self.run_tool()
+        s = self.shown()
+        self.assertEqual((s["feed"],s["condition"],s["memory_pct"],s["simulated"]),("healthy","up",25.0,True))
+        self.assertIn(dict(name="atlas",state="running"),s["services"])
+
+    def test_this_machine(self):
+        self.root = Path("/")
+        self.run_tool()
+        s = self.shown()
+        self.assertGreater(s["uptime_s"],0); self.assertGreater(s["memory_pct"],0); self.assertIsNotNone(s["cpu_pct"])
+
+    def test_backup_record(self):
+        now = datetime.now(timezone.utc)
+        f = self.dir/"status.json"
+        f.write_text(json.dumps(dict(last_attempt="error",last_success_at=(now-timedelta(hours=5)).isoformat(),error="private path",restore=dict(result="success",at=now.isoformat(),counts={}))))
+        p = self.show("--backup-status",f)["payload"]["backup"]
+        self.assertEqual((p["result"],p["restore_verified"]),("error",True))
+        self.assertNotIn("private path",json.dumps(p))
+        self.run_tool("--backup-status",f)
+        self.assertEqual(self.shown()["backup"]["status"],"error")
+        self.assertIsNone(self.show("--backup-status",self.dir/"none.json")["payload"]["backup"])
+
+    def test_live_is_a_choice_and_atlas_must_agree(self):
+        self.assertTrue(self.show()["simulated"]); self.assertFalse(self.show("--live")["simulated"])
+        self.assertIn("403",self.run_tool("--live",ok=False))
+
+    def test_token_goes_only_to_atlas(self):
+        self.assertIn("https",self.run_tool(ok=False,base="http://example.test"))
+        seen = []
+        class Trap(BaseHTTPRequestHandler):
+            def do_POST(s):
+                seen.append(s.path)
+                s.send_response(302); s.send_header("Location",self.base+"/v1/status/report"); s.end_headers()
+            do_GET = do_POST
+            def log_message(s,*a): pass
+        srv = HTTPServer(("127.0.0.1",0),Trap)
+        Thread(target=srv.serve_forever,daemon=True).start()
+        self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        self.assertIn("302",self.run_tool(ok=False,base=f"http://127.0.0.1:{srv.server_port}"))
+        self.assertTrue(seen)
+
+    def test_readable_token_file_is_refused(self):
+        self.secret.chmod(0o644)
+        self.assertIn("chmod 600",self.run_tool(ok=False))
+
+    def test_atlas_down_fails_plainly(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1",0)); port = s.getsockname()[1]
+        self.assertIn("cannot reach Atlas",self.run_tool(ok=False,base=f"http://127.0.0.1:{port}"))
+
+    def test_schedule_is_confined(self):
+        self.run_tool("--units",self.dir/"units")
+        self.run_tool("--units",self.dir/"plain","--no-backup"); plain = (self.dir/"plain/atlas-reporter.service").read_text()
+        self.assertIn("--no-backup",plain); self.assertNotIn("--backup-status",plain)
+        text = "".join(p.read_text() for p in (self.dir/"units").iterdir()); self.assertIn("--backup-status",text)
+        for need in ("DynamicUser=yes","ProtectSystem=strict","ProtectHome=yes","LoadCredential=token:","OnUnitActiveSec=60"): self.assertIn(need,text)
+        self.assertNotIn(self.token,text); self.assertNotIn("--live",text)
+        self.run_tool("--units",self.dir/"real","--no-backup","--live")
+        self.assertRegex((self.dir/"real/atlas-reporter.service").read_text(),r"(?m)^ExecStart=.* --no-backup .* --live$")
+
+    def test_reads_only(self):
+        source = TOOL.read_text()
+        for bad in ("shell=True","docker.sock","os.system","sudo"): self.assertNotIn(bad,source)
+        self.assertEqual(re.findall(r'subprocess\.run\(\[(.*?),',source),['"systemctl"'])
+
+if __name__=="__main__": unittest.main()

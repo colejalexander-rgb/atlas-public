@@ -1,0 +1,149 @@
+"""Local preflight. Humans verify linked evidence and authenticated identities."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import rules
+from rules import identity, mapping
+
+ROOT = Path(__file__).resolve().parent.parent
+SPECS = {
+    'process/specs/POOL-01.md': ('ebaecbf3a576', 'POOL-01 v1', {'W1','W2','W3','W4','W5','W6','G1','G2','G3','G4','D1','D2','D3'}),
+    'SPEC.md#p0-v1--28-december-2026': ('ebaecbf3a576', 'P0 v1', {'FLOW-1','TRACE-1','MEM-1'}),
+    'SPEC.md#job-01-v1': ('ebaecbf3a576', 'JOB-01 v1', {'JOB-01a','JOB-01b','JOB-01c'}),
+    'process/specs/JOB-02.md': ('ebaecbf3a576', 'JOB-02 v1', {'JOB-1','JOB-2','JOB-3','JOB-4','JOB-5'}),
+    'process/specs/JOB-03.md': ('ebaecbf3a576', 'JOB-03 v1', {'RULE-1','RULE-2','RULE-3','RULE-4','RULE-5','RULE-6'}),
+    'process/specs/JOB-04.md': ('ebaecbf3a576', 'JOB-04 v2', {'STORE-1','STORE-2','STORE-3','STORE-4','STORE-5','STORE-6','STORE-7','STORE-8'}),
+    'process/specs/JOB-05.md': ('ebaecbf3a576', 'JOB-05 v2', {'LIST-1','LIST-2','LIST-3','LIST-4','LIST-5','LIST-6','LIST-7'}),
+    'process/specs/MEM-02.md': ('ebaecbf3a576', 'MEM-02 v1', {'MEM-1','MEM-2','MEM-3','MEM-4'}),
+    'process/specs/INSTALL-01.md': ('ebaecbf3a576', 'INSTALL-01 v1', {'INSTALL-1','INSTALL-2','INSTALL-3','INSTALL-4','INSTALL-5'}),
+    'process/specs/ARCH-01.md': ('ebaecbf3a576', 'ARCH-01 v1', {'ARCH-1','ARCH-2','ARCH-3','ARCH-4'}),
+    'process/specs/AGENT-01.md': ('ebaecbf3a576', 'AGENT-01 v1', {'AGENT-1','AGENT-2','AGENT-3','AGENT-4','AGENT-5'}),
+    'process/specs/DASH-01.md': ('ebaecbf3a576', 'DASH-01 v1', {'DASH-1','DASH-2','DASH-3','DASH-4','DASH-5'}),
+    'process/specs/UI-01.md': ('ebaecbf3a576', 'UI-01 v1', {'UI-1','UI-2','UI-3','UI-4'}),
+    'process/specs/HOME-01.md': ('ebaecbf3a576', 'HOME-01 v1', {'HOME-1','HOME-2','HOME-3','HOME-4','HOME-5'}),
+    'process/specs/GIG-01.md': ('ebaecbf3a576', 'GIG-01 v1', {'GIG-1','GIG-2','GIG-3'}),
+    'process/specs/BURBLE-01.md': ('ebaecbf3a576', 'BURBLE-01 v2', {'JUMP-1','JUMP-2','JUMP-3','JUMP-4','JUMP-5'}),
+    'process/specs/BURBLE-02.md': ('ebaecbf3a576', 'BURBLE-02 v3', {'SKY-1','SKY-2','SKY-3','SKY-4','SKY-5','SKY-6','SKY-7'}),
+    'process/specs/GIG-03.md': ('ebaecbf3a576', 'GIG-03 v1', {'SCREEN-1','SCREEN-2','SCREEN-3','SCREEN-4','SCREEN-5','SCREEN-6'}),
+    'process/specs/GIG-02.md': ('ebaecbf3a576', 'GIG-02 v1', {'SHIFT-1','SHIFT-2','SHIFT-3','SHIFT-4','SHIFT-5'}),
+    'process/specs/NET-01.md': ('ebaecbf3a576', 'NET-01 v2', {'NET-1','NET-2','NET-3','NET-4','NET-5'}),
+    'process/specs/INCOME-01.md': ('ebaecbf3a576', 'INCOME-01 v1', {'INCOME-1','INCOME-2','INCOME-3','INCOME-4'}),
+    'process/specs/SERV-01.md': ('ebaecbf3a576', 'SERV-01 v2', {'SERV-1','SERV-2','SERV-3','SERV-4','SERV-5','SERV-6'}),
+    'process/specs/SERV-02.md': ('ebaecbf3a576', 'SERV-02 v1', {'SALERT-1','SALERT-2','SALERT-3','SALERT-4'}),
+    'process/specs/SERV-03.md': ('ebaecbf3a576', 'SERV-03 v1', {'SREAD-1','SREAD-2','SREAD-3','SREAD-4'}),
+    'process/specs/SERV-04.md': ('ebaecbf3a576', 'SERV-04 v2', {'USE-1','USE-2','USE-3'}),
+    'process/specs/FUEL-01.md': ('ebaecbf3a576', 'FUEL-01 v3', {'FUEL-1','FUEL-2','FUEL-3','FUEL-4','FUEL-5','FUEL-6','FUEL-7'}),
+    'process/specs/CREW-01.md': ('ebaecbf3a576', 'CREW-01 v2', {'CREW-1','CREW-2','CREW-3','CREW-4','CREW-5','CREW-6'}),
+    'process/specs/LOOP-01.md': ('ebaecbf3a576', 'LOOP-01 v2', {'LOOP-1','LOOP-2','LOOP-3','LOOP-4','LOOP-5','LOOP-6'}),
+    'process/specs/MAP-01.md': ('ebaecbf3a576', 'MAP-01 v1', {'MAP-1','MAP-2','MAP-3','MAP-4','MAP-5'}),
+    'process/specs/MAP-02.md': ('ebaecbf3a576', 'MAP-02 v1', {'MAP-6','MAP-7','MAP-8','MAP-9','MAP-10'}),
+    'process/specs/MAP-03.md': ('ebaecbf3a576', 'MAP-03 v1', {'MAP-11','MAP-12'}),
+    'process/specs/CREW-02.md': ('ebaecbf3a576', 'CREW-02 v1', {'CREW-7','CREW-8','CREW-9'}),
+    'process/specs/CHECK-01.md': ('ebaecbf3a576', 'CHECK-01 v1', {'CHECK-1','CHECK-2','CHECK-3','CHECK-4'}),
+    'process/specs/FUEL-02.md': ('ebaecbf3a576', 'FUEL-02 v1', {'FUEL-10','FUEL-11','FUEL-12'}),
+    'process/specs/GIVE-01.md': ('ebaecbf3a576', 'GIVE-01 v1', {'GIVE-1','GIVE-2','GIVE-3'}),
+    'process/specs/READ-01.md': ('ebaecbf3a576', 'READ-01 v1', {'READ-1','READ-2','READ-3'}),
+    'process/specs/OWN-01.md': ('ebaecbf3a576', 'OWN-01 v1', {'OWN-1','OWN-2','OWN-3','OWN-4','OWN-5'}),
+    'process/specs/OWN-02.md': ('ebaecbf3a576', 'OWN-02 v1', {'OWN-6','OWN-7','OWN-8'}),
+    'process/specs/OWN-03.md': ('ebaecbf3a576', 'OWN-03 v1', {'OWN-9','OWN-10','OWN-11','OWN-12'}),
+    'process/specs/OWN-04.md': ('ebaecbf3a576', 'OWN-04 v1', {'OWN-13','OWN-14','OWN-15'}),
+    'process/specs/BOX-01.md': ('ebaecbf3a576', 'BOX-01 v1', {'BOX-1','BOX-2','BOX-3','BOX-4'}),
+    'process/specs/FIN-01.md': ('ebaecbf3a576', 'FIN-01 v2', {'LEDGER-1','LEDGER-2','LEDGER-3','LEDGER-4','LEDGER-5','LEDGER-6','LEDGER-7','LEDGER-8'}),
+    'process/specs/FIN-02.md': ('ebaecbf3a576', 'FIN-02 v1', {'SUM-1','SUM-2','SUM-3','SUM-4','SUM-5','SUM-6','SUM-7','SUM-8'}),
+    'process/specs/FIN-05.md': ('ebaecbf3a576', 'FIN-05 v1', {'FINVIEW-1','FINVIEW-2','FINVIEW-3','FINVIEW-4','FINVIEW-5','FINVIEW-6','FINVIEW-7'}),
+    'process/specs/SIGN-01.md': ('ebaecbf3a576', 'SIGN-01 v1', {'SIGN-1','SIGN-2','SIGN-3','SIGN-4','SIGN-5','SIGN-6'}),
+    'process/specs/CHAT-01.md': ('ebaecbf3a576', 'CHAT-01 v1', {'CHAT-1','CHAT-2','CHAT-3','CHAT-4','CHAT-5','CHAT-6','CHAT-7'}),
+    'process/specs/CHAT-02.md': ('ebaecbf3a576', 'CHAT-02 v1', {'CHAT-8','CHAT-9','CHAT-10','CHAT-11'}),
+}
+
+
+def canonical(commit, repo=ROOT):
+    """The full ID of a commit written in short or full form, or None when it does not name exactly one commit."""
+    short = identity(commit)
+    if not re.fullmatch('[a-f0-9]{12,64}',short):
+        return None
+    try:
+        done = subprocess.run(['git','rev-parse','--verify','--quiet',short+'^{commit}'],
+                              cwd=repo,capture_output=True,text=True)
+    except OSError:
+        return None
+    full = done.stdout.strip()
+    # A branch or tag can be named like a commit ID, so the answer must start with what was asked.
+    return full if done.returncode == 0 and full.startswith(short) else None
+
+
+def in_history(commit, head, repo=ROOT):
+    """True when commit is an earlier commit than head and an ancestor of it in this checkout."""
+    commit, head = canonical(commit,repo), canonical(head,repo)
+    if not commit or not head or commit == head:
+        return False
+    return subprocess.run(['git','merge-base','--is-ancestor',commit,head],cwd=repo,capture_output=True).returncode == 0
+
+
+def section(text, heading):
+    """One spec, from its heading to the next one."""
+    found = re.search(r'(?ms)^## '+re.escape(str(heading))+r'(?: [^\n]*)?\n(.*?)(?=^## |\Z)',text)
+    return found[1].strip() if found else ''
+
+
+def frozen(spec, repo=ROOT):
+    """True when the spec reads the same now as in its baseline commit. Older specs landed with their code, so only
+    specs in process/specs, which are committed alone first, can be compared."""
+    base, heading, _ = SPECS.get(str(spec), (None,None,None))
+    if not base or not spec.startswith('process/specs/'):
+        return bool(base)
+    try:
+        done = subprocess.run(['git','show',f'{base}:{spec}'],cwd=repo,capture_output=True)
+        then, today = done.stdout.decode('utf8'), (Path(repo)/spec).read_text(encoding='utf8')
+    except (OSError, ValueError):
+        return False
+    agreed = section(then.replace('\r\n','\n'),heading)
+    return done.returncode == 0 and bool(agreed) and agreed == section(today,heading)
+
+
+def evidence(s):
+    """What Atlas accepts, and a file must also be in this checkout."""
+    if not rules.reference(s):
+        return False
+    if s.casefold().startswith('https://'):
+        return True
+    try:
+        path = (ROOT/s).resolve()
+        return path.is_relative_to(ROOT) and path.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def blockers(record, head, release=False):
+    """The shared rules, with the agreed spec looked up in this checkout."""
+    name = str(mapping(record).get('spec'))
+    base, heading, ids = SPECS.get(name, (None,None,set()))
+    spec = ROOT/name.split('#')[0] if ids else ROOT/'missing'
+    body = section(spec.read_text(encoding='utf8'),heading) if spec.is_file() else ''
+    listed = set(re.findall(r'(?m)^\d+\. ([\w-]+)\. ',body))
+    return rules.blockers(record,head,ids,base,listed == ids,evidence,release)
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('record', type=Path)
+    parser.add_argument('head')
+    parser.add_argument('--release', action='store_true')
+    args = parser.parse_args()
+    try:
+        record = json.loads(args.record.read_text(encoding='utf8'))
+    except (OSError, ValueError) as error:
+        print('Blocked by unreadable record:', error)
+        sys.exit(1)
+    missing = blockers(record, args.head, args.release)
+    if not frozen(mapping(record).get('spec')):
+        missing.append('spec differs from its baseline commit')
+    if args.release and not in_history(mapping(mapping(record).get('deployment')).get('prior_commit'), args.head):
+        missing.append('prior release is not an earlier commit in this history')
+    print('Blocked by ' + ', '.join(missing) if missing else 'Record complete for manual verification')
+    sys.exit(bool(missing))

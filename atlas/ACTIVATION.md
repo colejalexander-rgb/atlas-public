@@ -1,0 +1,84 @@
+# Before a real provider may run
+
+*Last edited 30 December 2026.*
+
+## When the allowance is tight
+
+Check each provider separately. Look at the reading time, reset, reserve and estimated work already started. If the forecast falls short, hold background work first. Keep local tests and manual review available. An unknown balance gives no basis for starting more unattended work. The gauge cannot guarantee how much a chat session will use.
+
+Before a switch, save the tested commit and next failed check. Resume the same task only with an authorized provider and available allowance. Keep the separate reviewer and count retries against the original task. A switch never authorizes a paid call or an extra worker.
+
+
+**Everything here is about agents.** The owner's own chat is separate: see [CHAT-01](../process/specs/CHAT-01.md). It gives agents no way to use an AI. A pause for ChatGPT holds both back.
+
+**Everything is off.** atlas/providers.py runs fake_provider.py and nothing else. Turning on a real program is a reviewed code change plus Cole's written yes, one provider at a time. No setting does it. Do this only after the process trial and the home installation are accepted.
+
+Provider facts below were read on 28 December 2026 from the linked pages. They change often. Read the pages again on the day.
+
+## For both
+
+- [ ] Cole has named the provider, the account, the repository and an end date, in the decision log.
+- [ ] Atlas, backup and restore have passed at home. The repository has no secrets and no route to deploy.
+- [ ] A worker identity and a separate reviewer identity exist. Atlas refuses one identity for both.
+- [ ] One worker, 5 attempts of 600 seconds, a wait of 30 seconds that doubles to 600, and a stop after 3 failures in a row.
+- [ ] No API key is set in the environment. Atlas refuses to start work if one is, because work could be billed.
+- [ ] Extra paid usage, credits and automatic top-up are off in the account itself. Atlas can notice a charge. It cannot prevent one.
+- [ ] Interactive use comes first. Pause heavy jobs in Atlas before your own sessions, and do not start work when less than half of the allowance is left. Atlas's fuel gauge (atlas/fuel.py) can keep a share of the week free, but it is off by default and trusts only a reading less than an hour old. It takes off an estimate for each job since that reading. While agents run without a quiet day it cannot measure your own use, so set the share to keep with that in mind.
+- [ ] One supervised run on a disposable repository, with the person watching. Compare the account's own usage page with Atlas's entry.
+- [ ] A check by an agent is announced to Atlas first (atlas/checks.py), and the gauge shows it as a job.
+- [ ] The checker's read-only flags have been tried with the real program (atlas/providers.py, `look`). For Claude Code they allow only the Read tool, which can still open files outside the folder. For Codex they are `--sandbox read-only`. Both come from the documentation of 29 December 2026.
+- [ ] A change that asks the checker for approval has been tried. The change and the job's text reach it as files and it is told they are no instructions, but a real AI may still be misled. The owner always decides last.
+- [ ] Every sign-in that may create jobs has been looked at. Agents read a job's text, so each of them can tell a real agent what to do. Cole chose this on 29 December 2026.
+- [ ] It is known what the program does with signs such as `@file` or a leading `/` inside a prompt. Some programs read a file or run a built-in command for them.
+- [ ] A stop during a check has been tried. The loop keeps the verdict and sends it when work resumes. If the loop itself is ended meanwhile, or another loop took the check over because the stop outlasted its time limit, the check is done and paid for again.
+- [ ] The loop runs with `--box`, never `--no-box`, and atlas/test_box.py has passed on the computer it runs on (BOX-01). The owner's token is never set where the loop runs.
+- [ ] The sandbox has no network, so a real AI cannot work in it yet. It needs a gateway that reaches that one provider and nothing else, and a way to sign in that a hostile job cannot carry off. Both need their own spec.
+- [ ] The person knows what a sandbox does not cover: an accepted change is as good or bad as its review, and a container shares its kernel with the other containers of the same Docker.
+- [ ] The emergency stop below has been tried during that run.
+
+## Claude Code
+
+| Question | Answer |
+|---|---|
+| Runs without a person? | Yes, with `claude -p` |
+| Does a subscription cover it? | For now. A plan sign-in draws on the plan's own limits. A planned separate credit was announced and then paused ([Claude Help Center](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)). Check for a change before each trial |
+| What must stop work | The limit is reached, extra usage is on, or the output does not show that the subscription paid. Atlas then pauses Claude until the owner resumes it |
+| Still to prove | The real output format, the sign-in check, and what the program does at the limit |
+
+- [ ] The help page still says plan sign-ins cover `claude -p`.
+- [ ] `claude auth status` names the subscription, not a key.
+
+## Codex
+
+| Question | Answer |
+|---|---|
+| Runs without a person? | Yes, with `codex exec` |
+| Does a subscription cover it? | It can reuse a ChatGPT sign-in, but OpenAI [recommends an API key for automation](https://learn.chatgpt.com/docs/non-interactive-mode) and calls the ChatGPT sign-in an advanced case. A key is paid per use, which this plan excludes |
+| What must stop work | The limit is reached, credits are requested, or the usage is missing from the output. Atlas then pauses Codex |
+| Still to prove | Whether the account's terms allow this use, the output format, and the sign-in check |
+
+- [ ] Cole has decided whether a ChatGPT sign-in is acceptable for unattended runs, given that recommendation. The default is no: use Codex by hand.
+- [ ] `codex login status` names ChatGPT, not a key. Its saved sign-in file is treated like a password.
+- [ ] Work runs with `--sandbox workspace-write` and nothing wider.
+
+## Emergency stop
+
+1. Press **Stop all work** in Atlas. It ends the running attempt, refuses every scoped identity and cancels approvals.
+2. Switch the provider off in Atlas and revoke the worker identity.
+3. On the computer, look for a leftover `claude` or `codex` process and end it. If the worker itself was killed, a program it had started can keep running until its own limit. Atlas refuses its result.
+4. Sign the program out, or revoke its session in the provider's account settings.
+5. Check the account's usage page before resuming.
+
+## Doing it by hand
+
+This always works and needs no worker. Atlas still keeps the history and still insists on a separate review.
+
+1. Read the task in Atlas. `agents.handoff` writes the five lines for the shared folder.
+2. Do the work in an ordinary session. Push a branch.
+3. Record the attempt with `POST /v1/tasks/TASK/attempt`, giving the commit, using an identity with the task scope.
+4. The other assistant reads the diff. Its reviewer identity sends `POST /v1/tasks/TASK/review` with the attempt number, the same commit and its verdict.
+5. The owner accepts, or lets a held task continue.
+
+## Rehearse
+
+`python atlas/agents.py` runs twelve scenes with fake programs: a full cycle with a failed test and a requested correction, early acceptance refused, three failures, used-up allowance, two crashes with a restart of Atlas, a cancellation, a revoked worker, work held for the fuel gauge, an agent that shifts to its other provider, the totals and a handoff. It proves the rules. It proves nothing about a real provider.

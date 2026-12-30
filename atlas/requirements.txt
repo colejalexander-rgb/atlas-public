@@ -1,0 +1,28 @@
+# Direct
+fastapi==0.141.1
+uvicorn==0.52.1
+httpx==0.28.1
+webauthn==3.1.0
+PyJWT==2.15.1
+# Needed by the above. Refresh them together with: pip install fastapi uvicorn httpx webauthn PyJWT, then pip freeze.
+annotated-doc==0.0.7
+annotated-types==0.9.0
+anyio==4.16.0
+cbor2==6.3.0
+certifi==2026.11.20
+cffi==2.1.1
+click==8.5.1
+cryptography==51.0.1
+h11==0.16.0
+httpcore==1.0.9
+idna==3.22
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+pyOpenSSL==26.5.1
+starlette==1.11.2
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+colorama==0.4.6; sys_platform == "win32"

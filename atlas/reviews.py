@@ -1,0 +1,98 @@
+"""An independent review of one attempt, waits between retries, and a stop after repeated failures.
+
+These apply to tasks that ask for review. Who may review comes from the credential, never from text: an identity
+with the review scope cannot also hold task or worker, and the owner decides but does not review.
+"""
+from typing import ClassVar, Literal
+from fastapi import APIRouter, Header
+from pydantic import Field
+import checks, core, rules, screen
+from core import Hold, Request, Rev, add_columns, fail, match, mutate, stamp, task
+
+router = APIRouter(prefix="/v1/tasks")
+WAIT,LONGEST_WAIT,STOP_AFTER = 30,600,3   # seconds, seconds, failures in a row
+SPLIT = "An identity that can review cannot also record or run work"
+
+def tables(c):
+    add_columns(c,"tasks",needs_review="INTEGER",retry_wait="INTEGER",cleared="INTEGER",ended_reason="TEXT")
+    c.execute("""CREATE TABLE IF NOT EXISTS task_reviews(task TEXT NOT NULL, number INTEGER NOT NULL, reviewer TEXT NOT NULL, verdict TEXT NOT NULL,
+        commit_id TEXT, evidence TEXT NOT NULL, at TEXT NOT NULL, epoch REAL NOT NULL, PRIMARY KEY(task,number))""")
+    add_columns(c,"task_reviews",agent="TEXT")
+
+def setup(c,id,needed,wait):
+    if wait and not needed: fail(422,"Only a task that asks for review waits between retries")
+    if needed: c.execute("UPDATE tasks SET needs_review=1,retry_wait=? WHERE id=?",(wait,id))
+def separate(scopes):
+    if "review" in scopes and {"task","worker"}&set(scopes): fail(422,SPLIT)
+
+def listing(c):
+    keys = ("task","number","reviewer","verdict","commit","evidence","at")
+    return [dict(zip(keys,r)) for r in c.execute("SELECT task,number,reviewer,verdict,commit_id,evidence,at FROM task_reviews ORDER BY task,number")]
+def verdict(c,id,number):
+    row = c.execute("SELECT verdict FROM task_reviews WHERE task=? AND number=?",(id,number)).fetchone()
+    return row and row[0]
+
+def details(c,id):
+    """What stands between this task and its next step, worked out from the stored attempts and reviews."""
+    needed,wait,cleared,ended,status = c.execute("SELECT needs_review,retry_wait,cleared,ended_reason,status FROM tasks WHERE id=?",(id,)).fetchone()
+    out = dict(needs_review=bool(needed),review=None,failures=0,retry_at=None,held=None,ended_reason=ended)
+    if not needed or status=="cancelled": return out
+    rows = c.execute("""SELECT a.number,a.outcome,a.recorded_at,CASE WHEN l.id IS NULL THEN 0 ELSE a.duration_ms END,r.verdict,r.epoch FROM attempts a
+        LEFT JOIN worker_leases l ON l.task=a.task AND l.attempt=a.number   -- a typed-in attempt is recorded when it ends, and its duration is only a claim
+        LEFT JOIN task_reviews r ON r.task=a.task AND r.number=a.number WHERE a.task=? AND a.outcome NOT IN ('running','paused') ORDER BY a.number DESC""",(id,)).fetchall()
+    if rows: out["review"] = rows[0][4] or ("waiting" if rows[0][1]=="passed" else None)
+    last = None
+    for number,outcome,began,took,said,reviewed in rows:
+        if number<=(cleared or 0) or (outcome=="passed" and said!="changes"): break
+        last = last or reviewed or (began or 0)+(took or 0)/1000
+        out["failures"] += 1
+    n = out["failures"]
+    if n>=STOP_AFTER: out["held"] = f"{n} failures in a row. The owner must look before it continues"
+    elif n: out["retry_at"] = last+min(LONGEST_WAIT,(wait or WAIT)*2**(n-1))
+    return out
+def may_start(c,id):
+    d = details(c,id)
+    if d["held"]: fail(409,d["held"])
+    if d["retry_at"] and core.now()<d["retry_at"]: fail(409,f"Waiting after a failure. Try again in {int(d['retry_at']-core.now())+1} seconds")
+def may_accept(c,id):
+    if not details(c,id)["needs_review"]: return
+    number = c.execute("SELECT max(number) FROM attempts WHERE task=?",(id,)).fetchone()[0]
+    if verdict(c,id,number)!="approved": fail(409,"An independent review must approve the latest attempt first")
+
+class Review(Rev):
+    number:int=Field(ge=1)
+    commit:str|None=Field(default=None,pattern=r'^[0-9a-f]{7,64}$')
+    verdict:Literal["approved","changes"]
+    evidence:str=Field(min_length=1,max_length=400)
+    agent:str|None=Field(default=None,min_length=1,max_length=64)   # which of the crew made it, for the record only
+    hold:Hold|None=None                                             # the one its check was announced with
+    added:ClassVar=("agent","hold")
+@router.post("/{id}/review")
+def review(id:str,req:Review,authorization:str|None=Header(None)):
+    if screen.secret(req.evidence): fail(422,screen.MESSAGE)
+    if req.hold and not req.agent: fail(422,"A hold belongs to an agent's check")
+    def op(c,actor):
+        if actor=="owner": fail(403,"Use a separate reviewer identity. The owner decides afterwards")
+        t = match(c,id,req.revision)
+        row = c.execute("SELECT number,outcome,commit_id,recorder FROM attempts WHERE task=? ORDER BY number DESC LIMIT 1",(id,)).fetchone()
+        if t["status"]!="review" or not row or row[0]!=req.number: fail(409,"Only the latest passing attempt can be reviewed")
+        if row[2]!=req.commit: fail(409,"The review names a different commit than the attempt")
+        if rules.person(row[3])==rules.person(actor): fail(403,"The one who did the work cannot review it")
+        if verdict(c,id,req.number): fail(409,"This attempt already has a review")
+        if req.agent and not c.execute("SELECT 1 FROM crew WHERE id=?",(req.agent,)).fetchone(): fail(404,"No such agent")
+        if req.agent: checks.close(c,checks.OF,(id,req.number),(req.agent,actor,req.hold),"An agent announces its check before it begins")
+        # A review that names no agent goes first. An agent's check still counts as running, and its verdict is refused above.
+        c.execute("INSERT INTO task_reviews(task,number,reviewer,verdict,commit_id,evidence,at,epoch,agent) VALUES(?,?,?,?,?,?,?,?,?)",(id,req.number,actor,req.verdict,req.commit,req.evidence,stamp(),core.now(),req.agent))
+        # Asking for changes sends the task back for another attempt. The passed attempt stays as it was.
+        c.execute("UPDATE tasks SET revision=revision+1,status=? WHERE id=?",("review" if req.verdict=="approved" else "failed",id))
+        return task(c,id)
+    return mutate(authorization,"review",f"review:{id}",req,op)
+
+@router.post("/{id}/continue")
+def go_on(id:str,req:Rev,authorization:str|None=Header(None)):
+    """The owner looked at a held task and lets it try again. The attempt limit still holds."""
+    def op(c,actor):
+        if not match(c,id,req.revision)["held"]: fail(409,"This task is not held")
+        c.execute("UPDATE tasks SET revision=revision+1,cleared=(SELECT max(number) FROM attempts WHERE task=?) WHERE id=?",(id,id))
+        return task(c,id)
+    return mutate(authorization,"owner",f"continue:{id}",req,op)

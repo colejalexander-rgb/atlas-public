@@ -1,0 +1,15 @@
+test_duplicate_scene_idempotent (__main__.SafeSample.test_duplicate_scene_idempotent) ... ok
+test_generated_matches (__main__.SafeSample.test_generated_matches) ... ok
+test_goodnight_and_leaving_no_nonlight_targets (__main__.SafeSample.test_goodnight_and_leaving_no_nonlight_targets) ... ok
+test_manual_override_until_next_scene (__main__.SafeSample.test_manual_override_until_next_scene) ... ok
+test_no_live_device_actions (__main__.SafeSample.test_no_live_device_actions) ... ok
+test_scene_states (__main__.SafeSample.test_scene_states) ... ok
+test_schema_scope (__main__.SafeSample.test_schema_scope) ... ok
+test_sunrise_preview (__main__.SafeSample.test_sunrise_preview) ... ok
+test_vacation_no_schedule (__main__.SafeSample.test_vacation_no_schedule) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.005s
+
+OK
+PyYAML parse: equivalent to JSON

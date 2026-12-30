@@ -1,0 +1,22 @@
+# Pi-hole for the house. Started on its own, never with the Atlas stack: see PIHOLE.md before running it.
+name: atlas-dns
+services:
+  pihole:
+    image: pihole/pihole:2026.12.0@sha256:dfc42061ef48df869b8ac128ff7a5d4af021d113419ac1458995f100f870d026
+    ports:
+      # DNS on this computer's home address only, which leaves Ubuntu's own resolver on 127.0.0.53 alone.
+      - "${PIHOLE_LAN_IP:?set this computer's home address}:53:53/tcp"
+      - "${PIHOLE_LAN_IP}:53:53/udp"
+      # The settings page is reachable from this computer only. Docker ports bypass ufw.
+      - "127.0.0.1:8053:80/tcp"
+    environment:
+      TZ: ${PIHOLE_TZ:-Etc/UTC}
+      FTLCONF_webserver_api_password: ${PIHOLE_WEB_PASSWORD:?set a settings password}
+      FTLCONF_dns_listeningMode: ALL
+      # Who answers what Pi-hole does not block. These two also refuse known malware sites. Unset, Pi-hole asks Google.
+      FTLCONF_dns_upstreams: 1.1.1.2;1.0.0.2
+      # Days to keep who looked up what. Unset, Pi-hole keeps 91.
+      FTLCONF_database_maxDBdays: "7"
+    volumes:
+      - ./etc-pihole:/etc/pihole
+    restart: unless-stopped

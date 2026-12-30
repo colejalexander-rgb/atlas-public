@@ -1,0 +1,13 @@
+const {chromium}=require('playwright');const assert=require('node:assert/strict');const path=require('node:path');
+(async()=>{let b=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});try{let p=await b.newPage({viewport:{width:390,height:844},acceptDownloads:true});let errs=[];p.on('pageerror',e=>errs.push(e.message));await p.goto('file://'+path.resolve('GigCheck-Lab.html'));
+assert.match(await p.locator('#ores').innerText(),/minimum \$20.89/);
+await p.locator('#offer button').click();assert.match(await p.locator('#ores').innerText(),/BELOW TARGET/);
+await p.locator('#shift button').click();assert.match(await p.locator('#weekly').innerText(),/\$59.00 spendable/);
+assert.match(await p.locator('#records').innerText(),/\$19.75/);
+let dl=p.waitForEvent('download');await p.locator('#export').click();assert.equal((await dl).suggestedFilename(),'GigCheck-shifts.csv');
+await p.locator('#card button').click();assert.match(await p.locator('#cres').innerText(),/6 rows generated/);
+dl=p.waitForEvent('download');await p.locator('#save').click();assert.equal((await dl).suggestedFilename(),'GigCheck-custom-card.png');
+await p.locator('#pack button').click();assert.match(await p.locator('#presult').innerText(),/\$10.00/);
+assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errs,[]);console.log('PASS: 10 browser assertions; 390px viewport, render, CSV and PNG download events');
+await p.locator('#paper').screenshot({path:'GigCheck-Example-Card.png'});
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,161 @@
+"""Create a verified, deauthorized recovery copy without replacing any file."""
+import argparse, hashlib, os, sqlite3, tempfile
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+REQUIRED=set("job reminders events identities tasks attempts request_log audit project_memory project_history device_state worker_leases".split())
+
+# Every table is in one of these two, with the reason. test_recovery_tables.py fails for one that is in neither.
+# A table goes in RESET, and gets a statement in check(), if an old row could still allow something, hold a lease or
+# read as current.
+RESET = dict(
+    identities="A token signed out since the backup would work again",
+    tasks="A running task has no worker here",
+    attempts="A running attempt has no worker here",
+    worker_leases="An active lease would block or admit a worker",
+    device_state="An old Windows reading could allow a power action",
+    power_signals="Old network and plug readings could allow a power action",
+    power_ops="An operation under way then is not under way now",
+    receivers="An old receiver reading is not its health now",
+    resolvers="An old DNS reading is not its health now",
+    dns_control="A pause of blocking would still be running",
+    approvals="An open approval could still be spent",
+    providers="A provider switched off since the backup would be on again",
+    crew="An agent switched off since the backup would be on again",
+    planned="A planned shutdown would still silence alerts",
+    planned_log="A planned shutdown would still excuse missing hours",
+    readings="An old host reading is not its health now",
+    service_latest="An old reading of a service is not its state now",
+    passkeys="A device removed since the backup could sign in again",
+    passkey_code="A code still open then could add a device",
+    passkey_sessions="A page signed in then would still be signed in")
+KEEP = dict(
+    job="Practice step on sample data",
+    reminders="Practice reminder on sample data",
+    events="Practice requests already answered",
+    request_log="Answers a repeated request without doing it twice, and only for a valid identity",
+    audit="History, added to by the recovery itself",
+    project_memory="Notes, each with its revision",
+    project_history="Earlier revisions of the notes",
+    project_index="Pointers, each with its date",
+    task_needs="Which task waits for which. It only holds work back",
+    task_inputs="Which accepted results an attempt was made from. It only refuses work made from older ones",
+    task_reviews="Dated verdicts on one attempt and commit",
+    task_checks="When agents' checks ran. One still open only holds work back, and ends at its own limit",
+    opinions="Second opinions and what they said. They change no task, and every agent is off in the copy",
+    agent_versions="Written instructions, each with its date. Every agent is off in the copy",
+    results="Diff, test and log of a finished attempt",
+    controls="A stop stays in force. When not stopped it admits nobody, as every identity is signed out",
+    pool="How many workers may run at once. It admits nobody, as every identity is signed out",
+    mode="Gaming and Maintenance only hold work back. The page shows which is on",
+    schedules="When work comes back. It only adds jobs, and someone signed in has to ask for that",
+    schedule_runs="Which job was made for which time, so that a time gets one job",
+    presence="Whether games hold heavy work back. It only holds work back",
+    presence_sensors="What each sensor last said. They are signed out in a copy, which holds heavy work back until the owner starts over",
+    lease_notes="What a worker was asked. It means nothing once its lease has ended",
+    checkpoints="How far a job came. Only the next worker on the same inputs goes on from it",
+    releases="Graphics memory that nobody confirmed free. It only holds work back",
+    heavy_jobs="A pause stays in force. When not paused it admits nobody, as every identity is signed out",
+    cost_readings="Shown with the date the owner read them",
+    fuel="Settings of a gauge that only holds work back. Every provider is off in the copy",
+    pause_log="When each provider was paused. The pause itself is kept too",
+    api_rates="Published prices with the date they were read",
+    usage_log="Dated entries the owner typed in",
+    alerts="Closed by the first check, as the readings behind them are gone",
+    notices="Dated history of what was told",
+    metric_hours="Dated hourly history",
+    radio_events="Dated history. An alert carries its own end time",
+    dns_rules="The owner's simulated lists. They are settings, not a timed permission",
+    dns_days="Dated daily history of home DNS",
+    schema_parts="Versions of the tables beside it",
+    features="Revision of each feature's history",
+    feature_events="History that is only added to. A decision counts for one commit",
+    services="The owner's list. An entry only names a service and allows nothing",
+    service_days="Dated daily history",
+    service_slots="Dated half-hourly history",
+    service_changes="Dated history of when a state changed",
+    chats="The owner's conversations. They allow nothing, and the sign-in to ChatGPT is not in the database",
+    chat_messages="What was said, with its date. An answer still being written is ended at the next start",
+    gig_settings="The owner's cost and goal settings. They allow nothing",
+    gig_shifts="The owner's own shift log",
+    job_postings="The owner's job postings. They allow nothing",
+    job_texts="The full text of those postings, each under its digest",
+    job_decisions="What the owner decided about each posting, with its dates",
+    job_passes="The owner's not-interested answers, each with its date",
+    job_ratings="Saved ratings with their reasons and dates",
+    job_locals="Saved ratings of the second list, of local jobs",
+    job_settings="The owner's own job settings. They only judge postings",
+    job_staged="Parts of an unfinished import. Nothing reads them, and the next import clears them",
+    job_import="How far the last import came. It takes parts from the owner only",
+    inbox="Notes staged for review. Whether one is stale is worked out when asked",
+    ledger_accounts="The owner's own finance records. They allow nothing and hold no sign-in",
+    ledger_transactions="The owner's own finance records",
+    ledger_balances="Dated card balances",
+    ledger_edits="The owner's changes to transactions",
+    ledger_marks="The owner's decisions about transactions and accounts",
+    ledger_categories="The owner's spending categories",
+    ledger_rules="The owner's rules for sorting transactions",
+    ledger_bills="Bills the owner typed in",
+    ledger_about="When the finance records came in, and the owner's private words for sorting them",
+    ledger_kept="The rest of the older finance app's files, as they were written",
+    burble_settings="The owner's own settings. They allow nothing",
+    burble_places="The owner's own list of drop zones. It allows nothing")
+
+def check(src,dst):
+    src,dst=Path(src),Path(dst)
+    if not src.is_file() or dst.exists() or src.resolve()==dst.resolve():
+        raise ValueError("Source must exist and destination must be new")
+    dst.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dst.parent) as folder:
+        tmp=Path(folder)/"copy.db"
+        with closing(sqlite3.connect(src.resolve().as_uri()+"?mode=ro",uri=True)) as a, closing(sqlite3.connect(tmp)) as b:
+            a.backup(b)
+            tables={r[0] for r in b.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if not REQUIRED <= tables:
+                raise ValueError("Missing Atlas tables")
+            with b:
+                b.execute("UPDATE identities SET revoked=1")
+                b.execute("UPDATE attempts SET outcome='interrupted',evidence='Recovery copy' WHERE outcome='running'")
+                b.execute("UPDATE tasks SET status='failed',revision=revision+1 WHERE status='running'")
+                # Nobody can confirm from a copy that a job let go of the graphics card. The owner has to look.
+                if "releases" in tables: b.execute("INSERT OR IGNORE INTO releases SELECT l.id,l.task,l.actor,'unknown',? FROM worker_leases l JOIN tasks t ON t.id=l.task WHERE l.status='active' AND t.load='gpu'",(datetime.now(timezone.utc).timestamp(),))
+                b.execute("UPDATE worker_leases SET status='expired' WHERE status='active'")
+                # Any reading in a backup describes the past. The new revision also voids prepared commands.
+                b.execute("UPDATE device_state SET state='unknown',revision=revision+1 WHERE state<>'unknown'")
+                if "observed" in {r[1] for r in b.execute("PRAGMA table_info(device_state)")}:
+                    b.execute("UPDATE device_state SET observed=NULL")
+                if "power_signals" in tables: b.execute("UPDATE power_signals SET value='unknown',observed=NULL")
+                if "power_ops" in tables: b.execute("UPDATE power_ops SET status='interrupted',ended=? WHERE status='active'",(datetime.now(timezone.utc).timestamp(),))
+                if "receivers" in tables: b.execute("DELETE FROM receivers")
+                if "resolvers" in tables: b.execute("DELETE FROM resolvers")
+                if "dns_control" in tables: b.execute("UPDATE dns_control SET paused_until=NULL,revision=revision+1 WHERE paused_until IS NOT NULL")
+                if "approvals" in tables: b.execute("UPDATE approvals SET status='cancelled' WHERE status IN ('waiting','approved')")
+                # A pause for used-up allowance or billing stays. Only the owner switches a provider on again.
+                if "providers" in tables: b.execute("UPDATE providers SET enabled=0,revision=revision+1 WHERE enabled<>0")
+                if "crew" in tables: b.execute("UPDATE crew SET enabled=0,revision=revision+1 WHERE enabled<>0")
+                if "planned" in tables: b.execute("DELETE FROM planned")
+                if "planned_log" in tables:
+                    at = datetime.now(timezone.utc).timestamp()
+                    b.execute("UPDATE planned_log SET until=? WHERE until>?",(at,at))
+                if "readings" in tables: b.execute("DELETE FROM readings")
+                if "service_latest" in tables: b.execute("DELETE FROM service_latest")
+                if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
+                for gone in ("passkey_code","passkey_sessions"):
+                    if gone in tables: b.execute(f"DELETE FROM {gone}")
+                b.execute("INSERT INTO audit(at,actor,action,result) VALUES(?,'recovery','recover','{}')",
+                          (datetime.now(timezone.utc).isoformat(),))
+            if b.execute("PRAGMA integrity_check").fetchone()!=("ok",):
+                raise ValueError("Integrity check failed")
+            counts={n:b.execute('SELECT count(*) FROM "'+n.replace('"','""')+'"').fetchone()[0] for n in tables}
+        digest=hashlib.sha256(tmp.read_bytes()).hexdigest()
+        os.chmod(tmp,0o600)
+        os.link(tmp,dst)  # Atomic no-replace publication on a local filesystem.
+    return {"path":str(dst),"sha256":digest,"counts":counts}
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("source")
+    p.add_argument("new_destination")
+    a=p.parse_args()
+    print(check(a.source,a.new_destination))

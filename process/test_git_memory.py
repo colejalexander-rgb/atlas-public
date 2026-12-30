@@ -1,0 +1,49 @@
+import unittest
+from git_memory import BRIEF, FOLDER, inspect, compare
+
+
+def snapshot(n=8, key='git-memory-20261229'):
+    return {BRIEF: f'Revision {n}\nHandoff {key}\nCheckpoint ' + 'a'*40,
+            FOLDER+key+'.md': f'Project: ATLAS\nBase: {n-1}\nID: {key}\nEvidence: checked\nNext: review'}
+
+
+class GitMemory(unittest.TestCase):
+    def test_body_is_not_metadata(self):
+        s = snapshot()
+        s[BRIEF] += 'a'*24 + '\n\nRevision 7 was the last baseline.'
+        self.assertEqual(inspect(s)[0], 8)
+
+    def test_a_note_from_before_the_rename_still_counts(self):
+        old = {k: v.replace('Project: ATLAS', 'Project: RELAY') for k, v in snapshot().items()}
+        self.assertEqual(compare(old, {**old, **snapshot(9,'next')}), [])
+
+    def test_import_and_replay(self):
+        self.assertEqual(compare({}, snapshot()), [])
+        self.assertEqual(compare(snapshot(), snapshot()), [])
+
+    def test_conflicting_and_deleted_history(self):
+        for edit in ({FOLDER+'git-memory-20261229.md': 'changed'}, {}):
+            with self.assertRaises(ValueError):
+                compare(snapshot(), {**snapshot(9,'next'), **edit})
+
+    def test_parallel_proposals(self):
+        old = snapshot()
+        both = {**snapshot(9,'a'), **snapshot(9,'b'), **old}
+        self.assertEqual(compare(old, both), ['a','b'])
+        first = {**both, **snapshot(9,'a')}
+        self.assertEqual(compare(both, first), [])
+        with self.assertRaises(ValueError):
+            compare(first, {**both, **snapshot(9,'b')})
+
+    def test_restore_requires_new_note(self):
+        first = {**snapshot(), **snapshot(9,'fix')}
+        self.assertEqual(compare(first,{**first, **snapshot(10,'restore')}), [])
+        with self.assertRaises(ValueError):
+            compare(first,{**first, **snapshot()})
+
+    def test_missing_ambiguous_or_mismatched(self):
+        s = snapshot()
+        for bad in ({}, {BRIEF:s[BRIEF]}, {**s,BRIEF:s[BRIEF]+'\nRevision 8'},
+                    {**s,FOLDER+'wrong.md':list(s.values())[1]}):
+            with self.assertRaises(ValueError):
+                inspect(bad)

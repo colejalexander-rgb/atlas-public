@@ -1,0 +1,6 @@
+[
+{"name":"Example North","dzId":900001,"lat":11,"lon":-30,"state":"Example","geoConfidence":"manual"},
+{"name":"Example Field","dzId":900002,"lat":10.1,"lon":-30,"state":"Example","geoConfidence":"medium"},
+{"name":"Example Wrong Place","dzId":900003,"lat":10.2,"lon":-30.2,"state":"Example","geoConfidence":"low"},
+{"name":"Example Without A Position","dzId":900004}
+]

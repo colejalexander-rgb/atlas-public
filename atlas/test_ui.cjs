@@ -1,0 +1,370 @@
+const assert=require('node:assert/strict'),vm=require('node:vm')
+const html=require('node:fs').readFileSync('index.html','utf8')
+for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1])
+assert.doesNotMatch(html,/\son[a-z]+=/i,'Inline handlers would need a weaker content policy')
+const code=html.slice(html.indexOf("let session=0"),html.lastIndexOf('</script>'))
+function node(){return {style:{},children:[],focus(){},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}}}
+const nodes={}, $=id=>nodes[id]??=node()
+const data={overview:{identity:{name:'owner',scopes:['read','task','memory','home','worker','owner']},usage:[{provider:'script',passed:1,attempts:1}],tasks:[],attempts:[],accepted:0,device:{state:'unknown'},memory:[]},
+ samples:{shifts:4,replay_added:0,bank_entries:0,totals:{spendableCents:9271,preTaxCents:13037,reserveCents:3766},job:{outcome:'passed',evidence:'test'}}}
+const asked=[]
+let tick
+const limits=[]   // Each time limit set on a request. fire() stands in for the seconds passing.
+const timeLimit={timeout(ms){const s={ms,aborted:false,stop(){},fire(){s.aborted=true;s.stop()}};limits.push(s);return s}}
+const ctx={$,AbortSignal:timeLimit,setInterval:f=>{tick=f},document:{createElement:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
+vm.runInNewContext(code,ctx)
+async function test(){
+ // With Gaming on by hand, the automatic hold must not say that heavy jobs may start.
+ const allClear=JSON.stringify(ctx.modeView({mode:'gaming',held:[],draining:[],not_free:[]},{leases:[]},false,{enabled:true,holds:null,seen:'clear',returns_epoch:null,sensors:[{name:'desk',seen:'clear',last_report_epoch:1798459200,signed_out:false}]}))
+ assert.match(allClear,/No game is running/); assert.match(allClear,/desk last reported/); assert.doesNotMatch(allClear,/may start\./)
+ $('#token').value='sample'
+ await $('#connect').onclick()
+ const panel=$('#ws-content')
+ assert.match(JSON.stringify(panel),/Input unknown/)
+ await (function all(n){return [n,...(n.children||[]).flatMap(all)]})(panel).find(n=>n.textContent==='Check sample workflows').onclick()
+ assert.match(JSON.stringify(panel),/92.71 spendable/)
+ assert.match(JSON.stringify(panel),/Job Search · passed/)
+ assert.ok(asked.includes('/v1/workers/status'))
+ // An open page rechecks status. A failed check replaces the last all-clear.
+ const statusText=()=>JSON.stringify([$('#status'),$('#hosts')])
+ assert.match(statusText(),/Status unknown/)
+ data.overview.alerts={delivery:'simulated',open:[],planned:[{source:'h',until:'2026-12-28T12:00:00Z'}],notices:[{at:'2026-12-28T04:00:00Z',kind:'problem',lines:['h: web is stopped']}]}
+ data.overview.status={overall:'ok',alerts:[],sources:[{id:'h',feed:'healthy',condition:'up',services:[],backup:{status:'healthy',age_hours:5}}]}
+ await tick()
+ assert.match(statusText(),/All reporting and healthy/)
+ assert.match(statusText(),/unknown/,'A missing metric must read unknown')
+ assert.doesNotMatch(statusText(),/undefined|NaN|null%/)
+ // The all-clear covers the desktop too. Whatever its card shows as unknown is named in the banner.
+ const banner=()=>JSON.stringify($('#status')),bare=data.overview.device
+ const desktop=(state,network,plug,fitted)=>({state,stale:false,power:{active:null,history:[],refused:{},signals:{network:{value:network},plug:{value:plug,fitted}}}})
+ for(const [device,names] of [[desktop('unknown','unknown','unknown',false),'Windows, network'],[desktop('running','unknown','unknown',false),'network'],
+  [desktop('unknown','up','on',true),'Windows'],[desktop('running','up','unknown',true),'smart plug']]){
+  data.overview.device=device
+  await tick()
+  assert.match(banner(),/Status unknown/)
+  assert.doesNotMatch(banner(),/healthy/)
+  assert.ok(banner().includes('No current desktop reading for '+names+'"'),names)
+ }
+ data.overview.device=desktop('running','up','unknown',false)
+ await tick()
+ assert.match(banner(),/All reporting and healthy/,'A plug that was never fitted is not missing')
+ assert.doesNotMatch(banner(),/No current desktop reading/)
+ // A confirmed problem keeps its headline, and the unknown is still named.
+ const fine=data.overview.status
+ data.overview.status={...fine,overall:'attention',alerts:[{level:'problem',text:'h is down'}]}
+ data.overview.device=desktop('unknown','up','on',true)
+ await tick()
+ assert.match(banner(),/Needs attention.*h is down.*No current desktop reading for Windows/)
+ // A frozen desktop or a network read as down is a confirmed problem, whatever the hosts say.
+ for(const status of [fine,{overall:'unknown',alerts:[],sources:[]}])for(const [device,text] of [[desktop('frozen','up','on',true),/Desktop Windows is frozen/],[desktop('running','down','on',true),/Desktop network is down/]]){
+  data.overview.status=status;data.overview.device=device
+  await tick()
+  assert.match(banner(),/Needs attention/)
+  assert.match(banner(),text)
+  assert.doesNotMatch(banner(),/healthy|Status unknown/)
+ }
+ data.overview.status=fine
+ data.overview.device=desktop('frozen','down','unknown',true)
+ await tick()
+ assert.match(banner(),/Needs attention.*frozen.*network is down.*No current desktop reading for smart plug/)
+ for(const state of ['off','asleep','starting','stopping']){
+  data.overview.device=desktop(state,'up','on',true)
+  await tick()
+  assert.match(banner(),/All reporting and healthy/,state)
+ }
+ data.overview.device=bare
+ await tick()
+ // The sections: only the chosen one shows, and signing out leaves nothing behind.
+ const press=t=>$('#tabs').children.find(n=>n.textContent===t).onclick()
+ for(const t of ['Work','Usage','Status']){
+  press(t)
+  assert.ok(panel.children.length&&panel.children.every(n=>n.section&&n.hidden===(n.section!==t)),t)
+  assert.equal($('#hosts').hidden,t!=='Status')
+ }
+ const online=ctx.fetch
+ ctx.fetch=async()=>{throw Error('offline')}
+ await tick()
+ assert.match(statusText(),/nothing here is current/)
+ assert.doesNotMatch(statusText(),/healthy/)
+ // Refused is not the same as unreachable, and every live box says which it was.
+ const liveText=()=>[statusText(),...panel.children.filter(n=>/Radio scanner|Home DNS/.test(JSON.stringify(n.children))).map(n=>JSON.stringify(n))]
+ assert.equal(liveText().length,3)
+ for(const t of liveText())assert.match(t,/cannot be reached, so nothing here is current/)
+ ctx.fetch=async()=>({ok:false,status:503,json:()=>({detail:'Atlas is busy'})})
+ await tick()
+ for(const t of liveText()){assert.match(t,/refused to update this page, so nothing here is current\. Atlas is busy/);assert.doesNotMatch(t,/cannot be reached/)}
+ // A connection that hangs is given up after ten seconds.
+ ctx.fetch=online
+ await tick()
+ assert.match(statusText(),/All reporting and healthy/)
+ limits.length=0
+ const hang=(p,o)=>new Promise((_,no)=>{if(o.signal)o.signal.stop=()=>no(Error('aborted'))})
+ ctx.fetch=hang
+ const slow=tick()
+ assert.deepEqual(limits.map(l=>l.ms),[10000])
+ limits[0].fire()
+ await slow
+ for(const t of liveText()){assert.match(t,/did not answer within 10 seconds/);assert.doesNotMatch(t,/healthy/)}
+ // The limit also covers an answer that starts and never finishes.
+ ctx.fetch=async(p,o)=>({ok:true,status:200,json:()=>hang(p,o)})
+ const half=tick()
+ await new Promise(setImmediate)
+ limits.at(-1).fire()
+ await half
+ assert.match(statusText(),/did not answer within 10 seconds/)
+ // A check that gives up late must not replace what a newer check showed.
+ ctx.fetch=hang
+ const old=tick(),oldLimit=limits.at(-1)
+ ctx.fetch=online
+ await tick()
+ oldLimit.fire()
+ await old
+ assert.match(statusText(),/All reporting and healthy/)
+ // Nor what a full refresh showed, as after a button press.
+ ctx.fetch=hang
+ const earlier=tick(),earlierLimit=limits.at(-1)
+ ctx.fetch=online
+ await vm.runInNewContext('refresh()',ctx)
+ earlierLimit.fire()
+ await earlier
+ assert.match(statusText(),/All reporting and healthy/)
+ ctx.fetch=online
+ await $('#connect').onclick()
+ assert.match(JSON.stringify(panel),/h: web is stopped/)
+ assert.match(JSON.stringify(panel),/Nothing is sent/)
+ assert.ok(panel.children.some(n=>n.textContent==='End planned shutdown of h'))
+ // The stop switch must act on every tap, and only the owner sees it.
+ const stops=[]
+ const controls=()=>$('#controls').children||[]
+ data.overview.controls={stopped:false,revision:1}
+ await $('#connect').onclick()
+ ctx.fetch=async(p,o)=>{if(p!=='/v1/controls/stop')return online(p,o);stops.push(JSON.parse(o.body).request_id);if(stops.length===1)throw Error('Lost');return {ok:true,json:()=>({})}}
+ ctx.crypto=require('node:crypto')
+ for(let i=0;i<2;i++)await controls().find(n=>n.textContent==='Stop all work').onclick()
+ ctx.fetch=online
+ assert.equal(stops.length,2)
+ assert.notEqual(stops[0],stops[1],'Stop replayed an old request')
+ const everyone=data.overview.identity
+ data.overview.identity={name:'phone',scopes:['read','task']}
+ await $('#connect').onclick()
+ assert.ok(!controls().some(n=>/Stop|Resume|Approve/.test(n.textContent)))
+ data.overview.identity=everyone
+ await $('#connect').onclick()
+ // An identity without the worker scope must not ask for worker status on every refresh.
+ const owner=data.overview.identity
+ data.overview.identity={name:'phone',scopes:['read','task']}
+ asked.length=0
+ await $('#connect').onclick()
+ assert.deepEqual(asked,['/v1/overview'])
+ // Each identity is offered only what it can use.
+ const below=n=>typeof n==='string'?[]:[n.textContent,...(n.children||[]).flatMap(below)],labels=()=>panel.children.flatMap(below)
+ const home=['Turn the light on','Start the desktop'], ownerOnly=['No Windows reading','Windows is off','Windows is running','Restart the desktop','Shut down the desktop','Recover expired or revoked lease','View recent events (owner)','View denied requests (owner)','Accept reviewed result','List identities']
+ data.overview.tasks=[{id:'t',title:'x',revision:3,status:'review'},{id:'u',title:'x',revision:1,status:'ready'}]
+ data.overview.device=desktop('running','up','on',true)
+ const offered=async scopes=>{data.overview.identity={name:'x',scopes};await $('#connect').onclick();return labels()}
+ let seen=await offered(['read','task'])
+ for(const l of [...home,...ownerOnly])assert.ok(!seen.includes(l),l+' offered to read and task')
+ assert.ok(seen.includes('Create sample task')&&seen.includes('Record sample pass'))
+ seen=await offered(['read'])
+ for(const l of ['Create sample task','Record sample pass','Turn the light on','Start the desktop'])assert.ok(!seen.includes(l),l+' offered to read')
+ seen=await offered(['read','home'])
+ for(const l of home)assert.ok(seen.includes(l),l+' missing for home')
+ for(const l of ownerOnly)assert.ok(!seen.includes(l),l+' offered to home')
+ seen=await offered(owner.scopes)
+ for(const l of [...home,...ownerOnly])assert.ok(seen.includes(l),l+' missing for owner')
+ // A blocked action has its reason in place of the button. While all work is stopped nothing in Home is offered.
+ data.overview.device.power.refused={start:'The desktop already answers'}
+ seen=await offered(owner.scopes)
+ assert.ok(!seen.includes('Start the desktop')&&seen.includes('The desktop already answers.')&&seen.includes('Restart the desktop'))
+ data.overview.controls={stopped:true,revision:2}
+ seen=await offered(owner.scopes)
+ assert.ok(!seen.some(l=>/ the desktop$|^Turn the light|^Windows is|^Emergency off/.test(l)),'Home is offered while stopped')
+ data.overview.controls={stopped:false,revision:3}
+ const task=(o)=>({id:'t',title:'x',revision:1,status:'failed',attempts:1,max_attempts:5,max_seconds:600,blocked_by:[],...o})
+ for(const [t,shown,hidden] of [[task({}),['Record sample pass','Cancel task'],['Allow one more attempt']],[task({blocked_by:['a']}),['Cancel task'],['Record sample pass']],
+   [task({attempts:5}),['Allow one more attempt'],['Record sample pass']],[task({status:'cancelled'}),[],['Record sample pass','Cancel task']]]){
+  data.overview.tasks=[t]
+  seen=await offered(owner.scopes)
+  for(const l of shown)assert.ok(seen.includes(l),l)
+  for(const l of hidden)assert.ok(!seen.includes(l),l)
+ }
+ // While work is stopped, no task button that the server would refuse is offered. Accepting still works.
+ data.overview.tasks=[task({status:'ready'}),task({id:'r',status:'review'})];data.overview.controls={stopped:true,revision:2,at:null}
+ seen=await offered(owner.scopes)
+ for(const l of ['Create sample task','Record sample pass','Cancel task'])assert.ok(!seen.includes(l),l+' offered while stopped')
+ assert.ok(seen.includes('Accept reviewed result')&&seen.includes('Task buttons are hidden while all work is stopped.'))
+ delete data.overview.controls
+ // "The last one" is the newest task still going, and one of a thing is not called several.
+ data.overview.tasks=[task({id:'old',status:'ready'}),task({id:'new',status:'ready'}),task({id:'gone',status:'cancelled'})]
+ data.overview.accepted=1
+ seen=await offered(owner.scopes)
+ assert.ok(seen.includes('1 accepted task · '+data.overview.attempts.length+(data.overview.attempts.length===1?' simulated attempt':' simulated attempts')+' · $0 paid provider spend'),seen.join('|'))
+ const many=vm.runInNewContext('many',ctx)
+ assert.deepEqual([many(0,'attempt'),many(1,'attempt'),many(2,'attempt'),many(1,'retry','retries'),many(2,'retry','retries')],['0 attempts','1 attempt','2 attempts','1 retry','2 retries'])
+ let posted
+ const quiet=ctx.fetch
+ ctx.crypto=require('node:crypto')
+ ctx.fetch=async(path,opts)=>{if(opts.method==='POST'){posted=JSON.parse(opts.body);return {ok:true,json:()=>({name:'phone-2',token:'made-up-credential',scopes:['read']})}}return quiet(path,opts)}
+ await panel.children.find(n=>n.textContent==='Create task that waits for the last one').onclick()
+ assert.deepEqual(posted.needs,['new'])
+ // A limited sign-in shows its credential once, and leaving removes it.
+ const [form2,shown]=vm.runInNewContext('signInForm()',ctx),all=n=>[n,...(n.children||[]).flatMap(c=>typeof c==='object'?all(c):[])]
+ const go=all(form2).find(n=>n.textContent==='Create sign-in'),name=all(form2).find(n=>n.type==='text'),ticks=all(form2).filter(n=>n.type==='checkbox')
+ posted=null;await go.onclick()
+ assert.equal(posted,null)
+ assert.match(shown.children[0].textContent,/Give it a name/)
+ name.value=' phone-2 ';ticks[0].checked=true
+ await go.onclick()
+ assert.deepEqual([posted.name,posted.scopes],['phone-2',['read']])
+ assert.ok(all(shown).some(n=>n.textContent==='made-up-credential'))
+ $('#disconnect').onclick()
+ assert.equal(shown.children.length,0)
+ ctx.fetch=quiet
+ data.overview.tasks=[]
+ data.overview.accepted=0
+ data.overview.identity=owner
+ await $('#connect').onclick()
+ // GIG-03: the offer check reads what is typed on the page and asks Atlas, which knows the saved goal and costs.
+ vm.runInNewContext(require('node:fs').readFileSync('../gigcheck/core.js','utf8'),ctx)
+ const deep=n=>typeof n==='string'?[]:[n,...(n.children||[]).flatMap(deep)]
+ const offer=vm.runInNewContext('offerForm()',ctx),[form,answer]=offer.children,inputs=deep(form).filter(n=>n.className==='field')
+ assert.deepEqual(inputs.map(n=>n.said),['Pay offered','Miles to drop off','Miles back','Total minutes with waiting','Tolls','Bonus','Trips done','Trips needed','Chance if taken','Chance if skipped'])
+ const sent=[],plain=ctx.fetch
+ let reply={miles100:1280,cost_cents:573,net_cents:677,budget:16,hourly_cents:1069,minimum_cents:2157,meets:false}
+ ctx.fetch=async(path,opts)=>{sent.push([path,JSON.parse(opts.body)]);return {ok:true,json:()=>reply}}
+ ;['12.50','6.4','6.4','38','1.25'].forEach((v,i)=>inputs[i].value=v)
+ await form.onsubmit()
+ const {request_id,...body}=sent[0][1]
+ assert.deepEqual([sent[0][0],body],['/v1/gig/offer',{pay_cents:1250,miles100:640,back100:640,minutes:38,tolls_cents:125}])
+ assert.match(deep(answer).map(n=>n.textContent).join(' '),/Below your goal 16 minutes .*\$6\.77.*\$10\.69.*\$21\.57/)
+ inputs[4].value='';inputs[3].value='';inputs[2].value='';await form.onsubmit()
+ assert.deepEqual([sent[1][1].back100,sent[1][1].minutes,sent[1][1].tolls_cents],[null,null,0],'What is left empty is not sent as zero miles or minutes')
+ // What cannot be read is named and never sent.
+ for(const [i,bad,want] of [[0,'0','Pay offered: enter a number above zero'],[0,'1.234','Pay offered'],[1,'','Miles to drop off'],[0,'500.01','Pay offered: enter a number above zero, with at most two decimals, up to 500.'],[3,'1.5','Total minutes with waiting: enter a whole number above zero']]){
+  const kept=inputs[i].value;inputs[i].value=bad;await form.onsubmit();inputs[i].value=kept
+  assert.ok(form.children.at(-1).textContent.startsWith(want),form.children.at(-1).textContent)
+ }
+ assert.equal(sent.length,2)
+ ctx.fetch=plain
+ const before=asked.length
+ // GIG-01: the forecast comparison also runs on the page alone.
+ const shift=vm.runInNewContext('forecastForm()',ctx),labels6=shift.children.find(n=>n.className==='fields').children,typed=labels6.map(n=>n.children[0])
+ assert.deepEqual(labels6.map(n=>n.textContent),['Forecast pay, $','Forecast miles','Forecast minutes','Actual pay, $','Actual miles','Actual minutes'])
+ assert.ok(typed.every(n=>n.type==='number'&&n.inputMode==='decimal'&&n.className==='field'))
+ const compared=(...values)=>{values.forEach((v,i)=>typed[i].value=v);shift.children.find(n=>n.textContent==='Compare').onclick();return shift.children.at(-1).textContent}
+ const planned=['30.50','28','60'],done=['28','34.5','75']
+ assert.equal(compared(...planned,...done),'Pay: $2.50 less than forecast ($28.00 against $30.50). Miles: 6.5 more than forecast (34.5 against 28). Minutes: 15 more than forecast (75 against 60).')
+ assert.equal(compared(...done,...planned),'Pay: $2.50 more than forecast ($30.50 against $28.00). Miles: 6.5 fewer than forecast (28 against 34.5). Minutes: 15 fewer than forecast (60 against 75).')
+ assert.equal(compared(...planned,...planned),'Pay: same as forecast ($30.50 against $30.50). Miles: same as forecast (28 against 28). Minutes: same as forecast (60 against 60).')
+ assert.match(compared('0','0','1','0','0','1'),/^Pay: same as forecast \(\$0\.00 against \$0\.00\)/)
+ for(const [i,name] of ['Forecast pay','Forecast miles','Forecast minutes','Actual pay','Actual miles','Actual minutes'].entries()){
+  const minutes=i%3===2,want=name+': enter '+(minutes?'a number above zero':'zero or a higher number')+', with at most two decimals.'
+  for(const bad of ['',undefined,'-1','1.234','1e3',...(minutes?['0']:[])]){
+   const values=[...planned,...done];values[i]=bad
+   assert.equal(compared(...values),want)
+  }
+ }
+ assert.equal(asked.length,before)
+ const requests=[]
+ ctx.crypto=require('node:crypto')
+ const fetch=ctx.fetch
+ ctx.fetch=async(path,opts)=>{
+   if(path==='/v1/tasks'){
+     assert.ok(!opts.signal,'A write must never be given up on a timer')
+     requests.push(opts.body)
+     if(requests.length===1)throw Error('Lost response')
+   }
+   return fetch(path,opts)
+ }
+ const create=panel.children.find(n=>n.textContent==='Create sample task')
+ await create.onclick()
+ await create.onclick()
+ assert.equal(requests.length,2)
+ assert.equal(requests[0],requests[1])
+ // A refresh while a save is in flight: the answer still settles that request.
+ const button=text=>panel.children.find(n=>n.textContent===text)
+ async function refreshDuring(name,path,reply=()=>({ok:true,json:()=>({})})){
+  const bodies=[]
+  let release
+  ctx.fetch=async(p,opts)=>{
+   if(p!==path)return fetch(p,opts)
+   bodies.push(opts.body)
+   if(bodies.length===1)await new Promise(done=>release=done)
+   return reply(bodies.length)
+  }
+  const saving=button(name).onclick()
+  await $('#connect').onclick()
+  release()
+  await saving
+  await button(name).onclick()
+  ctx.fetch=fetch
+  return bodies.map(b=>JSON.parse(b).request_id)
+ }
+ let ids=await refreshDuring('Create sample task','/v1/tasks')
+ assert.equal(ids.length,2)
+ assert.notEqual(ids[0],ids[1],'The next deliberate create reused a settled request')
+ ids=await refreshDuring('Create sample task','/v1/tasks',n=>n===1?{ok:false,status:409,json:()=>({detail:'x'})}:{ok:true,json:()=>({})})
+ assert.notEqual(ids[0],ids[1],'A refused request was kept')
+ ids=await refreshDuring('Create sample task','/v1/tasks',n=>n===1?{ok:false,status:503,json:()=>({detail:'x'})}:{ok:true,json:()=>({})})
+ assert.equal(ids[0],ids[1],'An unsettled request must be retried unchanged')
+ // A sweep must act every time, even if an earlier answer was lost.
+ const sweeps=[]
+ ctx.fetch=async(p,opts)=>{
+  if(p!=='/v1/workers/sweep')return fetch(p,opts)
+  sweeps.push(JSON.parse(opts.body).request_id)
+  if(sweeps.length===1)throw Error('Lost response')
+  return {ok:true,json:()=>({reclaimed:true})}
+ }
+ await button('Recover expired or revoked lease').onclick()
+ await button('Recover expired or revoked lease').onclick()
+ ctx.fetch=fetch
+ assert.notEqual(sweeps[0],sweeps[1],'Recover lease replayed an old answer')
+ const pending=$('#connect').onclick()
+ $('#disconnect').onclick()
+ await pending
+ assert.equal(panel.children.length,0)
+ for(const id of ['#tabs','#hosts','#status','#controls'])assert.equal($(id).children.length,0,id)
+ assert.equal($('#ws-message').textContent,'Disconnected')
+}
+test().catch(e=>{console.error(e);process.exitCode=1})
+
+// LOC-01 uses separate denominators for share and retention.
+const credits=vm.runInNewContext('creditView',ctx)
+assert.equal(credits(null).length,0)
+const sampleCredits=credits({revision:'sample',trend:[10,8],rows:[['Example',10,2,4],['Unknown',4,4,4]]})
+assert.match(JSON.stringify(sampleCredits),/50.0%/)
+assert.match(JSON.stringify(sampleCredits),/40.0% retained/)
+assert.match(JSON.stringify(credits(require('./loc-baseline.json'))),/Initial imports/)
+
+// AG5a. Reports never contribute to the typed or simulated ledger.
+const preview=vm.runInNewContext('usagePreview',ctx)
+const legacy={engine:'codex',inputTokens:100,cacheReadTokens:60,outputTokens:0,conversationId:'private'}
+const report=JSON.stringify([legacy,{...legacy,freshInput:true}])
+const lines=JSON.parse(report).map(x=>JSON.stringify(x)).join('\n')
+assert.equal(JSON.stringify(preview(lines,true)),'[["codex",[2,140,120,null,0]]]')
+const entry={period:'private',agent:'claude',inputTokens:7,cacheReadTokens:3,cacheCreationTokens:0,outputTokens:4}
+const sessions=(...session)=>JSON.stringify({session})
+assert.equal(JSON.stringify(preview(sessions(entry),false)),'[["claude",[1,7,3,0,4]]]')
+assert.throws(()=>preview(sessions(entry,entry),false))
+assert.throws(()=>preview(sessions({...entry,outputTokens:-2}),false))
+assert.throws(()=>preview(lines+'\n{',true))
+assert.throws(()=>preview('{"daily":[]}',false))
+async function localReportCheck(){
+ const widget=vm.runInNewContext('fileUsage()',ctx)
+ const input=widget.children[2].children[0],result=widget.children[3]
+ input.files=[{name:'sample.json',size:500,text:async()=>sessions(entry)}]
+ await input.onchange()
+ assert.match(JSON.stringify(result),/Cache reads 3/)
+ assert.doesNotMatch(JSON.stringify(result),/private/)
+ result.children.at(-1).onclick()
+ assert.equal(result.children.length,0)
+ input.files=[{name:'large.json',size:6*1024*1024,text:async()=>sessions(entry)}]
+ await input.onchange()
+ assert.match(JSON.stringify(result),/Cannot read/)
+}
+localReportCheck().catch(e=>{console.error(e);process.exitCode=1})
+assert.throws(()=>preview(JSON.stringify({...legacy,freshInput:'true'}),true))
+const others=preview(sessions({...entry,agent:'private-a'},{...entry,agent:'private-b'}),false)
+assert.equal(others.length,2)
+assert.notEqual(others[0][0],others[1][0])
+assert.doesNotMatch(JSON.stringify(others),/private/)

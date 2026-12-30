@@ -1,0 +1,152 @@
+# Atlas • portable sandbox 0.1
+
+*Last edited 30 December 2026.*
+
+This is an isolated practice task. The private phone demo uses browser storage. This copy uses FastAPI and SQLite and keeps its own history. Neither uses live models, Drive, job applications or home devices. Keep the service on loopback. The original sample is public on loopback. The Workspace panel requires a bearer token. Use made-up data in a practice copy. The owner's own records belong only in the installed copy, see [HOME](../HOME.md).
+
+## Start at home
+
+From the Atlas repository root run `docker compose up --build -d`, then open http://127.0.0.1:8876 on that host. Run `docker compose exec atlas python -m unittest -v`. Stop with `docker compose down`. Keep the state volume to retain history. The build, tests, restart and data persistence passed on Docker in a development sandbox and with sample data on the owner's Windows desktop. To keep it running there, use [HOST.md section 6](../HOST.md#6-installed-on-the-desktop).
+
+Alternatively use Python 3.12 in an isolated virtual environment. Run `python -m pip install -r requirements.txt`, then `python -m unittest -v` and `python -m uvicorn app:app --host 127.0.0.1 --port 8876`.
+
+## Acceptance
+
+Open Task and run the sample failure, retry and acceptance. Usage should show two attempts and one accepted task. Copy the handoff. Refresh to confirm persistence. Reset clears the sample reminder and starts a new revision. The audit table retains prior events. The first failure and model identities are scripted. The retry exercises an actual duplicate SQLite insert. No device action exists.
+
+## Next steps
+
+Read [the technical brief](../process/BRIEF.md) and [GitHub handoff rules](../process/MEMORY.md). The local inbox is a review aid.
+
+Authenticated access, scoped identities and a read-only host inventory exist. Before connecting a live app, follow [HOST.md](../HOST.md): inventory the host, back up its data and prove a restore. For the order of work at home, start with [HOME.md](../HOME.md). No paid fallback.
+
+## Isolated work
+
+`isolated.py` runs a command in its own worktree of a **disposable** repository, tests the result and reports the diff and log. The commands come from you, never from Atlas. `loop.py` passes a job's text on as the prompt, and as nothing else. Linux only.
+
+Atlas leaves out each line of the diff and log that looks like it holds a password, token or key, and says so in its place. A change that adds such a line cannot pass. This catches known shapes, plainly named values of letters and digits, and private keys with their first or last line. It does not catch a long random run without a name, or a value of only letters or only digits. The commit in the disposable repository still has the line.
+
+With `--box atlas-box` the program, its test and the check run in a throwaway container (`box.py`). It has no network, no folder of the computer, no tokens and no Docker control, and limits on memory, processor, disk and time. Files are copied in and out, and what comes out is not trusted. Build the image once with `docker build -f atlas/box.Dockerfile -t atlas-box .`. `loop.py` refuses to start without `--box`, unless `--no-box` says that this is a rehearsal. Without the sandbox a program runs as you, and a worktree is no protection.
+
+    python sample_work.py make /tmp/sample-repo
+    ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \
+      --work "[\"python\", \"$PWD/sample_work.py\"]" --test '["python", "test_followup.py"]'
+
+To try a provider adapter with the fake program, switch the provider on in Atlas and replace `--work` with `--provider claude --prompt "..." --fake "[\"python\", \"$PWD/fake_provider.py\", \"claude\", \"quota\"]"`.
+
+The first attempt fails on purpose. Run it again with the task's new revision. Each attempt stays on its own branch in the sample repository.
+
+## GitHub handoff staging
+
+Use the pinned Atlas note and run `python handoff.py stage note.md 8` locally, replacing 8 with the current brief revision. Example for a proposal against revision 8:
+
+    Project: ATLAS
+    Base: 8
+    ID: claude-ios-01
+    Evidence: sample
+    Next: verify
+
+Before any manual merge, run `python handoff.py list REVISION` with the revision the GitHub brief shows now. Each note is one of:
+
+- review: ready for the reviewed writer
+- stale: written against another revision. This is worked out each time, so a mistyped revision does no harm
+- conflict: the same ID arrived with two different texts. Ask for a new ID
+- merged: already in the brief
+
+After verifying that the merged GitHub brief accepted the note, run `python handoff.py merged ID REVISION` with the revision from before that edit. Exact replays are ignored. No live sync, execution or auto-merge.
+
+## Portable sandbox 0.3
+The original sample remains available. See HANDOFF.md for the new authenticated integration API, one-time scoped identity issuance/revocation, task attempt and acceptance ledger, shared revision snapshots, simulated device controls and non-destructive backup check. Set a private random ATLAS_OWNER_TOKEN (32+ characters) to enable the new API, then sign in under Workspace. No token is bundled. Keep both APIs on loopback; the old sample is intentionally unauthenticated and no live devices or providers are connected.
+
+## 0.4 worker
+Run python smoke_worker.py for a disposable real HTTP/CLI process-restart test. Set ATLAS_WORKER_TOKEN privately for an independently issued worker identity. The fixed adapters (job-followup and job-search) are synthetic only. See HANDOFF.md for the command sequence, scope restrictions and recovery, and the next section for leases. Worker status is available in the authenticated sandbox workspace, not public health. No ongoing worker daemon or live app integration.
+
+## Several workers at once
+
+One worker runs at a time until the owner allows more. There is no button for this yet. Send `POST /v1/pool` with the owner token, a `request_id`, the current `revision`, `slots` (1 to 8) and `heavy`, the most slots that heavy jobs may fill. The current values are under `pool` in `/v1/overview`. Lowering them ends nothing that runs.
+
+- Each worker needs its own identity and holds one lease. It cannot extend, finish or see the lease of another.
+- A job may name the file or folder it writes to in `output`. Two jobs that name the same place never run together. Atlas does not compare what they really change.
+- An allowance is checked inside the claim, and a running job already counts against it.
+- `workers/sweep` ends every lease that ran out or lost its access, each for its own reason. A stop ends all of them.
+
+Several agent loops may run beside each other, each with its own worker identity. Atlas gives the check of a result, or an opinion, to one loop at a time. Another loop is refused before it starts a provider and goes on with other work. A verdict or the task's time limit ends the hold, so a loop that died blocks a check no longer than that. A verdict that comes after another loop took over is refused. A review by a person goes through at any time, and the verdict of an agent's check under way is then refused. A loop that is started again counts as another one, so it waits for the time limit of a check it had begun. A loop started with `--no-checks` checks nothing. A client that sends no `hold` is told apart only by its agent and sign-in.
+
+`python smoke_pool.py` shows this on Linux with real processes. Before going back to a version older than this, let the running jobs end or stop them, then run `workers/sweep` so that no dead lease is left. The older version refuses to open a database with two active leases.
+
+## Gaming mode
+
+The owner picks a mode in the Work section, under Computer use, or with `POST /v1/modes`. It stays until the owner changes it, also after a restart.
+
+- **Normal** lets any job start when a slot is free.
+- **Idle** lets heavy jobs start one a minute, up to the free slots, so that the load grows slowly. The job of a backup schedule is added with the highest priority. No loop takes such jobs by itself yet, so for now it only shows in the job.
+- **Gaming** holds heavy jobs back. Light ones still start. Heavy jobs already running are asked to stop. Atlas never ends a program for this.
+- **Maintenance** starts only jobs that the owner marked as maintenance, and those start in no other mode.
+
+`LOADS` in `modes.py` says how much each kind of worker uses. A kind missing there does not start. A job can say in `load` that it is heavier than that, never lighter.
+
+A program that can stop early is started with `isolated.py --can-yield`. It saves its place after each step, and exits with 75 when it is asked to stop. `Progress` in `isolated.py` describes the two files it uses. The next worker goes on from the last saved step, if the job still has the same inputs. A step that was done but not yet saved when the worker died is done again. The saved text has to hold all that the next run needs, because files in the folder are not kept. A program that cannot stop early is shown as that, with the latest time it can run to.
+
+Memory of the graphics card counts as free only when the worker says so or the owner confirms it. Until then no other job for the graphics card starts. The worker only knows that its programs are gone. Nothing measures the card yet. After a restore, the owner has to confirm it for each job that was using the card.
+
+"No heavy job is running" also counts checks, and jobs that Atlas cut off until their worker must have noticed. A mode holds what Atlas starts. Recording the result of work that was done by hand starts nothing, so it is allowed in every mode. Atlas believes a worker about its own kind and cannot see what really runs.
+
+`python smoke_gaming.py` shows this on Linux with real processes.
+
+### Holding back by itself
+
+The owner can turn on an automatic hold, in the same place or with `POST /v1/presence`. It is off by default. A sensor with the `report` scope then sends `game`, `clear` or `unknown` to `POST /v1/presence/report` with the time it looked. It never sends a program name, and a report that carries more is refused.
+
+- While a game runs, heavy work waits and running heavy jobs are asked to stop, as in Gaming. A check or opinion that already runs goes on to its end or its time limit.
+- After reports of `clear` that cover five full minutes without a break, one heavy job, check or opinion may start each minute until heavy jobs have filled every heavy slot. A game in between starts the five minutes again, also when its report arrives late.
+- Each sensor speaks for itself. Only the one that saw a game can say that it ended.
+- After 60 seconds without a report from any one sensor nothing is known, and no heavy job starts. The same holds after the clock is set back. To go on without the sensor, turn the hold off and use the modes.
+- A sensor that was signed out holds heavy work back, and the page says so. Turn the hold off and on again to leave it out. That forgets every sensor, and the five minutes start again.
+- Reports still arrive while the owner has stopped all work. They start nothing. The audit lists only changes in what a sensor saw.
+- It only adds a hold. It cannot end Gaming, Maintenance, a pause, a stop or an allowance, or give an identity access.
+
+No real sensor exists. Only tests send reports.
+
+### Work that comes back
+
+`POST /v1/schedules/{id}` stores a schedule for the owner: a title, the first time, `every` in seconds and `grace`, how late it may pass. `POST /v1/schedules/run` adds the jobs that are due. Asking twice adds nothing twice. Nothing asks by itself yet.
+
+After a gap one job covers the latest time, and the skipped times are counted as missed. No job is added while any job of the same schedule is still open. A schedule marked `backup` is shown as late until a job for it passes. A failed job does not count. That says only that the job passed. Whether a backup can be restored has to be proven separately.
+
+Changing a schedule or switching it off and on does not make a late one look on time. Otherwise a new interval counts from its own next time, and times that passed before the change are neither made up for nor counted.
+
+If the clock was wrong, times that are still to come are ignored once it is right again. A schedule that was changed meanwhile may then show as late too early. After a clock that ran back, a time may get a second job. One case stays silent: if the clock ran ahead past just one time and that job passed, Atlas cannot tell it from a real one, so that time gets no other job.
+
+## Jobs that build on each other
+
+Give the jobs one `workflow` name, and name what each waits for in `needs`. A job may only wait for jobs of its own workflow that already exist, so no loop can form.
+
+- A job starts once everything it needs is accepted. Atlas writes down which attempt of each it starts from, with a digest of that result.
+- A worker reads those results at `workers/leases/LEASE/inputs`, and what they were made from, but no others. isolated.py puts them into the worktree first, the earliest first. The job's own change is measured from there.
+- A change is handed on only from its own Git commits, so the workers share one repository, and only if it still matches what Atlas stored. The middle of a very long change is cut there, so it cannot be compared. What the repository already holds through a merge is skipped, with all that it was made from. The log names it. This is also so if you reverted that merge later, and then the next job works without it. After a squash or a rebase Atlas cannot tell, and the next job may say that the change does not fit.
+- One job can build on 100 others at most. A result recorded by hand has no change to hand on. The log of the next job names it.
+- When one job fails, only that job is tried again. What was accepted stays, and unrelated jobs go on.
+- **Open again** in Work takes back an acceptance. Jobs that were built on it go back to not done, and one that is running is ended, which costs it no try. A result made from an older input is refused.
+
+`python smoke_workflow.py` shows this on Linux with real processes.
+
+## Implement and review
+
+A task made with `needs_review` waits for an approval from an identity with the `review` scope before the owner can accept it. That identity cannot also work on tasks. After a failure such a task waits before the next attempt, and after three in a row it is held for the owner. `python agents.py` rehearses this with fake programs. [ACTIVATION.md](ACTIVATION.md) lists what must be true before a real provider runs. All of them are off.
+
+## Look
+
+[DESIGN.md](../DESIGN.md) governs the page. The tokens sit at the top of the style block in index.html. Decisions made for Atlas on 29 December 2026:
+
+- **Color.** Cole approved a grey design and asked for less flashy colors, then set the DESIGN.md palette. Atlas uses that palette, with the blue accent only on the selected section, links and focus. Green, amber and red mark a state, and red also marks the dangerous buttons.
+- **Light theme.** DESIGN.md gives dark values only. The light values here were chosen to match, and smoke_layout.py checks the contrast of both.
+- **Font.** Inter or Geist is used if the device has it, otherwise the system font. No font file is downloaded or shipped.
+- **Moving around.** Below 700px wide, four sections and More sit at the bottom. From 1100px the sections are a menu at the left that can be hidden. In between they are a row. Status and the stop switch are above every section at every size.
+- **Services.** One row each, trouble first in its group, with the last 24 hours as 48 half-hour marks. A missing reading and an unknown number of opens are never drawn as zero opens or as up.
+- **Search and shortcuts.** Ctrl K or / searches sections, services, apps, features and agents. It only moves around the page. The single keys can be switched off, because they can clash with speech input. smoke_search.py checks both.
+- **Agents.** Cole is at the top of the map, Atlas at the bottom and the agents down both sides, so a line never runs behind a name it does not belong to. A dashed outline is an experiment. The messages stand beside the map from 1100px and below it otherwise. smoke_crewmap.py checks it with up to 30 agents.
+- **Tasks.** Work starts with how many tasks need the owner. Those come first, then what is still open, then the closed ones. Each says why it stopped, what can be done and when it was last tried, with its buttons right under it. smoke_tasks.py checks this.
+- **Shifts and follow-ups.** Each finished shift says how far the pay fell short of $25 an hour, the same goal the offer check starts with, and whether the time or the driving cost caused it. The arithmetic opens on demand. Each follow-up says how late it is, for whom, how far it got and what to settle first. smoke_apps.py checks both.
+- **Old data.** When a refresh fails, the page, the section and what is being typed stay. A bar in view says when the page was read, what went wrong and offers a refresh. In Work it also says when the tasks have changed since. A refresh that fails after an action says that the action itself went through. smoke_place.py checks this.
+
+**Try one interruption.** Start with a sample task and identify the next action from a phone-sized view. Return on desktop and check whether the same attempt, evidence and unresolved decision are clear. Use [activation](ACTIVATION.md) before considering real workers.

@@ -1,0 +1,56 @@
+"""FIN-05: the private settings and what the Finance page reads. Everything here is made up."""
+import io, json, tempfile, unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+from api_case import ApiCase, OWNER
+import ledger_settings, recovery
+
+OWN = {"profile":{"employerMatch":"Hazel Tuba"},"words":{"lenders":["quince","osprey"],"categories":{"dining":["fern cello"]}}}
+FILES = {"finance-data":dict(accounts={"a":dict(id="a",name="Everyday")},transactions={"t":dict(id="t",accountId="a",amount="12.50",date="2026-12-28",description="Kite Shop")},balanceSnapshots=[dict(total=1)],institutions={"x":dict(name="Bank")})}
+
+class Settings(ApiCase):
+    def test_only_the_owner_reads_and_sets_them(self):
+        """FINVIEW-4 and 5."""
+        self.scoped("phone","read","task")
+        for path in ("ledger/screen","ledger/settings"): self.get("phone",path,403)
+        self.refused(403,"phone","ledger/settings",settings=json.dumps(OWN))
+        self.assertEqual(self.http.get("/v1/ledger/screen").status_code,401)
+        self.assertEqual(dict(records=None,imported=None,settings=None,settings_at=None),self.get("owner","ledger/screen"))
+        self.assertEqual({"settings":3},self.ok("owner","ledger/settings",settings=json.dumps(OWN)))
+        self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
+        self.ok("owner","ledger/settings",settings='{"words":{}}'); self.assertEqual({"words":{}},json.loads(self.get("owner","ledger/screen")["settings"]))
+    def test_no_word_reaches_the_logs(self):
+        self.ok("owner","ledger/settings",settings=json.dumps(OWN)); self.ok("owner","ledger/import",records=json.dumps(FILES)); self.get("owner","ledger/screen")
+        kept = json.dumps(self.sql("SELECT * FROM audit")+self.sql("SELECT * FROM request_log")).lower()
+        for word in ("quince","hazel","fern","kite","everyday","12.50"): self.assertNotIn(word,kept)
+    def test_a_bad_file_changes_nothing(self):
+        self.ok("owner","ledger/settings",settings=json.dumps(OWN))
+        for bad in ("","{","[]","{}",'{"word":{}}','{"words":[]}','{"words":{},"words":{}}','{"words":{"api_key":"x"}}','{"words":{"lenders":["https://made:up@bank.example"]}}'):
+            self.assertIn("Nothing was changed",self.refused(422,"owner","ledger/settings",settings=bad),bad)
+        self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
+    def test_the_page_gets_the_records_and_when_they_came(self):
+        """FINVIEW-2. What the page has no use for stays behind, and the full copy still holds it."""
+        self.ok("owner","ledger/import",records=json.dumps(FILES)); seen = self.get("owner","ledger/screen"); data = json.loads(seen["records"])["finance-data"]
+        self.assertEqual({"accounts","transactions"},set(data)); self.assertEqual("12.50",data["transactions"]["t"]["amount"]); self.assertTrue(seen["imported"])
+        self.assertEqual(FILES,json.loads(self.get("owner","ledger/records")["records"]))
+        self.ok("owner","ledger/import",records=json.dumps(FILES)); self.assertEqual(seen["imported"],self.get("owner","ledger/screen")["imported"],"the same copy again is not a newer one")
+    def test_a_restored_copy_keeps_them(self):
+        self.ok("owner","ledger/settings",settings=json.dumps(OWN)); self.assertIn("ledger_about",recovery.KEEP)
+
+    def run_it(self,*args,token=OWNER,text=None):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"own.json"; path.write_text(json.dumps(OWN) if text is None else text,encoding="utf-8"); said = io.StringIO()
+            class Site:
+                def __enter__(s): return self.http
+                def __exit__(s,*_): pass
+            with patch.dict("os.environ",{"ATLAS_OWNER_TOKEN":token}),patch.object(ledger_settings.httpx,"Client",lambda **_:Site()),redirect_stdout(said),redirect_stderr(said): code = ledger_settings.main([str(path),*args])
+            return code,said.getvalue()
+    def test_the_command(self):
+        code,said = self.run_it(); self.assertEqual(0,code); self.assertIn("Nothing was stored",said); self.assertIsNone(self.get("owner","ledger/settings")["settings"])
+        code,said = self.run_it("--url","http://localhost"); self.assertEqual(0,code,said); self.assertIn("Stored 3 settings and read them back",said); self.assertEqual(OWN,json.loads(self.get("owner","ledger/settings")["settings"]))
+        for word in ("quince","Hazel","fern"): self.assertNotIn(word,said)
+        self.assertEqual(1,self.run_it("--url","http://atlas.example")[0]); self.assertEqual(1,self.run_it("--url","http://localhost",token="")[0]); self.assertEqual(1,self.run_it("--url","http://localhost",text="{")[0])
+        with patch.object(ledger_settings,"sign_in",lambda:"x"*40): code,said = self.run_it("--url","http://localhost"); self.assertEqual(1,code); self.assertIn("Atlas refused",said)
+
+if __name__=="__main__": unittest.main()

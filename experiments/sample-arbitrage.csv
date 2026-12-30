@@ -1,0 +1,5 @@
+ID,Date,Item,Condition,Where to buy,Sold price evidence,Buy price,Buy tax,Sale price,Shipping,Packaging,Travel,Return allowance,Lookup minutes,Handling minutes,Sold in 14 days
+S1,2026-12-29,Made-up board game,New,Sample shop,Made up,20.00,1.40,55.00,8.00,1.00,0.70,2.00,10,25,6
+S2,2026-12-29,Made-up toaster,New,Sample shop,Made up,20.00,1.40,38.00,11.00,1.00,0.70,2.00,10,25,9
+S3,2026-12-29,Made-up lamp,New,Sample shop,Made up,15.00,1.05,60.00,12.00,1.50,0.78,2.00,15,25,1
+S4,2026-12-29,Made-up headphones,New,Sample shop,Made up,30.00,2.10,70.00,,0.50,1.00,3.00,10,20,5

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Atlas · Monitoring Lab</title>
+<style>
+/* Tokens from DESIGN.md, the same as in atlas/index.html. */
+:root{color-scheme:dark;--bg:#0d0f12;--panel:#15181d;--open:#1c2027;--border:#2a3039;--edge:#6b7686;--ink:#f0f2f5;--muted:#a1aab8;--accent:#729bff;--ok:#3dca91;--warn:#e9b44c;--bad:#f07178;--text:var(--ink);--line:var(--border);--healthy:var(--ok);--stale:var(--warn);--error:var(--bad);--paused:var(--muted);--unknown:var(--muted)} :root.light{color-scheme:light;--bg:#eceef1;--panel:#f6f7f9;--open:#fff;--border:#d0d5dc;--edge:#7a8594;--ink:#14171c;--muted:#4f5866;--accent:#2f5bd0;--ok:#1b7a50;--warn:#8a5a00;--bad:#b3313b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}header,main{margin:auto;max-width:1150px;padding:20px}header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:24px;margin:0}h2{font-size:18px;margin:26px 0 10px}h3{font-size:16px;margin:0 0 8px}p{margin:6px 0}.muted{color:var(--muted);font-size:13px}.badge{display:inline-block;border:1px solid currentColor;font-size:12px;padding:3px 9px;border-radius:4px;font-weight:600}.healthy{color:var(--healthy)}.error{color:var(--error)}.stale{color:var(--stale)}.paused{color:var(--paused)}.unknown{color:var(--unknown)}.outage{color:var(--error)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}.value{font-size:20px;font-weight:600;margin-top:10px}.datum{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}.datum:last-child{border:0}button,select{font:inherit;background:var(--panel);border:1px solid var(--edge);color:var(--text);border-radius:6px;min-height:44px;padding:8px 12px;cursor:pointer}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}label{font-size:14px}.warning{background:var(--panel);border-left:4px solid var(--stale);padding:14px;border-radius:6px}.event{padding:8px 0;border-bottom:1px solid var(--line)}.bar{margin-top:7px;background:var(--line);height:7px;border-radius:6px;overflow:hidden}.bar span{display:block;height:100%;background:var(--muted)}footer{margin-top:25px;color:var(--muted);font-size:12px}@media(max-width:480px){header,main{padding:14px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div><div class="muted">Atlas lab</div><h1>Monitoring overview</h1><span class="badge paused">Synthetic · no live watches</span></div><button id="theme">Light / dark</button></header>
+<main>
+<div class="warning"><strong>Demonstration only.</strong> Every reading, time, incident and alert below is fictional. Nothing refreshes, polls, contacts a service or indicates real household safety.</div>
+<p><label for="scenario">Scenario: </label><select id="scenario"><option value="mixed">Mixed state</option><option value="outage">Known outage</option><option value="recovery">Verified recovery</option><option value="paused">Intentional pause</option><option value="failed">Feed error</option><option value="fresh">All fresh</option></select></p>
+<p class="muted" id="asof"></p>
+<h2>Host Metrics</h2><div class="grid" id="hosts"></div>
+<h2>Local conditions</h2><div class="grid" id="local"></div>
+<h2>Existing reports and watches</h2><div class="grid" id="watches"></div>
+<h2>Incident timeline (synthetic)</h2><div class="card" id="events"></div>
+<footer>One presentation layer for existing producers. No scheduler, no duplicate watch and no external I/O. Paused, stale and failed readings never imply an all-clear.</footer>
+</main>
+<script id="core">
+(function(root){
+'use strict';
+const iso = t => typeof t==='string' ? Date.parse(t) : NaN;
+function classify(record, now){
+  if(!record || !Number.isFinite(iso(now)) || !Number.isFinite(record.max_age_minutes) || record.max_age_minutes<=0) return 'unknown';
+  if(record.mode==='paused') return 'paused';
+  if(record.mode!=='active') return 'unknown';
+  const last=iso(record.last_success_at), attempt=iso(record.last_attempt_at), current=iso(now);
+  if(record.last_attempt==='error') return 'error';
+  if(record.last_attempt==='running') return 'unknown';
+  if(record.last_attempt!=='success' || !Number.isFinite(last) || !Number.isFinite(attempt) || attempt < last || last > current || attempt > current) return 'unknown';
+  return current-last > record.max_age_minutes*60000 ? 'stale':'healthy';
+}
+function age(when, now){const minutes=(iso(now)-iso(when))/60000;return Number.isFinite(minutes)&&minutes>=0?minutes:null;}
+function backup(record,now){
+ const health=classify(record,now), b=record && record.payload && record.payload.backup;
+ if(!b || b.result!=='success') return {status:health==='healthy'?'unknown':health,age_minutes:null,restore:'not verified'};
+ const minutes=age(b.completed_at,now), target=b.target_hours;
+ const restore=b.restore_verified===true?'verified at recorded test':'not verified';
+ // Known prior backup time is kept for context but never shown as new/current telemetry when blocked.
+ if(health!=='healthy') return {status:health,age_minutes:minutes,restore};
+ if(minutes===null || !Number.isFinite(target) || target<=0) return {status:'unknown',age_minutes:minutes,restore};
+ return {status:minutes>target*60?'stale':'healthy',age_minutes:minutes,restore};
+}
+function localSignal(record,now){
+ const status=classify(record,now), p=record&&record.payload;
+ if(status!=='healthy') return {status,summary:'Current condition unverified',alerts:[]};
+ if(!p) return {status:'unknown',summary:'No validated observation',alerts:[]};
+ if(record.kind==='weather'){
+  // Require both county and forecast-zone query success; empty on a partial response is unknown.
+  if(p.complete!==true || !Array.isArray(p.alerts)) return {status:'unknown',summary:'Coverage incomplete',alerts:[]};
+  const ids=new Map(), t=iso(now);
+  for(const a of p.alerts){
+   if(!a || typeof a.id!=='string' || !a.id || !Number.isFinite(iso(a.expires_at)) || !Number.isFinite(iso(a.effective_at))) return {status:'unknown',summary:'Malformed warning record',alerts:[]};
+   if(iso(a.expires_at)<=t || iso(a.effective_at)>t) continue;
+   // Same ID from both regions is shown once. Inconsistent duplicates cannot be silently ignored.
+   const prior=ids.get(a.id);
+   if(prior && (prior.expires_at!==a.expires_at || prior.effective_at!==a.effective_at || prior.title!==a.title)) return {status:'unknown',summary:'Conflicting warning records',alerts:[]};
+   ids.set(a.id,a);
+  }
+  const alerts=[...ids.values()];
+  return {status:'healthy',summary:alerts.length?alerts.length+' active sample alert(s)':'No active alerts in complete sample',alerts};
+ }
+ const permitted=record.kind==='grid'?['normal','advisory','emergency']:record.kind==='utility'?['reported_outage','no_reported_outage']:[];
+ if(p.complete!==true || !permitted.includes(p.condition))return {status:'unknown',summary:'Coverage incomplete',alerts:[]};
+ return {status:'healthy',summary:({'normal':'Normal regional operations','advisory':'Regional advisory','emergency':'Regional emergency','reported_outage':'Outages reported by this sample provider','no_reported_outage':'No outage reported by sample provider'})[p.condition],alerts:[]};
+}
+function advanceIncident(previous, record, now){
+ const prior=previous||{open:false,seen:[],events:[],last_observed_at:null,seen_order:[]};
+ if(classify(record,now)!=='healthy'||!record.payload||record.payload.planned===true||!['up','down'].includes(record.payload.condition)||typeof record.observation_id!=='string'||!record.observation_id)return prior;
+ const at=iso(record.last_success_at),old=iso(prior.last_observed_at);
+ if((Number.isFinite(old)&&at<=old)||prior.seen.includes(record.observation_id))return prior;
+ const down=record.payload.condition==='down', events=prior.events.slice();
+ if(down&&!prior.open)events.push({type:'outage',at:record.last_success_at,id:record.observation_id});
+ if(!down&&prior.open)events.push({type:'recovery',at:record.last_success_at,id:record.observation_id});
+ return {open:down,seen:[...prior.seen,record.observation_id].slice(-1000),events,last_observed_at:record.last_success_at};
+}
+function uptime(samples){
+ // Equal interval fixture only. Planned, unknown, stale/error are excluded, not substituted.
+ const observed=(samples||[]).filter(x=>x.mode==='active'&&x.freshness==='healthy'&&x.planned!==true&&['up','down'].includes(x.condition));
+ return {percent:observed.length?100*observed.filter(x=>x.condition==='up').length/observed.length:null,eligible:observed.length,total:(samples||[]).length};
+}
+const api={classify,age,backup,localSignal,advanceIncident,uptime};
+if(typeof module!=='undefined')module.exports=api;else root.AtlasMonitor=api;
+})(globalThis);
+</script>
+<script id="fixtures">
+const FIXTURE_NOW="2026-12-15T18:00:00Z";
+const before=m=>new Date(Date.parse(FIXTURE_NOW)-m*60000).toISOString();
+const source=(id,kind,payload,extra={})=>({id,kind,mode:'active',last_attempt:'success',last_attempt_at:before(2),last_success_at:before(2),max_age_minutes:15,payload,...extra});
+const mk=(name)=>{
+ const desk=source('desktop','host',{condition:'up',cpu_pct:16,memory_pct:44,disk_pct:72,temp_c:57,backup:{result:'success',completed_at:before(300),target_hours:24,restore_verified:false}});
+ const box=source('linux-host','host',{condition:'up',cpu_pct:8,memory_pct:53,disk_pct:32,temp_c:null,backup:{result:'success',completed_at:before(1800),target_hours:24,restore_verified:false}});
+ const alerts=[{id:'DEMO-W1',title:'Sample winter weather advisory',effective_at:before(120),expires_at:before(-60)}];
+ const grid=source('regional-grid','grid',{complete:true,condition:'advisory'});
+ const utility=source('utility-sample','utility',{complete:true,condition:'reported_outage'});
+ const nws=source('nws-county-zone','weather',{complete:true,alerts:[...alerts,...alerts]});
+ const watches=[source('finance-summary','report',{summary:'Reports imported from existing producer'}),source('ai-headlines','report',{summary:'Existing watch output'}),source('gaming','report',{summary:'Existing watch output'}),source('jobs','report',{summary:'Existing watch output'})];
+ let timeline=[source('desktop','host',{condition:'down'},{observation_id:'D1',last_success_at:before(10),last_attempt_at:before(10)})];
+ switch(name){
+ case 'mixed': desk.mode='paused'; grid.payload.condition='advisory'; utility.last_attempt='error'; nws.last_success_at=before(65); watches[1].last_attempt='error'; watches[2].mode='paused'; watches[3].last_success_at=before(90); break;
+ case 'outage': desk.payload.condition='down'; break;
+ case 'recovery': timeline.push(source('desktop','host',{condition:'up'},{observation_id:'D2'})); utility.payload.condition='no_reported_outage'; break;
+ case 'paused': [desk,box,grid,utility,nws,...watches].forEach(r=>r.mode='paused'); break;
+ case 'failed': [desk,box,grid,utility,nws,...watches].forEach(r=>r.last_attempt='error'); break;
+ case 'fresh': utility.payload.condition='no_reported_outage';grid.payload.condition='normal';nws.payload.alerts=[];timeline=[];box.payload.backup.completed_at=before(400);break;
+ }
+ return {now:FIXTURE_NOW,hosts:[desk,box],local:[grid,utility,nws],watches,timeline};
+};
+</script>
+<script>
+'use strict';
+const M=globalThis.AtlasMonitor,Q=id=>document.getElementById(id);
+const labels={desktop:'Windows desktop','linux-host':'Linux computer','regional-grid':'Regional grid (sample)','utility-sample':'Utility provider (sample only)','nws-county-zone':'County weather (sample)','finance-summary':'Finance report','ai-headlines':'AI headlines',gaming:'Gaming updates',jobs:'Job search'};
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function append(parent,...nodes){nodes.forEach(n=>parent.appendChild(n));return parent}
+function stamp(r,now){const x=M.age(r.last_success_at,now);return 'Last success: '+(x===null?'unknown':Math.round(x)+' min ago')+' · Last attempt: '+(r.last_attempt_at||'unknown')}
+function card(r,status,now){const n=el('article',undefined,'card');append(n,el('h3',labels[r.id]||r.id),el('span','Feed: '+status,'badge '+status),el('p',stamp(r,now),'muted'));return n}
+function fact(n,label,value){const d=el('div',undefined,'datum');append(d,el('span',label),el('strong',value));n.appendChild(d)}
+function render(){
+ const data=mk(Q('scenario').value),now=data.now;
+ Q('asof').textContent='Fixture clock: '+now+' · zero network refreshes';
+ ['hosts','local','watches','events'].forEach(x=>Q(x).replaceChildren());
+ for(const r of data.hosts){
+  const status=M.classify(r,now),n=card(r,status,now),p=r.payload;
+  n.appendChild(el('div',status==='healthy'?(p.condition==='down'?'Host outage':'Host responding'):'Current host state unknown',status==='healthy'&&p.condition==='down'?'value outage':'value'));
+  for(const [label,key,unit] of [['CPU','cpu_pct','%'],['Memory','memory_pct','%'],['Disk used','disk_pct','%'],['CPU temp','temp_c',' °C']]){
+   let v=status==='healthy'&&p.condition==='up'&&Number.isFinite(p[key])?p[key]+unit:'unavailable';
+   fact(n,label,v);
+  }
+  const b=M.backup(r,now);fact(n,'Backup',b.age_minutes===null?'unknown':(b.age_minutes/60).toFixed(1)+' h old ('+b.status+')');fact(n,'Restore',b.restore);
+  Q('hosts').appendChild(n);
+ }
+ for(const r of data.local){
+  const v=M.localSignal(r,now),n=card(r,v.status,now);
+  n.appendChild(el('p',v.summary,'value'));
+  if(r.kind==='grid')n.appendChild(el('p','Regional conditions are not proof of a local power outage.','muted'));
+  if(r.kind==='utility')n.appendChild(el('p','Provider not verified for this household; no address-level claim.','muted'));
+  for(const a of v.alerts)n.appendChild(el('p',a.title+' · expires '+a.expires_at));
+  Q('local').appendChild(n);
+ }
+ for(const r of data.watches){const s=M.classify(r,now),n=card(r,s,now);n.appendChild(el('p',s==='healthy'?r.payload.summary:'No current report; previous result not an all-clear.'));Q('watches').appendChild(n)}
+ let ledger=null;for(const o of data.timeline)ledger=M.advanceIncident(ledger,o,o.last_attempt_at);
+ const events=ledger?ledger.events:[];if(!events.length)Q('events').appendChild(el('p','No events in fixture history (not evidence of uptime).'));
+ for(const e of events)Q('events').appendChild(el('p',e.type.toUpperCase()+' · '+e.at,'event '+(e.type==='outage'?'outage':'healthy')));
+ if(ledger&&ledger.open)Q('events').appendChild(el('p','Incident remains open pending verified fresh recovery.','muted'));
+}
+Q('scenario').addEventListener('change',render);Q('theme').addEventListener('click',()=>document.documentElement.classList.toggle('light'));render();
+</script>
+</body></html>

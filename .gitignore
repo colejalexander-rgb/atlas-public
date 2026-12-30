@@ -1,0 +1,24 @@
+.env*
+*.db*
+*.sqlite*
+*.snapshot
+*.restored
+__pycache__/
+.venv/
+node_modules/
+*.log
+*.pem
+*.key
+backups/
+*.bundle
+# Filled-in copies of the forms
+my-*
+
+/atlas/loc.json
+# The sign-in to ChatGPT
+chatgpt*.json
+chatgpt*.new
+# The owner's own words for the finance figures
+/finance/owner.json
+# The real list of drop zones
+/burble/dropzones.json

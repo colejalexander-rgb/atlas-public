@@ -1,0 +1,227 @@
+"""Bring the older Job Search app's records into Atlas, then read every row back and compare.
+
+  python job_search_import.py COPY.db                  read the copy, check every row and say what is in it. Changes nothing
+  python job_search_import.py COPY.db --url ADDRESS    import into the Atlas at that address, all of it or nothing
+  python job_search_import.py --settings FILE.json     check the private settings, and with --url save them
+
+Use a finished copy, never the file of a running app. The app's own backup makes one. The copy is only read, and nothing beside it.
+Taken are the postings the older app kept that are active, and every posting the owner decided about. The address has to be https, or this computer. The
+owner's sign-in comes from ATLAS_OWNER_TOKEN, so it is not in the command. Only counts, record IDs and names of settings are printed.
+Running it again adds nothing. A later copy that differs from Atlas is refused unless --update is given.
+"""
+import argparse, hashlib, json, os, re, sqlite3, sys, urllib.parse, uuid
+from contextlib import closing
+from pathlib import Path
+import httpx
+import job_records, screen
+from job_records import KINDS
+
+LIVE = ("app.json","refresh.lock","logs")   # what a running app has beside its jobs.db, and its own backup leaves out
+VERSION = 3            # of the older app's tables
+SIZE = 4_000_000       # characters aimed at in one part. A longer single row may go up to job_records.PART
+REMOVED = "[left out by the import: it looked like a password or key]"
+TABLES = dict(postings="jobs",decisions="applications",passes="feedback",ratings="scores",locals="bridge")
+IDS = dict(decisions="job_id",ratings="job_id",locals="job_id")
+# Left out on purpose. Anything else the importer does not know stops it.
+CONTACT = "contact details on a decision"
+FIELDS_OUT = dict(decisions={"contact":CONTACT},ratings={"resume_variant":"resume suggested for a posting"})
+TABLES_OUT = dict(board_suggestions="company board suggested",source_health="state of a source",runs="run in the history")
+# Two pairs of columns are found by how their names end.
+CONFLICT,HOME = ("conflict",r"(\w+)_risk","_reason"),("home",r"(\w\w)_status","_evidence")
+PAIRS = dict(ratings=(CONFLICT,HOME),locals=(CONFLICT,))
+KEPT = "(EXISTS(SELECT 1 FROM scores WHERE job_id=j.id AND passed=1) OR EXISTS(SELECT 1 FROM bridge WHERE job_id=j.id AND passed=1))"
+DECIDED = "SELECT job_id FROM applications UNION SELECT job_id FROM feedback WHERE job_id IS NOT NULL"
+# The postings taken. A decided one that repeats another needs the one shown in its place.
+WANTED = f"""WITH RECURSIVE said(id) AS ({DECIDED} UNION SELECT duplicate_of FROM jobs JOIN said USING(id) WHERE duplicate_of IS NOT NULL)
+    SELECT j.id FROM jobs j WHERE j.id IN said OR (j.active=1 AND j.duplicate_of IS NULL AND {KEPT})"""
+TAKE = dict(postings="id IN ({})",decisions="1",passes="1",ratings="job_id IN ({})",locals="passed=1 AND job_id IN ({})")
+WHY = {"screened out or never rated":f"NOT {KEPT}","no longer active":"active<>1","repeats another posting":"1"}
+TIMES = dict(jobs=("last_seen","link_checked_at"),applications=("updated_at",),feedback=("created_at",),scores=("scored_at",),bridge=("scored_at",),runs=("started","finished"))
+
+class Problem(Exception): pass
+class Unclear(Problem): """Not an answer of Atlas's, so it says nothing of what Atlas did."""
+
+def fingerprint(path):
+    try:
+        with open(path,"rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
+    except OSError as error: raise Problem(f"The file cannot be read: {error.strerror or type(error).__name__}") from None
+def alone(path):
+    beside = [path.name+end for end in ("-wal","-shm","-journal") if Path(str(path)+end).exists()]
+    if beside: raise Problem(f"{beside[0]} is beside the file, so an app may be using it or the copy is not finished. Make a copy with the app's own backup")
+
+def trouble(error):
+    """What SQLite says, without the text of a column that cannot be read, which it repeats."""
+    if found := re.match(r"Could not decode to UTF-8 column '(\w+)'",str(error)): return f"The column {found[1]} holds text that is not UTF-8"
+    return f"This is not a Job Search file, or it is damaged: {error}"
+class Copy:
+    """A finished copy, open for reading only. Checked whole before anything is sent, and again afterwards that it did not change."""
+    def __init__(self,path):
+        self.path = path = Path(path)
+        if not path.is_file(): raise Problem("There is no file at that path")
+        if path.name.lower()=="jobs.db" and any((path.parent/n).exists() for n in LIVE): raise Problem("This is the running app's own file. Make a copy with the app's own backup")
+        alone(path); self.was = fingerprint(path)
+        with open(path,"rb") as f: head = f.read(20)
+        if not head: raise Problem("The file is empty")
+        # Bytes 18 and 19 say that newer changes may be in a second file, which a copy can miss without a sign.
+        if head[:16]==b"SQLite format 3\0" and 2 in head[18:20]: raise Problem("The copy may lack the newest changes. Make a copy with the app's own backup")
+        # immutable: SQLite neither locks the file nor makes another beside it.
+        self.c = sqlite3.connect(path.resolve().as_uri()+"?mode=ro&immutable=1",uri=True)
+        self.c.row_factory = sqlite3.Row
+        try: self.look()
+        except sqlite3.Error as error: self.c.close(); raise Problem(trouble(error)) from None
+        except BaseException: self.c.close(); raise
+    def close(self): self.c.close()
+    def unchanged(self):
+        alone(self.path)
+        if fingerprint(self.path)!=self.was: raise Problem("The file is being changed, so it is not a finished copy")
+    def count(self,sql): return self.c.execute(sql).fetchone()[0]
+    def look(self):
+        if self.count("PRAGMA integrity_check")!="ok": raise Problem("The copy is damaged")
+        if (version := self.count("PRAGMA user_version"))!=VERSION: raise Problem(f"The copy has version {version} of the older app's tables, and this importer knows {VERSION}")
+        tables = {r[0] for r in self.c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+        if lost := {*TABLES.values()}-tables: raise Problem("The copy lacks the table "+", ".join(sorted(lost)))
+        if new := tables-{*TABLES.values(),*TABLES_OUT}: raise Problem("The copy has a table this importer does not know: "+", ".join(sorted(new)))
+        self.names = {kind:self.columns(kind) for kind in KINDS}
+        self.left = {}
+        for kind,out in FIELDS_OUT.items():
+            for name,what in out.items(): self.left[what] = self.count(f"SELECT count(*) FROM {TABLES[kind]} WHERE coalesce({name},'')<>''")
+        for name in TABLES_OUT.keys()&tables: self.left[TABLES_OUT[name]] = self.count(f"SELECT count(*) FROM {name}")
+        if "board_suggestions" in tables: self.left["of those boards, added or dismissed by the owner"] = self.count("SELECT count(*) FROM board_suggestions WHERE status IN ('added','dismissed')")
+        self.c.execute("PRAGMA temp_store=MEMORY"); self.c.execute("CREATE TEMP TABLE taken(id PRIMARY KEY)")
+        self.c.executemany("INSERT INTO taken VALUES(?)",[tuple(r) for r in self.c.execute(WANTED).fetchall()])
+        rest = "j.id NOT IN (SELECT id FROM taken)"
+        for why,test in WHY.items(): self.left["posting "+why] = self.count(f"SELECT count(*) FROM jobs j WHERE {rest} AND {test}"); rest += f" AND NOT ({test})"
+        self.as_of = max(self.count(f"SELECT coalesce(max({t}),'') FROM {table}") for table,times in TIMES.items() if table in tables for t in times)
+        self.counts = {kind:self.count(f"SELECT count(*) FROM {table} WHERE {self.take(kind)}") for kind,table in TABLES.items()}
+        self.left["rating of a posting taken, that the second list did not accept"] = self.count("SELECT count(*) FROM bridge WHERE passed<>1 AND job_id IN (SELECT id FROM taken)")
+        self.told,self.parts,self.size = [],0,0
+        for part in self.sending(): self.parts += 1; self.size += len(part.encode())        # every row is checked here, before any is sent
+        ids = lambda kind,name:{r[0] for r in self.c.execute(f"SELECT {name} FROM {TABLES[kind]} WHERE {name} IS NOT NULL")}
+        for kind,name in (("postings","duplicate_of"),("decisions","job_id")):
+            if lost := ids(kind,name)-ids("postings","id"): raise Problem(f"{kind}: the posting {min(lost)} is missing from the copy")
+        self.unchanged()
+    def take(self,kind): return TAKE[kind].format("SELECT id FROM taken")
+    def columns(self,kind):
+        """Atlas's name for each column taken."""
+        here = {r["name"] for r in self.c.execute(f"PRAGMA table_info({TABLES[kind]})")}
+        names = {}
+        for name,start,end in PAIRS.get(kind,()):
+            found = [(n,m[1]+end) for n in sorted(here) if (m := re.fullmatch(start,n)) and m[1]+end in here]
+            if len(found)!=1: raise Problem(f"The copy's {kind} have no single pair of columns for {name}")
+            names.update({found[0][0]:name,found[0][1]:name+"_why"})
+        out = FIELDS_OUT.get(kind,{})
+        names.update({n:"id" if n==IDS.get(kind) else n for n in here-names.keys()-out.keys()})
+        if new := set(names.values())-KINDS[kind].model_fields.keys(): raise Problem(f"The copy's {kind} have a column this importer does not know: {', '.join(sorted(new))}")
+        if lost := (KINDS[kind].model_fields.keys()-set(names.values()))|(out.keys()-here): raise Problem(f"The copy's {kind} lack the column {', '.join(sorted(lost))}. Open it once with the newest version of the older app")
+        return names
+    def rows(self,kind):
+        for r in self.c.execute(f"SELECT * FROM {TABLES[kind]} WHERE {self.take(kind)} ORDER BY rowid"):
+            row = {name:r[old] for old,name in self.names[kind].items()}
+            if kind=="ratings" and row["bucket"]: row["bucket"] = re.sub(r"^remote_[a-z]{2}_excluded$","remote_home_excluded",row["bucket"])
+            for k in dict(decisions=("notes","next_action"),passes=("detail","note")).get(kind,()):
+                if isinstance(row[k],str) and screen.secret(row[k]): row[k] = REMOVED; self.told.append(f"{kind}, ID {row['id']}: {k}")
+            try: yield job_records.checked(kind,row)
+            except ValueError as error: raise Problem(f"The copy has a row that cannot be taken. {error}") from None
+    def sending(self):
+        """The rows in parts of a bounded size, each as (its rows by kind, JSON)."""
+        self.told,part,size = [],[],0
+        def packed(): return "{"+",".join(f'"{kind}":['+",".join(t for k,t in part if k==kind)+"]" for kind in KINDS)+"}"
+        for kind in KINDS:
+            for row in self.rows(kind):
+                text = json.dumps(row,ensure_ascii=False)
+                if len(text)>job_records.PART-100: raise Problem(f"{kind}, ID {row['id']}: this row is too large to send")
+                if part and size+len(text)>SIZE: yield packed(); part,size = [],0
+                part.append((kind,text)); size += len(text)+1
+        yield packed()
+
+def held(row):
+    """A row as Atlas lists it: a posting's text is there as its digest."""
+    if "description" in row: text = row.pop("description"); row["text"] = hashlib.sha256(text.encode()).hexdigest() if text else text
+    return row
+def answer(r,also=()):
+    try: said = r.json()
+    except ValueError: raise Unclear(f"That address does not answer like Atlas: status {r.status_code}") from None
+    if r.status_code==200 and isinstance(said,dict) and all(k in said for k in also): return said
+    if r.status_code==200 or not isinstance(said,dict) or "detail" not in said: raise Unclear(f"That address does not answer like Atlas: status {r.status_code}")
+    raise Problem(f"Atlas refused: {said['detail']}")
+def lost(error,what): return Problem((f"{error}. " if isinstance(error,Unclear) else f"Atlas did not answer: {type(error).__name__}. ")+what)
+NO_ANSWER = (httpx.RequestError,Unclear)
+
+def bring(copy,http,token,update=False):
+    """Send the parts, take them all, and compare. http is anything with httpx's get and post."""
+    head,name = {"Authorization":"Bearer "+token},uuid.uuid4().hex
+    def post(path,also,**body): return answer(http.post("/v1/job-search/"+path,headers=head,json=dict(body,request_id=uuid.uuid4().hex,import_id=name)),also)
+    try:
+        post("import",("parts",),as_of=copy.as_of,parts=copy.parts,counts=copy.counts)
+        for n,records in enumerate(copy.sending(),1): post("import/part",("part",),part=n,records=records)
+    except NO_ANSWER as error: raise lost(error,"Nothing was imported. Run it again") from None
+    copy.unchanged()
+    try: done = post("import/finish",("added","already","changed"),update=update)
+    except NO_ANSWER as error: raise lost(error,"IT IS UNKNOWN WHETHER THE RECORDS WERE STORED. Run it again: nothing is added twice") from None
+    try: wrong = differences(copy,lambda path:answer(http.get("/v1/job-search/"+path,headers=head),("rows","after")))
+    except NO_ANSWER as error: raise lost(error,"The records were stored, but not yet compared. Run it again: nothing is added twice") from None
+    if wrong: raise Problem("Atlas does not hold the same records:\n"+"\n".join(wrong[:20]))
+    return done
+def differences(copy,get):
+    """The copy's rows that Atlas holds otherwise or not at all."""
+    mark,wrong = lambda row:hashlib.sha256(json.dumps(row,sort_keys=True).encode()).digest(),[]
+    for kind in KINDS:
+        ours,after = {row["id"]:mark(held(row)) for row in copy.rows(kind)},0
+        while after is not None:
+            page = get(f"records/{kind}?after={after}"); after = page["after"]
+            wrong += [f"{kind}, ID {r['id']} differs" for r in page["rows"] if ours.pop(r["id"],None) not in (None,mark(r))]
+        wrong += [f"{kind}, ID {id} is missing" for id in ours]
+    return wrong
+def save_settings(given,http,token,replace=False):
+    head = {"Authorization":"Bearer "+token}
+    try: here = answer(http.get("/v1/job-search/settings",headers=head),("revision","settings"))
+    except NO_ANSWER as error: raise lost(error,"Nothing was saved") from None
+    if json.dumps(here["settings"])==json.dumps(given): return "The settings are the same as in Atlas"      # the order counts too
+    if here["revision"] and not replace: raise Problem("ATLAS HOLDS OTHER SETTINGS AND KEPT THEM. Give --replace-settings to take these")
+    try: answer(http.post("/v1/job-search/settings",headers=head,json=dict(request_id=uuid.uuid4().hex,revision=here["revision"],settings=json.dumps(given))),("revision",))
+    except NO_ANSWER as error: raise lost(error,"It is unknown whether the settings were saved. Run it again") from None
+    return "The settings were saved"
+
+def safe(url):
+    """The owner's sign-in and the records must not cross the network in the clear."""
+    try: parts = urllib.parse.urlsplit(url); parts.port
+    except ValueError: return False
+    return bool(parts.hostname) and (parts.scheme=="https" or (parts.scheme=="http" and parts.hostname in ("127.0.0.1","localhost")))
+def reach(url):
+    if not safe(url): raise Problem("The address has to start with https://, or with http://localhost on this computer")
+    if not (token := os.environ.get("ATLAS_OWNER_TOKEN","")): raise Problem("Set ATLAS_OWNER_TOKEN to the owner's sign-in first")
+    # The last step takes a while for a large file, and other writes may be waiting in front of it.
+    return httpx.Client(base_url=url,timeout=600,trust_env=False),token
+def private_settings(path):
+    try: return job_records.settings(Path(path).read_text(encoding="utf-8-sig"))
+    except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
+    except ValueError as error: raise Problem(f"The settings cannot be used. {error}") from None
+def run(chosen):
+    if chosen.settings:
+        given = private_settings(chosen.settings); print("The settings are complete")
+        if not chosen.url: print("Nothing was saved. Give --url to save them"); return
+        client,token = reach(chosen.url)
+        with client as http: print(save_settings(given,http,token,chosen.replace_settings))
+        return
+    with closing(Copy(chosen.copy)) as copy:
+        print("To take: "+", ".join(f"{n} {kind}" for kind,n in copy.counts.items())+f". {copy.size:,} bytes in {copy.parts} parts. Every row was checked")
+        print(f"The older app last wrote in this copy at {copy.as_of}")
+        print("Left out:\n"+"\n".join(f"  {n} x {what}" for what,n in copy.left.items()))
+        for where in copy.told: print(f"  {where}: replaced by a line, as it looks like it holds a password or key")
+        if not chosen.url: print("Nothing was imported. Give --url to import"); return
+        client,token = reach(chosen.url)
+        with client as http: done = bring(copy,http,token,chosen.update)
+    print(f"{done['added']} added, {done['changed']} changed, {done['already']} already there. Every row was read back and matches")
+    if done["only_here"]: print(f"{done['only_here']} postings Atlas already held are not among those of this copy. They stay as they were")
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Bring the older Job Search app's records or the private settings into Atlas")
+    what = p.add_mutually_exclusive_group(required=True)
+    what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE")
+    p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--replace-settings",action="store_true")
+    try: run(p.parse_args(argv))
+    except httpx.InvalidURL: print("That is not an address",file=sys.stderr); return 1
+    except Problem as error: print(error,file=sys.stderr); return 1
+    except sqlite3.Error as error: print(trouble(error),file=sys.stderr); return 1
+    return 0
+
+if __name__=="__main__": sys.exit(main())

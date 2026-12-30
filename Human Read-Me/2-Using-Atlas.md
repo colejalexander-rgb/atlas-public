@@ -1,0 +1,356 @@
+# Using Atlas
+
+*Last edited 30 December 2026.*
+
+This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.
+
+**In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, one thing is real: your own records under **Apps**, such as a shift you log or remove.
+
+The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.
+
+- [Open Atlas](#open-atlas)
+- [Words you will see everywhere](#words-you-will-see-everywhere)
+- [The parts that are always on screen](#the-parts-that-are-always-on-screen)
+- [The ten sections](#the-ten-sections)
+- [What only you can do](#what-only-you-can-do)
+- [If something looks wrong](#if-something-looks-wrong)
+
+## Open Atlas
+
+Atlas is not on the internet. If it is already installed on your desktop, open its private address on the phone or the desktop, with Tailscale on, and press **Sign in with Face ID or Windows Hello**. The desktop has to be on and signed in to Windows. You can then skip to [the next part](#words-you-will-see-everywhere).
+
+The steps below start a separate practice copy, which you open in a browser **on that same computer**. Do not start one while the installed Atlas runs, because both use the same address.
+
+If your real apps run on the same computer, finish steps 1 and 2 of [HOME.md](../HOME.md) first. Step 2 makes a backup of them.
+
+### 1. Get ready
+
+You need:
+
+- A copy of the Atlas project folder on the computer.
+- **Docker Desktop**, a free-to-download program that runs other programs in a sealed box. If you do not want Docker, use the [other way](#without-docker) below.
+- A long random password, called the **owner token**. Ask your password manager for 40 or more letters and digits, without symbols. Atlas ignores an owner token shorter than 32 characters. Never put it in a file in the Atlas folder or in a chat.
+
+### 2. Start it
+
+Open PowerShell, the Windows window for typed commands. Go to the Atlas folder with `cd` and its location, for example `cd C:\Atlas-check`. Then run these lines one at a time:
+
+    $env:ATLAS_OWNER_TOKEN = Read-Host "Paste the owner token"
+    docker compose up --build -d
+    docker compose ps
+
+The first line asks for your token and remembers it only in this window. The second builds and starts Atlas, which can take a few minutes the first time. The third should list `atlas` as running and, after about half a minute, `healthy`.
+
+If you start Atlas later from a new window, run the first line again. Otherwise Atlas starts without an owner and your token is refused.
+
+### 3. Sign in
+
+1. Open <http://127.0.0.1:8876>. That address always means "this computer".
+2. Under **Sign in**, paste the token into **Sandbox credential**.
+3. Press **Connect / refresh**. You should see "Authenticated simulation".
+
+<img src="images/atlas-sign-in.png" width="320" alt="The Atlas page before signing in. It has a tag saying Sandbox, Sample data, a Sandbox credential box, and the buttons Connect / refresh and Disconnect.">
+
+The page forgets the token when you reload or close it, so you sign in again each time. With Face ID or Windows Hello that is one press. Atlas starts in dark or light to match your device. The button at the top right switches, and this browser remembers your choice. These pictures use light.
+
+Before you sign in there is also a small practice demo with **Overview**, **Task**, **Usage** and **Home** along the top. It needs no password and walks through one scripted task. **Reset demo** starts it over. It disappears once you sign in.
+
+### 4. Stop it
+
+Press **Disconnect** in the page. Then, in PowerShell, run:
+
+    docker compose down
+
+Your sample history is kept for next time. Do not add `-v` to that command, because `-v` deletes the history.
+
+### Without Docker
+
+You need Python 3.12, the language Atlas is written in. In PowerShell, starting in the Atlas project folder, which has another folder called `atlas` inside it:
+
+    cd atlas
+    py -3.12 -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    $env:ATLAS_OWNER_TOKEN = Read-Host "Paste the owner token"
+    .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8876
+
+The second and third lines are needed only once. Leave the window open while you use Atlas, and press Ctrl+C in it to stop. This way keeps its own separate history.
+
+## Words you will see everywhere
+
+| Word | What it means |
+|---|---|
+| **sample data** or **simulated** | Made up. Nothing real happened |
+| **unknown** | Atlas has no reading it can trust. It is not zero, and it is not "fine" |
+| **stale** or **last reading too old** | A reading did arrive, but too long ago to rely on. The limit is 2 minutes for the desktop and plug, and 5 minutes for the sample computer, scanner and home DNS |
+| **Atlas cannot be reached** | The page lost contact with Atlas. This is what being offline looks like |
+| **paused** | Held on purpose until the owner resumes it |
+| **planned** | A shutdown announced in advance, so silence is not reported as a problem |
+| **revision** | A counter that goes up with every change. It stops an old page from overwriting newer work |
+
+## The parts that are always on screen
+
+One section shows at a time. How you switch depends on the screen:
+
+- **On a phone,** Status, Services, Work and Home sit along the bottom. **More** opens the other six.
+- **On a computer,** all ten are in a menu on the left. **Hide menu** at the top gives the page more room, and Atlas remembers your choice in that browser.
+- **In between,** such as on a tablet, all ten are in a row.
+
+![Atlas on a wide desktop screen. The ten sections are in a menu on the left with Work selected. The top shows All reporting and healthy and the Stop all work button, with the Work section below.](images/atlas-desktop.png)
+
+**Search** at the top finds a section, a service, an app, a feature or an agent and takes you there. It never starts, stops or changes anything. Even "Go to Stop all work" only takes you to that button.
+
+On a keyboard:
+
+| Keys | What they do |
+|---|---|
+| Ctrl K, or / | Open search |
+| Up, Down, Enter | Choose a result and go there |
+| 1 to 9, then 0 | Open a section, in the order of the menu |
+| ? | Show the shortcuts, with a box to switch the single keys off |
+| Esc | Close search |
+
+**The status box** at the top has three forms:
+
+| Text | Look | Meaning |
+|---|---|---|
+| All reporting and healthy | Green dot | Every machine that reports is up to date and has no problem, and the desktop card shows no problem or unknown reading |
+| Needs attention | Red square and red outline | At least one confirmed problem, listed underneath |
+| Status unknown | Amber ring and dashed outline | Atlas cannot say. Something has not reported, or a reading is too old |
+
+On sample data the machines are one pretend computer and the pretend desktop. If the desktop's Windows, network or smart plug reading is unknown, the box says which. A smart plug that was never read does not count. A frozen desktop or a network that is down turns the box to "Needs attention".
+
+**Stop all work** ends running work, refuses new work, cancels approvals and refuses every limited sign-in. You can still sign in and look. Status readings still arrive. The stop survives a restart of Atlas. Press **Resume work** when you are ready.
+
+**Connect / refresh** loads everything again. The status box also checks by itself every 30 seconds, but most lists below change only when you refresh or press a button.
+
+**Requests for approval** also appear here, with **Approve for 10 minutes** and **Deny**. You will see none on plain sample data, because only a second, limited sign-in can ask.
+
+## The ten sections
+
+### Status
+
+This shows how the machines are doing.
+
+<img src="images/atlas-status.png" width="320" alt="The Status section on a phone, showing All reporting and healthy, the section buttons along the bottom, and a sample computer with backup age 5 hours, restore test passed, disk 72 percent and temperature unknown.">
+
+It starts empty. Press **Send sample readings** to add a pretend computer. The box still says "Status unknown" until the desktop has readings too. In **Home**, open **Practice: pretend to be the sensors** and press **Windows is running** and **Network is up** to add them. The desktop's readings count for two minutes and the pretend computer's for five. After that the box turns back to "Status unknown". That is correct, because nothing is sending new readings.
+
+- **Backup age** is how old the newest copy is. Anything over 48 hours is flagged.
+- **Restore test** says whether somebody has proved that a backup opens.
+- **Notices** lists problems and recoveries. They are shown here only and never sent. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
+- **Host history** adds up the past days. An hour without a report counts as missing, not as fine.
+- **Plan 8 hours off for sample-computer** tells Atlas to expect silence. **End planned shutdown of sample-computer** cancels that.
+
+### Services
+
+This is the list of your services, each with its own history. Your real apps are not on it yet. The program that checks them is ready, but nothing starts it on the desktop yet. [Its guide](../linux/SERVICES.md) has the details.
+
+Press **Add sample services** to see five made-up ones. One is fine, one failed for two hours, one is stopped now, one went silent two days ago and one has never reported. After five minutes all of them read **unknown**, because nothing sends new readings. **Remove sample services** deletes only the made-up ones.
+
+Each service is one row, grouped into Apps, House, Agents and Experiments, with trouble first in each group. Press a row to open it.
+
+<img src="images/atlas-services.png" width="320" alt="The Services section on a phone. Finance is stopped and comes first, then GigCheck and Job Search running, each with a strip of bars for the last 24 hours.">
+
+- **The strip** is the last 24 hours in half hours, oldest on the left. A taller bar means you opened it more, a hollow bar means the opens are not known, a red block at the top means it was down or unhealthy, and a thin line means nothing was reported.
+- **7 days** is how it did this week.
+
+Inside a row:
+
+- **Now** is whether it runs. A reading older than five minutes reads **unknown**, with the last known state beside it. A stopped service says why, if that is known.
+- **Up** is the share of checks that found it running. **Hours checked** says how much of the time anything was looking.
+- **A stopped or unhealthy service** also shows in the status box and in the notices on Status. If readings stop coming, the silent services share one line. A service whose **Runs on** is the exact name of a machine stays quiet while that machine is off.
+- **History of** a service shows what changed and each day, kept for a year.
+- **Add or change a service** adds a name and an address to the list. It does not start anything.
+- **Retire** takes a service off the list and keeps its history. **Bring back** undoes that.
+
+### Work
+
+This is the list of tasks, and every attempt at each one. The first line says how many need you. Those come first, then what is still open, then the finished ones. Each task says why it stopped and what you can do.
+
+<img src="images/atlas-work.png" width="320" alt="The Work section on a phone. It says one task needs you. Below it a sample task waits for you, with why, when it was last tried, and the buttons Cancel task and Accept reviewed result.">
+
+Try the whole cycle:
+
+1. Press **Create sample task**. It is **not started**.
+2. Press **Record sample failure**. It says **last try failed** and how many tries are left. The failure stays on record.
+3. Press **Record sample pass**. It now **waits for you**.
+4. Press **Accept reviewed result**. It is **accepted**.
+
+Other buttons:
+
+- **Create task that waits for the last one** makes a task that cannot start until the newest task is accepted. Cancelled tasks are skipped.
+- **Cancel task** ends a task for good.
+- **Pause heavy jobs** holds back large jobs, for example while you use the computer. **Allow heavy jobs** lets them run again.
+- **Computer use** says how much Atlas may use the computer. Press **Switch to Gaming** before you play. Heavy jobs then wait until you change it back. Atlas does not notice a game by itself.
+- **Turn the automatic hold on** is for later, when a sensor on the computer can say that a game runs. No such sensor exists yet. Leave it off for now. While it is on, all heavy jobs wait.
+- **Switch on claude** and **Switch on codex** change a practice setting. They do not start a real AI service or spend money.
+- **All attempts as data** and **Scripted worker** are for whoever is fixing Atlas. You can ignore them.
+
+**Scheduled work** appears once there is some. A schedule adds a job when its time comes, and one that is late comes first. If the computer was off for a while, one job covers the latest time and the others count as missed. A backup marked on time has only finished. That does not prove it can be restored. Nothing starts schedules by itself yet.
+
+While **Stop all work** is on, the buttons for making and running tasks are hidden.
+
+### Agents
+
+This is a map of your AI agents and who talks to whom. It says "No agent is set up yet" until you add one. Everything on it is simulated, because only a pretend AI can run. Agents work in a sandbox: a sealed container that cannot see your files, passwords or network and is thrown away after each step.
+
+<img src="images/atlas-agents.png" width="320" alt="The Agents section on a phone. Cole is at the top, Atlas at the bottom and five agents between them, joined by lines that show how many messages went between each pair.">
+
+- **You** are at the top and **Atlas** is at the bottom. Atlas hands out the jobs.
+- **ready** means the agent may start a job now, and names the AI company it would use. **waiting** means it is on but may not start yet. **off** means you switched it off.
+- **A dashed outline** is an experiment. It only uses capacity that is left over.
+
+Press an **agent** to see why it may or may not work, what its job is, which company it uses, and which one it moves to if the first is full, paused or switched off. **Switch off** and **Switch on** are there too.
+
+**Add or change an agent**, below the map, makes a new one or changes its name, job, company, second choice, group and share of the week. A new agent is off until you switch it on. To move an agent to another AI company, press it, press **Change**, pick the company and press **Save agent**. Its history stays. If you pick its second choice, the two swap places.
+
+**Give an agent a job**, below the map, writes one job for one agent. Say what should be done and how soon, and press **Give this job**. You can also press an agent and then **Give ... a job**. The agent with the ID **checker** checks the results, so do not give that one a job. A checked result waits for you. The agent reads your text, and so does anyone who may see Atlas's tasks, so Atlas refuses text that looks like a password or key. For now a pretend AI only repeats the text and does the same sample work. **Open jobs**, in an agent's own box, shows what is not finished yet, with the jobs that need you first. Accept or cancel them in **Work**.
+
+**Write how an agent works**, below the map, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
+
+A new version is not used right away. Press the agent, then **Try version 1**, and give it a job as a trial. When the job passed and the checker approved it, **Use version 1** appears. The agent works by it from its next job on. You can press **Use version** on an earlier one that was tried at any time (**Show older versions** lists them all), or **Go back to the fixed words**. Only a pretend AI reads your words for now.
+
+The **checker** can follow your words too. It cannot check its own work, so its new version is tried another way. Press **Ask version 1 for a second opinion**. The new version reads a result that was checked already, and you see its answer beside the real one. The second opinion changes nothing. When it has answered, **Use version** appears.
+
+Press a **line**, or the number on it, to read the messages between those two, newest first. A result goes to the checker. The checker asks for changes or approves, and an approved result comes to you. Agents never talk to each other directly. Atlas works these messages out from the records it keeps of each job.
+
+The box above the map chooses the last 7 days, 30 days or year. New messages appear by themselves every 30 seconds.
+
+### Features
+
+This shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
+
+<img src="images/atlas-features.png" width="320" alt="The Features section on a phone. JOB-02 is in progress, and a list says who must act on each of four blockers: the reviewer, the implementer twice, and the owner.">
+
+Press **Add the JOB-02 sample**, then press its title to open it. Read the **Next** line first. **What blocks completion** then names each missing item and whose turn it is:
+
+- **implementer** is whoever builds it.
+- **reviewer** is somebody else, who checks it.
+- **owner** is you.
+
+A **commit** is one saved version of the code. If the code changes after a check or a review, the old result says **out of date** and must be done again.
+
+**Accept this commit** appears only when your decision is the last thing missing. **Mark complete** comes after that. The sample stays blocked because its checks and review are missing. **Reject this commit** is available earlier. Accepting here does not install anything.
+
+### Usage
+
+This shows how much AI help was used and what it cost.
+
+Most values say **unknown** until you type them in, because Atlas does not ask the AI companies. Two forms let you do that:
+
+- **Add a reading** records a subscription's cost and how much allowance is left.
+- **Add usage from a real session** records one piece of work. Leave a box empty if you do not know the answer. Do not type 0.
+
+**Fuel gauge** keeps agents from using up your week. It is off until you press **Switch on the gauge for** a company. Then:
+
+- **The gauge lets agents start**, or **holds agents back**, is what it decides now, with the reason. Other switches can still stop them. A reading older than an hour does not count, and then agents wait.
+- **Kept for you** is the part of the week agents cannot touch. It gets smaller as the reset comes closer, so little is wasted. **What is kept for you on** a company changes the amounts.
+- **Forecast** and **At this week's pace** estimate whether the week lasts. They say "not measured yet" until there are enough readings.
+
+The figures come from the readings you type in, so for now this is practice.
+
+**This month, side by side** compares the two assistants. Its "API equivalent" is only an estimate, not money spent.
+
+### Apps
+
+This has a page each for **Job Search**, **GigCheck** and **Finance**. What you see depends on how you signed in:
+
+- **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
+- **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
+
+**Job Search** is a copy from your older app, for reading only. It does not update by itself, so a posting may be gone by now. The first lines say how old the copy is. The list starts with the best rating. Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided. You cannot change a decision here yet.
+
+**GigCheck** has four parts:
+
+- **Offer** says whether an offer meets your hourly goal, how much time it is worth, and the least pay to ask. Use it only while parked.
+- **Shifts** logs what you earned. A removed shift can be put back. Until step 7 of [HOME.md](../HOME.md) has passed, log every shift in your older GigCheck too. One that is only in Atlas is lost if Atlas is lost. **Compare a shift with its forecast**, below the list, shows the difference and saves nothing.
+- **Plan** shows which weekdays, times and platforms earned the most per hour.
+- **Settings** holds your weekly goal, hourly goal and driving cost per mile.
+
+What is left of your weekly goal always comes first.
+
+<img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
+
+**Finance** is also a copy for reading only. It shows what you own and owe, each account with the date of its balance, this month's and last month's spending, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. Bills, budget and how long the cash lasts are not there yet.
+
+[Your Apps](3-Your-Apps.md) explains each one.
+
+### Home
+
+This is a practice version of controlling a light and the desktop's power. Every button is simulated.
+
+<img src="images/atlas-home.png" width="320" alt="The Home section on a phone. The pretend desktop is running. A list shows Restart, Shut down and Sleep as allowed, each with its button, and Start as blocked because the desktop already answers.">
+
+**Desktop power** lists each action as **allowed** or **blocked**. An allowed one has its button. A blocked one says why. To try them, open **Practice: pretend to be the sensors** and press **Windows is running** ("the desktop is on"). Readings expire after two minutes, and then the actions are blocked again.
+
+- **Off, wait, on** is a careful power cycle after a confirmed shutdown.
+- **Stop waiting** appears while an action runs, and gives up on one that never confirmed.
+- **Emergency: frozen desktop** holds the forced power cut. It needs a confirmed freeze and a plug that reads as on.
+
+The one real item is **Open Chrome Remote Desktop**, an ordinary link to Google's website. **Radio scanner** is empty, because no receiver is connected.
+
+### Network
+
+This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because no Pi-hole is connected.
+
+Once one is, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.
+
+You can practise **Pause blocking for 5 minutes**, **Turn blocking back on**, and adding a website to the allow or block list. Atlas writes down what you asked and sends it nowhere.
+
+### Records
+
+This is the paper trail.
+
+- **View recent events (owner)** lists the latest actions.
+- **View denied requests (owner)** lists what was refused.
+- **List identities** shows every limited sign-in. **Revoke** followed by a name cancels one at once. You will see none until one is made.
+- **Add a limited sign-in** makes one. Give it a name, tick only what it needs and press **Create sign-in**. Its token is shown once, so copy it into your password manager, then press **Hide it**.
+- **Devices that can sign in** appears only when passkeys are switched on. It lists each phone or computer that signs in with Face ID or Windows Hello. **Make a code for another device** gives a short code that works once, for ten minutes. **Remove** locks a lost device out at once. [HOST.md](../HOST.md) says how to switch this on.
+- **Project index** and **Shared notes** hold short notes. The index appears only once it has an entry.
+
+### Chat
+
+This section appears only for you, and only once the chat is switched on. [HOST.md](../HOST.md) says how. On a phone it then takes the place of Home at the bottom, and Home moves behind **More**.
+
+- **Continue with ChatGPT** signs in with your own plan. Do it on the computer that runs Atlas.
+- Pick a model, write, and press **Send**. With a keyboard, Enter sends and Shift with Enter starts a new line.
+- The whole conversation goes to the AI you pick. The chat has no tools, so it cannot open files or start work.
+- **Stop** ends an answer and keeps what was written. You may close the page meanwhile: Atlas goes on writing.
+- An answer that was not finished says why. **Try again** asks once more. Atlas never does that by itself.
+- When ChatGPT says that the allowance is used up, Atlas pauses it, for your agents too. Press **Resume ChatGPT** when it is back. Atlas cannot see how much is left.
+- Claude is shown as off. It waits for Anthropic to confirm that a private app may use the plan.
+
+## What only you can do
+
+These need the owner token:
+
+- Stop and resume all work.
+- Approve or deny a request.
+- Accept a finished task or feature.
+- Switch an AI provider on, or resume one that was paused.
+- Create or cancel a limited sign-in, under **Records**.
+- Shut down the desktop, put it to sleep or use the emergency power cut. Today these are pretend.
+
+## If something looks wrong
+
+<img src="images/atlas-unreachable.png" width="320" alt="A box with a dashed outline and an amber ring saying Status unknown. Atlas cannot be reached, so nothing here is current. Atlas did not answer. The Stop all work button is below it.">
+
+| What you see | What it means | What to do |
+|---|---|---|
+| The browser cannot open the page | Atlas is not running, or you are on another device | Run `docker compose ps` on the computer that runs it. Start it again if needed |
+| Unknown or revoked identity | The token is wrong or too short, or Atlas was started without it | Paste it again. If that fails, stop Atlas and repeat [step 2](#2-start-it) |
+| Bearer authentication required | The token box was empty | Paste the token, then press **Connect / refresh** |
+| Status unknown, "No host has reported yet" | Normal on a fresh start | Press **Send sample readings** |
+| Status unknown, "No current reading from sample-computer" | The sample is over five minutes old | Press **Send sample readings** again |
+| Status unknown, "No current desktop reading for Windows, network" | The pretend desktop has no reading, or it is over two minutes old | In **Home**, open **Practice: pretend to be the sensors** and press **Windows is running** and **Network is up** |
+| A bar saying "this may be old", or "Atlas cannot be reached" | Atlas stopped, or the connection dropped. The page keeps your place and what you typed | Do not trust the figures until it is gone. Start Atlas if it stopped, then press **Refresh** on the bar |
+| "Work has changed since" on a bar | Tasks changed somewhere else after this page loaded | Press **Refresh** on the bar |
+| "That went through. Only the page could not be refreshed" | Your action was done | Do not repeat it. Press **Refresh** on the bar |
+| "Stale" or "Refresh first" in a message | Something changed after this page loaded | Press **Connect / refresh**, look again, then repeat the action |
+| Work is stopped by the owner | **Stop all work** is on | Press **Resume work** when you are ready |
+| Another website may not send this | Atlas refuses changes that another site tries to make in your name | Open Atlas from its own address and try again |
+| Database busy. Retry shortly. | Two things happened at once | Wait a few seconds and try again |
+| "Atlas did not answer. Check the connection and try again" | It is not certain that your action arrived | Press the same button again without reloading. For most buttons Atlas counts it once |
+| Docker says port 8876 is in use | Something else already uses that address, perhaps another Atlas | Stop here and ask for help. Do not close programs you do not recognise |
+
+If you are stuck, take a screenshot without the token in it and show it to an assistant. [How To Contribute](7-How-To-Contribute.md) explains how to report a problem.

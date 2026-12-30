@@ -1,0 +1,44 @@
+"""Shared setup for API tests: a fresh database, an owner, scoped identities and a clock that only moves when told."""
+import os, sqlite3, tempfile, unittest
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+from isolation import isolate
+import app, core
+
+OWNER = "synthetic-owner-token-"*2
+
+class ApiCase(unittest.TestCase):
+    def setUp(self):
+        isolate(self)
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path = d.name+"/t.db"
+        os.environ.update(ATLAS_DB=self.path,ATLAS_OWNER_TOKEN=OWNER)
+        self.clock = 1798459200.0
+        p = patch.object(core,"now",lambda:self.clock)
+        p.start(); self.addCleanup(p.stop)
+        self.http = TestClient(app.app,base_url="http://localhost")
+        self.tokens,self.n = {"owner":OWNER},0
+    def scoped(self,name,*scopes):
+        self.tokens[name] = self.ok("owner","identities",name=name,scopes=scopes)["token"]
+        return name
+    def get(self,who,path,code=200):
+        r = self.http.get("/v1/"+path,headers={"Authorization":"Bearer "+self.tokens[who]})
+        self.assertEqual(r.status_code,code,r.text)
+        return r.json()
+    def post(self,who,path,rid=None,**body):
+        self.n += 1
+        return self.http.post("/v1/"+path,headers={"Authorization":"Bearer "+self.tokens[who]},json=dict(body,request_id=rid or f"n{self.n}"))
+    def ok(self,who,path,**body):
+        r = self.post(who,path,**body)
+        self.assertEqual(r.status_code,200,r.text)
+        return r.json()
+    def refused(self,code,who,path,**body):
+        r = self.post(who,path,**body)
+        self.assertEqual(r.status_code,code,r.text)
+        return r.json()["detail"]
+    def sql(self,text,*args):
+        c = sqlite3.connect(self.path)
+        try:
+            with c: return c.execute(text,args).fetchall()
+        finally: c.close()

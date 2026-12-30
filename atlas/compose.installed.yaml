@@ -1,0 +1,6 @@
+# Atlas installed to stay on the Windows desktop. Use it after the two files it builds on, see HOST.md section 6.
+# It has a project and volume of its own, and it starts again with Docker. Never stop it with -v: that deletes its data.
+name: atlas
+services:
+  atlas:
+    restart: unless-stopped

@@ -1,0 +1,2 @@
+# Same bytes on Windows. Its Git would otherwise add line endings that bash and the containers do not expect.
+* text=auto eol=lf

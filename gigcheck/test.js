@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict'),g=require('./core');
+const base={pay:'18',out:'10',extra:'8',minutes:'35',cost:'0.40',target:'20',toll:'0'};
+assert.deepEqual(g.offer(base),{minimumCents:1887,netCents:1080,hourlyCents:1851,meets:false,maxWholeMinutes:32});
+assert.equal(g.offer({...base,extra:'0'}).minimumCents,1567);
+assert.equal(g.offer({...base,extra:'10'}).minimumCents,1967);
+assert.equal(g.offer({...base,pay:'18.87'}).meets,true);
+assert.equal(g.offer({...base,toll:'2'}).minimumCents,2087);
+assert.throws(()=>g.offer({...base,minutes:'0'}));
+assert.throws(()=>g.offer({...base,extra:'-1'}));
+assert.throws(()=>g.offer({...base,pay:''}));
+const card=g.card({distances:'10',speed:'30',wait:'15',cost:'0.40',target:'20'});
+assert.deepEqual(card[0].cells,[{minimumCents:1567,minutes:35},{minimumCents:2100,minutes:45},{minimumCents:2634,minutes:55}]);
+let s=g.shift({settled:'100',bonus:'10',miles:'60',minutes:'240',cost:'0.35',toll:'0',reserve:'20'});
+assert.equal(s.preTaxCents,7900);assert.equal(s.hourlyCents,1975);assert.equal(s.hourlyWithoutBonusCents,1725);assert.equal(s.spendableCents,5900);
+assert.equal(g.aggregate([s]).weeklyTargetCents,57693);assert.equal(g.aggregate([s]).gapCents,51793);
+assert.throws(()=>g.shift({settled:'1',bonus:'2',miles:'0',minutes:'1',cost:'.35',toll:'0',reserve:'20'}));
+assert.deepEqual(g.payout('5','8','30'),{dueCents:4000,paidCents:3000,differenceCents:1000});
+assert.equal(g.payout('3','9.25','30').differenceCents,-225);
+const ids=new Set(Array.from({length:500},()=>g.shiftId()));
+assert.equal(ids.size,500);for(const id of ids)assert.match(id,/^[A-Za-z0-9_-]{8,64}$/);
+const page=require('node:fs').readFileSync('GigCheck-Lab.html','utf8');
+assert.equal(page,require('node:fs').readFileSync('template.html','utf8').replace('/*CORE*/',()=>require('node:fs').readFileSync('core.js','utf8')),'GigCheck-Lab.html is out of date');
+assert.match(page,/shifts\.push\(\{shift_id:G\.shiftId\(\)/);
+const planned=[{pay:'18',out:'10',extra:'8',minutes:'35'},{pay:'12.50',out:'5',extra:'5',minutes:'25'}];
+assert.deepEqual(g.compare(planned,g.shift({settled:'28',bonus:'0',miles:'34.5',minutes:'75',cost:'0.35',toll:'0',reserve:'0'})),
+ {forecast:{payCents:3050,miles:28,minutes:60},payGapCents:-250,milesGap:6.5,minutesGap:15});
+assert.throws(()=>g.compare([],s));
+console.log('PASS: offer, card thresholds, invalid inputs, shift, weekly target, payout reconciliation, shift IDs');

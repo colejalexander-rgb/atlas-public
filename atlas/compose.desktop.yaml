@@ -1,0 +1,22 @@
+# Rehearsal of Atlas on the Windows desktop, next to apps that are in use. Made-up data only.
+# From the repository root, after HOME.md step 2:
+#   docker compose -f atlas/compose.yaml -f atlas/compose.desktop.yaml config --quiet
+#   docker compose -f atlas/compose.yaml -f atlas/compose.desktop.yaml up --build -d --wait
+# Stop it with the same two files and "down", never with -v.
+name: atlas-rehearsal
+services:
+  atlas:
+    restart: "no"
+    ports: !override ["127.0.0.1:8876:8000"]
+    environment:
+      ATLAS_OWNER_TOKEN: ${ATLAS_OWNER_TOKEN:-${RELAY_OWNER_TOKEN:?set ATLAS_OWNER_TOKEN to a fresh random owner token first}}
+      ATLAS_LIVE_STATUS: ""
+    volumes: !override ["state:/state"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 384m
+    memswap_limit: 384m
+    pids_limit: 128

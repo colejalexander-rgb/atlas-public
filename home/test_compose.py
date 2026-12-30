@@ -1,0 +1,69 @@
+"""Syntax and safety of the optional home and media services. Nothing here starts a container."""
+import json, os, re, shutil, subprocess, unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TEXT = (HERE/"compose.yaml").read_text() if (HERE/"compose.yaml").exists() else ""
+# On Windows, Docker finds its Compose plugin through these folders.
+BASE = {"PATH":os.environ["PATH"],"HOME":"/nonexistent",**{k:os.environ[k] for k in ("SYSTEMROOT","USERPROFILE","PROGRAMFILES","PROGRAMDATA","LOCALAPPDATA") if os.name=="nt" and k in os.environ}}
+def compose(): return shutil.which("docker") and subprocess.run(["docker","compose","version"],capture_output=True).returncode==0
+def config(file,*args,whole=False,**env):
+    done = subprocess.run(["docker","compose","-f",str(file),*args,"config","--format","json"],capture_output=True,text=True,env={**BASE,**env})
+    if done.returncode: raise AssertionError(done.stderr)
+    got = json.loads(done.stdout)
+    return got if whole else got["services"]
+
+class Text(unittest.TestCase):
+    def test_images_are_pinned(self):
+        images = re.findall(r"^\s+image: (\S+)",TEXT,re.M); self.assertEqual(len(images),2)
+        for i in images: self.assertRegex(i,r"^[a-z/-]+:[\d.]+@sha256:[0-9a-f]{64}$")
+    def test_labelled_as_never_started(self):
+        self.assertEqual(TEXT.count("NEVER STARTED"),2)
+        self.assertIn("never been started",(HERE/"README.md").read_text())
+    def test_readme_follows_the_current_roadmap(self):
+        t = (HERE/"README.md").read_text()
+        self.assertIn("roadmap v9",t); self.assertNotIn("v5",t); self.assertLess(t.index("Jellyfin"),t.index("Plex"))
+
+@unittest.skipUnless(compose(),"Docker Compose is not installed, so the syntax is unverified")
+class Syntax(unittest.TestCase):
+    def test_off_unless_asked_for(self):
+        self.assertEqual(config(HERE/"compose.yaml"),{})
+        self.assertEqual(list(config(HERE.parent/"compose.yaml")),["atlas"])
+        for profile,service in (("home","home-assistant"),("media","jellyfin")):
+            self.assertEqual(set(config(HERE.parent/"compose.yaml","--profile",profile)),{"atlas",service})
+    def test_private_bounded_and_unprivileged(self):
+        for name,s in config(HERE/"compose.yaml","--profile","*").items():
+            for p in s["ports"]: self.assertEqual(p["host_ip"],"127.0.0.1",name)
+            self.assertLessEqual(int(s["mem_limit"]),2*1024**3,name)
+            self.assertIn("no-new-privileges:true",s["security_opt"])
+            for k in ("privileged","network_mode","devices","cap_add","pid"): self.assertFalse(s.get(k),(name,k))
+            self.assertNotIn("docker.sock",json.dumps(s))
+    def test_media_is_read_only_and_never_created(self):
+        s = config(HERE/"compose.yaml","--profile","media",ATLAS_MEDIA_DIR="/somewhere/films")["jellyfin"]
+        m = next(v for v in s["volumes"] if v["target"]=="/media")
+        self.assertEqual((m["source"],m["read_only"]),("/somewhere/films",True)); self.assertFalse(m.get("bind",{}).get("create_host_path"))
+
+    def test_the_desktop_rehearsal_stays_apart(self):
+        atlas = HERE.parent/"atlas"
+        both = lambda **env: config(atlas/"compose.yaml","-f",str(atlas/"compose.desktop.yaml"),whole=True,**env)
+        with self.assertRaisesRegex(AssertionError,"owner token"): both()
+        got = both(ATLAS_OWNER_TOKEN="made-up-"*5,ATLAS_LIVE_STATUS="1"); s = got["services"]["atlas"]
+        self.assertEqual((got["name"],list(got["services"]),s["restart"]),("atlas-rehearsal",["atlas"],"no"))
+        self.assertEqual([(p["host_ip"],p["published"],p["target"]) for p in s["ports"]],[("127.0.0.1","8876",8000)])
+        self.assertEqual([(v["type"],v["source"],v["target"]) for v in s["volumes"]],[("volume","state","/state")])
+        self.assertEqual(got["volumes"]["state"]["name"],"atlas-rehearsal_state")
+        self.assertFalse(got["volumes"]["state"].get("external"))
+        self.assertEqual((s["environment"]["ATLAS_LIVE_STATUS"],s["read_only"],s["cap_drop"],s["security_opt"]),("",True,["ALL"],["no-new-privileges:true"]))
+        self.assertEqual((s["cpus"],int(s["mem_limit"]),int(s["memswap_limit"])),(0.5,384*1024**2,384*1024**2))
+        for k in ("privileged","network_mode","devices","cap_add","pid"): self.assertFalse(s.get(k),k)
+        self.assertNotIn("docker.sock",json.dumps(got))
+
+    def test_the_installed_desktop_copy_has_its_own_name_and_data(self):
+        atlas = HERE.parent/"atlas"; files = (atlas/"compose.yaml","-f",str(atlas/"compose.desktop.yaml"),"-f",str(atlas/"compose.installed.yaml"))
+        got = config(*files,whole=True,ATLAS_OWNER_TOKEN="made-up-"*5); s = got["services"]["atlas"]
+        self.assertEqual((got["name"],s["restart"],got["volumes"]["state"]["name"]),("atlas","unless-stopped","atlas_state"))
+        # Everything else is what was rehearsed.
+        first = config(*files[:3],whole=True,ATLAS_OWNER_TOKEN="made-up-"*5)["services"]["atlas"]
+        self.assertEqual({**first,"restart":"unless-stopped"},s)
+
+if __name__=="__main__": unittest.main()

@@ -1,0 +1,28 @@
+title: Atlas SIM Home
+views:
+  - title: Simulation
+    path: atlas-sim
+    cards:
+      - type: markdown
+        content: "**Simulation only.** No real device, TV, plug, PC, or network control."
+      - type: entities
+        title: Simulated lights
+        entities:
+          - input_number.atlas_sim_bedroom_brightness
+          - input_number.atlas_sim_living_brightness
+          - input_number.atlas_sim_kitchen_brightness
+          - input_number.atlas_sim_hallway_brightness
+          - input_number.atlas_sim_bathroom_brightness
+          - input_select.atlas_sim_last_scene
+      - type: entities
+        title: Preview routines
+        entities:
+          - script.atlas_sim_morning
+          - script.atlas_sim_evening
+          - script.atlas_sim_goodnight
+          - script.atlas_sim_movie
+          - script.atlas_sim_leaving
+          - script.atlas_sim_coming_home
+          - script.atlas_sim_vacation
+          - script.atlas_sim_development
+          - script.atlas_sim_gaming

@@ -1,0 +1,59 @@
+# Job Search — overnight standalone reference implementation
+
+*Last edited 30 December 2026.*
+
+27 December 2026. Synthetic fixtures only; no live app or original source changes.
+Run with Python 3.10+ standard library: `python -B -m unittest -v`; `python jobsearch.py screen synthetic_jobs.json`; or pass `--config preferences.json` after the screen file. Inspect output by lanes, evidence, warnings and component score (decision aid, not offer odds).
+Defaults are made up: current OH eligibility, possible TX relocation, $60k target / $50k floor, ≤40-minute one-way actual-site commute, remote preferred but not required, sales roles left out (`avoid_roles`). Put real preferences in a private file outside this repository and pass it with `--config`. An employer's hiring rule needs dated evidence, never a guess. Unknown data is held for review. Configure relocation approval separately.
+Workflow: `python jobsearch.py import synthetic_jobs.json --date 2026-12-27`, then `python jobsearch.py event "fictionalworks|req|p1" synthetic-request-1 applied 2026-12-27 --resume-version DEMO --next-action 2027-01-04`; `python jobsearch.py summary 2027-01-04`. Commands only record local facts; never submit applications. A follow-up stays due when the stage changes. Give a new --next-action date to move it, or --next-action done to clear it. A second applied event is blocked for the same canonical company+req. Without req ID title/location fallback may need human merge. Import does not infer applied status. Synthetic sample uses example.invalid; no live openings, files or applications.
+Source: private planning notes kept outside this repository. No resumes or personal identifying data stored.
+Integration next: inspect existing Job Search application API and DB; map fields, use backup and test duplicate reconciliation on a disposable copy, resolve historical application receipts before adding real rows. Verify live links, work-state approvals, salary and commutes with dated employer evidence before setting statuses. Missing sources/credentials and app source aren't blockers for this isolated prototype but block deployment. No scraping, remote outreach, data sync, purchases or network calls.
+
+**Use the screen to decide what deserves a closer read.** Compare two similar titles using their actual day-to-day duties. Check location eligibility, required systems, schedule and pay separately. Keep missing evidence visible. A promising title alone cannot settle fit. The useful output is a reason, a question to verify and the next follow-up. Keep personal filters outside Git.
+
+## Rules for raw postings
+
+posting.py and gate.py hold the rules of the older Job Search app, agreed in [JOB-03](../process/specs/JOB-03.md). They read a posting as a site gives it, and say which job it is, where it is worked from, and whether it is kept or dropped and why. The screen in jobsearch.py comes later: it judges facts a person has already checked against dated evidence. Nothing fetches postings here yet. Atlas keeps them, see below.
+
+```python
+from datetime import datetime, timezone
+import gate, posting
+s = posting.example()   # made up. For real use: posting.settings(json.loads(private_file.read_text(encoding="utf-8")))
+j = posting.Job("greenhouse","1","Acme","Seed Packer","https://example.invalid/1",location="Remote - OH")
+gate.gate(j,s,posting.where(j,s),datetime.now(timezone.utc))
+```
+
+For real use copy example_settings.json to a private place outside this repository and change every part. posting.settings refuses a file with a missing or unknown part, no towns, no job families, an empty entry, a stray space, or a pattern that matches any title, and names the part. Drive times and limits are whole minutes. Rules that can be switched off: an empty `conflict.name` (an employer to watch for), an empty list of licenses, excluded titles, aliases or places to move to, and 0 for `max_age_days`. With `senior_max_years` 0 every senior title is dropped.
+
+rule-cases.json holds made-up postings and what the older app's own code answers, after only the names and lists written into that code were replaced by the example ones. What was changed on purpose:
+
+- The owner's facts are settings, and names that held the home state say "home".
+- The pay range in the "compromise pay" label follows the settings, and a few reasons are worded for any employer.
+- The time is given instead of read from the clock.
+- Context terms are found in any case. Before, a term with a capital letter was never found.
+- A phrase that begins or ends with a sign, such as "c++", is found.
+- Since 30 December 2026 a short list of states is read whole. In "These states: OH, TX, FL." the older app missed the first one, because only a colon was before it. Now it counts when the list names at least two, so "State: OH" changes nothing. This only ever keeps more: a home state listed first is no longer dropped. Where the whole list speaks against the home state and the older app kept the posting, it is still kept, with eligibility "unstated" and the label "seems not open to" that state.
+- Hostile text can no longer hold the rules up. A gap of more than eight spaces is shortened. Text far longer than a real posting is cut after a whole sentence: 1,000 characters of a title or employer, 20,000 of a place, 200,000 of a description. Years are read from the first 200 mentions, with 5,000 characters on each side. When anything was left out, the posting is always kept with "text was cut, read the original" first, followed by what the rules found, and one with a cut place, title or employer is never taken for another job.
+- Taking a town from the title, when a board gives no place, belongs to fetching and is not here yet. Neither is skipping the list of states when the title already fails, which only saved time.
+
+Kept as it was, and worth knowing:
+
+- A listed town whose name is part of a longer one also matches the longer one, so the shorter drive wins.
+- The `not_followed_by` words match the start of a word, so "corner" also covers "corners".
+
+## The older app's records in Atlas
+
+atlas/job_search.py keeps them and atlas/job_search_import.py brings them over, agreed in [JOB-04](../process/specs/JOB-04.md). Make a finished copy with the older app's own backup command. Then, in atlas/:
+
+```
+python job_search_import.py COPY.db                  check every row and say what would be taken and left out
+python job_search_import.py COPY.db --url ADDRESS    import, with the owner's sign-in in ATLAS_OWNER_TOKEN
+python job_search_import.py --settings FILE.json --url ADDRESS
+```
+
+Taken are the postings the older app kept that are active and repeat no other, those its second list of local jobs accepted, and every posting with a decision or a "not interested" answer. Decisions and answers all come. The command counts the rest by reason. Contact details on a decision, the older app's other files and any resume stay where they are.
+
+- The import is all or nothing. Until its last step Atlas shows what it showed before.
+- Run it again at any time. The same copy adds nothing. A later copy that differs is refused until --update is given, and an older one always.
+- A posting that a later copy no longer takes, because it closed, stays in Atlas as it was.
+- Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.

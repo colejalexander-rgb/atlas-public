@@ -1,0 +1,74 @@
+name: Portable acceptance
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:   # A newer push to the same pull request stops the run it replaces.
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  portable:
+    if: vars.ATLAS_CI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - run: python -m pip install -r atlas/requirements.txt
+      - run: python verify.py
+  docker:
+    if: vars.ATLAS_CI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r atlas/requirements.txt
+      - run: docker build -f atlas/box.Dockerfile -t atlas-box .
+      - name: Try to break out of the agents' sandbox
+        run: ATLAS_NEEDS_BOX=1 python -m unittest -v test_box
+        working-directory: atlas
+      - run: docker compose config --quiet
+      - run: docker compose build atlas
+      - run: docker compose run --rm --no-deps atlas python -m unittest -v
+      - name: Start the desktop rehearsal, ask it two questions and stop it
+        run: |
+          ATLAS_OWNER_TOKEN=$(openssl rand -hex 32); export ATLAS_OWNER_TOKEN
+          # Ask for its health every 2 seconds here. The image waits 30 seconds before the first look.
+          printf 'services: {atlas: {healthcheck: {interval: 2s}}}\n' > "$RUNNER_TEMP/quick.yaml"
+          files="-f atlas/compose.yaml -f atlas/compose.desktop.yaml -f $RUNNER_TEMP/quick.yaml"
+          docker compose $files up --build -d --wait
+          curl -fsS http://127.0.0.1:8876/v1/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8876/v1/overview)" = 401
+          docker compose $files down
+  browser:
+    if: vars.ATLAS_CI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r atlas/requirements.txt playwright==1.66.1
+      - run: python -m playwright install --with-deps chromium
+      - name: python verify.py --browser-only
+        run: |
+          CHROMIUM_PATH=$(python -c "from playwright.sync_api import sync_playwright as p; b = p().start(); print(b.chromium.executable_path); b.stop()")
+          export CHROMIUM_PATH
+          python verify.py --browser-only

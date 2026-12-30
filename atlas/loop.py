@@ -1,0 +1,163 @@
+"""Keep the agents working: take the next job from Atlas, give it to its agent, and wait when nothing should run.
+
+  python loop.py --base URL --repo DIR --box atlas-box      needs ATLAS_LOOP_TOKEN (read), ATLAS_WORKER_TOKEN and ATLAS_REVIEWER_TOKEN
+
+It uses no AI and holds nothing it cannot lose, so it can be killed at any moment and started again. A check it had begun is
+then free again after the time limit of its task. It decides nothing about
+permission: Atlas checks every claim and review itself. Every program and test runs in a sandbox (box.py), so nothing
+inside needs approval. Only fake programs run, as in agents.py.
+"""
+import argparse, signal, sys, time, uuid
+import agents, isolated
+from acceptance import Server
+from box import Box
+from providers import Off
+from settings import setting
+
+PILE = 3      # items waiting for the owner or a check before new jobs stop
+IDLE = 60     # the longest wait between two looks, in seconds
+SKIP = 300    # seconds a step that failed is left alone, so the others get their turn
+AGAIN = 2     # seconds before another look, when another worker or version came in between the look and the claim
+SEND = 30     # seconds before a verdict that did not arrive is sent again
+STOPPED = "Work is stopped by the owner"      # how Atlas refuses everything during a stop
+
+def name(o): return f"opinion {o['seq']}",0      # as (task, revision) names a job. No task has a space in its ID
+FULL = ("slots are in use","lease is already active","No slot is free"," is writing to "," now, not by ","start one a minute","return one at a time")      # refusals that pass by themselves
+def pick(d,mine_now,now,checker="checker",skip={},again=(),checks=True):
+    """The one step to do next, from Atlas's own records: (what, task, agent, why). Wait means do nothing.
+    mine_now is what Atlas says this loop's own worker holds. Other loops may hold other jobs at the same time.
+    skip says which tasks just failed at which revision, and why. Those in again failed earlier and go last."""
+    if d["controls"]["stopped"]: return "wait",None,None,"All work is stopped"
+    pool = d["pool"]; live = [l for l in pool["leases"] if not l["expired"]]; held = {l["task"]:l for l in pool["leases"]}
+    full = len(live)>=pool["slots"] or sum(l["heavy"] for l in live)>=pool["heavy"]
+    if mine_now and any(not l["expired"] for l in mine_now["leases"]) or live and full and pool["slots"]==1: return "wait",None,None,"A job is running"
+    crew = {a["id"]:a for a in d["crew"]}
+    mine = [t for t in d["tasks"] if t["agent"]]
+    steps = {t["id"]:agents.next_step(t,d["providers"],d["controls"],now,held.get(t["id"]),d["fuel"],d["crew"]) for t in mine}
+    latest = {a["task"]:a for a in d["attempts"]}
+    waits = []
+    for t in mine:
+        what,stuck = steps[t["id"]][0],None
+        if what in ("work","retry") and t["agent"]==checker and t["needs_review"]: steps[t["id"]] = "wait",f"{t['id']} is not started: the checker cannot check itself. Give the job to another agent"
+        elif what=="review" and latest[t["id"]]["agent"]==checker: stuck = "the checker did it itself"
+        elif what=="review" and not latest[t["id"]]["has_result"]: stuck = "it was recorded by hand, so the checker has nothing to read"
+        elif what=="review" and latest[t["id"]].get("cut"): stuck = "its change is too long to be read in one piece"
+        elif what in ("work","retry") and (unfit := agents.unreadable(t)): steps[t["id"]] = "owner",unfit; waits.append(f"{t['id']} is not started: {unfit}. Cancel it and write it again")
+        if stuck: steps[t["id"]] = "owner",stuck; waits.append(f"{t['id']} needs a review from another reviewer, or cancel it: {stuck}")
+    failed = {id:why for (id,revision),why in skip.items() if any(t["id"]==id and t["revision"]==revision for t in mine)}
+    late = lambda t:(t["id"],t["revision"]) in again
+    unread = sorted((t for t in mine if steps[t["id"]][0]=="review"),key=late)
+    waits += [f"{id} failed and is tried again later: {why}" for id,why in failed.items()]
+    if unread and checks:
+        a,able = crew.get(checker),[t for t in unread if t["id"] not in failed]
+        if a and a["may_start"] and able: return "review",able[0],a,"A finished job needs its check"
+        if not a or not a["may_start"]: waits.append("The checker cannot start: "+(a["why"] if a else "no such agent"))
+    pile = len(unread)+sum(what=="owner" for what,_ in steps.values())
+    todo = [t for t in mine if steps[t["id"]][0] in ("work","retry") and t["id"] not in failed]
+    todo.sort(key=lambda t:(late(t),crew[t["agent"]]["part"]!="staff",t["id"] not in latest,t["priority"]))   # a stable sort, so the oldest goes first
+    if full and todo: waits.append("Every slot for a job like this is in use"); todo = []
+    for t in todo:
+        if (busy := next((l for l in live if isolated.clash(t["output"],l["output"])),None)): waits.append(f"{t['id']} waits: {busy['task']} is writing to {busy['output']}"); continue
+        if t["id"] in latest or pile<PILE: return steps[t["id"]][0],t,crew[t["agent"]],"Next job"
+    for o in d["opinions"] if checks else ():
+        a = crew[o["agent"]]
+        if (said := skip.get(name(o))): waits.append(f"The opinion of {a['name']} failed and is tried again later: {said}")
+        elif a["may_start"]: return "opinion",o,a,"A version is tried on a checked result"
+        else: waits.append(f"The opinion of {a['name']} waits: {a['why']}")
+    if pile: waits.append(f"{pile} item{'s'[:pile>1]} wait{'s'[pile>1:]} for you or a check"+(", so no new job starts" if todo else ""))
+    waits += sorted({why for what,why in steps.values() if what=="wait"})
+    return "wait",None,None,". ".join(waits) or "Nothing to do"
+
+class Atlas(Server):
+    """An Atlas that is already running, reached with one scoped token."""
+    def __init__(self,base,token): self.base,self.token = base,token
+    def call(self,path,body=None,token=None,rid=None): return super().call(path,body,token or self.token,rid or uuid.uuid4().hex)
+    n = 0
+
+class Loop:
+    def __init__(self,server,repo,worker,reviewer,modes=("ok","corrected"),checker="checker",ttl=20,say=lambda text:None,checks=True,box=None):
+        self.c,self.checker,self.modes,self.say = agents.Coordinator(server,repo,worker,reviewer,list(modes),ttl),checker,modes,say
+        self.c.box = box
+        self.checks,self.hold = checks,uuid.uuid4().hex      # hold: what Atlas knows this loop by, so that no other checks the same result meanwhile
+        self.now,self.failed = None,{}      # the step under way, and the ones that failed: {(task, revision): (until, why)}
+        self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
+        self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
+    def turn(self):
+        """Do one step. Returns what it was and why."""
+        c = self.c
+        d,w = c.s.ok("overview"),c.s.ok("workers/status",token=c.worker)
+        self.now,clock = None,time.monotonic()
+        self.failed = {k:v for k,v in self.failed.items() if any((t["id"],t["revision"])==k for t in d["tasks"]) or k in map(name,d["opinions"])}
+        self.kept = {k:v for k,v in self.kept.items() if any((t["id"],t["revision"])==k for t in d["tasks"])}
+        for key,(due,_,_) in self.kept.items():      # its work is done and paid for, so it goes first
+            if due<=clock and not d["controls"]["stopped"]: self.now = key; return self.send(key)
+        what,task,agent,why = pick(d,w if w["active"] else None,time.time(),self.checker,{k:v[1] for k,v in self.failed.items() if v[0]>clock},self.failed,self.checks)
+        if what=="wait": return what,why
+        if what=="opinion":
+            self.now = name(task)
+            c.s.ok(f"opinions/{task['seq']}/begin",dict(provider=agent["runs_on"],hold=self.hold),token=c.reviewer)
+            verdict,said = c.read(task["task"],task["number"],task["title"],agent["runs_on"],agent["id"],task["version"],task["max_seconds"])
+            c.s.ok(f"opinions/{task['seq']}/say",dict(verdict=verdict,evidence=said[:400],hold=self.hold),token=c.reviewer)
+            return what,f"{agent['name']} on {agent['runs_on']}: version {task['version']} on {task['task']}, {verdict}"
+        self.now = task["id"],task["revision"]
+        attempts = [a for a in d["attempts"] if a["task"]==task["id"]]
+        if what=="review":
+            c.s.ok(f"tasks/{task['id']}/check",dict(revision=task["revision"],number=attempts[-1]["number"],agent=agent["id"],provider=agent["runs_on"],hold=self.hold,**({"version":agent["version"]} if agent["version"] else {})),token=c.reviewer)
+            review = c.judge(task,attempts[-1],"Same provider as the work. " if attempts[-1]["provider"]==agent["runs_on"] else "",agent["id"],agent["runs_on"],agent["version"])
+            self.kept[self.now] = 0,{**review,"hold":self.hold},f"{agent['name']} on {agent['runs_on']}: {task['id']}, {review['verdict']}"
+            return self.send(self.now)
+        mode = self.modes[min(sum(a["outcome"] not in ("paused","interrupted") for a in attempts),len(self.modes)-1)]
+        c.agent = agent["id"]
+        # Claiming a job whose worker died ends the old run, even when the agent may not start and is refused.
+        p = c.start(task,mode,provider=agent["runs_on"] or agent["provider"]); said,_ = p.communicate()
+        if p.returncode: raise RuntimeError(said.strip()[-300:] or "The worker stopped")
+        return what,f"{agent['name']} on {agent['runs_on']}: {task['id']}"
+    def send(self,key):
+        """Hand in a verdict. It is kept while Atlas is stopped, busy or away, and dropped when Atlas says no to it."""
+        _,review,said = self.kept.pop(key); self.kept[key] = time.monotonic()+SEND,review,said      # last in line
+        code,answer = self.c.s.call(f"tasks/{key[0]}/review",review,token=self.c.reviewer)
+        if answer.get("detail")==STOPPED: self.kept[key] = 0,review,said
+        elif code<500: del self.kept[key]
+        if code!=200: raise RuntimeError(f"The verdict on {key[0]} was {'kept for later' if key in self.kept else 'refused'}, {code}: {answer.get('detail')}")
+        return "review",said
+    def hide(self,text):
+        for t in self.secret: text = text.replace(t,"[removed]")
+        return text
+    def run(self,until=lambda:False,idle=IDLE):
+        """Go on for ever, or until told. A step that fails is said and tried again after a wait."""
+        last,wait = None,.2
+        while not until():
+            stepped = False
+            try: what,why = self.turn()
+            except Exception as e:      # whatever it was, the next look starts afresh
+                said = self.hide(f"{type(e).__name__}: {e}")[:300]
+                stepped = bool(self.now)      # a step failed, not the look at Atlas, so another may go at once
+                if self.now: self.failed[self.now],self.now = (time.monotonic()+(AGAIN if any(f in said for f in FULL) else SKIP),said),None
+                what,why = "wait","That did not work: "+said
+            if (what,why)!=last: self.say(self.hide(f"{what}: {why}"))
+            wait = min(idle,wait*2) if what=="wait" and not stepped else .2
+            if what=="wait": time.sleep(wait)
+            last = what,why
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--base",default="http://127.0.0.1:8876"); p.add_argument("--repo",required=True); p.add_argument("--checker",default="checker")
+    p.add_argument("--pretend",default="ok,corrected",help="what the fake program does on each attempt. The last one repeats")
+    p.add_argument("--ttl",type=int,default=20); p.add_argument("--idle",type=float,default=IDLE)
+    p.add_argument("--no-checks",action="store_true",help="leave checking to other loops")
+    where = p.add_mutually_exclusive_group(required=True)
+    where.add_argument("--box",metavar="IMAGE",help="the sandbox image that agents work in. See box.Dockerfile")
+    where.add_argument("--no-box",action="store_true",help="rehearse without a sandbox. The pretend AI then runs as you")
+    a = p.parse_args()
+    keys = [setting(k+"_TOKEN").strip() for k in ("LOOP","WORKER","REVIEWER")]
+    if not all(keys): p.error("Set ATLAS_LOOP_TOKEN, ATLAS_WORKER_TOKEN and ATLAS_REVIEWER_TOKEN privately")
+    if any(not k.isascii() or not k.isprintable() or " " in k for k in keys): p.error("A token has a space or a character that does not belong in it")
+    if a.box:
+        try:
+            with Box(a.box): pass
+        except Off as e: sys.exit(str(e))
+    signal.signal(signal.SIGTERM,lambda *a:sys.exit(0))      # so what runs is ended too
+    try: Loop(Atlas(a.base,keys[0]),a.repo,keys[1],keys[2],a.pretend.split(","),a.checker,a.ttl,lambda text:print(text,flush=True),not a.no_checks,a.box).run(idle=a.idle)
+    except KeyboardInterrupt: sys.exit(0)
+
+if __name__=="__main__": main()

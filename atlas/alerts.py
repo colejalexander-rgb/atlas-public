@@ -1,0 +1,128 @@
+"""Turns status problems into as few notices as possible. Delivery is simulated: notices are stored and shown, never sent.
+
+One notice covers every problem found by the same check, and a problem is told once however often it repeats.
+Recovery is told after ten clear minutes, so a service that comes and goes causes two notices, not twenty.
+A service that vanishes from the readings has not recovered. Its alert stays open, unchecked, until the service is seen
+running for ten minutes, or has been missing for a day (it was removed), or the owner removes the host.
+"""
+import asyncio, functools, json, sys
+from datetime import datetime, timezone
+from fastapi import APIRouter, Header
+import core, metrics, monitor
+from core import Request, fail, mutate, store
+
+router = APIRouter(prefix="/v1/alerts")
+EVERY = 30           # seconds between checks while the server runs
+GRACE = 2*60         # an unknown state must last this long before it is told
+SETTLE = 10*60       # a problem must stay away this long to count as over
+MISSING = 24*3600    # a service left out of the readings this long is taken as removed
+SELF_PLANNED = 24*3600   # how long a host's own shutdown message keeps it quiet
+LONGEST_PLAN = 7*24*3600
+KEPT,SHOWN = 200,20
+PER_SOURCE = 50      # open alerts kept for one host, so a faulty reporter cannot fill the list
+SILENCE = ("contact","condition")
+
+def tables(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS alerts(source TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, opened REAL NOT NULL,
+        told TEXT, clear_since REAL, times INTEGER NOT NULL DEFAULT 1, held INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(source,key))""")
+    core.add_columns(c,"alerts",missing_since="REAL")
+    c.execute("CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY, at REAL NOT NULL, kind TEXT NOT NULL, lines TEXT NOT NULL)")
+    c.execute("CREATE TABLE IF NOT EXISTS planned(source TEXT PRIMARY KEY, until REAL NOT NULL)")
+
+def check(c):
+    """Compare the latest readings with what has already been told."""
+    now = core.now()
+    c.execute("DELETE FROM planned WHERE until<=?",(now,))
+    plans = {s for s, in c.execute("SELECT source FROM planned")}
+    old = {(s,k):dict(told=t,clear=x,held=h,opened=o,text=text,times=n,missing=m) for s,k,t,x,h,o,text,n,m in
+           c.execute("SELECT source,key,told,clear_since,held,opened,text,times,missing_since FROM alerts")}
+    problem,recovery,unchecked,readable,seen = [],[],[],{},set()
+    hold = {}   # per source, whether an open problem could not be checked this time
+    absent = {} # per host, whether an open problem is about a service the reading leaves out
+    found = []
+    for envelope, in c.execute("SELECT envelope FROM readings ORDER BY source").fetchall():
+        r = json.loads(envelope); s = monitor.show(r); name = s["id"]
+        last = monitor.epoch(r["last_success_at"])
+        away = name in plans or (r["payload"]["planned"] and last is not None and now-last<SELF_PLANNED)
+        found.append((name,s["feed"],s["planned"],away,monitor.problems(s)))
+        hold[name] = functools.partial(monitor.unread,s); absent[name] = functools.partial(monitor.missing,s)
+    # A home DNS resolver is watched the same way, but has no planned shutdown: the house depends on it.
+    # So are the listed services, which are quiet while their host is off.
+    import resolver, services
+    for name,feed,problems,unread in resolver.alerting(c)+services.alerting(c):
+        found.append((name,feed,False,False,problems)); hold[name] = unread.__contains__
+    for name,feed,planned,away,problems in found:
+        readable[name] = feed,planned
+        for a in problems:
+            key,level = a["key"],a["level"]; seen.add((name,key))
+            row,held = old.get((name,key)),away and key in SILENCE
+            if not row and sum(s==name for s,_ in old.keys()|seen)>PER_SOURCE: continue
+            if not row:
+                c.execute("INSERT INTO alerts(source,key,text,opened,held) VALUES(?,?,?,?,?)",(name,key,a["text"],now,held)); row = dict(told=None,clear=None,opened=now)
+            else:
+                # Not knowing any more is neither a new problem nor what was told, so the told words stay for the recovery.
+                fainter = (row["told"],level)==("problem","unknown")
+                c.execute("UPDATE alerts SET text=?,held=?,times=times+?,clear_since=NULL,missing_since=NULL WHERE source=? AND key=?",
+                    (row["text"] if fainter else a["text"],held,row["clear"] is not None and not fainter,name,key))
+            waited = level=="problem" or now-row["opened"]>=GRACE
+            if not held and waited and (row["told"] is None or (row["told"],level)==("unknown","problem")):
+                c.execute("UPDATE alerts SET told=? WHERE source=? AND key=?",(level,name,key)); problem.append(a["text"])
+    for (name,key),row in old.items():
+        if (name,key) in seen: continue
+        feed,planned = readable.get(name,(None,False))
+        gone = feed is None
+        # A silent, paused or departing host says nothing about its other problems, so they stay open.
+        if not gone and (feed!="healthy" or (planned and key!="contact")):
+            # Not told before its host went off, so its waiting time starts again when the host is back.
+            if feed=="covered" and row["told"] is None: c.execute("DELETE FROM alerts WHERE source=? AND key=?",(name,key))
+            continue
+        if not gone and name in absent and absent[name](key):
+            if row["missing"] is None: c.execute("UPDATE alerts SET missing_since=?,clear_since=NULL WHERE source=? AND key=?",(now,name,key))
+            elif now-row["missing"]>=MISSING:
+                c.execute("DELETE FROM alerts WHERE source=? AND key=?",(name,key))
+                if row["told"]: unchecked.append("Missing from the readings for 24 hours, so no longer checked. Last alert: "+row["text"])
+            continue
+        if not gone and hold[name](key): continue
+        if row["held"]:   # It came back, so the plan is over.
+            c.execute("DELETE FROM planned WHERE source=?",(name,))
+            metrics.planned(c,name,None)
+        if gone or row["told"] is None: c.execute("DELETE FROM alerts WHERE source=? AND key=?",(name,key))
+        elif row["clear"] is None: c.execute("UPDATE alerts SET clear_since=?,missing_since=NULL WHERE source=? AND key=?",(now,name,key))
+        elif now-row["clear"]>=SETTLE:
+            c.execute("DELETE FROM alerts WHERE source=? AND key=?",(name,key))
+            recovery.append("Over: "+row["text"]+(f" ({row['times']} times)" if row["times"]>1 else ""))
+    for kind,lines in (("problem",problem),("recovery",recovery),("unchecked",unchecked)):
+        if lines: c.execute("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",(now,kind,json.dumps(services.brief(lines))))
+    if problem or recovery or unchecked: c.execute("DELETE FROM notices WHERE id<=(SELECT max(id) FROM notices)-?",(KEPT,))
+
+def tick():
+    with store() as c: check(c)
+async def forever():
+    while True:
+        await asyncio.sleep(EVERY)
+        try: await asyncio.to_thread(tick)
+        except Exception as error: print("Alert check failed:",error,file=sys.stderr)
+
+def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
+def view(c):
+    return dict(delivery="simulated",
+        open=[dict(source=s,text=t,held=bool(h),clearing=x is not None) for s,t,h,x in c.execute("SELECT source,text,held,clear_since FROM alerts ORDER BY source,key")],
+        notices=[dict(at=iso(a),kind=k,lines=json.loads(l),delivery="simulated") for a,k,l in c.execute("SELECT at,kind,lines FROM notices ORDER BY id DESC LIMIT ?",(SHOWN,))],
+        planned=[dict(source=s,until=iso(u)) for s,u in c.execute("SELECT source,until FROM planned WHERE until>? ORDER BY source",(core.now(),))])
+
+class Planned(Request):
+    source:monitor.Name
+    until:core.When|None   # None ends the plan now
+@router.post("/planned")
+def planned(req:Planned,authorization:str|None=Header(None)):
+    until = req.until and req.until.timestamp()
+    def op(c,actor):
+        if not c.execute("SELECT 1 FROM readings WHERE source=?",(req.source,)).fetchone(): fail(404,"Unknown source")
+        c.execute("DELETE FROM planned WHERE source=?",(req.source,))
+        if until is not None:
+            if not core.now()<until<=core.now()+LONGEST_PLAN: fail(422,"A planned shutdown ends in the future, at most seven days away")
+            c.execute("INSERT INTO planned VALUES(?,?)",(req.source,until))
+        import metrics
+        metrics.planned(c,req.source,until)
+        return dict(source=req.source,until=until and iso(until))
+    return mutate(authorization,"owner","planned",req,op)

@@ -1,0 +1,21 @@
+{
+  "synthetic_only": true,
+  "sha256": "1f49c79416362255021098c7e1ec9dd85a11762494817bc96f44c007bb5e1957",
+  "rows": 3,
+  "invalid_rows": 1,
+  "missing_measurements": 11,
+  "archive_quality": [
+    {
+      "sample_index": 0,
+      "missing_fields": 0
+    },
+    {
+      "sample_index": 1,
+      "missing_fields": 11
+    },
+    {
+      "sample_index": 2,
+      "missing_fields": 0
+    }
+  ]
+}

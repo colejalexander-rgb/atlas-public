@@ -1,0 +1,144 @@
+"""Send this Linux host's CPU, memory, disk, temperature and uptime to Atlas. Reads only.
+
+It needs an identity with the "report" scope, which can do nothing else in Atlas.
+Readings are marked as sample data unless --live is given and Atlas has ATLAS_LIVE_STATUS=on.
+Anything that cannot be read is sent as missing, never as zero.
+"""
+import argparse, http.client, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+CPU_SENSORS = ("coretemp","k10temp","zenpower","cpu_thermal","acpitz")
+SERVICE = """[Unit]
+Description=Atlas host reporter (reads only)
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredential=token:/etc/atlas-reporter/token
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=64M
+TimeoutStartSec=30
+ExecStart=/usr/bin/python3 {tool} --id linux-host --token-file %d/token {backup} --service docker --service tailscaled{live}
+"""
+TIMER = """[Unit]
+Description=Send host status to Atlas every minute
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=60
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target
+"""
+
+def attempt(read):
+    """A value that cannot be read is missing. It must never stop the rest of the report."""
+    try: return read()
+    except (OSError,ValueError,IndexError,KeyError,TypeError,ZeroDivisionError): return None
+
+def cpu(root):
+    def ticks():
+        n = [int(x) for x in (root/"proc/stat").read_text().splitlines()[0].split()[1:9]]
+        return sum(n),n[3]+n[4]
+    total,idle = ticks()
+    time.sleep(.5)
+    total2,idle2 = ticks()
+    return round(min(100,max(0,100*(1-(idle2-idle)/(total2-total)))),1)
+def memory(root):
+    m = {k:int(v.split()[0]) for k,v in (line.split(":") for line in (root/"proc/meminfo").read_text().splitlines())}
+    return round(100*(1-m["MemAvailable"]/m["MemTotal"]),1)
+def disk(root):
+    s = os.statvfs(root)
+    used = s.f_blocks-s.f_bfree
+    return round(100*used/(used+s.f_bavail),1)
+def temperature(root):
+    found = [int(t.read_text())/1000 for h in (root/"sys/class/hwmon").iterdir()
+             if (h/"name").read_text().strip() in CPU_SENSORS for t in h.glob("temp*_input")]
+    return max(found) if found else None
+def services(names):
+    out = []
+    for name in names:
+        state = attempt(lambda:subprocess.run(["systemctl","is-active",name+".service"],capture_output=True,text=True,timeout=5).stdout.strip())
+        out.append(dict(name=name,state={"active":"running","inactive":"stopped","failed":"stopped"}.get(state,"unknown")))
+    return out
+def backup(path):
+    s = json.loads(Path(path).read_text())
+    if not s["last_attempt"]: return None
+    r = s["restore"] or {}
+    good = r.get("result")=="success"
+    # Dates and results only. The error text can name private paths, so it stays on this host.
+    return dict(result=s["last_attempt"],completed_at=s["last_success_at"],target_hours=48,restore_verified=good,restore_at=r["at"] if good else None)
+
+def reading(a):
+    root = Path(a.root)
+    payload = dict(condition="up",cpu_pct=attempt(lambda:cpu(root)),memory_pct=attempt(lambda:memory(root)),
+        disk_pct=attempt(lambda:disk(root)),temp_c=attempt(lambda:temperature(root)),
+        uptime_s=attempt(lambda:int(float((root/"proc/uptime").read_text().split()[0]))),
+        # Atlas answers for itself: this line only arrives if it is running.
+        services=[dict(name="atlas",state="running"),*services(a.service)],
+        backup=attempt(lambda:backup(a.backup_status)) if a.backup_status and not a.no_backup else None,backup_off=a.no_backup)
+    now = datetime.now(timezone.utc).isoformat()
+    return dict(id=a.id,kind="host",simulated=not a.live,mode="active",last_attempt="success",last_attempt_at=now,
+                last_success_at=now,max_age_minutes=5,payload=payload)
+
+class Refused(SystemExit):
+    """Atlas answered and said no. Another reading may still be accepted."""
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*a): return None
+
+def send(base,token,body,path="/v1/status/report"):
+    parts = urllib.parse.urlsplit(base)
+    if parts.scheme!="https" and not (parts.scheme=="http" and parts.hostname in ("127.0.0.1","localhost")):
+        sys.exit("Atlas's address must use https, or be this machine")
+    request = urllib.request.Request(base.rstrip("/")+path,data=json.dumps(body).encode(),
+        headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+    # No proxy and no redirects, so the token reaches Atlas or nobody.
+    opener = urllib.request.build_opener(Stay,urllib.request.ProxyHandler({}))
+    for last in (False,True):
+        try:
+            opener.open(request,timeout=8).close(); return
+        except urllib.error.HTTPError as e:
+            if e.code!=503 or last: raise Refused(f"Atlas refused the reading: {e.code}")
+        except (OSError,http.client.HTTPException):
+            if last: sys.exit("The reporter cannot reach Atlas")
+        time.sleep(1)  # The same request again, so Atlas stores it once.
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--id",default="linux-host",help="the name shown in Atlas")
+    p.add_argument("--base",default="http://127.0.0.1:8876")
+    p.add_argument("--token-file",default="/etc/atlas-reporter/token")
+    p.add_argument("--backup-status",help="status.json written by backup.py")
+    p.add_argument("--no-backup",action="store_true",help="this host has no backups for now. Atlas shows that instead of an alarm")
+    p.add_argument("--service",action="append",default=[],help="a systemd service to check. Repeatable")
+    p.add_argument("--live",action="store_true",help="mark the reading as real, not sample data")
+    p.add_argument("--print",action="store_true",help="show the reading without sending it")
+    p.add_argument("--units",metavar="FOLDER",help="write the systemd schedule files, without installing them")
+    p.add_argument("--root",default="/",help=argparse.SUPPRESS)
+    a = p.parse_args()
+    if a.units:
+        folder = Path(a.units); folder.mkdir(parents=True,exist_ok=True)
+        (folder/"atlas-reporter.service").write_text(SERVICE.format(tool=Path(__file__).resolve(),
+            backup="--no-backup" if a.no_backup else "--backup-status /var/lib/atlas-backup/status.json",
+            live=" --live" if a.live else ""))
+        (folder/"atlas-reporter.timer").write_text(TIMER)
+        print(f"Wrote 2 files to {folder}. Nothing is scheduled yet"); return
+    if a.print: print(json.dumps(reading(a),indent=1)); return
+    try:
+        if os.stat(a.token_file).st_mode & 0o077 and "CREDENTIALS_DIRECTORY" not in os.environ:
+            sys.exit(f"Other users can read the token. Run: chmod 600 {a.token_file}")
+        token = Path(a.token_file).read_text().strip()
+    except OSError: sys.exit(f"Cannot read the token file {a.token_file}")
+    send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=reading(a)))
+
+if __name__=="__main__": main()

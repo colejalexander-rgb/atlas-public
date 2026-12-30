@@ -1,0 +1,212 @@
+# Desktop and phone rehearsal
+
+*Last edited 30 December 2026.*
+
+The order of work is in [HOME.md](HOME.md). This page has the detail for its steps 1 to 5. The Linux commands are here so that Atlas can also run on another computer.
+
+Use disposable data only. Record the commit, host, date, result, evidence and rollback for each gate. Do not commit host reports, database copies, tokens or identifying network details.
+
+## 1. Inventory before changes
+
+On Windows, start with the one read-only command in install/README.md. It names the first thing to fix and changes nothing. The rest of this section is for the details it cannot judge.
+
+On Windows, use a fresh checkout outside existing apps. Confirm the branch and reviewed SHA with git status and git rev-parse HEAD. Follow host-readiness/README.md and run the PowerShell collector with -Role Desktop. Keep outputs private. List repositories, local edits, running apps, ports, scheduled jobs, named volumes, bind mounts and storage free space. Map every writer and database to its service. Stop if ownership, encryption keys or the backup location are unclear.
+
+On a Linux computer, use linux/readiness.sh in place of the PowerShell collector, then record what already runs:
+
+    sudo bash linux/readiness.sh
+    git status --short && git rev-parse HEAD
+    sudo docker ps -a && sudo docker volume ls
+    sudo ss -ltnp
+    systemctl list-timers --all
+    df -h
+
+The first command leaves out serial numbers, addresses and names. The others can show them, so keep their output private. Setting up a new Linux computer is in linux/SETUP.md.
+
+## 2. Preserve live state
+
+Capture tracked and untracked work and configuration separately from credentials. Use each application's supported consistent backup procedure. Quiesce writers only in an approved maintenance window if necessary. Never copy only a live SQLite main file while WAL is active. Keep an untouched protected backup on separate storage. Record checksums and row counts, restore into a new isolated directory with outbound jobs disabled, and verify integrity, totals and sample workflows. Keep the old instance serving. Do not feed legacy stores to Atlas's recovery tool.
+
+For this version of Atlas only, run python atlas/recovery.py SOURCE NEW_COPY on a local filesystem supporting hard links. The output is deliberately sanitized for recovery. It revokes scoped identities, expires leases, interrupts running attempts, marks their tasks failed, switches AI providers off and resets the device reading to unknown. Preserve a protected original separately. Verify the reported SHA and counts. Start the isolated restored instance with a fresh owner secret, issue new identity names and verify old credentials fail. Reconcile in-flight work before retrying. Never start an unsanitized old snapshot as the active database.
+
+## 3. Sandbox
+
+From the repository root, in a Python environment with atlas/requirements.txt installed, run python verify.py, and python verify.py --browser with CHROMIUM_PATH set where Playwright is installed. Both have only ever run on Linux: on Windows record any failure, and go by the container tests below. Check docker compose version and docker compose -p atlas-review config --quiet. Confirm port 8876 and the project name are unused. Use a fresh random ATLAS_OWNER_TOKEN in the process environment. Set ATLAS_TS_HOST to the exact machine.tailnet.ts.net DNS name shown by Tailscale: in its [admin console](https://login.tailscale.com/admin/machines), open this computer and copy the full domain. Do not include scheme, port or path. This disables the practice API globally. Keep Docker's published address on 127.0.0.1 and the worker on loopback. Never expose the container network to untrusted peers. Only the local HTTPS proxy may supply forwarded transport headers.
+
+    $env:ATLAS_OWNER_TOKEN = Read-Host "Paste the owner token"
+    $env:ATLAS_TS_HOST = Read-Host "Tailscale name, such as atlas.example.ts.net"
+    docker compose -p atlas-review build atlas
+    docker compose -p atlas-review run --rm --no-deps atlas python -m unittest -v
+    docker compose -p atlas-review up -d --wait
+    docker compose -p atlas-review ps
+    curl.exe -f http://127.0.0.1:8876/v1/health
+
+On a desktop that already runs other apps, use the rehearsal file in place of `-p atlas-review`. It adds a processor and memory limit, a read-only container, no automatic restart and a project and volume of its own, and it refuses to start without an owner token:
+
+    docker compose -f atlas/compose.yaml -f atlas/compose.desktop.yaml config --quiet
+    docker compose -f atlas/compose.yaml -f atlas/compose.desktop.yaml up --build -d --wait
+    docker compose -f atlas/compose.yaml -f atlas/compose.desktop.yaml down
+
+Use one way or the other, because both use port 8876. For the desktop file, `docker compose -p atlas-rehearsal ps` and `restart` do the same as the atlas-review commands below. Finish step 2 of [HOME.md](HOME.md) first.
+
+On Docker Desktop's `docker-vmm` engine, a folder must be in Settings > Resources > File sharing before a container can mount it. The rehearsal file mounts none. For other tests, share one folder made for throwaway copies. Do not share a whole drive: with `C:\` in the list the engine refuses to start. Applying a change there restarts every container. If Docker then offers "Use a different VMM", decline, because it opens a new, empty engine. Fix the folder list instead.
+
+Those commands are for Windows PowerShell. Make the owner token in your password manager first: 40 or more letters and digits. The window forgets both values when it closes, so type the first two lines again before any later `up`. Here and on Linux, enter one line at a time: a line that asks a question can take the next pasted line as its answer. On Linux:
+
+    sudo apt install -y python3-venv
+    python3 -m venv ~/atlas-venv && . ~/atlas-venv/bin/activate
+    python -m pip install -r atlas/requirements.txt && python verify.py
+    docker compose version
+    sudo ss -ltn 'sport = :8876'
+    read -r -p 'Tailscale name, such as atlas.example.ts.net: ' TS_NAME
+    (umask 077; set -C; python3 -c 'import secrets,sys; print("ATLAS_OWNER_TOKEN="+secrets.token_urlsafe(32)+"\nATLAS_TS_HOST="+sys.argv[1])' "$TS_NAME" > .env)
+    sudo docker compose -p atlas-review config --quiet
+    sudo docker compose -p atlas-review build atlas
+    sudo docker compose -p atlas-review run --rm --no-deps atlas python -m unittest -v
+    sudo docker compose -p atlas-review up -d --wait
+    sudo docker compose -p atlas-review ps
+    curl -f http://127.0.0.1:8876/v1/health
+    curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8876/state
+
+The ss command must list nothing before the start. The last command must print 404. Compose reads .env by itself, and Git ignores it. The .env line refuses to replace an existing file, because that would lose its owner token. verify.py also needs Node. If the computer has none, rely on the container tests here. Leave out the .env line if the file from linux/SETUP.md exists, and add ATLAS_TS_HOST to that file instead.
+
+If Atlas from linux/SETUP.md is already running, stop it first with sudo docker compose down, without -v. Both use port 8876. The rehearsal keeps its data in its own volume.
+
+To issue and later revoke the test identity on Linux without putting the owner token in the command history:
+
+    . ./.env
+    api() { curl -sS -H @<(printf 'Authorization: Bearer %s' "$ATLAS_OWNER_TOKEN") -H 'Content-Type: application/json' "$@"; }
+    api -d '{"name":"phone-trial-1","request_id":"issue-1","scopes":["read","task"]}' http://127.0.0.1:8876/v1/identities
+    api -d '{"request_id":"revoke-1"}' http://127.0.0.1:8876/v1/identities/phone-trial-1/revoke
+
+On Windows, in the PowerShell window that holds the owner token:
+
+    $auth = @{Authorization = "Bearer $env:ATLAS_OWNER_TOKEN"}
+    (Invoke-RestMethod http://127.0.0.1:8876/v1/identities -Method Post -Headers $auth -ContentType application/json -Body '{"name":"phone-trial-1","request_id":"issue-1","scopes":["read","task"]}').token
+    Invoke-RestMethod http://127.0.0.1:8876/v1/identities/phone-trial-1/revoke -Method Post -Headers $auth -ContentType application/json -Body '{"request_id":"revoke-1"}'
+
+The first call prints the phone's token once. Move it to the phone through a password manager.
+
+The container restarts after a crash or a Docker restart, and stays stopped after docker compose stop or down. Reboot persistence on the actual host is unverified until tested there.
+
+Confirm simulation mode and owner configuration. Confirm /state returns 404. Issue a temporary test identity manually using POST /v1/identities on loopback with owner authorization and a unique name and request_id. Use read and task scopes only. Revoke it after testing via POST /v1/identities/{name}/revoke with a fresh request_id. Tokens have no automatic expiry.
+
+### If you installed this while it was called Relay
+
+The portal was renamed on 30 December 2026. Nothing saved is lost or renamed for you:
+
+- **Database.** An existing relay.db in the state volume stays in use under that name. Without Docker the same goes for relay/relay.db, so keep that file in the old folder. Only a new installation starts atlas.db.
+- **Settings.** RELAY_ names in .env still work. An ATLAS_ name wins if both are set, but an empty one does not count: to switch something off, remove the RELAY_ line as well. The commands in these guides read the ATLAS_ names, so rename them once, on Linux with `sed -i 's/^RELAY_/ATLAS_/' .env`.
+- **Containers.** The service is now called atlas, and the old container still holds port 8876. With the same project name as before, start with `docker compose up --build -d --wait --remove-orphans`. The volume keeps its name. Never add `-v` to a `down`.
+- **Backups.** Older copies still restore, and count in the same seven daily and four weekly. Copy the tool again as in step 12 of linux/SETUP.md, because the older one looks for the old container and fails.
+- **Other folders.** relay-monitoring is now monitoring, and relay-host-readiness is host-readiness. Point any scheduled task that runs watch.py at the new folder. Without Docker, make the `.venv` again in the atlas folder.
+- **Check-in file.** A line that starts with `relay=` still works.
+- **This browser.** The chosen theme, menu and shortcut settings carry over.
+
+An older version does not know atlas.db. Going back works for a database that is still called relay.db. For a new one, restore a backup under the name the older version expects.
+
+## 4. Tailscale Serve and client recovery
+
+Check tailscale serve status and tailscale funnel status first. Stop on conflicts. Verify tailnet policy restricts access to intended devices, HTTPS is enabled and machine naming is suitable for certificate transparency. Use Serve only. Do not enable Funnel or open router ports. For the first trial keep Serve in the foreground.
+
+    tailscale serve --https=443 http://127.0.0.1:8876
+
+On Linux put sudo in front of each tailscale command. Ctrl+C stops the foreground trial.
+
+What to press, once Serve runs and the phone's identity exists (section 3):
+
+1. On the phone, turn Wi-Fi off and Tailscale on. Open the https address Serve prints.
+2. Paste the phone's token into **Sandbox credential** and press **Connect / refresh**. The page forgets the token when it is closed or reloaded, so fetch it from the password manager each time.
+3. Open **Work** and press **Create sample task**. Note the code under it, such as demo-1a2b3c4d-5e6, and its revision.
+4. On the desktop, open the same https address, or http://127.0.0.1:8876 if Atlas runs on that desktop. Sign in the same way with the **owner** token. The same task is under Work. Press **Record sample pass** on it.
+5. On the phone, press **Connect / refresh**. The task shows the result. Make another task on the desktop and look for it on the phone.
+6. Restart Atlas with `docker compose -p atlas-review restart`, or `sudo docker compose restart` in the `atlas` folder of a Linux installation. Refresh both. The tasks are still there.
+7. Revoke the phone's identity (section 3), then press **Connect / refresh** on the phone. It says that the sign-in is no longer accepted.
+8. Turn Tailscale off on the phone and open the address again. It must not load.
+
+### Face ID and Windows Hello
+
+Off by default. It works only at the https address, never at 127.0.0.1. Try it with sample data first, and switch it on for real use only with the owner's yes.
+
+1. In the PowerShell window that starts Atlas, enter `$env:ATLAS_PASSKEYS = "on"` after the lines for the owner token and the Tailscale name. On Linux, and in the installed copy of section 6, add the line `ATLAS_PASSKEYS=on` to .env in the atlas folder instead, so that it is still set after an update. Then start with the same `docker compose` line as before, ending in `up --build -d --wait`. `restart` is not enough: it keeps the old settings. `http://127.0.0.1:8876/v1/passkeys/ready` then says true.
+2. On the desktop, open the https address and sign in with the owner token. Open **Records**, name the desktop under **Devices that can sign in** and press **Add this device**. Windows Hello asks for you.
+3. Press **Make a code for another device**. On the phone, open the same address, choose **Add this device**, and type the code and a name. Face ID asks for you.
+4. From now on press **Sign in with Face ID or Windows Hello**. Reloading the page asks again.
+
+A lost device: **Remove** it under Records from another one. If none is left, sign in with the owner token, so keep that in the password manager. Everyone who can unlock the device as you can sign in. Apple may copy the passkey to your other Apple devices.
+
+Approve Windows Hello only when you just pressed a button for it, because any program can make it ask. Treat an open code like a key. If the owner token ever leaks, change it and also remove every device you do not know, because added devices stay.
+
+To go back, enter `$env:ATLAS_PASSKEYS = ""`, or remove the line from .env, and use the same `up` line again, not `restart`. The ready address then says false. Every page signed in with a passkey is out, and stays out if you switch it on again. Limited sign-ins and agents' keys are not affected.
+
+### Chat with ChatGPT
+
+Off by default. How it works and what it protects is in [CHAT-01](process/specs/CHAT-01.md). The first use is a trial with one made-up message. No private text before that has gone well.
+
+1. In ChatGPT, open Settings, then Usage. Check that credits for apps are off, and note what it shows.
+2. In the PowerShell window that starts Atlas, enter `$env:ATLAS_CHAT = "on"` after the lines for the owner token and the Tailscale name. On Linux add the line `ATLAS_CHAT=on` to .env. Then start with the same `docker compose` line as before, ending in `up --build -d --wait`.
+3. In a browser on the computer that runs Atlas, open Atlas, sign in and choose **Chat**. Press **Continue with ChatGPT**, then the link that appears. OpenAI asks for your account and what Atlas may do. It then sends you to a page of Atlas at 127.0.0.1 port 8876, which says that ChatGPT is connected.
+4. Send one made-up message. Compare ChatGPT's own usage page with your note.
+5. Open Chat on the phone and go on with the same conversation.
+
+To stop using it, press **Sign out of ChatGPT** under **ChatGPT account**. You can also remove Atlas in ChatGPT's own settings. To switch the chat off, enter `$env:ATLAS_CHAT = ""`, or remove the line from .env, and use the same `up` line. The conversations stay in Atlas and its backups.
+
+### Weather for Burble
+
+Off by default. Switch it on only with the owner's yes, because it lets Atlas ask two services outside the home. Open-Meteo and aviationweather.gov see the home's internet address. Open-Meteo also sees the list of drop zones, to about a kilometre, and is free for non-commercial use only. What else shows is in [BURBLE-02](process/specs/BURBLE-02.md).
+
+1. In the installed copy of section 6, and on Linux, add the line `ATLAS_BURBLE_WEATHER=on` to .env in the atlas folder. For a rehearsal, enter `$env:ATLAS_BURBLE_WEATHER = "on"` in the PowerShell window that starts Atlas.
+2. Start with the same `docker compose` line as before, ending in `up --build -d --wait`. `restart` is not enough: it keeps the old settings.
+
+Atlas asks only while someone looks at the weather. To switch it off, remove the line and use the same `up` line.
+
+Beyond those steps, confirm the proxy preserves Host and indicates HTTPS. If rejected, inspect the proxy configuration and keep the allowlist strict. Check /state is disabled and /v1/overview rejects anonymous calls. An unrelated device must be denied. Open the authenticated workspace on iPhone over cellular with Tailscale active. Create one sample, record its ID and revision, refresh on desktop, record a sample pass there and refresh on phone. Repeat in reverse. Verify stale changes fail and only the desktop owner accepts. Restart the sandbox and reconnect both clients. Confirm task counts, acceptance and audit history persist. Revoke the scoped identity and verify denial. Disconnect Tailscale on cellular and verify loss of access. Never use a production credential for this rehearsal.
+
+Separately complete SYNC-03 in fresh desktop assistant sessions, as in line A of [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread). Recover the brief revision, latest handoff ID and next action from GitHub. Use a separate test note, verify it from the other client and leave the canonical brief to its designated writer.
+
+## 5. Stop and rollback
+
+Require a pass of the hosted checks and a local run on the exact commit, because hosted CI skips the encrypted restore rehearsal.
+
+Stop the foreground Serve process, recheck Serve status, and run docker compose -p atlas-review down without -v (with sudo on Linux). Confirm existing services and data are unchanged. Rolling back the code does not roll back the database: once a newer version has opened it, an older version answers 500. Back up before every upgrade, and restore that backup together with the older code. Anything recorded after the upgrade is lost. Retain private evidence. Before migration, require independent review, `python verify.py --browser` passing on the exact commit, Docker and both client checks, verified backups, and a per-app parity and rollback plan. Migrate one app at a time with a single writer, freeze writes during cutover and reconcile any new writes before reverting. On mismatch stop the new writer, preserve its data, restore the verified original mapping and retest. No cutover is authorized by this rehearsal.
+
+## 6. Installed on the desktop
+
+After the owner says yes, Atlas can stay on the desktop beside the other apps. Start with sample data. It gets a project and volume of its own. Put the copies on a second, healthy disk.
+
+1. Clone main to C:\Atlas and note the commit. Make `C:\Atlas\atlas\.env`, readable by you alone, with these lines. Git ignores the file. Keep the owner token in the password manager too.
+
+        COMPOSE_FILE=compose.yaml;compose.desktop.yaml;compose.installed.yaml
+        ATLAS_OWNER_TOKEN=(40 or more letters and digits)
+        ATLAS_TS_HOST=(the desktop's Tailscale name)
+
+2. In `C:\Atlas\atlas`, where every `docker compose` line below belongs too: `docker compose up --build -d --wait`, then `docker compose ps`. The project is called atlas, and its data is in the volume atlas_state.
+3. Give it its private address, which stays after a restart: `tailscale serve --bg --https=443 http://127.0.0.1:8876`. Check `tailscale serve status` before and after. The other routes must not change, and nothing may say Funnel.
+4. Go to `C:\Atlas`, where every `python install` line below belongs. Make a copy on another disk and restore it: `python install/desktop_backup.py run D:\AtlasBackup`, then the same with `drill`. For every night, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_backup.py" run "D:\AtlasBackup"'
+        Register-ScheduledTask "Atlas backup" -Action $do -Trigger (New-ScheduledTaskTrigger -Daily -At 3am) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries)
+
+   A night when the desktop is off is caught up at the next sign-in. `status` says how old the newest copy is and fails after 48 hours. Nothing sends an alert yet.
+5. Docker must be started by Windows or the Start menu. Started from an assistant's terminal it ends with that program. Atlas runs only while you are signed in to Windows.
+
+To update: `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between.
+
+A restore signs out every limited sign-in and every device with a passkey, and switches providers and agents off, so nothing you removed since can come back. Sign in with the owner token, then add the devices and sign-ins again. What was recorded since the copy is lost. The replaced file stays in the volume as before-restore-DATE.db. If a restore is interrupted, run it again: the old or the new database is in place at every moment. To stop: `docker compose down`, never with `-v`, and `tailscale serve --https=443 off`.
+
+These copies are on the same computer and not encrypted. That is enough for sample data, or for a copy of records an older app still has. Before Atlas replaces an app, do section 7 and finish step 7 of [HOME.md](HOME.md).
+
+## 7. A copy in Google Drive
+
+One simple way to keep a copy away from the computer. **This copy is not encrypted.** The files hold everything Atlas holds, including any finance, job and shift records brought over. Anyone who gets into that Google account can read them, so keep its two-step sign-in on.
+
+1. Open the backup folder's properties and leave only yourself, Administrators and SYSTEM under Security. Then `run` one backup and check that it still works, because the backup also writes its log there.
+2. Install [Google Drive for desktop](https://www.google.com/drive/download/) and sign in. Under **Settings**, **Preferences**, **Folders from your computer**, add `D:\AtlasBackup` with **Sync with Google Drive**.
+3. On the Google Drive website, open **Computers**, then this PC. The newest `atlas-DATE.db` and its `.json` must both be there. Download the pair into a new folder and run `python install/desktop_backup.py drill` on that folder. "matches": true means the copy in Google works.
+4. Copies of other apps can go in a folder of their own beside them. Leave out passwords and connection files, and never add the live data of a running app.
+
+The folder is mirrored, and it can work both ways. Never delete or change anything under **Computers** on the Google Drive website, because that can remove the copy on this computer too. A copy that is removed here also goes to the trash in Google Drive, and a damaged file replaces the good one there. The older nightly copies protect you from a damaged one, but not from somebody who gets into the account. A copy that the account cannot reach, such as one on a disk you unplug, does. The Drive app shows a stopped or full sync only in its own window. Atlas does not check it yet.
+
+**When this computer is lost,** the Google sign-in is enough: download the newest pair, then restore it into a new Atlas as section 6 says.
+
+Reference https://tailscale.com/docs/reference/tailscale-cli/serve

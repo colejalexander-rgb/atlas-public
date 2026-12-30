@@ -1,0 +1,96 @@
+"""Rebuild Usage credits from a full Atlas checkout. No network or Git writes."""
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+
+KINDS = '.py', '.js', '.mjs', '.cjs', '.sh', '.html', '.ps1'
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args]).decode(errors='replace')
+
+
+def credit(message):
+    for pattern in (r'AI-Model: (.+)', r'Co-Authored-By: ((?:Claude|GPT|Codex|Gemini)[^<\n]+) <.*>', r'AI-Provider: (.+)'):
+        names = {x.strip() for x in re.findall('^'+pattern+'$', message, re.M | re.I)}
+        if names:
+            name = next(iter(names))
+            if len(names) == 1 and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ./_-]{0,47}', name):
+                return name
+            return 'Unknown'
+    return 'Unknown'
+
+
+def history(ref):
+    if git('rev-parse', '--is-shallow-repository').strip() != 'false':
+        raise ValueError('Full Git history required')
+    for row in git('log', '--reverse', '--first-parent', '--format=%H %P|%s', ref).splitlines():
+        ids, title = row.split('|', 1)
+        sha, *parents = ids.split()
+        tip = parents[1] if len(parents) > 1 else sha
+        model = credit(git('show', '-s', '--format=%B', tip))
+        pr = re.match(r'Merge pull request (#\d+) ', title)
+        # Only the files that count are compared, so a moved one keeps the credits it had.
+        diff = git('diff-tree', '--root', '--no-commit-id', '-M', '--no-ext-diff', '--no-textconv',
+                   '-p', '-r', *parents[:1], sha, '--', *('*'+x for x in KINDS), ':(exclude)Human Read-Me')
+        patches = []
+        for block in re.split(r'^diff --git ', diff, flags=re.M)[1:]:
+            header, _, body = block.partition('\n')
+            path = header[2:].rsplit(' b/', 1)[0]
+            moved = re.search(r'^rename from (.+)\nrename to (.+)$', body.split('\n@@ ')[0], re.M)
+            if moved:
+                patches.append((moved[2], 'rename from '+moved[1]))
+                path = moved[2]
+            if '\n@@ ' in body:
+                patches.append((path, body[body.index('\n@@ ')+1:]))
+        yield pr[1] if pr else sha, model, sha, patches
+
+
+def report(rows):
+    files = defaultdict(list)
+    added, removed, trend = Counter(), Counter(), []
+    for pr, model, sha, patches in rows:
+        group = 'Initial imports' if pr in ('#1', '#2') else model
+        # Every move first, so two files that swap names do not mix.
+        moves = {path: patch[12:] for path, patch in patches if patch.startswith('rename from ')}
+        files.update({new: lines for new, lines in [(new, files.pop(old, [])) for new, old in moves.items()]})
+        for path, patch in patches:
+            if patch.startswith('rename from '):
+                continue
+            lines = files[path]
+            for line in patch.split('\n'):
+                if line.startswith('@@'):
+                    start, size = re.search(r'\+(\d+)(?:,(\d+))?', line).groups()
+                    pos = int(start) - int(size != '0')
+                elif line.startswith('+'):
+                    lines.insert(pos, group)
+                    pos += 1
+                    added[group] += 1
+                elif line.startswith('-'):
+                    lines.pop(pos)
+                    removed[group] += 1
+                elif line.startswith(' '):
+                    pos += 1
+        trend.append(sum(map(len, files.values())))
+    remaining = Counter(x for lines in files.values() for x in lines)
+    return dict(revision=sha[:12], trend=trend, rows=[
+        [g, added[g], removed[g], remaining[g]]
+        for g in sorted(added.keys() | removed.keys(), key=lambda g: (-remaining[g], g))])
+
+
+if __name__ == '__main__':
+    data = report(history(sys.argv[1] if len(sys.argv)>1 else 'HEAD'))
+    target = Path(__file__).resolve().parents[1] / 'atlas' / 'loc.json'
+    target.write_text(json.dumps(data)+'\n', encoding='utf8')
+    print(json.dumps(data))
+    if os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as out:
+            print('### Estimated code credits at', data['revision'], file=out)
+            print('Group | Added | Removed | Remaining\n---|---:|---:|---:', file=out)
+            for row in data['rows']:
+                print(' | '.join(map(str,row)), file=out)

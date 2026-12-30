@@ -1,0 +1,1073 @@
+{
+  "input_number": {
+    "atlas_sim_bedroom_brightness": {
+      "name": "Atlas SIM bedroom brightness",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "mode": "slider",
+      "initial": 0
+    },
+    "atlas_sim_living_brightness": {
+      "name": "Atlas SIM living brightness",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "mode": "slider",
+      "initial": 0
+    },
+    "atlas_sim_kitchen_brightness": {
+      "name": "Atlas SIM kitchen brightness",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "mode": "slider",
+      "initial": 0
+    },
+    "atlas_sim_hallway_brightness": {
+      "name": "Atlas SIM hallway brightness",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "mode": "slider",
+      "initial": 0
+    },
+    "atlas_sim_bathroom_brightness": {
+      "name": "Atlas SIM bathroom brightness",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "mode": "slider",
+      "initial": 0
+    }
+  },
+  "input_select": {
+    "atlas_sim_bedroom_color": {
+      "name": "Atlas SIM bedroom color",
+      "options": [
+        "warm",
+        "neutral"
+      ],
+      "initial": "warm"
+    },
+    "atlas_sim_living_color": {
+      "name": "Atlas SIM living color",
+      "options": [
+        "warm",
+        "neutral"
+      ],
+      "initial": "warm"
+    },
+    "atlas_sim_kitchen_color": {
+      "name": "Atlas SIM kitchen color",
+      "options": [
+        "warm",
+        "neutral"
+      ],
+      "initial": "warm"
+    },
+    "atlas_sim_hallway_color": {
+      "name": "Atlas SIM hallway color",
+      "options": [
+        "warm",
+        "neutral"
+      ],
+      "initial": "warm"
+    },
+    "atlas_sim_bathroom_color": {
+      "name": "Atlas SIM bathroom color",
+      "options": [
+        "warm",
+        "neutral"
+      ],
+      "initial": "warm"
+    },
+    "atlas_sim_last_scene": {
+      "name": "Atlas SIM last scene",
+      "options": [
+        "none",
+        "morning",
+        "evening",
+        "goodnight",
+        "movie",
+        "leaving",
+        "coming_home",
+        "vacation",
+        "development",
+        "gaming"
+      ],
+      "initial": "none"
+    }
+  },
+  "script": {
+    "atlas_sim_morning": {
+      "alias": "Atlas SIM morning",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 5
+          }
+        },
+        {
+          "delay": "00:00:02"
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 20
+          }
+        },
+        {
+          "delay": "00:00:02"
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 35
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 20
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "morning"
+          }
+        }
+      ]
+    },
+    "atlas_sim_evening": {
+      "alias": "Atlas SIM evening",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 55
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 60
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 30
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "evening"
+          }
+        }
+      ]
+    },
+    "atlas_sim_goodnight": {
+      "alias": "Atlas SIM goodnight",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "goodnight"
+          }
+        }
+      ]
+    },
+    "atlas_sim_movie": {
+      "alias": "Atlas SIM movie",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 15
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "movie"
+          }
+        }
+      ]
+    },
+    "atlas_sim_leaving": {
+      "alias": "Atlas SIM leaving",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "leaving"
+          }
+        }
+      ]
+    },
+    "atlas_sim_coming_home": {
+      "alias": "Atlas SIM coming home",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 70
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "neutral"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 50
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "neutral"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "coming_home"
+          }
+        }
+      ]
+    },
+    "atlas_sim_vacation": {
+      "alias": "Atlas SIM vacation",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 40
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "vacation"
+          }
+        }
+      ]
+    },
+    "atlas_sim_development": {
+      "alias": "Atlas SIM development",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 85
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "neutral"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 65
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "neutral"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "development"
+          }
+        }
+      ]
+    },
+    "atlas_sim_gaming": {
+      "alias": "Atlas SIM gaming",
+      "mode": "single",
+      "sequence": [
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bedroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bedroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_living_brightness"
+          },
+          "data": {
+            "value": 25
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_living_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_kitchen_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_kitchen_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_hallway_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_hallway_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_number.set_value",
+          "target": {
+            "entity_id": "input_number.atlas_sim_bathroom_brightness"
+          },
+          "data": {
+            "value": 0
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_bathroom_color"
+          },
+          "data": {
+            "option": "warm"
+          }
+        },
+        {
+          "action": "input_select.select_option",
+          "target": {
+            "entity_id": "input_select.atlas_sim_last_scene"
+          },
+          "data": {
+            "option": "gaming"
+          }
+        }
+      ]
+    }
+  }
+}
