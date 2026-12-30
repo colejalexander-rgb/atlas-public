@@ -70,6 +70,8 @@ For later agent changes see the [usage and worker references](DEVELOPMENT.md#whe
 
 ## Shared memory
 
+Next for Claude after the UI redesign is [shared personal memory](process/SHARED-MEMORY.md). First prove a preference and correction travel both ways between fresh chats. Live verification is pending.
+
 SYNC-03 uses the [session reader and client trial](process/MEMORY.md). Record cross-client results privately. Local checks cannot establish phone access, automatic startup or write permission.
 
 ## Software development platform
