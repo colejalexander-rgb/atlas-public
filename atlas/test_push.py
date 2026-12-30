@@ -353,6 +353,24 @@ class Routes(PushCase):
         self.answers.clear(); self.pass_(60); self.assertEqual(("phone",[("phone",2),("page",0)]),said())
         os.environ["ATLAS_PRACTICE"] = "off"; self.assertEqual(("phone",[("phone",2),("page",0)]),said())
         self.sql("UPDATE notices SET at=at-1"); self.assertEqual(("phone",[("page",0),("page",0)]),said())      # the same numbers in another database
+    def test_the_overview_answers_whatever_push_json_is(self):
+        said = lambda: (lambda a:(a["delivery"],[n["phones"] for n in a["notices"]]))(self.get("owner","overview")["alerts"])
+        p = self.phone(); self.notice("a"); self.pass_(); self.assertEqual(("phone",[1]),said()); held = push.load()
+        for odd in ([[1,2]],[5],[["a","b","c"]],"x",[None]):
+            push.save({**held,"sent":odd,"gone":odd}); self.assertEqual(("phone",[0]),said()); self.assertEqual([],self.get("owner","push")["gone"])
+            self.notice("b"); self.assertEqual(1,len(self.pass_())); self.assertEqual([],self.pass_()); self.sql("DELETE FROM notices WHERE id>1"); self.clock += 1      # it rings once
+        for text in ("{","[]","\xff"): push.file().write_bytes(text.encode("latin-1")); self.assertEqual(("page",[0]),said())
+        push.file().unlink(); push.file().mkdir()      # there, but no program can read it as a file
+        self.assertEqual(("page",[0]),said()); self.assertIn("list of phones",self.get("owner","push",503)["detail"])
+    def test_what_waits_is_said(self):
+        p = self.phone(); waits = lambda:self.device(p)["waiting"]; self.answers[p.endpoint] = 503; push.trial(p.id); self.assertFalse(waits())      # a test is not tried again
+        self.notice("a"); self.pass_(); self.assertTrue(waits()); self.clock += 7*HOUR; self.assertFalse(waits()); self.assertTrue(self.device(p)["trouble"])
+    def test_a_test_needs_the_private_address_too(self):
+        p = self.phone(); del os.environ["ATLAS_TS_HOST"]; self.assertIn("no private https address",self.ok("owner","push/test",id=p.id)["why"]); self.assertEqual([],self.asked)
+    def test_a_real_one_rings_even_if_a_sample_has_its_name(self):
+        self.sql("INSERT INTO services(id,revision,name,simulated,added,kind) VALUES('pc',1,'pc',0,0,'web')")
+        self.sql("INSERT INTO resolvers(name,actor,at,simulated,answering,api_ok,blocking) VALUES('pc','x',0,1,1,1,'on')")
+        p = self.phone(); self.notice("pc is down"); self.pass_(); self.assertEqual(["pc is down"],[n["body"] for n in self.got(p)])
     def test_a_sample_never_rings(self):
         p = self.phone(); self.notice("sample-computer: web is stopped"); self.assertEqual([],self.pass_()); self.notice("sample-computer is down","pc is down"); self.pass_()
         self.assertEqual(["pc is down"],[n["body"] for n in self.got(p)]); self.assertEqual([],self.pass_())

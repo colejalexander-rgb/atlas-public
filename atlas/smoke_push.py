@@ -39,9 +39,10 @@ apple = Apple()
 with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test.db",ATLAS_OWNER_TOKEN=TOKEN,ATLAS_TS_HOST=HOST,ATLAS_PRACTICE="off"), \
      patch.object(push,"TRANSPORT",httpx.MockTransport(apple)), patch.object(push,"LOOK",.2), Serve() as url, browser() as b:
     errors,logged = [],[]
-    def device(home=True,able=True,agent=AGENT,width=390):
+    def device(home=True,able=True,agent=AGENT,width=390,clock=False):
         """A page on one device, signed in, on Status. phones is what the pretend iPhone made of itself."""
         context = b.new_context(viewport=dict(width=width,height=844),user_agent=agent,has_touch=agent==AGENT); page = context.new_page(); page.phones = []
+        if clock: page.clock.install()
         page.on("pageerror",lambda e:errors.append(str(e))); page.on("console",lambda m:logged.append(m.text))
         def new(): page.phones.append(Phone(f"phone{len(page.phones)}{time.time_ns()}")); return page.phones[-1].keys()
         if agent==AGENT: page.expose_function("newKeys",new); page.add_init_script(f"({IPHONE})({json.dumps([home,able])})")
@@ -83,12 +84,24 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
     pc.click("#connect"); shows(pc,"iPhone"); shows(pc,"last sent"); every(pc,"computer-on")
 
     # Apple refuses: the reason, in words, and it goes on by itself.
-    apple.answer = httpx.Response(403,json=dict(reason="BadJwtToken"),headers={"Date":"Mon, 28 Dec 2026 00:00:00 GMT"}); press(page,"Send a test alert"); shows(page,"The test alert was not sent."); shows(page,"clock is wrong by about"); shows(page,"On, but the last alert did not arrive"); every(page,"trouble")
+    apple.answer = httpx.Response(403,json=dict(reason="BadJwtToken"),headers={"Date":"Mon, 28 Dec 2026 00:00:00 GMT"}); press(page,"Send a test alert"); shows(page,"The test alert was not sent."); shows(page,"clock is wrong by about"); shows(page,"On, but the last alert did not arrive"); shows(page,"Send a test alert to see whether it works again."); expect("tries again" not in page.card.inner_text(),"a test is not tried again"); every(page,"trouble")
+    before = len(apple.asked); tell("Bank sync is stopped"); comes(lambda:len(apple.asked)>before,True); page.click("#connect"); shows(page,"Atlas tries again by itself.")
     # Apple no longer knows the phone: what to press, and that it works.
     apple.answer = 410; press(page,"Send a test alert"); shows(page,"Apple no longer knows this phone. Press Turn on again."); every(page,"stopped"); pc.click("#connect"); shows(pc,"A phone was taken off")
     apple.answer = 201; press(page,"Turn on again"); shows(page,"Alerts are on."); expect(len(push.status()["devices"])==1 and page.phones[-1] is not phone,"a new address"); press(page,"Send a test alert"); shows(page,"It should arrive")
     # Off from another device, seen here, and on again.
     pc.click("#connect"); shows(pc,"Turned on"); expect("taken off" not in pc.card.inner_text(),"an old note stays"); press(pc,"Turn off"); shows(pc,"Alerts are off on that phone."); page.click("#connect"); shows(page,"Atlas no longer sends to this phone"); press(page,"Turn on again"); shows(page,"Alerts are on.")
+    # The page asks again by itself, and what a press said goes once it is no longer so. Words that still hold stay, and so does the keyboard.
+    idle = device(clock=True); press(idle,"Turn on alerts"); shows(idle,"Alerts are on."); [mine] = [d["id"] for d in push.status()["devices"] if d["id"]==push.name(idle.phones[-1].endpoint)]
+    idle.card.get_by_role("button",name="Send a test alert",exact=True).focus(); idle.evaluate("window.kept=document.activeElement"); idle.evaluate("showPush()"); shows(idle,"Alerts are on."); expect(idle.evaluate("window.kept===document.activeElement"),"the card was drawn again for nothing")
+    push.remove(mine); idle.clock.fast_forward(31000); shows(idle,"Atlas no longer sends to this phone"); expect("Alerts are on." not in idle.card.inner_text(),"old words stay")
+    idle.route("**/v1/push",lambda r:r.abort()); idle.clock.fast_forward(31000); shows(idle,"Whether alerts are on is unknown."); idle.unroute("**/v1/push"); idle.clock.fast_forward(31000); shows(idle,"Press Turn on again.")
+    # An answer that comes late draws nothing over a newer one.
+    late = []; idle.route("**/v1/push",lambda r:late.append((r,r.fetch())) if not late else r.continue_()); idle.evaluate("void showPush()"); comes(lambda:idle.evaluate("1") and bool(late),True)
+    press(idle,"Turn on again"); shows(idle,"Alerts are on."); late[0][0].fulfill(response=late[0][1]); idle.wait_for_timeout(1000); shows(idle,"Send a test alert"); expect("no longer" not in idle.card.inner_text(),"a late answer was drawn"); idle.unroute("**/v1/push")
+    # The session ends while a press waits. After signing in again the card is there.
+    held = []; idle.route("**/v1/push/test",held.append); press(idle,"Send a test alert"); comes(lambda:idle.evaluate("1") and bool(held),True); idle.click("#disconnect"); idle.fill("#token",TOKEN); idle.click("#connect"); idle.get_by_text("Signed in to Atlas").wait_for()
+    held[0].abort(); shows(idle,"Send a test alert"); expect(idle.card.locator("button:disabled").count()==0,"dead buttons"); press(idle,"Turn off"); shows(idle,"Alerts are off on this phone."); idle.context.close()
     # Atlas does not answer: said so, nothing guessed, and the buttons work again.
     page.route("**/v1/push/test",lambda r:r.abort()); press(page,"Send a test alert"); shows(page,"Atlas did not answer"); page.unroute("**/v1/push/test"); press(page,"Send a test alert"); shows(page,"It should arrive")
     page.route("**/v1/push",lambda r:r.fulfill(status=503,json=dict(detail="Database busy. Retry shortly."))); page.click("#connect"); shows(page,"Whether alerts are on is unknown. Database busy."); every(page,"unknown"); page.unroute("**/v1/push"); page.click("#connect"); shows(page,"Turned on")

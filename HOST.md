@@ -310,9 +310,9 @@ To switch it off: `Disable-ScheduledTask "Atlas status"`, or `Unregister-Schedul
 
 ## 10. Alerts on your iPhone
 
-Atlas can ring on the iPhone when something breaks. It needs iOS 18.4 or later, Tailscale on the phone, and the private https address of section 4. There is no app to install, no account and no switch in .env: nothing is sent until a phone turns it on.
+Atlas can ring on the iPhone when something breaks. It needs iOS 18.4 or later, Tailscale on the phone, and the private https address of section 4. There is no app to install, no account and no switch in .env: nothing is sent until a phone turns it on. It rings for real readings only, so do [section 9](#9-show-this-computer-on-status) first. Without it only the test alert arrives.
 
-1. In Safari on the iPhone open Atlas's https address. Press Share, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
+1. In Safari on the iPhone open Atlas's https address. Press Share, which may be behind the three dots, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
 2. Open Atlas from the new icon and sign in there. That sign-in is separate from Safari's. If Face ID is refused, add the phone again there with a code from another device, as under [Face ID and Windows Hello](#face-id-and-windows-hello).
 3. On **Status**, under **Alerts on this phone**, press **Turn on alerts** and allow it.
 4. Press **Send a test alert**. It should arrive within seconds, also with the phone locked.
@@ -325,6 +325,6 @@ A new problem rings within about a minute of being noticed. What is over, or no 
 
 **To undo it.** Press **Turn off** on the card, which deletes the phone from Atlas. If Atlas is taken off the Home Screen instead, it forgets the phone when Apple refuses the next alert.
 
-The keys and the phones are in push.json beside the database, in no backup. After a restore, or on a new computer, turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
+The keys and the phones are in push.json beside the database, in no backup. Restoring a backup on the same computer leaves them, and the phone goes on ringing. On a new computer turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

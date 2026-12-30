@@ -53,7 +53,8 @@ def unb64(text): return base64.b64decode(text+"="*(-len(text)%4),altchars=b"-_",
 def file(): return Path(database()).with_name("push.json")
 def whole(d):
     """Whether one phone's entry can be used. A damaged one is left out, so that it holds up no other phone."""
-    return isinstance(d,dict) and FIELDS<=d.keys() and isinstance(d["last"],list) and len(d["last"])==2 and all(isinstance(x,(int,float)) and abs(x)<2**53 for x in (*d["last"],d["tries"],d["next"])) and isinstance(d["trouble"],(dict,type(None)))
+    return isinstance(d,dict) and FIELDS<=d.keys() and isinstance(d["last"],list) and len(d["last"])==2 and all(isinstance(x,(int,float)) and abs(x)<2**53 for x in (*d["last"],d["tries"],d["next"])) and isinstance(d["trouble"],(dict,type(None))) \
+        and (d["tried"] is None or isinstance(d["tried"],list) and len(d["tried"])==2 and all(isinstance(x,(int,float)) for x in d["tried"]))
 def load():
     """What is held. A damaged file or key means that the owner turns alerts on again."""
     with _lock:
@@ -65,7 +66,8 @@ def load():
             try: private(data)
             except (ValueError,TypeError,AttributeError): data = {}      # no phone would take a message signed with another key
         held = lambda name: data[name] if isinstance(data.get(name),list) else []
-        return {**data,"devices":[d for d in held("devices") if whole(d)],"gone":held("gone"),"sent":held("sent")}
+        return {**data,"devices":[d for d in held("devices") if whole(d)],"gone":[g for g in held("gone") if isinstance(g,dict) and {"id","at"}<=g.keys()],
+            "sent":[s for s in held("sent") if isinstance(s,list) and len(s)==3 and all(isinstance(x,(int,float)) for x in s)]}
 def save(data):
     global _unsaved
     with _lock:
@@ -159,15 +161,18 @@ def remove(id):
         if len(left)==len(data["devices"]): return False
         save({**data,"devices":left}); return True
 def status():
-    """What the page may show: no address and no key."""
-    data = load()
-    return dict(devices=[{k:d[k] for k in ("id","added","last_good","trouble")} for d in data["devices"]],gone=data["gone"])
+    """What the page may show: no address and no key. waiting says that a notice will be tried again."""
+    data,at = load(),core.now()
+    return dict(devices=[{**{k:d[k] for k in ("id","added","last_good","trouble")},"waiting":bool(d["tried"]) and at-d["tried"][1]<=OLDEST} for d in data["devices"]],gone=data["gone"])
+# The page asks these two with every overview. That has to answer also when push.json cannot be read, and then nothing is sent either.
 def on():
     """Whether alerts go to a phone at all."""
-    return bool(home() and load()["devices"])
+    try: return bool(home() and load()["devices"])
+    except OSError: return False
 def sent():
     """To how many phones each notice went, by its number and time. A number alone may mean another one after a restore."""
-    return {(id,at):n for id,at,n in load()["sent"]}
+    try: return {(id,at):n for id,at,n in load()["sent"]}
+    except OSError: return {}
 
 def since(c,last):
     """The notices after the last one dealt with, oldest first."""
@@ -277,6 +282,7 @@ def trial(id):
     """Send a test message now. Returns None when Apple took it, "gone", or why not. Raises KeyError for an unknown id."""
     d = next((d for d in load()["devices"] if d["id"]==id),None)
     if not d: raise KeyError(id)
+    if not home(): return "Atlas has no private https address, so nothing is sent"
     why = asyncio.run(send(private(load()),d,pack("Atlas: test","Alerts work on this phone.",silent=False)))
     settle(id,why)
     return why
@@ -298,7 +304,7 @@ def owner(authorization):
     with store(False) as c: authenticate(c,authorization,"owner")
 def noted(action):
     with store() as c: note(c,"owner",action,{})
-def full(): fail(503,"Atlas cannot store this on its disk, so nothing was changed")
+def full(): fail(503,"Atlas cannot read or write its list of phones on its disk, so nothing was changed")
 class Nothing(Strict):
     request_id:str|None=Field(default=None,max_length=96)      # a page may send one with every change. Nothing here needs it
 class Phone(Nothing):
