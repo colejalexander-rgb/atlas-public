@@ -562,6 +562,28 @@ class Fetching(ApiCase):
         self.sites.has["jobicy"] = []; self.copied(since,theirs); self.fetch(); self.assertEqual((1,0,0),self.counts())
         self.sites.has["jobicy"] = [dict(n=5,title="Head Seed Packer")]; self.fetch(job_fetch.UNSEEN+job_fetch.DAY*5)
         self.assertEqual(1,self.postings()[theirs["id"]]["active"])
+    def test_an_import_after_a_fetch_closed_what_it_had_only_found(self):
+        """MATCH-5 and FETCH-5. Without --update, as before: found without being written on, and then closed by its board."""
+        for how in ("link found closed","another ID"):
+            with self.subTest(how):
+                if how=="another ID": self.setUp()
+                since = self.looking(only("greenhouse"))
+                if how=="another ID":
+                    theirs = self.held(since,"samplegardens:50",title="Seed Packer",key="sample gardens|seed packer|exampleton")
+                else: theirs = self.held(since,"samplegardens:1",title="Seed Packer",link_status="closed")
+                self.copied(since,theirs); self.sites.has["greenhouse"] = [1]; self.fetch(); self.assertEqual((1,0,0),self.counts())
+                self.sites.has["greenhouse"] = [dict(n=9,title="Head Seed Packer")]; self.fetch(); self.assertEqual(0,self.postings()[theirs["id"]]["active"])
+                self.copied(since,theirs,days=5); self.assertEqual((1,0,0),self.counts())
+    def test_a_job_atlas_saw_and_lost_before_the_older_app_saw_it(self):
+        """MATCH-1. Found by both, whether or not the owner had decided about Atlas's posting."""
+        for decided in (False,True):
+            with self.subTest(decided=decided):
+                if decided: self.setUp()
+                since = self.looking(only("greenhouse")); self.clock += job_fetch.DAY; self.fetch()
+                if decided: self.decide(ident("greenhouse",1),"shortlisted")
+                self.sites.has["greenhouse"] = [dict(n=9,title="Head Seed Packer")]; self.fetch()
+                self.copied(since,self.held(since,"x:1","icims",title="Seed Packer",key="sample gardens|seed packer|exampleton",day=3))
+                self.assertEqual((1,0,0),self.counts())
     def test_after_the_last_copy_is_not_counted(self):
         since = self.looking(only("greenhouse")); self.copied(since,self.held(since,"x:5","icims",last_seen=self.later(1)),days=2)
         self.clock += 3*job_fetch.DAY; self.fetch(); self.assertEqual((0,0,1),self.counts()); self.assertEqual(2.0,self.compare()["days"])

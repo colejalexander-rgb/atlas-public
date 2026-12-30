@@ -270,9 +270,9 @@ def answer(on,posting,reasons,**more): return dict(dict.fromkeys(FIELDS["passes"
 def only_fetched(c):
     """A job that Atlas's fetch added, and that this copy brings under another ID, is listed once: under the older
     app's ID. Where something is decided about Atlas's one, it stays and points there, so the decision holds for both."""
-    staged,seen = {},{}
+    staged = {}
     for id,data in c.execute("SELECT id,data FROM job_staged WHERE kind='postings'"):
-        row = json.loads(data); seen[id] = row["first_seen"]
+        row = json.loads(data)
         if not row["duplicate_of"] and row["dedupe_key"]: staged.setdefault(row["dedupe_key"],id)
     here = {id for id, in c.execute("SELECT id FROM job_staged WHERE kind='postings'")}
     said = {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
@@ -280,8 +280,9 @@ def only_fetched(c):
     for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
         if id not in added or id in here or key not in staged: continue
         # The fetch found this job, so the copy's posting of it was found too, unless Atlas's one was gone before the
-        # older app saw that one: then it was an earlier opening (JOB-08). 3, as the fetch wrote nothing on it.
-        c.execute("INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=?) ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(staged[key],id,seen[staged[key]]))
+        # comparison began: then it was an earlier opening (JOB-08). 3, as the fetch wrote nothing on it.
+        c.execute("""INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=coalesce((SELECT json_extract(data,'$.since') FROM job_fetch),''))
+            ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2""",(staged[key],id))
         if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
             c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
         else:

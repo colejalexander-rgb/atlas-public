@@ -115,7 +115,7 @@ with browser() as b:
         shows(dict(base,copy_as_of=ago(days=3),problem="The list of employers and searches is missing"),"The older app has sent nothing since ","The list of employers and searches is missing.",name="stale")
         shows(dict(base,both=0,only_atlas=0,only_older=0,missed=[]),"Neither app has found a new posting in that time.",name="nothing")
         shows(None,"Not updated. This could not be read again.",name="lost")
-        card.get_by_role("button",name="Try again").click(); said("This comparison could not be read.")
+        card.get_by_role("button",name="Try again").click(); said("Not updated. This could not be read again."); expect("Neither app has found a new posting" in card.inner_text(),"MATCH-3 a failed retry throws away what was read")
         answer[0] = base; card.get_by_role("button",name="Try again").click(); said("What only the older app found"); expect("could not be read" not in card.inner_text(),"MATCH-3 coming back")
         shows(dict(base,copy_as_of=ago(days=6),since=ago(days=5),days=0,both=0,only_atlas=0,only_older=0,missed=[]),"Too early to tell.",name="before")
         expect("Neither app" not in card.inner_text(),"MATCH-3 nothing is said of a time no copy covers")

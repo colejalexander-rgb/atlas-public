@@ -144,7 +144,9 @@ def apply(c,site,cfg,settings,listed,whole,new,out,same):
     elif whole:
         column,start = sources.scope(cfg)
         gone = [id for id, in c.execute(f"SELECT id FROM job_postings WHERE active=1 AND source=? AND substr({column},1,?)=?",(site,len(start),start)) if id not in listed]
-    for id in gone: c.execute("UPDATE job_postings SET active=0 WHERE id=?",(id,)); wrote(id,2); closed += 1
+    for id in gone:
+        c.execute("UPDATE job_postings SET active=0 WHERE id=?",(id,)); wrote(id,2); closed += 1
+        c.execute("UPDATE job_fetched SET added=0 WHERE id=? AND added=3",(id,))      # found before, and now written on
     c.executemany("INSERT OR REPLACE INTO job_dropped VALUES(?,?)",[(id,core.now()) for id in out])
     return added,closed
 

@@ -1676,7 +1676,7 @@ function drawCompare(){
  box.hidden=!seek.data?.on;if(box.hidden)return
  // Drawn only when it says something new, so that an open list and the keyboard stay where they are.
  const now=JSON.stringify([d,lost,stale]);if(box.drawn===now)return;box.drawn=now
- const head=el('h3','Compared with your older app'),again=()=>{const b=el('button','Try again');b.type='button';b.onclick=()=>{seek.versus=null;seek.unread='';loadCompare()};return b},say=t=>el('p',t),parts=[head]
+ const head=el('h3','Compared with your older app'),again=()=>{const b=el('button','Try again');b.type='button';b.onclick=()=>{seek.unread='';loadCompare()};return b},say=t=>el('p',t),parts=[head]
  head.tabIndex=-1
  if(!d)parts.push(...(lost?[say('This comparison could not be read. '+lost),again()]:[say('Comparing…')]))
  else{
