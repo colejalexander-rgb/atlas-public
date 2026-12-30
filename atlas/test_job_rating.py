@@ -19,7 +19,7 @@ class Rating(ApiCase):
     def setUp(self):
         super().setUp()
         self.sites = jobs.Sites(); self.sites.has["greenhouse"] = [dict(n=1,text=PAY)]
-        for p in (patch.object(sources,"TRANSPORT",httpx.MockTransport(self.sites)),patch.object(sources,"GAP",0),patch.object(sources,"SLOW_GAP",0),patch.dict(os.environ,{"ATLAS_JOB_FETCH":"on"})):
+        for p in (patch.object(sources,"time",jobs.Pace()),patch.object(sources,"TRANSPORT",httpx.MockTransport(self.sites)),patch.object(sources,"GAP",0),patch.object(sources,"SLOW_GAP",0),patch.dict(os.environ,{"ATLAS_JOB_FETCH":"on"})):
             p.start(); self.addCleanup(p.stop)
         job_fetch._running,job_fetch._thread = False,None
         self.addCleanup(self.ended); self.get("owner","job-search")
@@ -145,5 +145,16 @@ class Rating(ApiCase):
         self.begin(); self.assertTrue(any(f.startswith("compromise pay") for f in self.opened()["shown"]["flags"]))
         self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch(); p = self.opened()["shown"]
         self.assertIn("pay meets your target",p["why"]); self.assertFalse(any(f.startswith("compromise pay") for f in p["flags"]))
+    def test_rated_when_workday_stops_half_way(self):
+        """What was read before Workday refused is rated by the end of that run, and so is the rest of the run."""
+        self.sites.has["workday"] = [1,dict(n=2,title="Seed Packer II")]
+        self.sites.says = lambda url:(429,{}) if url.path.endswith("/job/2") else None
+        last = self.begin(None,"workday","greenhouse")
+        said = next(r for r in last["sources"] if "workday" in r["name"]); self.assertEqual((True,1,"the site asked Atlas to slow down"),(said["ok"],said["waiting"],said["why"]))
+        self.assertEqual(["atlas"]*2,[r["by"] for r in self.ok("owner","job-search/find")["rows"]]); self.assertEqual("atlas",self.listed(jobs.ident("workday",1))["by"])
+    def test_a_save_under_way_does_not_stop_the_rating(self):
+        self.begin(with_settings(lambda s:s.pop("rating"))); self.save(kept.own())
+        with self.slow_save(): job_fetch.rate_found()
+        self.assertEqual("atlas",self.listed()["by"])
 
 if __name__=="__main__": unittest.main()
