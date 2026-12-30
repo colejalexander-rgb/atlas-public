@@ -60,6 +60,7 @@ if __name__ == "__main__":
     if undated := problems(): sys.exit("\n".join(undated))
     # Slowest first, so nothing long is left waiting at the end.
     gates = share(gates,part,parts)
+    if not gates: sys.exit("This share is empty. Use fewer parts.")
     failures = []
     skip = shutil.ignore_patterns("*.db*",".env*","__pycache__",".venv","node_modules")
     def run(gate):
