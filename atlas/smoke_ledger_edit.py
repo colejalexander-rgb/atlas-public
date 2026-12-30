@@ -15,10 +15,11 @@ def made_up():
     rows = {}
     for month in ("09","10","11","12"):
         rows |= row("room"+month,f"2026-{month}-05","300.00","Paper room")|row("club"+month,f"2026-{month}-12","25.00","Kite club with a rather long name in the Harbour Arcade")
+    rows |= row("long","2026-09-01","1.00","Kite "*40)
     rows |= row("shop","2026-12-29","18.05","Paper shop")|row("shop2","2026-12-28","9.00","Paper shop")
     return {"finance-data":dict(accounts=account("a","Everyday","3120.55")|account("old","Old statement account","950.00"),transactions=rows,lastSync="2026-12-30T12:00:00.000Z",
             unsupportedAccounts=dict(u=dict(id="u",name="Lantern fund",institution="Example Bank"))),
-        "analysis-settings":dict(runway=dict(monthlyIncome=0,items=[])),"budget-settings":dict()}
+        "analysis-settings":dict(runway=dict(monthlyIncome=0,items=[]),transferPairs=[dict(outId="long",inId="shop2",decision="confirmed")]),"budget-settings":dict()}
 
 def call(url,path,**body):
     ask = urllib.request.Request(url+"/v1/"+path,json.dumps(body).encode() if body else None,{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
@@ -60,6 +61,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     opener.click(); pick("Category","Dining"); form.get_by_label("Also every row with this text").check(); says("2 rows hold this text"); save(); says("Saved as a rule")
     fin.locator("summary",has_text="Your rules").click(); says("Paper shop"); press("Remove the rule for Paper shop, Dining"); says("was removed.")
     expect(held("analysis-settings")["expenseCategoryRules"]==[],"the rule")
+    # A row in a confirmed transfer pair, and a text longer than a rule may be.
+    fin.get_by_role("button",name="Change Paper shop, Dec 28, 2026",exact=True).click(); pick("Counts as","Spending"); save(); says("so it stays a transfer"); expect(not held("analysis-settings").get("overrides"),"saved for a paired row"); press("Cancel")
+    fin.get_by_role("button",name="Change "+"Kite "*40+", Sep 1, 2026",exact=True).click(); form.get_by_label("Also every row with this text").check()
+    expect(0<len(form.get_by_label("Text to match",exact=True).input_value())<=120,"the rule text is too long"); press("Cancel")
     # The budget.
     press("Set the limits"); fill("Monthly limit, $","1,500"); fill("Dining, $","12.345"); save(); says("enter an amount such as 12.50"); fill("Dining, $","80.50"); shot("budget-form"); save(); says("The limits were changed.")
     expect(held("budget-settings")==dict(monthlySpendLimit=1500,categoryBudgets=dict(dining=80.5)),"the budget: "+str(held("budget-settings")))
@@ -78,9 +83,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     near("bills",fin.get_by_role("button",name=name,exact=True)); press(name); says("is not listed as a bill now"); expect(held("analysis-settings")["dismissedBills"],"dismissed")
     fin.get_by_role("button",name="Bring back",exact=False).first.click(); says("can be listed as a bill again")
     # Accounts.
-    press("Change the account Old statement account"); pick("Account type","Leave it out of cash and cards"); near("account-form",form); save(); says("is left out of cash and cards")
-    expect(held("finance-data")["accounts"]["old"]["subtype"]=="other" and "Not counted" in fin.inner_text(),"left out")
-    press("Change the account Lantern fund"); pick("Account type","Savings"); save(); says("It shows after the next sync."); expect(held("analysis-settings")["accountTypeOverrides"]["u"]=="savings","a type for one that waits")
+    press("Change the account Old statement account"); pick("Account type","Leave it out of cash and cards"); expect("new transactions are not brought in" in form.inner_text(),"the form does not say what stops"); near("account-form",form); save(); says("is left out of cash and cards")
+    expect(held("finance-data")["accounts"]["old"]["subtype"]=="" and "Not counted" in fin.inner_text(),"left out")
+    press("Change the account Lantern fund"); expect("Leave it out" not in form.get_by_label("Account type",exact=True).inner_text(),"a waiting account can be left out"); pick("Account type","Savings"); save(); says("It shows after the next sync."); expect(held("analysis-settings")["accountTypeOverrides"]["u"]=="savings","a type for one that waits")
     shot("finance")
     # Another tab changes something while a form is open. Nothing is lost and nothing is saved over it.
     press("Set the limits"); fill("Monthly limit, $","999")

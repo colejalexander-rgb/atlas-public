@@ -1873,21 +1873,22 @@ function finRowForm(f,r){
  return finEdit('t'+id,'Change','Change '+flat(r.text||'No name')+', '+dayText(r.date),({field,fields,draft,send})=>{
   const category=field('category','Category',cat,[['','Automatic'],...Object.entries(f.labels)]),counts=field('kind','Counts as',kind,[['','Automatic'],...COUNTS])
   const l=el('label',''),every=el('input',''),hint=el('p','');l.className='tick';every.type='checkbox';every.checked=draft.every??false;l.append(every,'Also every row with this text');fields.append(l)
-  const match=field('match','Text to match',r.text),box=match.parentNode,parts=FinanceFigures.parts,typed=match.oninput
+  const match=field('match','Text to match',String(r.text||'').trim().split(/\s+/).join(' ').slice(0,120).trim()),box=match.parentNode,parts=FinanceFigures.parts,typed=match.oninput
   const looks=()=>{const text=parts.normalizeText(match.value);if(box)box.hidden=!every.checked;hint.textContent=every.checked?many(Object.values(fin.files['finance-data'].transactions).filter(t=>parts.transactionText(t).includes(text)).length,'row holds','rows hold')+' this text. A row you changed by itself keeps its own choice.':'Your category also counts for other purchases of the same merchant that have none of their own.'}
-  every.onchange=()=>{draft.every=every.checked;looks()};match.oninput=e=>{typed(e);looks()};looks()
+  every.onchange=()=>{draft.every=every.checked;looks()};match.oninput=e=>{typed(e);looks()};looks();match.maxLength=120
+  const paired=(Array.isArray(finOwn('transferPairs'))?finOwn('transferPairs'):[]).some(p=>p?.decision==='confirmed'&&(p.outId===id||p.inId===id)),stays='This row is half of a confirmed transfer pair, so it stays a transfer.'
   return {after:[hint],more:cat||kind?[['Back to automatic',{op:'row',id,category:'',kind:''},name+' is automatic again.']]:[],read(){
    const change={op:'row',id}
    if(every.checked){
     const text=match.value.trim().split(/\s+/).join(' ')
     if(text.length<3){match.focus();throw Error('Text to match needs at least 3 characters.')}
     if(!category.value&&!counts.value)throw Error('Choose a category or what it counts as first.')
-    return [{...change,every:text,...(category.value?{category:category.value}:{}),...(counts.value?{kind:counts.value}:{})},'Saved as a rule for “'+clipped(text)+'”. You can remove it under Your rules.']
+    return [{...change,every:text,...(category.value?{category:category.value}:{}),...(counts.value?{kind:counts.value}:{})},'Saved as a rule for “'+clipped(text)+'”. You can remove it under Your rules.'+(paired&&counts.value?' '+stays:'')]
    }
    if(category.value!==cat)change.category=category.value
-   if(counts.value!==kind)change.kind=counts.value
-   if(!('category' in change||'kind' in change))throw Error('Nothing is changed yet.')
-   return [change,'Saved. '+name+' was changed.']
+   if(counts.value!==kind&&!paired)change.kind=counts.value
+   if(!('category' in change||'kind' in change))throw Error(paired&&counts.value!==kind?stays:'Nothing is changed yet.')
+   return [change,'Saved. '+name+' was changed.'+(paired&&counts.value!==kind?' '+stays:'')]
   }}
  })
 }
@@ -1945,10 +1946,10 @@ function finBills(v){
  return [finDueForm('b+','Add a bill','','bill',null,null),all]
 }
 function finTypeForm(data,id,name,subtype,waiting){
- const was=finOwn('accountTypeOverrides')?.[id]??(['checking','savings','credit_card'].includes(subtype)?subtype:!waiting&&subtype==='other'?'ignore':''),titles={checking:'Checking',savings:'Savings',credit_card:'Credit card',ignore:'Leave it out of cash and cards'}
+ const was=finOwn('accountTypeOverrides')?.[id]??(['checking','savings','credit_card'].includes(subtype)?subtype:''),titles={checking:'Checking',savings:'Savings',credit_card:'Credit card',...(waiting?{}:{ignore:'Leave it out of cash and cards'})}
  return finEdit('a'+id,'Change','Change the account '+name,({field})=>{
   const type=field('type','Account type',was,[...(was?[]:[['','Choose a type']]),...Object.entries(titles)])
-  return {after:[el('p','Its transactions stay, and still count as spending.')],read(){
+  return {after:waiting?[]:[el('p','Its transactions stay, and still count as spending. While it is left out, new transactions are not brought in.')],read(){
    if(!type.value)throw Error('Choose a type first.')
    return [{op:'account',id,type:type.value},'Saved. “'+clipped(name)+'” '+(type.value==='ignore'?'is left out of cash and cards.':'is a '+titles[type.value].toLowerCase()+' account now.')+(waiting?' It shows after the next sync.':'')]
   }}
@@ -2057,7 +2058,7 @@ function finAccounts(f,data){
  const a=f.accounts.value,out=[]
  const line=r=>{const box=finItem(r.name,dollars(r.amount),[r.institution,r.asOf?'balance of '+dayText(r.asOf)+', '+oldText(r.asOf):'no date for this balance',r.delayed&&'reports once a month',data.accounts[r.id]?.closed&&'closed']);box.append(finTypeForm(data,r.id,flat(r.name),data.accounts[r.id]?.subtype,false));return box}
  if(a)for(const [title,rows] of [['Cash',a.rows.cash],['Cards, owed',a.rows.card],['Not counted',a.rows.excluded]])if(rows.length)out.push(el('h4',title),...rows.map(line))
- const waiting=Object.values(data.unsupportedAccounts||{})
+ const waiting=Object.values(data.unsupportedAccounts||{}).filter(w=>!data.accounts[w.id])   // one that is in the records has its button above
  if(waiting.length)out.push(el('h4','Waiting for a type'),...waiting.map(w=>{const name=flat(w.name||'Account'),box=finItem(name,finOwn('accountTypeOverrides')?.[w.id]?'type chosen':'not counted',[w.institution]);box.append(finTypeForm(data,w.id,name,'',true));return box}))
  if(f.loans.value?.rows.length)out.push(el('h4','Loans, owed'),...f.loans.value.rows.map(l=>item(l.name,dollars(l.balance),(l.balanceAsOf?'balance of '+dayText(l.balanceAsOf):'no date for the balance')+(l.lastPaymentDate?' less payments up to '+dayText(l.lastPaymentDate):''))))
  return finCard('Accounts and cards',...out,...finWhy(f.accounts,f.loans))

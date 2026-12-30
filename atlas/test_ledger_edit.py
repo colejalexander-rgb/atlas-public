@@ -1,5 +1,6 @@
 """FIN-07: the owner changes the finance records, can undo it, and a bank sync and a change never undo each other. Everything here is made up."""
-import copy, json, unittest
+import copy, json, shutil, subprocess, unittest
+from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
 from test_bank import BankCase, REAL, answer
@@ -88,11 +89,31 @@ class Changes(Case):
     def test_an_account(self):
         """EDIT-5."""
         one = lambda:self.files()[DATA]["accounts"]["old"]; types = lambda:self.files()[RULES].get("accountTypeOverrides",{})
-        self.edit("account",id="old",type="ignore"); self.assertEqual(("other","other","ignore"),(one()["type"],one()["subtype"],types()["old"]))
+        self.edit("account",id="old",type="ignore"); self.assertEqual(("other","","ignore"),(one()["type"],one()["subtype"],types()["old"]))
         self.edit("account",id="old",type="credit_card"); self.assertEqual(("credit","credit_card"),(one()["type"],one()["subtype"]))
         self.undo(); self.undo(); self.assertTrue(shape.same(records()[DATA]["accounts"]["old"],one())); self.assertEqual({},types())
         self.edit("account",id="u",type="savings"); self.assertEqual("savings",types()["u"]); self.assertNotIn("u",self.files()[DATA]["accounts"])
+        self.assertIn("for good",self.edit("account",422,id="u",type="ignore")); self.assertEqual("savings",types()["u"])
         self.edit("account",404,id="nobody",type="savings"); self.edit("account",422,id="old",type="vault")
+    def test_the_type_it_already_has(self):
+        """EDIT-5 and EDIT-6. Undo of a choice that changed only the choice leaves the account as it was."""
+        self.edit("account",id="old",type="checking"); self.undo()
+        self.assertTrue(shape.same(records()[DATA]["accounts"]["old"],self.files()[DATA]["accounts"]["old"]))
+        self.edit("account",id="old",type="checking"); self.assertEqual(0,self.edit("account",id="old",type="checking")["changed"])
+    @unittest.skipUnless(shutil.which("node"),"needs node")
+    def test_a_card_left_out_keeps_income_and_spending(self):
+        """EDIT-5, with figures.js."""
+        files = records()
+        files[DATA]["accounts"]["card"] = dict(files[DATA]["accounts"]["a"],id="card",type="credit",subtype="credit_card",ledger="-50.00")
+        for id,amount,text in (("buy","80.00","Paper kite"),("pay","-2000.00","AUTOPAY PYMT RECEIVED"),("back","-15.00","Paper kite refund")):
+            files[DATA]["transactions"][id] = dict(id=id,accountId="card",accountSubtype="credit_card",amount=amount,date="2026-12-21",description=text,counterparty=text,category="uncategorized",status="posted")
+        self.ok("owner","ledger/import",records=shape.write(files),replace=True)
+        script = """const F='../finance/',{figures}=require(F+'figures.js'),owner=require(F+'owner.sample.json')
+            const f=figures(JSON.parse(require('fs').readFileSync(0,'utf8')),owner,{now:new Date('2026-12-30T18:00:00Z')}),t=f.spending.value.totals
+            console.log(JSON.stringify([t.spending,t.income,f.accounts.value.cardDebt]))"""
+        worked = lambda:json.loads(subprocess.run(["node","-e",script],input=json.dumps(self.files()),capture_output=True,text=True,encoding="utf-8",check=True,cwd=Path(__file__).parent).stdout)
+        before = worked(); self.edit("account",id="card",type="ignore"); after = worked()
+        self.assertEqual(before[:2],after[:2]); self.assertEqual((50,0),(before[2],after[2]))
     def test_an_old_view_and_a_press_sent_twice(self):
         """EDIT-6."""
         seen = self.screen()["edit"]["version"]
@@ -139,7 +160,7 @@ class Sync(BankCase):
     def stands(self,left="ignore"):
         files = self.files(); rules = files[RULES]
         self.assertEqual(("dining","ignore"),(rules["expenseCategoryOverrides"][self.rows[0]],rules["overrides"][self.rows[0]]))
-        self.assertEqual((1,77,"other" if left else "checking",left),(len(rules["manualBills"]),files[BUDGET]["monthlySpendLimit"],files[DATA]["accounts"][self.account]["subtype"],rules.get("accountTypeOverrides",{}).get(self.account)))
+        self.assertEqual((1,77,"" if left else "checking",left),(len(rules["manualBills"]),files[BUDGET]["monthlySpendLimit"],files[DATA]["accounts"][self.account]["subtype"],rules.get("accountTypeOverrides",{}).get(self.account)))
         self.assertIn(self.rows[0],files[DATA]["transactions"])
     def changes(self,leave=True):
         self.edit("row",id=self.rows[0],category="dining",kind="ignore"); self.edit("bill",item=dict(name="Kite hall",cents=100)); self.edit("budget",limit=7700)
@@ -155,7 +176,14 @@ class Sync(BankCase):
     def test_an_account_left_out_during_a_sync_stays_out(self):
         def while_asking(request): self.edit("account",id=self.account,type="ignore"); return __import__("httpx").Response(200,json=self.given_answer("-4.50","-12.00","-1.00"))
         self.given = while_asking; self.assertTrue(self.sync()["last_try"]["ok"])
-        files = self.files(); self.assertEqual(("other",2),(files[DATA]["accounts"][self.account]["subtype"],len(files[DATA]["transactions"])))
+        files = self.files(); self.assertEqual(("",2),(files[DATA]["accounts"][self.account]["subtype"],len(files[DATA]["transactions"])))
+    def test_undo_of_a_first_type_after_a_sync_made_the_account(self):
+        self.data["accounts"].append(dict(id="x9",name="Lantern fund",balance="50.00",transactions=[])); self.sync(); [new] = self.files()[DATA]["unsupportedAccounts"]
+        self.edit("account",id=new,type="savings"); self.sync(); self.assertEqual("savings",self.files()[DATA]["accounts"][new]["subtype"])
+        self.ok("owner","ledger/edit/undo",version=self.version())
+        kind = lambda:tuple(self.files()[DATA]["accounts"][new][k] for k in ("type","subtype"))
+        self.assertEqual(("other",""),kind()); self.sync(); self.assertEqual(("other",""),kind()); self.assertIn(new,self.files()[DATA]["unsupportedAccounts"])
+        self.assertEqual(0,self.bank()["summary"]["missing"])
     def test_an_account_brought_back_is_fed_again(self):
         self.edit("account",id=self.account,type="ignore"); self.sync(); self.edit("account",id=self.account,type="savings")
         self.data = self.given_answer("-4.50","-12.00","-2.00"); self.assertTrue(self.sync()["last_try"]["ok"])

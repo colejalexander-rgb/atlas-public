@@ -217,11 +217,13 @@ def account(files,given):
     here = read(files,(shape.RECORDS,"accounts",given.id))
     waiting = read(files,(shape.RECORDS,"unsupportedAccounts",given.id))
     if not here and not waiting: fail(404,"That account is no longer in the records. Nothing was saved")
+    if not here and given.type=="ignore": fail(422,"An account that waits for a type is not counted yet, and leaving it out would drop it for good. Nothing was saved")
     held(files,(SETTINGS,"accountTypeOverrides"),dict)
     out = [((SETTINGS,"accountTypeOverrides",given.id),[given.type])]
     if here:
-        # As the bank's merge writes them. "other" is neither cash nor a card, so figures.js leaves it out of both.
-        kind,subtype = dict(ignore=("other","other"),credit_card=("credit","credit_card")).get(given.type,("depository",given.type))
+        # As the bank's merge writes them. "other" is neither cash nor a card, so figures.js leaves it out of both. The empty
+        # subtype lets each row's own accountSubtype count, so a card's payments and refunds stay what they were.
+        kind,subtype = dict(ignore=("other",""),credit_card=("credit","credit_card")).get(given.type,("depository",given.type))
         out += [((shape.RECORDS,"accounts",given.id,"type"),[kind]),((shape.RECORDS,"accounts",given.id,"subtype"),[subtype])]
     return "account",out
 OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account)
@@ -255,12 +257,12 @@ def change(req:Change,authorization:str|None=Header(None)):
             fail(422,f"Nothing was saved. {where}: {wrong['msg'].removeprefix('Value error, ')}")
         files = current(c,req)
         what,wanted = OPS[given.op](files,given)
-        cells = []
-        for path,new in wanted:
-            was = read(files,path)
-            if shape.same(was,new): continue
-            cells.append([path,was,new]); write(files,path,new)
-        if not cells: return dict(changed=0)
+        cells = [[path,read(files,path),new] for path,new in wanted]
+        differ = [cell for cell in cells if not shape.same(cell[1],cell[2])]
+        if not differ: return dict(changed=0)
+        # An account keeps every place, so that undo can tell an account that was here from one that waited for a type.
+        if given.op!="account": cells = differ
+        for path,_,new in cells: write(files,path,new)
         store(c,files)
         c.execute("INSERT INTO ledger_changes(at,what,cells) VALUES(?,?,?)",(stamp(),what,shape.write(cells)))
         return dict(changed=1)
@@ -272,7 +274,12 @@ def undo(req:Undo,authorization:str|None=Header(None)):
         files = current(c,req)
         last = c.execute("SELECT id,cells FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
         if not last: fail(409,"There is no change to undo")
-        for path,was,_ in reversed(json.loads(last[1])): write(files,path,was)
+        cells = json.loads(last[1])
+        for path,was,_ in reversed(cells): write(files,path,was)
+        # A first type for an account that waited: a sync may have made the account since, and it waits again.
+        path,was,_ = cells[0]
+        if len(cells)==1 and path[:2]==[SETTINGS,"accountTypeOverrides"] and not was:
+            for name,value in (("type","other"),("subtype","")): write(files,[shape.RECORDS,"accounts",path[2],name],[value])
         store(c,files)
         c.execute("UPDATE ledger_changes SET undone=? WHERE id=?",(stamp(),last[0]))
         return dict(undone=1)
