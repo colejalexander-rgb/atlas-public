@@ -28,3 +28,18 @@
 **Different from the older app, on purpose.** Atlas can undo, and it has a history. A next step, its day and the resume can be emptied. The resume is typed, with the names already used as suggestions, because its list of names is private. The day of a note is the day on the owner's device, and Atlas refuses one that is more than a day off.
 
 **Rollback target.** Revert the implementation commit. The decisions stay in Atlas as they were last changed. The two new tables stay unread.
+
+## JOB-06 v2
+
+30 December 2026. A task on the owner's desktop runs the import with --update every morning. It has to go on working after a decision was changed in Atlas, without a new flag. Outcome, starting point, files, exclusions, rollback and the differences from the older app are those of version 1.
+
+1. DECIDE-1. As version 1.
+2. DECIDE-2. As version 1.
+3. DECIDE-3. As version 1.
+4. DECIDE-4. As version 1, and:
+   - The older app's decisions and answers are taken only for postings the owner has not touched in Atlas. For a touched one, or another copy of it, a new or changed decision or answer waits beside the owner's. When the last of the owner's changes there is undone, what waits is taken.
+   - `job_search_import.py COPY.db --url ADDRESS --update` ends well as long as nothing else is wrong. New and changed postings and ratings come in. It prints how many decisions and answers were kept. Example: the owner sets one posting to Interview, and the older app then sets it to Rejected, sets another to Closed and finds a third. Atlas holds Interview, Closed and the third, and one was kept. The next morning's update does the same again.
+5. DECIDE-5. As version 1.
+6. DECIDE-6. As version 1.
+7. DECIDE-7. As version 1.
+8. DECIDE-8. As version 1.
