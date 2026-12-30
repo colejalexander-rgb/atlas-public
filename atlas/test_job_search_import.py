@@ -194,6 +194,55 @@ class Importing(ApiCase):
         self.assertEqual(3,self.get("owner","job-search/settings")["settings"]["years"]["max"])
         self.assertIn("were saved",say("--settings",private,*at,"--replace-settings"))
         del s["pay"]["floor"]; private.write_text(json.dumps(s)); self.assertIn("pay lacks floor",say("--settings",private,code=1)); self.assertIn("cannot be read",say("--settings",private.parent/"no.json",code=1))
+    def command(self,*words,code=0):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out),contextlib.redirect_stderr(out): self.assertEqual(code,imp.main([str(w) for w in words]),out.getvalue())
+        return out.getvalue()
+    def test_the_rating_part_and_the_resumes(self):
+        """JOB-09 RATE-2 and RATE-6. Only words and how often go into the file, and only counts are printed."""
+        folder = self.copy.parent; private,resume = folder/"mine.json",folder/"plants.txt"
+        s = own(); s["rating"]["lens"] = "growth"; del s["rating"]["resumes"]; private.write_text(json.dumps(s))
+        resume.write_text("Robin Example, robin@example.com\nGrew seedlings. Grew ferns in Sampleville.",encoding="utf-8")
+        said = self.command("--settings",private,"--resume",f"plants={resume}","--leave-out","Robin","Example","Sampleville")
+        self.assertIn("The resume for plants: 3 different words counted",said); self.assertNotRegex(said,"seedlings|Robin")
+        written = json.loads(private.read_text(encoding="utf-8"))
+        self.assertEqual({"plants":{"grew":2,"seedlings":1,"ferns":1}},written["rating"]["resumes"]); self.assertEqual(dict(s["rating"],resumes=written["rating"]["resumes"]),written["rating"])
+        self.assertNotIn("made-up",said)
+        before = private.read_text(encoding="utf-8")
+        out = ("--leave-out","Robin")
+        for words,why in ((("--resume",f"attic={resume}"),"no such kind of job: attic"),(("--resume",f"plants={folder/'none.txt'}"),"cannot be read"),(("--resume",str(resume)),"KIND=FILE"),(("--resume",f"plants={resume}",f"plants={resume}"),"given twice")):
+            self.assertIn(why,self.command("--settings",private,*words,*out,code=1))
+        self.assertIn("with --leave-out",self.command("--settings",private,"--resume",f"plants={resume}",code=1))
+        resume.write_bytes(b"%PDF-1.7 seedlings"); self.assertIn("not a plain text file",self.command("--settings",private,"--resume",f"plants={resume}",*out,code=1))
+        self.assertEqual(before,private.read_text(encoding="utf-8"))
+        resume.write_text("Served visitors.",encoding="utf-8")      # another kind is added, and the first stays
+        self.command("--settings",private,"--resume",f"shop={resume}",*out); self.assertEqual(["plants","shop"],list(json.loads(private.read_text(encoding="utf-8"))["rating"]["resumes"]))
+        os.chmod(private,0o600); link = folder/"link.json"
+        try: link.symlink_to(private)
+        except OSError: link = private      # Windows lets few people make links
+        self.command("--settings",link,"--resume",f"plants={resume}",*out)
+        self.assertEqual({"served":1,"visitors":1},json.loads(private.read_text(encoding="utf-8"))["rating"]["resumes"]["plants"])
+        if os.name=="posix": self.assertEqual(0o600,private.stat().st_mode&0o777); self.assertTrue(link.is_symlink())
+        good = json.loads(private.read_text(encoding="utf-8"))
+        private.write_text(json.dumps(dict(good,rating=dict(good["rating"],lens="quick")))); before = private.read_text(encoding="utf-8")
+        self.assertIn("left as it was",self.command("--settings",private,"--resume",f"plants={resume}",*out,code=1))
+        self.assertEqual(before,private.read_text(encoding="utf-8"))
+        written["rating"]["resumes"] = {"plants":"Grew seedlings."}; private.write_text(json.dumps(written))
+        self.assertIn("never the text of a resume",self.command("--settings",private,code=1))
+        del written["rating"]; private.write_text(json.dumps(written)); self.assertIn("no posting will be rated",self.command("--settings",private))
+        self.assertIn("no rating part to put",self.command("--settings",private,"--resume",f"plants={resume}",*out,code=1))
+        self.assertEqual([],[p.name for p in folder.iterdir() if p.name.startswith("mine.json.")])
+    def test_the_ratings_compared(self):
+        """JOB-09 RATE-7. Counts only. Nothing is sent or saved."""
+        parts = dict(actionable=58,skill_fit=10,compensation=50,trajectory=62,sustainability=64)
+        rows = dict(ROWS,ratings=[rated(1,eligible=1,senior=0,family="plants",salary_lane="unknown",loc_weight=0.9,rule_components=json.dumps(parts),rule_verdict="apply"),ROWS["ratings"][1]])
+        self.write(rows); private = self.copy.parent/"mine.json"; private.write_text(json.dumps(own()))
+        said = self.command(self.copy,"--compare-ratings",private)
+        self.assertIn("Rated beside the older app's rules: 1 postings. The same verdict: 0",said); self.assertIn("older app apply, Atlas maybe: 1",said)
+        self.assertIn("actionable: the same in 1 of 1",said); self.assertRegex(said,r"skill_fit: the same in 0 of 1, apart by \d+\.\d on average and \d+ at most")
+        self.assertNotRegex(said,"Seed Packer|Sample Gardens|Pack seeds"); self.assertEqual([0]*5,self.held())
+        self.assertIn("without --url",self.command(self.copy,"--compare-ratings",private,"--url","http://localhost",code=1))
+        s = own(); del s["rating"]; private.write_text(json.dumps(s)); self.assertIn("no rating part",self.command(self.copy,"--compare-ratings",private,code=1))
     def test_only_a_safe_address(self):
         for url,ok in {"https://atlas.example":1,"http://localhost:8080":1,"http://127.0.0.1:1":1,"http://atlas.example":0,"http://localhost.example":0,"localhost:80":0,"http://localhost:x":0,"":0,"https://":0}.items(): self.assertEqual(bool(ok),imp.safe(url),url)
 

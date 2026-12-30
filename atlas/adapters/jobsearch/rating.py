@@ -1,0 +1,278 @@
+"""How a kept posting rates: five parts from 0 to 100, a verdict, short reasons and a rank. JOB-09.
+
+The rules are those the older Job Search app uses without AI. Everything about the person looking is in the "rating"
+part of the settings. Without that part, or with one that does not fit, nothing is rated. The fixed numbers here are the
+older app's own, tuned by hand there. rating-cases.json holds what its own code answers, and test_rating.py compares.
+
+Of a resume only its words and how often it has each are kept, never its text. Without them no posting is compared
+with a resume, and no experience gap or missing skill is named. A listed skill that the resume has, and that its words
+alone would not show, such as one of two letters or a part of "HTML/CSS", is kept with the count 0: it weighs nothing.
+
+Only what is given decides: no file, clock or connection.
+"""
+import json, math, re
+from collections import Counter
+from types import SimpleNamespace
+try:                                            # inside Atlas, where this folder is a package
+    from .gate import Gate
+    from .posting import DESCRIPTION, EXAMPLE, alike, tidy, usable
+except ImportError:
+    from gate import Gate
+    from posting import DESCRIPTION, EXAMPLE, alike, tidy, usable
+
+# ---- The fixed numbers
+ACTIONABLE = dict(none=58,held=68,one=50,two=36,more=22)   # by the years asked, against the years held
+GAP_OFF,CERTIFICATE_OFF,DEGREE_OFF,LESSON_OFF,BLIND_CAP = 12,25,15,25,60
+CLOSE_BASE,CLOSE_TIMES,HIT,MOST_HITS = 36,520,4,6
+SKILL_GAP_OFF,MISSING_OFF,MOST_MISSING,SKILL_CAP,FRONT_SKILL_OFF,FRONT_GROWTH_OFF = 9,2,5,95,10,25
+PAY = dict(well=90,meets=78,compromise=55,unknown=50,below=15)
+WELL = 1.15                      # of the target
+GROWTH_WORD = 4
+STEADY,DUTY_OFF,TRAVEL_SHARE,SHARE_OFF,TRAVEL_OFF,ON_CALL_OFF,OVERTIME_OFF,CONTRACT_OFF = 64,15,25,25,15,15,10,15
+STRETCH_OFF,COMPROMISE_OFF,SKIP_TIMES,SKILL_TO_APPLY,PAY_TO_APPLY = 5,5,.3,55,50
+
+# ---- Words
+EMPTY = set("""a an and or of in with on for to the as at by from into within using use including include such similar related relevant professional progressive proven recent prior direct hands hands-on
+demonstrated work working workplace experience experiences years year minimum preferred required plus strong solid least role roles position positions field fields environment environments setting settings
+industry industries organization organizations company companies team teams level type types area areas background knowledge skills skill ability abilities""".split())
+WORD = re.compile(r"[a-z][a-z&/-]+")
+def words(text): return [w for w in WORD.findall((text or "").lower()) if len(w)>2 and w not in EMPTY]
+# A mail or web address says who someone is, so none of its words is counted: the whole run of signs without a space.
+ADDRESS = re.compile(r"@|://|www\.|[\w-]\.(?:com|org|net|io|dev|me|edu|info|ai|app|co|uk|us|ca|au|de|gov|biz|xyz|tech|site|online)(?![a-z0-9])",re.I)
+AT = re.compile(r"\s?[\[({]\s?at\s?[\])}]\s?",re.I)
+DASHES = str.maketrans(dict.fromkeys("‐‑‒–—―−","-"))
+def parts(word): return [p for p in re.split(r"[&/-]",word) if p]
+def counts(text,leave_out=(),skills=()):
+    """The words of a resume and how often it has each, without addresses. A word is left out when it or a part of it,
+    such as one half of a double name, is in leave_out, or when it is two of those run together. skills are the listed
+    ones: see the count 0 above."""
+    named = {p for name in leave_out for w in re.findall(r"[a-z]+(?:[&/-][a-z]+)*",name.lower().translate(DASHES)) for p in parts(w) if len(p)>1}
+    out = named|{a+b for a in named for b in named if a!=b}
+    clean = " ".join(run for run in AT.sub("@",(text or "").translate(DASHES)).split() if not ADDRESS.search(run))
+    found = dict(Counter(w for w in words(clean) if w not in out and not out&set(parts(w))))
+    for term in skills:
+        key = term.lower()
+        if has(clean,key) and not (words(key) and found.keys()>=set(words(key))) and not out&{p for w in key.split() for p in parts(w)}: found[key] = 0
+    return found
+def stock(descriptions):
+    """How many postings there are, and how many of them hold each word. Made once for all the postings rated at one time."""
+    count,held = 0,Counter()
+    for text in descriptions: count += 1; held.update(set(words(text)))
+    return count,held
+def weighed(found,stock):
+    """found: words and how often, as counts() gives them."""
+    count,held = stock
+    return {w:(1+math.log(n))*math.log((count+1)/(held[w]+1)) for w,n in found.items() if n}
+def closeness(a,b):
+    """The cosine of two weighed texts, from 0 to 1."""
+    long = math.sqrt(sum(v*v for v in a.values()))*math.sqrt(sum(v*v for v in b.values()))
+    return sum(v*b.get(w,0) for w,v in a.items())/long if long else 0.0
+def has(text,term): return bool(re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z])",text,re.I))
+
+# ---- The years asked for. These read for the largest, where gate.py reads for the smallest.
+NUMBERS = dict(one=1,two=2,three=3,four=4,five=5,six=6,seven=7,eight=8,ten=10)
+NUM = r"(\d{1,2}|"+"|".join(NUMBERS)+")"
+# Each optional piece takes the spaces before it, so no two free runs of spaces meet: that would slow down steeply.
+COUNT = rf"(?<![\d.]){NUM}(?:\s*(?:\+|or more|plus))?(?:\s*(?:-|–|to)\s*\d{{1,2}})?(?:\s*\+)?\s*"
+AFTER = r"([\w&/,-]+(?:\s+[\w&/,-]+){0,6})"
+ASKS = (re.compile(COUNT+r"years?(?:'|’)?\s+(?:of\s+)?((?:[\w&/,()-]+\s+){0,14}?)experience(?:\s+(?:in|with|working\s+(?:in|with)|supporting|performing|managing)\s+"+AFTER+")?",re.I),
+    re.compile(COUNT+r"years?\s+(?:in|supporting|working (?:in|with)|performing|managing|doing)\s+"+AFTER,re.I))
+SOFT = re.compile(r"prefer|nice to have|bonus|\bplus\b|ideally|desired",re.I)
+MUST = re.compile(r"requir|must|minimum|mandatory",re.I)
+SCHOOL = re.compile(r"high school|diploma|in lieu|equivalent combination",re.I)
+MOST_YEARS,MOST_GAPS = 15,4
+def asks(text):
+    """(years, the words that say of what, the text near by) of each ask that is not only a wish."""
+    for pattern in ASKS:
+        for m in pattern.finditer(text):
+            n = m[1].lower()
+            years = int(n) if n[0].isdigit() else NUMBERS[n]
+            near = text[max(0,m.start()-60):m.end()+30]
+            if years<=MOST_YEARS and not (SOFT.search(near) and not MUST.search(near)): yield years," ".join(g for g in m.groups()[1:] if g),near
+def read_asks(text,held):
+    """(the largest number of years asked for, or None, and the kinds of experience asked for that are not held)."""
+    largest,gaps = None,{}
+    for years,phrase,near in asks(text):
+        # Once a number is kept, a longer route for someone with less schooling is not a second demand.
+        if largest is None or not SCHOOL.search(near): largest = years if largest is None else max(largest,years)
+        if not years or len(gaps)==MOST_GAPS: continue
+        phrase = " ".join(phrase.split())
+        pieces = [w for w in map(words,re.split(r"\sor\s|,",phrase,flags=re.I)) if w]
+        if pieces and all(2*sum(w not in held and w.removesuffix("s") not in held for w in piece)>=len(piece) for piece in pieces):
+            gaps[f"{years}+ years of {phrase}"[:90]] = None
+    return largest,list(gaps)
+
+# ---- Duties and hours
+TRAVEL = re.compile(r"travel\D{0,30}?(\d{1,2})\s*%|(\d{1,2})\s*%\s*(?:of\s+the\s+time\s+)?travel",re.I)
+TRAVELS = re.compile(r"overnight travel|extensive travel|travel required",re.I)
+ON_CALL = re.compile(r"on-call|oncall|after-hours support|24/7",re.I)
+OVERTIME = re.compile(r"overtime|(?<!\d)50\+? hours|weekend(?:\(s\)|s)? (?:required|as needed)",re.I)
+CONTRACT = re.compile(r"\b(?:contract|temporary|temp-to-hire|part-time)\b",re.I)
+
+def found(pattern,text): return bool(pattern) and bool(re.search(pattern,text,re.I))      # an empty pattern is a rule switched off
+def certificates(pattern,text):
+    """The listed certificates that the text requires."""
+    if not pattern: return []
+    near = lambda m:text[max(0,m.start()-80):m.end()+40]
+    return sorted({m[0] for m in re.finditer(pattern,text,re.I) if MUST.search(near(m))})
+def lessons(passes):
+    """(title, detail) of every standing answer "Needs experience I don't have" that says which. passes: the stored rows."""
+    def reasons(row):
+        try: given = json.loads(row["reasons"] or "[]")
+        except (ValueError,RecursionError): return []
+        return given if isinstance(given,list) else []
+    return [(row["title"] or "",row["detail"]) for row in passes if row["active"] and row["detail"] and "experience" in reasons(row)]
+def passed_on(lessons,posting_text):
+    """The answers "needs experience I don't have" whose words this posting all holds, as (detail, title)."""
+    out = []
+    for title,detail in lessons:
+        wanted = words(detail)      # numbers and empty words say nothing
+        if wanted and all(w in posting_text for w in wanted): out.append((detail,title))
+    return out
+
+# ---- The part of the settings
+def check(given):
+    """The rating part, or a ValueError that names what does not fit. Made-up shapes come from example_settings.json.
+    A kind's "why" may be left out, and so may the word counts of the resumes."""
+    if not isinstance(given,dict): raise ValueError("rating must be a group of settings")
+    def shape(part):      # without what may be left out
+        out = {k:v for k,v in part.items() if k!="resumes"}
+        if isinstance(out.get("families"),dict): out["families"] = {n:{k:v for k,v in f.items() if k!="why"} if isinstance(f,dict) else f for n,f in out["families"].items()}
+        return out
+    alike(shape(given),shape(EXAMPLE["rating"]),"rating")
+    resumes = given.get("resumes",{})
+    if not isinstance(resumes,dict): raise ValueError("rating.resumes must be a group of word counts")
+    skills = {t.lower() for t in (*given["skills"],*given["common_skills"])}
+    for name,held in resumes.items():
+        where = f"rating.resumes.{str(name)[:40]}"
+        if name not in given["families"]: raise ValueError(f"{where} is for no kind in rating.families")
+        if not isinstance(held,dict) or not all(type(n) is int and 0<=n<=10**6 and (n==0 or WORD.fullmatch(w)) for w,n in held.items()):
+            raise ValueError(f"{where} must be word counts, never the text of a resume")
+        if any(n==0 and w not in skills for w,n in held.items()): raise ValueError(f"{where} has a skill that is no longer listed. Make the word counts again")
+    if given["fallback_family"] not in given["families"]: raise ValueError("rating.fallback_family names no kind in rating.families")
+    if given["tiers"]["good"]>given["tiers"]["strong"]: raise ValueError("rating.tiers.good is above tiers.strong")
+    if not given["verdict"]["skip_gaps"]: raise ValueError("rating.verdict.skip_gaps 0 would skip every posting")
+    for name,kind in given["families"].items():
+        if "why" in kind: alike(kind["why"],"",f"rating.families.{name}.why")
+        if max(kind["skill"],kind["growth"])>100: raise ValueError(f"rating.families.{name} has a start above 100")
+    if "other" not in given["families"]: raise ValueError("rating.families lacks other, which a kind without its own numbers uses")
+    for name,weights in given["lenses"].items():
+        if not any(weights.values()): raise ValueError(f"rating.lenses.{name} has only zero weights")
+    if given["lens"] not in given["lenses"]: raise ValueError("rating.lens names no set in rating.lenses")
+    for name in ("certificates","missing_degree","front_line_titles","unwanted_duties"):
+        where,pattern = (f"rating.{name}",given[name]) if name=="certificates" else (f"rating.{name}.pattern",given[name]["pattern"])
+        def bad(what): raise ValueError(f"{where} {what}")
+        if pattern: usable(pattern,bad)
+    return given
+def problem(settings):
+    """Why nothing is rated with these settings, or None."""
+    if "rating" not in settings: return "The settings have no rating part, so no posting is rated"
+    try: check(settings["rating"])
+    except (ValueError,RecursionError) as error: return f"The rating part of the settings no longer fits, so no posting is rated. {error}"
+
+# ---- The rating
+def stored(posting,row,settings,now,stock=None,lessons=()):
+    """rate() for a posting that is held already, from the columns of its rating. posting has title and description."""
+    job = SimpleNamespace(title=posting["title"],description=posting["description"],employment_type=row["employment_type"])
+    gated = Gate(bool(row["passed"]),[],row["yoe"],row["family"],low=row["sal_min"],high=row["sal_max"],lane=row["salary_lane"] or "unknown",eligible=bool(row["eligible"]),senior=bool(row["senior"]))
+    return rate(job,gated,SimpleNamespace(weight=row["loc_weight"] or 0),settings,now,stock,lessons)
+
+def rate(job,gated,place,settings,now,stock=None,lessons=()):
+    """The rating of a posting that gate.py kept, under the names job_records.Rating has. None where nothing is rated:
+    the settings have no rating part, or the posting is dropped for good. The part has to pass check(), see problem().
+
+    stock is stock() over every posting listed. Without it no posting is compared with a resume. lessons are what
+    lessons() gives. now is not used: the rules ask nothing of the day. Without word counts of a resume, kw_score and
+    kw_missing are None, which says that nothing was compared."""
+    s = settings.get("rating")
+    if not s or not (gated.passed or gated.eligible): return None
+    title,text = job.title or "",tidy(job.description,DESCRIPTION)
+    blank = not text.strip()
+    resumes = {k:v for k,v in s.get("resumes",{}).items() if v}
+    listed = "\n".join(s["skills"])
+    held = set(words(listed)).union(*({w for w,n in r.items() if n} for r in resumes.values()))
+    # Of the resumes only words are known, so a skill of several words is held when each of them is.
+    mine = lambda term:has(listed,term) or any(term.lower() in r for r in resumes.values()) or bool(words(term)) and held.issuperset(words(term))
+    kinds = s["families"]
+    kind = gated.family if gated.family in kinds else "other"
+
+    hits = [t for t in s["skills"] if has(text,t)]
+    asked_common = [t for t in s["common_skills"] if has(text,t)]
+    missing = [t for t in asked_common if not mine(t)] if resumes else []
+    asked = {t.lower() for t in [*asked_common,*hits]}
+    score = round(100*(len(asked)-len({t.lower() for t in missing}))/len(asked)) if asked else 0
+
+    close = None
+    if stock and resumes and not blank:
+        own = resumes.get(gated.family) or resumes.get(s["fallback_family"])
+        against = list(resumes.values()) if gated.family=="adjacent" else [own] if own else []
+        if against:
+            here = weighed(Counter(words(text)),stock)
+            close = max(closeness(here,weighed(r,stock)) for r in against)
+
+    why,why_not = [],[]
+    # ---- A realistic chance now
+    largest,gaps = read_asks(text,held)
+    if not resumes: gaps = []      # every ask would be a gap, and nearly every posting a skip
+    years = max((y for y in (largest,gated.years) if y is not None),default=None)
+    have = s["experience_years"]
+    if years is None: actionable = ACTIONABLE["none"]
+    elif years<=have: actionable = ACTIONABLE["held"]
+    elif years<=have+1: actionable = ACTIONABLE["one"]; why_not.append(f"asks for {years}+ years (you have about {have})")
+    elif years<=have+2: actionable = ACTIONABLE["two"]; why_not.append(f"stretch: asks for {years}+ years")
+    else: actionable = ACTIONABLE["more"]; why_not.append(f"asks for {years}+ years")
+    actionable -= GAP_OFF*len(gaps)
+    if needed := certificates(s["certificates"],text): actionable -= CERTIFICATE_OFF; gaps.append("certification: "+", ".join(needed))
+    if found(s["missing_degree"]["pattern"],text): actionable -= DEGREE_OFF; gaps.append(s["missing_degree"]["gap"])
+    taught = passed_on(lessons,f"{title} {text}".lower())
+    if taught:
+        actionable -= LESSON_OFF
+        why_not += list(dict.fromkeys(f"asks for {detail} (you passed on {about} for this)" for detail,about in taught))[:2]
+    if blank: actionable = min(actionable,BLIND_CAP); why_not.append("no description to check requirements against")
+
+    # ---- Skill fit
+    skill = round(CLOSE_BASE+CLOSE_TIMES*close) if close is not None else kinds[kind]["skill"]+HIT*min(len(hits),MOST_HITS)
+    skill = min(skill-SKILL_GAP_OFF*len(gaps)-MISSING_OFF*min(len(missing),MOST_MISSING),SKILL_CAP)
+    front = found(s["front_line_titles"]["pattern"],title)
+    if front: skill -= FRONT_SKILL_OFF
+    if hits: why.append("mentions your skills: "+", ".join(hits[:5]))
+
+    # ---- Pay
+    target = settings["pay"]["target"]
+    if gated.lane=="meets":
+        compensation = PAY["well" if (gated.high or gated.low or 0)>=WELL*target else "meets"]; why.append("pay meets your target")
+    else: compensation = PAY[gated.lane]
+
+    # ---- Growth
+    trajectory = kinds[kind]["growth"]+GROWTH_WORD*sum(found(p,text) for p in s["growth_words"])
+    if front: trajectory -= FRONT_GROWTH_OFF; why_not.append(s["front_line_titles"]["why_not"])
+    trajectory = min(trajectory,100)
+    if kinds[kind].get("why"): why.append(kinds[kind]["why"])
+    if gated.family=="adjacent": why_not.append("adjacent title: outside your target families, but the posting reads close to your resumes")
+
+    # ---- Sustainability
+    steady = STEADY
+    if found(s["unwanted_duties"]["pattern"],text): steady -= DUTY_OFF; why_not.append(s["unwanted_duties"]["why_not"])
+    share = max((int(m[1] or m[2]) for m in TRAVEL.finditer(text)),default=0)
+    if share>=TRAVEL_SHARE: steady -= SHARE_OFF; why_not.append(f"travel up to {share}%")
+    elif TRAVELS.search(text): steady -= TRAVEL_OFF; why_not.append("travel required")
+    if ON_CALL.search(text): steady -= ON_CALL_OFF; why_not.append("on-call or after-hours support")
+    if OVERTIME.search(text): steady -= OVERTIME_OFF; why_not.append("overtime or weekends")
+    if CONTRACT.search(f"{title}\n{getattr(job,'employment_type',None) or ''}"): steady -= CONTRACT_OFF; why_not.append("contract, temp or part-time")
+
+    parts = {k:max(v,0) for k,v in dict(actionable=actionable,skill_fit=skill,compensation=compensation,trajectory=trajectory,sustainability=steady).items()}
+    cut = s["verdict"]
+    if parts["actionable"]<cut["skip_below"] or len(gaps)>=cut["skip_gaps"] or taught: verdict = "skip"
+    elif parts["actionable"]>=cut["apply_from"] and parts["skill_fit"]>=SKILL_TO_APPLY and parts["compensation"]>=PAY_TO_APPLY and not gaps and not front: verdict = "apply"
+    else: verdict = "maybe"
+
+    weights = s["lenses"][s["lens"]]
+    every = dict(parts,location=round(100*place.weight))
+    rank = round(sum(weights[k]*v for k,v in every.items())/sum(weights.values()),1)
+    senior_kept = gated.senior and gated.years is not None and gated.years<=settings["titles"]["senior_max_years"]
+    if senior_kept or (gated.years or 0)>settings["years"]["stretch"]: rank -= STRETCH_OFF
+    if gated.lane=="compromise": rank -= COMPROMISE_OFF
+    if verdict=="skip": rank *= SKIP_TIMES
+    said = lambda values:json.dumps(values)
+    return dict(kw_score=score if resumes else None,kw_hits=said(hits),kw_missing=said(missing[:12]) if resumes else None,rule_components=said(parts),rule_verdict=verdict,
+        rule_why=said(why[:3]),rule_why_not=said(why_not[:4]),rule_gaps=said(gaps[:4]),rank=round(max(rank,0),1))

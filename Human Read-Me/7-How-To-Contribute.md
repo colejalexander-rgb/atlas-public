@@ -40,11 +40,13 @@ An assistant turned the agreed idea into a [spec](../process/specs/JOB-02.md), a
 
 ## What happens to your idea
 
+A small fix is lighter: the assistant makes it, tests it and describes it in a few lines. A large or risky change takes all of these steps. [The rule](../DEVELOPMENT.md#small-changes-and-large-ones) says which is which.
+
 1. **Agree.** The assistant writes the spec with numbered checks, before any code. You read the outcome and say yes, no or change this.
 2. **Build.** The assistant works on a [branch](8-Glossary.md), a separate copy of the project, so the main version is untouched. Then it runs the automatic tests.
 3. **Review.** A different assistant compares the result with the spec. The one that built it should not be its only judge.
 4. **Accept.** You look at the demonstration and decide.
-5. **Merge.** The change joins the main version on GitHub. You can do it, and you let Claude do it once every check passes. Large changes also need a second review first.
+5. **Merge.** The change joins the main version on GitHub. You can do it, and you let Claude do it once every check passes. Large or risky changes also need a second review first.
 6. **Hand off.** The assistant writes down what was done, what is unproven and what comes next.
 
 The full rules are in [DEVELOPMENT.md](../DEVELOPMENT.md) and [AGENTS.md](../AGENTS.md). Most are habits that people must keep. GitHub does not enforce them, so it will let you merge something nobody reviewed.

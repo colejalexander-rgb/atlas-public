@@ -131,7 +131,7 @@ def settings(text):
     """The owner's own settings, checked by the rules that use them. The order is kept, as the first job family wins."""
     given = loaded(text)
     posting.settings(given)
-    if given==posting.EXAMPLE: raise ValueError("These are the made-up example settings. Give your own")
+    if posting.unrated(given)==posting.unrated(posting.EXAMPLE): raise ValueError("These are the made-up example settings. Give your own")
     return given
 
 # ---- Where new postings are asked for (JOB-07). The names are the older app's own, so that its lists fit.
