@@ -44,7 +44,7 @@ def inspect(files):
             if not sep or not value.strip() or name in fields:
                 raise ValueError('Invalid handoff fields')
             fields[name] = value.strip()
-        if len(text) > 8192 or set(fields) != {'Project','Base','ID','Evidence','Next'}:
+        if len(text) > 8192 or set(fields) - {'Choice'} != {'Project','Base','ID','Evidence','Next'}:
             raise ValueError('Invalid handoff schema')
         key = fields['ID']
         if (not re.fullmatch(ID, key) or path != FOLDER + key + '.md'
