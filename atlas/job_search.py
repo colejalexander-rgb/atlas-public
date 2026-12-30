@@ -39,7 +39,7 @@ def tables(c):
     # what: [stage before, stage after, what else]. rows: [[kind, ID, the row before, the row after]]. Either row can be missing.
     c.execute("CREATE TABLE IF NOT EXISTS job_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, at TEXT NOT NULL, what TEXT NOT NULL, rows TEXT NOT NULL, undone TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
-    c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py wrote (JOB-07)
+    c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py saw or closed (JOB-07, JOB-08)
 
 ImportId = Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_-]+$')
 Count = Field(ge=0,le=10_000_000,strict=True)
@@ -279,6 +279,10 @@ def only_fetched(c):
     added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first
     for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
         if id not in added or id in here or key not in staged: continue
+        # The fetch found this job, so the copy's posting of it was found too, unless Atlas's one was gone before the
+        # comparison began: then it was an earlier opening (JOB-08). 3, as the fetch wrote nothing on it.
+        c.execute("""INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=coalesce((SELECT json_extract(data,'$.since') FROM job_fetch),''))
+            ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2""",(staged[key],id))
         if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
             c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
         else:
@@ -336,7 +340,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                 elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
                     taken = kind in ("postings","ratings") and fetched.get(id)==1      # the copy takes over what the fetch added
-                    looked = kind=="postings" and id in fetched and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
+                    looked = kind=="postings" and fetched.get(id) in (0,1,2) and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
                     if looked and not news:      # an older copy may not close what is still listed
                         was = dict(zip(names,here)); looked = new["active"]>=was["active"] and (new["link_status"] not in ("closed","broken") or new["link_status"]==was["link_status"])
                     if not (taken or looked): changed[kind] += 1; first = first or f"{kind}, ID {id}"
@@ -347,7 +351,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
             if lost := c.execute(f"SELECT id FROM job_{kind} WHERE {name} NOT IN (SELECT id FROM job_postings) LIMIT 1").fetchone(): fail(422,f"{kind}, ID {lost[0]}: its posting is missing. Nothing was imported")
         if c.execute("SELECT 1 FROM job_postings WHERE text<>'' AND text NOT IN (SELECT digest FROM job_texts)").fetchone(): fail(409,"A posting's text is missing. Nothing was imported")
         alone = c.execute("SELECT count(*) FROM job_postings WHERE id NOT IN (SELECT id FROM job_staged WHERE kind='postings')").fetchone()[0]
-        c.execute("UPDATE job_fetched SET added=0 WHERE id IN (SELECT id FROM job_staged WHERE kind='postings')")
+        c.execute("UPDATE job_fetched SET added=0 WHERE added=1 AND id IN (SELECT id FROM job_staged WHERE kind='postings')")
         forget_parts(c)
         c.execute("DELETE FROM job_import WHERE one=2"); c.execute("UPDATE job_import SET one=2,finished=?,as_of=?",(core.now(),max(as_of,latest[0]) if latest else as_of))   # an older copy that says the same makes nothing older
         return dict(added=added,changed=sum(changed.values()),already=sum(staged.values())-added-sum(changed.values())-kept,only_here=alone,**dict(kept=kept,both=both) if kept else {})
