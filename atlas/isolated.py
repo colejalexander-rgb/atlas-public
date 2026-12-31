@@ -10,12 +10,13 @@ from pathlib import Path
 import screen
 from box import NOTES, Bad, Box, quiet
 import gate
-from providers import PROVIDERS, Off, program
+from providers import PROVIDERS, Off, asked, program
 from settings import setting
 from worker import post
 
 FOLDER,OLD_FOLDER = "atlas-work-","relay-work-"   # the older name, from when Atlas's portal was called Relay
 LIMIT = 48_000   # characters of diff or log sent to Atlas
+WISH = "Question for an advisor:"      # the same as advisors.MARK
 NAMES = 12_000   # characters of a change that is cut that go to the names of its files
 WHOLE = 4<<20    # characters of a change that are searched for secrets. That length takes 2 to 7 seconds here, so there is room for a slower computer
 SEARCH = 20      # and the seconds that may take
@@ -252,6 +253,12 @@ def without(text,secrets):
     """The text with every one of these secrets taken out. A gateway's sign-in never comes near a job, and this is in case it does."""
     for secret in secrets: text = text.replace(secret,"[removed]")
     return text
+def ending(what,wish):
+    """How the attempt ended and the agent's question. Both can hold words of the agent, and Atlas would refuse the whole result for one that looks like a secret."""
+    if screen.hidden(what): what = "It failed. The reason is left out: it looked like it holds a password, token or key"
+    if not wish: return what[:400]
+    both = what[:199]+"\n"+wish[:200]
+    return what[:400] if screen.hidden(wish) or screen.hidden(both) else both
 class Unfit(Exception): pass
 DIFF = "diff","--full-index","--no-color","--no-ext-diff","--no-textconv"
 def shown(repo,base,commit):
@@ -353,12 +360,14 @@ def work(a,token,repo,lease,folder):
         # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
         tested,text = boxed(a.box,a.test,fresh/"tree",env,lease)[:2] if a.box else run(a.test,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
         if not lease.empty: freed = dict(released="no")
+        # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
+        wish = next((x.strip() for x in (without(PROVIDERS[a.provider].said(log).replace(token,"[removed]"),a.secrets) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
         log = without(log,a.secrets)
-        return dict(outcome="failed" if problem else "passed",evidence=problem or f"The test passed. {len(changed)} files changed",
+        return dict(outcome="failed" if problem else "passed",evidence=ending(problem or f"The test passed. {len(changed)} files changed",wish),
             **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
             **freed,result=dict(base=base,commit=commit,diff=diff,log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
     except (Unfit,Bad) as e: return dict(outcome="failed",evidence=str(e)[:400])
@@ -386,6 +395,8 @@ def main():
     p.add_argument("--version",type=int,help="which version of that agent. Atlas refuses any but the one that applies now")
     p.add_argument("--prompt",default="Finish the task")
     p.add_argument("--effort",choices=["low","medium","high"],help="left out, the provider decides and Atlas shows unknown")
+    p.add_argument("--model",help="the model that the version names. The gateway then lets no other one through")
+    p.add_argument("--brief",help="the mark of the project, test and details that the prompt was made from. Atlas refuses another one")
     p.add_argument("--box",metavar="IMAGE",help="run the work and its test in this sandbox image. See box.Dockerfile")
     p.add_argument("--gate",metavar="IMAGE",help="give the provider's program a gateway to its provider from this image. See gate.Dockerfile. Needs --box and --provider")
     p.add_argument("--stand-in",type=named,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Without it the gateway leads to the provider itself, for the provider's own program alone")
@@ -400,23 +411,25 @@ def main():
     try:
         a.protect = [inside(p) for p in a.protect]
         a.way,a.secrets = None,[]
+        models = asked(a.provider,a.model) if a.provider and a.model else None      # also refuses a model that is not this provider's
         if a.gate:
             if not (a.box and a.provider): raise Off("A gateway is for a provider's program in a sandbox, so it needs --box and --provider")
             signed,pretend = gate.key(a.provider),gate.stand_in(a.stand_in) if a.stand_in is not None else None      # one that is named but empty is refused, never taken for none
             if a.fake is not None and pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
-            a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend)),[signed]
+            a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend,models)),[signed]
+        real = bool(a.provider) and a.fake is None and a.stand_in is None or None      # a stand-in answers a rehearsal, whichever program asks
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
             chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake,gated=bool(a.way))      # with no --fake: the provider's own program, which needs the gateway
-            a.work = [*stand_in,*chosen.command(a.prompt,a.effort)[1:]]
+            a.work = [*stand_in,*chosen.command(a.prompt,a.effort,model=a.model)[1:]]
             r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]],a.way)      # also so that nothing is claimed without a working gateway
             if not chosen.included(r.returncode,r.stdout+r.stderr,gated=bool(a.way)):
                 detail = f"{a.provider} is not signed in with a subscription"
                 post(a.base,token,"pause",dict(reason="billing",detail=detail),area="providers/"+a.provider)
                 raise Ended(detail)
         elif a.box: sign_in(a.box,["true"])      # so that nothing is claimed without a working sandbox
-        lease = Lease(a.base,token,post(a.base,token,"claim",dict(task_id=a.task,revision=a.revision,adapter=a.provider or "isolated",ttl=a.ttl,**({"agent":a.agent} if a.agent else {}),**({"version":a.version} if a.version else {}),can_yield=a.can_yield)),a.ttl)
+        lease = Lease(a.base,token,post(a.base,token,"claim",dict(task_id=a.task,revision=a.revision,adapter=a.provider or "isolated",ttl=a.ttl,**({"agent":a.agent} if a.agent else {}),**{k:v for k,v in (("version",a.version),("model",a.model),("brief",a.brief),("real",real)) if v},can_yield=a.can_yield)),a.ttl)
         try:
             with tempfile.TemporaryDirectory(prefix=FOLDER) as folder: report = work(a,token,a.repo,lease,folder)
             print(json.dumps(post(a.base,token,"finish",dict(lease_id=lease.claim["lease_id"],**report),max(0,lease.left()))))

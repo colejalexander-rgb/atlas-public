@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
         expect(page.locator(".line").count()==len(m["links"])==page.locator(".count").count()>=5,"a line or its number is missing")
         expect(sorted(int(t) for t in page.locator(".count").all_inner_texts())==sorted(l["messages"] for l in m["links"]),"a number differs from the record")
         expect("ready · claude" in who(page,"Builder").inner_text() and "off" in who(page,"Idle").inner_text() and "waiting" in who(page,"Contest").inner_text(),"a name hides whether it may work: "+who(page,"Contest").inner_text())
-        expect("Simulated" in page.locator("#ws-content").inner_text(),"it does not say that this is simulated")
+        expect("Only the pretend AI has run so far" in page.locator("#ws-content").inner_text(),"it does not say that this is simulated")
         expect(not page.evaluate(HIDDEN),f"a line runs behind a third name: {page.evaluate(HIDDEN)}")
         # MAP-7: an agent, by keyboard.
         who(page,"Builder").focus(); page.keyboard.press("Enter"); t = talk(page)

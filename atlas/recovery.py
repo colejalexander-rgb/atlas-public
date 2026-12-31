@@ -34,6 +34,7 @@ RESET = dict(
     advisors="An advisor switched off or signed out since the backup would be on again, and questions asked since are not counted",
     advisor_questions="A question still waiting or being asked then could be sent a second time",
     change_public="A project closed since the backup would still count as public",
+    task_missing="What a computer could not do then says nothing about now",
     updates="An older yes to update by itself would still count",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
@@ -183,6 +184,7 @@ def check(src,dst):
                 if "advisors" in tables: b.execute("UPDATE advisors SET enabled=0,agreed=NULL,signed=NULL,restored=?,revision=revision+1",(datetime.now(timezone.utc).timestamp(),))
                 if "advisor_questions" in tables: b.execute("UPDATE advisor_questions SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state IN ('waiting','asking')")
                 if "change_public" in tables: b.execute("UPDATE change_public SET public=0")
+                if "task_missing" in tables: b.execute("DELETE FROM task_missing")
                 if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")
                 if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
                 for gone in ("passkey_code","passkey_sessions"):

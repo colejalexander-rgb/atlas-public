@@ -4,7 +4,7 @@ const fuelBox=el('div',''),readingBox=el('div',''),fuelCards=new Map()
 const pct=v=>v==null?'unknown':(Math.round(v*10)/10)+'%',at=t=>t==null?'unknown':new Date(t*1000).toLocaleString()
 function showFuel(fuel,costs,owner,why){
  if(why){for(const c of fuelCards.values())c.figures.replaceChildren(el('p',why));return}
- if(!fuelBox.children.length)fuelBox.append(el('h2','Fuel gauge'),el('p','How much of each week agents may use, so it lasts until the reset. Simulated: only a pretend AI can run.'))
+ if(!fuelBox.children.length)fuelBox.append(el('h2','Fuel gauge'),el('p','How much of each week agents may use, so it lasts until the reset.'))
  for(const g of fuel){
   let c=fuelCards.get(g.provider)
   if(!c){c=fuelCard(g.provider,owner);fuelCards.set(g.provider,c);fuelBox.append(c.card)}

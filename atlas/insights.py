@@ -27,11 +27,11 @@ def samples():
                 bank_entries=bank, totals=totals, job=vars(job))
 
 def usage(c):
-    """Every simulated attempt, added up by provider. A total with one unknown part is unknown."""
+    """Every attempt, added up by provider, with what a real program did apart from what the pretend one did. A total with one unknown part is unknown."""
     keys = ("fresh_tokens","cached_tokens","output_tokens","duration_ms")
-    names = ("provider","attempts","passed",*keys)
+    names = ("provider","simulated","attempts","passed",*keys)
     # SQLite refuses a sum past 64 bits, and one absurd count would then stop the whole page. Two halves always fit.
-    rows = c.execute(f"""SELECT provider,count(*),sum(outcome='passed'),{','.join(f"CASE WHEN count({k})=count(*) THEN sum({k}>>32) END,sum({k}&4294967295)" for k in keys)}
-        FROM attempts WHERE simulated=1 GROUP BY provider ORDER BY provider""")
+    rows = c.execute(f"""SELECT provider,simulated,count(*),sum(outcome='passed'),{','.join(f"CASE WHEN count({k})=count(*) THEN sum({k}>>32) END,sum({k}&4294967295)" for k in keys)}
+        FROM attempts GROUP BY provider,simulated ORDER BY provider,simulated""")
     whole = lambda high,low: None if high is None else (high<<32)+low
-    return [dict(zip(names,(*r[:3],*(whole(*r[i:i+2]) for i in range(3,len(r),2))))) for r in rows]
+    return [dict(zip(names,(r[0],bool(r[1]),*r[2:4],*(whole(*r[i:i+2]) for i in range(4,len(r),2))))) for r in rows]
