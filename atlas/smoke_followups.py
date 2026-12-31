@@ -1,6 +1,6 @@
 """JOB-02 criterion JOB-3 in Chromium: late, due today and nothing due, at four widths in both themes."""
 import json, tempfile, urllib.request
-from browser_case import TOKEN, browser, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, looks, picture, section, server, sideways, sign_in, sign_out
 
 def facts(page): return dict(zip(page.locator("#ws-content .facts dt").all_inner_texts(),page.locator("#ws-content .facts dd").all_inner_texts()))
 
@@ -27,4 +27,4 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The portal has no date picker, so the empty day is asked for on the way to the server, which still works it out.
     page = b.new_page(); page.route("**/v1/apps",lambda r:r.continue_(url=r.request.url+"?as_of=2027-01-02"))
     sign_in(page,url,phone); check(page,"2027-01-02",0,0)
-    page.click("#disconnect"); assert page.locator("#ws-content").inner_text()==""
+    sign_out(page); assert page.locator("#ws-content").inner_text()==""

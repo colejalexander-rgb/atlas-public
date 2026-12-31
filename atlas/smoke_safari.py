@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
     def look(where):
         global seen; seen += 1; note(where,checks()+phone.evaluate(COVERED)); picture(phone,"safari-"+where.replace(" ","-"))
     for theme in ("dark","light"):
-        if (phone.locator("body.light").count()==1)!=(theme=="light"): phone.click("#theme")
+        if (phone.locator("body.light").count()==1)!=(theme=="light"): phone.evaluate("does.theme()")
         for name,words in SECTIONS.items():
             tab(phone,name).click()
             if not comes(lambda:phone.evaluate(UNFOLD,[name,words]),True): problems.append(f"{name} {theme}: never shows {words}")

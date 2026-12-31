@@ -40,7 +40,7 @@ function drawJobs(fresh){
  if(empty){jobDay.replaceChildren();return}
  const held=jobDay.contains?.(document.activeElement)&&document.activeElement,key=held&&held.key
  // These parts stay, so that a screen reader hears what is said in the second.
- if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className='jobviews';q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.told.append(q.said,q.undo);q.body.className='jobbody';jobDay.append(q.row,q.told,q.body)}
+ if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className="jobviews apptabs";q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.told.append(q.said,q.undo);q.body.className='jobbody';jobDay.append(q.row,q.told,q.body)}
  const {row,said}=jobs.parts,views=[],body=[]
  for(const [k,name] of Object.entries(JOBVIEWS)){
   const n=k==='decide'?d?.picks.length:k==='applied'?d?.applications.filter(a=>a.open).length:0,b=jobButton(name,()=>turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobs.view);if(n)b.append(el('small',String(n)));views.push(b)

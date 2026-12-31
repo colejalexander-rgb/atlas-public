@@ -15,7 +15,7 @@ function showControls(data){
  if(s&&can('owner')){
   // Always a new request. Replaying an old stop would change nothing.
   const stop=button('all','Stop all work',()=>api('controls/stop',{},true))
-  stop.className='primary danger'
+  stop.className='primary danger';stop.title='Stop all work'
   rows.push(s.stopped?button('all','Resume work',()=>api('controls/resume',{revision:s.revision})):stop)
  }
  for(const a of data.approvals||[]){

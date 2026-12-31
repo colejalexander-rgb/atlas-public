@@ -7,7 +7,7 @@ fetch('/v1/health',{cache:'no-store'}).then(r=>r.json()).then(r=>{chat.on=r.live
 // Only the owner has a chat. On a phone it takes the place of Home in the bottom bar.
 function offerChat(){
  const yes=chat.on&&!!overview?.identity.scopes.includes('owner'),at=tabs.indexOf('Chat')
- if(yes&&at<0)tabs.push('Chat');if(!yes&&at>=0)tabs.splice(at,1)
+ if(yes&&at<0)tabs.splice(tabs.at(-1)==='Settings'?-1:tabs.length,0,'Chat');if(!yes&&at>=0)tabs.splice(at,1)
 }
 const outside_link=(text,to)=>{const a=el('a',text);a.href=to;a.target='_blank';a.rel='noopener noreferrer';return a}
 function chatButton(text,work,look=''){

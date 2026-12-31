@@ -1,6 +1,29 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
 const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
 finBox.id='fin'
+// Overview and Settings (SET-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
+const finTabs=el('div',''),finSet=el('div',''),finSetRows=el('div',''),bankLine=el('div','')
+finSet.id='fin-set';bankLine.className='row bank-line';bankLine.hidden=true;fin.view='Overview'
+function goFin(name){fin.view=name;drawFinTabs()}
+function drawFinTabs(){
+ if(!finTabs.children.length){finTabs.className='tabs apptabs';finTabs.role='group';finTabs.ariaLabel='Finance';finTabs.append(...['Overview','Settings'].map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>goFin(name);return b}));finSet.append(atlasSettingsLink('Finance'),bankBox,finSetRows)}
+ for(const b of finTabs.children)b.ariaCurrent=String(b.textContent===fin.view)
+ finBox.hidden=fin.view!=='Overview';finSet.hidden=!finBox.hidden;drawBankLine();drawFinSet()
+}
+// Each form stays beside the figures it changes. Settings says what holds now and opens it there.
+function finOpen(key){
+ goFin('Overview');const n=fin.openers.get(key);if(!n)return
+ for(let p=n.parentNode;p&&p!==finBox;p=p.parentNode)if(p.tagName==='DETAILS')p.open=true
+ if(n.ariaExpanded==='false')n.click();n.focus({preventScroll:true});n.scrollIntoView({block:'center'})
+}
+function drawFinSet(){
+ if(!fin.data?.records||!fin.files){finSetRows.replaceChildren();return}
+ const budget=fin.files['budget-settings']||{},each=Object.values(budget.categoryBudgets||{}).filter(finValue).length,runway=finOwn('runway')||{},items=Array.isArray(runway.items)?runway.items.length:0,travel=fin.openers.get('travel')
+ const rows=[['budget','Spending limits',(finValue(budget.monthlySpendLimit)?dollars(finValue(budget.monthlySpendLimit))+' a month':'No monthly limit')+' · '+(each?many(each,'category','categories')+' with a limit':'no category has a limit')],
+  ['income','Monthly income',finValue(runway.monthlyIncome)?dollars(finValue(runway.monthlyIncome)):'Not set'],['c+','Commitments',items?many(items,'commitment'):'None'],['bills','What counts as a bill',''],
+  ['travel','Hotels and flights',travel?/^Count/.test(travel.textContent)?'Left out as work travel':'Count as spending':'']]
+ finSetRows.className='host';finSetRows.replaceChildren(el('h3','Figures and rules'),...rows.filter(([key])=>fin.openers.has(key)).map(([key,name,line])=>setRow(name,line,'Change',()=>finOpen(key),'Change: '+name)))
+}
 const dollars=v=>v==null?'Not known':usd(Math.round(v*100)),dayText=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):'no date'
 const monthText=(m,month='long')=>new Date(+m.slice(0,4),m.slice(5)-1,1).toLocaleDateString('en-US',{year:'numeric',month}),daysOld=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5),oldText=d=>{const n=daysOld(d);return n===0?'today':n<0?'dated in the future':many(n,'day')+' old'}
 const localDay=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -18,9 +41,9 @@ async function loadFin(){
  if(fin.data&&fin.day===today()&&['records','settings','imported'].every(k=>fin.data[k]===d[k])&&JSON.stringify([fin.data.edit,fin.data.balances])===JSON.stringify([d.edit,d.balances])){if(fin.note)fin.note.textContent='';return}
  fin.data=d
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
- drawFin();showTag()
+ drawFin();drawFinTabs();showTag()
 }
-function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Coming back to it: newer records come in, and what is typed in the search stays.
 function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
@@ -282,7 +305,7 @@ function finCopy(){
  if(!fin.copy)return
  const [p,label,records]=fin.copy,fed=!!bank.data?.last_good
  p.textContent=records?(fed?'Atlas adds to these records from your bank.':'This is a copy of your older Finance app. It does not update by itself.')
-  :'No finance records are in Atlas yet. '+(bank.data?'Connect your bank above, or bring in a copy of your older Finance app':'They come from a copy of your older Finance app, brought in')+' on the desktop with atlas/ledger_import.py.'
+  :'No finance records are in Atlas yet. '+(bank.data?'Connect your bank under Settings, or bring in a copy of your older Finance app':'They come from a copy of your older Finance app, brought in')+' on the desktop with atlas/ledger_import.py.'
  if(label)label.textContent=fed?'Last bank update':'That app’s last bank update'
 }
 // Bills, budget and how long the cash lasts (FIN-04). finance/plan.js works them out here, on the page. Missed payments are listed

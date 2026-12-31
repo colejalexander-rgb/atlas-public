@@ -1,5 +1,5 @@
 // One section shows at a time. Status, the stop switch and approvals stay above all of them.
-const tabs=['Today','Apps','Development','Agents','Status','Services','Work','Usage','Home','Network','Records'],EVERY=[...tabs]
+const tabs=['Today','Apps','Development','Agents','Status','Services','Work','Usage','Home','Network','Records','Settings'],EVERY=[...tabs]
 // The ones a phone keeps along the bottom. The rest wait behind More.
 const main=['Today','Apps','Development','Agents']
 const offered=d=>JSON.stringify([d.practice,d.sections,d.apps])
@@ -29,10 +29,11 @@ document.addEventListener('click',e=>{if(!e.target.closest('#tabs'))openMore(fal
 document.addEventListener('keydown',e=>{
  if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||find.open||dock.open&&!wideDock?.matches)return
  if($('#tabs').className!=='tabs'){openMore(false);$('#tabs .more').focus()}
+ else if(flap){const b=$(FLAPS[flap][0]);showFlap('');b.focus({preventScroll:true})}
  else if(dock.open&&!(e.target.type==='search'&&e.target.value))shutDock()
 })
 // The chosen section can be behind More on a phone, or in a hidden menu on a desktop. Then the button that opens it takes the focus.
-const focusTab=()=>[...document.querySelectorAll?.('#tabs [aria-current=true],#tabs .here')||[]].concat($('#menu')).find(n=>n?.getClientRects?.().length)?.focus()
+const focusTab=()=>[...document.querySelectorAll?.('#tabs [aria-current=true],#tabs .here')||[]].concat($('#apps-open'),$('#menu')).find(n=>n?.getClientRects?.().length)?.focus()
 function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
  const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs',at=name===tab?$('#tabs').scrollTop:-1
@@ -44,7 +45,7 @@ function showTab(name){
  tab=name
  const more=withIcon(el('button','More'))
  more.className=main.includes(tab)?'more':'more here';more.onclick=()=>openMore($('#tabs').className==='tabs')
- $('#tabs').replaceChildren(...tabs.map(t=>{const n=withIcon(el('button',t));n.ariaCurrent=String(t===tab);if(!main.includes(t))n.className='extra';n.onclick=()=>{openMore(false);showTab(t);focusTab();globalThis.scrollTo?.(0,0)};return n}),more)
+ $('#tabs').replaceChildren(...tabs.map(t=>{const n=withIcon(el('button',t));n.ariaCurrent=String(t===tab);if(!main.includes(t))n.className='extra';n.onclick=()=>{openMore(false);showFlap('');showTab(t);focusTab();globalThis.scrollTo?.(0,0)};return n}),more)
  openMore(open);drawOld();showFrame()
  const list=$('#tabs'),mark=[...list.children].find(n=>n.ariaCurrent==='true');if(at>=0)list.scrollTop=at;else if(mark&&list.scrollHeight>list.clientHeight)list.scrollTop=mark.offsetTop-(list.clientHeight-mark.offsetHeight)/2
  if(held)[...$('#tabs').children].find(n=>n.textContent===held)?.focus?.({preventScroll:true})
@@ -53,13 +54,28 @@ function showTab(name){
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
  been()
- return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():tab==='Settings'?drawSettings():null
 }
-// Where the owner is, above the page, and the side folded while an app is open.
-let appOpen='',inApp=false,appMenu=false
+// Where the owner is. An open app has one bar above it and the rest of the window to itself (FRAME-01).
+// What the bar leaves out is one press away and lies over the app: Atlas's sections, the other apps, and the lines behind the state. One at a time.
+let appOpen='',inApp=false,flap=''
+const FLAPS={side:['#menu','#tabs,#theme,#workspace>.row'],apps:['#apps-open','#apps'],state:['#state-open','#status']}
+function showFlap(name){
+ if(flap===name)return
+ flap=name;for(const [k,[b]] of Object.entries(FLAPS)){document.body.classList.toggle('flap-'+k,k===name);if(k!=='side'||inApp)$(b).ariaExpanded=String(k===name)}
+ been()
+}
+function turnFlap(name){
+ if(flap===name)return showFlap('')
+ openMore(false);showFlap(name)
+ if(name!=='state')document.querySelector(FLAPS[name][1].split(',')[0]+' [aria-current=true]')?.focus({preventScroll:true})
+}
+// A press or the keyboard somewhere else puts it away.
+for(const kind of ['click','focusin'])document.addEventListener(kind,e=>{if(flap&&e.target.closest&&!e.target.closest(FLAPS[flap].join()))showFlap('')})
 function showFrame(){
- if(inApp!==(tab==='Apps')){inApp=tab==='Apps';appMenu=false}
+ if(inApp!==(tab==='Apps')){showFlap('');inApp=tab==='Apps'}
  menu()
+ $('#app-now').textContent=appOpen||'Apps';$('#apps-open').title='Change the app';$('#dock-open').hidden=!inApp||!tabs.includes('Agents');$('#dock-open').ariaLabel='Agents for '+(appOpen||'this app');$('#dock-open').title='Agents'
  const where=el('b',inApp&&appOpen||tab);const root=el('span','Atlas');root.className='root';$('#crumb').replaceChildren(root,' / ',where)
  document.body.classList.toggle('inapp',inApp)
 }
@@ -70,5 +86,5 @@ function item(title,value,...lines){
 }
 function forgetSections(){
  ws.replaceChildren();$('#tabs').replaceChildren();openMore(false);$('#crumb').replaceChildren()
- tab='Today';appOpen='';inApp=false;document.body.classList.toggle('inapp',false)
+ showFlap('');$('#app-now').textContent=$('#state-now').textContent=$('#state-open').title='';$('#dock-open').hidden=true;tab='Today';appOpen='';inApp=false;document.body.classList.toggle('inapp',false)
 }

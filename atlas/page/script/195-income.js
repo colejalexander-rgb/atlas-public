@@ -3,10 +3,19 @@
 const incomeBox=el('div',''),income={shown:false,view:'Experiments',tabs:null,body:null},plans={data:null,lost:'',read:'',asked:0,views:null,open:new Set(),records:new Map()},lots={data:null,lost:'',read:'',asked:0,views:null,timer:0}
 const plansBox=el('div',''),lotsBox=el('div','')
 incomeBox.id='income';plansBox.id='plans';lotsBox.id='lots'
-const INCOME={'Experiments':()=>[plansBox,drawPlans,loadPlans],'Retail arbitrage':()=>[resaleBox,drawResale,loadResale],'Surplus auctions':()=>[lotsBox,drawLots,loadLots]}
+const INCOME={'Experiments':()=>[plansBox,drawPlans,loadPlans],'Retail arbitrage':()=>[resaleBox,drawResale,loadResale],'Surplus auctions':()=>[lotsBox,drawLots,loadLots],'Settings':()=>[incomeSet,drawIncomeSet,()=>Promise.all([loadResale(),loadLots()])]}
+const incomeSet=el('div',''),setForms=el('div','')
+// The forms belong to the test and to the auctions. Each is made with its own page and stands here.
+function drawIncomeSet(){
+ if(!incomeSet.children.length)incomeSet.append(atlasSettingsLink('Income experiments'),setForms)
+ if(income.view!=='Settings')return
+ const at=setForms;at.className='split';if(!at.children.length)at.append(el('div',''),el('div',''))
+ // Each has its own place, so that one which arrives late does not take the keyboard out of the other.
+ ;[resale.views?.usual,lots.views?.rules].forEach((f,i)=>{const own=at.children[i];if(!f||own.firstChild!==f)own.replaceChildren(f||el('p',(i?lots:resale).lost||'Loading…'))})
+}
 function drawIncome(){
  if(!income.tabs){
-  income.tabs=el('div','');income.body=el('div','');income.tabs.className='tabs';income.tabs.role='group';income.tabs.ariaLabel='Income experiments'
+  income.tabs=el('div','');income.body=el('div','');income.tabs.className='tabs apptabs';income.tabs.role='group';income.tabs.ariaLabel='Income experiments'
   income.tabs.append(...Object.keys(INCOME).map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>goIncome(name);return b}));incomeBox.replaceChildren(income.tabs,income.body)
  }
  for(const b of income.tabs.children)b.ariaCurrent=String(b.textContent===income.view)
@@ -290,7 +299,7 @@ function drawLots(){
  if(!v){
   v=lots.views={note:el('p',''),again:el('button','Read again'),top:el('div',''),key:keyForm(),rules:lotRules(),told:el('p',''),list:el('div',''),open:new Set()}
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split';v.told.role='status';v.told.tabIndex=-1;v.again.type='button';v.again.onclick=loadLots;v.rules.className='rules'
-  left.append(v.key.box,v.top,v.rules);right.append(v.told,v.list);split.append(left,right);lotsBox.replaceChildren(v.note,v.again,split)
+  left.append(v.key.box,v.top);right.append(v.told,v.list);split.append(left,right);lotsBox.replaceChildren(v.note,v.again,split)
  }
  v.note.textContent=lots.lost?'Read at '+lots.read+'. Not updated, so this may be old. '+lots.lost:'Government surplus that anyone may bid on. Atlas only collects the list. It never bids.'
  v.again.hidden=!lots.lost;v.key.box.hidden=d.on;if(d.on)v.key.empty();v.rules.draw(d.rules)
@@ -298,12 +307,13 @@ function drawLots(){
  const c=d.counts,left=[c.bid_too_high&&many(c.bid_too_high,'lot')+' above your highest bid',c.skipped_words&&many(c.skipped_words,'lot')+' with a skipped word',c.not_open_yet&&many(c.not_open_yet,'lot')+' not open yet'].filter(Boolean),more=(all,n)=>all.length<n?[el('p','The first '+all.length+' of '+n+'.')]:[]
  const folded=(title,rows,n,over)=>{const box=el('details','');box.className='host';foldAs(box,title);box.append(el('summary',title+': '+n),...rows.map(l=>lotRow(l,over)),...more(rows,n));return n?[box]:[]}
  const list=el('div','');list.className='host'
- list.append(el('h3','Shortlist, soonest end first'),...d.shortlist.map(l=>lotRow(l)),...more(d.shortlist,c.shortlist),...(d.shortlist.length?[]:[el('p',!d.rules.states.length?'Choose at least one state first.':!d.good?'Nothing is read yet.':'No open lot fits your choices.')]),...(left.length?[el('p','Left out: '+left.join(', ')+'.')]:[]))
+ list.append(el('h3','Shortlist, soonest end first'),...d.shortlist.map(l=>lotRow(l)),...more(d.shortlist,c.shortlist),...(d.shortlist.length?[]:[el('p',!d.rules.states.length?'Choose at least one state first, under Settings.':!d.good?'Nothing is read yet.':'No open lot fits your choices.')]),...(left.length?[el('p','Left out: '+left.join(', ')+'.')]:[]))
  keepPlace(v.list,()=>v.list.replaceChildren(list,...folded('Set aside',d.aside,c.aside),...folded('Over',d.over,c.over,true)),v.told)
+ drawIncomeSet()
 }
 function forgetIncome(){
  income.shown=false;income.view='Experiments';income.tabs=income.body=null;clearTimeout(lots.timer);sheet.now=null;sheet.typed=false
- for(const box of [incomeBox,plansBox,lotsBox])box.replaceChildren()
+ for(const box of [incomeBox,plansBox,lotsBox,incomeSet])box.replaceChildren()
  plans.asked++;lots.asked++;Object.assign(plans,{data:null,read:'',lost:'',views:null,open:new Set(),records:new Map()});Object.assign(lots,{data:null,read:'',lost:'',views:null})
  for(const k of [...pendingWrites.keys()])if(k.startsWith('auctions/key'))pendingWrites.delete(k)
 }

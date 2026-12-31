@@ -2,7 +2,7 @@
 import os, sys, tempfile
 from playwright.sync_api import TimeoutError, sync_playwright
 import acceptance
-from browser_case import CHECK, LISTS, PATIENCE, tab
+from browser_case import CHECK, LISTS, PATIENCE, tab, open_app
 
 TOKEN = "test-layout-owner-secret-"*2
 DNS = """()=>showLive({identity:{scopes:['read']},dns:{resolvers:[{name:'sample',fresh:true,state:'answering',blocking:'enabled',heard_at:0,
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as d:
             if not lands(page,"n!==document.body"): found.append("keyboard: focus is lost after an action")
             press("Development"); page.get_by_text("Choose the projects").press("Enter"); page.get_by_text("Add sample changes").press("Enter"); page.locator(".change summary",has_text="Remember the last filter").press("Enter"); page.get_by_text("Add the JOB-02 sample").press("Enter"); page.locator("#ws-content summary",has_text="JOB-02").press("Enter"); page.get_by_text("What blocks completion").wait_for()
             press("Services"); page.get_by_text("Add sample services").press("Enter"); page.locator(".service summary",has_text="Sample GigCheck").press("Enter"); page.get_by_text("History of Sample GigCheck").press("Enter"); page.get_by_text("Day by day (UTC)").wait_for(); page.get_by_text("Add or change a service").press("Enter")
-            press("Apps"); page.locator("#apps").wait_for()
+            press("Apps"); page.locator("#apps").wait_for(state="attached")
             if page.evaluate(FOCUS)["text"]!="Apps": found.append("keyboard: focus leaves the section button after choosing it")
             # The DNS box is redrawn at every check. Older days that are open stay open, with the keyboard still on them.
             press("Network"); page.evaluate(DNS); page.locator("summary",has_text="Older days of sample").press("Enter"); page.get_by_text("day 9",exact=True).wait_for(); page.wait_for_timeout(50); page.evaluate(DNS)
@@ -76,12 +76,12 @@ with tempfile.TemporaryDirectory() as d:
             for width in (320,390,768,840,1024,1150,1440):
                 page.set_viewport_size({"width":width,"height":844})
                 for theme in ("light","dark"):
-                    if page.locator("body.light").count()!=(theme=="light"): page.click("#theme")
+                    if page.locator("body.light").count()!=(theme=="light"): page.evaluate("does.theme()")
                     for name in ("Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network","Records"):
                         tab(page,name).click()
                         note(f"{width} {theme} {name}",page.evaluate(PLACES))
                         for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):
-                            if app: page.locator("#apps").get_by_text(app,exact=True).click()
+                            if app: open_app(page,app)
                             if name=="Usage" and not page.get_by_label("Provider",exact=True).is_visible(): page.get_by_text("Add a reading").click()
                             note(f"{width} {theme} {app or name}",page.evaluate(CHECK,width<700)+page.evaluate(LISTS))
             # The letters of another system are wider. A long computer name still fits on the smallest phone.

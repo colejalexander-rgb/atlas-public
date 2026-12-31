@@ -109,7 +109,7 @@ function burBoards(){
 function burPick(id){bur.view='Settings';drawBur();bur.parts.one.pick(id)}
 function burParts(){
  const q={tabs:el('div',''),zones:el('div',''),title:el('strong',''),told:el('div',''),top:el('div',''),bar:el('div',''),shared:el('p',''),list:el('div',''),aside:el('div',''),ask:el('button','Ask again')}
- q.tabs.className='tabs';q.tabs.role='group';q.tabs.ariaLabel='Burble'
+ q.tabs.className='tabs apptabs';q.tabs.role='group';q.tabs.ariaLabel='Burble'
  q.tabs.append(...['Drop zones','Load boards','Settings'].map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>{bur.view=name;drawBur()};return b}))
  q.title.className='big';q.title.role='status';q.top.className='host';q.top.append(q.title,q.told,el('p',Burble.NOTICE));q.bar.className='fields picks';q.ask.type='button';q.ask.className='primary';q.ask.onclick=()=>{if(q.ask.ariaDisabled!=='true')bur.data.settings.homeLat===null||bur.lost?loadBur():burAsk()}
  const put=(label,...options)=>{const l=el('label',label),n=el('select','');n.className='field';l.append(n);q.bar.append(l);n.fill=list=>n.replaceChildren(...list.map(([v,t])=>option(v,t)));n.fill(options);return n}
@@ -127,7 +127,7 @@ function drawBur(){
  const first=!bur.parts,q=bur.parts||=burParts()
  if(first){q.body=el('div','');burBox.replaceChildren(q.tabs,q.body)}
  for(const b of q.tabs.children)b.ariaCurrent=String(b.textContent===bur.view)
- if(bur.view==='Settings'&&!q.settings){q.settings=el('div','');q.home=burHome();q.one=burOne();q.settings.append(q.home.box,q.one.box)}
+ if(bur.view==='Settings'&&!q.settings){q.settings=el('div','');q.home=burHome();q.one=burOne();q.settings.append(atlasSettingsLink('Burble'),q.home.box,q.one.box)}
  if(bur.view==='Load boards')q.boards||=burBoards()
  q.home?.draw(d);q.one?.draw(d);q.boards?.draw(d)
  const view=bur.view==='Settings'?q.settings:bur.view==='Load boards'?q.boards.box:q.zones;if(q.body.children[0]!==view)q.body.replaceChildren(view)

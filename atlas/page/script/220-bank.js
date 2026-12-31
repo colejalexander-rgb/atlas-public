@@ -41,8 +41,17 @@ function drawBank(){
  put(u.note,!d.connected?'':bank.armed?'Atlas forgets the bank access. Your records stay.':!d.running&&wait>0?'Sync can be used again at '+new Date(d.sync_from).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'')
  put(u.said,bank.lost||bank.said)
  clearTimeout(bank.later);if(wait>0&&wait<864e5)bank.later=setTimeout(drawBank,wait+500)
+ drawBankLine()
  // A button that went away hands the keyboard to the one that took its place.
  if(held&&(d.connected?held===u.token||held===u.go:held===u.sync||held===u.off))(d.connected?u.sync:u.token).focus({preventScroll:true})
+}
+// On the overview: how old the bank data is, the sync, and the way to the connection. Only its words change.
+function drawBankLine(){
+ const d=bank.data,u=bank.ui;bankLine.hidden=fin.view!=='Overview'||!d||!u;if(bankLine.hidden)return
+ if(!bankLine.children.length){const said=el('p',''),sync=el('button',''),open=el('button','');said.role='status';sync.type=open.type='button';sync.onclick=()=>{if(sync.ariaDisabled!=='true')sendBank('sync',{})};open.onclick=()=>{goFin('Settings');u.title.focus({preventScroll:true})};bankLine.append(said,sync,open)}
+ const [said,sync,open]=bankLine.children,put=(n,t)=>{if(n.textContent!==t)n.textContent=t}
+ put(said,[d.connected?u.now.textContent:'Atlas is not connected to your bank.',u.old.textContent,(d.summary?.warnings||[]).length&&d.connected?many(d.summary.warnings.length,'warning')+' under Bank connection.':'',bank.lost||bank.said].filter(Boolean).join(' '))
+ said.className=d.connected&&(u.old.textContent||bank.lost||bank.said||d.last_try&&!d.last_try.ok&&!d.running)?'late':'';sync.hidden=!d.connected;put(sync,u.sync.textContent);sync.ariaDisabled=u.sync.ariaDisabled;put(open,d.connected?'Bank connection':'Connect your bank')
 }
 function takeBank(d){
  // An answer without this is not the bank's status, and the page stays as it was without the card.
@@ -60,7 +69,7 @@ async function loadBank(){
  catch(e){if(old()||!bank.data)return;bank.lost='The bank connection could not be read again. '+e.message;drawBank();if(bank.data.running&&fin.shown)bank.timer=setTimeout(pollBank,2000)}
 }
 // Nothing is asked while the card is out of sight.
-function pollBank(){if(!fin.shown)return;if(!bankBox.offsetParent){bank.timer=setTimeout(pollBank,2000);return}loadBank()}
+function pollBank(){if(!fin.shown)return;if(!bankBox.offsetParent&&!bankLine.offsetParent){bank.timer=setTimeout(pollBank,2000);return}loadBank()}
 async function sendBank(what,body){
  const current=session,key='bank/'+what+' '+JSON.stringify(body)
  bank.busy=true;bank.asked++;clearTimeout(bank.timer);bank.said=what==='connect'?'Connecting…':'';bank.lost='';drawBank()
@@ -82,5 +91,5 @@ function connectBank(){
 }
 function forgetBank(){
  bank.asked++;clearTimeout(bank.timer);clearTimeout(bank.later);if(bank.ui)bank.ui.token.value=''
- bankBox.replaceChildren();bankBox.hidden=true;Object.assign(bank,{data:null,ui:null,busy:false,armed:false,lost:'',said:''})
+ bankBox.replaceChildren();bankLine.replaceChildren();bankBox.hidden=bankLine.hidden=true;Object.assign(bank,{data:null,ui:null,busy:false,armed:false,lost:'',said:''})
 }

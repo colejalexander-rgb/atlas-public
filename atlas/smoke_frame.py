@@ -1,0 +1,70 @@
+"""An open app has the window: one bar, what is one press behind it, and the settings of Atlas and of each app. FRAME-01 and SET-01. Everything here is made up."""
+import json, sys, tempfile, urllib.request
+from browser_case import TOKEN, browser, comes, looks, open_app, picture, section, server, sideways, sign_in, sign_out
+
+problems = []
+def expect(ok,what): problems.append(what) if not ok else None
+def call(url,path,**body):
+    r = urllib.request.Request(url+"/v1/"+path,json.dumps(dict(request_id=path.replace("/","-"))|body).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
+    with urllib.request.urlopen(r,timeout=10) as a: return json.load(a)
+APPS = {"Job Search":"#jobday,#ws-content","Finance":"#fin","GigCheck":"#gig","Burble":"#bur","Income experiments":"#income"}
+SMALL = "[...document.querySelectorAll('header button,.apptabs button,#apps button,#controls button,#settings button,.set-link button')].filter(n=>n.checkVisibility()).filter(n=>{const b=n.getBoundingClientRect();return b.height<44||b.width<44}).map(n=>n.textContent||n.id)"
+NAMELESS = "[...document.querySelectorAll('header button,#controls button')].filter(n=>n.checkVisibility()&&!(n.textContent.trim()||n.ariaLabel)).map(n=>n.id)"
+# Whether two things to press in the bar stand on one another.
+CROWDED = "(()=>{const n=[...document.querySelectorAll('header button,#controls button,.apptabs')].filter(n=>n.checkVisibility()).map(n=>[n.id||n.textContent||n.className,n.getBoundingClientRect()]).filter(([,b])=>b.top<60&&b.width);return n.flatMap(([a,p],i)=>n.slice(i+1).filter(([,q])=>Math.min(p.right,q.right)-Math.max(p.left,q.left)>1&&Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)>1).map(([b])=>a+' on '+b))})()"
+
+with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
+    page = b.new_page(viewport=dict(width=1440,height=900),reduced_motion="reduce"); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
+    call(url,"gig/shifts",id="made-up",day="2026-12-20",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
+    sign_in(page,url); held = lambda:page.evaluate("flap"); at = lambda:page.evaluate("[tab,tab==='Apps'?appOpen:'']"); current = lambda:page.evaluate("[...document.querySelectorAll('.apptabs [aria-current=true]')].filter(n=>n.checkVisibility()).map(n=>n.textContent).join()")
+
+    # FRAME-1. The app starts right below the bar, and has the width.
+    for name in APPS:
+        section(page,"Apps",name); expect(comes(lambda:page.locator("#app-now").text_content(),name)==name,f"FRAME-1 the bar does not name {name}")
+        for width,theme in looks(page,(320,390,700,844,1100,1440,1920)):
+            box = page.locator("#ws-content").bounding_box(); most = min(1880,width-48) if width>=700 else width-40
+            expect(box["y"]<=72 and box["width"]>=most-1,f"FRAME-1 {name} {width}: the app starts at {box['y']:.0f} and is {box['width']:.0f} wide"); expect(not sideways(page),f"FRAME-1 {name} {width} {theme} scrolls sideways")
+            for what,why in ((SMALL,"too small"),(NAMELESS,"without a name"),(CROWDED,"on one another")): got = page.evaluate(what); expect(not got,f"FRAME-7 {name} {width}: {why}: {got}")
+            if width in (390,1440): picture(page,f"frame-{name.split()[0]}-{width}-{theme}")
+    page.set_viewport_size(dict(width=1440,height=900)); section(page,"Apps","Finance")
+
+    # FRAME-2 and FRAME-3. Each part of Atlas is one press away over the app, one at a time, and four things put it away.
+    for button,part,what in (("#menu","#tabs","side"),("#apps-open","#apps","apps"),("#state-open","#status","state")):
+        for close in (lambda:page.click(button),lambda:page.keyboard.press("Escape"),lambda:page.go_back(),lambda:page.mouse.click(1000,700)):
+            page.locator(button).focus(); page.keyboard.press("Enter"); expect(comes(held,what)==what and page.locator(part).bounding_box()["width"]>100 and page.get_attribute(button,"aria-expanded")=="true",f"FRAME-2 {button} opens nothing")
+            wide = page.locator("#ws-content").bounding_box()["width"]; expect(wide>1390,f"FRAME-2 {what} moves the app: {wide}"); close(); expect(comes(held,"")=="" and page.get_attribute(button,"aria-expanded")=="false" and at()==["Apps","Finance"],f"FRAME-3 {what} stays, or the app is left: {held()} {at()}")
+    page.click("#menu"); page.click("#apps-open"); expect(held()=="apps" and not page.locator("#tabs").is_visible(),"FRAME-3 two at a time")
+    page.keyboard.press("Escape"); expect(page.evaluate("document.activeElement.id")=="apps-open","FRAME-3 Escape loses the keyboard: "+page.evaluate("document.activeElement.outerHTML.slice(0,80)"))
+    page.click("#menu"); picture(page,"frame-menu-1440"); page.locator("#tabs").get_by_text("Records",exact=True).click(); expect(at()[0]=="Records" and held()=="" and page.locator("#tabs").bounding_box()["width"]>150,"FRAME-2 a section from the menu, and the side beside it again")
+    section(page,"Apps"); page.click("#menu"); page.reload(); sign_in(page,url); expect(page.locator("#tabs").bounding_box()["width"]>150,"FRAME-2 the menu over an app changes the side of the sections")
+    section(page,"Apps","Finance"); page.click("#home"); expect(at()[0]!="Apps","FRAME-2 the star leads nowhere"); section(page,"Apps","Finance")
+
+    # FRAME-4. The state has a shape and words, and the lines behind it.
+    page.evaluate("showStatus({overall:'attention',sources:[],alerts:[{level:'problem',text:'backup-box: disk is 97% full'}]},null,null)")
+    expect("Needs attention" in page.locator("#state-open").inner_text() and page.locator("#state-open.attention").count()==1,"FRAME-4 trouble is not said in the bar"); page.click("#state-open"); said = page.locator("#status").inner_text()
+    expect("disk is 97% full" in said and page.locator("#status").get_attribute("data-tag")==page.locator(".tag").text_content(),"FRAME-4 the lines behind the state: "+said); picture(page,"frame-state-1440"); page.keyboard.press("Escape")
+
+    # FRAME-5. Stop is in the bar. With something to explain it takes a line of its own, and the app moves down for it.
+    stop = page.locator("#controls button",has_text="Stop all work"); box = stop.bounding_box(); expect(box["y"]<52 and box["height"]>=44,f"FRAME-5 the stop switch is not in the bar: {box}")
+    stop.click(); page.locator("#controls",has_text="Resume work").wait_for()
+    for width,theme in looks(page,(320,390,700,1440)):
+        row,app = page.locator("#controls").bounding_box(),page.locator("#ws-content").bounding_box(); expect(row["y"]>=50 and app["y"]>=row["y"]+row["height"]-1 and not sideways(page),f"FRAME-5 stopped, {width}: {row} above {app}"); picture(page,f"frame-stopped-{width}-{theme}") if width in (390,1440) else None
+    page.set_viewport_size(dict(width=1440,height=900)); page.locator("#controls").get_by_text("Resume work",exact=False).first.click(); stop.wait_for()
+    # FRAME-6. An answer to a press is seen, and goes.
+    page.wait_for_timeout(800); page.evaluate("wm.textContent='Saved for the check'"); expect(comes(lambda:page.locator("#ws-message.fresh").count(),1)==1 and page.locator("#ws-message").bounding_box()["width"]>100,"FRAME-6 an answer is not seen")
+
+    # SET-1 to SET-3. Atlas's settings lead to each app's, and each app's lead back.
+    for name in ("Finance","GigCheck","Income experiments"):
+        section(page,"Settings"); page.get_by_role("button",name="Open the settings of "+name,exact=True).click(); expect(comes(lambda:(at(),current()),(["Apps",name],"Settings"))==(["Apps",name],"Settings"),f"SET-2 {name}: {at()} {current()}")
+        link = page.locator(".set-link button").locator("visible=true"); link.click(); expect(comes(lambda:at()[0],"Settings")=="Settings" and page.locator("#settings").is_visible(),f"SET-2 {name} does not lead back"); page.go_back(); expect(comes(at,["Apps",name])==["Apps",name],f"SET-2 Back from Atlas's settings: {at()}")
+    page.keyboard.press("Control+k"); page.fill("#find-text","finance settings"); page.keyboard.press("Enter"); expect(comes(lambda:(at(),current()),(["Apps","Finance"],"Settings"))==(["Apps","Finance"],"Settings"),"SET-3 search does not lead to an app's settings")
+    page.wait_for_timeout(550)      # a click right after search closes is ignored on purpose
+    section(page,"Settings"); page.get_by_label("Colors").select_option("light"); expect(page.evaluate("document.body.classList.contains('light')"),"SET-1 the colors"); page.get_by_label("Colors").select_option(""); expect(page.evaluate("localStorage.length===0||!Object.values({...localStorage}).includes('light')"),"SET-1 like the system is not kept")
+    for width,theme in looks(page,(320,390,768,1440)): expect(not sideways(page) and not page.evaluate(SMALL),f"SET-1 {width} {theme}: {page.evaluate(SMALL)}"); picture(page,f"settings-{width}-{theme}") if width in (390,1440) else None
+
+    # Signing out clears all of it, and another sign-in has no Settings.
+    page.set_viewport_size(dict(width=1440,height=900)); section(page,"Apps","Finance"); page.click("#state-open"); sign_out(page); expect(page.evaluate("!flap&&!document.body.classList.contains('inapp')&&!settingsBox.children.length&&!$('#app-now').textContent&&!statusBox.textContent.includes('97%')") and not page.locator("#apps-open").is_visible(),"the frame stays after signing out")
+    guest = call(url,"identities",name="guest",scopes=["read"],request_id="g")["token"]; sign_in(page,url,guest); expect("Settings" not in page.locator("#tabs").inner_text(),"SET-4 a limited sign-in is offered Settings"); section(page,"Apps"); page.locator("#apps-open").wait_for(); expect(not page.locator(".set-link").count(),"SET-4 a limited sign-in is led to Atlas's settings")
+    expect(not errors,f"page errors: {errors}")
+if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
+print("An app has the window at 7 widths in 2 themes, Atlas is one press away, and the settings lead both ways")
