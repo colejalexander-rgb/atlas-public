@@ -60,7 +60,8 @@ async def lifespan(app):
     import advisors, chat, denials
     with db(False):
         pass
-    chat.sweep(); advisors.sweep()
+    chat.sweep()
+    advisors.sweep()
     running = [asyncio.create_task(importlib.import_module(name).forever()) for name in LOOPS]
     yield
     for loop in running: loop.cancel()
