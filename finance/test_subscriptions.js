@@ -192,6 +192,16 @@ test("SUBS-5 one that paused and came back is one", () => {
     assert.deepEqual([value.listed.map((x) => x.times), value.stopped.length], [[6 + n], 0]);
   }
 });
+test("SUBS-2 one price on irregular days is shopping", () => {
+  let seed = 7;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647, on = (days) => list(days.map((n) => row(day("2026-12-29", -n), 10, "Kiosk"))).listed.length;
+  assert.equal(on(Array.from({ length: 30 }, (_, i) => (7 * i * i + 5 * i) % 365)), 0);
+  for (const n of [30, 16]) {
+    const found = Array.from({ length: 100 }, () => on(Array.from({ length: n }, () => Math.floor(random() * 365)))).filter(Boolean).length;
+    if (process.env.SHOW) console.log(n, found);
+    assert.ok(found <= 5, `${found} of 100 with ${n}`);
+  }
+});
 test("SUBS-2 what the second review found", () => {
   const on = (...days) => days.map((d) => row(d, 10, "Kite"));
   assert.equal(list(on("2026-07-03", "2026-07-10", "2026-12-18", "2026-12-25")).listed.length, 0);

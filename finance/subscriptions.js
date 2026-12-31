@@ -32,7 +32,7 @@
   const JITTER = 0.01;             // a difference up to this share is the same price
   const AT_ONCE = 3;               // more charges of one price at a time are shopping
   const SHOP_NEED = 5;
-  const DAY_ROOM = 5, DAY_MAY_MOVE = 6;
+  const DAY_ROOM = 5, CLOSE_ROOM = 3, DAY_MAY_MOVE = 6;
   const REFUND_DAYS = 60, BREAK_DAYS = 380;
   const SMALL = 1500, YEAR_BACK = 350, LONG_DAYS = 180, NEW_DAYS = 60, CARD_DAYS = 90, SHORT_RECORDS = 385, LOOK_BACK = 5 * 366, STOPPED_DAYS = 365;
 
@@ -179,8 +179,9 @@
       const taken = new Set(best.charges);
       left = left.filter((charge) => !taken.has(charge));
     }
-    // One price paid at many other times too is shopping.
-    return total(runs, (run) => run.charges.length) * 3 >= charges.length * 2 ? runs : [];
+    // One price paid at many other times too is shopping. Among many charges some keep a pace by chance, so those have to keep it closely.
+    const close = runs.length < 2 && !left.length ? runs : runs.filter(({ pace, charges: kept }) => pace.months ? nearOneDay(kept, CLOSE_ROOM) : kept.slice(1).every((charge, i) => Math.abs(charge.day - kept[i].day - pace.days) <= 1));
+    return total(close, (run) => run.charges.length) * 4 >= charges.length * 3 ? close : [];
   }
 
   // Several things of one merchant: first those of one price, then a price that takes over from another.
@@ -219,9 +220,9 @@
     if (!pace.months || pace.months === 1 && (charges.length >= DAY_MAY_MOVE || everyFourWeeks(charges))) return true;
     return nearOneDay(charges);
   }
-  function nearOneDay(charges) {
+  function nearOneDay(charges, room = DAY_ROOM) {
     const days = charges.map((charge) => Number(charge.date.slice(8)));
-    return days.some((day) => days.every((other) => Math.min(Math.abs(other - day), 30.4 - Math.abs(other - day)) <= DAY_ROOM));
+    return days.some((day) => days.every((other) => Math.min(Math.abs(other - day), 30.4 - Math.abs(other - day)) <= room));
   }
   const everyFourWeeks = (charges) => charges.slice(1).every((charge, i) => [27, 0, 1].includes((charge.day - charges[i].day) % 28));
 
