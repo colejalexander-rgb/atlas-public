@@ -1,7 +1,7 @@
 // Where Atlas looks for jobs (JOB-20): the employers, and the words that LinkedIn, Indeed and Himalayas are asked. job_places.py checks and keeps them.
 // The forms stay as they are while the lists are drawn again, so that nothing typed is lost.
 const seekin={}
-function openPlaces(){const from=jobs.view;turnJobs('places');if(from!=='places')seekin.from=from;loadPlaces();jobFocus()}
+function openPlaces(){const from=jobs.view;turnJobs('places');if(from!=='places')seekin.from=from;loadPlaces();loadKnown();jobFocus()}
 function placeField(label,key,most,more={}){const l=el('label',label),n=el(more.kind||'input','');n.className='field';n.autocomplete='off';if(most)n.maxLength=most;n.key='place '+key;if(more.mode)n.inputMode=more.mode;if(more.hint)n.placeholder=more.hint;if(more.enter)n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();more.enter()}};l.append(n);seekin.fields[key]=n;return l}
 function placeBox(){
  if(seekin.box)return seekin.box
@@ -9,7 +9,7 @@ function placeBox(){
  for(const k of ['state','said','undo','employers','searches','words','boards','told','found','asked','asks'])q[k]=el(['said','told','asked','asks'].includes(k)?'p':'div','')
  q.said.role=q.told.role=q.asked.role=q.asks.role='status';q.found.className='placefound';q.found.hidden=true;q.state.className='placestate'
  const f=seekin.fields,said=el('div','');said.className='jobtold quiet';said.append(q.said,q.undo);q.saidrow=said
- const add=applyPart('Add an employer',placeField('Link to the employer’s jobs page','link',1000,{mode:'url',hint:'https://',enter:lookPlace}),jobRowOf(jobButton('Look it up',lookPlace,'look')),q.told,q.found)
+ const add=applyPart('Add an employer',knownBox(),placeField('Link to the employer’s jobs page','link',1000,{mode:'url',hint:'https://',enter:lookPlace}),jobRowOf(jobButton('Look it up',lookPlace,'look')),q.told,q.found)
  const name=placeField('Employer','name',200),words=placeField('Titles to search for there, with commas between','titles',600),town=placeField('Town and state, if its jobs name no state','town',100),save=jobButton('Add to my list',addPlace,'add place');save.className='solid';seekin.titles=words
  q.found.append(name,words,town,jobRowOf(save,jobButton('Leave it',()=>{if(placeWaits())return;emptyPlace();placeSay('told','');f.link.focus()},'leave')))
  const where=placeField('Where','where',0,{kind:'select'}),near=placeField('Town and state','near',100,{enter:addSearch}),miles=placeField('Miles around it','miles',3,{mode:'numeric',enter:addSearch});f.miles.value='40'
@@ -20,6 +20,50 @@ function placeBox(){
  const title=jobTitle('Where Atlas looks');box.append(jobButton('Back',()=>{turnJobs(seekin.from||'today');jobFocus()},'places back'),title,q.state,said,add,q.employers,q.list,q.himalayas,q.boards);seekin.body=[said,add,q.employers,q.list,q.himalayas,q.boards]
  q.state.append(el('p','Reading your lists…'));for(const n of seekin.body)n.hidden=true
  return box
+}
+// The public list of employers to pick from (JOB-21). job_known.py gets and searches it.
+function knownBox(){
+ const k=seekin.known={box:el('div',''),said:el('p',''),list:el('div',''),by:el('div',''),asked:0,data:null};k.box.className='placeknown';k.said.role='status';k.list.className='placelist'
+ k.label=placeField('Find an employer by name','known',200);seekin.fields.known.type='search';seekin.fields.known.oninput=()=>{clearTimeout(k.timer);k.timer=setTimeout(findKnown,300)};seekin.fields.known.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(k.timer);findKnown()}}
+ k.label.hidden=true;k.box.append(k.label,k.said,k.list,k.by);return k.box
+}
+async function loadKnown(){
+ const current=session,k=seekin.known;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
+ if(current!==session||seekin.known!==k)return
+ const old=k.data,waits=!k.getting&&(k.lost||old?.getting),again=()=>{if(jobs.view==='places')k.poll=setTimeout(loadKnown,5000)}
+ if(!d){
+  if(old){if(waits)again();return}
+  const held=k.by.contains(document.activeElement);k.by.replaceChildren(el('p','The list of employers to pick from could not be read. '+lost),jobRowOf(jobButton('Try again',loadKnown,'known again')));if(held)k.by.querySelector('button').focus({preventScroll:true});return
+ }
+ if(waits&&!d.getting&&!seekin.fields.known.value.trim())k.said.textContent=d.day!==old.day||d.employers!==old.employers?'The list is here. Type a part of a name.':d.day?'The list did not change.':'No list came. You can try again.'
+ k.lost=false;k.data=d;if(JSON.stringify(old)!==JSON.stringify(d)||k.drawn!==k.getting)drawKnown();if(d.getting&&!k.getting)again()      // it was begun elsewhere, or its answer was lost
+}
+function drawKnown(){
+ const k=seekin.known,d=k.data,busy=k.getting||d.getting,held=[...k.by.querySelectorAll('a,button')].indexOf(document.activeElement),onButton=document.activeElement?.tagName==='BUTTON',a=el('a','Open the employer registry of career-ops'),b=el('a','Read the license'),p=el('p',''),from=el('p','')
+ a.href='https://github.com/career-ops-hq/career-ops';a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.className=b.className='away';b.href='https://creativecommons.org/licenses/by/4.0/';b.target='_blank';b.rel='noopener noreferrer';b.referrerPolicy='no-referrer';from.append(a,' ',b);k.label.hidden=!d.day
+ const get=jobButton(busy?'Getting the list…':d.day?'Get it again':'Get the list',getKnown,'get known');get.ariaDisabled=String(!!busy)
+ if(d.day)p.append(many(d.employers,'employer').replace(/^\d+/,d.employers.toLocaleString('en-US'))+' from the employer registry by the career-ops contributors, under CC BY 4.0. Atlas keeps the names and links it can read. Got on '+dayText(d.day)+'.')
+ else p.append('To find employers by name, Atlas can get a public list of about 36,000: the employer registry by the career-ops contributors, under CC BY 4.0. It is about 35 MB from GitHub, and nothing about you is sent.')
+ k.by.replaceChildren(p,from,...(d.fetching?[jobRowOf(get)]:d.day?[]:[el('p','Fetching is switched off on the PC, so Atlas gets nothing from outside.')]));k.drawn=k.getting
+ if(held>=0)(onButton?k.by.querySelector('button'):k.by.querySelectorAll('a,button')[held])?.focus({preventScroll:true})
+}
+async function getKnown(){
+ const k=seekin.known,current=session;if(k.getting||k.data.getting)return
+ k.getting=true;k.said.textContent='Getting the list. This can take some minutes.';drawKnown();let d=null,failed=''
+ try{d=await api('job-search/known/get',{},true)}catch(e){k.lost=!!e.lost;failed=e.lost?'Atlas did not answer. It may still be getting the list. This page looks again by itself.':e.message}
+ if(current!==session||seekin.known!==k)return
+ k.getting=false;k.said.textContent=failed||'The list is here. Type a part of a name.';await loadKnown();if(d&&seekin.known===k&&(document.activeElement===document.body||k.by.contains(document.activeElement)))seekin.fields.known.focus()
+}
+async function findKnown(){
+ const k=seekin.known,current=session,words=seekin.fields.known.value.trim(),mine=++k.asked;if(!words){k.list.replaceChildren();k.said.textContent='';return}
+ let d=null,failed='';try{d=await api('job-search/known/find',{words},true,15)}catch(e){failed=e.message}
+ if(current!==session||seekin.known!==k||mine!==k.asked)return
+ k.said.textContent=failed||(!d.total?'No employer on the list has this in its name. You can still paste the link of its jobs page below.':d.total>d.rows.length?'The first '+d.rows.length+' of '+d.total.toLocaleString('en-US')+'. Type more of the name to see fewer.':many(d.total,'employer')+'.')
+ k.list.replaceChildren(...(d?.rows||[]).map((r,n)=>{const b=jobButton('',()=>pickKnown(r),'known '+n);b.className='placepick';b.append(el('b',flat(r.name)),el('small',r.site+(r.held?' · on your list':'')));return b}))
+}
+function pickKnown(r){
+ const f=seekin.fields,k=seekin.known;if(placeWaits())return
+ clearTimeout(k.timer);k.asked++;f.link.focus();seekin.known.list.replaceChildren();seekin.known.said.textContent='';f.known.value='';f.link.value=r.link;f.titles.value='';f.town.value='';f.name.value=flat(r.name);seekin.looked=r.link;lookPlace()
 }
 function placeSay(k,text){const n=seekin.parts?.[k];if(!n)return;n.textContent=text||'';if(k==='said')seekin.parts.saidrow.className='jobtold'+(text?'':' quiet')}
 async function loadPlaces(){
@@ -90,7 +134,7 @@ async function lookPlace(){
  // A name the owner typed for this link stays.
  if(seekin.looked!==link){f.name.value=d.name;f.titles.value='';f.town.value=''}
  seekin.looked=link;seekin.titles.hidden=!d.words
- placeSay('told',d.found==null?d.why+'. You can add it all the same.':d.site+' lists '+(d.whole?many(d.found,'posting'):d.found+' postings or more')+' there.'+(d.found?'':' Check that it is the right page.')+(d.words?' Workday is read only in part, so name the titles you want.':'')+(d.name?' Check the name, then add it.':' Type the employer’s name, then add it.'))
+ placeSay('told',d.found==null?d.why+'. You can add it all the same.':d.site+' lists '+(d.whole?many(d.found,'posting'):d.found+' postings or more')+' there.'+(d.found?'':' Check that it is the right page.')+(d.words?' Workday is read only in part, so name the titles you want.':'')+(f.name.value?' Check the name, then add it.':' Type the employer’s name, then add it.'))
  f.name.focus()
 }
 const wordsOf=t=>t.split(',').map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean)
@@ -111,4 +155,4 @@ async function addWord(){
  if(!term){placeSay('asks','The words are missing.');f.word.focus();return}
  const n=seekin.data.words.length;if(await changePlace({do:'word',term},'Added: '+term+'.',n?{do:'take',kind:'words',n}:undefined,'asks')){f.word.value='';f.word.focus()}
 }
-function forgetPlaces(){const asked=(seekin.asked||0)+1;seekin.box?.replaceChildren();for(const k in seekin)delete seekin[k];seekin.asked=asked}
+function forgetPlaces(){clearTimeout(seekin.known?.timer);clearTimeout(seekin.known?.poll);const asked=(seekin.asked||0)+1;seekin.box?.replaceChildren();for(const k in seekin)delete seekin[k];seekin.asked=asked}

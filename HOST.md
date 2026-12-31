@@ -167,7 +167,7 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from a file.
 2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
 
-Once Atlas runs, the owner can also change the employers and the search words on the page, under **Where Atlas looks** (JOB-20), without a file.
+Once Atlas runs, the owner can also change the employers and the search words on the page, under **Where Atlas looks** (JOB-20), without a file. **Get the list** there downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. It is in no backup, and deleting it does no harm.
 
 Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
 
