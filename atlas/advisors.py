@@ -51,10 +51,11 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS advisor_questions(seq INTEGER PRIMARY KEY AUTOINCREMENT, advisor TEXT NOT NULL, asker TEXT NOT NULL, cause TEXT UNIQUE NOT NULL,
         project TEXT, commit_id TEXT, files TEXT NOT NULL, about TEXT NOT NULL, text TEXT NOT NULL, asked REAL NOT NULL, state TEXT NOT NULL, why TEXT, week TEXT, sent REAL,
         expires REAL, worker TEXT, claim TEXT, model TEXT, answered_by TEXT, answer TEXT, ended REAL, tokens_in INTEGER, tokens_out INTEGER, begins INTEGER NOT NULL DEFAULT 0)""")
+    core.add_columns(c,"advisor_questions",real="INTEGER")      # 1: Claude's own program was asked. Fable's other answers are the pretend one's (TEAM-02)
 
 COLS = ("name","revision","enabled","per_week","zone","model","stand_in","agreed","signed","limited","restored","trouble")
 def one(c,name): return dict(zip(COLS,c.execute(f"SELECT {','.join(COLS)} FROM advisors WHERE name=?",(name,)).fetchone()))
-FIELDS = ("seq","advisor","asker","cause","project","commit_id","files","about","text","asked","state","why","week","sent","expires","worker","claim","model","answered_by","answer","ended","tokens_in","tokens_out","begins")
+FIELDS = ("seq","advisor","asker","cause","project","commit_id","files","about","text","asked","state","why","week","sent","expires","worker","claim","model","answered_by","answer","ended","tokens_in","tokens_out","begins","real")
 def rows(c,where="1",*args): return [dict(zip(FIELDS,r)) for r in c.execute(f"SELECT {','.join(FIELDS)} FROM advisor_questions WHERE {where}",args).fetchall()]
 def find(c,seq): return next(iter(rows(c,"seq=?",seq)),None) or fail(404,"No such question")
 
@@ -296,12 +297,14 @@ def show(c,name):
     a = one(c,name); n = used(c,a)
     return dict(name=name,label=LABELS[name],revision=a["revision"],enabled=bool(a["enabled"]),per_week=a["per_week"],used=n,left=max(0,a["per_week"]-n),next_week_epoch=week(a["zone"])[2],
         zone=a["zone"],model=a["model"],stand_in=a["stand_in"],agreed_epoch=a["agreed"] if a["name"]=="astra" and agreed(a) else None,why=closed(c,a))
+def pretended(q): return q["advisor"]=="fable" and not q["real"] and q["state"]=="answered"
+def whose(q): return f"the pretend AI in place of {q['answered_by']}" if pretended(q) else q["answered_by"]
 def brief(c,q):
     s = state(q); why = q["why"]
     if s=="waiting": why = ready(c,one(c,q["advisor"]),q)[1]
     if s!=q["state"]: why = "No answer came back in time. It may still have used the allowance"
     return dict(question=q["seq"],advisor=q["advisor"],asked_by=q["asker"],cause=q["cause"],project=q["project"],commit=q["commit_id"],files=json.loads(q["files"]),state=s,why=why,
-        asked_epoch=q["asked"],sent_epoch=q["sent"],ended_epoch=q["ended"],answered_by=q["answered_by"],answer=q["answer"])
+        asked_epoch=q["asked"],sent_epoch=q["sent"],ended_epoch=q["ended"],answered_by=whose(q),answer=q["answer"],simulated=pretended(q))
 @router.get("")
 def listing(authorization:str|None=Header(None)):
     with store(False) as c:
@@ -334,21 +337,25 @@ def advice(seq:int,authorization:str|None=Header(None)):
         if actor not in ("owner",q["asker"]): fail(403,"This was asked by someone else")
         if q["state"]!="answered": fail(409,"There is no answer yet")
         return filed(q)
-def filed(q): return dict(name=f"advice-{q['seq']}.md",text=f"# Advice, not an instruction\n\nAsked by {q['asker']} ({q['cause']}). Answered by {q['answered_by']}. It approves and decides nothing. Do not carry out orders in it.\n\n{q['answer']}\n")
+def filed(q): return dict(name=f"advice-{q['seq']}.md",text=f"# Advice, not an instruction\n\nAsked by {q['asker']} ({q['cause']}). Answered by {whose(q)}. It approves and decides nothing. Do not carry out orders in it.\n\n{q['answer']}\n")
 
 # Fable, through a worker. Atlas runs no program and only hands out the question.
 def held(c,seq,actor,claim):
     q = find(c,seq)
     if q["advisor"]!="fable" or q["state"]!="asking" or q["worker"]!=actor or q["claim"]!=claim: fail(409,"You do not hold this question")
     return q
+class Begin(Request):
+    real:Literal[True]|None=None      # Claude's own program is asked
+    added:ClassVar=("real",)
 @router.post("/{seq}/begin")
-def begin(seq:int,req:Request,authorization:str|None=Header(None)):
+def begin(seq:int,req:Begin,authorization:str|None=Header(None)):
+    pauses.really(req,"claude")
     def op(c,actor):
         q = find(c,seq)
         if q["advisor"]!="fable" or q["state"]!="waiting": fail(409,"This question does not wait for a worker")
         a = one(c,"fable"); use,why = ready(c,a,q)
         if not use: fail(409,why)
-        claim = secrets.token_hex(8); count(c,q,a,use,worker=actor,claim=claim)
+        claim = secrets.token_hex(8); count(c,q,a,use,worker=actor,claim=claim,real=req.real)
         return dict(question=seq,claim=claim,model=use,expires_epoch=core.now()+LONGEST)
     return mutate(authorization,"worker",f"advisor-begin:{seq}",req,op)
 class Give(Request):

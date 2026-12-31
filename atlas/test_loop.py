@@ -207,7 +207,13 @@ class Running(unittest.TestCase):
                     l.c.agent = "builder"
                     with self.assertRaisesRegex(providers.Off,"which codex does not have"): l.c.command(seen["good"],"ok",provider="codex")
                     rows["three"] = {**rows["one"],"copy":str(projects_here.find("one","unit")[0].copy)}; said = json.loads((d/"projects.json").read_text()); (d/"projects.json").write_text(json.dumps({**said,"three":rows["three"]}))
-                    self.assertEqual(l.turn()[0],"work"); t = next(t for t in g.s.ok("overview")["tasks"] if t["id"]=="nowhere"); self.assertEqual((t["missing"],t["status"]),([],"review"))
+                    again = loop.Loop(g.s,None,g.worker,g.reviewer,["corrected"]); again.checks = False      # started anew, it takes back what it said before
+                    self.assertEqual(again.turn()[0],"work"); t = next(t for t in g.s.ok("overview")["tasks"] if t["id"]=="nowhere"); self.assertEqual((t["missing"],t["status"]),([],"review"))
+                    # Another computer without the project says so once and uses up no check of the result.
+                    whole = (d/"projects.json").read_text(); (d/"projects.json").write_text(json.dumps({k:v for k,v in said.items() if k!="three"})); other = loop.Loop(g.s,None,g.worker,g.reviewer,["corrected"])
+                    for _ in range(4): self.assertRaisesRegex(projects_here.Unknown,"three is not set up",other.turn)
+                    with contextlib.closing(sqlite3.connect(d/"atlas"/"atlas.db")) as db: self.assertEqual(db.execute("SELECT count(*) FROM task_checks WHERE task='nowhere'").fetchone()[0],0)
+                    (d/"projects.json").write_text(whole); self.assertEqual(l.turn()[0],"review")
             finally: g.s.stop()
     # TEAM-8
     def test_real_or_pretend_and_never_one_for_the_other(self):

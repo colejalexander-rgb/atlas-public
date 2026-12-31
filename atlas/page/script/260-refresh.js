@@ -26,7 +26,7 @@ async function refresh(){
  if(can('owner'))ws.append(serviceFormBox)
  place('Services')
  const waits=overview.tasks.filter(t=>!['accepted','cancelled'].includes(t.status)&&jobState(t)[1]).length
- ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+many(overview.attempts.length,'simulated attempt')+' · $0 paid provider spend'))
+ ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+(n=>[...(n.real?[many(n.real,'attempt')+' by a real AI']:[]),many(n.all-n.real,'simulated attempt')].join(' · '))({all:overview.attempts.length,real:overview.attempts.filter(a=>a.simulated===0).length})+' · $0 paid provider spend'))
  if(overview.presence?.enabled&&overview.presence.holds)ws.append(el('p','Automatic hold: '+overview.presence.holds+(overview.presence.returns_epoch?'. The first may start after '+moment(overview.presence.returns_epoch):'')))
  const late=(overview.schedules||[]).filter(s=>s.overdue)
  if(late.length)ws.append(el('p',late.map(s=>(s.backup?'Backup late: ':'Late: ')+s.title+', should have passed by '+moment(s.should_have_passed_by_epoch)).join(' · ')))

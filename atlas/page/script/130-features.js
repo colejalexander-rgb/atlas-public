@@ -81,9 +81,9 @@ function featureView(f,owner,c){
   item('Deployment',f.deployment?'recorded':'unknown',f.deployment?'Commit '+short(f.deployment.commit):f.simulated===false?'Acceptance is not a release.':'Acceptance on sample data is not a release.'),
   item('Rollback',f.rollback?'recorded':'not tried live','Plan: '+f.rollback_plan))
  more.append(el('h3','Demonstration and handoff'),el('p','Demonstration: '+said(f.demo)),el('p','Handoff: '+said(f.handoff)))
- more.append(el('h3','Attempts'),...f.attempts.map(a=>item(a.task+' · attempt '+a.number,a.outcome,a.evidence,(a.provider||'unknown')+' · model '+(a.model||'unknown')+' · effort '+(a.effort||'unknown')+' · commit '+short(a.commit))))
+ more.append(el('h3','Attempts'),...f.attempts.map(a=>item(a.task+' · attempt '+a.number,a.outcome,a.evidence,(a.provider||'unknown')+(a.simulated?' · pretend AI':' · real AI')+' · model '+(a.model||'unknown')+' · effort '+(a.effort||'unknown')+' · commit '+short(a.commit))))
  if(!f.attempts.length)more.append(el('p','No attempts are linked.'))
- more.append(el('h3','Usage and cost'),facts([['Simulated attempts',u.simulated_attempts],['Typed-in entries',u.typed_entries],['Fresh tokens',n(u.fresh_tokens)],['Output tokens',n(u.output_tokens)],
+ more.append(el('h3','Usage and cost'),facts([['Attempts by a real AI',u.real_attempts],['Attempts by the pretend AI',u.simulated_attempts],['Typed-in entries',u.typed_entries],[(u.real_attempts?'Real':'Pretend')+' fresh tokens',n(u.fresh_tokens)],[(u.real_attempts?'Real':'Pretend')+' output tokens',n(u.output_tokens)],
   ['Estimated cost',u.estimate_cents==null?'unknown':usd(u.estimate_cents)],['Observed cost',u.observed_cost_cents==null?'unknown':usd(u.observed_cost_cents)]]),el('p','Subscriptions are not split by feature, so cost here stays unknown.'))
  more.append(el('h3','History, '+many(f.history.length,'entry','entries')),...f.history.map(e=>item(e.seq+' · '+AtlasChain.told(e),e.actor,e.actual||'','Spec version '+e.version+' · commit '+short(e.commit)+' · '+new Date(e.at*1000).toLocaleString())))
  return box

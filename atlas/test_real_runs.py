@@ -35,6 +35,7 @@ class Real(ApiCase):
         self.ok("owner","crew/checker/versions/1/opinion",revision=3); self.refused(422,"judge","opinions/1/begin",provider="codex",real=True)
         self.assertFalse(self.ok("judge","opinions/1/begin",provider="claude",real=True)["simulated"])
         self.assertFalse(self.ok("judge","opinions/1/say",verdict="approved",evidence="x")["simulated"]); self.assertEqual(self.provider(),(False,2))
+        self.assertEqual([r["real"] for r in self.get("phone","overview")["reviews"]],[1]); self.assertEqual([o["real"] for o in self.get("phone","crew/checker/versions")["versions"][0]["opinions"]],[1])
     # SHOWN-3
     def test_the_worker_says_what_it_starts(self):
         for options,real in ((["--fake",'["python3","x"]'],None),(["--gate","g","--box","b"],True),(["--gate","g","--box","b","--stand-in","{}"],None),(["--gate","g","--box","b","--stand-in","{}","--fake",'["python3","x"]'],None)):

@@ -55,11 +55,11 @@ class Missing(Request):
 @router.post("/{id}/missing")
 def missing(id:str,req:Missing,authorization:str|None=Header(None)):
     """A worker's computer cannot do this job, so the page can say what is missing and where. It changes nothing about the job."""
+    if req.why is not None: req = req.model_copy(update=dict(why=pauses.LEFT_OUT if screen.hidden(req.why) else screen.tidy(req.why)))      # before it is stored as a request too
     def op(c,actor):
         t = core.task(c,id)
         if req.why is None: c.execute("DELETE FROM task_missing WHERE task=? AND worker=?",(id,actor)); return dict(task=id,why=None)
         if t["status"] not in ("ready","failed"): fail(409,"This job does not wait for a worker")
-        why = pauses.LEFT_OUT if screen.hidden(req.why) else screen.tidy(req.why)
-        c.execute("INSERT INTO task_missing VALUES(?,?,?,?) ON CONFLICT(task,worker) DO UPDATE SET why=excluded.why,at=excluded.at",(id,actor,why,core.now()))
-        return dict(task=id,why=why)
+        c.execute("INSERT INTO task_missing VALUES(?,?,?,?) ON CONFLICT(task,worker) DO UPDATE SET why=excluded.why,at=excluded.at",(id,actor,req.why,core.now()))
+        return dict(task=id,why=req.why)
     return mutate(authorization,"worker",f"missing:{id}",req,op)

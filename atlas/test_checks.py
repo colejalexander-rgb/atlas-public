@@ -138,6 +138,10 @@ class Surroundings(unittest.TestCase):
         c = self.commit(**{"followup.py":sample_work.EXPLAINED,"new.py":"x = 1\n","picture.png":b"\x89\0\1"}); a = self.around(c)
         self.assertEqual((a.files["before/followup.py"].decode(),a.files["after/followup.py"].decode()),("def add(saved, request):\n    raise NotImplementedError\n",sample_work.EXPLAINED))
         self.assertIn("after/new.py",a.files); self.assertNotIn("before/new.py",a.files); self.assertEqual(a.files["after/picture.png"],b"\x89\0\1"); self.assertEqual(a.left,()); self.assertIn("Nothing was left out",a.note); self.assertIn("after/test_followup.py\n",a.files["files.txt"].decode())
+    def test_a_name_that_no_disk_keeps_stands_apart(self):
+        at = os.fsencode(self.repo)+b"/"+b"\xff"*200
+        with open(at,"w") as f: f.write("x")
+        a = self.around(self.commit(**{"followup.py":sample_work.RIGHT})); name, = [n for n in a.files if n.startswith("apart/")]; self.assertEqual(a.files[name],b"x"); self.assertIn(name+"  is  ",a.note)
     def test_only_the_change_that_was_stored(self):
         c = self.commit(**{"followup.py":sample_work.RIGHT})
         with self.assertRaisesRegex(reading.Gone,"not the one"): self.around(c,diff="something else")

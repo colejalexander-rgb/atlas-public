@@ -20,6 +20,8 @@ def ask(fake,about,text,model,image=None,way=None):
         with tempfile.TemporaryDirectory(prefix="atlas-ask-") as folder:
             folder = Path(folder); (folder/"home").mkdir(); (folder/"work").mkdir()
             with (way() if way else contextlib.nullcontext()) as g, (Box(image,g) if image else contextlib.nullcontext()) as box:
+                if fake is None and g is None: raise Off("Claude's own program runs only in a sandbox with a gateway")
+                if fake is not None and g is not None and g.pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program")
                 said,code = checker.run([*start,*chosen.sign_in[1:]],folder,20,checker.subprocess.STDOUT,box)
                 if not chosen.included(code,said,gated=g is not None): return dict(outcome="failed",text=(why := "Claude is not signed in with a subscription"),pause=dict(reason="billing",detail=why))
                 left = True      # from here on it may have used the allowance

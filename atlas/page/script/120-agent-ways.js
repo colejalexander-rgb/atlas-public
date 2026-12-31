@@ -41,7 +41,7 @@ function wayState(a,v){
 }
 function opinion(o){
  const said={approved:'It would approve it',changes:'It would ask for changes'},stands=o.stands==='approved'?'to approve it':'to ask for changes'
- return 'Second opinion on "'+o.title+'": '+(said[o.state]?said[o.state]+'. '+(o.state===o.stands?'The verdict that stands is the same.':'The verdict that stands is '+stands+'.')+' Reason: '+o.evidence:o.state==='waiting'?'asked, no answer yet.':'no answer after three starts.')
+ return 'Second opinion on "'+o.title+'"'+(said[o.state]?o.real?' by a real AI':' by the pretend AI':'')+': '+(said[o.state]?said[o.state]+'. '+(o.state===o.stands?'The verdict that stands is the same.':'The verdict that stands is '+stands+'.')+' Reason: '+o.evidence:o.state==='waiting'?'asked, no answer yet.':'no answer after three starts.')
 }
 function waysList(a){
  const own=overview.identity.scopes.includes('owner'),press=(text,key,run)=>{const b=el('button',text);b.key=key;b.onclick=run;b.style.margin='4px 8px 4px 0';return b}
@@ -170,7 +170,7 @@ function runList(a){
  const at=x=>x.recorded_at??(Date.parse(x.at)/1000||0),mine=[...(asRead().attempts||[]),...asRead().reviews||[]].filter(x=>x.agent===a.id).sort((x,y)=>at(y)-at(x)),box=el('details',''),key='runs '+a.id
  const top=el('summary','Runs, '+mine.length);top.key=key;box.append(top,...mine.slice(0,20).map(x=>{
   const t=crew.tasks.find(t=>t.id===x.task)
-  if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,at(x)?moment(at(x)):'at an unknown time')
+  if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,(at(x)?moment(at(x)):'at an unknown time')+(x.real?' · real AI':' · pretend AI'))
   const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
   const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.verdict?'':x.simulated===0?' · real AI':' · pretend AI')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+(asked(x)?', asked for '+asked(x):'')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
   if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20?[el('p','And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))

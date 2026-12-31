@@ -94,20 +94,22 @@ class Coordinator:
     advice = False        # whether an advisor's answer is looked up for a job's next attempt
     box = None            # the sandbox image that every program and test runs in
     checks = "check"      # how the pretend checker behaves
-    def read(self,job,number,title,provider,agent=None,version=None,seconds=600):
+    def bring(self,job,number):
+        """What a reader is given: the change, the job's details and the project around it."""
+        got = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer); said = self.s.ok(f"tasks/{job}/details")
+        checker.complete(got["diff"])      # nothing else is worth reading then
+        return got["diff"],said["details"],reading.around(self.place(said)[0],got["base"],got["commit"],got["diff"]) if said["project"] else None
+    def read(self,job,number,title,provider,agent=None,version=None,seconds=600,brought=None):
         """Have an agent read a result, and return its verdict and reason. Sends nothing, except that a provider must pause."""
-        got = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer); diff = got["diff"]
-        own,said = self.own(agent,version),self.s.ok(f"tasks/{job}/details"); more = said["details"]
-        checker.complete(diff)      # nothing else is worth reading then
-        around = reading.around(self.place(said)[0],got["base"],got["commit"],diff) if said["project"] else None
+        diff,more,around = brought or self.bring(job,number); own = self.own(agent,version)
         text = screen.tidy(title)+(f"\n\n{more}" if more else "")
         if checker.hidden(title) or more and checker.hidden(more): text = "The text of this job is not shown."
         try: verdict,why = checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"],around)
         except checker.Paused as e: self.s.ok(f"providers/{provider}/pause",e.pause,token=self.worker); raise
         return verdict,(f"Read without {len(around.left)} files of the project, such as {screen.tidy(around.left[0])[:80]}. " if around and around.left else "")+why
-    def judge(self,task,a,note="",agent=None,provider="codex",version=None):
+    def judge(self,task,a,note="",agent=None,provider="codex",version=None,brought=None):
         """Have the result read and make up the review of it, without sending it."""
-        verdict,said = self.read(task["id"],a["number"],task["title"],provider,agent,version,task["max_seconds"])
+        verdict,said = self.read(task["id"],a["number"],task["title"],provider,agent,version,task["max_seconds"],brought)
         return dict(revision=task["revision"],number=a["number"],commit=a["commit"],verdict=verdict,evidence=(note+said)[:400],**({"agent":agent} if agent else {}))
     def review(self,task,a): self.s.ok(f"tasks/{task['id']}/review",self.judge(task,a),token=self.reviewer)
     def step(self,id):

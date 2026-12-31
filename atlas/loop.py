@@ -86,8 +86,9 @@ class Loop:
         self.checks,self.hold = checks,uuid.uuid4().hex      # hold: what Atlas knows this loop by, so that no other checks the same result meanwhile
         self.now,self.failed = None,{}      # the step under way, and the ones that failed: {(task, revision): (until, why)}
         self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
-        self.told = {}                      # what Atlas knows of the jobs that this computer cannot do: {task: why}
-        self.advice,self.c.advice,self.asked = advice,advice,set()      # whether this loop brings questions to Fable, and the causes it has seen to
+        self.owed,self.due,self.count = [],0,""      # what Atlas has not taken yet of an advisor's answer: (path, body, request), not before when, and what to say
+        self.told = None                    # what Atlas knows of the jobs that this computer cannot do: {task: why}
+        self.advice,self.c.advice,self.asked = advice,advice,{}      # whether this loop brings questions to Fable, and the causes it has seen to: {cause: not again before}
         self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
     def turn(self):
         """Do one step. Returns what it was and why."""
@@ -99,22 +100,24 @@ class Loop:
         for key,(due,_,_) in self.kept.items():      # its work is done and paid for, so it goes first
             if due<=clock and not d["controls"]["stopped"]: self.now = key; return self.send(key)
         if self.advice and not d["controls"]["stopped"]:
+            if self.owed and self.due<=clock: return self.hand()
             self.wish(d)
-            if said := self.advise(): return said
+            if not self.owed and (said := self.advise()): return said
         lacks = {t["id"]:no for t in d["tasks"] if t["agent"] and t["status"] in ("ready","failed","running") and (no := c.lacks(t))}; self.tell(d["tasks"],lacks)
         what,task,agent,why = pick(d,w if w["active"] else None,time.time(),self.checker,{k:v[1] for k,v in self.failed.items() if v[0]>clock},self.failed,self.checks,lambda t:lacks.get(t["id"]))
         if what=="wait": return what,why
         if what=="opinion":
-            self.now = name(task)
+            self.now = name(task); brought = c.bring(task["task"],task["number"]) if any(t["id"]==task["task"] and t.get("project") for t in d["tasks"]) else None
             c.s.ok(f"opinions/{task['seq']}/begin",dict(provider=agent["runs_on"],hold=self.hold,**self.model(agent["id"],task["version"])),token=c.reviewer)
-            verdict,said = c.read(task["task"],task["number"],task["title"],agent["runs_on"],agent["id"],task["version"],task["max_seconds"])
+            verdict,said = c.read(task["task"],task["number"],task["title"],agent["runs_on"],agent["id"],task["version"],task["max_seconds"],brought)
             c.s.ok(f"opinions/{task['seq']}/say",dict(verdict=verdict,evidence=said[:400],hold=self.hold),token=c.reviewer)
             return what,f"{agent['name']} on {agent['runs_on']}: version {task['version']} on {task['task']}, {verdict}"
         self.now = task["id"],task["revision"]
         attempts = [a for a in d["attempts"] if a["task"]==task["id"]]
         if what=="review":
+            brought = c.bring(task["id"],attempts[-1]["number"]) if task.get("project") else None      # a computer without the project may not use up a check
             c.s.ok(f"tasks/{task['id']}/check",dict(revision=task["revision"],number=attempts[-1]["number"],agent=agent["id"],provider=agent["runs_on"],hold=self.hold,**({"version":agent["version"]} if agent["version"] else {}),**self.model(agent["id"],agent["version"])),token=c.reviewer)
-            review = c.judge(task,attempts[-1],"Same provider as the work. " if attempts[-1]["provider"]==agent["runs_on"] else "",agent["id"],agent["runs_on"],agent["version"])
+            review = c.judge(task,attempts[-1],"Same provider as the work. " if attempts[-1]["provider"]==agent["runs_on"] else "",agent["id"],agent["runs_on"],agent["version"],brought)
             self.kept[self.now] = 0,{**review,"hold":self.hold},f"{agent['name']} on {agent['runs_on']}: {task['id']}, {review['verdict']}"
             return self.send(self.now)
         mode = self.modes[min(sum(a["outcome"] not in ("paused","interrupted") for a in attempts),len(self.modes)-1)]
@@ -130,11 +133,12 @@ class Loop:
             if t["status"] not in ("failed","review") or not t["agent"] or not (a := last.get(t["id"])): continue
             line = next((x.strip().removeprefix(isolated.WISH).strip() for x in a["evidence"].split("\n") if x.strip().startswith(isolated.WISH)),None)
             kind = "line" if line else "failures" if t["held"] and t["failures"] else None; cause = t["id"],a["number"],kind
-            if not kind or cause in self.asked: continue
-            self.asked.add(cause); tries = [x for x in d["attempts"] if x["task"]==t["id"]][-3:]
+            if not kind or self.asked.get(cause,0)>time.monotonic(): continue
+            tries = [x for x in d["attempts"] if x["task"]==t["id"]][-3:]
             question = (line or "This job failed again and again. What is the likely reason, and what should be tried next?")+f"\n\nThe job: {t['title']}\n"+"\n".join(f"Attempt {x['number']}, {x['outcome']}: {x['evidence']}" for x in tries)
-            code,_ = self.c.s.call("advisors/ask",dict(advisor="fable",question=question,kind=kind,task=t["id"]),token=self.c.worker)
-            if code>=500: self.asked.discard(cause)      # a refusal stands: the advisor is off, or the text may not leave
+            try: code,_ = self.c.s.call("advisors/ask",dict(advisor="fable",question=question,kind=kind,task=t["id"]),token=self.c.worker)
+            except OSError: code = 503
+            self.asked[cause] = float("inf") if code in (200,422) else time.monotonic()+SKIP      # 422: this text may never leave. Any other no can pass: the advisor is off, or too many wait
     def advise(self):
         """Bring the next question to Fable, if one may go now."""
         c = self.c; q = c.s.ok("advisors/next",token=c.worker)
@@ -142,27 +146,36 @@ class Loop:
         try: fake,way = c.ways.fake("claude","advise"),c.ways.gateway("claude",q["model"])
         except Off: return None      # this computer cannot ask, and nothing was counted
         self.now = f"question {q['question']}",0
-        held = c.s.ok(f"advisors/{q['question']}/begin",{},token=c.worker); text = c.s.ok(f"advisors/{q['question']}/sent?claim={held['claim']}",token=c.worker)
+        held = c.s.ok(f"advisors/{q['question']}/begin",{"real":True} if c.ways.real else {},token=c.worker); text = c.s.ok(f"advisors/{q['question']}/sent?claim={held['claim']}",token=c.worker)
         got = asking.ask(fake,text["about"],text["text"],held["model"],c.box,way)
-        if stop := got.pop("pause",None): c.s.ok("providers/claude/pause",stop,token=c.worker)
-        rid = uuid.uuid4().hex      # the same request until it is taken, as the answer cannot be asked for again
-        for tries in range(GIVE,0,-1):
-            try: code,said = c.s.call(f"advisors/{q['question']}/give",dict(claim=held["claim"],**got),token=c.worker,rid=rid)
+        stop = got.pop("pause",None); self.count = f"Question {q['question']} for {held['model']}: {got['outcome']}"
+        self.owed = [(path,body,uuid.uuid4().hex) for path,body in (("providers/claude/pause",stop),(f"advisors/{q['question']}/give",dict(claim=held["claim"],**got))) if body]
+        return self.hand(GIVE)
+    def hand(self,tries=1):
+        """Give Atlas what an advisor's question came to. It is kept while Atlas is stopped, busy or away, always as the same request, as the answer cannot be asked for again."""
+        no = None
+        while self.owed:
+            path,body,rid = self.owed[0]
+            try: code,said = self.c.s.call(path,body,token=self.c.worker,rid=rid)
             except OSError as e: code,said = 503,dict(detail=str(e))
-            if code<500 or tries==1: break
-            time.sleep(AGAIN)
-        if code!=200: raise RuntimeError(f"The answer to question {q['question']} was not taken, {code}: {said.get('detail')}")
-        return "question",f"Question {q['question']} for {held['model']}: {got['outcome']}"
+            if code>=500 or said.get("detail")==STOPPED:
+                tries -= 1
+                if tries>0 and code>=500: time.sleep(AGAIN); continue
+                self.due = 0 if code<500 else time.monotonic()+SEND; raise RuntimeError(f"{self.count}. It is kept for later, {code}: {said.get('detail')}")
+            self.owed.pop(0)
+            if code!=200: no = f"{self.count}. Atlas did not take it, {code}: {said.get('detail')}"
+        if no: raise RuntimeError(no)
+        return "question",self.count
     def model(self,agent,version): m = self.c.own(agent,version)["model"]; return {**({"model":m} if m else {}),**({"real":True} if self.c.ways.real else {})}
     def tell(self,tasks,lacks):
         """Say in Atlas what this computer is missing for a job, and take it back once it is there. Saying it is never worth stopping for."""
-        lacks = {t["id"]:lacks[t["id"]] for t in tasks if t["id"] in lacks and t.get("project")}
+        lacks = {t["id"]:lacks[t["id"]] for t in tasks if t["id"] in lacks and t.get("project") and t["status"]!="running"}
+        if self.told is None: self.told = {t["id"]:None for t in tasks if t.get("missing") and t["id"] not in lacks}      # perhaps said by this computer before the loop was started again
         for id in [*lacks,*(self.told.keys()-lacks.keys())]:
-            if self.told.get(id)==lacks.get(id): continue
+            if id in lacks and self.told.get(id)==lacks[id]: continue
             code,_ = self.c.s.call(f"tasks/{id}/missing",dict(why=lacks.get(id)),token=self.c.worker)
-            if code>=500: continue
-            if id in lacks: self.told[id] = lacks[id]
-            else: del self.told[id]
+            if id not in lacks and code<500: del self.told[id]
+            elif code==200: self.told[id] = lacks[id]
     def send(self,key):
         """Hand in a verdict. It is kept while Atlas is stopped, busy or away, and dropped when Atlas says no to it."""
         _,review,said = self.kept.pop(key); self.kept[key] = time.monotonic()+SEND,review,said      # last in line

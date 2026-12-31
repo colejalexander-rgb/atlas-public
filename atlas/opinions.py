@@ -23,7 +23,8 @@ def given(c,agent,version): return bool(c.execute("SELECT 1 FROM opinions WHERE 
 def state(c,seq,verdict): return verdict or ("given up" if starts(c,seq)>=MOST and not running(c,seq) else "waiting")
 def of(c,agent,version):
     """What one version said, beside the verdict that stands."""
-    return [dict(task=t,title=title,number=n,state=state(c,seq,v),evidence=e,stands=stands) for seq,t,title,n,v,e,stands in c.execute("""SELECT o.seq,o.task,t.title,o.number,o.verdict,o.evidence,r.verdict
+    return [dict(task=t,title=title,number=n,state=state(c,seq,v),evidence=e,stands=stands,real=real) for seq,t,title,n,v,e,stands,real in c.execute("""SELECT o.seq,o.task,t.title,o.number,o.verdict,o.evidence,r.verdict,
+        coalesce((SELECT real FROM task_checks k WHERE k.opinion=o.seq ORDER BY k.seq DESC LIMIT 1),0)
         FROM opinions o JOIN tasks t ON t.id=o.task JOIN task_reviews r ON r.task=o.task AND r.number=o.number WHERE o.agent=? AND o.version=? ORDER BY o.seq""",(agent,version)).fetchall()]
 def waiting(c):
     """Opinions the loop may start, the oldest first."""

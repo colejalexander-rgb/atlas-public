@@ -100,7 +100,7 @@ class Opinions(ApiCase):
         self.say(code=409); self.begin(who="owner",code=403); self.begin(who="robot",code=403); self.begin(provider="claude",code=409); self.assertEqual(self.see()["jobs"],{})
         self.begin(); self.assertEqual(self.see()["jobs"],{"codex":1}); self.say(who="other",code=409); self.say(evidence="ghp_"+"a"*36,code=422)
         self.refused(409,"judge","tasks/t/review",revision=self.rev("t"),number=1,commit="b"*40,verdict="approved",evidence="x",agent="checker")      # an opinion is no announced check
-        self.say(); self.say(code=409); self.begin(code=409); self.assertEqual(keep(),was); self.assertEqual(self.said(),[dict(task="a",title="Job a",number=1,state="changes",evidence="Too long",stands="approved")])
+        self.say(); self.say(code=409); self.begin(code=409); self.assertEqual(keep(),was); self.assertEqual(self.said(),[dict(task="a",title="Job a",number=1,state="changes",evidence="Too long",stands="approved",real=0)])
     def test_what_holds_a_check_holds_an_opinion_and_three_starts_end_it(self):
         self.work("a"); self.write(); self.ask(); self.ok("owner","crew/checker/switch",revision=self.see()["revision"],enabled=False); self.assertIn("switched off",self.begin(code=409)["detail"]); self.ok("owner","crew/checker/switch",revision=self.see()["revision"],enabled=True)
         self.ok("owner","controls/stop"); self.begin(code=403); self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"])

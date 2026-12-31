@@ -118,6 +118,7 @@ def show(c,id,attempts,typed):
     told = [dict(zip(("text","who"),explain(r,name)),name=name) for name in stops]+([told_late(late)] if late else [])
     order = ["implementer","reviewer","owner"]; turn = min(told,key=lambda b:(b["name"]=="owner decision",order.index(b["who"]),b["name"] not in ("outdated inputs","implementation"),(r["checks"].get(b["name"]) or {}).get("status")!="failed",b["name"] not in r["criteria"])) if told else None
     mine = [a for a in attempts if a["task"] in r["tasks"]]; owner = next((e for e in reversed(history) if e["kind"]=="owner"),None)
+    real = [a for a in mine if not a["simulated"]]      # their tokens are never added to the pretend ones
     at = stage(r,history,stops)
     if late: at = "reopened" if at in ("accepted","complete","reopened") else "in progress"
     total = lambda rows,key: None if not rows or any(a[key] is None for a in rows) else sum(a[key] for a in rows)
@@ -127,16 +128,16 @@ def show(c,id,attempts,typed):
         **{k:r[k] for k in ("request","scope","exclusions","spec","baseline","tasks","rollback_plan","author","commit","review","deviations","demo","handoff")},
         owner=owner and dict(decision=owner["decision"],commit=owner["commit"],at=owner["at"],counts=r["owner_accepted_commit"]==r["commit"]),
         deployment=r.get("deployment"),rollback=r.get("rollback"),release_blockers=[b for b in judge(r,True) if b not in stops or b in r["criteria"]],
-        attempts=[{k:a[k] for k in ("task","number","provider","model","effort","outcome","evidence","commit","duration_ms","recorder")} for a in mine],
-        usage=dict(simulated_attempts=len(mine),**{k:total(mine,k) for k in usage.TOKENS},typed_entries=sum(e["task"] in r["tasks"] for e in typed),estimate_cents=None,observed_cost_cents=None),
+        attempts=[{k:a[k] for k in ("task","number","provider","model","effort","outcome","evidence","commit","duration_ms","recorder","simulated")} for a in mine],
+        usage=dict(simulated_attempts=len(mine)-len(real),real_attempts=len(real),**{k:total(real or mine,k) for k in usage.TOKENS},typed_entries=sum(e["task"] in r["tasks"] for e in typed),estimate_cents=None,observed_cost_cents=None),
         history=[dict(seq=e["seq"],at=e["at"],actor=e["actor"],kind=e["kind"],version=e["version"],commit=e["commit"],about=e.get("criterion") or e.get("decision") or e.get("status"),**{k:e[k] for k in ("status","actual","evidence","approved") if k in e}) for e in history])
 
-ATTEMPT = ("task","number","provider","model","effort","outcome","evidence","fresh_tokens","cached_tokens","output_tokens","duration_ms","commit","recorder")
+ATTEMPT = ("task","number","provider","model","effort","outcome","evidence","fresh_tokens","cached_tokens","output_tokens","duration_ms","commit","recorder","simulated")
 @router.get("")
 def features(authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"read"); current(c)
-        attempts = [dict(zip(ATTEMPT,r)) for r in c.execute("SELECT task,number,provider,model,effort,outcome,evidence,fresh_tokens,cached_tokens,output_tokens,duration_ms,commit_id,recorder FROM attempts ORDER BY task,number")]
+        attempts = [dict(zip(ATTEMPT,r)) for r in c.execute("SELECT task,number,provider,model,effort,outcome,evidence,fresh_tokens,cached_tokens,output_tokens,duration_ms,commit_id,recorder,simulated FROM attempts ORDER BY task,number")]
         typed = usage.view(c,[])["typed"]
         return dict(simulated=True,features=[show(c,i,attempts,typed) for i, in c.execute("SELECT id FROM features ORDER BY id").fetchall()])
 

@@ -36,7 +36,7 @@ Claude's own program can also be given one job for real ([GATE-03](../process/sp
 
 A job may name a project and one of its tests ([TEAM-01](../process/specs/TEAM-01.md)). What the names mean stands in the file that `ATLAS_PROJECTS` names, on the worker's computer only: the folder, the test's command and the files no job may change. Without that project there, the job waits and the page says on which computer it is missing. Jobs that name none use `--repo`. The Code Reviewer gets plain copies of the whole project before and after the change (`reading.py`). Instruction files that the change adds or edits stand apart there, so that they steer nobody. `loop.py --gate atlas-gate --stand-in ...` gives every step a gateway too, for a rehearsal.
 
-The loop also brings Fable's questions to the pretend Claude (`asking.py`, [ADVISE-01](../process/specs/ADVISE-01.md)), without tools and with nothing to read but the question. It asks one by itself when a job has failed three times in a row, or when a result has a line that begins with `Question for an advisor:`. The job's next attempt gets the answer, marked as advice.
+The loop also brings Fable's questions to the pretend Claude (`asking.py`, [ADVISE-01](../process/specs/ADVISE-01.md)), without tools and with nothing to read but the question. It asks one by itself when a job has failed three times in a row, or when a result has a line that begins with `Question for an advisor:`. The job's next attempt gets the answer, marked as advice. While a question is out, up to 14 minutes, that loop does nothing else.
 
     python sample_work.py make /tmp/sample-repo
     ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \

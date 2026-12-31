@@ -25,6 +25,6 @@
 2. SHOWN-2. A check. An agent's check or opinion by a real program is stored and answered as real. Test: atlas/test_real_runs.py.
 3. SHOWN-3. The worker's word. isolated.py and the loop say real exactly when the provider's own program is started and no stand-in answers it. Test: atlas/test_real_runs.py.
 4. SHOWN-4. Counted apart. Usage lists hold real and pretend runs on separate lines, with none left out, and a provider's row says how many real runs and checks it had and when the last one began. Test: atlas/test_real_runs.py.
-5. SHOWN-5. On the page. Each of these places says in words whether it was real, at 320, 390, 768 and 1440 pixels in both themes, and no text claims that only a pretend AI can run once a real one has. Test: atlas/smoke_browser.py and test_page.py.
+5. SHOWN-5. On the page. Each of these places says in words whether it was real, at 320, 390, 768 and 1440 pixels in both themes, and no text claims that only a pretend AI can run once a real one has. Test: atlas/smoke_real_ai.py.
 
 **Rollback target.** Revert the implementation commits. The column simulated is as old as Atlas, and the new column of the checks stays and is ignored.

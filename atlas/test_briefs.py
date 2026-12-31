@@ -28,7 +28,7 @@ class Briefs(ApiCase):
         self.ok("phone","tasks",id="a",title="x",project="sample",test="unit"); say = lambda why,who="robot",**k:self.post(who,"tasks/a/missing",why=why,**k)
         self.assertEqual(self.task("a")["missing"],[]); say("The project sample is not set up"); before = self.task("a")
         self.assertEqual([(m["worker"],m["why"]) for m in before["missing"]],[("robot","The project sample is not set up")]); self.assertEqual((before["revision"],before["status"]),(1,"ready"),"It changes nothing about the job")
-        say("password: hunter2-Example9"); self.assertNotIn("hunter2",str(self.get("phone","overview"))); say(None); self.assertEqual(self.task("a")["missing"],[])
+        say("password: hunter2-Example9"); self.assertNotIn("hunter2",str(self.get("phone","overview"))+str(self.sql("SELECT payload FROM request_log"))); say(None); self.assertEqual(self.task("a")["missing"],[])
         for who in ("phone","meter"): self.assertEqual(say("x",who).status_code,403,who)
         self.refused(404,"robot","tasks/zz/missing",why="x"); self.refused(422,"robot","tasks/a/missing",why="x"*201); self.refused(422,"robot","tasks/a/missing")
         say("x"); self.assertEqual(self.claim("a",brief=self.task("a")["brief"]).status_code,200); self.assertEqual(self.task("a")["missing"],[]); self.assertEqual(say("x").status_code,409)
