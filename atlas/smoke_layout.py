@@ -2,34 +2,9 @@
 import os, sys, tempfile
 from playwright.sync_api import TimeoutError, sync_playwright
 import acceptance
-from browser_case import tab
+from browser_case import CHECK, LISTS, tab
 
 TOKEN = "test-layout-owner-secret-"*2
-# Runs in the page. Returns what is wrong with the visible workspace.
-CHECK = """(phone)=>{
- const bad=[], root=document.documentElement
- if(root.scrollWidth>innerWidth)bad.push('scrolls sideways: '+root.scrollWidth+' > '+innerWidth)
- const rgb=s=>{const m=s.match(/[\\d.]+/g).map(Number);return m.length<4?[...m,1]:m}
- const over=(a,b)=>[0,1,2].map(i=>a[i]*a[3]+b[i]*(1-a[3])).concat(1)
- const behind=n=>{const layers=[];for(;n;n=n.parentElement){const s=getComputedStyle(n);if(s.backgroundImage!=='none')return null;const c=rgb(s.backgroundColor);if(c[3])layers.push(c);if(c[3]===1)break}
-  return layers.reverse().reduce((b,c)=>over(c,b),[255,255,255,1])}
- const light=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b}
- for(const n of document.querySelectorAll('body *')){
-  const box=n.getBoundingClientRect(),s=getComputedStyle(n)
-  if(!box.width||!box.height||s.visibility==='hidden')continue
-  const text=[...n.childNodes].filter(x=>x.nodeType===3).map(x=>x.data).join('').trim(),name=n.tagName+' "'+(text||n.id).slice(0,40)+'"'
-  if(box.right>innerWidth+1||box.left<-1)if(!n.closest('pre,svg'))bad.push(name+' leaves the screen')
-  if(text&&!n.closest('svg')){
-   const back=behind(n);if(back){const fore=over(rgb(s.color),back),[a,b]=[light(fore),light(back)].sort((x,y)=>y-x),ratio=(a+.05)/(b+.05)
-    const large=parseFloat(s.fontSize)>=24||(parseFloat(s.fontSize)>=18.66&&s.fontWeight>=700)
-    if(ratio<(large?3:4.5))bad.push(name+' contrast '+ratio.toFixed(2))}}
-  // Tapping the words beside a tick box ticks it, so its label is what a finger has to hit.
-  const target=n.type==='checkbox'&&n.closest('label')||n,tall=target.getBoundingClientRect().height
-  if(phone&&n.matches('button,input,select,summary')&&tall<40)bad.push(name+' is only '+Math.round(tall)+' px high')
-  if(n.matches('input,select')&&!n.labels.length&&!n.ariaLabel)bad.push(name+' has no label')
- }
- return [...new Set(bad)]
-}"""
 DNS = """()=>showLive({identity:{scopes:['read']},dns:{resolvers:[{name:'sample',fresh:true,state:'answering',blocking:'enabled',heard_at:0,
     days:[1,2,3,4,5,6,7,8,9].map(n=>({date:'day '+n,checks:1,answered_pct:100}))}]}})"""
 # The status and the stop switch stay in reach, and the sections are where each width puts them.
@@ -108,7 +83,7 @@ with tempfile.TemporaryDirectory() as d:
                         for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):
                             if app: page.locator("#apps").get_by_text(app,exact=True).click()
                             if name=="Usage" and not page.get_by_label("Provider",exact=True).is_visible(): page.get_by_text("Add a reading").click()
-                            note(f"{width} {theme} {app or name}",page.evaluate(CHECK,width<700))
+                            note(f"{width} {theme} {app or name}",page.evaluate(CHECK,width<700)+page.evaluate(LISTS))
             # The letters of another system are wider. A long computer name still fits on the smallest phone.
             page.set_viewport_size({"width":320,"height":844}); tab(page,"Status").click(); page.evaluate("document.body.style.letterSpacing='1px'")
             note("320 wider letters",page.evaluate(CHECK,True)); page.evaluate("document.body.style.letterSpacing=''")

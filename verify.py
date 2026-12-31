@@ -48,6 +48,9 @@ if __name__ == "__main__":
     if chosen.browser_only: gates = []
     if chosen.browser or chosen.browser_only:
         gates += [("atlas",[python,"-B","smoke_browser.py"]),("atlas",[python,"-B","smoke_layout.py"]),("atlas",[python,"-B","smoke_orbit.py"]),("atlas",[python,"-B","smoke_today.py"]),("atlas",[python,"-B","smoke_agents.py"]),("atlas",[python,"-B","smoke_chain.py"]),("atlas",[python,"-B","smoke_balance.py"]),("atlas",[python,"-B","smoke_pace.py"]),("atlas",[python,"-B","smoke_panel.py"]),("atlas",[python,"-B","smoke_followups.py"]),("atlas",[python,"-B","smoke_features.py"]),("atlas",[python,"-B","smoke_changes.py"]),("atlas",[python,"-B","smoke_states.py"]),("atlas",[python,"-B","smoke_services.py"]),("atlas",[python,"-B","smoke_search.py"]),("atlas",[python,"-B","smoke_crewmap.py"]),("atlas",[python,"-B","smoke_fuel.py"]),("atlas",[python,"-B","smoke_jobs.py"]),("atlas",[python,"-B","smoke_versions.py"]),("atlas",[python,"-B","smoke_place.py"]),("atlas",[python,"-B","smoke_tasks.py"]),("atlas",[python,"-B","smoke_modes.py"]),("atlas",[python,"-B","smoke_apps.py"]),("atlas",[python,"-B","smoke_passkeys.py"]),("atlas",[python,"-B","smoke_chat.py"]),("atlas",[python,"-B","smoke_gig.py"]),("atlas",[python,"-B","smoke_jobsearch.py"]),("atlas",[python,"-B","smoke_jobfetch.py"]),("atlas",[python,"-B","smoke_finance.py"]),("atlas",[python,"-B","smoke_bank.py"]),("atlas",[python,"-B","smoke_ledger_edit.py"]),("atlas",[python,"-B","smoke_burble.py"]),("atlas",[python,"-B","smoke_ownapps.py"]),("atlas",[python,"-B","smoke_real.py"]),("atlas",[python,"-B","smoke_resale.py"]),("atlas",[python,"-B","smoke_push.py"])]
+        # GitHub runs this one as a job of its own. The gates have another home folder, where Playwright's copy is not found.
+        if os.environ.get("WEBKIT_PATH"): gates.append(("atlas",[python,"-B","smoke_safari.py"]))
+        else: print("Left out: the pages in Safari's engine. Set WEBKIT_PATH to WebKit's pw_run.sh to run them.")
     sys.path.insert(0,str(root/"process"))
     from copies import differences
     if drift := differences(): sys.exit("Copied files need attention:\n"+"\n".join(drift))
@@ -69,7 +72,7 @@ if __name__ == "__main__":
         """One gate in its own copy of the source, so gates can run side by side."""
         folder,cmd,*extra = gate; began = time.monotonic()
         with tempfile.TemporaryDirectory() as tmp:
-            env = {k:os.environ[k] for k in ("PATH","SYSTEMROOT","PATHEXT","LD_LIBRARY_PATH","LANG","CHROMIUM_PATH") if k in os.environ}
+            env = {k:os.environ[k] for k in ("PATH","SYSTEMROOT","PATHEXT","LD_LIBRARY_PATH","LANG","CHROMIUM_PATH","WEBKIT_PATH") if k in os.environ}
             env.update(HOME=tmp,USERPROFILE=tmp,TMPDIR=tmp,TEMP=tmp,TMP=tmp,PYTHONDONTWRITEBYTECODE="1",NO_PROXY="127.0.0.1,localhost")
             shutil.copy(root/"compose.yaml",tmp)
             if folder == "process":
