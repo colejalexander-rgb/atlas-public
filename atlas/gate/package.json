@@ -2,9 +2,12 @@
   "name": "atlas-gate",
   "version": "1.0.0",
   "private": true,
-  "description": "The proxy inside the agents' gateway. gate.Dockerfile installs exactly what package-lock.json names.",
+  "description": "The proxy inside the agents' gateway. gate.Dockerfile installs exactly what package-lock.json names. The override brings zod with GHSA-mrhx-c7xc-m3w5 fixed. Take it out when sandbox-runtime asks for zod 4.6.6 or later itself.",
   "license": "UNLICENSED",
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.84"
+  },
+  "overrides": {
+    "zod": "4.6.6"
   }
 }
