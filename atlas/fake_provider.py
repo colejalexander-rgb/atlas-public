@@ -40,6 +40,7 @@ def main():
         if name=="claude": print(json.dumps(dict(loggedIn=True,authMethod="api_key" if mode=="key" else "oauth_token" if mode=="token" or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") else "claude.ai")))
         else: print("Logged in using an API key" if mode=="key" else "Logged in using ChatGPT",file=sys.stderr)
         return 0
+    model = args[args.index("--model")+1] if "--model" in args else "fake-model"
     told = max((x for x in args if x.startswith("Do this one job from Atlas")),default="",key=len)      # repeated, so the log shows what it was given
     if mode in ("check","unclear"): told = pretend_check(max((x for x in args if x.startswith("Check one result from Atlas")),default="",key=len),mode)
     if mode in ("ok","wrong","corrected","hang","extra","nousage"):
@@ -52,7 +53,7 @@ def main():
         result = dict(type="result",subtype="success",is_error=bad,result="You've hit your session limit" if bad else "Pretend work. "+told,total_cost_usd=0.12,
                       usage=dict(input_tokens=100,cache_creation_input_tokens=20,cache_read_input_tokens=300,output_tokens=50))
         if mode=="nousage": del result["usage"]
-        say(dict(type="system",subtype="init",model="fake-model",apiKeySource="none"),dict(type="rate_limit_event",rate_limit_info=limit),result)
+        say(dict(type="system",subtype="init",model=model,apiKeySource="none"),dict(type="rate_limit_event",rate_limit_info=limit),result)
         return int(bad)
     say(dict(type="thread.started",thread_id="fake"),dict(type="turn.started"))
     if mode in ("quota","credits"):

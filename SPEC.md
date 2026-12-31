@@ -154,6 +154,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-07](process/specs/FIN-07.md) | The owner changes transactions, limits, commitments, bills and accounts, with undo | FIN-04, FIN-05, FIN-06 |
 | [FIN-08](process/specs/FIN-08.md) | What a month costs and brings in and where that is heading, what each day cost and how much is left per day. The arithmetic | FIN-02, FIN-03, FIN-07 |
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
+| [SUBS-01](process/specs/SUBS-01.md) | Which charges come again and again, which cost more than a year ago and which are easy to have forgotten, with the reason. The arithmetic, not yet on the page | FIN-02, FIN-03, FIN-08 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |
 | [JOB-11](process/specs/JOB-11.md) | Employers on eight more hiring systems are read as the others are | JOB-07. Cole's request of 30 December |
 | [FIN-05](process/specs/FIN-05.md) | The owner's finance records on Atlas's page, read only, with their age and what is not known | None, Cole's request of 30 December |
@@ -167,6 +168,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [INCOME-02](process/specs/INCOME-02.md) | The resale test on a page: one item in a few fields, the answer at once, and the verdict after 20 | INCOME-01. Cole's choice of 30 December |
 | [INCOME-03](process/specs/INCOME-03.md) | What every income experiment shares: limits, rules that lock, records and one verdict | INCOME-01. The owner's request of 30 December |
 | [INCOME-04](process/specs/INCOME-04.md) | Atlas keeps the owner's income experiments: written, started when complete, recorded and ended with an outcome | INCOME-03. The owner's yes to the plan, 30 December |
+| [INCOME-05](process/specs/INCOME-05.md) | Atlas collects open government surplus auctions in the states the owner names, and shortlists them by plain rules | INCOME-04. Off until the owner types a free key |
 | [ORBIT-01](process/specs/ORBIT-01.md) | The Orbit redesign: what needs the owner, the agents and development progress on one first page, and the apps inside the same frame | Cole's request of 30 December. The owner's yes before it is installed |
 | [REF-01](process/specs/REF-01.md) | The larger refactor after the review of 30 December: the same Atlas in parts that several can change at once | ARCH-01. Cole's request of 30 December |
 | [PAGE-01](process/specs/PAGE-01.md) | On an installed Atlas the owner sees only real things, and reaches the apps with one tap on a phone | Cole's request of 30 December |
@@ -179,6 +181,8 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |
 | [DEV-03](process/specs/DEV-03.md) | One command starts a new project with a running page, its rules, the design directive and its checks, public or private | DEV-01. The owner's yes for each new repository |
 | [DEPS-01](process/specs/DEPS-01.md) | GitHub proposes newer versions of the outside code Atlas pins, a few a month, and merges none | Cole's yes of 30 December. The owner's yes for each merge |
+| [TEAM-01](process/specs/TEAM-01.md) | A job names its project, test and details, an agent its model, and the Code Reviewer sees the files around a change | Cole's yes of 30 December. GATE-03. The owner's yes for each first real use |
+| [ADVISE-01](process/specs/ADVISE-01.md) | Agents and the owner ask two costly AIs a few saved questions a week, inside limits the owner sets | Cole's yes of 30 December. TEAM-01, CHAT-01. The owner's sign-in and yes before the first real question |
 
 ## LOC-01 v1
 
