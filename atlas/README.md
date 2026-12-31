@@ -30,6 +30,8 @@ With `--box atlas-box` the program, its test and the check run in a throwaway co
 
 With `--gate atlas-gate` a provider's program in that container also gets a gateway to its provider and to nothing else (`gate.py`, [GATE-01](../process/specs/GATE-01.md)). The program holds a placeholder. The gateway is a second container that puts the real sign-in on each request on its way out, and the test of the work gets none. Build its image once with `docker build -f atlas/gate.Dockerfile -t atlas-gate .`. It allows only the provider's own requests, reads each one before it goes out, and refuses one that asks the provider to reach another site. Real providers are switched off, so a gateway only leads to the stand-in that `--stand-in` names (`fake_upstream.py`), on a Docker network that leads nowhere else, and it takes only a made-up sign-in, one that begins with `made-up-`.
 
+The real Claude Code program can be rehearsed the same way, without an account ([GATE-02](../process/specs/GATE-02.md)). `docker build -f atlas/box-claude.Dockerfile -t atlas-box-claude .` puts one pinned version into a sandbox image, and `test_gate.py` then runs it through a whole turn against a stand-in that plays Anthropic. Nothing is switched on by that.
+
     python sample_work.py make /tmp/sample-repo
     ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \
       --work "[\"python\", \"$PWD/sample_work.py\"]" --test '["python", "test_followup.py"]'

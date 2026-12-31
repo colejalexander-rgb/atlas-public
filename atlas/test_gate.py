@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 import box, checker, gate, gatekeeper, isolated, providers
 
-HERE,BOX,GATE = Path(__file__).resolve().parent,"atlas-box","atlas-gate"
+HERE,BOX,GATE,CLAUDE = Path(__file__).resolve().parent,"atlas-box","atlas-gate","atlas-box-claude"
 def base():
     """The server and helpers of test_isolated.py, as a copy of their own: test_box.py takes that file's class away when it is loaded first."""
     spec = importlib.util.spec_from_file_location("test_isolated_for_gate",HERE/"test_isolated.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m.Worker
@@ -14,6 +14,7 @@ Worker = base()
 def have(image): return subprocess.run(["docker","image","inspect",image],capture_output=True).returncode==0
 READY = sys.platform=="linux" and bool(shutil.which("docker") and shutil.which("git")) and have(BOX) and have(GATE)
 if os.environ.get("ATLAS_NEEDS_BOX") and not READY: raise RuntimeError("The sandbox or gateway image is missing, so GATE-01 would go untested")
+if os.environ.get("ATLAS_NEEDS_CLAUDE") and not (READY and have(CLAUDE)): raise RuntimeError("The sandbox image with the real program is missing, so GATE-02 would go untested")
 os.environ["ATLAS_BOX_LABEL"] = f"test-{os.getpid()}"      # other tests may use Docker at the same time
 SIGN_IN = "made-up-sign-in-"+"0123456789"*3                # no real sign-in. The stand-in knows the same one
 PLAN = dict(hosts=["api.example.test:443"],allow=[["POST","/v1/messages"]],most=3,key=SIGN_IN)
@@ -69,9 +70,19 @@ class Deciding(unittest.TestCase):
             with self.subTest(bad): verdict,line = read(**{"model":"m","messages":[],**bad}); self.assertEqual((verdict["action"],verdict["status"],line["allowed"]),("deny",403,False)); self.assertIn(why,line["why"]); self.assertNotIn("credential",verdict)
         for raw in (b"not json",b"[]",b'"text"',b"["*5000,b'{"model":"a","mcp_servers":[],"model":"b"}',b'{"a":{"b":1,"b":2}}',b'{"a":NaN}',b'{"a":-Infinity}','{"a":1}'.encode("utf-16"),b'\xef\xbb\xbf{"a":1}',b'{"a":"\xff"}'): self.assertIn("not what this provider takes",read(raw=raw)[1]["why"])
         self.assertEqual(read(cut=True,**own)[0]["status"],413)
+        # GATE-9: an instruction between the messages may say the effort and how long it stays, as the real program sends it, and nothing else
+        told = lambda **m:dict(model="m",messages=[dict(role="user",content="x"),dict(role="system",**m)])
+        for fine in (dict(content=[dict(type="text",text="x",cache_control=dict(type="ephemeral"))],output_config=dict(effort="medium")),dict(content="x",output_config={},clear_at="next_user_message"),dict(content="x",output_config=dict(effort=None),clear_at=None),dict(content="x",output_config=None)):
+            with self.subTest(fine): self.assertEqual(read(**told(**fine))[0]["action"],"allow")
+        for bad in (dict(content="x",output_config=dict(format=dict(type="json_schema"))),dict(content="x",output_config="high"),dict(content="x",output_config=[]),dict(content="x",output_config=dict(effort=dict(a=1))),dict(content="x",output_config=dict(effort="x"*25)),dict(content="x",clear_at=dict(a=1)),dict(content="x",clear_at="Never!"),dict(output_config=dict(effort="low")),dict(content="x",tools=[]),dict(content=[dict(type="image",source=dict(type="base64",data="AA=="))]),
+                    dict(content=[dict(type="tool_use",id="a",name="b",input={})]),dict(content=None)):
+            with self.subTest(bad): self.assertEqual(read(**told(**bad))[0]["action"],"deny")
+        self.assertEqual(read(model="m",messages=[dict(role="user",content="x",output_config=dict(effort="low"))])[0]["action"],"deny"); self.assertEqual(read(model="m",messages=[dict(role="assistant",content="x",clear_at="never")])[0]["action"],"deny")
+        claude = providers.PROVIDERS["claude"]; token = json.dumps(dict(loggedIn=True,authMethod="oauth_token"))      # GATE-7: what the real program says of a placeholder counts only behind a gateway
+        self.assertEqual([claude.included(0,token),claude.included(0,token,gated=True),claude.included(1,token,gated=True),claude.included(0,json.dumps(dict(authMethod="api_key")),gated=True),claude.included(0,json.dumps(dict(authMethod="claude.ai")),gated=True)],[False,True,False,False,True])
         self.assertIn("does not know",read(q=1)[1]["why"]); self.assertIn("not what this provider takes",read(model="m")[1]["why"]); self.assertIn("not what this provider takes",read(messages=[])[1]["why"])
         # A header that would name another workspace or another payer is taken off. The others stay.
-        k = gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"drops":gate.ROUTES["claude"].drops}))); k.decide({**ask(1),"headers":{"anthropic-version":["1"],"anthropic-beta":["x"],"Anthropic-Workspace-Id":["w"],"anthropic-user-profile-id":["p"],"anthropic_workspace_id":["w"],"Anthropic.User.Profile_Id":["p"],"anthropic_beta":["x"],"x-app":["cli"]}})
+        k = gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"drops":gate.ROUTES["claude"].drops}))); k.decide({**ask(1),"headers":{"anthropic-version":["1"],"anthropic-beta":["x"],"Anthropic-Workspace-Id":["w"],"anthropic-user-profile-id":["p"],"anthropic_workspace_id":["w"],"Anthropic.User.Profile_Id":["p"],"anthropic_beta":["x"],"anthropic-dangerous-direct-browser-access":["true"],"x-app":["cli"]}})
         self.assertEqual(k.read(body(1,model="m",messages=[]))[0]["removeHeaders"],["Anthropic-Workspace-Id","anthropic-user-profile-id","anthropic_workspace_id","Anthropic.User.Profile_Id"]); self.assertNotIn("removeHeaders",read(**own)[0])
         k = gatekeeper.Keeper(gatekeeper.plan(json.dumps({**PLAN,"drops":"x-.*"}))); self.assertEqual(k.decide({**ask(1),"headers":{"x-a":["1"],"y":["2"]}})[0]["removeHeaders"],["x-a"])
         self.assertEqual(k.decide({**ask(2),"headers":{f"x-{n}":["1"] for n in range(101)}})[0]["action"],"deny")
@@ -188,12 +199,13 @@ for a in (("1.1.1.1",53),("STANDIN",3128)):
 @unittest.skipUnless(READY,"needs Docker and the atlas-box and atlas-gate images")
 class Standing(unittest.TestCase):
     """A pretend provider on a Docker network that leads nowhere else, for the classes below."""
+    plays = ()      # more settings for the stand-in
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.net,cls.up = f"atlas-gate-test-{os.getpid()}",f"atlas-standin-{os.getpid()}"; cls.addClassCleanup(lambda:(d("rm","-f",cls.up),d("network","rm",cls.net)))
         assert d("network","create","--internal",cls.net).returncode==0
-        assert d("run","-d","--name",cls.up,"--network",cls.net,"--cap-drop","ALL","-e","ATLAS_FAKE_KEY="+SIGN_IN,"--entrypoint","python3",GATE,"-B","/opt/gate/fake_upstream.py","api.anthropic.com").returncode==0
+        assert d("run","-d","--name",cls.up,"--network",cls.net,"--cap-drop","ALL","-e","ATLAS_FAKE_KEY="+SIGN_IN,*cls.plays,"--entrypoint","python3",GATE,"-B","/opt/gate/fake_upstream.py","api.anthropic.com").returncode==0
         for _ in range(150):
             said = d("logs",cls.up).stdout
             if '"ready"' in said: break
@@ -308,6 +320,34 @@ class Inside(Standing):
         fake = lambda mode:[sys.executable,str(HERE/"fake_provider.py"),"claude",mode]; before = len(self.came())
         self.assertEqual(checker.ask("claude",fake("call-check"),"Tidy",'+"""why"""\n',image=BOX,way=self.way)[0],"approved"); self.assertEqual(self.came(before)[1]["sign_in"],"real")
         self.assertRaises(checker.NoVerdict,checker.ask,"claude",fake("call-check"),"Tidy",'+"""why"""\n',image=BOX)      # without a gateway the program reaches nobody
+
+@unittest.skipUnless(READY and have(CLAUDE),"needs the atlas-box-claude image, which holds the real Claude Code program")
+class Rehearsing(Standing):
+    """GATE-7 and GATE-8: the real Claude Code program in the sandbox, against a stand-in that plays Anthropic. No account and no model.
+    The tests start the program themselves: providers.program still runs nothing but fake_provider.py."""
+    plays = ("-e","ATLAS_FAKE_PLAYS=anthropic","-e","ATLAS_FAKE_WORDS=30000")
+    def run_in(self,b,cmd): r = subprocess.run(b.command(list(cmd)),capture_output=True,text=True,env=box.quiet(),timeout=180,stdin=subprocess.DEVNULL); return r.returncode,r.stdout,r.stderr
+    def test_the_real_program_takes_the_placeholder_for_a_sign_in(self):
+        claude = providers.PROVIDERS["claude"]
+        with self.way() as g, box.Box(CLAUDE,g) as b: code,out,err = self.run_in(b,claude.sign_in); version = self.run_in(b,["claude","--version"])[1]
+        self.assertEqual(json.loads(out)["authMethod"],"oauth_token",out+err); self.assertTrue(claude.included(code,out+err,gated=True)); self.assertFalse(claude.included(code,out+err))
+        self.assertNotIn(SIGN_IN,out+err); self.assertIn(json.loads((HERE/"box-claude"/"package.json").read_text())["dependencies"]["@anthropic-ai/claude-code"],version)
+        self.assertRaisesRegex(providers.Off,"Only fake_provider.py can run",providers.program,"claude",["claude"])      # and nothing is switched on
+    def test_a_whole_turn_of_the_real_program_passes_through_the_gateway(self):
+        claude = providers.PROVIDERS["claude"]; before = len(self.came())
+        with self.way() as g, box.Box(CLAUDE,g) as b:
+            code,out,err = self.run_in(b,claude.command("Write the file",effort="medium")); wrote = self.run_in(b,["cat","/job/hello.txt"])[1]
+            look = self.run_in(b,claude.command("Say what the file holds",look=True)); there = self.run_in(b,["ls","/job"])[1].split()
+        seen = claude.read(code,out); self.assertEqual(seen.state,"ok",(seen,out[-1500:],err[-500:])); self.assertTrue(seen.model); self.assertEqual(wrote,"hello from the pretend model\n")
+        words = claude.said(out); self.assertTrue(words.startswith("Done. 0 1 2 ") and words.endswith(" 29998 29999") and len(words)>150_000,(len(words),words[:80]))      # a long answer, whole
+        self.assertEqual((claude.read(look[0],look[1]).state,there),("ok",["hello.txt"]),look[1][-1500:])      # the checker's way of asking: it may read, and it wrote nothing
+        came = self.came(before); asks = [c for c in came if "request" in c]
+        self.assertEqual([c["played"] for c in came if "played" in c][:2],["tool","words"]); self.assertGreaterEqual(len(asks),3)
+        self.assertEqual({(c["request"],c["path"].split("?")[0],c["sign_in"]) for c in asks},{("POST","/v1/messages","real")}); self.assertFalse([c for c in asks if set(c["others"])-{"anthropic-beta","anthropic-version","anthropic-dangerous-direct-browser-access"}])
+        self.assertNotIn(gate.PLACEHOLDER,json.dumps(came)); self.assertNotIn(SIGN_IN,out+err+look[1]+look[2])
+        # The reader let every one of its model requests out. What it refused is the program asking Anthropic for settings, which a job does not need.
+        self.assertFalse([l for l in g.said if l["path"].startswith("/v1/messages") and not l["allowed"]],g.summary()); self.assertTrue(all(l["method"]=="GET" and l["path"].startswith("/api/") for l in g.said if not l["allowed"]),g.summary())
+        self.assertTrue(g.gone and b.gone)
 
 class Jobs(Standing,Worker):
     """GATE-1, GATE-3 and GATE-4: a whole job with a real server and worker."""

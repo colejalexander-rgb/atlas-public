@@ -36,3 +36,5 @@
 !.git/shallow
 !process/loc.py
 !process/loc-seed.json
+!atlas/box-claude/package.json
+!atlas/box-claude/package-lock.json

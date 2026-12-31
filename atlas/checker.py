@@ -61,7 +61,7 @@ def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=N
         with (way() if way else contextlib.nullcontext()) as g, (Box(image,g) if image else contextlib.nullcontext()) as box:
             if box: box.put(folder/"work")
             said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box)
-            if not chosen.included(code,said): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))
+            if not chosen.included(code,said,gated=bool(way)): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))
             said,code = run([*stand_in,*chosen.command(prompt(instructions),effort,look=True)[1:]],folder,seconds,box=box)
     seen = chosen.read(code,said)
     if seen.state in ("quota","billing"): raise Paused(seen)

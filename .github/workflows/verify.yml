@@ -50,8 +50,9 @@ jobs:
         run: ATLAS_NEEDS_BOX=1 python -m unittest -v test_box
         working-directory: atlas
       - run: docker build -f atlas/gate.Dockerfile -t atlas-gate .
-      - name: Try to get past the agents' gateway
-        run: ATLAS_NEEDS_BOX=1 python -m unittest -v test_gate
+      - run: docker build -f atlas/box-claude.Dockerfile -t atlas-box-claude .
+      - name: Try to get past the agents' gateway, and rehearse the real program against a stand-in
+        run: ATLAS_NEEDS_BOX=1 ATLAS_NEEDS_CLAUDE=1 python -m unittest -v test_gate
         working-directory: atlas
   image:
     if: vars.ATLAS_CI_ENABLED == 'true'
