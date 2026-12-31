@@ -50,7 +50,7 @@ function fillLimits(){
    const f=el('fieldset',''),row=el('div','');row.className='limitrow';f.append(el('legend',name),el('p',note),row)
    for(const [k,label] of fields){
     if(d.limits[k]==null)continue
-    const l=el('label',label),n=el('input','');n.className='field';n.inputMode='numeric';n.autocomplete='off';n.maxLength=12;n.value=d.limits[k].toLocaleString('en-US');n.oninput=limitTry;l.append(n);row.append(l);lim.fields[k]={box:n,name:label.split(',')[0]}
+    const l=el('label',label),n=el('input','');n.key='field '+k;n.className='field';n.inputMode='numeric';n.autocomplete='off';n.maxLength=12;n.value=d.limits[k].toLocaleString('en-US');n.oninput=limitTry;l.append(n);row.append(l);lim.fields[k]={box:n,name:label.split(',')[0]}
    }
    form.append(f)
   }
@@ -61,11 +61,12 @@ function fillLimits(){
   lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
   limitEffect(d.effect);limitButtons()
  }
- if(held)([...(lim.buttons?.children||[])].find(b=>b.key===held)||lim.box.querySelector('.jobtitle')).focus({preventScroll:true})
+ if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||lim.box.querySelector('.jobtitle')).focus({preventScroll:true})
 }
 // A list of words, each of which one press takes away, and a field to add to it.
 function limitList(name,words,after){
  const box=el('div',''),chips=el('div',''),row=el('div',''),l=el('label',name),n=el('input','')
+ n.key='field '+name
  chips.className='chips';row.className='limitadd';n.className='field';n.maxLength=80;n.autocomplete='off';l.append(n)
  const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{if(lim.busy)return;words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();limitTry()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
  const add=()=>{
