@@ -2,17 +2,15 @@
 
 *Last edited 31 December 2026.*
 
-**Waiting for a computer that is always on.** Atlas runs on the desktop, and the desktop is sometimes off, restarting or busy with a game. If the house asked it for every address, the internet would stop with it. So home ad blocking is not part of the current plan. This guide is for a Linux computer that stays on, set up as in [SETUP.md](../linux/SETUP.md), and is called the server below.
+**On hold until a computer is always on.** Atlas runs on the desktop, which is sometimes off or busy, and the house's internet would stop with it. This guide is for a Linux computer that stays on, set up as in [SETUP.md](../linux/SETUP.md), called the server below.
 
-**Not run at home yet.** Nothing here has touched your router. On 28 December 2026 these settings started a real Pi-hole in a throwaway test in the cloud. It blocked a listed name, answered another, and came back with its counts after a restart. The reporter and the check-in worked against it. The outside DNS servers, the block list download and the email were not tested, because that test had no open internet.
+**Never run at home.** The router is untouched. A cloud test showed these settings block a listed name and keep counts after a restart, but had no open internet for outside DNS, list downloads or email.
 
 ## How it works
 
-When a phone or computer wants to reach a name such as `example.com`, it first asks a DNS server for the address. Pi-hole becomes that server for the house. It checks each name against its blocklists. A listed name gets an empty answer, so the advert or tracker never loads. Anything else is passed on to Cloudflare's [1.1.1.2](https://developers.cloudflare.com/1.1.1.1/ip-addresses/), which also refuses known malware sites, and the answer comes back. So Cloudflare sees the names your house looks up, but not which device asked.
+Pi-hole answers the house's name lookups. A listed name gets an empty answer. Anything else goes to Cloudflare's [1.1.1.2](https://developers.cloudflare.com/1.1.1.1/ip-addresses/), which also refuses known malware sites. So Cloudflare sees the names your house looks up, but not which device asked.
 
-Pi-hole itself records which device looked up which name. These settings keep that for seven days instead of Pi-hole's usual 91. Tell the people you live with. Atlas only ever receives totals, and shows them only to its owner.
-
-It cannot remove adverts that come from the same address as the content, which covers much of YouTube. A device with its own encrypted DNS, such as a browser's "secure DNS" setting, skips it.
+Pi-hole records which device looked up which name, kept here for seven days instead of the usual 91. Tell the people you live with. Atlas receives only totals and shows them only to its owner. Pi-hole cannot remove adverts from the same address as the content, which covers much of YouTube, and a device using its own encrypted DNS ("secure DNS") skips it.
 
 ## Read this before you start
 
@@ -22,9 +20,9 @@ It cannot remove adverts that come from the same address as the content, which c
 - Keep that note on paper or on your phone, not only on the server.
 - Do the sleep and power steps in [SETUP.md](../linux/SETUP.md) section 8 first.
 
-Adding a public DNS server as the router's second server keeps the house online when the server stops, but devices use either one at any time, so some adverts get through. Choose one: reliable fallback, or consistent blocking. The plan starts with the fallback and uses 1.1.1.2 for it, so known malware sites stay refused either way.
+A public second DNS server keeps the house online when the server stops, but devices use either one at any time, so some adverts get through. The plan starts with this fallback and uses 1.1.1.2, so known malware sites stay refused.
 
-If Atlas runs on the same server, **Atlas cannot tell you that the server is down**. It can tell you that Pi-hole stopped answering while the server is still up.
+If Atlas runs on the same server, **Atlas cannot tell you that the server is down**, only that Pi-hole stopped answering while the server is up.
 
 ## 1. Before
 
@@ -48,7 +46,7 @@ First let Docker start Pi-hole even if the router has not yet handed the server 
     echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/60-atlas-dns.conf
     sudo sysctl --system
 
-From the `atlas` folder. Replace the address with the server's own, and use a password that you use nowhere else.
+From the `atlas` folder, replace the address with the server's own, and use a password that you use nowhere else.
 
     (umask 077; printf 'PIHOLE_LAN_IP=%s\n' 192.168.1.50 > network/.env)
     chmod 600 network/.env
@@ -64,13 +62,13 @@ The settings page is at `http://127.0.0.1:8053/admin` on the server. From the de
 
 ## 3. Test before the house depends on it
 
-From another computer, ask the Pi-hole directly:
+From another computer, ask Pi-hole directly:
 
     nslookup example.com 192.168.1.50
 
 It should return an address. Next, restart the server and ask again. Then cut power to the router and the server together, restore both, and ask once more. **Do not move the house over until Pi-hole comes back by itself.**
 
-Then set only your own computer or phone to use that DNS server, and use it for a day. Open the things that matter at home: work VPN, streaming, printers, smart plugs.
+Then set only your own computer or phone to use it for a day, and try work VPN, streaming, printers and smart plugs.
 
 ## 4. Move the house over
 
@@ -85,7 +83,7 @@ Now prove the fallback. Do this while nobody needs the internet:
 2. On a phone and a computer, open three sites you have not visited today. The first page may be slow.
 3. Start it again: `sudo docker compose -f network/compose.yaml start`
 
-That is the easy case, because the server still says at once that nobody is there. A server that is off says nothing, and devices wait before they try the second server. So do it once more with the server's network cable out, and plug it back in afterwards.
+That is the easy case, because the server says at once that nothing is there. A server that is off says nothing, so devices wait first. Do it once more with the server's network cable out, and plug it back in afterwards.
 
 If pages do not open in either test, the fallback does not work on this router. Put the router back as it was before you go on.
 
@@ -120,7 +118,7 @@ Your lists stay in `network/etc-pihole`.
 
 ## Show it in Atlas
 
-The Network page shows whether DNS answers, the query and blocked counts, and how the last days went. It raises an alert if DNS stops answering. `linux/dns_reporter.py` reads these once a minute. It cannot change anything on the Pi-hole. The pause and list buttons on that page are **simulated**: they are recorded in Atlas and nothing is sent to Pi-hole.
+The Network page shows whether DNS answers, the query and blocked counts and the last days, and alerts if DNS stops answering. `linux/dns_reporter.py` reads these once a minute and cannot change Pi-hole. The pause and list buttons there are **simulated**: Atlas records them and sends nothing to Pi-hole.
 
 1. In Pi-hole's settings page, under the web interface and API settings, create an **app password** for the reporter.
 2. Give the reporter its own Atlas identity and store both secrets, from the `atlas` folder:
@@ -142,13 +140,11 @@ The Network page shows whether DNS answers, the query and blocked counts, and ho
 
 4. Readings are marked as sample data. To mark them as real, add `ATLAS_LIVE_STATUS=on` to `.env`, restart Atlas, run the `--units` command again with `--live` added, then `sudo systemctl daemon-reload`.
 
-The reporter uses the Pi-hole v6 paths `/api/auth`, `/api/stats/summary` and `/api/dns/blocking` ([sign-in](https://docs.pi-hole.net/api/auth/)). The names of the count fields come from the open-source [pihole-exporter](https://pkg.go.dev/github.com/eko/pihole-exporter/internal/pihole), not from Pi-hole's own reference. Your Pi-hole serves that reference at `/api/docs`. If a count shows as unknown while DNS is answering, compare the names there. On 28 December 2026 all of them matched image 2026.12.0.
-
-Pi-hole's counts cover the last 24 hours. Atlas therefore keeps the last counts of each day instead of adding readings up, for five weeks. Days are UTC, so in North America a day ends in the afternoon or evening. After a restore from backup, the days show again once the reporter has a new sign-in and reports.
+If a count shows as unknown while DNS answers, compare the field names with your Pi-hole's `/api/docs`. The reporter's names come from the [pihole-exporter](https://pkg.go.dev/github.com/eko/pihole-exporter/internal/pihole) project, not Pi-hole's reference. Atlas keeps the last counts of each day (UTC) for five weeks, because Pi-hole's counts cover 24 hours. After a restore, the days show again once the reporter has a new sign-in.
 
 ## Get an email when something goes silent
 
-Atlas cannot tell you that its own computer is off. An outside service can. The server checks in every five minutes, and the service emails you when a check-in stays away. [Healthchecks.io](https://healthchecks.io/pricing) does this free for up to 20 checks. It learns that your server is on and your home's internet address, and nothing about what you browse.
+An outside service can tell you that Atlas's computer is off. The server checks in every five minutes, and the service emails you when a check-in stays away. [Healthchecks.io](https://healthchecks.io/pricing) is free for up to 20 checks. It learns that your server is on and your home's internet address, nothing about browsing.
 
 1. Make a free account there and add three checks named `server`, `atlas` and `dns`. Give each a period of 5 minutes and a grace time of 10 minutes. Check that email is switched on for all three.
 2. Put their addresses in a file on the server. Treat them as passwords. Each line is a name, `=` and the address. Run the first two commands only once, because the second one empties the file:

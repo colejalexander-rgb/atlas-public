@@ -14,7 +14,7 @@ subscriptions.js finds the charges that come again and again, the ones that cost
 | totals | How many, and what they cost a month and a year: all, subscriptions, bills |
 | through, since | The newest and the oldest day in the records |
 
-The bills of [PLAN.md](PLAN.md) are something else. They look back 62 days and say what is due next. This looks back up to five years, so it also sees yearly charges and older prices. The two can differ.
+The bills of [PLAN.md](PLAN.md) look back 62 days and say what is due next. This looks back up to five years, so it also sees yearly charges and older prices, and the two can differ.
 
 ## What counts as recurring
 
@@ -49,7 +49,7 @@ A commitment names the charges its text finds, also under another name of the me
 
 ## Easy to have forgotten
 
-Nothing here knows whether a service is used. Each reason is only a reason to look.
+Nothing here knows whether a service is used.
 
 | Reason | When |
 |---|---|

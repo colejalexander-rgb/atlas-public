@@ -27,7 +27,7 @@ AWAY = {"relay/home-evidence.md","config/profile.example.yaml","burble/dropzones
 # Words allowed in a document. A new one gets USUAL. Raise a number only with a reason in the pull request.
 USUAL = 1200
 LIMITS = {"HOST.md":10400,"SPEC.md":5200,"atlas/README.md":4400,"linux/SETUP.md":4000,"HOME.md":3600,"ARCHITECTURE.md":3400,"atlas/ACTIVATION.md":3100,
-          "jobs/README.md":2800,"DEVELOPMENT.md":2800,"home/README.md":2500,"process/SHARED-MEMORY.md":2400,"network/PIHOLE.md":2200,"DESIGN.md":2100,
+          "jobs/README.md":1850,"DEVELOPMENT.md":2800,"home/README.md":2200,"process/SHARED-MEMORY.md":2400,"network/PIHOLE.md":2150,"DESIGN.md":2100,
           "AGENTS.md":2050,"finance/PACE.md":1750,"finance/PLAN.md":1600,"install/README.md":1500,"host-readiness/README.md":1450,"design/orbit/PRODUCT.md":1450,
           "finance/LOANS.md":1350,GUIDES+"2-Using-Atlas.md":1500}
 # What a value means where the Compose file has no comment beside it.
