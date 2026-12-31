@@ -81,7 +81,7 @@ function shutDock(){if(!dock.open)return;const y=scrollY,top=[...appsBox.querySe
 dock.onclose=()=>{if(!dock.open&&document.body.classList.contains('docked'))hideDock();been()}
 dock.onclick=e=>{const b=dock.getBoundingClientRect();if(e.target===dock&&!wideDock?.matches&&(e.clientX<b.left||e.clientY<b.top))shutDock()}
 // The same panel changes from beside to over when the window does.
-wideDock?.addEventListener?.('change',()=>{if(!dock.open)return;const held=dock.contains(document.activeElement)&&document.activeElement;trail.quiet++;dock.close();layDock();if(find.open){find.close();find.showModal();words.focus()}else if(held)held.focus({preventScroll:true});trail.quiet--})
+wideDock?.addEventListener?.('change',()=>{if(!dock.open)return;const held=dock.contains(document.activeElement)&&document.activeElement;trail.quiet++;dock.close();layDock();if(find.open){const from=words.selectionStart,to=words.selectionEnd;find.close();find.showModal();words.focus();words.setSelectionRange(from,to)}else if(held)held.focus({preventScroll:true});trail.quiet--})
 function turnDock(){side.topic=topicOf(appOpen);drawDock()}
 async function loadDock(){
  const current=session,mine=++side.asked,old=()=>current!==session||mine!==side.asked||!dock.open
