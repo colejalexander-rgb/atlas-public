@@ -81,6 +81,7 @@ SPECS = {
     'process/specs/SAFE-01.md': ('caba55c1e96b', 'SAFE-01 v1', {'SAFE-1','SAFE-2','SAFE-3','SAFE-4','SAFE-5','SAFE-6','SAFE-7','SAFE-8'}),
     'process/specs/SAFE-02.md': ('defeff22920c', 'SAFE-02 v1', {'OFF-1','OFF-2','OFF-3','OFF-4','OFF-5','OFF-6','OFF-7','OFF-8'}),
     'process/specs/JOB-12.md': ('9b2eb2b2e556', 'JOB-12 v1', {'DAY-1','DAY-2','DAY-3','DAY-4','DAY-5','DAY-6','DAY-7','DAY-8','DAY-9','DAY-10','DAY-11'}),
+    'process/specs/JOB-11.md': ('3b909e6bb2da', 'JOB-11 v1', {'SITE-1','SITE-2','SITE-3','SITE-4','SITE-5','SITE-6'}),
     'process/specs/JOB-08.md': ('caba55c1e96b', 'JOB-08 v1', {'MATCH-1','MATCH-2','MATCH-3','MATCH-4','MATCH-5','MATCH-6'}),
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),
     'process/specs/DEPS-01.md': ('9d8545a7911b', 'DEPS-01 v1', {'UPD-1','UPD-2','UPD-3','UPD-4','UPD-5','UPD-6'}),
