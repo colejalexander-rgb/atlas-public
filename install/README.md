@@ -11,6 +11,7 @@ Eight tools. One reads the Windows desktop and says what is ready. One rehearses
 | rebuild_check.py | Compares a second Atlas, rebuilt from a copy, with the running one. Says same or different and nothing else | [HOST.md section 7](../HOST.md#try-the-rebuild-beside-the-running-atlas) |
 | restore_app.py | Puts one app's records back from a copy and keeps the rest | [Bring back one app](../Human%20Read-Me/4-Home-Setup.md#bring-back-one-app) |
 | desktop_reporter.py | Sends the desktop's state and backup age to Status, with a sign-in that can only send readings | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
+| desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off. A night off stays quiet | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
 
 None installs anything on a real computer.
 
