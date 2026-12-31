@@ -118,6 +118,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [BURBLE-01](process/specs/BURBLE-01.md) | Drop zone weather scores as the older Burble app gives them, and Not known for missing or old weather | None, Cole's request of 30 December |
 | [BURBLE-02](process/specs/BURBLE-02.md) | Burble's private settings and drop zone list in Atlas, and weather fetched from two fixed services, switched off | None, Cole's request of 30 December |
 | [BURBLE-03](process/specs/BURBLE-03.md) | The Burble screen: drop zones with word, score and reasons, and the settings | BURBLE-02 |
+| [BURBLE-04](process/specs/BURBLE-04.md) | Burble's live load boards, one press away as the provider's own page | BURBLE-03 |
 | [GIG-03](process/specs/GIG-03.md) | The GigCheck screen on those records | GIG-02 |
 | [GIG-02](process/specs/GIG-02.md) | Atlas keeps the shift log and takes over the older app's records | None, Cole's request of 30 December |
 | [INCOME-01](process/specs/INCOME-01.md) | A place for income experiments, with stop rules | None, roadmap AG6 |

@@ -235,7 +235,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 | Atlas Media | simulated queue; playback blocked: Fire TV | |
 | Gig Gateway | blocked: its source | Callers must be traced before any change |
 | Pilot Dashboard | blocked: its README and screens | Purpose not known, so nothing was guessed |
-| Burble | simulated | The owner's drop zones with word, score and reasons, and the settings, on a page (BURBLE-01, BURBLE-02, BURBLE-03). Weather fetching is off until the owner switches it on, and without it every drop zone reads Not known. The load boards are not in Atlas |
+| Burble | simulated | The owner's drop zones with word, score and reasons, and the settings, on a page (BURBLE-01, BURBLE-02, BURBLE-03), and links to their live load boards (BURBLE-04). Weather fetching is off until the owner switches it on, and without it every drop zone reads Not known. The boards open as the provider's own page and are not shown inside Atlas |
 | Harness | not carried over | Cole's decision, 29 December. Its quota rules and routing tests may still be worth reusing |
 
 ## M: media
