@@ -58,11 +58,19 @@ def weaker(files,first,start,second,far,today,reads):
     one,two = given(first),given(second)
     return any(id not in two or rows-two[id] for id,rows in one.items())
 def reach(result,start):
-    """The day this answer goes back to. One with a notice about the whole of it may have been shortened by the bank."""
-    if not general(result): return start
+    """The day the longer answer goes back to. The bank may have shortened it, with a notice or without."""
     days = [d for _,_,rows in bank_merge.answer(result) for r in rows if (d := bank_merge.day(r.get("posted"),timezone.utc))]
     oldest = min(days,default=start)
     return oldest if oldest>back(date.fromisoformat(start),-SPARE) else start
+def hole(rows,sent):
+    """The days before one account's oldest row in the longer answer, back to the row Atlas holds before it, as (from, to). None if
+    the account has had such a pause before. rows is {ID: day} of all its posted rows, sent the IDs of those in the answer."""
+    first = min((d for k,d in rows.items() if k in sent),default=None)
+    days = [date.fromisoformat(d) for d in sorted(set(rows.values()))]
+    pauses = [(b-a).days for a,b in zip(days,days[1:]) if b.isoformat()!=first]
+    older = [d for d in days if first and d.isoformat()<first]
+    if len(days)<5 or not older or (date.fromisoformat(first)-older[-1]).days<=max(10,*pauses): return None
+    return older[-1].isoformat(),first
 def joins(entry,start,today,given=None):
     """Whether an answer from this day on leaves nothing out that Atlas could still ask for. given is a later day from which
     the bank really answered. An account never read in full, or not for longer than can be asked for, is not asked for again."""
@@ -83,7 +91,8 @@ def settle(before,after,result,answered,start,today,reads,given,left=(),double=(
     """The days to keep once an answer is merged, what to tell the owner, and the lists of what was not added."""
     was,now = ((files.get(RECORDS) or {}).get("accounts") or {} for files in (before,after))
     waiting,types = after[RECORDS].get("unsupportedAccounts") or {},bank_merge.chosen(after)
-    sent = {id for id,_,_ in bank_merge.answer(result)}
+    sent = {id:{f"{id}:{r['id']}" for r in rows} for id,_,rows in bank_merge.answer(result)}
+    longer = start<back(today,USUAL)
     working = {now[id].get("connectionId") for id in answered if id in now}-{None,""}
     this,oldest,kept,said,lists,until = today.isoformat(),back(today,FARTHEST),{},[],[],back(today,SAID)
     for id,account in now.items():
@@ -94,6 +103,8 @@ def settle(before,after,result,answered,start,today,reads,given,left=(),double=(
         elif id in answered and joins(entry,start,today,given):
             last = last or real(was.get(id,{}).get("updatedAt"))
             if last and last<given: entry["gap"] = [last,given,this]
+            elif longer and (none := hole({k:r["date"] for k,r in after[RECORDS]["transactions"].items() if r.get("accountId")==id and r.get("status")!="pending"},sent[id])):
+                if (since := max(none[0],last or ""))<none[1]: entry["gap"] = [since,none[1],this]
             entry["read"] = this; entry.pop("seen",None)
         elif id in answered: said.append(f"{name}: transactions from before {spoken(given)} may be missing. Atlas asks for them again, once a day")
         elif not last:

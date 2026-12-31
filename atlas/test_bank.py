@@ -528,6 +528,31 @@ class Gaps(BankCase):
         self.short = capped; self.assertEqual([44,88],self.last()); self.assertEqual((since,self.day()),(self.reads()[B]["read"],self.reads()[A]["read"])); self.assertIn("Second checking: transactions from before",self.warnings()[0])
         self.assertGreater(self.lost(B),0); self.assertIn(self.day(59),self.held(B))
         self.after(9); self.assertEqual(self.day(),self.reads()[B]["read"]); self.assertIn("Second checking: transactions from Dec 28, 2026 to",self.warnings()[0]); self.assertEqual([44],self.last())      # it can bring no more, so Atlas stops
+    def test_a_shortened_answer_that_does_not_say_so(self):
+        """GAP-1: as above, without a notice."""
+        self.connect(); self.out = {"c2"}; since = self.day(); self.after(81); self.out = set()
+        self.short = lambda start:httpx.Response(200,json=self.said(int(self.clock-60*bank.DAY)))
+        self.assertEqual([44,88],self.last()); self.assertEqual(since,self.reads()[B]["read"]); self.assertIn("Second checking: transactions from before",self.warnings()[0])
+        self.short = None; self.after(1); self.assertEqual((self.day(),0,[]),(self.reads()[B]["read"],self.lost(B),self.warnings()))      # the next day brings the rest
+    def late(self,days,quiet=()):
+        """A longer answer in which the second bank gives this many days only, after a break of 70. quiet: days back without a row."""
+        self.connect(); self.out = {"c2"}; self.after(70); self.out = set(); real = self.account
+        def account(id,*more): a = real(id,*more); a["transactions"] = [r for r in a["transactions"] if id!="b1" or not any(x*bank.DAY<=self.clock-r["posted"]<(x+1)*bank.DAY for x in quiet)]; return a
+        self.account = account
+        def short(start):
+            said = self.said(start); b = said["accounts"][1]
+            b["transactions"] = [r for r in b["transactions"] if r["posted"]>=self.clock-days*bank.DAY]
+            return httpx.Response(200,json=said)
+        self.short = short; self.assertEqual([44,77],self.last())
+    def test_one_account_with_fewer_days_than_the_others(self):
+        """GAP-5."""
+        self.late(55); said = self.warnings(); self.assertEqual(1,len(said)); self.assertIn("Second checking: transactions from ",said[0]); self.assertIn("Atlas can no longer get them",said[0])
+        gap = self.reads()[B]["gap"]; self.assertEqual((self.day(70),self.day(54)),tuple(gap[:2])); self.assertEqual([44],self.last()); self.assertEqual(said,self.warnings())
+        self.after(31); self.assertEqual([],self.warnings()); self.assertNotIn("gap",self.reads()[B])
+    def test_a_pause_that_is_not_unusual_is_not_named(self):
+        self.late(62); self.assertEqual([],self.warnings())
+    def test_an_account_that_often_pauses_is_not_named(self):
+        self.late(55,range(20,38)); self.assertEqual([],self.warnings())
     def test_a_new_connection_does_not_ask_far_again_the_same_day(self):
         """GAP-2."""
         self.connect(); self.out = {"c2"}; self.after(56); self.out = set(); self.short = httpx.Response(500); self.assertEqual(2,len(self.last()))
