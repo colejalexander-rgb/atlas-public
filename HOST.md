@@ -213,7 +213,7 @@ These copies are on the same computer and not encrypted. That is enough for samp
 
 ## 7. A copy in Google Drive
 
-One simple way to keep a copy away from the computer. **This copy is not encrypted.** The files hold everything Atlas holds, including any finance, job and shift records brought over. Anyone who gets into that Google account can read them, so keep its two-step sign-in on.
+One simple way to keep a copy away from the computer. **This copy is not encrypted.** [An encrypted one](#an-encrypted-copy-in-google-drive) takes more setting up. The files hold everything Atlas holds, including any finance, job and shift records brought over. Anyone who gets into that Google account can read them, so keep its two-step sign-in on.
 
 1. Open the backup folder's properties and leave only yourself, Administrators and SYSTEM under Security. Then `run` one backup and check that it still works, because the backup also writes its log there.
 2. Install [Google Drive for desktop](https://www.google.com/drive/download/) and sign in. Under **Settings**, **Preferences**, **Folders from your computer**, add `D:\AtlasBackup` with **Sync with Google Drive**.
@@ -223,6 +223,60 @@ One simple way to keep a copy away from the computer. **This copy is not encrypt
 The folder is mirrored, and it can work both ways. Never delete or change anything under **Computers** on the Google Drive website, because that can remove the copy on this computer too. A copy that is removed here also goes to the trash in Google Drive, and a damaged file replaces the good one there. The older nightly copies protect you from a damaged one, but not from somebody who gets into the account. A copy that the account cannot reach, such as one on a disk you unplug, does. The Drive app shows a stopped or full sync only in its own window. With section 9, Status shows whether the Drive app runs, not whether the newest copy arrived.
 
 **When this computer is lost,** the Google sign-in is enough: download the newest pair, then restore it into a new Atlas as section 6 says. The connection to the bank, the sign-in to ChatGPT, limited sign-ins and passkeys are not in the copy or do not survive a restore, so set them up again.
+
+### An encrypted copy in Google Drive
+
+install/offsite_backup.py sends each finished copy from `D:\AtlasBackup` to Google Drive with [restic](https://restic.net), which encrypts it on this computer, and [rclone](https://rclone.org), which carries it. Google sees only scrambled files, their sizes and when they arrive. It was tried on Linux with restic 0.20.0 and rclone 1.76.1, with a local folder in place of Google Drive. Google itself and Windows are checked by the steps below. Set it up only with the owner's yes. The copies in section 6, and the unencrypted folder above, go on unchanged meanwhile.
+
+**The password is the only key.** Nobody can reset it, not Google and not an assistant. Without it the copies are worthless. Keep it in two places that do not depend on this computer: your password manager, and on paper somewhere safe. Never put it in Google Drive, a chat or this repository. This computer also has it in a file only you can read, so that the copy runs by itself.
+
+1. **Password.** In your password manager make an entry "Atlas encrypted backup" with a new password of 6 or more random words, or 30 characters. Use plain letters, digits and signs, no accents. Write it on paper too.
+2. **Programs.** `winget install --id restic.restic -e`, then `winget install --id Rclone.Rclone -e`. Open a new PowerShell window. `restic version` must say 0.17.1 or later.
+3. **Your own Google connection.** rclone's shared one stops working in 2026. In the [Google Cloud console](https://console.cloud.google.com/), signed in to the account that holds the Drive, make a project "Atlas backup" and enable the **Google Drive API**. It costs nothing and needs no card. Set up the consent screen with audience **External**. Under **Audience** press **Publish app**: left in testing, the connection ends every week. Google may want a home page and a privacy page first. Then create an OAuth client of type **Desktop app**, and keep its ID and secret in the password manager. Never make another one for the same copies: Google shows them only to the client that made them. [rclone's guide](https://rclone.org/drive/#making-your-own-client-id) has each screen, but leave out its step that adds scopes, because Atlas needs only the narrow one below.
+4. **Connect.** The last line opens the browser. The page may warn that the app is not verified: it is your own. It must ask only for files that the app itself makes.
+
+        New-Item -ItemType Directory -Force $HOME\AtlasOffsite | Out-Null
+        $id = Read-Host "Client ID"
+        $secret = Read-Host "Client secret"
+        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$secret" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
+
+5. **First copy.** In `C:\Atlas`. `init` asks for the password twice: copy it from the password manager both times. The first `run` can take a while. `drill` with `--ask` brings the copy back from Google with the password you paste, and must say `"matches": true`.
+
+        python install/offsite_backup.py init
+        python install/offsite_backup.py run D:\AtlasBackup
+        python install/offsite_backup.py drill --ask
+
+6. **As if the computer were gone.** On the Google Drive website, download the folder `AtlasEncrypted`. If it arrives as several zips, unpack them all into one folder. Windows may put a folder of the same name inside another. In the line below name the inner one, which itself holds `config`, `data`, `keys` and `snapshots`. With the password from the paper this time:
+
+        python install/offsite_backup.py fetch $HOME\AtlasRebuild --repository $HOME\Downloads\AtlasEncrypted --ask
+
+   Then go on at step 3 of [the rebuild](#try-the-rebuild-beside-the-running-atlas) below. Its last step also says to delete `AtlasRebuild`, which holds your records unencrypted.
+7. **By itself.** The first task looks every hour whether a new copy is waiting. The second tests a restore about once a week, and again the next day if it failed.
+
+        $can = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\offsite_backup.py" run "D:\AtlasBackup"'
+        Register-ScheduledTask "Atlas encrypted copy" -Action $do -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1)) -Settings $can -Force
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\offsite_backup.py" drill --every 6.5'
+        Register-ScheduledTask "Atlas encrypted copy test" -Action $do -Trigger (New-ScheduledTaskTrigger -Daily -At 1pm) -Settings $can -Force
+
+8. **On Status.** Add `--offsite` to the end of the arguments of the task in section 9 step 4. Status then lists `encrypted-copy`, and it becomes a problem when nothing new has arrived for 48 hours, a restore test failed, or none has passed for two weeks.
+9. **Only after a week without a problem, and with the owner's yes,** end the unencrypted folder in Google Drive. In the Drive app's settings stop syncing `D:\AtlasBackup` first. Check that the copies are still on D:. Then delete the folder under **Computers** on the website, and empty the trash there.
+
+`python install/offsite_backup.py status` lists the copies in Google. `$HOME\AtlasOffsite\log.jsonl` says how each run ended. What is removed after four weeks stays in Google Drive's trash for 30 days and counts towards its space until then. If the log says that Google no longer accepts the connection, run `rclone config reconnect atlas-drive: --config $HOME\AtlasOffsite\rclone.conf`.
+
+**When this computer is lost.** You need the Google sign-in and the password, nothing else from the old computer.
+
+1. On the new one install Git, Python 3.12 or later, Docker Desktop and restic. Install Atlas as in section 6, steps 1 to 3, with a new owner token.
+2. Download and unpack `AtlasEncrypted` and run the `fetch` line in `C:\Atlas`, as in step 6 above. It must say `"matches": true`.
+3. In `C:\Atlas\atlas` enter `docker compose down`. In `C:\Atlas` enter `python install/desktop_backup.py restore $HOME\AtlasRebuild`. Then `docker compose up -d --wait` in `C:\Atlas\atlas`.
+4. Open Atlas, sign in with the new owner token and look through your records. Only then delete `AtlasRebuild` and the zip.
+5. To send copies from the new computer: steps 2 and 4 above with the **same** client ID and secret from the password manager, then `init`. It must say `connected to the copies already there`. If it says that a new place will be made, stop with Ctrl and C. Then do steps 7 and 8 above again, or nothing is sent and Status does not watch it.
+
+If the computer was stolen, the password and the connection on its disk may be in other hands. Then do the next paragraph in place of step 5.
+
+**If somebody may have had your Windows account,** they may have the password too. Change the Google password and remove the app under your Google account's connections. On the Google Drive website rename `AtlasEncrypted` to `AtlasEncrypted-old`. Rename the file `password` in `$HOME\AtlasOffsite` to `password-old`, and `log.jsonl` to `log-old.jsonl`. Make a new password, and connect again with step 4 of the set-up. Then run the three lines of step 5 of the set-up: `init`, which this time rightly says that a new place will be made, `run` and `drill --ask`. Keep the old password until you delete the old folder.
+
+To stop: `Unregister-ScheduledTask "Atlas encrypted copy"`, the same with `"Atlas encrypted copy test"`, and take the option from step 8 out again. The copies in Google stay.
 
 ### Try the rebuild beside the running Atlas
 
