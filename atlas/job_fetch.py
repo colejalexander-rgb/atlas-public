@@ -123,13 +123,14 @@ def rows(job,g,place,key,of,now,listed_at_source):
 def add(c,kind,row):
     names = job_store.FIELDS[kind]
     c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
+def too(c,id): c.execute("UPDATE job_own SET seen=1 WHERE id=?",(id,))      # a job the owner added, which a fetch found too (JOB-16)
 def saw(c,id):
     """Note that a fetch has seen this posting listed and marked it as seen."""
-    c.execute("INSERT INTO job_fetched SELECT id,0 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added IN (2,3)",(id,))
+    c.execute("INSERT INTO job_fetched SELECT id,0 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added IN (2,3)",(id,)); too(c,id)
 def found(c,id):
     """Note that a fetch found this job and wrote nothing on this posting: it is listed under another ID, or the older
     app found its link closed. It is not a posting that Atlas follows."""
-    c.execute("INSERT INTO job_fetched SELECT id,3 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,))
+    c.execute("INSERT INTO job_fetched SELECT id,3 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,)); too(c,id)
 def apply(c,site,cfg,settings,listed,whole,new,out,same):
     """Store what one source gave. Nothing of the owner's is written: no decision, answer or change."""
     now,added,closed = moment(),0,0
@@ -185,16 +186,16 @@ def today(held,row,settings):
     job = posting.Job(held["source"],held["external_id"],held["company"],held["title"],held["url"],held["location"] or "",held["description"],work_mode_hint=held["work_mode_hint"])
     return dict(row,family=gate.job_family(job.title,job.description,settings,None),senior=int(bool(gate.title_exclusion(job.title,settings)[1])),
         salary_lane=gate.salary_lane(row["sal_min"],row["sal_max"],settings["pay"]),loc_weight=posting.where(job,settings).weight)
-def rate_found():
+def rate_found(only=None):
     """Rate what Atlas's fetch added and no copy holds: what has no rating yet, or all of it after the settings or an
-    answer "Needs experience I don't have" changed. A rating that fails leaves the posting as it was."""
+    answer "Needs experience I don't have" changed. only: one posting, just added by the owner (JOB-16). A rating that fails leaves the posting as it was."""
     with store() as c:
         revision,settings,_ = job_store.saved(c)
         if not settings or scoring.problem(settings): return
         lessons = scoring.lessons(job_store.rows(c,"passes","active=1 ORDER BY id"))
         basis = digest(json.dumps([revision,lessons]))
-        every = state(c).get("rated")!=basis
-        ids = [id for id, in c.execute("SELECT f.id FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.added=1 AND (? OR r.rank IS NULL)",(every,))]
+        every = only is None and state(c).get("rated")!=basis
+        ids = [id for id, in c.execute("SELECT f.id FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.added=1 AND (? OR r.rank IS NULL) AND (? IS NULL OR f.id=?)",(every,only,only))]
     stock = None
     if ids and any(settings["rating"].get("resumes",{}).values()): stock = scoring.kept_stock(settings) or scoring.stock(listed_texts())
     failed = 0
@@ -208,7 +209,7 @@ def rate_found():
             # A copy may have taken a posting over since it was read. Its rating stays.
             for id,values in made:
                 c.execute(f"UPDATE job_ratings SET {','.join(n+'=?' for n in values)},scored_at=? WHERE id=? AND id IN (SELECT id FROM job_fetched WHERE added=1)",(*values.values(),moment(),id))
-    if not failed:
+    if not failed and only is None:
         with store() as c: keep(c,{**state(c),"rated":basis})
 
 # ─── One run ─────────────────────────────────────────────────────────────────
@@ -323,7 +324,8 @@ async def forever():
 MISSED = 50      # listed by name. The reasons are counted for all
 HELD = """SELECT p.id,p.title,p.company,p.source,p.external_id,p.url,p.first_seen,p.last_seen,p.active,coalesce(nullif(o.dedupe_key,''),o.id,p.id) job,
  f.added,coalesce(r.passed,0) kept,coalesce(l.passed,0) near FROM job_postings p LEFT JOIN job_postings o ON o.id=coalesce(p.duplicate_of,p.id)
- LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id"""
+ LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id
+ WHERE p.id NOT IN (SELECT id FROM job_own WHERE seen=0)"""      # what the owner added counts once a fetch found it too
 def why(p,searches,read):
     """Why only the older app found this posting. "unread": Atlas has not read its board while that app listed it, as
     when a site refused Atlas, or cannot tell, without the lists. That is no miss."""
