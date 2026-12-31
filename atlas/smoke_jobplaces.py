@@ -1,7 +1,7 @@
 """JOB-20 and JOB-21 in Chromium: where Atlas looks. Employers looked up, added, paused and taken away, searches changed, and what is typed kept. Everything is made up."""
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timezone
-import job_records
+import job_records, job_sources
 from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.route("**/job-search/places",lambda r:(lambda a:r.fulfill(response=a,json={**(j := a.json()),"at":"2026-12-30T12:00:00+00:00","fetching":True,"employers":[{**e,"last":next(({k:l.get(k) for k in ("ok","why","found","at","later")} for l in LAST if l["name"].startswith(e["name"]+" (")),None)} for e in j["employers"]],"asked":{**j["asked"],"Himalayas":dict(ok=True,why=None,found=8)}}))(r.fetch()) if r.request.method=="GET" else r.continue_())
     press("Back").click(); open_it(); says("2 were not read:"); says("Lever · 12 postings listed"); expect("7 postings listed, asked " in page.locator(".jobplaces").inner_text(),"FETCH-14 the last real reading"); says("asked about once a day"); says("Not read last time: there is no such board"); says("searched for seed packer"); says("seed packer, within 25 miles of Exampleton, OH"); says("Switched off on the PC, so these are not asked yet"); says("Himalayas: 8 postings found last time."); says("Remotive: gardening"); every("lists")
     # The same words as job_sources.py gives (JOB-07, FETCH-15).
-    LAST[0]["later"] = re.search('^CHECKS = "(.+)"$',(pathlib.Path(__file__).with_name("job_sources.py")).read_text(encoding="utf-8"),re.M)[1]; press("Back").click(); open_it(); says("leaves Workday alone and looks once a month whether the check is gone"); expect("asked about once a day" not in page.locator(".jobplaces").inner_text().split("Himalayas")[0],"FETCH-15 no word of a daily turn"); every("check"); LAST[0]["later"] = "left for a later fetch"
+    LAST[0]["later"] = job_sources.CHECKS; press("Back").click(); open_it(); says("leaves Workday alone and looks once a month whether the check is gone"); expect("asked about once a day" not in page.locator(".jobplaces").inner_text().split("Himalayas")[0],"FETCH-15 no word of a daily turn"); every("check"); LAST[0]["later"] = "left for a later fetch"
     # PLACE-7 and 9. Paused, gone on, taken away and back.
     press("Pause Fern Gardens").click(); says("Fern Gardens is paused."); says("Lever · Paused"); expect(not now()["employers"][0]["on"] and active()=="pause employers 0","PLACE-7 paused, focus "+active()); press("Undo").click(); says("That is undone."); expect(now()["employers"][0]["on"],"PLACE-9 the pause is not undone")
     before = now()["employers"]; press("Take away Ivy Gardens").click(); says("Taken away: Ivy Gardens."); expect("Ivy Gardens" not in names() and active()=="undo","PLACE-9 the focus after taking away: "+active()); press("Undo").click(); says("That is undone."); expect(now()["employers"]==before,"PLACE-9 not put back as it was")
