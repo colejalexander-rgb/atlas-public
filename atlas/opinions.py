@@ -46,6 +46,7 @@ def ask(id:Id,number:int,req:Rev,authorization:str|None=Header(None)):
     def op(c,actor):
         crew.current(c,id,req.revision)
         if not c.execute("SELECT 1 FROM agent_versions WHERE agent=? AND number=?",(id,number)).fetchone(): fail(404,"No such version of this agent")
+        if crew.is_owner(c,id): fail(409,"A Product Owner tries its words on its own area, not on a checked result")
         still = [s for s, in c.execute("SELECT seq FROM opinions WHERE agent=? AND version=? AND verdict IS NULL",(id,number)).fetchall() if state(c,s,None)=="waiting"]
         if not all(stuck(c,s) for s in still): fail(409,"This version has an opinion to give already")
         row = c.execute("""SELECT a.task,a.number FROM task_reviews r JOIN attempts a ON a.task=r.task AND a.number=r.number JOIN results x ON x.task=a.task AND x.number=a.number

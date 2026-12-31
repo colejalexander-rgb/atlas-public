@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
         def runs(name):
             page.locator(".topics").get_by_role("button",name=name,exact=True).click(); page.locator(".talk").get_by_text("Runs, ",exact=False).wait_for(); page.locator(".talk details").evaluate_all("n=>n.forEach(x=>x.open=true)"); return page.locator(".talk").inner_text()
         work("one"); sign_in(page,url,OWNER); section(page,"Agents"); seen().wait_for()
-        expect("pretend AI" in runs("Builder") and "real AI" not in runs("Builder"),"a pretend run: "+runs("Builder")); expect("pretend AI" in runs("Checker"),"a pretend check: "+runs("Checker"))
+        expect(comes(lambda:"pretend AI" in runs("Builder"),True) and "real AI" not in runs("Builder"),"a pretend run: "+runs("Builder")); expect(comes(lambda:"pretend AI" in runs("Checker"),True),"a pretend check: "+runs("Checker"))
         work("two",real=True); ok("crew/checker/versions",dict(revision=2,instructions="Look twice")); ok("crew/checker/versions/1/opinion",dict(revision=3)); ok("opinions/1/begin",dict(provider="claude",real=True),token=g.reviewer); ok("opinions/1/say",dict(verdict="approved",evidence="Fine too"),token=g.reviewer)
         page.locator("#connect").click(); page.get_by_text("Signed in to Atlas").wait_for(); section(page,"Agents"); seen().wait_for(state="hidden")
         for width,theme in looks(page,(320,390,768,1440)):

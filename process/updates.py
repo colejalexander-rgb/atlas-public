@@ -33,7 +33,7 @@ def pinned(root=ROOT):
                 "github-actions" if path.parent==root/".github/workflows" or name in ("action.yml","action.yaml") else None)
         if not kind or not path.is_file(): continue
         text = path.read_text(encoding="utf8")
-        if kind=="docker-compose" and not re.search(r"\bimage:",text): continue
+        if kind=="docker-compose" and not re.search(r"\bimage:(?! *\$\{COMPOSE_PROJECT_NAME\}-)",text): continue   # One named after the project is built here.
         out.add((kind,"/" if path.parent==root/".github/workflows" else folder))
     return out
 

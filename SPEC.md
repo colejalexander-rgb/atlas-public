@@ -173,7 +173,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [ALERT-01](process/specs/ALERT-01.md) | A message on the owner's iPhone when something breaks, sent through Apple's push service and readable there alone | SERV-02. Cole's choice of 30 December. Turning it on is the owner's own step |
 | [ALERT-02](process/specs/ALERT-02.md) | An email when the desktop itself is off, through an outside service, that stays quiet over a planned night off | ALERT-01, NET-01. Cole's request of 30 December. The owner's own account, and a yes before its task runs on the desktop |
 | [SERV-05](process/specs/SERV-05.md) | The bank sync, job fetching, the daily copy and the pull request reader on Services, with history and a notice when one stops | SERV-01, SERV-02 |
-| [JOB-10](process/specs/JOB-10.md) | LinkedIn and Indeed searched by words, off until the owner switches it on | JOB-07. Cole's request of 30 December. The owner's yes before it is switched on |
+| [JOB-10](process/specs/JOB-10.md) | LinkedIn and Indeed searched by words, off until the owner switches it on. The outside code has a container of its own, without network or data (version 2) | JOB-07. Cole's request of 30 December. The owner's yes before it is switched on |
 | [JOB-09](process/specs/JOB-09.md) | A rating with reasons, by the older app's rules, for postings that only Atlas found | JOB-03, JOB-07 |
 | [INCOME-02](process/specs/INCOME-02.md) | The resale test on a page: one item in a few fields, the answer at once, and the verdict after 20 | INCOME-01. Cole's choice of 30 December |
 | [INCOME-03](process/specs/INCOME-03.md) | What every income experiment shares: limits, rules that lock, records and one verdict | INCOME-01. The owner's request of 30 December |
@@ -205,6 +205,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [TEAM-01](process/specs/TEAM-01.md) | A job names its project, test and details, an agent its model, and the Code Reviewer sees the files around a change | Cole's yes of 30 December. GATE-03. The owner's yes for each first real use |
 | [TEAM-02](process/specs/TEAM-02.md) | A real AI's run, check and use read as real, and are counted apart from the pretend one's | TEAM-01. Before any agent runs unattended |
 | [ADVISE-01](process/specs/ADVISE-01.md) | Agents and the owner ask two costly AIs a few saved questions a week, inside limits the owner sets | Cole's yes of 30 December. TEAM-01, CHAT-01. The owner's sign-in and yes before the first real question |
+| [OWNER-01](process/specs/OWNER-01.md) | A Product Owner for Job Search keeps notes, says each day what to look at first, and proposes improvements that the owner approves | Cole's yes of 30 December. TEAM-01, ADVISE-01, JOB-12. The owner's yes to what it sends before the first real run |
 | [SAFARI-01](process/specs/SAFARI-01.md) | Every section and app holds in Safari's engine at iPhone size, dark and light, and a check on each pull request keeps it so. It is not a real iPhone | The owner's look on the iPhone |
 | [SPEED-01](process/specs/SPEED-01.md) | Atlas opens and saves as quickly after years of use as in its first month: the page gets every open job and only the newest closed ones, and the rest at a press | The owner's agreement of 30 December |
 

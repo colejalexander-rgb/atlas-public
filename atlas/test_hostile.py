@@ -62,7 +62,10 @@ class Hostile(ApiCase):
             ("r","services/report",dict(service="sample-new",observed_at=now,state="running",reason="x",opens_total=1,errors_total=1,memory_mb=1,storage_mb=1)),
             ("owner","memory/rollback",dict(revision=1,project="P",to=2)),("owner","compare/rate",dict(provider="claude",observed_at=now,fresh_cents=1,cached_cents=1,output_cents=1)),("owner","controls/heavy",dict(revision=1,paused=True)),("owner","home",dict(revision=1,action="emergency-cycle",confirm="data-loss")),
             ("owner","advisors/fable/switch",dict(revision=1,enabled=True,zone="UTC",agree=True)),("owner","advisors/astra/settings",dict(revision=1,per_week=1,model="m",stand_in="wait")),("w","advisors/1/begin",{}),("owner","advisors/1/withdraw",{}),
-            ("w","advisors/ask",dict(advisor="fable",kind="line",task="a",question="x",lean="y",project="a/b",commit="a"*40,files=[dict(path="a.py",text="x")])),("w","advisors/1/give",dict(claim="a"*16,outcome="answered",text="x",model="m",resets_at=5))]
+            ("w","advisors/ask",dict(advisor="fable",kind="line",task="a",question="x",lean="y",project="a/b",commit="a"*40,files=[dict(path="a.py",text="x")])),("w","advisors/1/give",dict(claim="a"*16,outcome="answered",text="x",model="m",resets_at=5)),
+            ("owner","owners",dict(area="job-search")),("owner","owners/job-search-owner/agree",dict(revision=1,agree=True,mark="a"*16,zone="UTC")),("owner","owners/job-search-owner/settings",dict(revision=1,hour=6,trial=1)),("owner","owners/job-search-owner/notes",dict(revision=1,number=1)),
+            ("w","owners/job-search-owner/begin",dict(provider="claude")),("w","owners/runs/1/give",dict(claim="a"*16,outcome="answered",text="{}",model="m",resets_at=5)),
+            ("owner","tickets/1/change",dict(revision=1,title="x",notice="x",today="x",checks=["x","y"],unchanged="x",size="small")),("owner","tickets/1/turn-down",dict(revision=1,why="x")),("owner","tickets/1/approve",dict(revision=1,agent="a",project="p",test="t"))]
         for who,path,body in cases: self.assertGreater(self.variants(who,path,{**base,**body}),10,path)
     def test_finishing_work(self):
         good = dict(request_id="x",lease_id="L",outcome="failed",evidence="x",result=dict(base="a"*40,commit="b"*40,diff="d",log="l",command="c",exit_code=1),

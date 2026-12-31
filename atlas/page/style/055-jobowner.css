@@ -1,0 +1,4 @@
+/* The Product Owner on Job Search (OWNER-01). Closed it is one line above the day. */
+#jobowner{margin:0 0 12px;min-width:0;overflow-wrap:anywhere}#jobowner summary{min-height:44px}#jobowner>summary{font-weight:600}#jobowner button{min-height:44px}#jobowner .stop{color:var(--warn)}
+.ownerbody h3{margin:16px 0 4px}.ownerbody h4{margin:12px 0 4px}.ownerbody h5{margin:10px 0 0;font-size:13px;font-weight:600;color:var(--soft)}.ownerbody p{margin:4px 0}.ownerbody .said{white-space:pre-wrap;color:var(--ink);max-width:70ch}
+.ownerbody ul,.ownerbody ol{margin:4px 0;padding-left:22px}.ownerbody pre{max-height:50dvh;overflow:auto;margin:6px 0}.ownerpart{border-top:1px solid var(--line);margin-top:8px}.ticket{border-top:1px solid var(--line);padding:4px 0 10px}.ticket h4{font-size:16px}

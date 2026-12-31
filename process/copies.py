@@ -21,6 +21,7 @@ COPIES = {
     "atlas/adapters/jobsearch/rating.py":"jobs/rating.py",
     "atlas/adapters/jobsearch/example_searches.json":"jobs/example_searches.json",
     "atlas/rules.py":"process/rules.py",
+    "atlas/shapes.py":"process/shapes.py",
 }
 
 
