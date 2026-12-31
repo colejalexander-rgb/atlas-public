@@ -146,6 +146,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [GIVE-01](specs/GIVE-01.md) | Giving an agent a job on the page | practice |  |
 | [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | installed | A real job that is sent back |
 | [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and the first real jobs. The Test Engineer and the release step come later |
+| [LINE-03](specs/LINE-03.md) | The Test Engineer, who writes the tests before the work | development | Its build |
 | [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | installed |  |
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |
