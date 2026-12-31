@@ -77,7 +77,7 @@ class Passing(Case):
         a = [a for a in self.get("owner","overview")["attempts"] if a["task"]==self.ID]; self.assertIn("Also test two at once",agents.earlier(a,[],lambda n:None)[0]); self.finish(); self.assertEqual("accepted",self.review()["status"])
         self.job("g",False,output=None); self.finish("g",exit_code=0); self.review("g"); self.ok("owner","tasks/g/accept",revision=self.t("g")["revision"]); self.refused(409,"owner","tasks/g/send-back",revision=self.t("g")["revision"],words="x")
 
-@unittest.skipUnless(sys.platform=="linux","isolated.py runs on Linux only")
+@unittest.skipIf(sys.platform!="linux" or not shutil.which("git"),"needs git on Linux")      # Atlas's own image has none
 class Worker(unittest.TestCase):
     """FIRST-2 and 4, looked at outside the sandbox with the real command that the loop builds."""
     def test_the_tests_and_the_work(self):
@@ -102,7 +102,7 @@ class Worker(unittest.TestCase):
             said = job("s4",fine,*real,test=[sys.executable,"-B","-c",f"open({at!r},'w').write({cheat!r})\n"+passes]); self.assertEqual("failed",said[0]); self.assertIn("The ticket's tests failed",said[1])
             self.assertIn("The ticket's tests, exit 1",g.s.ok("tasks/w2/attempts/1/result")["log"]); self.assertNotEqual(0,g.s.ok("tasks/w2/attempts/1/result")["exit_code"])
 
-@unittest.skipUnless(sys.platform=="linux","isolated.py runs on Linux only")
+@unittest.skipIf(sys.platform!="linux" or not shutil.which("git"),"needs git on Linux")      # Atlas's own image has none
 class Line(unittest.TestCase):
     def test_from_the_design_to_the_work(self):
         """The whole way with the pretend AI: a design that the owner accepts, tests that pass on by themselves, and work that has to pass them."""
