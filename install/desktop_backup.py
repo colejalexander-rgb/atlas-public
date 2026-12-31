@@ -5,6 +5,7 @@
   python install/desktop_backup.py drill FOLDER    restore the newest copy to a temporary place and compare it
   python install/desktop_backup.py restore FOLDER  put the newest copy back into a stopped Atlas, with every limited sign-in and device
                                                    signed out. The replaced file stays beside it under a dated name
+      --copy atlas-DATE.db                         for drill and restore: an older one instead of the newest
   python install/desktop_backup.py status FOLDER   say how old the newest good copy is. Exit code 1 after 48 hours
 
 A failed run changes no earlier copy. linux/backup.py does the same with encryption on a Linux host.
@@ -20,6 +21,7 @@ import recovery
 
 PROJECT = "atlas"      # the Compose project, which names the container, the image and the volume
 DAYS,WEEKS,MAX_HOURS = 7,4,48
+FEW = 10      # records of an app. So few are not worth a copy of their own
 NAME = re.compile(r"atlas-(\d{8}-\d{6})\.db")
 # Runs inside the container: one consistent copy, streamed out and not left behind.
 STREAM = """
@@ -76,9 +78,23 @@ def copies(folder):
     """The finished copies, newest first. Nothing else in the folder is ever looked at or removed."""
     return sorted((p for p in Path(folder).iterdir() if NAME.fullmatch(p.name) and p.with_suffix(".json").is_file()),reverse=True)
 def when(path): return datetime.strptime(NAME.fullmatch(path.name)[1],"%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
+def past(found):
+    """Those not dated in the future, which were made while the clock was wrong."""
+    return [p for p in found if when(p)<=now()+timedelta(minutes=5)]
+def fuller(found):
+    """For each app, the newest copy that holds more than twice what the newest of all does, and so on from there. An app may have
+    lost its records unseen."""
+    held = lambda p,tables:sum(counted(p).get(t,0) for t in tables)
+    for tables in recovery.APPS.values():
+        most = max(held(found[0],tables),FEW/2)
+        for p in found[1:]:
+            if (n := held(p,tables))>2*most: most = n; yield p
+def counted(path):
+    try: return json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))["counts"]
+    except (OSError,ValueError,KeyError): return {}
 def spare(found):
-    """Copies that are neither the newest of one of the last seven days that have one, nor of the last four weeks."""
-    keep = set()
+    """Copies that are neither the newest of one of the last seven days that have one, nor of the last four weeks, nor fuller than the newest."""
+    found = past(found); keep = set(fuller(found)) if found else set()
     for size,label in ((DAYS,lambda t:t.date()),(WEEKS,lambda t:t.isocalendar()[:2])):
         firsts = {}
         for p in found: firsts.setdefault(label(when(p)),p)
@@ -86,9 +102,9 @@ def spare(found):
     return [p for p in found if p not in keep]
 
 def fresh(folder,hours):
-    """Whether the newest finished copy is younger than this. One dated in the future does not count: the clock was wrong."""
-    found = copies(folder) if Path(folder).is_dir() else []
-    return bool(found) and timedelta(0)<=now()-when(found[0])<timedelta(hours=hours)
+    """Whether the newest finished copy is younger than this. One dated more than some minutes in the future does not count: the clock was wrong."""
+    found = past(copies(folder)) if Path(folder).is_dir() else []
+    return bool(found) and now()-when(found[0])<timedelta(hours=hours)
 def run(folder):
     folder = Path(folder); folder.mkdir(parents=True,exist_ok=True)
     name = f"atlas-{now():%Y%m%d-%H%M%S}"
@@ -101,20 +117,24 @@ def run(folder):
 def newest(folder):
     found = copies(folder) if Path(folder).is_dir() else []
     if not found: raise ValueError("There is no finished copy")
-    return found[0]
-def unchanged(folder):
-    src = newest(folder); known = json.loads(src.with_suffix(".json").read_text(encoding="utf-8"))
+    return (past(found) or found)[0]
+def chosen(folder,name=None):
+    if not name: return newest(folder)
+    return next((p for p in copies(folder) if p.name==name),None) or fail(f"There is no finished copy named {name}")
+def fail(why): raise ValueError(why)
+def unchanged(folder,name=None):
+    src = chosen(folder,name); known = json.loads(src.with_suffix(".json").read_text(encoding="utf-8"))
     if facts(src)!=known: raise ValueError(src.name+" changed since it was made")
     return src,known
-def restore(folder):
-    src,_ = unchanged(folder)
+def restore(folder,name=None):
+    src,_ = unchanged(folder,name)
     if running(): raise RuntimeError("Stop Atlas first: docker compose down, without -v")
     # Never the raw copy: a sign-in or device removed since then would work again.
     with tempfile.TemporaryDirectory() as d:
         safe = Path(d)/"restored.db"; recovery.check(src,safe); put(safe)
     return dict(copy=src.name,restored=True,signed_out="Every limited sign-in and device. Providers and agents are off")
-def drill(folder):
-    src,known = unchanged(folder)
+def drill(folder,name=None):
+    src,known = unchanged(folder,name)
     with tempfile.TemporaryDirectory() as d:
         back = recovery.check(src,Path(d)/"restored.db")["counts"]
     # The restore adds one line to the history, and drops what must not come back to life.
@@ -131,13 +151,15 @@ def main(args=None):
     p.add_argument("action",choices=["run","drill","restore","status"]); p.add_argument("folder",type=Path)
     p.add_argument("--project",default=PROJECT,help="another Compose project, such as atlas-rehearsal")
     p.add_argument("--unless-newer",type=float,metavar="HOURS",help="run only: no copy, and no line in the log, while the newest one is younger")
+    p.add_argument("--copy",metavar="NAME",help="drill and restore only: this copy, such as atlas-20261231-030000.db, instead of the newest")
     a = p.parse_args(args); PROJECT = a.project
+    if a.copy and a.action not in ("drill","restore"): p.error("--copy belongs to drill and restore")
     if a.unless_newer is not None and a.action!="run": p.error("--unless-newer belongs to run")
     with contextlib.suppress(OSError,ValueError,OverflowError):      # in doubt, make the copy
         if a.unless_newer is not None and fresh(a.folder,a.unless_newer):
             if sys.stdout: print("The newest copy is recent enough, so no new one was made")
             return 0
-    try: said = dict(run=run,drill=drill,restore=restore,status=status)[a.action](a.folder)
+    try: said = dict(run=run,drill=drill,restore=restore,status=status)[a.action](a.folder,*([a.copy] if a.copy else []))
     except (OSError,RuntimeError,ValueError,sqlite3.Error,subprocess.SubprocessError) as e: said = dict(ok=False,error=str(e))
     said = dict(at=f"{now():%Y-%m-%d %H:%M} UTC",action=a.action,**{"ok":True,**said})
     if a.action!="status" and a.folder.is_dir():

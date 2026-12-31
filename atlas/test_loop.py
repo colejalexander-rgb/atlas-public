@@ -276,6 +276,20 @@ class Running(unittest.TestCase):
                 if p and p.poll() is None: os.killpg(p.pid,signal.SIGKILL); p.wait()
                 g.s.stop()
 
+    @unittest.skipIf(sys.platform=="win32","Windows ends a program without telling it")
+    def test_a_loop_that_is_told_to_end_takes_its_worker_with_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            it = loop.Loop(object(),".","w","r"); made = []; it.now = None
+            code = "import time,pathlib; pathlib.Path(%r).touch(); time.sleep(60)"%(d+"/up")
+            def start(*a,**kw): made.append(subprocess.Popen([sys.executable,"-c",code],stdout=subprocess.PIPE,text=True)); return made[0]
+            def told(*a):
+                while not os.path.exists(d+"/up"): time.sleep(.02)
+                raise SystemExit(0)
+            with patch.object(it.c,"start",start), patch.object(it.c,"lacks",lambda t:None), patch.object(it.c,"s",type("S",(),dict(ok=lambda *a,**kw:dict(tasks=[],opinions=[],attempts=[],controls=dict(stopped=False),active=None)))()), \
+                 patch.object(loop,"pick",lambda *a:("work",dict(id="a",revision=1),dict(id="b",name="B",runs_on="claude",provider="claude"),"")), patch.object(subprocess.Popen,"communicate",told):
+                with self.assertRaises(SystemExit): it.turn()
+            self.assertIsNotNone(made[0].poll()); made[0].stdout.close()
+
 class Reading(ApiCase):
     HARD = ("--dangerously-skip-permissions","$(touch /tmp/x); `id` && rm -rf .","Say \"one\"\nthen two\u202e\x00three","-p","{\"fake\": [\"x\"]}","Räume die Liste auf ✓","Fix the billing limit")
     # READ-1
