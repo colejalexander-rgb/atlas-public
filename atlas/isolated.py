@@ -176,7 +176,7 @@ def run(cmd,cwd,env,lease,progress=None):
         return p.returncode or int(loud),out.read(LOUD).decode(errors="replace")+("\nEnded, because it printed too much" if loud else "")
 def boxed(image,cmd,tree,env,lease,progress=None,take=False,way=None):
     """Run a command on a copy of the tree in a fresh sandbox. Returns its exit code, its output and why its files could not be taken over.
-    way makes a gateway for the time of this one command. What it let through and refused is added to the output."""
+    way makes a gateway for the time of this one command. What it allowed and refused is added to the output."""
     bad = None
     with (way() if way else contextlib.nullcontext()) as g, Box(image,g) as b:
         b.put(tree,seconds=lease.left())
@@ -190,6 +190,10 @@ def boxed(image,cmd,tree,env,lease,progress=None,take=False,way=None):
     lease.empty = b.gone and (g.gone if g else True)
     return code,log,bad
 
+def without(text,secrets):
+    """The text with every one of these secrets taken out. A gateway's sign-in never comes near a job, and this is in case it does."""
+    for secret in secrets: text = text.replace(secret,"[removed]")
+    return text
 class Unfit(Exception): pass
 def shown(tree,base,commit):
     """A change as Atlas stores it. The full names of the contents stand for what text cannot show, such as a picture."""
@@ -265,7 +269,7 @@ def work(a,token,repo,lease,folder):
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
-        for secret in a.secrets: log,diff = log.replace(secret,"[removed]"),diff.replace(secret,"[removed]")
+        log,diff = without(log,a.secrets),without(diff,a.secrets)
         return dict(outcome="failed" if problem else "passed",evidence=problem or f"The test passed. {len(changed)} files changed",
             **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
             **freed,result=dict(base=base,commit=commit,diff=shorten(diff.replace(token,"[removed]")),log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))

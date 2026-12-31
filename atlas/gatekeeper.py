@@ -2,15 +2,16 @@
 
   The first line on its input says where requests may go and holds the sign-in. It is never written to a file, a setting or a log.
   The proxy is Anthropic's sandbox-runtime (srt-proxy). It reads every request and asks this program before it sends one on.
-  This program allows the provider's own requests and nothing else, counts them, and puts the real sign-in in place of
-  whatever the sandbox sent. The sandbox reaches the proxy through one socket in a folder it can read and not change.
+  This program allows the provider's own requests and nothing else, counts them, reads what they ask for, and puts the real
+  sign-in in place of whatever the sandbox sent. The sandbox reaches the proxy through one socket in a folder it can read and not change.
   When the input closes, everything here ends.
 """
-import json, os, re, socket, struct, subprocess, sys, threading
+import base64, json, os, re, socket, struct, subprocess, sys, threading
 
 FOLDER = "/run/gate"                      # shared with the sandbox, which may read it and not write it
 PROXY = "/opt/gate/node_modules/@anthropic-ai/sandbox-runtime/dist/proxy-main.js"
 FRAME = 1<<20                             # the largest message the proxy sends about a request
+BODY = 16<<20                             # the largest request that is read. A longer one is refused, because nobody looked at it
 KEY = re.compile(r"[\x21-\x7e]{8,8192}")  # a sign-in as the proxy takes it: printable, without spaces
 HOST = re.compile(r"[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?:[0-9]{1,5}")
 PATH = re.compile(r"(/[A-Za-z0-9_-]+)+")  # no dots, escapes or doubled slashes, so a path means one thing to everybody
@@ -23,33 +24,78 @@ def plan(first):
     """Check the first line: hosts, the requests allowed there, how many, and the sign-in."""
     try: said = json.loads(first)
     except (ValueError,RecursionError): raise Bad("The first line is not JSON") from None
-    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","parent","authority"}: raise Bad("The first line has a field that does not belong there")
+    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","reads","parent","authority"}: raise Bad("The first line has a field that does not belong there")
     hosts,allow,most,key = said.get("hosts"),said.get("allow"),said.get("most"),said.get("key")
     if not (isinstance(hosts,list) and hosts and all(isinstance(h,str) and HOST.fullmatch(h) for h in hosts)): raise Bad("Name each host in full with its port, such as api.example.com:443")
     if not (isinstance(allow,list) and allow and all(isinstance(a,list) and len(a)==2 and a[0] in METHODS and isinstance(a[1],str) and PATH.fullmatch(a[1]) for a in allow)): raise Bad("Each allowed request is a method and a plain path")
     if type(most) is not int or not 0<most<=100_000: raise Bad("Say how many requests one run may send")
     if not (isinstance(key,str) and KEY.fullmatch(key)): raise Bad("The sign-in is missing, or has a space or a character that does not belong in it")
+    if said.get("reads") is not None and said["reads"] not in READS: raise Bad("Nothing here can read that kind of request")
     parent,authority = said.get("parent"),said.get("authority")
     if (parent is None)!=(authority is None) or parent is not None and not (isinstance(parent,str) and re.fullmatch(r"http://[a-z0-9.-]+:[0-9]{1,5}",parent) and isinstance(authority,str) and "BEGIN CERTIFICATE" in authority):
         raise Bad("A stand-in needs both its address and its certificate")
-    return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,parent=parent,authority=authority)
+    return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,reads=said.get("reads"),parent=parent,authority=authority)
+
+# What a request to Anthropic's messages may hold beside its tools and messages: the fields that only shape the answer, as its
+# published library named them on 30 December 2026. Not here on purpose: who is billed, and a conversation kept at the provider.
+KNOWN = frozenset("""model messages max_tokens system tools tool_choice stream metadata temperature top_p top_k stop_sequences thinking output_config
+    output_format context_management cache_control service_tier speed compaction diagnostics inference_geo fallbacks fallback_credit_token resumption
+    server_timeout_minutes""".split())
+def anthropic_messages(body):
+    """Why a request to Anthropic's messages may not go out, or None. The provider can be asked to fetch an address, call another
+    server or run a tool on its own side. Each of those is a way to another site, so a request may only bring tools that run in the sandbox."""
+    if "mcp_servers" in body: return "It asks the provider to call another server"
+    if "container" in body: return "It asks the provider to run something on its side"
+    for name in body:      # what is not known here is refused until someone has looked at what it asks for
+        if name not in KNOWN: return f"It brings {str(name)[:40]!r}, which this gateway does not know"
+    tools = body.get("tools",[])
+    if not isinstance(tools,list) or any(not isinstance(t,dict) or t.get("type","custom")!="custom" for t in tools): return "It brings a tool that does not run in the sandbox"
+    todo = [body.get("messages")]
+    while todo:      # pictures and documents must come as their own bytes. What a tool was asked or answered is not looked into
+        x = todo.pop()
+        if isinstance(x,list): todo += x
+        elif isinstance(x,dict):
+            source = x.get("source")
+            if x.get("type")=="container_upload" or x.get("type") in ("image","document") and not (isinstance(source,dict) and source.get("type") in ("base64","text","content")):
+                return "It points the provider to an address or a stored file"
+            todo += [x.get("content"),source.get("content") if isinstance(source,dict) else None]
+    return None
+def once(pairs):
+    """A request that names one thing twice, or holds a number that is none, could mean one thing here and another at the provider."""
+    if isinstance(pairs,str) or len({k for k,_ in pairs})<len(pairs): raise ValueError("ambiguous")
+    return dict(pairs)
+READS = {"anthropic-messages":anthropic_messages}      # how a provider's requests are read. A row of gate.ROUTES names one
 
 class Keeper:
     """Decides each request. It allows only what the plan names, and every allowed request carries the real sign-in."""
-    def __init__(self,plan): self.plan,self.n = plan,0
-    def fits(self,method,path):
-        return bool(PATH.fullmatch(path)) and any(method==m and (path==p or path.startswith(p+"/")) for m,p in self.plan["allow"])
+    def __init__(self,plan): self.plan,self.n,self.open = plan,0,{}
+    def fits(self,method,path): return bool(PATH.fullmatch(path)) and (method,path) in self.plan["allow"]
     def decide(self,m):
-        """One request as the proxy describes it. Returns the verdict for the proxy and one line for the log."""
+        """One request as the proxy describes it. Returns the answer for the proxy and one line for the log, or no line while the request itself is still to be read."""
         self.n += 1
         method,host,path = str(m.get("method")),f"{m.get('host')}:{m.get('port')}",str(m.get("path") or "")
-        why = (f"This run has used its {self.plan['most']} requests" if self.n>self.plan["most"] else
+        why = (f"This gateway has passed its {self.plan['most']} requests" if self.n>self.plan["most"] else
                "That host is not this provider's" if host not in self.plan["hosts"] else
                None if self.fits(method,path) else "Atlas lets only the provider's own requests through")
-        size = (m.get("headers") or {}).get("content-length") or ["0"]
-        line = dict(n=self.n,method=method[:10],host=host[:260],path=path[:200],bytes=int(size[0]) if str(size[0]).isdigit() else 0,allowed=why is None,**({"why":why} if why else {}))
-        if why: return dict(t="verdict",id=m["id"],action="deny",status=429 if self.n>self.plan["most"] else 403,reason=why),line
-        return dict(t="verdict",id=m["id"],action="allow",cred="api",credential=self.plan["key"]),line
+        line = dict(n=self.n,method=method[:10],host=host[:260],path=path[:200])
+        if why: return self.no(m["id"],line,why,429 if self.n>self.plan["most"] else 403)
+        if self.plan["reads"] and method=="POST": self.open[m["id"]] = line; return dict(t="verdict",id=m["id"],action="need_body",max=BODY),None
+        return self.yes(m["id"],line)
+    def read(self,m):
+        """The request itself has arrived. It goes out only if all of it was read and it asks for nothing beyond the provider."""
+        line = self.open.pop(m["id"])
+        try: data = base64.b64decode(m.get("data") or "",validate=True)
+        except ValueError: return self.no(m["id"],line,"The request could not be read")
+        line["bytes"] = len(data)
+        if m.get("cut"): return self.no(m["id"],line,f"The request is longer than {BODY>>20} MB, so it was not read",413)
+        try: body = json.loads(data.decode("utf-8"),object_pairs_hook=once,parse_constant=once)      # read strictly, so the provider cannot read it another way
+        except (ValueError,RecursionError): body = None
+        if not isinstance(body,dict): return self.no(m["id"],line,"The request is not what this provider takes")
+        if isinstance(body.get("model"),str): line["model"] = body["model"][:80]
+        why = READS[self.plan["reads"]](body)
+        return self.no(m["id"],line,why) if why else self.yes(m["id"],line)
+    def yes(self,id,line): return dict(t="verdict",id=id,action="allow",cred="api",credential=self.plan["key"]),{**line,"allowed":True}
+    def no(self,id,line,why,status=403): return dict(t="verdict",id=id,action="deny",status=status,reason=why),{**line,"allowed":False,"why":why}
     def hello(self): return dict(t="hello",proto=1,allowedDomains=list(self.plan["hosts"]),deniedDomains=[])
 
 def send(sock,message):
@@ -66,7 +112,7 @@ def read(sock):
     head = take(4)
     if head is None: return None
     size = struct.unpack(">I",head)[0]
-    if size>FRAME: raise Bad("The proxy sent more than it may")
+    if size>FRAME+BODY*4//3+1024: raise Bad("The proxy sent more than it may")      # a request with its body, as base64
     body = take(size)
     return None if body is None else json.loads(body)
 def serve(sock,keeper,say):
@@ -75,8 +121,11 @@ def serve(sock,keeper,say):
     if first!=dict(t="hello",proto=1): raise Bad("This is not the proxy that was expected")
     send(sock,keeper.hello()); say(dict(ready=True))
     while (m := read(sock)) is not None:
-        if m.get("t")!="req": raise Bad("The proxy sent something unexpected")
-        verdict,line = keeper.decide(m); send(sock,verdict); say(line)
+        if m.get("t")=="req": verdict,line = keeper.decide(m)
+        elif m.get("t")=="body" and m.get("id") in keeper.open: verdict,line = keeper.read(m)
+        else: raise Bad("The proxy sent something unexpected")
+        send(sock,verdict)
+        if line: say(line)
 
 def authority():
     """A certificate authority for this one run, made here and kept in memory. The sandbox gets the certificate, never the key."""
@@ -97,19 +146,25 @@ def main():
         with open(os.open(FOLDER+"/ca.pem",os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o644),"w") as f: f.write(cert)
         listener = socket.socket(socket.AF_UNIX); listener.bind(FOLDER+"/proxy.sock"); os.chmod(FOLDER+"/proxy.sock",0o666); listener.listen(64)
         mine,theirs = socket.socketpair(); life,hold = os.pipe(); ca = pipe(pem)
-        more,env = [],{"PATH":os.environ.get("PATH","/usr/local/bin:/usr/bin:/bin")}
-        if chosen["parent"]:      # a stand-in plays the provider. Every allowed request then leaves through it and none directly
+        node,more,env = ["node"],[],{"PATH":os.environ.get("PATH","/usr/local/bin:/usr/bin:/bin")}
+        if chosen["parent"]:
+            # A stand-in plays the provider. Every allowed request leaves through it and none directly, and its certificate is the
+            # only one the proxy trusts. So even a stand-in that led on to the real provider would not be believed.
             with open("/tmp/authority.pem","w") as f: f.write(chosen["authority"])
-            more,env["NODE_EXTRA_CA_CERTS"] = ["--parent-proxy",chosen["parent"]],"/tmp/authority.pem"
+            there = re.fullmatch(r"http://(.+):([0-9]+)",chosen["parent"])
+            try: socket.create_connection((there[1],int(there[2])),10).close()
+            except OSError: raise Bad("The stand-in does not answer") from None
+            node,more = ["node","--use-openssl-ca"],["--parent-proxy",chosen["parent"]]
+            env.update(SSL_CERT_FILE="/tmp/authority.pem",SSL_CERT_DIR="/nonexistent")
         fds = (listener.fileno(),theirs.fileno(),life,ca)
-        proxy = subprocess.Popen(["node",PROXY,"--lifeline-fd",str(life),"--listen-fd",str(listener.fileno()),"--decider-fd",str(theirs.fileno()),"--ca-fd",str(ca),
+        proxy = subprocess.Popen([*node,PROXY,"--lifeline-fd",str(life),"--listen-fd",str(listener.fileno()),"--decider-fd",str(theirs.fileno()),"--ca-fd",str(ca),
             "--strip-response-header","set-cookie","set-cookie2",*more],pass_fds=fds,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         theirs.close(); os.close(life); os.close(ca)
         # The worker holds this program's input open. When it closes or the worker dies, the proxy goes too.
         threading.Thread(target=lambda:(sys.stdin.buffer.read(),os.close(hold),proxy.kill(),os._exit(0)),daemon=True).start()
         try: serve(mine,Keeper(chosen),say)
         finally: proxy.kill()
-    except Bad as e: say(dict(ready=False,why=str(e))); sys.exit(2)
-    say(dict(ended=True)); sys.exit(1)      # the proxy went by itself, so nothing gets through any more
+    except Bad as e: say(dict(ready=False,why=str(e))); os._exit(2)
+    say(dict(ended=True)); os._exit(1)      # the proxy went by itself, so nothing gets through any more
 
 if __name__=="__main__": main()

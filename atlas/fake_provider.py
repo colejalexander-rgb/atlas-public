@@ -21,7 +21,7 @@ def call(name):
     """Whether the provider answered one request that carried what this program holds in place of a sign-in."""
     if name not in ASKS: return False
     url,held = ASKS[name]
-    ask = urllib.request.Request(url,data=b'{"pretend": true}',headers={"authorization":"Bearer "+os.environ.get(held,""),"content-type":"application/json"})
+    ask = urllib.request.Request(url,data=b'{"model": "pretend", "max_tokens": 1, "messages": []}',headers={"authorization":"Bearer "+os.environ.get(held,""),"content-type":"application/json"})
     try:
         with urllib.request.urlopen(ask,timeout=20) as answer: return json.loads(answer.read()).get("said")=="pong"
     except (OSError,ValueError): return False

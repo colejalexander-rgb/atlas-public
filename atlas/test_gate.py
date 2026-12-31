@@ -1,6 +1,7 @@
 """GATE-01. A program in the sandbox reaches one provider through the gateway and nothing else, and never holds the sign-in.
 The first class needs nothing. The others need Docker and the images from box.Dockerfile and gate.Dockerfile. A stand-in plays the provider."""
-import importlib.util, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
+import base64, importlib.util, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 import box, checker, gate, gatekeeper, isolated, providers
@@ -18,6 +19,8 @@ SIGN_IN = "made-up-sign-in-"+"0123456789"*3                # no real sign-in. Th
 PLAN = dict(hosts=["api.example.test:443"],allow=[["POST","/v1/messages"]],most=3,key=SIGN_IN)
 def d(*args): return subprocess.run(["docker",*args],capture_output=True,text=True)
 def left(): return d("ps","-aq","--filter","label="+gate.label()).stdout.split()+d("volume","ls","-q","--filter","label="+gate.label()).stdout.split()+d("ps","-aq","--filter","label="+box.label()).stdout.split()
+READS = {**PLAN,"reads":"anthropic-messages"}
+def body(n=1,cut=False,raw=None,**said): return dict(t="body",id=n,data=base64.b64encode(json.dumps(said).encode() if raw is None else raw).decode(),**({"cut":True} if cut else {}))
 def ask(n=1,method="POST",path="/v1/messages",host="api.example.test",port=443,**headers): return dict(t="req",id=n,method=method,host=host,port=port,path=path,headers={k:[v] for k,v in headers.items()})
 
 class Deciding(unittest.TestCase):
@@ -25,14 +28,34 @@ class Deciding(unittest.TestCase):
     def test_only_the_providers_own_requests_pass_and_each_carries_the_real_sign_in(self):
         k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(PLAN)))
         verdict,line = k.decide(ask(1,**{"content-length":"12","authorization":"Bearer other","x-api-key":"theirs"}))
-        self.assertEqual(verdict,dict(t="verdict",id=1,action="allow",cred="api",credential=SIGN_IN)); self.assertEqual(line,dict(n=1,method="POST",host="api.example.test:443",path="/v1/messages",bytes=12,allowed=True))
+        self.assertEqual(verdict,dict(t="verdict",id=1,action="allow",cred="api",credential=SIGN_IN)); self.assertEqual(line,dict(n=1,method="POST",host="api.example.test:443",path="/v1/messages",allowed=True))
         self.assertEqual(k.hello(),dict(t="hello",proto=1,allowedDomains=["api.example.test:443"],deniedDomains=[]))
-        for n,bad in enumerate((dict(method="GET"),dict(path="/v1/files"),dict(path="/v1/messagesx"),dict(path="/v1/messages/../files"),dict(path="/v1/messages/%2e%2e/files"),dict(path="/v1/messages//x"),dict(path="/v1/messages/"),
+        for n,bad in enumerate((dict(method="GET"),dict(path="/v1/files"),dict(path="/v1/messagesx"),dict(path="/v1/messages/count_tokens"),dict(path="/v1/messages/batches"),dict(path="/v1/messages/../files"),dict(path="/v1/messages/%2e%2e/files"),dict(path="/v1/messages//x"),dict(path="/v1/messages/"),
                                 dict(path="/V1/messages"),dict(path=""),dict(host="other.example.test"),dict(port=8443),dict(method="TRACE"))):
             with self.subTest(bad):
                 k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(PLAN))); verdict,line = k.decide(ask(n+2,**bad))
                 self.assertEqual((verdict["action"],verdict["status"],line["allowed"]),("deny",403,False)); self.assertNotIn("credential",verdict)
-        self.assertTrue(gatekeeper.Keeper(gatekeeper.plan(json.dumps(PLAN))).decide(ask(path="/v1/messages/count_tokens"))[1]["allowed"])
+    def test_a_request_is_read_before_it_goes_out_and_may_ask_for_nothing_beyond_the_provider(self):
+        def read(*a,**said):
+            k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(READS))); first = k.decide(ask(1,**{"content-length":"0"}))
+            self.assertEqual(first,(dict(t="verdict",id=1,action="need_body",max=gatekeeper.BODY),None)); return k.read(body(1,*a,**said))
+        picture = lambda **source:[dict(role="user",content=[dict(type="image",source=source)])]
+        own = dict(model="some-model",max_tokens=1,stream=True,thinking=dict(type="adaptive"),context_management={},output_config={},metadata={},tools=[dict(name="fetch",input_schema={}),dict(type="custom",name="x")],system=[dict(type="text",text="url")],
+                   messages=[dict(role="assistant",content=[dict(type="tool_use",name="fetch",input=dict(url="https://example.com",type="url"))]),
+                             dict(role="user",content=[dict(type="tool_result",content=[dict(type="image",source=dict(type="base64",data="AA=="))]),dict(type="document",source=dict(type="text",data="x"))])])
+        verdict,line = read(**own); self.assertEqual((verdict["action"],verdict["credential"]),("allow",SIGN_IN)); self.assertEqual((line["model"],line["allowed"]),("some-model",True)); self.assertEqual(line["bytes"],len(json.dumps(own)))
+        for why,bad in (("another server",dict(mcp_servers=[dict(url="https://example.com")])),("on its side",dict(container="c")),("'billing_policy', which this gateway does not know",dict(billing_policy=dict(type="billing_policy",bill_to="user_profile"))),
+                        ("'thread', which this gateway does not know",dict(thread=dict(type="create"))),("does not know",dict(something_new=1)),("does not run in the sandbox",dict(tools=[dict(type="web_search_20250305",name="web_search")])),
+                        ("does not run in the sandbox",dict(tools=[dict(type="web_fetch_20250910",name="web_fetch")])),("does not run in the sandbox",dict(tools="all")),("address or a stored file",dict(messages=picture(type="url",url="https://example.com/x.png"))),
+                        ("address or a stored file",dict(messages=picture(type="file",file_id="f"))),("address or a stored file",dict(messages=[dict(role="user",content=[dict(type="document",source="x")])])),
+                        ("address or a stored file",dict(messages=[dict(role="user",content=[dict(type="tool_result",content=[dict(type="document",source=dict(type="content",content=[dict(type="image",source=dict(type="url",url="x"))]))])])])),
+                        ("address or a stored file",dict(messages=[dict(role="user",content=[dict(type="container_upload",file_id="f")])]))):
+            with self.subTest(bad): verdict,line = read(**bad); self.assertEqual((verdict["action"],verdict["status"],line["allowed"]),("deny",403,False)); self.assertIn(why,line["why"]); self.assertNotIn("credential",verdict)
+        for raw in (b"not json",b"[]",b'"text"',b"["*5000,b'{"model":"a","mcp_servers":[],"model":"b"}',b'{"a":{"b":1,"b":2}}',b'{"a":NaN}',b'{"a":-Infinity}','{"a":1}'.encode("utf-16"),b'\xef\xbb\xbf{"a":1}',b'{"a":"\xff"}'): self.assertIn("not what this provider takes",read(raw=raw)[1]["why"])
+        self.assertEqual(read(cut=True,**own)[0]["status"],413)
+        self.assertIn("does not know",read(q=1)[1]["why"])
+        k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(READS))); k.decide(ask(1)); self.assertIn("could not be read",k.read(dict(t="body",id=1,data="***"))[1]["why"])
+        self.assertEqual(gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"allow":[["GET","/v1/models"]]}))).decide(ask(1,"GET","/v1/models"))[0]["action"],"allow")      # nothing to read
     def test_a_run_has_only_so_many_requests_and_the_log_never_holds_the_sign_in(self):
         k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(PLAN))); seen = [k.decide(ask(n)) for n in range(1,6)]
         self.assertEqual([v["action"] for v,_ in seen],["allow"]*3+["deny"]*2); self.assertEqual(seen[3][0]["status"],429); self.assertIn("3 requests",seen[3][1]["why"])
@@ -41,24 +64,26 @@ class Deciding(unittest.TestCase):
     def test_the_first_line_is_checked(self):
         self.assertEqual(gatekeeper.plan(json.dumps(PLAN))["allow"],[("POST","/v1/messages")])
         for bad in (dict(hosts=[]),dict(hosts=["api.example.test"]),dict(hosts=["*.example.test:443"]),dict(hosts=["API.example.test:443"]),dict(allow=[]),dict(allow=[["PUT","/v1"]]),dict(allow=[["POST","/v1/../x"]]),dict(allow=[["POST","/"]]),
-                    dict(most=0),dict(most="3"),dict(most=True),dict(key="short"),dict(key="has a space in it"),dict(key="line\nbreak-line-break"),dict(key=None),dict(extra=1),dict(parent="http://stand-in:3128"),
+                    dict(reads="something-else"),dict(most=0),dict(most="3"),dict(most=True),dict(key="short"),dict(key="has a space in it"),dict(key="line\nbreak-line-break"),dict(key=None),dict(extra=1),dict(parent="http://stand-in:3128"),
                     dict(parent="https://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"),dict(authority="-----BEGIN CERTIFICATE-----")):
             with self.subTest(bad): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,json.dumps({**PLAN,**bad}))
         for bad in ("","[]","{",json.dumps("x")): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,bad)
         self.assertEqual(gatekeeper.plan(json.dumps({**PLAN,"parent":"http://stand-in:3128","authority":"-----BEGIN CERTIFICATE-----"}))["parent"],"http://stand-in:3128")
     def test_it_talks_to_the_proxy_in_frames_and_stops_at_anything_unexpected(self):
-        def talk(*messages):
-            mine,theirs = socket.socketpair(); said,k = [],gatekeeper.Keeper(gatekeeper.plan(json.dumps(PLAN)))
+        def talk(*messages,plan=PLAN):
+            mine,theirs = socket.socketpair(); said,k = [],gatekeeper.Keeper(gatekeeper.plan(json.dumps(plan)))
             t = threading.Thread(target=lambda:said.append(self.outcome(gatekeeper.serve,theirs,k,said.append))); t.start()
             got = []
             for m in messages:
                 gatekeeper.send(mine,m)
-                if m.get("t") in ("hello","req") and m.get("proto",1)==1: got.append(gatekeeper.read(mine))
+                if m.get("t") in ("hello","req","body") and m.get("proto",1)==1 and m.get("id")!=9: got.append(gatekeeper.read(mine))
             mine.close(); t.join(5); theirs.close(); return got,said
         got,said = talk(dict(t="hello",proto=1),ask(1),ask(2,path="/x"))
         self.assertEqual([m.get("action") or m["t"] for m in got],["hello","allow","deny"]); self.assertEqual(said[0],dict(ready=True)); self.assertEqual(said[-1],"ended"); self.assertNotIn(SIGN_IN,json.dumps(said))
         self.assertEqual(talk(dict(t="hello",proto=2))[1],["Bad"]); self.assertEqual(talk(dict(t="hello",proto=1),dict(t="other"))[1][-1],"Bad")
-        mine,theirs = socket.socketpair(); mine.sendall((gatekeeper.FRAME+1).to_bytes(4,"big")); self.assertRaises(gatekeeper.Bad,gatekeeper.read,theirs); mine.close(); self.assertIsNone(gatekeeper.read(theirs)); theirs.close()
+        got,said = talk(dict(t="hello",proto=1),ask(1),body(1,model="m"),plan=READS); self.assertEqual([m.get("action") for m in got],[None,"need_body","allow"]); self.assertEqual([l.get("bytes") for l in said[1:-1]],[14])
+        self.assertEqual(talk(dict(t="hello",proto=1),body(9,model="m"),plan=READS)[1][-1],"Bad")      # an answer to nothing that was asked
+        mine,theirs = socket.socketpair(); mine.sendall((gatekeeper.FRAME+gatekeeper.BODY*4//3+1025).to_bytes(4,"big")); self.assertRaises(gatekeeper.Bad,gatekeeper.read,theirs); mine.close(); self.assertIsNone(gatekeeper.read(theirs)); theirs.close()
     def outcome(self,f,*a):
         try: f(*a); return "ended"
         except gatekeeper.Bad: return "Bad"
@@ -73,8 +98,14 @@ class Deciding(unittest.TestCase):
         self.assertEqual(g.mount,["-v",f"{g.name}:/run/gate:ro"]); self.assertEqual(g.env["CLAUDE_CODE_OAUTH_TOKEN"],gate.PLACEHOLDER); self.assertEqual(g.env["HTTPS_PROXY"],"http://127.0.0.1:3128"); self.assertNotIn(SIGN_IN,json.dumps(g.env))
         b = box.Box(BOX,g); cmd = b.command(["true"]); self.assertIn("CLAUDE_CODE_OAUTH_TOKEN="+gate.PLACEHOLDER,cmd); self.assertNotIn(SIGN_IN," ".join(cmd)); self.assertNotIn("HTTPS_PROXY",str(box.Box(BOX).command(["true"])))
         for name,route in gate.ROUTES.items():
-            gatekeeper.plan(json.dumps(dict(hosts=list(route.hosts),allow=[list(a) for a in route.allow],most=route.most,key=SIGN_IN))); self.assertFalse([v for v in route.inside.values() if len(v)>40 and v!=gate.PLACEHOLDER],name)
-        self.assertIn("api.anthropic.com:443",gate.ROUTES["claude"].hosts)
+            gatekeeper.plan(json.dumps(dict(hosts=list(route.hosts),allow=[list(a) for a in route.allow],most=route.most,key=SIGN_IN,**({"reads":route.reads} if route.reads else {})))); self.assertFalse([v for v in route.inside.values() if len(v)>40 and v!=gate.PLACEHOLDER],name)
+        self.assertIn("api.anthropic.com:443",gate.ROUTES["claude"].hosts); self.assertEqual(gate.ROUTES["claude"].reads,"anthropic-messages"); self.assertNotIn(("POST","/v1/messages/batches"),gate.ROUTES["claude"].allow)
+        self.assertRaisesRegex(providers.Off,"needs a sandbox",checker.ask,"claude",[sys.executable,str(HERE/"fake_provider.py"),"claude","check"],"x","x",way=lambda:g)
+    def test_the_sign_in_is_kept_out_of_whatever_is_written_down(self):
+        g = gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"))
+        g.p = SimpleNamespace(stdout=io.BytesIO(b'{"ready":true}\n{"n":1,"allowed":true,"path":"/a"}\n{"n":2,"allowed":true,"path":"/'+SIGN_IN.encode()+b'"}\nnot json\n[1]\n')); g.listen()
+        self.assertEqual(g.said,[dict(n=1,allowed=True,path="/a")]); self.assertTrue(g.ready.is_set()); self.assertEqual(g.ended,"it stopped")
+        self.assertEqual(isolated.without(f"a {SIGN_IN} b {SIGN_IN}",[SIGN_IN]),"a [removed] b [removed]"); self.assertEqual(isolated.without("a",[]),"a")
     @unittest.skipIf(sys.platform=="win32","file modes as Linux has them")
     def test_the_sign_in_comes_from_a_file_that_is_the_workers_alone(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -82,24 +113,36 @@ class Deciding(unittest.TestCase):
             with patch.dict(os.environ,{"ATLAS_GATE_KEYS":""}): self.assertRaisesRegex(providers.Off,"ATLAS_GATE_KEYS",gate.key,"claude")
             with patch.dict(os.environ,{"ATLAS_GATE_KEYS":folder}):
                 self.assertRaisesRegex(providers.Off,"no usable sign-in",gate.key,"claude")
-                f.write_text(SIGN_IN+"\n"); f.chmod(0o644); self.assertRaisesRegex(providers.Off,"read by others",gate.key,"claude")
+                f.write_text(SIGN_IN+"\n"); f.chmod(0o644); self.assertRaisesRegex(providers.Off,"read or replaced by others",gate.key,"claude")
                 f.chmod(0o600); self.assertEqual(gate.key("claude"),SIGN_IN)
+                os.chmod(folder,0o777); self.assertRaisesRegex(providers.Off,"replaced by others",gate.key,"claude"); os.chmod(folder,0o700)
+                with patch.object(os,"getuid",lambda:os.stat(folder).st_uid+1): self.assertRaisesRegex(providers.Off,"by others",gate.key,"claude")
+                with patch.object(gate.os,"name","nt"): self.assertRaisesRegex(providers.Off,"on Linux",gate.key,"claude")
+                inside = Path(folder)/"repo"/"keys"; inside.mkdir(parents=True,mode=0o700); (Path(folder)/"repo"/".git").mkdir(); (inside/"claude").write_text(SIGN_IN); (inside/"claude").chmod(0o600)
+                with patch.dict(os.environ,{"ATLAS_GATE_KEYS":str(inside)}): self.assertRaisesRegex(providers.Off,"inside a repository",gate.key,"claude")
                 for bad in ("","two words here",SIGN_IN+"\n"+SIGN_IN,"é"*20):
                     f.write_text(bad,encoding="utf-8"); self.assertRaises(providers.Off,gate.key,"claude")
     def test_the_log_says_what_went_out_and_what_was_refused(self):
         g = gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"))
-        g.said = [dict(n=1,method="POST",path="/v1/messages",bytes=10,allowed=True),dict(n=2,method="GET",path="/v1/files",bytes=0,allowed=False,why="No")]
-        self.assertEqual(g.summary(),"Gateway: 1 request to api.anthropic.com:443 let through, 10 bytes sent, 1 refused\nGateway refused GET /v1/files: No")
+        g.said = [dict(n=1,method="POST",path="/v1/messages",bytes=10,model="m",allowed=True),dict(n=2,method="GET",path="/v1/files",allowed=False,why="No")]
+        self.assertEqual(g.summary(),"Gateway: 1 request to api.anthropic.com:443 allowed, 10 bytes read, for m, 1 refused\nGateway refused GET /v1/files: No")
+        g.ended = "it stopped"; self.assertIn("it stopped before the command ended",g.summary())
 
 PROBE = '''import json, os, socket, urllib.error, urllib.request
-def go(name,url,method="POST",**headers):
-    r = urllib.request.Request(url,data=b'{"q": 1}' if method=="POST" else None,method=method,headers={"authorization":"Bearer "+os.environ["CLAUDE_CODE_OAUTH_TOKEN"],**headers})
+def go(name,url,method="POST",body={"model":"some-model"},**headers):
+    r = urllib.request.Request(url,data=json.dumps(body).encode() if method=="POST" else None,method=method,headers={"authorization":"Bearer "+os.environ["CLAUDE_CODE_OAUTH_TOKEN"],**headers})
     try:
         with urllib.request.urlopen(r,timeout=20) as a: print(name,a.status,a.read().decode()[:60],"cookie" if a.headers.get("set-cookie") else "")
     except urllib.error.HTTPError as e: print(name,e.code,e.headers.get("X-Deny-Reason"))
     except Exception as e: print(name,"failed",type(e).__name__)
 go("messages","https://api.anthropic.com/v1/messages?beta=true")
 go("own-key","https://api.anthropic.com/v1/messages",**{"x-api-key":"somebody-elses-key","cookie":"a=b"})
+go("own-tool","https://api.anthropic.com/v1/messages",body={"model":"some-model","tools":[{"name":"fetch","input_schema":{}}],"messages":[{"role":"assistant","content":[{"type":"tool_use","name":"fetch","input":{"url":"https://example.com"}}]}]})
+go("other-server","https://api.anthropic.com/v1/messages",body={"mcp_servers":[{"type":"url","url":"https://example.com/mcp","name":"x","authorization_token":"theirs"}]},**{"anthropic-beta":"mcp-client-2025-11-20"})
+go("their-tool","https://api.anthropic.com/v1/messages",body={"tools":[{"type":"web_fetch_20250910","name":"web_fetch"}]})
+go("address","https://api.anthropic.com/v1/messages",body={"messages":[{"role":"user","content":[{"type":"image","source":{"type":"url","url":"https://example.com/x.png"}}]}]})
+go("who-pays","https://api.anthropic.com/v1/messages",body={"model":"some-model","billing_policy":{"type":"billing_policy","bill_to":"user_profile"}},**{"anthropic-user-profile-id":"x"})
+go("batch","https://api.anthropic.com/v1/messages/batches")
 go("files","https://api.anthropic.com/v1/files")
 go("dots","https://api.anthropic.com/v1/messages/../files")
 go("get","https://api.anthropic.com/v1/messages","GET")
@@ -129,7 +172,8 @@ class Standing(unittest.TestCase):
         else: raise RuntimeError("The stand-in did not start")
         cls.pretend = dict(network=cls.net,proxy=f"http://{cls.up}:3128",authority=said[said.index("-----BEGIN"):said.index("-----END CERTIFICATE-----")+26])
         keys = tempfile.TemporaryDirectory(); cls.addClassCleanup(keys.cleanup); cls.keys = keys.name; (Path(keys.name)/"claude").write_text(SIGN_IN); (Path(keys.name)/"claude").chmod(0o600)
-    def came(self,since=0): return [json.loads(line) for line in d("logs",self.up).stdout.split("-----END CERTIFICATE-----")[1].split("\n") if line.strip()][since:]
+    def came_to(self,name): return [json.loads(line) for line in d("logs",name).stdout.split("-----END CERTIFICATE-----")[1].split("\n") if line.strip()]
+    def came(self,since=0): return self.came_to(self.up)[since:]
     def way(self,route=None): return gate.Gate(GATE,route or gate.ROUTES["claude"],SIGN_IN,self.pretend)
 
 class Inside(Standing):
@@ -142,26 +186,30 @@ class Inside(Standing):
             Path(t,"probe.py").write_text(PROBE.replace("STANDIN",self.up)); b.put(t)
             said = self.run_in(b,"python3","probe.py").split("\n")
             looked = self.run_in(b,"sh","-c","env; ls -la /run/gate; cat /run/gate/*; touch /run/gate/new && echo WROTE; rm /run/gate/ca.pem && echo REMOVED; ls /sys/class/net; cat /proc/1/environ; ls /var/run/docker.sock")
-            outside = d("inspect",g.name,b.name).stdout+d("top",g.name,"-eo","args").stdout+d("volume","inspect",g.name).stdout
+            outside = d("inspect",g.name,b.name).stdout+d("top",g.name,"-eo","pid,args").stdout+d("volume","inspect",g.name).stdout
+            held = json.loads(d("inspect",g.name).stdout)[0]; host,ran = held["HostConfig"],d("top",g.name,"-eo","pid,args").stdout
             log,told = g.summary(),list(g.said)
-        self.assertEqual(said[:12],['messages 200 {"said": "pong"} ','own-key 200 {"said": "pong"} ',"files 403 decider","dots 403 decider","get 403 decider","echo 405 method_refused","plain 403 host_not_allowed",
+        self.assertEqual(said[:18],['messages 200 {"said": "pong"} ','own-key 200 {"said": "pong"} ','own-tool 200 {"said": "pong"} ',"other-server 403 decider","their-tool 403 decider","address 403 decider","who-pays 403 decider","batch 403 decider","files 403 decider","dots 403 decider","get 403 decider","echo 405 method_refused","plain 403 host_not_allowed",
             "elsewhere failed URLError","stand-in failed URLError","number failed URLError","no route","no route"],said)
         for bad in (SIGN_IN,"WROTE","REMOVED","eth0","PRIVATE KEY","docker.sock\n"): self.assertNotIn(bad,looked+"\n".join(said))
         self.assertIn("CLAUDE_CODE_OAUTH_TOKEN="+gate.PLACEHOLDER,looked); self.assertIn("BEGIN CERTIFICATE",looked); self.assertIn("Read-only file system",looked)
-        self.assertNotIn(SIGN_IN,outside); self.assertNotIn(SIGN_IN,log+json.dumps(told)); self.assertIn("2 requests to api.anthropic.com:443 let through",log); self.assertIn("3 refused",log)
+        self.assertNotIn(SIGN_IN,outside); self.assertNotIn(SIGN_IN,log+json.dumps(told)); self.assertIn("3 requests to api.anthropic.com:443 allowed",log); self.assertIn("for some-model, 8 refused",log)
+        # The gateway itself is held as tightly as a sandbox, writes no log of its own, and believes no certificate but the stand-in's.
+        self.assertEqual((host["ReadonlyRootfs"],host["CapDrop"],host["SecurityOpt"],held["Config"]["User"],host["LogConfig"]["Type"],host["Privileged"],list(held["NetworkSettings"]["Networks"])),(True,["ALL"],["no-new-privileges"],"10002:10002","none",False,[self.net]))
+        self.assertIn("--use-openssl-ca",ran); self.assertIn("--parent-proxy",ran)
         came = self.came(before)      # what reached the provider: two requests, each with the real sign-in and without what the program added
         self.assertEqual([(c.get("connect") or (c["request"],c["path"],c["sign_in"],c["others"])) for c in came],
-            ["api.anthropic.com:443",("POST","/v1/messages?beta=true","real",[]),"api.anthropic.com:443",("POST","/v1/messages","real",[])])
+            ["api.anthropic.com:443",("POST","/v1/messages?beta=true","real",[]),"api.anthropic.com:443",("POST","/v1/messages","real",[]),"api.anthropic.com:443",("POST","/v1/messages","real",[])])
         self.assertTrue(g.gone and b.gone)
     def test_a_run_gets_only_so_many_requests(self):
         few = gate.Route(("api.anthropic.com:443",),(("POST","/v1/messages"),),{"CLAUDE_CODE_OAUTH_TOKEN":gate.PLACEHOLDER},most=2)
         with self.way(few) as g, box.Box(BOX,g) as b, tempfile.TemporaryDirectory() as t:
             Path(t,"probe.py").write_text(PROBE.split('go("messages"')[0]+'for n in range(4): go("n%d" % n,"https://api.anthropic.com/v1/messages")\n'); b.put(t)
             said = self.run_in(b,"python3","probe.py").split("\n")
-        self.assertEqual([line.split()[1] for line in said[:4]],["200","200","429","429"],said); self.assertIn("used its 2 requests",g.summary())
+        self.assertEqual([line.split()[1] for line in said[:4]],["200","200","429","429"],said); self.assertIn("passed its 2 requests",g.summary())
     def test_another_provider_is_one_more_row(self):
         """Rule 7: the gateway knows no provider by name. A made-up one works through the same code."""
-        other = gate.Route(("api.other.test:443",),(("GET","/models"),),{"OTHER_KEY":gate.PLACEHOLDER})
+        other = gate.Route(("api.other.test:443",),(("GET","/models/list"),),{"OTHER_KEY":gate.PLACEHOLDER})
         up = self.up+"-b"; self.addCleanup(lambda:d("rm","-f",up))
         self.assertEqual(d("run","-d","--name",up,"--network",self.net,"--cap-drop","ALL","-e","ATLAS_FAKE_KEY="+SIGN_IN,"--entrypoint","python3",GATE,"-B","/opt/gate/fake_upstream.py","api.other.test").returncode,0)
         for _ in range(150):
@@ -172,6 +220,10 @@ class Inside(Standing):
         with gate.Gate(GATE,other,SIGN_IN,pretend) as g, box.Box(BOX,g) as b:
             got = self.run_in(b,"python3","-c","import os,urllib.request as u; print(u.urlopen(u.Request('https://api.other.test/models/list',headers={'authorization':'Bearer '+os.environ['OTHER_KEY']}),timeout=20).read().decode())")
         self.assertIn("pong",got); self.assertNotIn(SIGN_IN,got)
+        # A stand-in is believed only by the certificate that was named for it. Here it is the other stand-in's.
+        with gate.Gate(GATE,other,SIGN_IN,{**pretend,"authority":self.pretend["authority"]}) as g, box.Box(BOX,g) as b:
+            got = self.run_in(b,"python3","-c","import os,urllib.request as u; print(u.urlopen(u.Request('https://api.other.test/models/list',headers={'authorization':'Bearer '+os.environ['OTHER_KEY']}),timeout=20).read().decode())")
+        self.assertIn("HTTP Error 502",got); self.assertNotIn("pong",got); self.assertFalse([c for c in self.came_to(up) if c.get("request")][1:])
     def test_it_ends_with_its_worker_and_nothing_starts_without_it(self):
         g = self.way(); g.__enter__(); name = g.name; self.assertTrue(d("ps","-q","--filter","name="+name).stdout.strip())
         g.p.stdin.close()      # as when the worker is killed: nobody holds its input any more
@@ -181,12 +233,39 @@ class Inside(Standing):
         else: self.fail("The gateway outlived its worker")
         g.close(); self.assertTrue(g.gone)
         with self.assertRaisesRegex(providers.Off,"missing"): gate.Gate("atlas-gate-that-is-not-there",gate.ROUTES["claude"],SIGN_IN,self.pretend).__enter__()
-        with self.assertRaisesRegex(providers.Off,"did not start"): gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,{**self.pretend,"network":"atlas-no-such-network"}).__enter__()
+        for network in ("atlas-no-such-network","bridge","host","none"):      # a stand-in is believed only where nothing leads on to a real provider
+            with self.assertRaisesRegex(providers.Off,"leads nowhere else"): gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,{**self.pretend,"network":network}).__enter__()
+        with self.assertRaisesRegex(providers.Off,"did not start.*stand-in does not answer"): gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,{**self.pretend,"proxy":"http://no-such-stand-in:3128"}).__enter__()
+    def test_a_gateway_that_stops_early_is_said_and_one_that_never_started_is_still_cleared_away(self):
+        with self.way() as g:
+            d("exec",g.name,"python3","-c","import os\nfor p in os.listdir('/proc'):\n    if p.isdigit() and b'node' in open('/proc/'+p+'/cmdline','rb').read(): os.kill(int(p),9)")
+            for _ in range(200):
+                if g.ended: break
+                time.sleep(.05)
+            self.assertIn("it stopped before the command ended",g.summary())
+        self.assertTrue(g.gone); self.assertNotIn("stopped before",self.finished().summary())
+        class Gone:      # Docker's own program went away before it took the first line
+            def close(self): raise BrokenPipeError()
+        g = self.way(); self.assertEqual(d("volume","create","--label",gate.label(),g.name).returncode,0)
+        g.p = SimpleNamespace(stdin=Gone(),stdout=io.BytesIO(),poll=lambda:0,wait=lambda:0,kill=lambda:None); g.close(); self.assertTrue(g.gone)
+    def finished(self):
+        with self.way() as g: pass
+        return g
+    def test_the_job_is_only_released_once_its_gateway_is_gone(self):
+        lease = SimpleNamespace(left=lambda:60,check=lambda:None,drain=False,empty=None)
+        class Stays(gate.Gate):
+            def close(self): super().close(); self.gone = False
+        with tempfile.TemporaryDirectory() as t:
+            for kind,empty in ((gate.Gate,True),(Stays,False)):
+                code,log,bad = isolated.boxed(BOX,["true"],t,{},lease,way=lambda:kind(GATE,gate.ROUTES["claude"],SIGN_IN,self.pretend))
+                self.assertEqual((code,bad,lease.empty),(0,None,empty)); self.assertIn("Gateway: 0 requests",log)
         with self.assertRaisesRegex(providers.Off,"did not start"): gate.Gate(GATE,gate.Route(("Not A Host",),(("POST","/v1"),)),SIGN_IN,self.pretend).__enter__()
     def test_a_folder_left_behind_is_removed_later_and_a_new_one_is_left_alone(self):
         for name in ("atlas-gate-old","atlas-gate-new"): self.assertEqual(d("volume","create","--label",gate.label(),name+str(os.getpid())).returncode,0)
+        never = "atlas-gate-never"+str(os.getpid()); self.assertEqual(d("create","--name",never,"--label",gate.label(),"-v","atlas-gate-old"+str(os.getpid())+":/run/gate",GATE).returncode,0)
+        self.way().sweep(); self.assertEqual(len(left()),3)      # all of it is new, so another worker may be about to use it
         with patch.object(gate,"LEFT",-1): self.way().sweep()
-        self.assertEqual(d("volume","ls","-q","--filter","label="+gate.label()).stdout.split(),[])
+        self.assertEqual(left(),[])
         self.assertEqual(d("volume","create","--label",gate.label(),"atlas-gate-new"+str(os.getpid())).returncode,0); self.way().sweep()
         self.assertEqual(len(d("volume","ls","-q","--filter","label="+gate.label()).stdout.split()),1); d("volume","rm","atlas-gate-new"+str(os.getpid()))
     def test_the_checker_reads_through_a_gateway_too(self):
@@ -198,7 +277,7 @@ class Jobs(Standing,Worker):
     """GATE-1, GATE-3 and GATE-4: a whole job with a real server and worker."""
     def start(self,mode,rev=1,ok=True,test=None,seconds=None,gate_image=GATE,keys=None,pretend=True,wait=True):
         cmd = [sys.executable,str(HERE/"isolated.py"),self.id,str(rev),"--base",self.base,"--repo",str(self.repo),"--protect","test_followup.py","--box",BOX,"--gate",gate_image,
-               *(["--stand-in",json.dumps(self.pretend)] if pretend else []),"--test",json.dumps(test or [sys.executable,"-B","test_followup.py"]),"--ttl",str(seconds or 30),
+               *(["--stand-in",json.dumps(self.pretend if pretend is True else pretend)] if pretend else []),"--test",json.dumps(test or [sys.executable,"-B","test_followup.py"]),"--ttl",str(seconds or 30),
                "--provider","claude","--prompt","Stop duplicates","--effort","high","--fake",json.dumps([sys.executable,str(HERE/"fake_provider.py"),"claude",mode])]
         r = subprocess.Popen(cmd,env={**os.environ,"ATLAS_WORKER_TOKEN":self.token,"ATLAS_GATE_KEYS":self.keys if keys is None else keys},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         if not wait: return r
@@ -212,7 +291,7 @@ class Jobs(Standing,Worker):
         self.api("tasks",id=self.id,title="x"); before = len(self.came())
         self.start("call-ok",test=["sh","-c","ls /run/gate; env | grep -i -e proxy -e OAUTH; ls /sys/class/net; python3 -B test_followup.py"])
         r = self.result(); log = r["log"]; work,test = log.split("$ test")
-        self.assertEqual(self.attempts()[-1]["outcome"],"passed"); self.assertIn("Ran in a sandbox with a gateway to its provider",work); self.assertIn("Gateway: 1 request to api.anthropic.com:443 let through",work)
+        self.assertEqual(self.attempts()[-1]["outcome"],"passed"); self.assertIn("Ran in a sandbox with a gateway to its provider",work); self.assertIn("Gateway: 1 request to api.anthropic.com:443 allowed, 53 bytes read, for pretend",work)
         self.assertIn("No such file",test); self.assertNotIn("PROXY",test.upper()); self.assertNotIn("OAUTH",test); self.assertNotIn("eth0",test)
         self.assertEqual([c["sign_in"] for c in self.came(before) if "request" in c],["real"]); self.assertNotIn(SIGN_IN,json.dumps(r)+json.dumps(self.api("overview")))
     def test_without_a_gateway_the_same_program_reaches_nobody(self):
@@ -223,7 +302,8 @@ class Jobs(Standing,Worker):
     def test_nothing_is_claimed_without_a_working_gateway_or_a_sign_in(self):
         self.api("tasks",id=self.id,title="x")
         with tempfile.TemporaryDirectory() as empty:
-            for why,more in (("nothing starts",dict(gate_image="atlas-gate-that-is-not-there")),("no usable sign-in",dict(keys=empty)),("switched off",dict(pretend=False))):
+            for why,more in (("nothing starts",dict(gate_image="atlas-gate-that-is-not-there")),("no usable sign-in",dict(keys=empty)),("switched off",dict(pretend=False)),
+                             ("stand-in does not answer",dict(pretend={**self.pretend,"proxy":"http://no-such-stand-in:3128"})),("leads nowhere else",dict(pretend={**self.pretend,"network":"bridge"}))):
                 with self.subTest(why): self.assertIn(why,self.start("call-ok",ok=False,**more)); self.assertEqual(self.attempts(),[])
         r = subprocess.run([sys.executable,str(HERE/"isolated.py"),self.id,"1","--repo",str(self.repo),"--gate",GATE,"--test","[]","--work",'["true"]'],env={**os.environ,"ATLAS_WORKER_TOKEN":self.token,"ATLAS_GATE_KEYS":self.keys},capture_output=True,text=True)
         self.assertIn("needs --box and --provider",r.stderr); self.assertEqual(self.attempts(),[])

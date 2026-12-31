@@ -20,22 +20,24 @@ FOLDER,PORT = "/run/gate",3128                 # where the sandbox finds the soc
 STARTING = 30
 LEFT = 300                                     # seconds before a folder without a gateway counts as left behind
 KEPT = 2000                                    # lines about requests that are kept for the log
-LIMITS = ["--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","10002:10002","--memory","384m","--memory-swap","384m","--cpus","1",
+LIMITS = ["--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","10002:10002","--memory","512m","--memory-swap","512m","--cpus","1",
     "--pids-limit","128","--ulimit","core=0","--tmpfs","/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
 
 @dataclass(frozen=True)
 class Route:
     """Where one provider's program may send requests, and what it holds inside in place of the sign-in."""
     hosts:tuple          # each with its port, such as api.example.com:443
-    allow:tuple          # (method, path): that path and what is under it
+    allow:tuple          # (method, path), each exactly as it is sent
     inside:dict = field(default_factory=dict)      # settings for the program in the sandbox. Never the real sign-in
-    most:int = 400       # requests one run may send, so that a job gone wrong cannot use up the week
+    most:int = 400       # requests one gateway lets through, so that a job gone wrong cannot use up the week
+    reads:str|None = None      # how each request is read before it goes out (gatekeeper.READS). None: only its host, method and path count
 
 # One row per provider. Adding a provider is a row here and its own supervised trial (ACTIVATION.md), not new machinery.
-# Claude Code: a sign-in made with `claude setup-token` goes out as a bearer token, and model requests go to /v1/messages and
-# below (code.claude.com/docs/en/network-config and /authentication, read 30 December 2026). Never tried with a real account.
-ROUTES = {"claude":Route(("api.anthropic.com:443",),(("POST","/v1/messages"),),
-    {"CLAUDE_CODE_OAUTH_TOKEN":PLACEHOLDER,"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"1","DISABLE_AUTOUPDATER":"1"})}
+# Claude Code: a sign-in made with `claude setup-token` goes out as a bearer token, and model requests go to /v1/messages
+# (code.claude.com/docs/en/network-config and /authentication, read 30 December 2026). Never tried with a real account.
+# Not /v1/messages/batches: one such request holds thousands and runs on after the sandbox is gone.
+ROUTES = {"claude":Route(("api.anthropic.com:443",),(("POST","/v1/messages"),("POST","/v1/messages/count_tokens")),
+    {"CLAUDE_CODE_OAUTH_TOKEN":PLACEHOLDER,"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"1","DISABLE_AUTOUPDATER":"1"},reads="anthropic-messages")}
 
 def quiet():
     """The environment for Docker's own program: what the person has, without Atlas's settings."""
@@ -48,16 +50,22 @@ def label(): return "atlas.gate="+setting("BOX_LABEL","agent")
 
 def key(provider):
     """The sign-in for a provider: the only line of the file with the provider's name, in the folder that ATLAS_GATE_KEYS names.
-    That folder is outside every repository and only for the person who runs the worker."""
+    That folder is outside every repository, and folder and file belong to the person who runs the worker alone."""
     folder = setting("GATE_KEYS")
     if not folder: raise Off("Set ATLAS_GATE_KEYS to the folder that holds the sign-ins, so the gateway has one to use")
-    path = Path(folder)/provider
+    if os.name!="posix": raise Off("The gateway keeps its sign-ins on Linux, where it can check who may read them")
+    path = Path(folder).resolve()/provider
     try:
-        if os.name=="posix" and path.stat().st_mode&0o077: raise Off(f"The sign-in for {provider} can be read by others on this computer. Make it yours alone first")
+        if any((up/".git").exists() for up in path.parents): raise Off("The folder of sign-ins is inside a repository. Keep it outside every one")
+        if path.stat().st_mode&0o077 or path.parent.stat().st_mode&0o022 or {path.stat().st_uid,path.parent.stat().st_uid}!={os.getuid()}:
+            raise Off(f"The sign-in for {provider} can be read or replaced by others on this computer. Make the file and its folder yours alone first")
         text = path.read_text(encoding="ascii").strip()
     except (OSError,ValueError): raise Off(f"There is no usable sign-in for {provider} in the folder that ATLAS_GATE_KEYS names") from None
     if not re.fullmatch(r"[\x21-\x7e]{8,8192}",text): raise Off(f"The sign-in for {provider} is empty, or has a space or more than one line")
     return text
+def age(made):
+    """Seconds since Docker made something, from the time as Docker writes it."""
+    return time.time()-datetime.fromisoformat(re.sub(r"(\.\d{6})\d+",r"\1",made.strip()).replace("Z","+00:00")).timestamp()
 def stand_in(said):
     """Check what a test says about its pretend provider: the Docker network it is on, its address there and its certificate."""
     if not (isinstance(said,dict) and set(said)=={"network","proxy","authority"} and all(isinstance(v,str) for v in said.values())
@@ -74,21 +82,24 @@ class Gate:
         if not pretend: raise Off("Real providers are switched off in this version, so a gateway only leads to a stand-in. See ACTIVATION.md")
         if held := [k for k,v in route.inside.items() if v==PLACEHOLDER and os.getenv(k)]: raise Off(f"{held[0]} is set where the worker runs. Remove it: a sign-in belongs in its file and nowhere else")
         self.image,self.route,self.sign_in,self.pretend = image,route,sign_in,stand_in(pretend)
-        self.name,self.gone,self.said,self.p,self.ended = "atlas-gate-"+uuid.uuid4().hex,None,[],None,None
+        self.name,self.gone,self.said,self.p,self.ended,self.closing,self.ear = "atlas-gate-"+uuid.uuid4().hex,None,[],None,None,False,None
         self.ready = threading.Event()
     env = property(lambda self:{**self.route.inside,**{k:f"http://127.0.0.1:{PORT}" for k in ("HTTPS_PROXY","HTTP_PROXY","https_proxy","http_proxy")},"NO_PROXY":"","no_proxy":"",
         **{k:FOLDER+"/ca.pem" for k in ("NODE_EXTRA_CA_CERTS","SSL_CERT_FILE","REQUESTS_CA_BUNDLE","CURL_CA_BUNDLE")}})
     mount = property(lambda self:["-v",f"{self.name}:{FOLDER}:ro"])
     def __enter__(self):
         if docker("image","inspect",self.image).returncode: raise Off(f"The gateway {self.image} is missing or Docker is not running, so nothing starts. See atlas/gate.Dockerfile")
+        # A stand-in is only believed on a Docker network that leads nowhere else, so nothing a gateway lets through can reach a real provider.
+        if docker("network","inspect","--format","{{.Internal}}",self.pretend["network"]).stdout.decode().strip()!="true": raise Off("A stand-in must be on a Docker network that leads nowhere else (docker network create --internal), so nothing starts")
         self.sweep()
         if docker("volume","create","--label",label(),self.name).returncode: raise Off("The gateway's folder could not be made, so nothing starts")
         try:
             self.p = subprocess.Popen(["docker","run","-i","--rm","--pull","never","--log-driver","none","--name",self.name,"--label",label(),*LIMITS,
                 "--network",self.pretend["network"],"-v",f"{self.name}:{FOLDER}",self.image],env=quiet(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
-            first = dict(hosts=list(self.route.hosts),allow=[list(a) for a in self.route.allow],most=self.route.most,key=self.sign_in,parent=self.pretend["proxy"],authority=self.pretend["authority"])
+            first = dict(hosts=list(self.route.hosts),allow=[list(a) for a in self.route.allow],most=self.route.most,key=self.sign_in,parent=self.pretend["proxy"],authority=self.pretend["authority"],
+                         **({"reads":self.route.reads} if self.route.reads else {}))
+            self.ear = threading.Thread(target=self.listen,daemon=True); self.ear.start()
             self.p.stdin.write(json.dumps(first).encode()+b"\n"); self.p.stdin.flush()
-            threading.Thread(target=self.listen,daemon=True).start()
             if not self.ready.wait(STARTING) or self.ended: raise Off("The gateway did not start, so nothing runs"+(f": {self.ended}" if self.ended else ""))
         except BaseException as e:
             self.close()
@@ -106,19 +117,28 @@ class Gate:
                 if not line["ready"]: self.ended = str(line.get("why"))[:200]
                 self.ready.set()
             elif "n" in line and len(self.said)<KEPT: self.said.append(line)
-        self.ended = self.ended or "it stopped"; self.ready.set()
+        if not self.closing: self.ended = self.ended or "it stopped"
+        self.ready.set()
     def sweep(self):
-        """Remove folders that an earlier gateway of this computer left behind. One just made by another worker is left alone."""
-        live = docker("ps","-a","--filter","label="+label(),"--format","{{.Names}}").stdout.decode().split()
-        for old in docker("volume","ls","-q","--filter","label="+label()).stdout.decode().split():
-            made = docker("volume","inspect","--format","{{.CreatedAt}}",old).stdout.decode().strip()
-            try: age = time.time()-datetime.fromisoformat(made).timestamp()
+        """Remove what an earlier gateway of this computer left behind: one that never ran or has ended, and folders without a gateway.
+        What another worker has just made is left alone."""
+        old = lambda made:age(made)>LEFT
+        for name in docker("ps","-a","--filter","label="+label(),"--filter","status=created","--filter","status=exited","--format","{{.Names}}").stdout.decode().split():
+            try:
+                if old(docker("inspect","--format","{{.Created}}",name).stdout.decode()): docker("rm","-f",name)
             except ValueError: continue
-            if old not in live and age>LEFT: docker("volume","rm",old)
+        live = docker("ps","-a","--filter","label="+label(),"--format","{{.Names}}").stdout.decode().split()
+        for name in docker("volume","ls","-q","--filter","label="+label()).stdout.decode().split():
+            try:
+                if name not in live and old(docker("volume","inspect","--format","{{.CreatedAt}}",name).stdout.decode()): docker("volume","rm",name)
+            except ValueError: continue
     def close(self):
         """End it with its folder. gone is True only once Docker says that neither exists any more."""
+        self.closing = True
         try:
-            if self.p: self.p.stdin.close()
+            if self.p:
+                try: self.p.stdin.close()
+                except OSError: pass      # it had gone before it took its first line. Its container and folder still have to go
             docker("rm","-f",self.name)
             for _ in range(40):
                 docker("volume","rm","-f",self.name)
@@ -130,11 +150,15 @@ class Gate:
         finally:
             if self.p:
                 if self.p.poll() is None: self.p.kill()
-                self.p.wait(); self.p.stdout.close()
+                self.p.wait()
+                if self.ear: self.ear.join(5)      # so that its last lines are in the log
+                self.p.stdout.close()
     def summary(self):
-        """A few lines for the job's log: how many requests went out, and what was refused."""
+        """A few lines for the job's log: how many requests were allowed out, and what was refused."""
         yes,no = [l for l in self.said if l.get("allowed")],[l for l in self.said if not l.get("allowed")]
-        lines = [f"Gateway: {len(yes)} request{'s'[:len(yes)!=1]} to {', '.join(self.route.hosts)} let through, {sum(l.get('bytes',0) for l in yes)} bytes sent, {len(no)} refused"]
+        models = sorted({l["model"] for l in yes if l.get("model")})
+        lines = [f"Gateway: {len(yes)} request{'s'[:len(yes)!=1]} to {', '.join(self.route.hosts)} allowed, {sum(l.get('bytes',0) for l in yes)} bytes read"+(f", for {', '.join(models)}" if models else "")+f", {len(no)} refused"]
         lines += [f"Gateway refused {l.get('method')} {l.get('path')}: {l.get('why')}" for l in no[:20]]
         if len(self.said)>=KEPT: lines.append("Gateway: more requests than the log keeps")
+        if self.ended: lines.append("Gateway: it stopped before the command ended, so nothing got through after that")
         return "\n".join(lines)
