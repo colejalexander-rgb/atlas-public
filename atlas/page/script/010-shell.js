@@ -10,15 +10,17 @@ function showTheme(){
  const n=document.getElementById('theme');n.title=n.lastElementChild.textContent=light?'Dark mode':'Light mode'
 }
 function theme(light){chosen=light?'light':'dark';try{localStorage.atlasThemeChoice=chosen}catch{};showTheme()}
+// Back to what the system says.
+function themeOfSystem(){chosen='';try{localStorage.atlasThemeChoice='';delete localStorage.relayThemeChoice}catch{};showTheme()}
 systemLight.addEventListener('change',showTheme)
 showTheme()
-// The side folds to its symbols in an app, where there is little room and when the owner folds it. The last choice for the sections is kept.
+// The side folds to its symbols where there is little room and when the owner folds it, and that choice is kept. In an app it is away, and the button opens it over the app (FRAME-01).
 const roomy=matchMedia('(min-width:1100px)')
 let folded=kept('Menu')==='hidden'
 function menu(){
- const rail=!roomy.matches||(inApp?!appMenu:folded),n=document.getElementById('menu')
+ const rail=!inApp&&(!roomy.matches||folded),n=document.getElementById('menu')
  document.body.classList.toggle('rail',rail)
- n.title=n.lastElementChild.textContent=rail?'Unfold menu':'Fold menu';n.ariaExpanded=String(!rail)
+ n.title=n.lastElementChild.textContent=inApp?'Atlas menu':rail?'Unfold menu':'Fold menu';n.ariaExpanded=String(inApp?flap==='side':!rail)
 }
 roomy.addEventListener('change',menu)
 const $=s=>document.querySelector(s), pages=['Overview','Task','Usage','Home'];let page=0,step=0;
@@ -55,7 +57,7 @@ tiles('Attempts',count,'Accepted',done)+'<section><h2>Sample run history</h2><p>
 '<section>'+row('Windows desktop','Unknown')+'<hr>'+row('Last backup','Unknown')+'<hr>'+row('Lights & Fire TV','Unlinked')+'</section><section><h2>Power controls locked</h2><p>A missing heartbeat can mean Wi-Fi dropped. Confirm shutdown independently before cycling power.</p><button disabled>Start desktop</button></section>'
 ][page];$('#msg').textContent='Local SQLite sandbox. No Drive sync, device commands or live agent calls.'}
 async function copyBrief(){try{await navigator.clipboard.writeText($('#view section:last-child pre').textContent);$('#msg').textContent='Handoff copied.'}catch{$('#msg').textContent='Select the handoff text to copy it manually.'}}
-const does={search:()=>openFind(),menu:()=>{if(inApp)appMenu=!appMenu;else{folded=!folded;try{localStorage.atlasMenu=folded?'hidden':'shown'}catch{}}menu()},home:()=>{if(overview)goTo(tabs[0])},theme:()=>theme(!document.body.classList.contains('light')),reset:resetDemo,advance,copy:copyBrief,go:n=>go(+n.dataset.page)}
+const does={search:()=>openFind(),menu:()=>{if(inApp)return turnFlap('side');folded=!folded;try{localStorage.atlasMenu=folded?'hidden':'shown'}catch{}menu()},apps:()=>turnFlap('apps'),state:()=>turnFlap('state'),dock:()=>dock.open?shutDock():openDock(),home:()=>{if(overview)goTo(tabs[0])},theme:()=>theme(!document.body.classList.contains('light')),reset:resetDemo,advance,copy:copyBrief,go:n=>go(+n.dataset.page)}
 document.addEventListener('click',e=>{const n=e.target.closest('[data-do]');if(n)does[n.dataset.do](n)})
 if(location.hostname.endsWith('.ts.net')){
  $('#control').open=true

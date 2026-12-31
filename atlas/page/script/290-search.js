@@ -1,5 +1,5 @@
 // Search. It only moves around the page: nothing it lists changes, starts or stops anything on the server.
-const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisions agents working blocked briefing',Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'pull from main updates update newest version features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}
+const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisions agents working blocked briefing',Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'pull from main updates update newest version features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory projects',Settings:'configure options preferences devices passkey sign-ins alerts iphone theme look gear',Chat:'chatgpt claude conversation message ask'}
 let things=[],hits=[],picked=0,asking=0,going=0,shutAt=-1e9,outside=false,single=true
 try{single=(localStorage.atlasSingleKeys??localStorage.relaySingleKeys)!=='off'}catch{}
 // The second press of a double tap, or a held Enter, must not reach what was under the search. That could be the stop switch.
@@ -8,7 +8,7 @@ document.addEventListener('click',e=>{if(e.isTrusted&&performance.now()-shutAt<5
 document.addEventListener('keydown',e=>{if(e.repeat&&e.key==='Enter'&&e.target.closest?.('button,summary,a'))e.preventDefault()},true)
 // Go to a section, wait for its list, then put the keyboard on the thing itself.
 async function goTo(section,which){
- const mine=++going,current=session,moved=()=>{const a=document.activeElement;return mine!==going||current!==session||tab!==section||find.open||a&&a!==document.body&&!a.closest('#tabs,#menu')}
+ const mine=++going,current=session,moved=()=>{const a=document.activeElement;return mine!==going||current!==session||tab!==section||find.open||a&&a!==document.body&&!a.closest('#tabs,#menu,#apps-open')}
  openMore(false);const ready=showTab(section);focusTab();globalThis.scrollTo?.(0,0)
  if(!which)return
  await ready
@@ -26,14 +26,15 @@ function fixedThings(){
  const row=(name,kind,run,extra='')=>({name,kind,run,extra})
  return [...tabs.map((t,i)=>row(t,'section '+(i+1),()=>goTo(t),about[t])),
   ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Income experiments']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goApp(a))),
-  row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();$('#theme').focus()},'theme'),
+  ...(tabs.includes('Settings')?(overview.apps||[]).map(a=>row(a+' settings','settings',()=>goAppSettings(a),'configure options')):[]),
+  row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();if($('#theme').getClientRects().length)$('#theme').focus()},'theme'),
   ...($('#menu').getClientRects().length?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
   ...[...controlBox.children].filter(b=>/^(Stop all|Resume) work$/.test(b.textContent)).map(b=>row('Go to '+b.textContent,'button',()=>[...controlBox.children].find(x=>x.textContent===b.textContent)?.focus(),'emergency'))]
 }
 // keep holds on to the chosen result when the list grows, and is left out when the words change.
 function listFound(keep){
  const typed=words.value.toLowerCase().split(/\s+/).filter(Boolean),name=x=>x.name.toLowerCase()
- const rank=x=>typed.length?(name(x).startsWith(typed[0])?0:name(x).split(/[^a-z0-9]+/).some(w=>w.startsWith(typed[0]))?1:2):/^(service|change|feature|agent) /.test(x.kind)?x.trouble?1:2:0
+ const rank=x=>typed.length?(name(x).startsWith(typed[0])?x.kind==='settings'?1.5:0:name(x).split(/[^a-z0-9]+/).some(w=>w.startsWith(typed[0]))?1:2):/^(service|change|feature|agent) /.test(x.kind)?x.trouble?1:2:0
  const all=things.filter(x=>typed.every(w=>(name(x)+' '+x.kind+' '+x.extra).toLowerCase().includes(w))).sort((a,b)=>rank(a)-rank(b))
  const held=hits[picked]
  hits=all.slice(0,40);picked=keep===true?Math.max(0,hits.indexOf(held)):0
@@ -83,7 +84,8 @@ find.onclose=()=>{if(!find.open){been();things=[];hits=[];$('#found').replaceChi
 const beyond=e=>{const r=find.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom}
 find.onpointerdown=e=>{outside=beyond(e)}
 find.onclick=e=>{if(outside&&e.target===find&&beyond(e))shut()}
-$('#single').onchange=()=>{single=$('#single').checked;try{localStorage.atlasSingleKeys=single?'on':'off'}catch{}}
+$('#single').onchange=()=>keySingle($('#single').checked)
+function keySingle(on){single=on;try{localStorage.atlasSingleKeys=single?'on':'off'}catch{}}
 document.addEventListener('keydown',e=>{
  if(!document.body.classList.contains('signed'))return
  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(!e.repeat)find.open?find.close():openFind();return}
@@ -94,7 +96,7 @@ document.addEventListener('keydown',e=>{
 })
 const practice=['nav','#view','#demo-row','#msg']
 // Each area clears what it holds and shows. smoke_ownapps.py looks for anything that is left, in memory too.
-const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetFeatures,forgetChanges,forgetServices,forgetApps,forgetUpdates,forgetGig,forgetResale,forgetIncome,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
+const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetFeatures,forgetChanges,forgetServices,forgetApps,forgetAtlasSettings,forgetSettings,forgetUpdates,forgetGig,forgetResale,forgetIncome,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
 function signedIn(yes){
  $('#signin').hidden=$('#show-token').hidden=yes;showToken(false)
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes

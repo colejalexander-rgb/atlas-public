@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in
+from browser_case import sign_out, TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     tab("Today").click(); press("Get ready to apply").click(); says("Yes, I am"); expect(not field("Answer").count(),"VIEW-8 a form nobody typed in stays open")
     # VIEW-10. Tickets that wait are counted on the tab.
     page.evaluate("()=>{owning.data={owner:{...(owning.data?.owner||{}),waiting:2}};drawJobs()}"); expect(tab("Settings").inner_text().replace("\n","").replace(" ","")=="Settings2","VIEW-10 the tickets: "+tab("Settings").inner_text())
-    page.click("#disconnect"); expect(page.evaluate("!setting.box&&!jobs.part&&!jobDay.children.length&&!applying.form"),"something stays after signing out"); expect(not errors,"script errors: "+"; ".join(errors))
+    sign_out(page); expect(page.evaluate("!setting.box&&!jobs.part&&!jobDay.children.length&&!applying.form"),"something stays after signing out"); expect(not errors,"script errors: "+"; ".join(errors))
 
 # The first job that is added opens the page to apply from, although Atlas held none.
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
