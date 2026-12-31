@@ -1,15 +1,15 @@
 """What Job Search asks of the owner today (JOB-12): a few postings to decide about, the next steps, and where each application stands.
 
-It only reads what job_search.py keeps and stores nothing, so what it leaves out of the picks is still in the list.
+It only reads what job_store.py keeps and stores nothing, so what it leaves out of the picks is still in the list.
 """
 import json
 from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Header, Query
-import core, job_search
+import core, job_decisions, job_list, job_store
 from adapters.jobsearch.posting import company_key
 from core import authenticate, fail, store
 from job_records import Moment
-from job_search import lead, words_of
+from job_store import lead, words_of
 
 router = APIRouter(prefix="/v1/job-search")
 GOAL,LEARNS,QUIET,SOON,SAME_WORK = 5,90,7,7,3        # picks a day, days a reason counts, days without an answer, days ahead, refusals of one kind
@@ -99,7 +99,7 @@ def next_day(text):
 def standings(c,every,day,since):
     """(applications, saved postings with a next step). A job has one decision, the one the list shows, whichever copy it is on."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
-    held = {row["id"]:row for row in job_search.rows(c,"decisions")}
+    held = {row["id"]:row for row in job_store.rows(c,"decisions")}
     heads = {p["id"] for p in every if not p["duplicate_of"]}      # a copy of a copy is on no other line, so it has its own
     for p in every:
         row = held.get(p["decided_on"] or p["id"])
@@ -133,13 +133,13 @@ def the_day(day:date,since:Moment,goal:int=Query(GOAL,ge=1,le=1000),authorizatio
     with store(False) as c:
         authenticate(c,authorization,"owner")
         if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
-        every,known = job_search.shown(c),facts(c)
+        every,known = job_list.shown(c),facts(c)
         found,left = candidates(c,every,known); decided = decided_since(c,since)
-        _,own,problem = job_search.saved(c); own = own or {}
-        picks,hiding = [],job_search.hidings(c)
+        _,own,problem = job_store.saved(c); own = own or {}
+        picks,hiding = [],job_decisions.hidings(c)
         for p in few(found,max(0,goal-decided)):
             r = known[p["id"]]
-            picks.append(dict(job_search.reasons(c,p),version=job_search.standing(c,p,hiding)["version"],new=p["first_seen"]>=since,yearly=paid(r),years=r["yoe"],mode=r["work_mode"],
+            picks.append(dict(job_list.reasons(c,p),version=job_decisions.standing(c,p,hiding)["version"],new=p["first_seen"]>=since,yearly=paid(r),years=r["yoe"],mode=r["work_mode"],
                 commute=r["near_min"] if p["local"] else r["commute_min"],have=words_of(r["kw_hits"]),missing=words_of(r["kw_missing"]),compared=r["kw_missing"] is not None))
         applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])
