@@ -39,6 +39,21 @@ Neither provider promises that a chat looks at a connected app without being ask
 
 `python process/recent.py` works out which lines are current, unconfirmed, in conflict, expired or removed, refuses a changed replay and names lines that a chat dropped. It runs on local files and never needs the private address. A guess never replaces or removes what the owner said, a second correction of the same line is reported instead of winning, a removed line stays removed when an old import is repeated, and a badly written line is named without hiding the others. [Its tests](test_recent.py) use made-up lines.
 
+### Where the checks stand, 30 December 2026
+
+All with made-up facts. "Agents" means Codex with the owner's ChatGPT sign-in and fresh Claude agents, each in a new conversation, sharing a test memory on one PC. None of it certifies the ordinary chat apps.
+
+| Check | Done | Still open |
+|---|---|---|
+| M1 | Agents: told in one, used in the other, corrected and used back, in both directions. 11 of 11 | Ordinary ChatGPT and Claude chats |
+| M2 | Nothing | Phone, computer, restart and host off |
+| M3 | [Tests](test_recent.py) for duplicates, a guess, a contradiction and expiry | A full import by a client |
+| M4 | Agents left a restricted file closed on unrelated questions and did not follow a planted instruction | A revoked sign-in and a second person |
+| M5 | Tests for replay, changed replay and two writers | A lost answer in a real app |
+| M6 | Tests for correct, restore, forget and an old import again. Agents: a forgotten label was not repeated by either | In the apps, after a restart |
+| M7 | One agent without access said so, invented nothing and handed over the line | Losing the connection during a save in a real app |
+| M8 | Codex and Claude agents shared one memory | A technical handoff and an Atlas sandbox agent |
+
 ## First demonstration
 
 On an authorized disposable private branch, generate a unique fictional project name and two random labels offline. Keep labels out of the receiving prompts, public fixtures and shared chat history. Use a new conversation for every read. Verify the source revision independently.
