@@ -2,20 +2,21 @@
 
 Instructions are only ever part of a prompt. They cannot choose a command, a folder, a test or a provider.
 """
-from typing import Literal
+from typing import ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
-import core, crew, opinions, screen
+import briefs, core, crew, opinions, providers, screen
 from core import Rev, acting, add_columns, authenticate, fail, mutate, store
 from services import Id
 
 router = APIRouter(prefix="/v1/crew")
 MOST = 100      # versions of one agent
-FIELDS = ("number","instructions","effort","note","at_epoch")
+FIELDS = ("number","instructions","effort","note","at_epoch","model")
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS agent_versions(agent TEXT NOT NULL, number INTEGER NOT NULL, instructions TEXT NOT NULL, effort TEXT NOT NULL,
         note TEXT, at_epoch REAL NOT NULL, PRIMARY KEY(agent,number))""")
+    add_columns(c,"agent_versions",model="TEXT")     # none is the provider's own choice
     add_columns(c,"crew",version="INTEGER")          # the one in use
     add_columns(c,"tasks",trial="INTEGER")           # the one this job tries
     add_columns(c,"attempts",version="INTEGER")      # the one an attempt was made with
@@ -60,6 +61,8 @@ class Write(Rev):
     instructions:str=Field(min_length=1,max_length=4000)
     effort:Literal["low","medium","high"]="medium"
     note:str|None=Field(default=None,min_length=1,max_length=200)      # what changed, for the owner
+    model:str|None=Field(default=None,min_length=1,max_length=80)      # tried together with the words, so that a trial says something about both
+    added:ClassVar=("model",)
 class Use(Rev):
     version:int|None=Field(default=None,ge=1)      # None is the fixed words
 
@@ -74,14 +77,15 @@ def single(id:Id,number:int,authorization:str|None=Header(None)):
 @router.post("/{id}/versions")
 def write(id:Id,req:Write,authorization:str|None=Header(None)):
     # What is kept and shown is exactly what an agent gets: lines of visible text.
-    text = "\n".join(screen.visible(line).rstrip() for line in req.instructions.split("\n")).strip()
+    text = briefs.lines(req.instructions)
     if screen.secret(req.instructions) or screen.secret(text) or screen.secret(req.note or ""): fail(422,screen.MESSAGE)
     if not text: fail(422,"Say how this agent works")
+    if req.model and not any(providers.fits(p,req.model) for p in providers.PROVIDERS): fail(422,"That is not a model's name that Atlas knows. Use a short name such as sonnet, or a full one")
     def op(c,actor):
         crew.current(c,id,req.revision)
         n, = c.execute("SELECT coalesce(max(number),0)+1 FROM agent_versions WHERE agent=?",(id,)).fetchone()
         if n>MOST: fail(409,f"Atlas keeps at most {MOST} versions of an agent. Add a new agent instead")
-        c.execute("INSERT INTO agent_versions VALUES(?,?,?,?,?,?)",(id,n,text,req.effort,screen.tidy(req.note or "") or None,core.now()))
+        c.execute("INSERT INTO agent_versions(agent,number,instructions,effort,note,at_epoch,model) VALUES(?,?,?,?,?,?,?)",(id,n,text,req.effort,screen.tidy(req.note or "") or None,core.now(),req.model))
         c.execute("UPDATE crew SET revision=revision+1 WHERE id=?",(id,))
         return rows(c,id,n)[0]
     return mutate(authorization,"owner",f"crew:write:{id}",req,op)

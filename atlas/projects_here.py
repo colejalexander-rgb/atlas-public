@@ -1,0 +1,99 @@
+"""Which projects agents may work on at this computer, and what a job's words for them mean here (TEAM-01).
+
+  python projects_here.py list                 the projects, their tests and which commit each copy stands on
+  python projects_here.py refresh NAME         make a new copy from the project's own source and use it from now on
+
+ATLAS_PROJECTS names a JSON file that only the person at this computer writes:
+  {"sample": {"from": "https://github.com/someone/sample.git", "branch": "main", "folder": "/srv/atlas-copies",
+              "tests": {"unit": ["python3", "-B", "-m", "unittest"]}, "protect": ["tests", ".github"]}}
+refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
+over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
+"""
+import argparse, json, os, re, subprocess, sys, tempfile
+from dataclasses import dataclass
+from pathlib import Path
+import isolated
+from isolated import Ended, git, inside
+from settings import setting
+
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+FIELDS = {"from","branch","folder","tests","protect","copy"}
+
+class Unknown(Exception):
+    """This computer cannot do a job for that project or test. The words say what is missing."""
+
+@dataclass(frozen=True)
+class Project:
+    name:str
+    source:str
+    branch:str
+    folder:Path
+    tests:dict          # each name with its command, as a list
+    protect:tuple       # paths that no job may change
+    copy:Path|None      # what agents work from, or None before the first refresh
+
+def where():
+    named = setting("PROJECTS")
+    if not named: raise Unknown("Set ATLAS_PROJECTS to the file that lists this computer's projects")
+    return Path(named)
+def words(v): return isinstance(v,str) and v!="" and "\0" not in v
+def one(name,said):
+    if not NAME.fullmatch(name): raise Unknown(f"{name[:40]!r} is not a name for a project. Use small letters, digits and dashes")
+    if not isinstance(said,dict) or set(said)-FIELDS: raise Unknown(f"{name} has something that does not belong in the list of projects")
+    source,branch,folder,tests,protect,copy = said.get("from"),said.get("branch","main"),said.get("folder"),said.get("tests"),said.get("protect"),said.get("copy")
+    if not words(source) or source.startswith("-") or "::" in source: raise Unknown(f"{name} does not say where it comes from")
+    if not words(branch) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*",branch) or ".." in branch: raise Unknown(f"The branch of {name} is not a plain name")
+    if not words(folder) or not Path(folder).is_absolute() or copy is not None and not (words(copy) and Path(copy).is_absolute()): raise Unknown(f"Give the folders of {name} in full")
+    if not (isinstance(tests,dict) and tests and all(NAME.fullmatch(k) and isinstance(v,list) and v and all(map(words,v)) for k,v in tests.items())): raise Unknown(f"{name} needs at least one test, each with a name and a command as a list")
+    # Without a protected file an agent could pass by changing the test. So the list has to be there, even if it is short.
+    if not (isinstance(protect,list) and protect and all(map(words,protect))): raise Unknown(f"Say which files of {name} no job may change, its tests first of all")
+    try: protect = tuple(inside(p) for p in protect)
+    except Ended as e: raise Unknown(f"{name}: {e}") from None
+    return Project(name,source,branch,Path(folder),{k:list(v) for k,v in tests.items()},protect,Path(copy) if copy else None)
+def read():
+    try: said = json.loads(where().read_text(encoding="utf-8"))
+    except (OSError,ValueError,RecursionError): raise Unknown("The list of this computer's projects cannot be read") from None
+    if not isinstance(said,dict): raise Unknown("The list of this computer's projects is not in the form that projects_here.py describes")
+    return said
+def find(name,test):
+    """The project and the test's command for a job's two names. Anything unknown starts nothing."""
+    said = read()
+    if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
+    p = one(name,said[name])
+    if test not in p.tests: raise Unknown(f"The project {name} has no test called {test} on this computer")
+    if p.copy is None or not p.copy.is_dir(): raise Unknown(f"The project {name} has no copy on this computer yet. Run projects_here.py refresh {name}")
+    return p,p.tests[test]
+
+def refresh(name):
+    """Make a copy of the newest commit without a remote, and use it from now on. Returns the project and whether it is new."""
+    said = read()
+    if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
+    p = one(name,said[name]); p.folder.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".making-",dir=p.folder) as d:
+        made = Path(d)/"copy"
+        # The person's own Git settings apply here, such as a proxy or a sign-in for a private project. Nothing of the project runs.
+        r = subprocess.run(["git","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never","clone","-q","--no-hardlinks","--no-tags","--single-branch","--branch",p.branch,"--",p.source,str(made)],
+            capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,env={**os.environ,"GIT_TERMINAL_PROMPT":"0"},timeout=600)
+        if r.returncode: raise Unknown(f"{name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
+        git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true")
+        copy = p.folder/f"{name}-{git(made,'rev-parse','HEAD').strip()[:12]}"
+        new = not copy.exists()
+        if new: os.rename(made,copy)
+    isolated.usable(copy)
+    file,said = where(),read()      # read again, so that a change made meanwhile is kept
+    if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
+    said[name]["copy"] = str(copy)
+    fresh = file.with_name(file.name+".new"); fresh.write_text(json.dumps(said,indent=2)+"\n",encoding="utf-8"); os.replace(fresh,file)
+    return one(name,said[name]),new
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    do = p.add_subparsers(dest="do",required=True); do.add_parser("list"); do.add_parser("refresh").add_argument("name")
+    a = p.parse_args()
+    try:
+        if a.do=="refresh": made,new = refresh(a.name); print(f"{made.name} now works from {made.copy}"+("" if new else ". Nothing newer was there")); return
+        for name,said in read().items():
+            x = one(name,said); print(f"{name}: tests {', '.join(x.tests)}. "+(f"Copy {x.copy}" if x.copy and x.copy.is_dir() else "No copy yet"))
+    except (Unknown,Ended,OSError,subprocess.SubprocessError) as e: sys.exit(str(e))
+
+if __name__=="__main__": main()

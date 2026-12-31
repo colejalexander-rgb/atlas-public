@@ -1,0 +1,50 @@
+"""TEAM-1, TEAM-3 and TEAM-5 inside Atlas: a job's project, test and details, and the model of a version."""
+import unittest
+from api_case import ApiCase
+import briefs, core
+
+class Briefs(ApiCase):
+    def setUp(self):
+        super().setUp(); self.scoped("robot","worker"); self.scoped("phone","read","task"); self.scoped("meter","report")
+    def task(self,id): return next(t for t in self.get("phone","overview")["tasks"] if t["id"]==id)
+    def claim(self,id,**kw): return self.post("robot","workers/claim",task_id=id,revision=self.task(id)["revision"],adapter="isolated",**kw)
+    def test_names_are_words_and_come_together(self):
+        t = self.ok("phone","tasks",id="a",title="Fix it",project="sample",test="unit"); self.assertEqual((t["project"],t["test"],t["has_details"]),("sample","unit",False))
+        for n,bad in enumerate(("../x","/srv","--box","Sample","a b","a/b","a\nb","","-a","x"*41,"sample;rm","$HOME",".")):
+            with self.subTest(bad): self.refused(422,"phone","tasks",id=f"b{n}",title="x",project=bad,test="unit"); self.refused(422,"phone","tasks",id=f"b{n}",title="x",project="sample",test=bad)
+        self.refused(422,"phone","tasks",id="c",title="x",project="sample"); self.refused(422,"phone","tasks",id="c",title="x",test="unit")
+        self.assertEqual([t["id"] for t in self.get("phone","overview")["tasks"]],["a"])
+    def test_details_are_kept_as_shown_and_stay_out_of_the_overview(self):
+        given = "--First line.\t\r\n\r\n  Second\u202e line; $(rm -rf /)  \n"; kept = "--First line.\n\n  Second  line; $(rm -rf /)"
+        self.ok("phone","tasks",id="a",title="x",details=given); self.ok("phone","tasks",id="b",title="x")
+        got = self.get("phone","tasks/a/details"); self.assertEqual((got["details"],got["has_details"]),(kept,True)); self.assertIsNone(self.get("phone","tasks/b/details")["details"])
+        self.assertNotIn("Second",str(self.get("phone","overview"))); self.assertTrue(self.task("a")["has_details"])
+        self.get("meter","tasks/a/details",403); self.get("phone","tasks/zz/details",404)
+        self.refused(422,"phone","tasks",id="c",title="x",details="x"*8001); self.refused(422,"phone","tasks",id="c",title="x",details="\u200b \n"); self.assertEqual(len(self.ok("phone","tasks",id="d",title="x",details="x"*8000)["id"]),1)
+        for text in ("Use ghp_"+"a"*36,"one\npass\u200bword: hunter2-Example9","password\0: hunter2-Example9"): self.assertIn("password, token or key",self.refused(422,"phone","tasks",id="c",title="x",details=text))
+        self.assertNotIn("c",[t["id"] for t in self.get("phone","overview")["tasks"]])
+    def test_a_repeat_makes_one_job_and_an_older_request_reads_as_before(self):
+        body = dict(id="a",title="x",project="sample",test="unit",details="One.\nTwo.")
+        one,two = self.post("phone","tasks",rid="same",**body),self.post("phone","tasks",rid="same",**body); self.assertEqual((one.status_code,two.json()),(200,one.json()))
+        self.assertEqual(self.post("phone","tasks",rid="same",**{**body,"details":"Other"}).status_code,409); self.assertEqual(self.sql("SELECT count(*) FROM task_details")[0][0],1)
+        req = core.NewTask(request_id="r",id="old",title="x"); self.assertTrue({"project","test","details"}<=set(req.added))
+        self.assertIsNone(self.ok("phone","tasks",id="old",title="x")["brief"])
+    def test_a_worker_brings_the_mark_of_what_it_read(self):
+        self.ok("phone","tasks",id="a",title="x",project="sample",test="unit"); self.ok("phone","tasks",id="b",title="x",details="More"); self.ok("phone","tasks",id="c",title="x")
+        for id in "ab":
+            r = self.claim(id); self.assertEqual(r.status_code,409); self.assertIn("did not read",r.json()["detail"]); self.assertIn("reads differently",self.claim(id,brief="0"*16).json()["detail"]); self.assertEqual(self.task(id)["status"],"ready")
+        self.assertEqual(self.claim("c",brief="0"*16).status_code,409); self.assertNotEqual(self.task("a")["brief"],self.task("b")["brief"])
+        self.assertEqual(self.claim("a",brief=self.task("a")["brief"]).status_code,200)
+        self.assertEqual(briefs.mark(None,None,None),None); self.assertNotEqual(briefs.mark("a","b","c"),briefs.mark("a","b",None))
+    def test_a_workflow_stays_in_one_project(self):
+        self.ok("phone","tasks",id="a",title="x",workflow="w",project="sample",test="unit"); self.assertIn("belongs to the project sample",self.refused(409,"phone","tasks",id="b",title="x",workflow="w",project="other",test="unit"))
+        self.refused(409,"phone","tasks",id="b",title="x",workflow="w"); self.ok("phone","tasks",id="b",title="x",workflow="w",project="sample",test="other",needs=["a"])
+        self.ok("phone","tasks",id="c",title="x",workflow="v"); self.assertIn("no project",self.refused(409,"phone","tasks",id="d",title="x",workflow="v",project="sample",test="unit"))
+    def test_a_version_names_its_model(self):
+        self.ok("owner","crew",id="writer",name="Writer",duty="x",part="staff",provider="claude")
+        see = lambda:next(a for a in self.get("phone","overview")["crew"] if a["id"]=="writer")["revision"]
+        for n,model in enumerate(("sonnet","claude-opus-5-6","gpt-6.3-astra",None),1):
+            v = self.ok("owner","crew/writer/versions",revision=see(),instructions="Work.",**({"model":model} if model else {})); self.assertEqual((v["number"],v["model"]),(n,model)); self.assertEqual(self.get("phone",f"crew/writer/versions/{n}")["model"],model)
+        for bad in ("--sonnet","sonnet --x","Sonnet","claude-","../x","",".*","claude-.*","x"*81): self.refused(422,"owner","crew/writer/versions",revision=see(),instructions="Work.",model=bad)
+
+if __name__=="__main__": unittest.main()

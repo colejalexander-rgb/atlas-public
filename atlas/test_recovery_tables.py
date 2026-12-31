@@ -35,7 +35,7 @@ LIVE = dict(
 NAMES = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
 
 # Kept tables that belong to none of the apps. A new table goes in recovery.APPS, or here when it is not an app's.
-NO_APP = set("""job reminders events request_log audit project_memory project_history project_index task_needs task_inputs task_reviews task_checks opinions
+NO_APP = set("""job reminders events request_log audit project_memory project_history project_index task_details task_needs task_inputs task_reviews task_checks opinions
     agent_versions results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
     pause_log api_rates usage_log alerts notices metric_hours radio_events dns_rules dns_days schema_parts features feature_events services change_projects
     service_days service_slots service_changes chats chat_messages inbox""".split())
