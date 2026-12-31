@@ -87,14 +87,29 @@ function burRow(r,told){
   box.append(facts([['Ceiling',feet(r.ceilFt)+(r.ceilSource==='metar'?', measured':', guessed from the forecast')],['Wind',knots(r.windKt)],['Strongest gust',knots(r.gustKt)],['Rain chance',Math.round(r.precipProb)+'%'],['Visibility',sight(r.visSm)],
    ['Nearest station',!close?'none within 40 miles':r.metarStation+', '+many(r.metarStationDistMi,'mile')+' away'+(Number.isFinite(r.reported)?', reported '+new Date(r.reported*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')]]))
  }
- const b=el('button','Change this drop zone');b.type='button';b.ariaLabel='Change '+r.name;b.onclick=()=>burPick(r.dzId);box.append(b)
+ const b=el('button','Change this drop zone');b.type='button';b.ariaLabel='Change '+r.name;b.onclick=()=>burPick(r.dzId);const acts=el('div','');acts.className='row';acts.append(b,burBoard(r.dzId,r.name));box.append(acts)
  return box
+}
+// The board is the provider's own page (BURBLE-04). Only the drop zone's number goes into the address, and nothing is asked before the owner presses.
+function burBoard(id,name){
+ const a=el('a','Open load board');a.href='https://dzm.burblesoft.com/jmp?dz_id='+Number(id);a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.ariaLabel='Open load board of '+name;a.className='away';return a
+}
+function burBoards(){
+ const box=el('div',''),list=el('div',''),top=el('div',''),lost=el('p','');top.className='host';lost.role='status';let was
+ top.append(el('strong','Live load boards'),el('p','Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'));box.append(top,lost,list)
+ return {box,draw(d){
+  const missed=bur.lost&&'The settings could not be read again. '+bur.lost;lost.hidden=!missed;if(lost.textContent!==missed)lost.textContent=missed
+  const boards=d.settings.boards.map(b=>[b.dzId,burName(d,b.dzId)]),key=JSON.stringify([boards,d.settings.columns]);if(key===was)return
+  was=key;list.className='zones cols'+(d.settings.columns||'');const at=document.activeElement?.href,held=at&&list.contains?.(document.activeElement)
+  list.replaceChildren(...(boards.length?boards.map(([id,name])=>{const row=el('div','');row.className='host board';row.append(el('strong',name),burBoard(id,name));return row}):[el('p','No boards yet. In Settings, pick a drop zone and tick Always list it. Then it stands here too.')]))
+  if(held)[...list.querySelectorAll('a')].find(a=>a.href===at)?.focus({preventScroll:true})
+ }}
 }
 function burPick(id){bur.view='Settings';drawBur();bur.parts.one.pick(id)}
 function burParts(){
  const q={tabs:el('div',''),zones:el('div',''),title:el('strong',''),told:el('div',''),top:el('div',''),bar:el('div',''),shared:el('p',''),list:el('div',''),aside:el('div',''),ask:el('button','Ask again')}
  q.tabs.className='tabs';q.tabs.role='group';q.tabs.ariaLabel='Burble'
- q.tabs.append(...['Drop zones','Settings'].map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>{bur.view=name;drawBur()};return b}))
+ q.tabs.append(...['Drop zones','Load boards','Settings'].map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>{bur.view=name;drawBur()};return b}))
  q.title.className='big';q.title.role='status';q.top.className='host';q.top.append(q.title,q.told,el('p',Burble.NOTICE));q.bar.className='fields picks';q.ask.type='button';q.ask.className='primary';q.ask.onclick=()=>{if(q.ask.ariaDisabled!=='true')bur.data.settings.homeLat===null||bur.lost?loadBur():burAsk()}
  const put=(label,...options)=>{const l=el('label',label),n=el('select','');n.className='field';l.append(n);q.bar.append(l);n.fill=list=>n.replaceChildren(...list.map(([v,t])=>{const o=el('option',t);o.value=v;return o}));n.fill(options);return n}
  q.day=put('Day');q.order=put('Start with',['first','Exceptions'],['near','The nearest'],['best','The best score']);q.order.value=bur.order
@@ -112,8 +127,9 @@ function drawBur(){
  if(first){q.body=el('div','');burBox.replaceChildren(q.tabs,q.body)}
  for(const b of q.tabs.children)b.ariaCurrent=String(b.textContent===bur.view)
  if(bur.view==='Settings'&&!q.settings){q.settings=el('div','');q.home=burHome();q.one=burOne();q.settings.append(q.home.box,q.one.box)}
- q.home?.draw(d);q.one?.draw(d)
- const view=bur.view==='Settings'?q.settings:q.zones;if(q.body.children[0]!==view)q.body.replaceChildren(view)
+ if(bur.view==='Load boards')q.boards||=burBoards()
+ q.home?.draw(d);q.one?.draw(d);q.boards?.draw(d)
+ const view=bur.view==='Settings'?q.settings:bur.view==='Load boards'?q.boards.box:q.zones;if(q.body.children[0]!==view)q.body.replaceChildren(view)
  if(!bur.day||bur.day<today())bur.day=burDay(new Date().getHours()<16?0:1)
  const days=today();if(q.days!==days){q.days=days;q.day.fill(Array.from({length:10},(_,n)=>[burDay(n),(n?'':'Today, ')+new Date(burDay(n)+'T12:00').toLocaleDateString('en-US',{...(n?{weekday:'short'}:{}),month:'short',day:'numeric'})]))}
  q.day.value=bur.day
