@@ -93,7 +93,8 @@ def outdated(c,r,history):
     """The jobs of the feature whose result is not the accepted state of things any more, so that no proof or approval of the
     current commit rests on it: opened again, sent back, tried again since that commit was recorded, or made from a result that was.
     A job counts when a passed try of it names a commit of this feature. Where no try names the current one, nothing says
-    which job made it, so each of them counts. Recording a new commit, or passing again with the same one, settles it."""
+    which job made it, so each of them counts. Recording a new commit, or passing again with the same one, settles it.
+    Not covered: a job that is cancelled although no try of it ever named a commit, because nothing ties it to one."""
     if not r["commit"]: return []
     work = [e for e in history if e["kind"]=="work"]; since = work[-1]["at"]; commits = {e["commit"] for e in work}; found = {}
     names = lambda commit,full: bool(commit) and len(commit)>=7 and full.startswith(commit)
@@ -106,11 +107,11 @@ def outdated(c,r,history):
         now = [n for n,_,h,_ in tries if names(h,r["commit"])]
         if status=="cancelled": return bool(set(now)&set(mine))      # an accepted job cannot be cancelled, so its result was taken back
         if known and not mine and not now: return False      # a branch of its own
-        before = [n for n,_,at in passed if at is None or at<=since]; base = max([*mine,*before],default=None) or max([n for n,_,_ in passed],default=None)
+        before = [n for n,_,at in passed if at is None or at<=since]; base = max([*mine,*before],default=None) or min([n for n,_,_ in passed],default=None)      # else the first pass after it, or a retry would vouch for itself
         if base is None: base = max(now,default=None); return base is not None and any(not i["current"] for i in workflow.pinned(c,t,base))
         return status in ("ready","failed","running") or any(n>base and at is not None and at>since for n,_,_,at in tries) or any(not i["current"] for i in workflow.pinned(c,t,base))
     return [t for t,(status,tries) in found.items() if old(status,tries,t)]
-def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: opened again, tried again or sent back, or made from a result that was. Record the new commit once that is done",who="implementer")
+def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: opened again, tried again or sent back, or made from a result that was. Then record the new commit, or pass the job again naming this one",who="implementer")
 
 def show(c,id,attempts,typed):
     history = events(c,id); r = record(history); stops = judge(r); late = outdated(c,r,history); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")

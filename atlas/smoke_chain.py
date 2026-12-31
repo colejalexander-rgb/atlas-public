@@ -47,6 +47,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
     node("Sample: plan").click(); stage("plan the filters").get_by_text("Go to this job").click(); expect(comes(lambda:page.evaluate("document.activeElement.nextElementSibling?.task"),"recipe-plan")=="recipe-plan","the job is not a press away")
     # A press that never gets an answer does not hold back what the page knows, and is forgotten with the sign-out.
     section(page,"Development"); card.wait_for(); page.evaluate("growth.busy=1"); page.route("**/v1/overview*",lambda r:r.abort()); fresh(); expect(comes(lambda:"is unknown" in top(),True) is True,"a waiting press hides that nothing is current: "+top()); page.unroute("**/v1/overview*")
+    page.route("**/v1/features",lambda r:r.abort()); fresh(); page.get_by_text("Features are unavailable").wait_for(); page.evaluate("growth.busy--"); page.unroute("**/v1/features"); fresh(); card.wait_for(); expect(page.evaluate("growth.busy")==0,"one failed read stops the page for good")
     # Signing out leaves nothing, and another sign-in reads it without any button that decides.
     page.click("#disconnect"); expect(page.evaluate("!featuresBox.children.length&&!growth.data&&!growth.cards.size"),"something stays after signing out")
     guest = ask(url,"identities",name="guest",scopes=["read"])["token"]; sign_in(page,url,guest,to="Development"); card.wait_for(); expect("reopened" in top() and not page.get_by_text("Add the JOB-02 sample").count() and not page.get_by_text("Reject this commit").count(),"another sign-in")
