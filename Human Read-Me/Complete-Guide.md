@@ -277,9 +277,10 @@ The second and third lines are needed only once. Leave the window open while you
 One section shows at a time. How you switch depends on the screen:
 
 - **On a phone,** Today, Apps, Development and Agents sit along the bottom, and **More** opens the others.
-- **Agents** at the top right of an app shows who works on it. On a wide screen they open beside the app, on a small one over it. What you typed in the app stays.
-- **Back** and **Escape** close what is on top first: the search, then the agents. Then Back goes to the last place in Atlas, where you left it.
-- **On a computer,** all of them are in a menu on the left. The small button beside the name folds the menu to its symbols, and Atlas remembers your choice in that browser. In an app the menu folds by itself. Press the name **Atlas** to go back to Today.
+- **In an app,** the app has the window, with one bar above it. From the left: the **Atlas menu** with all sections, the star back to Today, the app's name, which opens the list of the other apps, and on a computer the app's own tabs. On the right are search, the state of your computers, **Agents** and **Stop all work**. Press the state to read the lines behind it. On a phone the sections stay along the bottom instead of the menu.
+- **Agents** in that bar shows who works on the app. On a wide screen they open beside the app, on a small one over it. What you typed in the app stays.
+- **Back** and **Escape** close what is on top first: the search, a menu, then the agents. Then Back goes to the last place in Atlas, where you left it.
+- **On a computer,** all of them are in a menu on the left. The small button beside the name folds the menu to its symbols, and Atlas remembers your choice in that browser. Press the name **Atlas** to go back to Today.
 - **In between,** such as on a tablet, the menu on the left shows the symbols alone.
 
 ![Atlas on a wide desktop screen, with made-up data. The sections are in a menu on the left with Today selected. The top shows Status unknown and the Stop all work button. Below, Good evening with three counts and the Start review button, then four things that need attention.](images/atlas-desktop.png)
@@ -317,9 +318,9 @@ On sample data the machines are one pretend computer and the pretend desktop. If
 
 ### The sections
 
-This part describes a practice copy, which has all eleven.
+This part describes a practice copy, which has all twelve.
 
-**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Today**, **Apps**, **Development**, **Agents**, **Status** and **Records** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, and **Home** once a radio receiver has. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps or Agents. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
+**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Today**, **Apps**, **Development**, **Agents**, **Status**, **Records** and **Settings** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, and **Home** once a radio receiver has. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps or Agents. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
 
 #### Today
 
@@ -352,7 +353,7 @@ It starts empty. Press **Send sample readings** to add a pretend computer. The b
 
 - **Backup age** is how old the newest copy is. Anything over 48 hours is flagged.
 - **Restore test** says whether somebody has proved that a backup opens.
-- **Notices** lists problems and recoveries. Each says whether it was sent to your phone. To turn that on, open Atlas from the iPhone's Home Screen and press **Turn on alerts** on Status. [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) has the steps and says what Apple can see. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
+- **Notices** lists problems and recoveries. Each says whether it was sent to your phone. To turn that on, open Atlas from the iPhone's Home Screen and press **Turn on alerts** under **Settings**. [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) has the steps and says what Apple can see. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
 - **Host history** adds up the past days. An hour without a report counts as missing, not as fine.
 - **Plan 8 hours off for sample-computer** tells Atlas to expect silence. **End planned shutdown of sample-computer** cancels that.
 
@@ -569,17 +570,17 @@ What is left of your weekly goal always comes first.
 
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
-**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. Below it each month shows what came in, what went out and what you kept. If you have a loan, you see when it is paid off and what a larger payment would change. **Subscriptions and repeating charges** shows what they cost a month, which went up and which are worth a look because they are easy to forget. **Not a repeating charge** leaves one out. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync now** reads them now. If one bank stops answering, the others go on. When it answers again, Atlas gets the weeks it missed, up to 89 days back. If that is not enough, the bank card names the account and the days that may be missing. A purchase that seems to be here already, such as from an import, is not added twice. The card lists each one for 30 days, so you can check.
+**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. Below it each month shows what came in, what went out and what you kept. If you have a loan, you see when it is paid off and what a larger payment would change. **Subscriptions and repeating charges** shows what they cost a month, which went up and which are worth a look because they are easy to forget. **Not a repeating charge** leaves one out. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge under **Settings**, Atlas reads them every 6 hours, and **Sync now** reads them now. If one bank stops answering, the others go on. When it answers again, Atlas gets the weeks it missed, up to 89 days back. If that is not enough, the bank card names the account and the days that may be missing. A purchase that seems to be here already, such as from an import, is not added twice. The card lists each one for 30 days, so you can check.
 
 **Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. **Open load board** opens a drop zone's live board at Burble in a new tab. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
 
-**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
+**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts, and **Settings**.
 
 - **Experiments** lists every one with how far it is and what Atlas says: keep going, stop or promising. Press **New experiment** to write your own. Save it unfinished if you like, and it says what is missing. **Start** begins it. Then press **Add a record** each time you know a result. One that needs your time and two that do not can run at once. Changing what decides the answer starts a new round, and the page says so first. **End** asks for a sentence about what came of it, and keeps everything.
 - **Retail arbitrage** is the first test, described next.
-- **Surplus auctions** collects goods the government sells off, in the states you type, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
+- **Surplus auctions** collects goods the government sells off, in the states you type under **Settings**, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
 
-**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
+**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once, under **Settings**. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
 [Your Apps](#3-your-apps) explains each one.
 
@@ -613,10 +614,21 @@ This is the paper trail.
 
 - **View recent events (owner)** lists the latest actions.
 - **View denied requests (owner)** lists what was refused.
+- **Project index** and **Shared notes** hold short notes. The index appears only once it has an entry.
+
+#### Settings
+
+Atlas's own settings. You see this section only with your own sign-in.
+
+- **Each app** opens the settings of that app. There, **Atlas settings** brings you back here.
+- **Look** has the colors, and a box to switch the single keys off.
+- **Alerts on this phone** is where you turn alerts on, on the iPhone.
 - **List identities** shows every limited sign-in. **Revoke** followed by a name cancels one at once. You will see none until one is made.
 - **Add a limited sign-in** makes one. Give it a name, tick only what it needs and press **Create sign-in**. Its token is shown once, so copy it into your password manager, then press **Hide it**.
 - **Devices that can sign in** appears only when passkeys are switched on. It lists each phone or computer that signs in with Face ID or Windows Hello. **Make a code for another device** gives a short code that works once, for ten minutes. **Remove** locks a lost device out at once. [HOST.md](../HOST.md) says how to switch this on.
-- **Project index** and **Shared notes** hold short notes. The index appears only once it has an entry.
+- **Set beside what it changes** leads to the few things you set elsewhere, such as automatic updates under **Development**.
+
+Every app keeps its own settings under its last tab, **Settings**. For Finance that is the bank connection, limits, commitments, income and travel. For Income experiments it is your usual costs and what auctions to look for.
 
 #### Chat
 
@@ -639,7 +651,7 @@ These need the owner token:
 - Accept a finished task or feature.
 - Switch an AI provider or an advisor on, or resume one that was paused.
 - Ask for a newer version of Atlas, once that is set up.
-- Create or cancel a limited sign-in, under **Records**.
+- Create or cancel a limited sign-in, under **Settings**.
 - Shut down the desktop, put it to sleep or use the emergency power cut. Today these are pretend.
 
 ### If something looks wrong
