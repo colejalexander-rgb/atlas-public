@@ -29,6 +29,16 @@ def plain(prompt):
 LIMIT = re.compile(r"hit your .{0,40}limit|usage limit",re.I)
 MONEY = re.compile(r"credit|spend limit|budget|billing|payment|api key",re.I)
 
+def fits(name,model):
+    """Whether a model's name is one of this provider's. It is a word or a full name, never an option."""
+    return bool(PROVIDERS[name].models.fullmatch(model or ""))
+def asked(name,model):
+    """A pattern for what the program may ask its provider for when it is started with this model. A short name stands for the
+    newest of its kind, and a full name for itself."""
+    if not fits(name,model): raise Off(f"{str(model)[:80]!r} is not a model of {name}")
+    short = PROVIDERS[name].short
+    return short.format(model) if model.isalpha() and short else re.escape(model)
+
 def events(text):
     out = []
     for line in text.split("\n"):      # JSON may hold other line breaks as they are, so only this one ends an event
@@ -49,6 +59,7 @@ def stopped(text,resets_at=None):
 
 class Claude:
     name,sign_in = "claude",("claude","auth","status")
+    models,short = re.compile(r"fable|opus|sonnet|haiku|claude-[a-z0-9]+(-[a-z0-9]+){0,6}"),r"claude-{}-[0-9]+(-[0-9]+){{0,2}}"
     keys = ("ANTHROPIC_API_KEY","ANTHROPIC_AUTH_TOKEN","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_VERTEX","CLAUDE_CODE_USE_FOUNDRY")
     def included(self,code,text,gated=False):
         """Whether the program is signed in the way a subscription is. Behind a gateway it holds a placeholder, and all it can say is that
@@ -56,9 +67,9 @@ class Claude:
         is for whoever fills the gateway's file, and the account's usage page shows it. read() only tells what the program itself holds."""
         try: return code==0 and json.loads(text).get("authMethod") in (("claude.ai","oauth_token") if gated else ("claude.ai",))
         except (ValueError,AttributeError): return False
-    def command(self,prompt,effort=None,look=False):
+    def command(self,prompt,effort=None,look=False,model=None):
         """look is for a check: the program may read its folder and nothing else."""
-        return ["claude","-p",plain(prompt),"--output-format","stream-json","--verbose",*(["--permission-mode","dontAsk","--tools","Read","--allowedTools","Read","--strict-mcp-config"] if look else ["--permission-mode","acceptEdits"]),"--no-session-persistence",*(["--effort",effort] if effort else [])]
+        return ["claude","-p",plain(prompt),"--output-format","stream-json","--verbose",*(["--permission-mode","dontAsk","--tools","Read","--allowedTools","Read","--strict-mcp-config"] if look else ["--permission-mode","acceptEdits"]),"--no-session-persistence",*(["--model",model] if model else []),*(["--effort",effort] if effort else [])]
     def said(self,text):
         """The program's own last words."""
         return next((str(e.get("result") or "") for e in reversed(events(text)) if e.get("type")=="result"),"")
@@ -80,10 +91,11 @@ class Claude:
 
 class Codex:
     name,sign_in = "codex",("codex","login","status")
+    models,short = re.compile(r"gpt-[a-z0-9]+([.-][a-z0-9]+){0,6}"),None
     keys = ("OPENAI_API_KEY","CODEX_API_KEY","CODEX_ACCESS_TOKEN")
     def included(self,code,text,gated=False): return code==0 and text.strip()=="Logged in using ChatGPT"
-    def command(self,prompt,effort=None,look=False):
-        return ["codex","exec","--json","--ephemeral","--sandbox",*(["read-only","--skip-git-repo-check"] if look else ["workspace-write"]),*(["-c",f"model_reasoning_effort={effort}"] if effort else []),plain(prompt)]
+    def command(self,prompt,effort=None,look=False,model=None):
+        return ["codex","exec","--json","--ephemeral","--sandbox",*(["read-only","--skip-git-repo-check"] if look else ["workspace-write"]),*(["--model",model] if model else []),*(["-c",f"model_reasoning_effort={effort}"] if effort else []),plain(prompt)]
     def said(self,text):
         items = [e.get("item") for e in events(text) if e.get("type")=="item.completed"]
         return next((str(i.get("text") or "") for i in reversed(items) if isinstance(i,dict) and i.get("type")=="agent_message"),"")

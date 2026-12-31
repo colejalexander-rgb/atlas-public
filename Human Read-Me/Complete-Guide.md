@@ -1,6 +1,6 @@
 # The complete Atlas guide
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 All the Human Read-Me pages in one file.
 
@@ -631,7 +631,7 @@ If you are stuck, take a screenshot without the token in it and show it to an as
 
 ## 3. Your apps
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
@@ -786,6 +786,8 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 **Try it.** There is no practice version. Read [the guide](../network/PIHOLE.md), and do not run its commands to experiment. They need a computer that is always on.
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
+
+**Instead: NextDNS.** An outside service that does the same job without a computer at home. It sees which names your devices look up. A small program is ready to show its counts in Atlas, and it waits for your yes. [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) has the steps.
 
 ### Income experiments
 

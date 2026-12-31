@@ -1,0 +1,3 @@
+- **This project is public.** Anyone can read every commit, branch, pull request and comment from the moment it is pushed.
+- GitHub runs `python verify.py` on each pull request for free. Merge only when the job named verify has passed on the last commit. A skipped or missing check is not a pass.
+- Never connect a home computer to GitHub as a runner: a stranger's pull request can rewrite the workflow.
