@@ -81,10 +81,19 @@ function finDays(kept,span,now,old){
   finFold('Balance day by day',...[...h.days].reverse().map(d=>item(dayText(d.day),d.cents!==null?of(d.cents):h.waiting&&d.day===now?'none yet':'no balance')))]
 }
 function finCard(title,...nodes){const box=el('div','');box.className='host';box.append(el('h3',title),...nodes);return box}
+// Every control on the cards by its card and its name, so that a redraw can give the keyboard back to the same one. The number of doubts can change.
+function finSpots(){
+ const seen={},spots=new Map()
+ for(const n of finBox.querySelectorAll?.('.host button,.host summary,.host svg')||[]){
+  const name=n.closest('.host').querySelector('h3')?.textContent+'|'+n.tagName+'|'+(n.tagName==='SUMMARY'?n.textContent.replace(/\d+ things? could/,'could'):n.tagName==='svg'?'':n.ariaLabel||n.textContent)
+  seen[name]=(seen[name]||0)+1;spots.set(n,name+'|'+seen[name])
+ }
+ return spots
+}
 function drawFin(){
  const d=fin.data;fin.day=today();fin.note=el('p','');fin.note.role='status'
  // After a sync the search keeps what was typed, the month and the keyboard.
- const was=fin.keep&&fin.fields,typed=was&&was.map(n=>n.value),held=was?was.indexOf(document.activeElement):-1,inBalance=()=>[...finBox.querySelectorAll?.('.balance button,.balance svg,.balance summary,.bars button,.bars svg,.bars summary')||[]],balanceAt=inBalance().indexOf(document.activeElement)
+ const was=fin.keep&&fin.fields,typed=was&&was.map(n=>n.value),held=was?was.indexOf(document.activeElement):-1,at=finSpots().get(document.activeElement)
  fin.keep=false;fin.fields=null;fin.shut=null;fin.openers.clear()
  if(!d.records){const none=el('p','');fin.copy=[none];finCopy();finBox.replaceChildren(none,...(d.settings?[]:[el('p','The private settings are not here either. atlas/ledger_settings.py stores them.')]));return}
  let f,refused=''
@@ -99,7 +108,7 @@ function drawFin(){
  if(refused)top.append(el('p','Your private settings are not used, because one cannot be read. '+refused))
  finBox.replaceChildren(fin.note,finTold(),top,...finPace(f,newest),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
  if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
- if(balanceAt>=0)inBalance()[balanceAt]?.focus({preventScroll:true})
+ if(at)[...finSpots()].find(([,key])=>key===at)?.[0].focus({preventScroll:true})
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
