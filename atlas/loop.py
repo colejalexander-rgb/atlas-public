@@ -153,7 +153,7 @@ class Loop:
             time.sleep(AGAIN)
         if code!=200: raise RuntimeError(f"The answer to question {q['question']} was not taken, {code}: {said.get('detail')}")
         return "question",f"Question {q['question']} for {held['model']}: {got['outcome']}"
-    def model(self,agent,version): m = self.c.own(agent,version)["model"]; return {"model":m} if m else {}
+    def model(self,agent,version): m = self.c.own(agent,version)["model"]; return {**({"model":m} if m else {}),**({"real":True} if self.c.ways.real else {})}
     def tell(self,tasks,lacks):
         """Say in Atlas what this computer is missing for a job, and take it back once it is there. Saying it is never worth stopping for."""
         lacks = {t["id"]:lacks[t["id"]] for t in tasks if t["id"] in lacks and t.get("project")}

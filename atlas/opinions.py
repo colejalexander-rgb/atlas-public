@@ -5,7 +5,7 @@ An opinion is kept beside the verdict that stands. It never changes a task, an a
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
-import checks, core, crew, rules, screen, versions
+import checks, core, crew, pauses, rules, screen, versions
 from core import Hold, Request, Rev, fail, mutate
 from isolated import CUT
 from pauses import Name
@@ -51,9 +51,11 @@ class Begin(Request):
     provider:Name
     hold:Hold|None=None
     model:str|None=Field(default=None,min_length=1,max_length=80)
-    added:ClassVar=("hold","model")
+    real:Literal[True]|None=None
+    added:ClassVar=("hold","model","real")
 @router.post("/opinions/{seq}/begin")
 def begin(seq:int,req:Begin,authorization:str|None=Header(None)):
+    pauses.really(req,req.provider)
     def op(c,actor):
         if actor=="owner": fail(403,"Use a separate reviewer identity")
         agent,version,id,number = open_one(c,seq)
@@ -62,8 +64,8 @@ def begin(seq:int,req:Begin,authorization:str|None=Header(None)):
         if starts(c,seq)>=MOST: fail(409,f"This opinion began {MOST} times without an answer. Ask for another one")
         crew.may_run(c,agent,req.provider); versions.same_model(c,agent,version,req.model)
         now,most = core.now(),core.task(c,id)["max_seconds"]
-        c.execute("INSERT INTO task_checks(task,number,agent,provider,reviewer,began,expires,version,opinion,hold) VALUES(?,?,?,?,?,?,?,?,?,?)",(id,number,agent,req.provider,actor,now,now+most,version,seq,req.hold))
-        return dict(opinion=seq,agent=agent,version=version,provider=req.provider,expires_epoch=now+most,simulated=True)
+        c.execute("INSERT INTO task_checks(task,number,agent,provider,reviewer,began,expires,version,opinion,hold,real) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(id,number,agent,req.provider,actor,now,now+most,version,seq,req.hold,req.real))
+        return dict(opinion=seq,agent=agent,version=version,provider=req.provider,expires_epoch=now+most,simulated=not req.real)
     return mutate(authorization,"review",f"opinion:begin:{seq}",req,op)
 
 class Say(Request):
@@ -78,5 +80,5 @@ def say(seq:int,req:Say,authorization:str|None=Header(None)):
         agent = open_one(c,seq)[0]
         checks.close(c,"opinion=?",(seq,),(agent,actor,req.hold),"An opinion is announced before it is given")
         c.execute("UPDATE opinions SET given=?,reviewer=?,verdict=?,evidence=? WHERE seq=?",(core.now(),actor,req.verdict,req.evidence,seq))
-        return dict(opinion=seq,verdict=req.verdict,simulated=True)
+        return dict(opinion=seq,verdict=req.verdict,simulated=not c.execute("SELECT max(real) FROM task_checks WHERE opinion=?",(seq,)).fetchone()[0])
     return mutate(authorization,"review",f"opinion:say:{seq}",req,op)

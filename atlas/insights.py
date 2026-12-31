@@ -29,15 +29,13 @@ def samples():
 def usage(attempts):
     groups = {}
     for row in attempts:
-        if not row["simulated"]:
-            continue
-        group = groups.setdefault(row["provider"], [])
+        group = groups.setdefault((row["provider"], bool(row["simulated"])), [])
         group.append(row)
     def total(rows, key):
         values = [r[key] for r in rows]
         return None if None in values else sum(values)
-    return [dict(provider=name, attempts=len(rows),
+    return [dict(provider=name, simulated=simulated, attempts=len(rows),
                  passed=sum(r["outcome"] == "passed" for r in rows),
                  **{key: total(rows, key) for key in
                     ("fresh_tokens","cached_tokens","output_tokens","duration_ms")})
-            for name, rows in sorted(groups.items())]
+            for (name, simulated), rows in sorted(groups.items())]

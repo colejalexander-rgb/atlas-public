@@ -99,7 +99,7 @@ function drawDock(){
  if(said===side.said)return
  side.said=said;const held=dockList.contains(document.activeElement)&&document.activeElement.key
  dockTopic.replaceChildren(...topics.map(([id,t])=>{const o=el('option',t);o.value=id;return o}));dockTopic.value=side.topic||''
- dockNote.textContent=mine.length?many(mine.length,'agent')+'. Simulated: only a pretend AI can run.':''
+ dockNote.textContent=mine.length?many(mine.length,'agent')+'.'+aiNote():''
  dockList.replaceChildren(...(mine.length?mine.map(a=>{const card=agentCard(a),b=card.children[0].children[0];card.className=card.className.replace(' here','');b.ariaPressed=null;b.onclick=()=>goAgent(a.id);b.ariaLabel=a.name+', open in Agents';return card}):[el('h3',side.topic==='none'?'None':'Not configured'),el('p',side.topic==='none'?'Every agent has a topic.':'No agent works on '+name+'. Nothing is set up or started by itself.')]))
  if(held)([...dockList.querySelectorAll('button')].find(n=>n.key===held)||dock.querySelector('h2')).focus({preventScroll:true})
 }

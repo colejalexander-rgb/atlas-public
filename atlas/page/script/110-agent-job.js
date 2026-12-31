@@ -4,7 +4,7 @@ function jobForm(){
  const box=el('details',''),note=el('p',''),who=el('select',''),what=el('textarea',''),soon=el('select',''),by=el('select',''),byLabel=el('label','Works by'),SOON={Normal:5,'Before other jobs':1,'After other jobs':9}
  let known=[]
  box.className='give';note.role='status';what.rows=3;what.maxLength=200
- box.append(el('summary','Give an agent a job'),el('p','The agent with the ID checker checks the results, so a job given to that one does not start. A checked result waits for you. An agent that is off keeps the job until you switch it on. The agent reads your text. Simulated: the pretend AI only repeats it and does the same sample work.'))
+ box.append(el('summary','Give an agent a job'),el('p','The agent with the ID checker checks the results, so a job given to that one does not start. A checked result waits for you. An agent that is off keeps the job until you switch it on. The agent reads your text. The pretend AI only repeats it and does the same sample work.'))
  for(const [label,n] of [['Agent for this job',who],[null,by],['What should be done',what],['How soon',soon]]){const l=label?el('label',label):byLabel;n.className='field';l.append(n);box.append(l)}
  soon.append(...Object.keys(SOON).map(t=>el('option',t)))
  what.oninput=()=>{note.textContent=''}

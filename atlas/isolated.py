@@ -323,6 +323,7 @@ def main():
             signed,pretend = gate.key(a.provider),gate.stand_in(a.stand_in) if a.stand_in is not None else None      # one that is named but empty is refused, never taken for none
             if a.fake is not None and pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
             a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend,models)),[signed]
+        real = bool(a.provider) and a.fake is None and a.stand_in is None or None      # a stand-in answers a rehearsal, whichever program asks
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
@@ -334,7 +335,7 @@ def main():
                 post(a.base,token,"pause",dict(reason="billing",detail=detail),area="providers/"+a.provider)
                 raise Ended(detail)
         elif a.box: sign_in(a.box,["true"])      # so that nothing is claimed without a working sandbox
-        lease = Lease(a.base,token,post(a.base,token,"claim",dict(task_id=a.task,revision=a.revision,adapter=a.provider or "isolated",ttl=a.ttl,**({"agent":a.agent} if a.agent else {}),**{k:v for k,v in (("version",a.version),("model",a.model),("brief",a.brief)) if v},can_yield=a.can_yield)),a.ttl)
+        lease = Lease(a.base,token,post(a.base,token,"claim",dict(task_id=a.task,revision=a.revision,adapter=a.provider or "isolated",ttl=a.ttl,**({"agent":a.agent} if a.agent else {}),**{k:v for k,v in (("version",a.version),("model",a.model),("brief",a.brief),("real",real)) if v},can_yield=a.can_yield)),a.ttl)
         try:
             with tempfile.TemporaryDirectory(prefix=FOLDER) as folder: report = work(a,token,a.repo,lease,folder)
             print(json.dumps(post(a.base,token,"finish",dict(lease_id=lease.claim["lease_id"],**report),max(0,lease.left()))))

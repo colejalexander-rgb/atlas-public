@@ -3,7 +3,7 @@ function waysForm(){
  const box=el('details',''),note=el('p',''),who=el('select',''),how=el('textarea',''),effort=el('select',''),what=el('input',''),EFFORT={Low:'low',Medium:'medium',High:'high'}
  let known=[],from=null,sent=null
  box.className='ways';note.role='status';how.rows=8;how.maxLength=4000;what.type='text';what.maxLength=200
- box.append(el('summary','Write how an agent works'),el('p','These words go before every job of this agent, once the version is in use. Atlas keeps each version, and you try it on a job first. The agent that checks results is tried by a second opinion instead. It decides nothing. Simulated: only a pretend AI reads them.'))
+ box.append(el('summary','Write how an agent works'),el('p','These words go before every job of this agent, once the version is in use. Atlas keeps each version, and you try it on a job first. The agent that checks results is tried by a second opinion instead. It decides nothing.'))
  for(const [label,n] of [['Agent to write for',who],['How it works, in your words',how],['Effort',effort],['What is new in this version (optional)',what]]){const l=el('label',label);n.className='field';l.append(n);box.append(l)}
  effort.append(...Object.keys(EFFORT).map(t=>el('option',t)))
  const clear=()=>{how.value=what.value='';effort.value='Medium';from=null;note.textContent=''},typed=()=>from?how.value!==from.instructions||EFFORT[effort.value]!==from.effort||!!what.value:!!(how.value.trim()||what.value)
@@ -80,6 +80,8 @@ async function loadWays(){
 }
 // The overview of the last check. overview itself is only renewed by a full refresh.
 const asRead=()=>daily.data||overview
+// Said beside agents until a provider's own program has run here (TEAM-02).
+const aiNote=()=>(asRead()?.providers||[]).some(p=>p.real_runs)?'':' Only the pretend AI has run so far.'
 const openJobs=id=>crew.tasks.filter(t=>(t.agent||asRead().attempts.findLast(a=>a.task===t.id)?.agent)===id&&!['accepted','cancelled'].includes(t.status))
 // In words: [state, whether the owner must act, why]. Those that need the owner go first, then the newest.
 const MODES={normal:'Normal',gaming:'Gaming',idle:'Idle',maintenance:'Maintenance'}
@@ -156,7 +158,7 @@ function runList(a){
   const t=crew.tasks.find(t=>t.id===x.task)
   if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,at(x)?moment(at(x)):'at an unknown time')
   const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
-  const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
+  const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.verdict?'':x.simulated===0?' · real AI':' · pretend AI')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
   if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20?[el('p','And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
  box.open=opened.has(key);box.ontoggle=()=>{if(box.isConnected)box.open?opened.add(key):opened.delete(key)}
  return box

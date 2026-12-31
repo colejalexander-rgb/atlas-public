@@ -1,7 +1,7 @@
 """AI usage by task: the attempt ledger beside entries the owner types in for work done outside Atlas.
 
-Metadata only, never prompts or output. The two sources are never added together, because ledger
-attempts are simulated. A value nobody gave is unknown, and so is any total that includes it.
+Metadata only, never prompts or output. The two sources are never added together, because the owner
+may have typed in what the ledger holds too. A value nobody gave is unknown, and so is any total that includes it.
 """
 from datetime import datetime, timezone
 from typing import Literal
@@ -43,15 +43,15 @@ def entry(row):
 SELECT = f"SELECT id,{','.join(FIELDS)},observed FROM usage_log WHERE removed=0"
 
 def summary(rows,accepted):
-    """One line per task, assistant and model."""
+    """One line per task, assistant and model, with what a real program did apart from what the pretend one did."""
     groups = {}
-    for r in rows: groups.setdefault((r["task"],r["provider"],r["model"]),[]).append(r)
+    for r in rows: groups.setdefault((r["task"],r["provider"],r["model"],bool(r.get("simulated"))),[]).append(r)
     def total(found,key):
         values = [r[key] for r in found]
         return None if None in values else sum(values)
-    return [dict(task=t,provider=p,model=m,attempts=len(found),passed=sum(r["outcome"]=="passed" for r in found),
+    return [dict(task=t,provider=p,model=m,simulated=s,attempts=len(found),passed=sum(r["outcome"]=="passed" for r in found),
                  failed=sum(r["outcome"]=="failed" for r in found),accepted=accepted.get(t),**{k:total(found,k) for k in TOKENS})
-            for (t,p,m),found in sorted(groups.items(),key=lambda g:(g[0][0],g[0][1],g[0][2] or ""))]
+            for (t,p,m,s),found in sorted(groups.items(),key=lambda g:(g[0][0],g[0][1],g[0][2] or "",g[0][3]))]
 
 def view(c,attempts):
     # A typed entry may name a task Atlas has never heard of. Its acceptance is then unknown.

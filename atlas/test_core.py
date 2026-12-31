@@ -113,7 +113,8 @@ class Integration(unittest.TestCase):
         from insights import usage
         row = dict(simulated=True,provider="script",outcome="passed",fresh_tokens=4,
                    cached_tokens=0,output_tokens=None,duration_ms=50)
-        result, = usage([row,dict(row,outcome="failed",output_tokens=2),dict(row,simulated=False)])
+        real,result = usage([row,dict(row,outcome="failed",output_tokens=2),dict(row,simulated=False)])
+        self.assertEqual((real["simulated"],real["attempts"],result["simulated"]),(False,1,True))
         self.assertEqual((result["attempts"],result["passed"],result["fresh_tokens"]),(2,1,8))
         self.assertIsNone(result["output_tokens"])
         self.assertEqual(result["cached_tokens"],0)
