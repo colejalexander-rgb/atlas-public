@@ -160,6 +160,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
 | [FIN-10](process/specs/FIN-10.md) | What came in, went out and was kept in each month, with the savings rate | FIN-08, FIN-09 |
 | [FIN-11](process/specs/FIN-11.md) | When each loan is paid off, what a larger payment changes, and the cash over 24 months with every loan in it until it is paid | FIN-02, FIN-03 |
+| [FIN-13](process/specs/FIN-13.md) | Adding, changing and removing a loan on the Finance page, with undo | FIN-07, FIN-11 |
 | [SUBS-01](process/specs/SUBS-01.md) | Which charges come again and again, which cost more than a year ago and which are easy to have forgotten, with the reason. The arithmetic | FIN-02, FIN-03, FIN-08 |
 | [SUBS-02](process/specs/SUBS-02.md) | Subscriptions, price rises and charges worth a look on the Finance page | FIN-09, SUBS-01 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |
