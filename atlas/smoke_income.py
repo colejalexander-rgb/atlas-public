@@ -2,7 +2,7 @@
 import json, sqlite3, sys, tempfile, time, urllib.request
 from contextlib import closing
 from datetime import date, timedelta
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, caught, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -87,8 +87,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # EXP-6. While a save is on its way nothing can be typed. While the list is read again the form can be opened anew, and keeps the keyboard.
     opened(TWO); focused = lambda:page.evaluate("document.activeElement.said||document.activeElement.ariaLabel||document.activeElement.textContent"); held_back = []
     press("Add a record: "+TWO); field("Result").select_option("yes"); fill(Source="A made-up shop",Left_after="12.50",Your_minutes="30",Note="one")
-    page.route("**/v1/income/two/records?**",lambda r:held_back.append(r)); field("Note").press("End"); box.get_by_role("button",name="Save record",exact=True).evaluate("b=>b.click()"); comes(lambda:len(held_back),1); page.keyboard.type(" two"); expect(field("Note").input_value()=="one","EXP-6 typed into a form that is being saved")
-    page.route("**/v1/income/two/records",lambda r:held_back.append(r)); held_back.pop().continue_(); comes(lambda:len(held_back),1)
+    page.route("**/v1/income/two/records?**",lambda r:held_back.append(r)); field("Note").press("End"); box.get_by_role("button",name="Save record",exact=True).evaluate("b=>b.click()"); caught(page,held_back,1); page.keyboard.type(" two"); expect(field("Note").input_value()=="one","EXP-6 typed into a form that is being saved")
+    page.route("**/v1/income/two/records",lambda r:held_back.append(r)); held_back.pop().continue_(); caught(page,held_back,1)
     press("Add a record: "+TWO); field("Note").fill("next"); [r.continue_() for r in held_back]; held_back.clear(); page.unroute("**/v1/income/two/records"); page.unroute("**/v1/income/two/records?**"); said("1 passed"); page.wait_for_timeout(200)
     expect(focused()=="Note" and field("Note").is_editable(),"EXP-6 a form opened during the read lost the keyboard or is locked: "+focused()); expect("so far $25.00" in card(TWO).inner_text(),"EXP-4 the money: "+card(TWO).inner_text())
     # A save whose list cannot be read again names no verdict.
@@ -130,7 +130,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     press("Read now"); said("Try again later"); view("Experiments"); view("Surplus auctions"); said("Shortlist, soonest end first")
 
     # EXP-7. Signing out while a save is on its way.
-    view("Experiments"); press("New experiment"); fill(Name="Fourth made-up one"); page.route("**/v1/income",lambda r:held_back.append(r)); press("Save experiment"); comes(lambda:len(held_back),1)
+    view("Experiments"); press("New experiment"); fill(Name="Fourth made-up one"); page.route("**/v1/income",lambda r:held_back.append(r)); press("Save experiment"); caught(page,held_back,1)
     # EXP-7. Signing out clears it, and another sign-in is offered nothing.
     page.click("#disconnect"); held_back.pop().continue_(); page.unroute("**/v1/income"); page.wait_for_timeout(300); expect(page.evaluate("[plans.data,lots.data,incomeBox.children.length]")==[None,None,0] and "Made-up" not in page.evaluate("document.querySelector('main').textContent"),"EXP-7 signing out leaves records")
     phone = call(url,"identities",request_id="p",name="phone",scopes=["read"])["token"]; asked.clear(); sign_in(page,url,phone); section(page,"Apps"); page.locator("#apps").wait_for()

@@ -1,7 +1,7 @@
 """CHAT-8 to CHAT-11 in Chromium, against a pretend OpenAI on loopback: sign in, write, stop, try again, pause and sign out."""
 import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 from contextlib import contextmanager
-from browser_case import TOKEN, browser, comes, looks, picture, server, section, sideways, sign_in, tab
+from browser_case import TOKEN, browser, caught, comes, looks, picture, server, section, sideways, sign_in, tab
 from pretend_openai import OpenAI, said
 
 # The addresses of OpenAI are fixed in the code, so that no setting can send a key elsewhere. Only this test changes them.
@@ -71,15 +71,15 @@ with tempfile.TemporaryDirectory() as d, atlas(d,ai) as url, browser() as b:
     # A slow send does not pull its writer back, nor put the words for one chat into another.
     held = []; page.route("**/v1/chat/send",lambda route:held.append((route,route.fetch())))
     page.get_by_role("button",name="New chat").click(); write(page,"Slow one"); page.locator(".names button").nth(1).click(); page.get_by_text("From the phone").wait_for(); box.fill("For this chat only")
-    comes(lambda:len(held),1); route,got = held.pop(); route.fulfill(response=got); comes(lambda:page.locator(".names button").count(),3); page.wait_for_timeout(300)
+    caught(page,held,1); route,got = held.pop(); route.fulfill(response=got); comes(lambda:page.locator(".names button").count(),3); page.wait_for_timeout(300)
     expect(page.get_by_text("From the phone").count()==1 and box.input_value()=="For this chat only","a slow send changed the open chat")
     # Looking away and back while it is sent leaves nothing to send twice.
     comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); write(page,"There and back"); page.get_by_role("button",name="New chat").click(); page.locator(".names button",has_text="My cat").click(); page.get_by_text("From the phone").wait_for()
-    comes(lambda:len(held),1); route,got = held.pop(); route.fulfill(response=got); expect(comes(box.input_value,"")=="","looking away and back keeps the sent text"); page.unroute("**/v1/chat/send")
+    caught(page,held,1); route,got = held.pop(); route.fulfill(response=got); expect(comes(box.input_value,"")=="","looking away and back keeps the sent text"); page.unroute("**/v1/chat/send")
     page.get_by_role("button",name="New chat").click(); expect(box.input_value()=="","the sent words came back in a new chat"); page.locator(".names button",has_text="My cat").click(); page.get_by_text("From the phone").wait_for()
     # Two new chats, the first still on its way: each keeps its own words.
     comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); page.route("**/v1/chat/send",lambda route:held.append((route,route.fetch())),times=1)
-    page.get_by_role("button",name="New chat").click(); write(page,"Topic one"); comes(lambda:len(held),1); page.get_by_role("button",name="New chat").click(); box.fill("Topic two"); route,got = held.pop(); route.fulfill(response=got)
+    page.get_by_role("button",name="New chat").click(); write(page,"Topic one"); caught(page,held,1); page.get_by_role("button",name="New chat").click(); box.fill("Topic two"); route,got = held.pop(); route.fulfill(response=got)
     page.locator(".names button",has_text="Topic one").wait_for(); page.wait_for_timeout(300); expect(box.input_value()=="Topic two" and page.locator(".said").count()==0,"a second new chat became the first")
     comes(lambda:page.get_by_role("button",name="Send",exact=True).is_enabled(),True); page.get_by_role("button",name="Send",exact=True).click(); page.locator(".names button",has_text="Topic two").wait_for(); expect(page.locator(".names button",has_text="Topic").count()==2,"the two new chats became one")
     # A new chat whose answer was lost is found again, also with another model picked.
