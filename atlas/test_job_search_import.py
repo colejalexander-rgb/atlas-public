@@ -172,6 +172,36 @@ class Importing(ApiCase):
         self.assertEqual([],imp.differences(copy,get))
         self.sql("UPDATE job_decisions SET notes=rtrim(notes,char(10)) WHERE status='applied'"); self.sql("DELETE FROM job_passes WHERE id=4"); self.sql("UPDATE job_postings SET text='x' WHERE id LIKE '%1'")
         self.assertEqual([f"postings, ID {1:012x} differs",f"decisions, ID {1:012x} differs","passes, ID 4 is missing"],imp.differences(copy,get))
+    def test_nothing_the_owner_decided_is_missing(self):
+        """STORE-9. The check before the older app goes. It reads only, whatever it finds."""
+        tables = ("postings","decisions","passes","ratings","locals","texts","staged","import","changes","theirs")
+        def everything():
+            with contextlib.closing(sqlite3.connect(self.path)) as c: return [c.execute(f"SELECT * FROM job_{t} ORDER BY 1").fetchall() for t in tables]
+        class Reads:
+            """Atlas, for reading alone."""
+            def __init__(me,**kw): pass
+            def __enter__(me): return me
+            def __exit__(me,*a): pass
+            def get(me,*a,**k): return self.http.get(*a,**k)
+        def say(*words,code=0,client=Reads):
+            before = everything()
+            with patch.object(imp.httpx,"Client",client),patch.dict(os.environ,{"ATLAS_OWNER_TOKEN":OWNER}): said = self.command(self.copy,"--check",*(words or ("--url","http://localhost")),code=code)
+            self.assertEqual(before,everything()); self.assertNotRegex(said,"Sample Gardens|Called|555-0100|too little"); return said
+        self.write(); said = say(code=1); self.assertIn("NOT EVERYTHING IS IN ATLAS: 7.",said); self.assertIn(f"decisions, ID {1:012x} is missing",said); self.assertIn(f"postings, ID {3:012x} is missing",said)
+        self.bring(); said = say(); self.assertIn("Compared: 2 decisions and 2 answers",said); self.assertIn("Everything you decided",said); self.assertIn("2 x contact details",said); self.assertNotRegex(said,"NOT|you changed|password")
+        self.sql("UPDATE job_ratings SET rank=1"); said = say(); self.assertIn("2 postings or ratings are newer",said); self.assertIn("Everything you decided",said)
+        for sql,name in (("UPDATE job_decisions SET notes='x' WHERE status='applied'",f"decisions, ID {1:012x} differs"),("DELETE FROM job_passes WHERE id=4","passes, ID 4 is missing"),(f"DELETE FROM job_postings WHERE id='{3:012x}'",f"postings, ID {3:012x} is missing")):
+            self.sql(sql); self.assertIn("  "+name,say(code=1))
+        self.bring(update=True); say()
+        self.change(1,status="offer"); said = say(); self.assertIn("1 of them you changed in Atlas",said); self.assertIn(f"  decisions, ID {1:012x}\n",said)
+        self.write({**ROWS,"decisions":[dict(ROWS["decisions"][0],status="rejected"),ROWS["decisions"][1],decided(2,notes="Portal password: hunter2hunter2")]},contact="",end="2026-12-30T10:00:00+00:00")
+        said = say(code=1); self.assertIn("NOT EVERYTHING IS IN ATLAS: 1.",said); self.assertEqual(1,said.count("looks like it holds a password")); self.assertNotRegex(said,"Write down|hunter2"); self.bring(update=True); say()
+        self.write(); self.assertIn("already took a newer copy",say(code=1))
+        class Gone(Reads):
+            def get(me,*a,**k): raise httpx.ReadTimeout("x")
+        self.assertIn("Nothing was compared, and nothing was changed",say(code=1,client=Gone))
+        for words in (("--update","--url","http://localhost"),("--update",)): self.assertIn("without --update",say(*words,code=1))
+        self.assertIn("goes with a copy and --url",self.command(self.copy,"--check",code=1)); self.assertIn("goes with a copy and --url",self.command("--settings","x.json","--check","--url","http://localhost",code=1))
     def test_the_command(self):
         self.write(); private = self.copy.parent/"mine.json"; private.write_text(json.dumps(own()))
         class Client:

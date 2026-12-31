@@ -1,6 +1,6 @@
 # Atlas keeps the owner's Job Search records
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## JOB-04 v2
 
@@ -24,3 +24,14 @@
 8. STORE-8. A recovery copy of Atlas keeps all of it.
 
 **Rollback target.** Revert the implementation commit. The older app and its file are untouched, so nothing has to be restored. The new tables can stay unused.
+
+## JOB-04 v3
+
+31 December 2026. Requested by the owner on 30 December 2026: a tested way to bring the older app's past decisions and applications into Atlas, so that app can retire. Version 2 already brings them over, and [JOB-06](JOB-06.md) keeps what the owner changed since. What was missing is a proof, for the last copy, that nothing the owner decided stays behind. Outcome, exclusions and rollback are those of version 2.
+
+**Affected files.** atlas/job_search_import.py and its test, jobs/README.md.
+
+- STORE-1 to STORE-8. As version 2.
+- STORE-9. `job_search_import.py COPY.db --check --url ADDRESS` compares the copy with Atlas and changes nothing in either. It ends well only when Atlas holds every decision and "not interested" answer of the copy with its posting. One that the owner changed in Atlas counts as held and is named. Anything else is named and ends the command with an error. Ratings or postings that differ are counted and do not decide. It says how many decisions have contact details, which are never taken, which notes were replaced as in STORE-6, and that files beside the records were not looked at. A copy older than the last one Atlas took is refused. Example: an answer given in the older app after the last import is named as missing, and is there after one more import.
+
+This does not switch the older app off or allow it. That stays the owner's own step.
