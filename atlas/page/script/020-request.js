@@ -28,7 +28,7 @@ async function api(path,body,repeatable=false,seconds=0){
  if(body){
    if(repeatable || !pendingWrites.has(key)){
      const payload={...body,request_id:crypto.randomUUID()}
-     if(path==='tasks')payload.id='demo-'+payload.request_id.slice(0,12)
+     if(path==='tasks')payload.id='job-'+payload.request_id.slice(0,12)
      pendingWrites.set(key,JSON.stringify(payload))
    }
    options.method='POST'
@@ -46,15 +46,34 @@ async function api(path,body,repeatable=false,seconds=0){
  const settled=r.ok || (r.status>=400 && r.status<500 && ![408,429].includes(r.status))
  if(body && settled && pendingWrites.get(key)===options.body)pendingWrites.delete(key)
  if(current!==session)throw Error('Session ended')
- // Access that was withdrawn must not leave private records on the screen.
- if(r.status===401&&overview)leave('This sign-in is no longer accepted. Everything it showed was removed. Sign in again.')
- if(!r.ok)throw Object.assign(Error(typeof data.detail==='string'?data.detail:data.detail?.[0]?.msg?'Not accepted. '+String(data.detail[0].loc?.at(-1)??'').replaceAll('_',' ')+': '+data.detail[0].msg:'Request rejected'),{refused:true,status:r.status})
- return data
+ if(r.ok)return data
+ const why=typeof data.detail==='string'?data.detail:data.detail?.[0]?.msg?'Not accepted. '+String(data.detail[0].loc?.at(-1)??'').replaceAll('_',' ')+': '+data.detail[0].msg:'Request rejected'
+ // Access that was withdrawn must not leave private records on the screen. A 403 comes while all work is stopped and passes, so the check only says so.
+ if(overview&&r.status===401)leave('This sign-in is no longer accepted. Everything it showed was removed. Sign in again.')
+ throw Object.assign(Error(why),{refused:true,status:r.status})
 }
-function action(text,work){const n=el('button',text);n.className='primary';n.style.margin='4px 8px 4px 0';n.onclick=async()=>{const current=session,held=document.activeElement===n;n.disabled=true;let done=false;try{await work();if(current!==session)return;done=true;await refresh();if(current===session)wm.textContent='Updated'}catch(e){if(current===session){const said=done?'That went through. Only the page could not be refreshed. '+e.message:e.message;wm.textContent=said;if(done||e.lost||e.status===409){failed=said;drawOld()}}}finally{n.disabled=false;if(held&&current===session){const shut=n.closest('details:not([open])'),to=shut?shut.querySelector('summary'):n;if(to.isConnected&&to.offsetParent&&(!document.activeElement||document.activeElement===document.body))to.focus({preventScroll:true});refocus(text)}}};return n}
+// What went wrong stands beside the button too, because the usual line at the top is out of view in a long form.
+// A form that has just said it itself is left alone. Only one of the places is read out.
+function sayWrong(n,text){
+ const own=[...n.parentElement?.children||[]].find(x=>x!==n&&x.textContent===text)
+ if(own?.closest('[role=status],[aria-live]')){const seen=el('span',text);seen.setAttribute('aria-hidden','true');wm.replaceChildren(seen)}else wm.textContent=text
+ if(own||!n.isConnected)return
+ const p=n.wrong=el('p',text);p.className='wrong';p.section=n.section;p.hidden=!!n.hidden;n.after(p);p.scrollIntoView({block:'nearest'})
+}
+function action(text,work){
+ const n=el('button',text);n.className='primary';n.style.margin='4px 8px 4px 0'
+ n.onclick=async()=>{
+  const current=session,held=document.activeElement===n;n.disabled=true;n.wrong?.remove();let done=false
+  try{await work();if(current!==session)return;done=true;await refresh();if(current===session)wm.textContent='Updated'}
+  catch(e){if(current===session){const said=done?'That went through. Only the page could not be refreshed. '+e.message:e.message;sayWrong(n,said);if(done||e.lost||e.status===409){failed=said;drawOld(true)}}}
+  finally{n.disabled=false;if(held&&current===session){const shut=n.closest('details:not([open])'),to=shut?shut.querySelector('summary'):n;if(to.isConnected&&to.offsetParent&&(!document.activeElement||document.activeElement===document.body))to.focus({preventScroll:true});refocus(text,n.key)}}
+ }
+ return n
+}
 // A refresh rebuilds the buttons. Put keyboard focus back on the same one, or on the current section.
-function refocus(text){
+// A button with a key belongs to one request, task or feature. The same words on another one's button are not it, and a second Enter there would decide that too.
+function refocus(text,key){
  if(document.activeElement&&document.activeElement!==document.body)return
- const all=[...document.querySelectorAll('#ws-content button,#ws-content summary,#controls button')].filter(b=>b.textContent===text&&!b.closest('[hidden]'))
+ const all=[...document.querySelectorAll('#ws-content button,#ws-content summary,#controls button')].filter(b=>b.textContent===text&&(key===undefined||b.key===key)&&!b.closest('[hidden]'))
  if(all[0])all[0].focus({preventScroll:true});else focusTab()
 }

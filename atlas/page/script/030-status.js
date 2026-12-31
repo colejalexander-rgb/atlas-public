@@ -49,7 +49,9 @@ function showStatus(s,problem,device){
   return card
  })
  if(!problem&&device&&device.power)cards.push(desktopCard(device))
- statusBox.replaceChildren(box)
+ // Screen readers are told of every change here, so it is only drawn again when it says something else.
+ const said=JSON.stringify([state,...[...box.children].map(n=>n.textContent)])
+ if(statusBox.said!==said){statusBox.said=said;statusBox.replaceChildren(box)}
  $('#hosts').replaceChildren(...cards)
 }
 const reading=r=>r.value+(r.stale?' (last reading too old)':'')+(r.observed_at&&!r.stale&&r.value!=='unknown'?' at '+new Date(r.observed_at).toLocaleTimeString():'')
@@ -68,10 +70,12 @@ function desktopCard(d){
 // When the last full reading was, why a newer one failed, and whether the work has moved on since. The bar says it in view of any scroll position.
 let readAt='',failed='',moved=false
 const workNow=d=>JSON.stringify([d.tasks,d.reviews,(d.attempts||[]).length,d.controls?.stopped,d.controls?.heavy,d.modes,d.pool?.slots,d.pool?.heavy,(d.pool?.leases||[]).map(l=>[l.task,l.worker,l.expired]),d.schedules,d.presence&&[d.presence.enabled,d.presence.seen,d.presence.holds,d.presence.returns_epoch]])
-function drawOld(){
+// told: something else has just been read out with the same words.
+function drawOld(told){
  const box=$('#old'),said=!overview?'':failed?'Read at '+readAt+', so this may be old. '+failed:updateSeen!==updateFirst?'Atlas was updated after this page was opened. Load it again to get the new page, and sign in again.':moved&&tab==='Work'?'Work has changed since '+readAt+'.':''
  if(box.said===said)return
  box.said=said
+ box.ariaLive=told?'off':null
  const held=box.contains?.(document.activeElement),fresh=overview&&!failed&&updateSeen!==updateFirst,b=el('button',fresh?'Load the new page':'Refresh');b.onclick=()=>fresh?location.reload():again(b)
  box.hidden=!said;box.replaceChildren(...(said?[el('p',said),b]:[]))
  if(held)said?b.focus():focusTab()
@@ -94,10 +98,12 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();loadUpdates();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();loadUpdates();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
  catch(e){if(!old())notCurrent(e)}
 }
-// A worker's diff and log are untrusted, so they are only ever shown as text.
+// A worker's diff and log are untrusted, so they are only ever shown as text. A character that cannot be seen, or that turns the
+// reading direction, is written out as its number. Otherwise the reviewer would read something else than what runs.
+const seenAs=t=>String(t).replace(/(?![\n\t]|\r\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/gu,c=>'⟨U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')+'⟩')
 function resultView(a){
  const box=el('div',''),button=el('button','Show attempt '+a.number+': '+a.outcome)
  button.style.margin='4px 8px 4px 0'
@@ -107,8 +113,9 @@ function resultView(a){
    const r=await api('tasks/'+a.task+'/attempts/'+a.number+'/result')
    if(current!==session)return
    const pair=el('div',''),change=el('div',''),test=el('div','');pair.className='pair'
-   change.append(el('small','Change'),el('pre',r.diff||'No change'));test.append(el('small','Test exit '+r.exit_code+' · '+r.command),el('pre',r.log));pair.append(change,test)
-   box.replaceChildren(el('h3','Attempt '+a.number+' · '+a.outcome),el('p',a.evidence),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
+   const [diff,log,command,evidence]=[r.diff,r.log,r.command,a.evidence].map(t=>seenAs(t??'')),hid=diff+log+command+evidence!==[r.diff,r.log,r.command,a.evidence].join('')
+   change.append(el('small','Change'),el('pre',diff||'No change'));test.append(el('small','Test exit '+r.exit_code+' · '+command),el('pre',log));pair.append(change,test)
+   box.replaceChildren(el('h3','Attempt '+a.number+' · '+a.outcome),el('p',evidence),...(hid?[el('p','Characters that cannot be seen or that turn the text around are shown by their number, such as ⟨U+202E⟩.')]:[]),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
   }catch(e){if(current===session)wm.textContent=e.message}
  }
  box.append(button)
@@ -134,4 +141,8 @@ function costView(costs,owner){
  // Made once, so another button on the page cannot empty it while it is half filled.
  if(owner){if(!readingBox.children.length)readingBox.append(readingForm(costs.map(c=>c.provider)));out.push(readingBox)}
  return out
+}
+function forgetStatus(){
+ for(const b of [statusBox,$('#hosts'),radioBox,dnsBox])b.replaceChildren()
+ statusBox.said=readAt=failed='';moved=false;drawOld()
 }

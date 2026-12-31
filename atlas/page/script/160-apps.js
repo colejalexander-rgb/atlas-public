@@ -103,3 +103,8 @@ function drawDock(){
  dockList.replaceChildren(...(mine.length?mine.map(a=>{const card=agentCard(a),b=card.children[0].children[0];card.className=card.className.replace(' here','');b.ariaPressed=null;b.onclick=()=>goAgent(a.id);b.ariaLabel=a.name+', open in Agents';return card}):[el('h3',side.topic==='none'?'None':'Not configured'),el('p',side.topic==='none'?'Every agent has a topic.':'No agent works on '+name+'. Nothing is set up or started by itself.')]))
  if(held)([...dockList.querySelectorAll('button')].find(n=>n.key===held)||dock.querySelector('h2')).focus({preventScroll:true})
 }
+function forgetApps(){appsLoaded=false;offerApps=null;for(const b of [appsBox,sampleBox,samples])b.replaceChildren()}
+function forgetDock(){
+ hideDock();Object.assign(side,{topic:'',data:null,why:'',said:''});dockNote.textContent=''
+ for(const b of [dock,dockList,dockTopic])b.replaceChildren()
+}

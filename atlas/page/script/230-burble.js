@@ -45,7 +45,8 @@ function burState(d,w,now,{asking=false,missed='',lost=''}={}){
  return {title,lines:[...(old?['A drop zone gets no score when its forecast is 20 minutes old or more. Ask again.']:[]),...(out?[many(out,'station')+' gave no position and '+(out===1?'is':'are')+' left out. A low cloud over one of them goes unseen here.']:[]),...not],
   figures:[['Fetched',at===null?'nothing':span+', '+(clock(at)===clock(last)?'':'the oldest ')+burAge(now-at)],['Forecast, Open-Meteo',how(meteo)],['Stations, Aviation Weather Center',how(stations)],['Stations left out',out==null?'not known':String(out)]]}
 }
-async function loadBur(){
+// again: the page was open already, so weather it has stays, unless the settings changed.
+async function loadBur(again){
  const current=session,mine=++bur.asked,old=()=>current!==session||mine!==bur.asked
  if(!bur.data)drawBur()
  let d
@@ -53,7 +54,7 @@ async function loadBur(){
  if(old())return
  if(bur.data&&['revision','places_revision','fetching'].some(k=>bur.data[k]!==d[k]))bur.weather=null
  bur.data=d;bur.lost='';drawBur();showTag()
- if(d.places.length&&d.settings.homeLat!==null)burAsk()
+ if(d.places.length&&d.settings.homeLat!==null&&!(again&&bur.weather))burAsk()
 }
 // Only opening the page, a saved change and the button ask. Atlas keeps an answer for 20 minutes, so asking often costs nothing.
 // Atlas lets one request fetch and one wait, and refuses a third, so the page has only one under way.
@@ -240,7 +241,7 @@ function burOne(){
   const s=d.settings,all=new Map(),note=(k,t)=>all.set(k,[...(all.get(k)||[]),t]);s.boards.forEach(b=>note(b.dzId,'always listed'));s.hiddenDzIds.forEach(k=>note(k,'hidden'));Object.keys(s.dzOverrides).forEach(k=>note(Number(k),'position corrected'))
   const held=mine.contains?.(document.activeElement)&&document.activeElement.dz
   mine.replaceChildren(el('h3','What you changed'),...(all.size?[...all].sort((a,b)=>burName(d,a[0]).localeCompare(burName(d,b[0]))).map(([k,t])=>{const row=item(burName(d,k),t.join(', ')),b=el('button','Change');b.type='button';b.dz=k;b.ariaLabel='Change '+burName(d,k);b.onclick=()=>out.pick(k);row.append(b);return row}):[el('p','Every drop zone is as it stands on the list.')]))
-  if(held)[...mine.children].map(r=>r.children[r.children.length-1]).find(b=>b.dz===held)?.focus({preventScroll:true})
+  if(held)[...mine.children].map(r=>r.children[r.children.length-1]).find(b=>b?.dz===held)?.focus({preventScroll:true})
  }
  const out=f;f.box=box
  f.draw=d=>{

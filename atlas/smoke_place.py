@@ -25,14 +25,37 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     section(page,"Work"); lost = []
     def drop(r): r.fetch(); lost.append(1); r.abort()
     page.route("**/v1/tasks",drop); page.get_by_text("Create sample task").click(); bar.get_by_text("cannot count twice",exact=False).wait_for(); page.unroute("**/v1/tasks")
-    page.get_by_text("Create sample task").click(); bar.wait_for(state="hidden"); expect(lost==[1] and tasks()==1,f"a retry made {tasks()} tasks")
+    page.get_by_text("Create sample task").click(); bar.wait_for(state="hidden"); expect(lost==[1] and tasks()==1,f"a retry made {tasks()} tasks"); expect(page.evaluate("overview.tasks[0].id").startswith("job-"),"a real job is called a demo")
     # The action was done and only the refresh failed. That is not a failed action.
     page.route("**/v1/overview",lambda r:r.abort()); page.get_by_text("Record sample failure").click(); bar.get_by_text("That went through.",exact=False).wait_for(); page.unroute("**/v1/overview")
     bar.get_by_text("Refresh",exact=True).click(); page.get_by_text("1 of 5 attempts used",exact=False).wait_for(); expect(not bar.is_visible(),"the bar stays after a refresh")
+    # What went wrong stands beside the button that was pressed, once, and is read out once, also in a form that says it itself.
+    READ = "t=>[...document.querySelectorAll('*')].filter(n=>[...n.childNodes].some(x=>x.nodeType===3&&x.data.includes(t))&&!n.closest('[aria-hidden=true]')&&n.closest('[role=status],[aria-live]')&&(n.closest('[role=status],[aria-live]').ariaLive??'polite')!=='off').length"
+    NEAR = "b=>[...b.parentElement.children].filter(n=>n!==b&&n.textContent===document.querySelector('#ws-message').textContent).map(n=>{const r=n.getBoundingClientRect(),under=document.querySelector('#tabs').getBoundingClientRect().top;return r.height>0&&r.top>=0&&r.bottom<=under})"
+    page.evaluate("scrollTo(0,0)"); section(page,"Usage"); page.get_by_text("Add usage from a real session").click(); save = page.get_by_role("button",name="Save usage entry")
+    for turn in range(2): save.click(); page.locator("#ws-message").get_by_text("Not accepted",exact=False).wait_for(); page.wait_for_timeout(200); expect(save.evaluate(NEAR)==[True],f"a refused entry is not said once beside its button: {save.evaluate(NEAR)}"); expect(page.evaluate(READ,"Not accepted")==1,f"a refused entry is read out {page.evaluate(READ,'Not accepted')} times")
+    page.locator("summary",has_text="What is kept for you on claude").click(); kept = page.get_by_role("button",name="Save for claude"); page.get_by_label("The last day, %").first.fill("900"); kept.click(); page.locator("#ws-message").get_by_text("Each amount must",exact=False).wait_for(); page.wait_for_timeout(200)
+    expect(len(kept.evaluate(NEAR))==1 and page.evaluate(READ,"Each amount must")==1,f"a form that says it itself says it {len(kept.evaluate(NEAR))} times and is read out {page.evaluate(READ,'Each amount must')} times")
+    page.route("**/v1/usage",lambda r:r.abort()); page.get_by_label("Task ID").fill("T1"); save.click(); bar.wait_for(); page.wait_for_timeout(200); expect(len(save.evaluate(NEAR))==1 and page.evaluate(READ,"cannot count twice")==1,f"an answer that is lost is read out {page.evaluate(READ,'cannot count twice')} times"); page.unroute("**/v1/usage")
+    save.click(); bar.wait_for(state="hidden"); page.get_by_text("T1 · claude",exact=False).first.wait_for(); expect("cannot count twice" not in page.locator("main").inner_text(),"an old error stays beside its button"); section(page,"Work")
+    held = []; page.route("**/v1/tasks",held.append); page.get_by_text("Create sample task").click(); comes(lambda:(page.wait_for_timeout(50),len(held))[1],1); section(page,"Status"); held[0].abort(); bar.wait_for(); page.wait_for_timeout(200); page.unroute("**/v1/tasks")
+    expect(page.locator(".wrong").count()==1 and not page.locator(".wrong").is_visible(),"what went wrong in Work shows in the section opened since"); bar.get_by_text("Refresh",exact=True).click(); bar.wait_for(state="hidden"); section(page,"Work")
     # Work that changed elsewhere is not shown as current, and a check does not redraw under the reader.
     other = b.new_page(); sign_in(other,url); section(other,"Work"); other.get_by_text("Cancel task").click(); other.get_by_text("cancelled",exact=True).wait_for()
     page.evaluate("checkStatus()"); bar.get_by_text("Work has changed since",exact=False).wait_for(); section(page,"Apps"); expect(not bar.is_visible(),"a change in Work is announced elsewhere"); section(page,"Work")
     bar.get_by_text("Refresh",exact=True).click(); page.get_by_text("cancelled",exact=True).wait_for(); expect(not bar.is_visible(),"the change stays announced")
+    # A form that is half filled outlasts Refresh, and is empty once it was sent.
+    unfold = lambda:None if save.is_visible() else page.get_by_text("Add usage from a real session").click()
+    section(page,"Usage"); unfold(); page.get_by_label("Task ID").fill("half"); page.get_by_label("Output tokens").fill("7"); section(page,"Network"); domain = page.get_by_label("Domain",exact=True); domain.fill("half.example")
+    section(page,"Records"); page.get_by_text("Add a limited sign-in").click(); page.get_by_label("Name",exact=True).fill("half-tablet"); page.get_by_label("read: see status and records").check(); page.click("#connect"); page.locator("#ws-message").get_by_text("Updated").wait_for()
+    typed = lambda:page.evaluate("['Task ID','Output tokens','Domain','Name'].map(t=>[...ws.querySelectorAll('label')].find(l=>l.firstChild.data===t)?.querySelector('input').value)")
+    expect(typed()==["half","7","half.example","half-tablet"] and page.get_by_label("Name",exact=True).is_visible() and page.get_by_label("read: see status and records").is_checked(),f"Refresh empties a form: {typed()}")
+    if page.get_by_label("Name",exact=True).is_visible(): page.get_by_text("Create sign-in").click(); page.get_by_text("Credential for half-tablet",exact=False).wait_for(); page.get_by_text("Hide it").click(); page.get_by_text("Credential for half-tablet",exact=False).wait_for(state="detached")
+    section(page,"Network"); domain.fill("half.example"); page.get_by_text("Add to block list").click(); page.get_by_text("half.example",exact=True).wait_for(); page.get_by_text("Take off both lists").click(); page.locator("#ws-message").get_by_text("Not accepted",exact=False).or_(page.locator("#ws-message").get_by_text("domain",exact=False)).first.wait_for(); domain.fill("half.example"); page.get_by_text("Take off both lists").click(); page.locator(".item",has_text="half.example").wait_for(state="detached")
+    section(page,"Usage")
+    for n in range(2):
+        unfold(); page.get_by_label("Task ID").fill("half"); save.click(); comes(lambda:page.evaluate("overview.usage_log.entries.filter(e=>e.task==='half').length"),n+1)
+    expect(page.evaluate("new Set(overview.usage_log.entries.filter(e=>e.task==='half').map(e=>e.observed_at)).size")==2,"a second entry has the time of the first"); expect(typed()[:3]==["","",""] and typed()[3]=="","a form keeps what was sent: "+str(typed())); section(page,"Work")
     page.evaluate("Promise.all([refresh(),refresh(),refresh()])"); page.wait_for_timeout(500); expect(lines(page).count("Scripted worker")==1,"overlapping refreshes draw a list twice")
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); bar.wait_for(); page.click("#disconnect"); expect(not bar.is_visible(),"the bar stays after signing out")
     expect(not errors,str(errors))

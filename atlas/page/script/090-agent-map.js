@@ -139,3 +139,9 @@ function drawTalk(){
  }
  out.splice(1,0,back);redraw(talkBox,out)
 }
+function forgetAgents(){
+ lostAgents();Object.assign(crew,{pick:null,topics:[],tasks:[],model:null,view:'topics',find:{text:'',state:'',topic:''},said:'',back:'',wait:false})
+ for(const n of Object.values(sieve)){n.value=n.said='';if(n!==sieve.text)n.replaceChildren()}
+ period.value='Last 7 days';crewNote.textContent=findNote.textContent=''
+ for(const b of [topicBox,crewMap,talkBox,crewFormBox,giveBox,waysBox])b.replaceChildren()
+}

@@ -199,4 +199,4 @@ function drawGig(){
  const s=JSON.stringify(d.settings);if(gig.costs!==s){gig.costs=s;gig.views.Offer?.clear()}
  if(gig.body.children[0]!==view)gig.body.replaceChildren(view)
 }
-function forgetGig(){gig.shown=samples.hidden=false;gig.asked++;gigBox.replaceChildren();Object.assign(gig,{data:null,lost:'',view:'Offer',views:{},top:null,tabs:null,body:null,shift:'',costs:'',open:new Set()})}
+function forgetGig(){gig.shown=samples.hidden=false;gig.asked++;gigBox.replaceChildren();Object.assign(gig,{data:null,read:'',lost:'',view:'Offer',views:{},top:null,tabs:null,body:null,shift:'',costs:'',open:new Set()})}

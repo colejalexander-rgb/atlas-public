@@ -318,4 +318,4 @@ function huntDecision(d){
  if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
  return box
 }
-function forgetHunt(){forgetFetch();forgetJobs();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false})}
+function forgetHunt(){forgetFetch();forgetJobs();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,read:'',shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false})}

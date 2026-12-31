@@ -105,3 +105,4 @@ async function loadChanges(){
  changesBox.replaceChildren(el('h2','Open changes'),el('p','A reader outside Atlas asks GitHub. Nothing here merges, comments or decides.'),...list)
  if(place){const n=[...changesBox.children].find(n=>n.change===place.change)?.querySelector(place.which);n?n.focus({preventScroll:true}):focusTab()}
 }
+function forgetChanges(){dropChanges();changeKept=null;changeForm='';changeFormBox.replaceChildren()}

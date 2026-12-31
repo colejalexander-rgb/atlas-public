@@ -240,4 +240,4 @@ function drawResale(){
 // Coming back from the lookup, and while the form stays open, the minutes move on.
 setInterval(()=>resale.views?.form.tick(),5000)
 document.addEventListener('visibilitychange',()=>resale.views?.form.tick())
-function forgetResale(){resale.asked++;resaleBox.replaceChildren();Object.assign(resale,{data:null,lost:'',views:null,answer:'',open:new Set()})}
+function forgetResale(){resale.asked++;resaleBox.replaceChildren();Object.assign(resale,{data:null,read:'',lost:'',views:null,answer:'',open:new Set()})}
