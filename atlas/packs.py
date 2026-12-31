@@ -20,9 +20,9 @@ SKILLS = 40
 AREAS = {"job-search":"Job Search"}
 # area: {part: (what it is, {field: what the owner reads about it})}
 SENT = {"job-search":{
-    "numbers":("How many there are",{"new":"new postings worth a look","left_out":"new postings that did not fit in","open":"open applications","applied":"applications in all","answered":"applications that got an answer","offers":"offers"}),
-    "skills":("Skills summary",{"words":"skills your resume and the postings have in common, as single words"}),
-    "postings":("New postings since the last time",{"title":"title","company":"employer","place":"place","pay":"pay as posted","mode":"on site, hybrid or remote","seen":"day it was first seen","years":"years of experience it asks for","has":"skills it asks for that you have","lacks":"skills it asks for that you may lack","text":"the first 1,200 characters of its text, except for a job you typed in yourself"}),
+    "numbers":("How many there are",{"new":"new postings worth a look","left_out":"new postings that did not fit in. The best rated go first, and these are not told later","open":"open applications","applied":"applications in all","answered":"applications that got an answer","offers":"offers"}),
+    "skills":("Skills summary",{"words":"skills your resume and the postings have in common, as single words or phrases"}),
+    "postings":("New postings since the last time",{"title":"title","company":"employer","place":"place","pay":"pay, as your list shows it","mode":"on site, hybrid or remote","seen":"day it was first seen","years":"years of experience it asks for","has":"skills it asks for that you have","lacks":"skills it asks for that you may lack","text":"the first 1,200 characters of its text, except for a job you typed in yourself"}),
     "applications":("Applications and saved postings that are open",{"title":"title","company":"employer","stage":"stage","next_day":"day of the next step","due":"whether something is due","silent":"days without news"}),
     "chosen":("What the person decided since the last time",{"title":"title","company":"employer","choice":"your choice, without the reason"})}}
 
@@ -37,9 +37,10 @@ def plain(value,most):
 def pick(area,part,record):
     """The fields of the list, in its order, as text that shows all it holds."""
     return {k:plain(record[k],OPENING if k=="text" else SHORT) for k in SENT[area][part][1] if record.get(k) not in (None,"",[])}
+def barred(text): return "\n".join("| "+line for line in text.split("\n"))
 def said(record):
     """One line for each field. Every line of a longer text has a bar in front, so that no posting can look like the rest of what is sent."""
-    return "\n".join(f"{k}: {v}" if "\n" not in v and k!="text" else f"{k}:\n"+"\n".join("| "+line for line in v.split("\n")) for k,v in record.items())
+    return "\n".join(f"{k}: {v}" if "\n" not in v and k!="text" else f"{k}:\n"+barred(v) for k,v in record.items())
 def today(zone): return datetime.fromtimestamp(core.now(),ZoneInfo(zone)).date()
 def morning(zone):
     """When the owner's day began, as job_day takes it."""

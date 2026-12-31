@@ -1,6 +1,8 @@
 // The Product Owner of Job Search (OWNER-01): its daily note, its tickets, what it sends and its own notes. Whatever it wrote goes in as text,
 // and only a press of the owner's makes work of a ticket.
 const ownerBox=el('details',''),owning={data:null,tickets:null,lost:'',asked:0,drawn:'',back:'',open:new Set(),forms:new Map(),runs:null,older:null,sent:new Map(),preview:null,parts:null,said:''}
+// The control used last, so that drawing again never leaves the keyboard nowhere, and never on one the owner has left.
+for(const kind of ['focusin','pointerdown'])document.addEventListener?.(kind,e=>{const n=ownerBox.contains?.(e.target)&&e.target.closest('button,summary,pre,.field');owning.back=n&&n.key||''})
 ownerBox.id='jobowner';ownerBox.className='host'
 const RUNWORDS={asking:'Reading',done:'Done',failed:'Failed',unclear:'Unclear'}
 const byWhom=r=>r.simulated?'the pretend AI':r.answered_by||'a real AI'
@@ -26,22 +28,27 @@ const ownerText=text=>{const n=el('p',text);n.className='said';return n}
 const ownerExact=(title,text,key)=>{const pre=el('pre',text);pre.tabIndex=0;pre.key=key;pre.role='region';pre.ariaLabel=title;return [el('h4',title),pre]}
 const ownerDo=(path,body,o)=>api('owners/'+o.agent+'/'+path,{revision:o.revision,...body})
 // Its own button words, so that a press on one ticket can never be taken for another.
-const ownerPress=(text,key,work,plain)=>{const b=action(text,async()=>{await work();owning.back=key});b.key=key;if(plain)b.className='';return b}
-const ownerField=(label,n,value='')=>{const l=el('label',label);n.className='field';n.ariaLabel=label;n.value=value;l.append(n);return l}
+const ownerPress=(text,key,work,plain)=>{const b=action(text,work);b.key=key;if(plain)b.className='';return b}
+const ownerField=(label,n,value='')=>{const l=el('label',label);n.className='field';n.ariaLabel=label;n.value=value;n.key??=label;l.append(n);return l}
 const ownerArea=(rows,most)=>{const n=el('textarea','');n.rows=rows;n.maxLength=most;return n}
 function ticketForms(t){
  const key=t.ticket+' '+t.revision,held=owning.forms.get(key);if(held)return held
+ const before=[...owning.forms.values()].find(f=>f.ticket===t.ticket&&f.typed),note=el('p','');note.role='status'
  const change=el('details',''),title=ownerArea(1,150),notice=ownerArea(3,1000),now=ownerArea(3,1000),checks=ownerArea(4,2600),stays=ownerArea(2,1000),size=el('select','')
  size.append(...['small','large'].map(x=>el('option',x)))
  change.append(el('summary','Change ticket '+t.ticket),ownerField('Title',title,t.title),ownerField('What you will notice',notice,t.notice),ownerField('What happens today',now,t.today),ownerField('How we know it is done, one check a line, two to five',checks,t.checks.join('\n')),ownerField('What stays unchanged',stays,t.unchanged),ownerField('Size',size,t.size),
-  ownerPress('Save ticket '+t.ticket,'save '+key,()=>api('tickets/'+t.ticket+'/change',{revision:t.revision,title:title.value,notice:notice.value,today:now.value,checks:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),unchanged:stays.value,size:size.value})))
+  ownerPress('Save ticket '+t.ticket,'save '+key,async()=>{await api('tickets/'+t.ticket+'/change',{revision:t.revision,title:title.value,notice:notice.value,today:now.value,checks:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),unchanged:stays.value,size:size.value});owning.forms.get(key).typed=false}))
  const approve=el('details',''),who=el('select',''),project=el('input',''),test=el('input','')
  for(const n of [project,test]){n.type='text';n.maxLength=40;n.autocapitalize='none';n.spellcheck=false}
  approve.append(el('summary','Approve ticket '+t.ticket),el('p','This makes one job. Its result needs a review and then your yes. Everything in the ticket may end up in public code.'),ownerField('Agent that does it',who),ownerField('Project, by its name on the agents’ computer',project),ownerField('Its test, by its name there',test),
   ownerPress('Make a job of ticket '+t.ticket,'approve '+key,()=>{if(!who.value||!project.value.trim()||!test.value.trim())throw Error('Choose an agent, and name the project and its test.');return api('tickets/'+t.ticket+'/approve',{revision:t.revision,agent:who.value,project:project.value.trim(),test:test.value.trim()})}))
  const down=el('details',''),why=ownerArea(2,400)
  down.append(el('summary','Turn down ticket '+t.ticket),ownerField('Why (optional, only for you)',why),ownerPress('Turn down ticket '+t.ticket+' for good','down '+key,()=>api('tickets/'+t.ticket+'/turn-down',{revision:t.revision,...(why.value.trim()&&{why:why.value})}),true))
- const f={change,approve,down,who};owning.forms.set(key,f);return f
+ const f={change,approve,down,who,ticket:t.ticket,typed:false,all:[title,notice,now,checks,stays,size]}
+ for(const n of f.all){n.key=n.ariaLabel+' '+t.ticket;n.oninput=()=>{f.typed=true}}
+ change.append(note)
+ if(before){f.all.forEach((n,i)=>{n.value=before.all[i].value});f.typed=true;change.open=true;note.textContent='This ticket was changed elsewhere meanwhile. Saving keeps what is typed here.'}
+ owning.forms.set(key,f);return f
 }
 function ticketRow(t){
  const row=el('div',''),list=el('ol',''),waits=t.state==='proposed';row.className='ticket';list.append(...t.checks.map(x=>el('li',x)))
@@ -58,10 +65,10 @@ function ticketRow(t){
 function ownerSends(o){
  const list=el('div','');list.className='sends'
  for(const p of o.sends){const ul=el('ul','');ul.append(...p.fields.map(f=>el('li',f)));list.append(el('h4',p.part),ul)}
- const shown=owning.preview,show=ownerPress(shown?'Hide the exact text':'Show the exact text','preview',async()=>{owning.preview=shown?null:await api('owners/'+o.agent+'/preview?zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,10);if(owning.preview)owning.preview.read=new Date().toLocaleTimeString()},true)
+ const shown=owning.preview,show=[['day','the exact text'],['week','the weekly text']].map(([kind,name])=>{const on=shown?.kind===kind;return ownerPress((on?'Hide ':'Show ')+name,'preview '+kind,async()=>{const d=on?null:await api('owners/'+o.agent+'/preview?kind='+kind+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,10);if(d)d.read=new Date().toLocaleTimeString();owning.preview=d},true)})
  const say=agree=>ownerDo('agree',{agree,mark:o.mark,zone:Intl.DateTimeFormat().resolvedOptions().timeZone},o)
  return [el('p',o.agreed_epoch?'You said yes to this list '+moment(o.agreed_epoch)+'.':'You have not said yes to this list, so nothing is sent.'),el('p','While you say yes, this goes to Claude, at most once a day. Your resume itself, your reasons and the pay you want are not in it. The fields are fixed. A new one needs a new yes.'),
-  list,show,...(shown?[el('p',(o.agreed_epoch?'This would have been sent at ':'With your yes this would have been sent at ')+shown.read+'. Showing it sends nothing.'),...ownerExact('Instructions',shown.about,'about now'),...ownerExact('Text',shown.text,'text now')]:[]),
+  list,...show,...(shown?[el('p',(o.agreed_epoch?'This would have been sent at ':'With your yes this would have been sent at ')+shown.read+'. Showing it sends nothing.'),...ownerExact('Instructions',shown.about,'about now'),...ownerExact('Text',shown.text,'text now')]:[]),
   o.agreed_epoch?ownerPress('Take back my yes','agree',()=>say(false),true):ownerPress('Yes, send this to Claude','agree',()=>say(true))]
 }
 function ownerRuns(o){
@@ -90,10 +97,10 @@ function ownerSettings(o){
 function drawOwner(fresh){
  const o=owning.data?.owner,p=owning.parts||=(()=>{const q={head:el('summary',''),body:el('div','')};q.head.key='owner';q.body.className='ownerbody';ownerBox.replaceChildren(q.head,q.body);ownerBox.ontoggle=()=>{if(ownerBox.open)loadOwner()};return q})()
  if(!owning.data&&!owning.lost){p.head.textContent='Product Owner';return}
- const now=JSON.stringify([owning.data,owning.tickets,owning.lost,owning.runs,owning.older,owning.preview,[...owning.sent.keys()],(overview.crew||[]).map(a=>a.id)]);if(now===owning.drawn&&!fresh)return;owning.drawn=now
+ const now=JSON.stringify([owning.data,owning.tickets,owning.lost,owning.runs,owning.older,owning.preview,[...owning.sent.keys()],(overview.crew||[]).map(a=>a.id)]);if(now===owning.drawn&&!fresh)return ownerFocus();owning.drawn=now
  const waits=o?.waiting,note=o?.note
  p.head.textContent='Product Owner'+(!o?owning.lost?': unavailable':': not set up':(o.enabled&&o.agreed_epoch?'':': off')+(note?' · note of '+dayOf(note.day+'T12:00'):'')+(waits?' · '+many(waits,'ticket waits','tickets wait')+' for you':''))
- const at=p.body.contains?.(document.activeElement)&&document.activeElement,held=at?at.key:(!document.activeElement||document.activeElement===document.body)&&owning.back,body=[]
+ const body=[],at=document.activeElement
  if(owning.lost)body.push(el('p',(owning.data?'Not updated. ':'The Product Owner is unavailable. ')+owning.lost))
  if(owning.data&&!o)body.push(el('p','It reads what changed in Job Search once a day, tells you what to look at first and proposes improvements as tickets. It cannot open a page, apply, send or change anything. It arrives switched off.'),ownerPress('Set up the Product Owner','add',()=>api('owners',{area:'job-search'})))
  if(o){
@@ -108,10 +115,14 @@ function drawOwner(fresh){
   body.push(ownerPart('sends','What it sends',...ownerSends(o)),ownerPart('notes','Its own notes',...ownerNotes(o)),ownerPart('runs','Its runs',...ownerRuns(o)),ownerPart('settings','Settings',...ownerSettings(o)),
    ownerPress(o.enabled?'Switch off the Product Owner':'Switch on the Product Owner','switch',()=>api('crew/'+o.agent+'/switch',{revision:o.crew_revision,enabled:!o.enabled}),o.enabled))
  }
- owning.back=''      // a press that drew its own button away leaves the keyboard on what took its place
  p.body.replaceChildren(...body)
- if(at&&at.isConnected)at.focus({preventScroll:true})
- else if(held){const n=[...p.body.querySelectorAll('button,summary,pre')];(n.find(x=>x.key===held)||p.head).focus({preventScroll:true})}
+ if(at&&p.body.contains?.(at))at.focus({preventScroll:true})
+ ownerFocus()
+}
+function ownerFocus(){
+ const key=owning.back,p=owning.parts
+ if(!key||!ownerBox.open||document.activeElement&&document.activeElement!==document.body)return
+ (([...p.body.querySelectorAll('button,summary,pre,.field')].find(x=>x.key===key&&!x.disabled&&x.checkVisibility?.())||p.head)).focus({preventScroll:true})
 }
 // Signing out leaves nothing behind.
 function forgetOwner(){owning.asked++;Object.assign(owning,{data:null,tickets:null,lost:'',drawn:'',back:'',runs:null,older:null,preview:null,parts:null,settings:null});owning.open.clear();owning.forms.clear();owning.sent.clear();ownerBox.open=false;ownerBox.ontoggle=null;ownerBox.replaceChildren()}

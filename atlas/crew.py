@@ -108,14 +108,17 @@ def release(c,name,tanks):
     if g["may_start"]: return "owner",None      # Open, but the shares leave nothing for this agent. A new week alone does not change shares.
     opens,read = g["opens_at_epoch"],costs.latest(c,name,"allowance_left_pct")
     return ("time" if opens and opens<min(read[1]+fuel.MAX_AGE,g["resets_at_epoch"]) else "reading"),opens
+def halted(c,a):
+    """What keeps an agent from working whatever its allowance is, or None: (why, who can change that, when)."""
+    if not a["enabled"]: return f"{a['name']} is switched off","owner",None
+    if controls.stopped(c): return controls.STOPPED,"owner",None
+    if controls.heavy(c)["paused"]: return "Heavy jobs are paused by the owner","owner",None
+    if (mode := modes.now_on(c)["mode"]) in ("gaming","maintenance"): return ("Heavy jobs wait while Gaming is on" if mode=="gaming" else "Only maintenance starts now"),"owner",None
+    if (found := presence.holding(c)): return (*found,presence.view(c)["returns_epoch"] if found[1]=="time" else None)
 def choose(c,a,crew,tanks):
     """Which provider an agent's next job would use: may_start, runs_on, why. When none, also who can change that and when."""
     def no(why,who="owner",until=None): return dict(may_start=False,runs_on=None,why=why,who=who,until_epoch=until)
-    if not a["enabled"]: return no(f"{a['name']} is switched off")
-    if controls.stopped(c): return no(controls.STOPPED)
-    if controls.heavy(c)["paused"]: return no("Heavy jobs are paused by the owner")
-    if (mode := modes.now_on(c)["mode"]) in ("gaming","maintenance"): return no("Heavy jobs wait while Gaming is on" if mode=="gaming" else "Only maintenance starts now")
-    if (found := presence.holding(c)): return no(*found,presence.view(c)["returns_epoch"] if found[1]=="time" else None)
+    if (found := halted(c,a)): return no(*found)
     if (why := modes.pace(c)): return no(why,"time")
     names = places(a)
     seen = {n:held(c,a,n,crew,tanks) for n in names}
@@ -131,7 +134,7 @@ def choose(c,a,crew,tanks):
 
 def show(c,a,crew,tanks):
     jobs = dict(c.execute("SELECT provider,count(*) FROM (SELECT provider FROM attempts WHERE agent=? UNION ALL SELECT provider FROM task_checks WHERE agent=? UNION ALL SELECT provider FROM owner_runs WHERE agent=?) GROUP BY provider",(a["id"],)*3).fetchall())
-    return dict(a,simulated=True,jobs=jobs,used_pct=used(c,a["id"],tanks),**choose(c,a,crew,tanks))
+    return dict(a,simulated=True,looks_after=is_owner(c,a["id"]),jobs=jobs,used_pct=used(c,a["id"],tanks),**choose(c,a,crew,tanks))
 def view(c):
     crew,tanks = members(c),gauges(c)
     return [show(c,a,crew,tanks) for a in crew]

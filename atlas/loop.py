@@ -155,7 +155,10 @@ class Loop:
         try: fake,way = c.ways.fake("claude","owner"),c.ways.gateway("claude",o["model"])
         except Off: return None
         self.now = f"owner {o['agent']}",0
-        held = c.s.ok(f"owners/{o['agent']}/begin",dict(provider="claude",**({"real":True} if c.ways.real else {})),token=c.worker); text = c.s.ok(f"owners/runs/{held['run']}/sent?claim={held['claim']}",token=c.worker)
+        held = c.s.ok(f"owners/{o['agent']}/begin",dict(provider="claude",**({"real":True} if c.ways.real else {})),token=c.worker)
+        try: code,text = c.s.call(f"owners/runs/{held['run']}/sent?claim={held['claim']}",token=c.worker)
+        except OSError as e: code,text = 503,dict(detail=str(e))
+        if code!=200: return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",dict(outcome="unsent",text=str(text.get("detail"))[:300]))      # so that the run is not held against it
         return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"]))
     def answer(self,path,claim,name,got):
         """Keep what came back until Atlas has it."""

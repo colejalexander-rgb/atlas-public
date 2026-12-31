@@ -1,6 +1,8 @@
 """Tickets: what a Product Owner proposes. Only the owner makes a job of one, and only after the private check (OWNER-01)."""
-import json
+import json, unicodedata
+from html import unescape
 from itertools import count
+from urllib.parse import unquote
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
@@ -48,8 +50,9 @@ def private(t):
     """Why this may not become public work, naming the part and never the word, or None. The joined text catches what is split over two parts."""
     parts = [(NAMES[k],t[k]) for k in NAMES]+[(f"check {n}",x) for n,x in enumerate(t["checks"],1)]
     for where,text in [*parts,("the ticket as a whole"," ".join(x for _,x in parts))]:
-        if no := advisors.private(text,None): return no if no==advisors.NO_WORDS else f"{where[0].upper()+where[1:]} holds something from your private list. Change it first"
-        for line in text.split("\n"):
+        plain = unicodedata.normalize("NFKC",unescape(unquote(text)))      # as a reader sees it, and once more without line breaks
+        if no := advisors.private(text,None) or advisors.private(plain,None): return no if no==advisors.NO_WORDS else f"{where[0].upper()+where[1:]} holds something from your private list. Change it first"
+        for line in [*text.split("\n"),*plain.split("\n"),plain.replace("\n","")]:
             if found := shapes.reasons(line): return f"{where[0].upper()+where[1:]} holds {found[0]}. Change it first"
 def written(t):
     """The job's details. The agent that does it learns nothing of the area's records."""

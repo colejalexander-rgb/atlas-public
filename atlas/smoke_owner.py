@@ -34,7 +34,10 @@ with tempfile.TemporaryDirectory() as d:
             c.close()
         errors = []; page = b.new_page(viewport=dict(width=1440,height=900)); page.on("pageerror",lambda e:errors.append(str(e)))
         box = page.locator("#jobowner"); head = box.locator("> summary"); says = lambda:box.inner_text(); fresh = lambda:page.evaluate("checkStatus()"); again = lambda:page.evaluate("loadOwner()")
-        def press(name): n = box.get_by_role("button",name=name,exact=True); n.focus(); page.keyboard.press("Enter")
+        def press(name):
+            """Press and wait for the end of it. The card is drawn anew then, so a key in between could meet a button that is just leaving."""
+            page.evaluate("wm.textContent=''"); n = box.get_by_role("button",name=name,exact=True); n.focus(); page.keyboard.press("Enter")
+            expect(comes(lambda:page.evaluate("!!wm.textContent||[...ownerBox.querySelectorAll('button')].some(b=>b.wrong?.isConnected)"),True),f"{name} never ends"); page.evaluate("loadOwner()")
         def part(name):
             n = box.locator("summary",has_text=re.compile("^"+re.escape(name)))
             if not n.evaluate("n=>n.parentElement.open"): n.focus(); page.keyboard.press("Enter")
@@ -55,7 +58,10 @@ with tempfile.TemporaryDirectory() as d:
         past(8); run(answer(note="Open the first one.\n"+NASTY,notes="Second notes",tickets=[ticket(title="Show the age "+NASTY[:120]),ticket(title="Made for Zebracorp")])); past(8); run(answer(notes="Third notes",tickets=[ticket(title="Keep the order")])); again(); expect(comes(lambda:"3 tickets wait for you" in head.inner_text(),True),"the line: "+head.inner_text())
         row = lambda n:box.locator(".ticket",has_text=re.compile(f"Ticket {n} ·")); told("Its title holds something from your private list."); expect(not row(2).get_by_text("Approve ticket 2").count() and "Zebracorp" not in row(2).locator(".stop").inner_text(),"a private ticket can be approved, or its word is repeated")
         # A change that is being typed outlives a check, and takes the private word out.
-        part("Change ticket 2"); title = row(2).get_by_label("Title",exact=True); title.fill("Made for all"); fresh(); again(); page.wait_for_timeout(300); expect(title.input_value()=="Made for all","a check wipes what is typed"); press("Save ticket 2"); expect(comes(lambda:row(2).locator("h4").first.inner_text(),"Made for all")=="Made for all" and comes(lambda:row(2).locator(".stop").count(),0)==0,"the changed ticket: "+row(2).inner_text())
+        part("Change ticket 2"); title = row(2).get_by_label("Title",exact=True); title.fill("Made for all"); fresh(); again(); page.wait_for_timeout(300); expect(title.input_value()=="Made for all","a check wipes what is typed")
+        call(url,"tickets/2/change",dict(ticket(title="Zebracorp again"),revision=1)); again(); told("This ticket was changed elsewhere meanwhile."); expect(row(2).get_by_label("Title",exact=True).input_value()=="Made for all","a change elsewhere wipes what is typed")
+        # The keyboard stays where the owner took it, also when the card is drawn again.
+        page.locator("#connect, #disconnect").locator("visible=true").first.focus(); left = page.evaluate("document.activeElement.id"); page.evaluate("drawOwner(true)"); expect(left and page.evaluate("document.activeElement.id")==left,"the card takes the keyboard back"); press("Save ticket 2"); expect(comes(lambda:row(2).locator("h4").first.inner_text(),"Made for all")=="Made for all" and comes(lambda:row(2).locator(".stop").count(),0)==0,"the changed ticket: "+row(2).inner_text())
         # Looks, with everything open.
         for name in ("Approve ticket 1","Turn down ticket 1","Its own notes"): part(name)
         told("Version 1, "); expect("Third notes" in says(),"the newest notes")
@@ -68,6 +74,11 @@ with tempfile.TemporaryDirectory() as d:
         row(1).get_by_label("Agent that does it").select_option("dev"); row(1).get_by_label("Project, by its name on the agents’ computer").fill("atlas"); row(1).get_by_label("Its test, by its name there").fill("unit"); press("Make a job of ticket 1"); expect(comes(lambda:len(call(url,"overview")["tasks"]),1)==1,"approving makes no job: "+says()[:500])
         part("Turn down ticket 3"); row(3).get_by_label("Why (optional, only for you)").fill("Not now"); press("Turn down ticket 3 for good"); expect(comes(lambda:"1 ticket waits for you" in head.inner_text(),True),"after deciding: "+head.inner_text()); part("Decided tickets (2)"); told("The job is ticket-1."); told("Not now")
         part("Version 1, "); press("Bring back version 1"); expect(comes(lambda:call(url,"owners")["owners"][0]["notes"]["number"],4)==4,"older notes")
+        # Its words on the Agents page: tried on its area, never by a job, and then put in use there.
+        crew = lambda:next(a for a in call(url,"overview")["crew"] if a["id"]==A); call(url,f"crew/{A}/versions",dict(revision=crew()["revision"],instructions="Be brief.")); ways_of = page.locator(".talk"); fresh(); section(page,"Agents"); page.locator(".topics").get_by_role("button",name=call(url,"owners")["owners"][0]["name"],exact=True).click()
+        ways_of.get_by_text("not tried yet").wait_for(); expect("under Settings of the Product Owner" in ways_of.inner_text() and not ways_of.get_by_role("button",name=re.compile("Try version|Use version")).count(),"a version nobody tried: "+ways_of.inner_text())
+        call(url,f"owners/{A}/settings",dict(revision=call(url,"owners")["owners"][0]["revision"],hour=0,trial=1)); past(1); c = sqlite3.connect(d+"/test.db",timeout=10); c.execute("DELETE FROM owner_told"); c.commit(); c.close(); run(); fresh(); ways_of.get_by_role("button",name="Use version 1",exact=True).click(); expect(comes(lambda:crew()["version"],1)==1,"the tried version is not in use")
+        section(page,"Apps"); page.locator("#apps").get_by_text("Job Search",exact=True).click(); told("Its note")
         # What cannot be read is said.
         page.route("**/v1/owners**",lambda r:r.abort()); again(); told("Not updated."); page.unroute("**/v1/owners**"); again(); expect(comes(lambda:"Not updated." in says(),False) is False,"the trouble stays")
         page.click("#disconnect"); expect(page.evaluate("!ownerBox.children.length&&!owning.data&&!owning.forms.size&&!owning.open.size"),"something stays after signing out")

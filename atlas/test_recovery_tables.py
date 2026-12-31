@@ -34,7 +34,7 @@ LIVE = dict(
     advisors="UPDATE advisors SET enabled=1,agreed=1,signed=1 WHERE name='astra'",
     advisor_questions="INSERT INTO advisor_questions(advisor,asker,cause,files,about,text,asked,state) VALUES('astra','owner','owner:x','[]','a','x',1,'waiting')",
     owners="INSERT INTO owners VALUES('a',1,'job-search',6,'UTC',NULL,1,'x','2026-12-28')",
-    owner_runs=f"INSERT INTO owner_runs(agent,kind,day,began,expires,state,worker,claim,provider,new,stand,about,text) VALUES('a','day','2026-12-28',1,{FAR},'asking','w','c','claude','[]','','a','t')",
+    owner_runs=f"INSERT INTO owner_runs(agent,kind,day,began,expires,state,worker,claim,provider,new,stand,mark,about,text) VALUES('a','day','2026-12-28',1,{FAR},'asking','w','c','claude','[]','','m','a','t')",
     task_missing="INSERT INTO task_missing VALUES('t','w','x',1)",
     updates=f"UPDATE updates SET auto=1,asked={FAR},pull='{{}}'",
     passkeys="INSERT INTO passkeys VALUES('p','Phone','k',0,1,NULL,0)",

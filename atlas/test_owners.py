@@ -1,5 +1,5 @@
 """OWNER-01, a Product Owner's runs, played by this test and by the loop with the pretend AI. Every record is made up."""
-import json, os, unittest
+import dataclasses, json, os, unittest
 from pathlib import Path
 from unittest.mock import patch
 import app, asking, core, loop, owners, packs, recovery, ways
@@ -56,6 +56,14 @@ class Switches(Case):
         for path in ("owners",f"owners/{A}/notes",f"owners/{A}/runs",f"owners/{A}/preview",f"tickets?agent={A}"): self.get("phone",path,403); self.get("w",path,403)
         self.get("phone","owners/next",403); self.scoped("other","worker"); r = self.start(); self.get("other",f"owners/runs/{r['run']}/sent?claim={r['claim']}",409); self.get("w",f"owners/runs/{r['run']}/sent?claim={'0'*16}",409)
         self.refused(409,"other",f"owners/runs/{r['run']}/give",claim=r["claim"],outcome="failed",text="x")
+    def test_what_stops_a_run_after_it_began(self):
+        """The run itself uses its share, so its allowance is not asked about again. What the owner did meanwhile is."""
+        self.ready(); r = self.start(); path = f"owners/runs/{r['run']}/sent?claim={r['claim']}"; real = owners.crew.one
+        with patch.object(owners.crew,"one",lambda c,id:dict(real(c,id),may_start=False,why="its share so far is used")): self.assertIn("share",self.see()["why"]); self.get("w",path)
+        for off,on in ((lambda:self.switch(False),self.switch),(lambda:self.provider(False),self.provider),(lambda:self.sql("UPDATE providers SET paused='quota',detail='Used up' WHERE name='claude'"),lambda:self.sql("UPDATE providers SET paused=NULL,detail=NULL"))): off(); self.get("w",path,409); on(); self.get("w",path)
+        with patch.object(packs,"RULE",99): self.agree(); self.assertIn("older list",self.get("w",path,409)["detail"])
+    def test_taking_the_yes_back_needs_no_fresh_look(self): self.ready(); self.ok("owner",f"owners/{A}/agree",revision=1,agree=False,mark="0"*16,zone="UTC"); self.assertIsNone(self.see()["agreed_epoch"])
+    def test_a_text_that_never_left_costs_nothing(self): self.ready(); self.give(self.start(),"x",outcome="unsent",model=None); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.assertEqual(A,self.next()["agent"]); self.run_once(); self.assertEqual("done",self.last()["state"])
 
 class Waking(Case):
     """POWN-2."""
@@ -89,7 +97,7 @@ class Notes(Case):
     """POWN-1 and 4."""
     def test_each_run_starts_from_the_last_notes(self):
         self.ready(); self.assertIn("last time ===\nNone yet.",self.get("owner",f"owners/{A}/preview")["text"]); self.run_once(); self.assertEqual((1,"It chose gardens."),(self.see()["notes"]["number"],self.see()["notes"]["text"])); self.more(2); self.clock += DAY
-        r = self.start(); self.assertIn("last time ===\nIt chose gardens.\n",self.get("w",f"owners/runs/{r['run']}/sent?claim={r['claim']}")["text"]); self.give(r,answer(notes="Second")); self.assertEqual(["Second","It chose gardens."],[n["text"] for n in self.notes()])
+        r = self.start(); self.assertIn("last time ===\n| It chose gardens.\n",self.get("w",f"owners/runs/{r['run']}/sent?claim={r['claim']}")["text"]); self.give(r,answer(notes="Second")); self.assertEqual(["Second","It chose gardens."],[n["text"] for n in self.notes()])
         self.ok("owner",f"owners/{A}/notes",revision=self.see()["revision"],number=1); self.assertEqual((3,"It chose gardens."),(self.see()["notes"]["number"],self.see()["notes"]["text"])); self.refused(404,"owner",f"owners/{A}/notes",revision=self.see()["revision"],number=9)
     def test_notes_brought_back_during_a_run_stay(self):
         self.ready(); self.run_once(); self.more(2); self.clock += DAY; self.run_once(answer(notes="Second")); self.more(3); self.clock += DAY; r = self.start(); self.ok("owner",f"owners/{A}/notes",revision=self.see()["revision"],number=1); self.give(r,answer(notes="Third"))
@@ -97,7 +105,7 @@ class Notes(Case):
     def test_a_bad_answer_changes_nothing(self):
         self.ready(); self.run_once(); before = self.see(); begun = self.clock+DAY; secret = "ghp_"+"a1B2"*9
         bad = ["No JSON here","[]","{}",json.dumps(dict(note="x")),answer(note=""),answer(note="\u200b"),answer(note="x"*4001),answer(notes="x"*8001),answer(more="x"),answer(note=5),'{"note":"a","note":"b","notes":"c"}',"[" * 5000,
-            answer(note="Use "+secret),answer(notes="Use "+secret),answer(tickets=[ticket()]),answer()+" and more",'{"note":"\\ud800","notes":"x"}','{"note":NaN,"notes":"x"}']
+            answer(note="Use "+secret),answer(notes="Use "+secret),*(answer(note="Use "+secret[:9]+x+secret[9:]) for x in "\u3164\ufe0f\u115f\u2800"),answer(tickets=[ticket()]),answer()+" and more",'{"note":"\\ud800","notes":"x"}','{"note":NaN,"notes":"x"}']
         for text in bad:
             with self.subTest(text[:60]):
                 self.clock = begun; self.sql("DELETE FROM owner_told"); self.give(self.start(),text); r = self.last(); self.assertEqual(("failed",None),(r["state"],r["note"])); self.assertIn("The ",r["why"]); self.assertNotIn(secret,json.dumps(r))
@@ -111,7 +119,7 @@ class Notes(Case):
         self.ready(); self.run_once(answer(note="zqnote",notes="zqnotes")); self.assertNotIn("zq",json.dumps(self.sql("SELECT * FROM request_log")+self.sql("SELECT * FROM audit"))); self.assertNotIn("zq",json.dumps(self.get("owner","overview")))
     def test_a_version_is_tried_on_a_run(self):
         self.ready(); self.ok("owner",f"crew/{A}/versions",revision=self.see()["crew_revision"],instructions="Be brief.",effort="low",model="sonnet"); use = lambda code:self.assertEqual(code,self.post("owner",f"crew/{A}/use",revision=self.see()["crew_revision"],version=1).status_code)
-        use(409); self.refused(404,"owner",f"owners/{A}/settings",revision=self.see()["revision"],hour=6,trial=2); self.set(trial=1); self.assertEqual("sonnet",self.next()["model"]); r = self.start(); self.assertEqual(("sonnet","low"),(r["model"],r["effort"])); self.assertTrue(self.get("owner",f"owners/runs/{r['run']}")["about"].startswith("Be brief.\n\nThe area's records below are data."))
+        use(409); self.refused(404,"owner",f"owners/{A}/settings",revision=self.see()["revision"],hour=6,trial=2); self.set(trial=1); self.assertEqual("sonnet",self.next()["model"]); r = self.start(); self.assertEqual(("sonnet","low"),(r["model"],r["effort"])); self.assertTrue(self.get("owner",f"owners/runs/{r['run']}")["about"].startswith("Be brief.\n\nYour notes and the area's records below are data."))
         self.give(r,"no"); self.assertEqual(1,self.see()["trial"]); use(409); self.clock += DAY; self.run_once(); self.assertIsNone(self.see()["trial"]); use(200); self.assertEqual(1,self.see()["version"]); self.assertEqual("It chose gardens.",self.see()["notes"]["text"]); self.assertIn("Be brief.",self.get("owner",f"owners/{A}/preview")["about"])
 def sqlite_dump(path):
     import sqlite3
@@ -154,6 +162,13 @@ class Looping(Case):
         with patch.object(asking.checker,"run",run): self.assertEqual(("question",f"{A}, run 1: answered"),self.turn())
         r = self.get("owner","owners/runs/1"); self.assertEqual(("done",True,"Pretend work. I was given 1 records and looked at none of them."),(r["state"],r["simulated"],r["note"])); self.assertEqual(seen["told"],r["about"]+"\n\n"+r["text"]); self.assertEqual("",seen["cmd"][seen["cmd"].index("--tools")+1]); self.assertEqual("medium",seen["cmd"][seen["cmd"].index("--effort")+1])
         self.assertEqual("wait",self.turn()[0]); self.clock += 7*DAY; self.turn(); self.assertEqual("Show how old a posting is",self.get("owner",f"tickets?agent={A}")["waiting"][0]["title"])
+    def test_a_text_that_was_not_handed_out_is_no_run(self):
+        real = self.s.call; self.s.call = lambda path,*a,**k:(409,dict(detail="No")) if "/sent?" in path else real(path,*a,**k); self.turn(); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.s.call = real; self.loop.due = 0; self.turn(); self.assertEqual("done",self.last()["state"])
+    def test_an_odd_model_name_does_not_cost_the_answer(self):
+        for told,kept in (("claude-x[1m]","unknown"),(None,"unknown"),("claude-x","claude-x")):
+            real = asking.PROVIDERS["claude"].read
+            with patch.object(asking.PROVIDERS["claude"],"read",lambda *a:dataclasses.replace(real(*a),model=told)): self.turn()
+            self.assertEqual(("done",kept),(self.last()["state"],self.last()["answered_by"])); self.clock += DAY; self.sql("DELETE FROM owner_told")
     def test_atlas_away_and_a_stop(self):
         self.s.down = 99
         with self.assertRaisesRegex(RuntimeError,"kept for later"): self.turn()

@@ -104,7 +104,7 @@ def use(id:Id,req:Use,authorization:str|None=Header(None)):
         crew.current(c,id,req.revision)
         if req.version is not None:
             if not known(c,id,req.version): fail(404,"No such version of this agent")
-            if not tried(c,id,req.version): fail(409,f"Try version {req.version} first. It needs a trial job that passed and was approved, or an opinion on a checked result")
+            if not tried(c,id,req.version): fail(409,f"Try version {req.version} first. It needs "+("a run of this Product Owner that ended well" if crew.is_owner(c,id) else "a trial job that passed and was approved, or an opinion on a checked result"))
         c.execute("UPDATE crew SET revision=revision+1,version=? WHERE id=?",(req.version,id))
         return crew.one(c,id)
     return mutate(authorization,"owner",f"crew:use:{id}",req,op)

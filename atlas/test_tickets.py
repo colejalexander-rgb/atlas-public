@@ -31,6 +31,11 @@ class Tickets(Case):
                 seq, = self.propose(given); why = self.approve(seq,422); self.assertTrue(why.startswith(part+" holds"),why); self.assertEqual(why,next(t for t in self.all()["waiting"] if t["ticket"]==seq)["stopped"])
                 for word in ("zebra","wind","realmail","192.168"): self.assertNotIn(word,why.lower())
                 self.assertEqual([],self.sql("SELECT 1 FROM tasks")); self.ok("owner",f"tickets/{seq}/turn-down",revision=1)
+    def test_the_private_check_reads_as_a_person_does(self):
+        at = "someone{}"+"realmail.org"
+        for text in (at.format("\uff20"),at.format("&#64;"),at.format("%40"),"someone@real\n"+"mail.org","192.168."+"\n7.31","\uff3aebracorp","Zebra&#99;orp"):
+            with self.subTest(text): self.assertIsNotNone(tickets.private(ticket(notice="Write to "+text)))
+        self.assertIsNone(tickets.private(ticket()))
     def test_a_change_takes_it_out_and_leaves_no_trace(self):
         seq, = self.propose(ticket(title="Made for Zebracorp")); self.approve(seq,422); self.ok("owner",f"tickets/{seq}/change",revision=1,**ticket(title="Made for Zebracorp again")); self.refused(409,"owner",f"tickets/{seq}/change",revision=1,**ticket()); self.ok("owner",f"tickets/{seq}/change",revision=2,**ticket(title="Made for all"))
         self.assertIsNone(self.all()["waiting"][0]["stopped"]); self.approve(seq); self.assertNotIn("zebra",json.dumps(self.sql("SELECT * FROM request_log")+self.sql("SELECT * FROM audit")+self.sql("SELECT * FROM tickets")+self.sql("SELECT title FROM tasks")).lower())

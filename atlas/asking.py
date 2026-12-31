@@ -3,13 +3,14 @@
 The text goes to the program on its input, exactly as Atlas keeps and shows it. The program starts in an empty folder without a
 single tool, so it can read, change and look up nothing. What comes back is only text: this module carries nothing out.
 """
-import contextlib, tempfile
+import contextlib, re, tempfile
 from pathlib import Path
 import checker
 from box import Box
 from providers import PROVIDERS, Off, program
 
 SECONDS = 840      # less than Atlas waits for an answer (advisors.LONGEST)
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")      # as chat.Model
 MOST = 40_000      # characters of an answer that Atlas takes
 
 def ask(fake,about,text,model,image=None,way=None,effort=None):
@@ -32,4 +33,4 @@ def ask(fake,about,text,model,image=None,way=None,effort=None):
     if seen.state=="billing": return dict(outcome="failed",text=seen.detail,pause=dict(reason="billing",detail=seen.detail))
     if seen.state!="ok": return dict(outcome="failed",text=seen.detail)
     if not checker.whole(said) or not answer: return dict(outcome="unclear",text="The answer arrived damaged or empty")
-    return dict(outcome="answered",text=answer if len(answer)<=MOST else answer[:MOST-30]+"\n\n(The rest was cut off.)",model=seen.model or model)
+    return dict(outcome="answered",text=answer if len(answer)<=MOST else answer[:MOST-30]+"\n\n(The rest was cut off.)",model=next((m for m in (seen.model,model) if m and NAME.fullmatch(m)),"unknown"))      # an odd name may not cost the answer
