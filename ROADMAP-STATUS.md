@@ -51,7 +51,7 @@ What Atlas can do. What the owner's own copy holds, and results on the owner's d
 - **Not connected.** No home device, and no real AI does agent work.
 - **Not accepted.** No acceptance of a feature is recorded.
 - **Review.** A large or risky change gets a second reader, so far another Claude session. **That is not an independent review:** the same model wrote and checked the work. ChatGPT's review of the fixes to pull requests 21 to 29 is still open ([history](docs/history/ROADMAP-2026-12-30.md)).
-- **Checks.** GitHub runs every portable, Docker and browser check on each pull request, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic after a change to backups. The browser checks have not run on Windows or a phone.
+- **Checks.** GitHub runs every portable, Docker and browser check on each pull request, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic and rclone after a change to backups. The browser checks have not run on Windows or a phone.
 - **History.** Work since 30 December 2026 is in this public repository. Pull request numbers in older notes refer to the private archive.
 
 ## Where Atlas runs
@@ -159,7 +159,7 @@ Marks: **simulated** (simulated pass), **blocked** (on what), **not done** (not 
 | C4, C7 nightly copies and backup age | simulated | 48-hour flag; app folders can be included |
 | C5 restore one real app | blocked: real apps | |
 | C6 nightly copy on another disk | built | install/desktop_backup.py. Not encrypted |
-| C8 copy away from the desktop | step 7 of [HOME.md](HOME.md) | Needed before Atlas replaces an app. [HOST.md](HOST.md) section 7 describes one that is not encrypted. An encrypted one is not built for Windows in this version. Results are kept in the private notes |
+| C8 copy away from the desktop | step 7 of [HOME.md](HOME.md) | Needed before Atlas replaces an app. [HOST.md](HOST.md) section 7 describes one that is not encrypted, and one that is (SAFE-02, install/offsite_backup.py). The encrypted one is tested with made-up data on Linux only, and not set up. Results are kept in the private notes |
 | D1 energy comparison | simulated | linux/energy.py. Watts must be measured. Not needed while the desktop is the host |
 | D2 to D4 another host | not planned | Kept possible: [linux/SETUP.md](linux/SETUP.md), followed once on a simulated computer |
 | D5 48 hours of observation | open | Step 9 of HOME.md, in normal use |
@@ -172,7 +172,7 @@ Marks: **simulated** (simulated pass), **blocked** (on what), **not done** (not 
 | E2 power actions | simulated | One at a time, time limits, no retries |
 | E3 identities and stop switch | simulated | A request over 2 MB, or 20 MB for the three imports, is refused before it is read, and so is a change sent from another website |
 | E4 private access over Tailscale | seen on the desktop and phone | Results are kept in the private notes |
-| E5 alerts and outside monitor | simulated | Notices are shown, and can be sent to an iPhone once turned on (ALERT-01), not yet proven on one. monitoring/watch.py is not scheduled anywhere. linux/checkin.py lets an outside service send the email; needs an account, and is made for Linux |
+| E5 alerts and outside monitor | simulated | Notices are shown, and can be sent to an iPhone once turned on (ALERT-01), not yet proven on one. monitoring/watch.py is not scheduled anywhere. linux/checkin.py lets an outside service send the email; needs an account, and is made for Linux. install/desktop_checkin.py does it for the desktop and allows for a night off (ALERT-02); it waits for the owner's account and yes |
 | E6 pause heavy jobs | simulated | Gaming benchmark blocked: desktop |
 | E7 voice and agent permissions | simulated | Typed stand-ins for speech |
 | Desktop side-by-side layout | simulated | On wide screens, the ten sections are a menu at the left that can be hidden, status and the stop switch stay above the open section, and a change sits beside its test log. Phones have the menu along the bottom. Search and keyboard shortcuts reach every section. Checked in Chromium from 320 to 1440 pixels, not on a real desktop or phone |
