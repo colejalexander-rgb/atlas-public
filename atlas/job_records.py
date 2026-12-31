@@ -199,8 +199,9 @@ def searches(text):
         if needs and not cfg[needs]: raise ValueError(f"remote_boards.{name}.{needs} needs at least one entry")
         out["remote_boards"][name] = cfg
     if given.get("jobspy") is not None:      # left out unless it is given, so that a list saved before stays as it was
-        cfg = part(WordSearches,given["jobspy"],"jobspy")
-        if cfg.pop("enabled"):
+        # One that is switched off is not looked at: the older app knows sites that Atlas does not.
+        if not (isinstance(given["jobspy"],dict) and given["jobspy"].get("enabled") is False):
+            cfg = part(WordSearches,given["jobspy"],"jobspy"); del cfg["enabled"]
             if not cfg["searches"]: raise ValueError("jobspy.searches needs at least one entry")
             out["jobspy"] = cfg
     if not any(out.values()): raise ValueError("The file names no employer and no board")

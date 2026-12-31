@@ -82,7 +82,7 @@ While Atlas fetches, a card under New postings says what each app found, agreed 
 - Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it.
 - Under three days of cover it is too early to tell.
 
-## A rating for what Atlas finds
+## Searches for LinkedIn and Indeed
 
 LinkedIn and Indeed are searched by words, once the owner switches that on ([JOB-10](../process/specs/JOB-10.md)). The lists then have a third part, with the older app's own names. This one is made up:
 
@@ -96,7 +96,9 @@ LinkedIn and Indeed are searched by words, once the owner switches that on ([JOB
 }
 ```
 
-A search gives at most 50 postings from LinkedIn and 100 from Indeed, whatever the list says. A search for remote jobs placed in the home state marks what it finds as likely open to that state.
+A search gives at most 50 postings from LinkedIn and 100 from Indeed, whatever the list says. A search for remote jobs placed in the home state marks what it finds as likely open to that state, unless another search found the same posting first.
+
+## A rating for what Atlas finds
 
 Atlas rates the postings its fetch added, by the rules the older app uses without AI, agreed in [JOB-09](../process/specs/JOB-09.md). Nothing is asked outside.
 

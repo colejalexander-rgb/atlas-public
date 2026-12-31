@@ -1,10 +1,10 @@
 """JOB-10: LinkedIn and Indeed through JobSpy. The real JobSpy runs in its own program against pretend sites. Every search,
 posting and employer is made up, and nothing reaches the network."""
-import hashlib, json, os, sys, tempfile, unittest
+import gzip, hashlib, http.server, json, os, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest.mock import patch
 import test_job_fetch as fetching      # first, as it loads the app
-import job_fetch, job_records, job_search_import as imp, word_search as words
+import job_fetch, job_records, job_search_import as imp, word_search as words, word_search_child as child
 from test_job_fetch import PACK, only
 
 # Runs in place of word_search_child.py: the same program, with JobSpy's last step to the network replaced.
@@ -25,9 +25,9 @@ def answer(self,request,**more):
     code,headers,body = 200,{},""
     if "/jobs/view/" in url.path:
         n = url.path.rsplit("/",1)[1]
-        code,headers = plan.get("full",{}).get(n,[200,{}])
+        n = n.rsplit("-",1)[-1]; code,headers = plan.get("full",{}).get(url.path.rsplit("/",1)[1],[200,{}])
         pay = plan.get("pay",{}).get(n,"")
-        body = f'<html><div class="compensation__salary">{pay}</div><div class="show-more-less-html__markup x"><p>{plan["text"]}</p></div></html>'
+        body = "<html></html>" if n in plan.get("blank",()) else f'<html><div class="compensation__salary">{pay}</div><div class="show-more-less-html__markup x"><p>{plan["text"]}</p></div></html>'
     elif site=="linkedin":
         code,headers = plan.get("search",{}).get(q["keywords"],[200,{}])
         rows = plan["linkedin"].get(q["keywords"],[]); at = int(q["start"]); page = rows[at:at+10]
@@ -40,7 +40,7 @@ def answer(self,request,**more):
         code,headers = plan.get("api",[200,{}])
     r = requests.Response(); r.status_code,r.url,r.request = code,request.url,request
     r.headers.update(headers); r.encoding = "utf-8"
-    import io; r.raw = io.BytesIO(body.encode()*plan.get("times",1))
+    import io, urllib3; r.raw = urllib3.HTTPResponse(io.BytesIO(body.encode()),preload_content=False)
     return r
 requests.adapters.HTTPAdapter.send = answer
 child.LARGEST = plan.get("largest",child.LARGEST)
@@ -85,7 +85,7 @@ class Words(fetching.Fetching):
         """WORDS-2. Checked by name, private, and unchanged for whoever has none."""
         good = json.dumps(lists("seed"))
         self.assertEqual({"companies","remote_boards","jobspy"},set(job_records.searches(good))); self.assertNotIn("jobspy",job_records.searches(json.dumps(only("greenhouse"))))
-        self.assertNotIn("jobspy",job_records.searches(json.dumps(dict(only("greenhouse"),jobspy=dict(enabled=False,searches=[])))))
+        self.assertNotIn("jobspy",job_records.searches(json.dumps(dict(only("greenhouse"),jobspy=dict(enabled=False,sites=["google"],searches=[])))))
         for wrong,says in ((lists("seed",sites=("google",)),"jobspy.sites.0"),(lists(dict(term="")),"jobspy.searches.0.term"),(lists(),"jobspy.searches needs"),(lists("seed",sites=()),"jobspy.sites"),
                 (lists(dict(term="seed",hours_old=0)),"hours_old"),(dict(lists("seed"),more=1),"nothing else")):
             with self.assertRaisesRegex(ValueError,says): job_records.searches(json.dumps(wrong))
@@ -135,7 +135,7 @@ class Words(fetching.Fetching):
         self.fetch(); self.assertEqual(["nursery","seed","bulb"],self.terms(before)); self.assertEqual(3,len(self.postings()))
     def test_refused_at_once(self):
         """WORDS-6. Nothing was read, so the source failed and nothing changed. The kinds of refusal."""
-        for how in ([403,{}],[999,{}],[302,{"Location":"https://www.linkedin.com/authwall?x=1"}]):
+        for how in ([403,{}],[999,{}],[302,{"Location":"https://www.linkedin.com/authwall?x=1"}],[302,{"Location":"/signup/cold-join"}]):
             with self.subTest(how):
                 self.plan([card(1)],search={"seed":how}); self.ready(lists("seed")); before = len(self.out()); said = self.said(self.fetch())["LinkedIn"]
                 self.assertEqual((False,"the site asked Atlas to slow down"),(said["ok"],said["why"])); self.assertEqual(1,len(self.out(before))); self.assertEqual({},self.postings())
@@ -146,6 +146,53 @@ class Words(fetching.Fetching):
         self.plan([card(n,f"Seed Packer {n}") for n in (1,2,3)]); before = len(self.out()); self.fetch(words.REST+7200); self.assertEqual(3,len(self.postings()))
         self.assertEqual(["bulb","seed"],self.terms(before)); self.assertEqual(["2","3"],self.views(before)); self.assertEqual(2,sum("r360000" in a["url"] for a in self.out(before)))
         before = len(self.out()); self.fetch(words.REST); self.assertEqual(2,sum("r172800" in a["url"] for a in self.out(before)),"Since the last full answer, and a day more")
+    def test_no_search_is_left_out_for_good(self):
+        """WORDS-7. One that the limit left unasked keeps its turn."""
+        names = ["seed","bulb","nursery","till","helper"]; self.plan({n:[] for n in names}); self.ready(lists(*names))
+        with patch.object(words,"MOST",dict(linkedin=2,indeed=2)):
+            for _ in range(5): self.fetch()
+        self.assertEqual((names*2)[:9],self.terms()[:9])
+    def test_an_address_with_the_title_in_it(self):
+        """WORDS-4. LinkedIn's other address for the same posting is followed once, and no other."""
+        self.plan([card(n,f"Seed Packer {n}") for n in (1,2,3,4)],full={"1":[301,{"Location":"https://www.linkedin.com/jobs/view/seed-packer-at-far-gardens-1?x=1"}],"2":[301,{"Location":"/jobs/view/seed-packer-9"}],
+            "3":[302,{"Location":"https://elsewhere.example.invalid/jobs/view/3"}],"4":[302,{"Location":"https://www.linkedin.com/jobs/seed?trk=expired_jd_redirect"}]})
+        self.ready(lists("seed",hours_old=100)); said = self.said(self.fetch())["LinkedIn"]
+        self.assertEqual((True,None,1,2),tuple(said[k] for k in ("ok","why","added","skipped"))); self.assertEqual(["1","seed-packer-at-far-gardens-1","2","3","4"],self.views())
+        self.assertEqual({"www.linkedin.com"},{a["url"].split("/")[2] for a in self.out()}); self.assertIn(ident("linkedin","li-1"),self.postings())
+        before = len(self.out()); self.fetch(); self.assertIn("r360000",self.out(before)[0]["url"],"As far back again, as two were not read")
+    def test_postings_that_cannot_be_read(self):
+        """WORDS-6. Three in a row and the site is left for that run."""
+        self.plan([card(n,f"Seed Packer {n}") for n in range(1,7)],blank=["1","2","4","5","6"]); self.ready(lists("seed","bulb")); said = self.said(self.fetch())["LinkedIn"]
+        self.assertEqual((True,1,"answer not readable"),tuple(said[k] for k in ("ok","added","why"))); self.assertEqual(6,len(self.views())); self.assertEqual(["seed"],self.terms())
+    def test_other_rules_look_as_far_back_as_at_first(self):
+        """WORDS-7."""
+        self.plan(); self.ready(lists("seed",hours_old=100)); self.fetch(); self.fetch(); self.assertIn("r360000",self.out()[0]["url"]); self.assertNotIn("r360000",self.out()[1]["url"])
+        self.ready(lists("seed",hours_old=100)); self.fetch(); self.assertIn("r360000",self.out()[2]["url"])
+    def test_pay(self):
+        """WORDS-3. What cannot be a year's pay is left to the posting's own text."""
+        row = lambda by,low,high,of="USD":words.paid(dict(interval=by,min_amount=low,max_amount=high,currency=of))
+        self.assertEqual(dict(salary_min=52000,salary_max=None,salary_text="$1,000 a week"),row("weekly",1000,None)); self.assertEqual((46800,"$22.50 an hour"),tuple(row("hourly",22.5,22.5)[k] for k in ("salary_max","salary_text")))
+        for odd in (("hourly",120000,140000),("yearly",60,70),("yearly",60000,70000,"CAD"),(None,60000,70000),("yearly",None,None)): self.assertEqual({},row(*odd))
+    def test_a_slow_or_packed_answer(self):
+        """WORDS-4. Over a real connection on this computer: the time limit counts while an answer drips."""
+        import requests
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                if self.path=="/packed": self.send_header("Content-Encoding","gzip"); self.end_headers(); self.wfile.write(gzip.compress(b"seed"*50000)); return
+                self.end_headers()
+                try:
+                    for _ in range(60): self.wfile.write(b"x"); self.wfile.flush(); time.sleep(0.1)
+                except OSError: pass
+            def log_message(self,*a): pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1",0),Site); threading.Thread(target=server.serve_forever,daemon=True).start(); self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        with requests.Session() as http_:
+            http_.trust_env = False; at = f"http://127.0.0.1:{server.server_port}/"
+            with http_.get(at+"packed",stream=True) as r: self.assertEqual(b"seed"*50000,child.taken(r))
+            with http_.get(at+"packed",stream=True) as r,patch.object(child,"LARGEST",1000): self.assertIsNone(child.taken(r))
+            begun = time.monotonic()
+            with http_.get(at+"slow",stream=True) as r,patch.object(child,"LONGEST",0.5): self.assertIsNone(child.taken(r))
+            self.assertLess(time.monotonic()-begun,3)
     def test_once_a_day(self):
         """WORDS-7."""
         self.plan([card(1)]); self.ready(lists("seed")); self.fetch(); n = len(self.out())

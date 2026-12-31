@@ -21,11 +21,12 @@ MOST = dict(linkedin=80,indeed=60)         # requests in one run
 RESULTS = dict(linkedin=50,indeed=100)     # postings of one search, whatever the owner's list says
 TIME = 720                        # seconds for one site in one run
 ANSWER = 300                      # seconds for one search. Its pages each have a pause
+IN_A_ROW = 3                      # postings that could not be read in full, one after another, before a site is left for the run
 LINE = 24<<20                     # bytes in one answer of the program
 OVERLAP = 24                      # hours asked for again, so that nothing falls between two searches
 CHILD = [sys.executable,"-I","-B",str(Path(__file__).with_name("word_search_child.py"))]
 NEEDED = ("PATH","SYSTEMROOT","TEMP","TMP")      # all that the program gets of Atlas's surroundings
-WHY = dict(refused=sources.SLOWED,limit="needs more requests than one run allows",moved="sent Atlas to another address",gone="sent Atlas to another address",
+WHY = dict(refused=sources.SLOWED,limit="needs more requests than one run allows",moved="sent Atlas to another address",gone="there is no such page at this site",
     unreachable="could not be reached",unreadable="answer not readable",missing="JobSpy is not installed")
 YEAR = dict(yearly=1,monthly=12,weekly=52,daily=260,hourly=2080)
 EACH = dict(monthly=" a month",weekly=" a week",daily=" a day",hourly=" an hour")
@@ -45,7 +46,7 @@ def key(s): return core.digest(json.dumps([s["term"],s["remote"],s["location"],s
 class Program:
     """JobSpy, running apart for one site in one run."""
     def __init__(self,site,web):
-        self.site,self.name,self.web,self.asked,self.over = site,SITES[site],web,0,None
+        self.site,self.name,self.web,self.asked,self.over = site,SITES[site],web,0,None; self.failed,self.unread = 0,False
         seconds = min(TIME,web.until-sources.time.monotonic())
         env = {k:v for k in NEEDED if (v := os.environ.get(k))}
         try: self.run = subprocess.Popen(CHILD,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={**env,"OPENBLAS_NUM_THREADS":"1"},cwd=Path(__file__).parent)
@@ -80,11 +81,14 @@ class Program:
         if self.over: raise (Refused if self.over=="refused" else Limit)(WHY.get(self.over,WHY["unreadable"]))
         try: said = self.ask(dict(full=job.external_id.removeprefix("li-")))
         except Trouble as error: raise Limit(str(error)) from None
-        if said["end"]=="gone": raise Gone(WHY["gone"])
-        if said["end"]=="unreadable": raise ValueError
-        if said["end"]!="ok": self.over = said["end"]; return self.full(job)      # says why, and nothing more is asked
-        text,pay = sources.plain(said["job"]["description"]),paid(said["job"])
-        if not text: raise ValueError
+        if said["end"]=="gone": self.failed = 0; raise Gone(WHY["gone"])
+        if self.over: return self.full(job)      # says why
+        text = sources.plain(said["job"]["description"]) if said["end"]=="ok" else ""
+        if not text:      # left out and counted, and its search is asked as far back again
+            self.failed += 1; self.unread = True
+            if self.failed==IN_A_ROW: self.over = said["end"] if said["end"]!="ok" else "unreadable"; return self.full(job)
+            raise ValueError
+        self.failed,pay = 0,paid(said["job"])
         return Job(**{**{k:v for k,v in vars(job).items() if k!="cut"},**pay,"description":text})
 
 class Found:
@@ -102,6 +106,7 @@ class Found:
             for s in sorted(self.cfg["searches"],key=lambda s:tried.get(key(s),0)):
                 begun,k = core.now(),key(s)
                 hours = min(s["hours"],math.ceil(max(0,begun-whole[k])/3600)+OVERLAP) if k in whole else s["hours"]
+                before,asked,self.program.unread = tried.get(k),self.program.asked,False
                 tried[k] = begun
                 try: said = self.program.ask({**{n:s[n] for n in ("term","remote","location","distance","results")},"hours":hours})
                 except Trouble as error: self.cut = str(error); break
@@ -113,8 +118,14 @@ class Found:
                         if not job.description and self.site=="jobspy-linkedin": self.details[job.id] = None
                         yield job
                 end = said["end"] if said["end"]!="ok" else self.program.over      # also refused while a posting of this search was read in full
+                if end=="limit" and self.program.asked==asked:      # nothing was asked for it, so its turn is still to come
+                    if before is None: del tried[k]
+                    else: tried[k] = before
                 read = read or not end or bool(rows)
-                if not end: whole[k],failed = begun,0; continue
+                if not end:
+                    # One cut off at the most postings counts as full: otherwise the same ones would fill it every day.
+                    if not self.program.unread: whole[k] = begun
+                    failed = 0; continue
                 self.cut,failed = WHY.get(end,WHY["unreadable"]),failed+1
                 if self.program.over or end=="unreachable" or failed==2: break
             if not read: raise Trouble(self.cut)
@@ -124,8 +135,8 @@ def paid(row):
     """Pay for a year, whatever the site pays by. Another currency is no pay that the rules can judge."""
     by,low,high = row.get("interval"),sources.number(row.get("min_amount")),sources.number(row.get("max_amount"))
     if by not in YEAR or row.get("currency") not in ("USD",None) or not (low or high): return {}
-    # A yearly amount under 1,000 is thousands or a mistake. The rules read the posting's own text then.
-    if by=="yearly" and (low or high)<1000: return {}
+    # Outside what the rules take for a year's pay it is a mistake or in thousands. They read the posting's own text then.
+    if not all(15000<=v*YEAR[by]<=600000 for v in (low,high) if v): return {}
     each = lambda v:f"${v:,.2f}".removesuffix(".00")
     said = f"{each(low)}-{each(high)}" if low and high and low!=high else each(low or high)
     return dict(salary_min=low and low*YEAR[by],salary_max=high and high*YEAR[by],salary_text=said+EACH.get(by,""))

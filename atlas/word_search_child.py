@@ -5,15 +5,25 @@ sign-ins. JobSpy makes its own requests, so its one way out is replaced here: on
 between requests, a limit on their number, size and time, and nothing more after the site refuses. JobSpy itself would
 ask a refused request again three times. What a site or JobSpy says in words is never passed on.
 """
-import json, logging, os, sys, time
-from urllib.parse import urlsplit
+import json, logging, os, re, sys, time
+from urllib.parse import urljoin, urlsplit
 
 HOST = dict(linkedin="www.linkedin.com",indeed="apis.indeed.com")
 LARGEST,LONGEST = 12<<20,40      # bytes and seconds of one answer
 REFUSED = (401,403,429,999)      # 999 is LinkedIn's own
+SIGN_IN = ("authwall","/login","/signup","/checkpoint","/uas/")      # where a site sends whom it refuses
+POSTING = re.compile(r"/jobs/view/(?:[^/]*-)?(\d+)/?")
 KEPT = ("id","title","company","location","date_posted","job_url","job_url_direct","is_remote","description","min_amount","max_amount","currency","interval")
 
 class Shut(Exception): pass
+
+def taken(r):
+    """The answer's bytes as they come, or None when it is too large or too slow."""
+    got,end = bytearray(),time.monotonic()+LONGEST
+    while part := r.raw.read1(1<<16,decode_content=True):
+        got += part
+        if len(got)>LARGEST or time.monotonic()>end: return None
+    return bytes(got)
 
 class Door:
     """Every request of JobSpy goes through here."""
@@ -24,7 +34,7 @@ class Door:
         self.why = why
         if over: self.over = why      # nothing more is asked
         raise Shut(why)
-    def request(self,session,method,url,**more):
+    def request(self,session,method,url,again=False,**more):
         if self.over: self.shut(self.over)
         to = urlsplit(url)
         if to.scheme!="https" or to.netloc!=self.host: self.shut("moved")
@@ -35,18 +45,19 @@ class Door:
         if self.remote and "params" in more: more["params"] = {**more["params"],"f_WT":"2"}
         try:
             r = session._send(method,url,**{**more,"allow_redirects":False,"stream":True})
-            got,end = bytearray(),time.monotonic()+LONGEST
-            for part in r.iter_content(1<<16):
-                got += part
-                if len(got)>LARGEST or time.monotonic()>end: self.shut("unreadable")
-            r._content = bytes(got)
-        except Shut: raise
+            got = taken(r); r.close(); r._content = got or b""
         except Exception: self.shut("unreachable")
         finally: self.last = time.monotonic()
+        if got is None: self.shut("unreadable")
         code,to = r.status_code,r.headers.get("location","")
-        if code in REFUSED or code==503 and r.headers.get("retry-after") or 300<=code<400 and any(w in to for w in ("authwall","/login","/checkpoint","/uas/")):
+        if code in REFUSED or code==503 and r.headers.get("retry-after") or 300<=code<400 and any(w in to for w in SIGN_IN):
             self.shut("refused",True)
-        if code in (404,410) or 300<=code<400: self.shut("gone")
+        if code in (404,410) or 300<=code<400 and "expired_jd_redirect" in to: self.shut("gone")
+        if 300<=code<400:
+            # LinkedIn has a second address for a posting, with its title in it. Nothing else is followed, and that only once.
+            old,new = urlsplit(url),urlsplit(urljoin(url,to)); a,b = POSTING.fullmatch(old.path),POSTING.fullmatch(new.path)
+            if again or not a or not b or a[1]!=b[1] or new.netloc!=self.host: self.shut("moved")
+            return self.request(session,method,f"https://{self.host}{new.path}",True)
         if code!=200: self.shut("unreadable")
         return r
 

@@ -171,7 +171,7 @@ Atlas then fetches every 12 hours. To switch it off, remove the line and use the
 
 **LinkedIn and Indeed** are a switch of their own, also off by default and only for the owner to turn on. Both sites forbid automated reading in their terms. They see the home's internet address and the search words, never a sign-in. If they object, the likely result is that they refuse this address for a while, also in the owner's own browser. Atlas asks slowly, about once a day, and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).
 
-1. Save lists that have a `jobspy` part, as in step 1 above. jobs/README.md shows its shape. The older app's profile file has one already. Lists saved before stay as they are until you give `--replace-searches` too.
+1. Save lists that have a `jobspy` part, as in step 1 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
 2. Add the line `ATLAS_JOBSPY=on` below `ATLAS_JOB_FETCH=on` and use the same `up` line. To switch it off, remove it and do the same.
 
 A version from before JOB-10 refuses lists with a `jobspy` part and then fetches nothing. Before going back to one, save the lists without it.

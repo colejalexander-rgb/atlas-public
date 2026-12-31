@@ -223,7 +223,10 @@ def run():
         rules,searches = job_search.saved(c),held_searches(c)
         data = state(c)
         # Other rules or lists judge everything afresh.
-        if data.get("basis")!=[rules[0],searches[0]]: c.execute("DELETE FROM job_dropped"); data["basis"] = [rules[0],searches[0]]; keep(c,data)
+        if data.get("basis")!=[rules[0],searches[0]]:
+            c.execute("DELETE FROM job_dropped"); data["basis"] = [rules[0],searches[0]]
+            for site in data.get("words",{}).values(): site["whole"] = {}      # and asks as far back as at first
+            keep(c,data)
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
     web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if t>core.now()}),[],0
@@ -233,7 +236,7 @@ def run():
         if 0<=core.now()-boards.get(site,0)<gap(site):
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
         result,stopped = dict(name=name,ok=False,why=None,added=0),False
-        if site in words.SITES:      # when each search was last tried, and last answered in full with all its postings kept
+        if site in words.SITES:      # when each search was last tried, and last answered with nothing left unread
             before_words = data.get("words",{}).get(site,{})
             cfg = {**cfg,**{k:dict(before_words.get(k,{})) for k in ("tried","whole")}}
         web.next_source()      # here, so that nothing of the last source is taken for this one's
