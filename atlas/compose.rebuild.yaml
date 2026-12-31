@@ -15,6 +15,7 @@ services:
       ATLAS_CHAT: ""
       ATLAS_BURBLE_WEATHER: ""
       ATLAS_JOB_FETCH: ""
+      ATLAS_JOBSPY: ""
       ATLAS_LIVE_STATUS: ""
       ATLAS_PRACTICE: "off"   # the same page as the installed Atlas
     volumes: !override ["state:/state"]
