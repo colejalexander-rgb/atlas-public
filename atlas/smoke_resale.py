@@ -2,7 +2,7 @@
 import json, os, re, sys, tempfile, urllib.request
 from contextlib import contextmanager
 from playwright.sync_api import sync_playwright
-from browser_case import TOKEN, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, caught, comes, looks, picture, section, server, sideways, sign_in
 
 def test_page(page): section(page,"Apps","Income experiments"); page.locator("#income>.tabs").get_by_text("Retail arbitrage",exact=True).click()
 
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     press("Check an item"); fill(Item="Made-up toaster",Shop="Sample shop",Price_in_the_shop="12.00",Low_sold_price="45.00",Sold_in_14_days="5"); field("Condition").select_option("Used")
     minutes,bodies = field("Lookup minutes").input_value(),[]
     page.route("**/v1/resale/items?*",lambda r:(bodies.append(r.request.post_data_json),r.abort())); press("Save item"); said("Try again: it cannot be added twice")
-    page.clock.fast_forward("04:00"); press("Try again"); comes(lambda:len(bodies),2); page.unroute("**/v1/resale/items?*")
+    page.clock.fast_forward("04:00"); press("Try again"); caught(page,bodies,2); page.unroute("**/v1/resale/items?*")
     expect([x["lookup"] for x in bodies]==[minutes,minutes],f"RESALE-7 a second try sends other minutes: {minutes} {[x['lookup'] for x in bodies]}")
     hung = []; page.route("**/v1/resale/items?*",lambda r:hung.append(r)); said("Try again: it cannot be added twice"); press("Try again"); said("Working"); page.clock.fast_forward("00:21"); said("Try again: it cannot be added twice")
     expect(not field("Item").evaluate("n=>n.readOnly"),"a save that hangs blocks the form"); [r.abort() for r in hung]; page.unroute("**/v1/resale/items?*")
@@ -171,13 +171,13 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect("may take a moment" not in box.inner_text(),"a press that failed is said to be on its way"); context.unroute("**/v1/resale/items?*")
     late = []; context.route("**/v1/resale/items?*",lambda r:late.append(r)); box.get_by_role("button",name="Check an item").click(); field("Item").fill("Made-up kite")
     with context.expect_page() as opened: box.locator(".look").click()
-    opened.value.close(); comes(lambda:len(late),1); box.get_by_role("button",name="Close, keep in the list").click(); said("Keeping it")
+    opened.value.close(); caught(page,late,1); box.get_by_role("button",name="Close, keep in the list").click(); said("Keeping it")
     expect(field("Item").input_value()=="Made-up kite","RESALE-7 closing did not wait for the press")
     late[0].continue_(); context.unroute("**/v1/resale/items?*"); said("Made-up kite is kept in the list as not finished.")
     # A press that fails after Close was pressed loses nothing that was typed, and says that it is not kept.
     late = []; context.route("**/v1/resale/items?*",lambda r:late.append(r)); box.get_by_role("button",name="Check an item").click(); field("Item").fill("Made-up drum"); field("Price in the shop").fill("3.00")
     with context.expect_page() as opened: box.locator(".look").click()
-    opened.value.close(); comes(lambda:len(late),1); box.get_by_role("button",name="Close, keep in the list").click(); said("Keeping it")
+    opened.value.close(); caught(page,late,1); box.get_by_role("button",name="Close, keep in the list").click(); said("Keeping it")
     late[0].abort(); context.unroute("**/v1/resale/items?*"); said("may not be in the list")
     expect((field("Item").input_value(),field("Price in the shop").input_value())==("Made-up drum","3.00"),"RESALE-7 a failed press lost what was typed")
     box.get_by_role("button",name="Clear and close").click(); expect(comes(lambda:form.is_visible(),False) is False,"the second press does not close the form")
