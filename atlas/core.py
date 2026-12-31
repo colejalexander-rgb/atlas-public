@@ -101,6 +101,7 @@ class Request(Strict):
     request_id:str=Field(min_length=1,max_length=96,pattern=r'^[A-Za-z0-9_.-]+$')
 class Rev(Request):
     revision:int=Field(ge=1)
+Named=Annotated[str,Field(pattern=r'^[a-z0-9][a-z0-9-]{0,39}$')]      # a project or a test, see briefs.py
 class NewTask(Request):
     id:str=Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_.][A-Za-z0-9_.-]*$')      # a dash in front could be read as an option
     title:str=Field(min_length=1,max_length=200)
@@ -117,7 +118,11 @@ class NewTask(Request):
     workflow:str|None=Field(default=None,min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_.-]+$')      # the jobs that build on each other
     load:Literal["light","heavy","gpu"]|None=None                   # what it uses, where that is more than its adapter shows
     maintenance:bool|None=None                                      # runs in Maintenance mode only
-    added:ClassVar=("needs","max_attempts","max_seconds","needs_review","retry_wait","agent","priority","trial","output","workflow","load","maintenance")
+    project:Named|None=None                                         # what it is for and which test checks it, by names that the worker's computer knows
+    test:Named|None=None
+    details:str|None=Field(default=None,min_length=1,max_length=8000)   # more than fits in the title
+    added:ClassVar=("needs","max_attempts","max_seconds","needs_review","retry_wait","agent","priority","trial","output","workflow","load","maintenance","project","test","details")
+    digested:ClassVar=("details",)      # kept once, in briefs.py
 def sensible(t):
     if not 2000<=t.year<=2100: raise ValueError("The year must be from 2000 to 2100")
     return t
@@ -160,7 +165,8 @@ def mutate(header,scope,action,req,fn):
         for name in getattr(req,"added",()):
             if given[name] is None: del given[name]
         # A long text that is kept elsewhere is only known here by its digest, which is enough to tell a replay.
-        for name in getattr(req,"digested",()): given[name]="sha256:"+hashlib.sha256(given[name].encode("utf-8","surrogatepass")).hexdigest()
+        for name in getattr(req,"digested",()):
+            if given.get(name) is not None: given[name]="sha256:"+hashlib.sha256(given[name].encode("utf-8","surrogatepass")).hexdigest()
         payload=stringify({"action":action,"input":given})
         prev=c.execute("SELECT payload,result FROM request_log WHERE actor=? AND request_id=?",(actor,req.request_id)).fetchone()
         if prev:
@@ -175,7 +181,7 @@ def mutate(header,scope,action,req,fn):
 def task(c,id):
     r=c.execute("SELECT title,revision,status FROM tasks WHERE id=?",(id,)).fetchone()
     if not r: fail(404,"Task not found")
-    return dict(id=id,title=r[0],revision=r[1],status=r[2],**limits.details(c,id),**reviews.details(c,id),**crew.job(c,id),**versions.job(c,id),**pool.details(c,id),**workflow.details(c,id),**modes.details(c,id))
+    return dict(id=id,title=r[0],revision=r[1],status=r[2],**limits.details(c,id),**reviews.details(c,id),**crew.job(c,id),**versions.job(c,id),**pool.details(c,id),**workflow.details(c,id),**modes.details(c,id),**briefs.job(c,id))
 def match(c,id,revision):
     t=task(c,id)
     if t["revision"]!=revision: fail(409,"Stale revision")
@@ -216,6 +222,7 @@ def create(req:NewTask,authorization:str|None=Header(None)):
     # An agent reads it, and so does anyone who may read tasks.
     if not (text:=screen.tidy(req.title)): fail(422,"Say what should be done")
     if screen.secret(req.title) or screen.secret(text): fail(422,screen.MESSAGE)
+    briefs.check(req)
     if req.maintenance and req.agent: fail(422,"Maintenance is done without an agent")
     return mutate(authorization,"task","create",req,lambda c,actor:add_task(c,actor,req))
 def add_task(c,actor,req):
@@ -225,7 +232,7 @@ def add_task(c,actor,req):
     limits.setup(c,req.id,req.needs,req.max_attempts,req.max_seconds)
     reviews.setup(c,req.id,True if req.trial else req.needs_review,req.retry_wait)      # a trial always needs its check
     crew.assign(c,req.id,req.agent,req.priority)
-    pool.setup(c,req.id,req.output); workflow.setup(c,req.id,req.workflow,req.needs); modes.setup(c,actor,req.id,req.load,req.maintenance)
+    pool.setup(c,req.id,req.output); workflow.setup(c,req.id,req.workflow,req.needs); modes.setup(c,actor,req.id,req.load,req.maintenance); briefs.setup(c,req.id,req)
     if req.trial: versions.start(c,actor,req.id,req.agent,req.trial)
     return task(c,req.id)
 def traceable(c,id):
@@ -306,7 +313,7 @@ def apply_home(c,actor,req):
 @router.post("/home")
 def home(req:Device,authorization:str|None=Header(None)):
     return mutate(authorization,"home","home",req,lambda c,actor:apply_home(c,actor,req))
-import alerts, changes, controls, costs, crew, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, sections, versions, workflow
+import alerts, briefs, changes, controls, costs, crew, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, sections, versions, workflow
 from insights import usage, samples
 
 @router.get("/audit")

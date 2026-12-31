@@ -162,12 +162,19 @@ Atlas asks only while someone looks at the weather. To switch it off, remove the
 
 ### New job postings
 
-Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md).
+Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md) and [JOB-11](process/specs/JOB-11.md). An address that no board can have is refused when the lists are saved. In a list saved before that, the employer is counted as not read. An employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 has lost it, so save the lists again. An employer with its own PeopleSoft job search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 
-1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers and remote boards are taken from a file.
+1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from a file.
 2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
 
 Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
+
+**LinkedIn and Indeed** are a switch of their own, also off by default and only for the owner to turn on. Both sites forbid automated reading in their terms. They see the home's internet address and the search words, never a sign-in. If they object, the likely result is that they refuse this address for a while, also in the owner's own browser. Atlas asks slowly, about once a day, and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).
+
+1. Save lists that have a `jobspy` part, as in step 1 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
+2. Add the line `ATLAS_JOBSPY=on` below `ATLAS_JOB_FETCH=on` and use the same `up` line. To switch it off, remove it and do the same.
+
+A version from before JOB-10 refuses lists with a `jobspy` part and then fetches nothing. Before going back to one, save the lists without it.
 
 Before going back to a version from before PR 29 (commit 93135364), save the Job Search settings without their `rating` part. Such a version refuses settings that have it, and then fetches nothing. A copy of Atlas made before the part was saved needs no change. A version older than JOB-09 v4 (PR 59) refuses `left_out` in the `rating` part, and one older than JOB-09 v3 (PR 53) also refuses `rarity` there and a fraction in its `tiers`. It then fetches, but rates nothing. After going back, save the settings again without what that version refuses, and with whole numbers in `tiers` for one older than v3. Do it after the restore, because the copy that is put back may hold them.
 
@@ -237,8 +244,8 @@ install/offsite_backup.py sends each finished copy from `D:\AtlasBackup` to Goog
 
         New-Item -ItemType Directory -Force $HOME\AtlasOffsite | Out-Null
         $id = Read-Host "Client ID"
-        $secret = Read-Host "Client secret"
-        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$secret" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
+        $word = Read-Host "Client secret"
+        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$word" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
 
 5. **First copy.** In `C:\Atlas`. `init` asks for the password twice: copy it from the password manager both times. The first `run` can take a while. `drill` with `--ask` brings the copy back from Google with the password you paste, and must say `"matches": true`.
 
@@ -401,7 +408,7 @@ Atlas cannot tell you that its own computer is off, and its iPhone alerts stop w
 So a power cut in the evening or at night is told only the next day. Switching off on purpose during the day sends one email, and another when the computer is back. So does a computer that goes to sleep by itself during the day. To change the hours, add for example `--day 9 18` to both the test and the task.
 
 1. Make a free account at healthchecks.io with the email address you read on the phone. Add one check, or use the one that is already there. Name it Desktop, choose the **Simple** schedule, and set **Period** to 16 hours and **Grace Time** to 20 minutes. Both matter: with other values a night off sends an email, or a daytime failure waits.
-2. Copy the check's address, which begins with https://hc-ping.com/. Treat it as a password: whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas, enter these one at a time. Paste the address only after the second line has asked for it, because PowerShell keeps a history of what is typed as a command:
+2. Copy the check's address, which begins with https://hc-ping.com/. Treat it like a password, because whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas, enter these one at a time. Paste the address only after the second line has asked for it, because PowerShell keeps a history of what is typed as a command:
 
         New-Item -ItemType Directory -Force $HOME\AtlasCheckin | Out-Null
         "server=" + (Read-Host "Paste the check's address").Trim() | Set-Content $HOME\AtlasCheckin\address -Encoding ascii
@@ -430,3 +437,40 @@ So a power cut in the evening or at night is told only the next day. Switching o
 **To undo it.** `Unregister-ScheduledTask "Atlas check-in"`, delete the check on the website and delete the folder `$HOME\AtlasCheckin`. For a longer absence with the computer off, press **Pause** on the check. The next check-in ends the pause.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
+
+## 12. Show what NextDNS blocked
+
+After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
+
+**The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the NextDNS account. It stays in one file on this computer. Atlas never gets it. Never paste it into a chat or a command line.
+
+1. As in section 8 step 1: `ATLAS_LIVE_STATUS=on` in `C:\Atlas\atlas\.env`, then `docker compose up -d --wait` in that folder. Skip this if section 8 or 9 is already done.
+2. Make an empty key file and open it. Copy or create a key under **API** on [NextDNS's account page](https://my.nextdns.io/account), paste it into the window, save and close:
+
+        New-Item -ItemType Directory -Force $HOME\AtlasNextDNS | Out-Null
+        New-Item -ItemType File $HOME\AtlasNextDNS\key | Out-Null
+        icacls "$HOME\AtlasNextDNS\key" /inheritance:d /q
+        notepad $HOME\AtlasNextDNS\key
+
+3. Look at what it would send. This sends nothing. If the account has several profiles, add `--profile` and the ID from NextDNS's Setup page, here and in the lines below. The program refuses a key file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasNextDNS\key` in place of `AtlasReader\token`.
+
+        python C:\Atlas\install\nextdns_reporter.py --print
+
+4. Make its own Atlas sign-in, which can only send readings, and send one real reading:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        (Ask identities @{name='nextdns-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasNextDNS\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasNextDNS\token" /inheritance:d /q
+        python C:\Atlas\install\nextdns_reporter.py --live
+
+5. At each sign-in and every hour:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\nextdns_reporter.py" --live'
+        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1))
+        Register-ScheduledTask "Atlas NextDNS" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
+        Start-ScheduledTask "Atlas NextDNS"
+
+`$HOME\AtlasNextDNS\log.txt` has one line for each run. The counts read unknown when the last reading is over three hours old. The day counts are those of the 24 hours before each day's last reading, so they cannot be added up. The month begins on the first, in UTC.
+
+To switch it off: `Unregister-ScheduledTask "Atlas NextDNS"`, delete the key at NextDNS and the folder `$HOME\AtlasNextDNS`, revoke nextdns-reader-1 under **List identities** and press **Forget nextdns** on the Network page, which also removes its days. After a restore it needs a new sign-in with a new name: repeat step 4 with `nextdns-reader-2`.

@@ -38,7 +38,7 @@ class Private(unittest.TestCase):
             Path(tmp,"p.png").write_bytes(b"\0"+BAD["an email address"].encode())
             self.assertEqual(private.found(tmp),[])
             folder = Path(tmp,"process"); folder.mkdir()
-            for name in ("private.py","copies.py"): (folder/name).write_bytes(Path(private.__file__).with_name(name).read_bytes())
+            for name in ("private.py","files.py"): (folder/name).write_bytes(Path(private.__file__).with_name(name).read_bytes())
             run = lambda: subprocess.run([sys.executable,"-B",str(folder/"private.py")],capture_output=True,text=True)
             self.assertEqual(run().returncode,0,run().stdout)
             Path(tmp,"note.md").write_text(BAD["a phone number"],encoding="utf8"); done = run()

@@ -1,6 +1,6 @@
 # What Atlas is for
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Atlas is one private web page for its owner's apps, home services and software work. The owner agreed these goals on 30 December 2026. This is the only list of them. What comes next is in the [roadmap](ROADMAP-STATUS.md#what-is-next).
 
@@ -29,7 +29,7 @@ Everything after that is a new project that runs on Atlas, not more building of 
 ## Left out on purpose until then
 
 - Chat with ChatGPT inside Atlas. It is built and switched off.
-- More agent features, such as new kinds of agents or bigger teams.
+- Agent features beyond the agreed team. The owner moved that team ahead of version 1.0 on 30 December 2026: one development line, a product owner for each app or area, and two advisors that are seldom asked. [TEAM-01](process/specs/TEAM-01.md) is its first part.
 - Atlas's own checks for private projects, a template for new projects and releases.
 - Reading gig offers from a phone, films on the TV, voice, a smart plug and a radio scanner.
 

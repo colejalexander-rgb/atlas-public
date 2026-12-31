@@ -224,7 +224,7 @@ Nothing here is urgent before the step named. If you do not choose, the default 
 | Where the copy outside this computer goes, and whether it is encrypted | Nowhere. No older app is then replaced | Step 7 cannot pass without a copy. One that is not encrypted can be read by anyone who gets into the account that holds it | Step 7 |
 | Which app moves first | Job Search, after step 7 and your yes for the day | The desktop keeps serving | Step 8 |
 | Codex without you present | No. OpenAI recommends a paid key for that | Codex stays manual | Line C |
-| Home ad blocking without an always-on computer | It waits. The router keeps its own DNS | Adverts stay, and the internet never depends on the desktop | Home DNS |
+| Home ad blocking without an always-on computer | NextDNS, an outside service, chosen on 30 December 2026. Pi-hole waits | It sees which names are looked up. The internet never depends on the desktop. Atlas can show the counts ([HOST.md section 12](HOST.md#12-show-what-nextdns-blocked)) | Home DNS |
 | Buying anything | No | Lines without equipment wait | Any time |
 
 ## Moving to another computer
