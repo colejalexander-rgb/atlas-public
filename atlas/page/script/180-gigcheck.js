@@ -1,7 +1,6 @@
 // GigCheck on the owner's own records, kept in Atlas (GIG-03). The forms are made once, so a reload never empties one that is half filled.
 const gigBox=el('div',''),gig={data:null,lost:'',view:'Offer',views:{},top:null,asked:0,shift:'',open:new Set()}
 gigBox.id='gig'
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const perHour=(cents,minutes)=>usd(cents*60/minutes),amount=v=>(v/100).toFixed(2),miles=v=>(v/100).toLocaleString('en-US')
 const hoursFor=(cents,rate)=>(Math.ceil(cents/rate*10)/10).toFixed(1)+' h'
 function gigField(box,label,type='number',mode='decimal'){
@@ -199,4 +198,4 @@ function drawGig(){
  const s=JSON.stringify(d.settings);if(gig.costs!==s){gig.costs=s;gig.views.Offer?.clear()}
  if(gig.body.children[0]!==view)gig.body.replaceChildren(view)
 }
-function forgetGig(){gig.shown=samples.hidden=false;gig.asked++;gigBox.replaceChildren();Object.assign(gig,{data:null,lost:'',view:'Offer',views:{},top:null,tabs:null,body:null,shift:'',costs:'',open:new Set()})}
+function forgetGig(){gig.shown=samples.hidden=false;gig.asked++;gigBox.replaceChildren();Object.assign(gig,{data:null,read:'',lost:'',view:'Offer',views:{},top:null,tabs:null,body:null,shift:'',costs:'',open:new Set()})}

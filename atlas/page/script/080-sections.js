@@ -53,13 +53,13 @@ function showTab(name){
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
  been()
- return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 // Where the owner is, above the page, and the side folded while an app is open.
 let appOpen='',inApp=false,appMenu=false
 function showFrame(){
  if(inApp!==(tab==='Apps')){inApp=tab==='Apps';appMenu=false}
- if(typeof menu==='function')menu()
+ menu()
  const where=el('b',inApp&&appOpen||tab);const root=el('span','Atlas');root.className='root';$('#crumb').replaceChildren(root,' / ',where)
  document.body.classList.toggle('inapp',inApp)
 }
@@ -67,4 +67,8 @@ function item(title,value,...lines){
  const box=el('div',''),row=el('div','');box.className='item';row.className='row'
  row.append(el('span',title),el('b',value));box.append(row,...lines.filter(Boolean).map(t=>el('p',t)))
  return box
+}
+function forgetSections(){
+ ws.replaceChildren();$('#tabs').replaceChildren();openMore(false);$('#crumb').replaceChildren()
+ tab='Today';appOpen='';inApp=false;document.body.classList.toggle('inapp',false)
 }

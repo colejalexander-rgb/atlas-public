@@ -6,7 +6,8 @@ function eventList(rows,kind){
  return [el('h3',denied?'Denied requests, newest first':'Recent events, newest first'),...rows.map(r=>item(denied?r.route||'unknown request':r.action,new Date(r.at).toLocaleString(),
   'By '+r.actor+(denied?' · refused with status '+r.status:'')+(r.count>1?' · '+many(r.count,'time')+' since '+new Date(r.first).toLocaleString():''))),raw]
 }
-const issued=el('div','')
+// The form is made once, so Refresh cannot empty what is half filled.
+const issued=el('div',''),signInBox=el('div','')
 // Passkeys. The device asks for a face, finger or PIN, and Atlas gives this page a key of its own that ends by itself.
 const passkeys={on:false,token:''},devicesBox=el('div',''),deviceName=el('input',''),deviceSaid=el('p','')
 const fromText=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
@@ -76,6 +77,7 @@ function signInForm(){
   try{
    const made=await api('identities',{name:String(name.value).trim(),scopes})
    if(current!==session)return
+   name.value='';for(const n of Object.values(picks))n.checked=false
    issued.replaceChildren(el('p','Credential for '+made.name+'. Copy it now: it is not shown again.'),el('pre',made.token),
     action('Hide it',async()=>issued.replaceChildren()))
   }catch(e){if(current===session)issued.replaceChildren(el('p',e.message))}finally{go.disabled=false}
@@ -83,3 +85,4 @@ function signInForm(){
  box.append(go)
  return [box,issued]
 }
+function forgetSignIns(){issued.replaceChildren();signInBox.replaceChildren();devicesBox.replaceChildren();deviceName.value='';deviceSaid.textContent=''}

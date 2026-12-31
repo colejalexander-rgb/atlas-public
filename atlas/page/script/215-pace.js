@@ -84,10 +84,10 @@ function finDaily(f,part,days,age){
 function finBars(f,v,all){
  const days=all.slice(-fin.bars),n=days.length,W=600,H=150,seen=days.filter(d=>d.everyday!==null),hi=Math.max(1,v.month?.perDay||0,...seen.map(d=>d.everyday))*1.05,lo=Math.min(0,v.month?.perDay||0,...seen.map(d=>d.everyday))*1.05,y=m=>H*(hi-m)/(hi-lo),step=W/n,round=x=>x.toFixed(1)
  const label='Everyday spending on '+n+' days up to '+dayText(days.at(-1).date)+'. Arrow keys read each day.'
- const plot=SVG('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'slider',tabindex:'0','aria-label':label,'aria-valuemin':1,'aria-valuemax':n}),mark=SVG('rect',{class:'bar-at',y:0,height:H,width:round(step),x:0})
- plot.append(mark,SVG('line',{class:'loc-grid',x1:0,x2:W,y1:round(y(0)),y2:round(y(0))}))
- for(const [i,d] of days.entries())if(d.everyday===null)plot.append(SVG('rect',{class:'bar-none',x:round(i*step),width:round(step),y:round(H-6),height:6}));else if(d.everyday)plot.append(SVG('rect',{class:'bar',x:round(i*step+step*.15),width:round(step*.7),y:round(Math.min(y(0),y(d.everyday))),height:round(Math.max(1.5,Math.abs(y(d.everyday)-y(0))))}))
- if(v.month)plot.append(SVG('line',{class:'bar-mean',x1:0,x2:W,y1:round(y(v.month.perDay)),y2:round(y(v.month.perDay))}))
+ const plot=drawing('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'slider',tabindex:'0','aria-label':label,'aria-valuemin':1,'aria-valuemax':n}),mark=drawing('rect',{class:'bar-at',y:0,height:H,width:round(step),x:0})
+ plot.append(mark,drawing('line',{class:'loc-grid',x1:0,x2:W,y1:round(y(0)),y2:round(y(0))}))
+ for(const [i,d] of days.entries())if(d.everyday===null)plot.append(drawing('rect',{class:'bar-none',x:round(i*step),width:round(step),y:round(H-6),height:6}));else if(d.everyday)plot.append(drawing('rect',{class:'bar',x:round(i*step+step*.15),width:round(step*.7),y:round(Math.min(y(0),y(d.everyday))),height:round(Math.max(1.5,Math.abs(y(d.everyday)-y(0))))}))
+ if(v.month)plot.append(drawing('line',{class:'bar-mean',x1:0,x2:W,y1:round(y(v.month.perDay)),y2:round(y(v.month.perDay))}))
  const parts=d=>[...(d.waiting?['nothing posted yet']:d.before?['before the first record']:[dollars(d.everyday)+' everyday',d.bills&&dollars(d.bills)+' commitments']),d.pending&&dollars(d.pending)+' pending'].filter(Boolean).join(' · ')
  const read=el('p',''),bought=finFold('Purchases of that day');read.className='reading'
  const byId=new Map(f.transactions.map(r=>[r.id,r])),fold=bought.children?.[0],toggled=bought.ontoggle

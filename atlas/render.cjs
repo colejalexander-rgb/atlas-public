@@ -4,7 +4,7 @@ const data=JSON.parse(fs.readFileSync(0,'utf8'))
 const {libraries,code}=require('./page_parts.cjs')
 function node(tag){return {tag,style:{},children:[],value:'',textContent:'',setAttribute(k,v){this[k]=v},append(...i){this.children.push(...i)},replaceChildren(...i){this.children=i},focus(){}}}
 const nodes={},$=id=>nodes[id]??=node(id)
-const ctx={$,URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:require('node:crypto'),document:{createElement:node,createElementNS:(ns,tag)=>node(tag),addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{toggle(){}}}},
+const ctx={$,menu(){},URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:require('node:crypto'),document:{createElement:node,createElementNS:(ns,tag)=>node(tag),addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{toggle(){}}}},
  fetch:async path=>({ok:true,json:()=>data[path.slice(4)]??data[path.slice(4).split('?')[0]]??{}})}
 vm.createContext(ctx)
 for(const library of libraries)vm.runInContext(library,ctx)

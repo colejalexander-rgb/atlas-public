@@ -21,6 +21,8 @@ async function loadFin(){
  drawFin();showTag()
 }
 function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
+// Coming back to it: newer records come in, and what is typed in the search stays.
+function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
 function finDay(){drawBank();if(!document.hidden&&fin.shown&&fin.data?.records&&fin.day&&fin.day!==today())drawFin()}
 setInterval(finDay,60000);document.addEventListener('visibilitychange',finDay)
@@ -59,13 +61,13 @@ function finDays(kept,span,now,old){
  const moved=h.change===null?'Only one day is kept in this time, so no change is known':(h.change<0?'Down ':h.change>0?'Up ':'No change, ')+(h.change?of(Math.abs(h.change))+' ':'')+'from '+dayText(h.opening.day)+' to '+dayText(h.latest.day)
  const W=600,H=150,lo=h.low.cents,hi=h.high.cents,room=Math.max(100,(hi-lo)*.08),bottom=lo-room,top=hi+room,x=i=>W*i/(span-1),y=c=>H-H*(c-bottom)/(top-bottom),round=n=>n.toFixed(1)
  const label='Cash less cards on '+span+' days up to '+dayText(now)+'. '+many(h.missing,'day')+' without a balance'+(h.waiting?', and none yet today':'')+'. Arrow keys read each day.'
- const plot=SVG('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'slider',tabindex:'0','aria-label':label,'aria-valuemin':1,'aria-valuemax':span}),cursor=SVG('line',{class:'loc-cursor',y1:0,y2:H,x1:0,x2:0})
- plot.append(...[lo,hi].map(c=>SVG('line',{class:'loc-grid',x1:0,x2:W,y1:round(y(c)),y2:round(y(c))})))
+ const plot=drawing('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'slider',tabindex:'0','aria-label':label,'aria-valuemin':1,'aria-valuemax':span}),cursor=drawing('line',{class:'loc-cursor',y1:0,y2:H,x1:0,x2:0})
+ plot.append(...[lo,hi].map(c=>drawing('line',{class:'loc-grid',x1:0,x2:W,y1:round(y(c)),y2:round(y(c))})))
  for(const run of h.runs){
   const pts=run.map(i=>round(x(i))+' '+round(y(h.days[i].cents)))
-  if(run.length>1)plot.append(SVG('path',{class:'loc-wash',d:'M'+round(x(run[0]))+' '+H+'L'+pts.join('L')+'L'+round(x(run.at(-1)))+' '+H+'Z'}))
+  if(run.length>1)plot.append(drawing('path',{class:'loc-wash',d:'M'+round(x(run[0]))+' '+H+'L'+pts.join('L')+'L'+round(x(run.at(-1)))+' '+H+'Z'}))
   // One day between two gaps is a point. A line of no length with round ends draws it at any width.
-  plot.append(SVG('path',{class:'loc-line'+(run.length>1?'':' alone'),d:'M'+pts.join('L')+(run.length>1?'':'h0')}))
+  plot.append(drawing('path',{class:'loc-line'+(run.length>1?'':' alone'),d:'M'+pts.join('L')+(run.length>1?'':'h0')}))
  }
  plot.append(cursor)
  const read=el('p','');read.className='reading'
@@ -126,7 +128,7 @@ function finEdit(key,text,label,build){
   // A label and its field. What was typed stands over what Atlas holds.
   const field=(name,title,value,options,type='text')=>{
    const l=el('label',title),n=el(options?'select':'input','')
-   if(options){n.ariaLabel=title;n.append(...options.map(([v,t])=>{const o=el('option',t);o.value=v;return o}))}else{n.type=type;n.autocomplete='off';n.spellcheck=false}
+   if(options){n.ariaLabel=title;n.append(...options.map(([v,t])=>option(v,t)))}else{n.type=type;n.autocomplete='off';n.spellcheck=false}
    n.className='field';n.value=draft[name]??value??'';n.oninput=n.onchange=()=>{draft[name]=n.value;said.textContent=''};l.append(n);fields.append(l);first.push(n);return n
   }
   const send=(change,done)=>finSend('change',{change:JSON.stringify(change)},done,key,said)
@@ -390,7 +392,6 @@ function finRows(f){
  const rows=f.transactions.map(r=>{const kind=r.kind==='expense'?f.labels[r.category]||r.category:KIND[r.kind]||'';return {r,kind,money:r.amount==null?null:0-r.amount}})
  fin.fields=[find,month]
  fields.className='fields';said.role='status';find.type='search';find.autocomplete='off';find.spellcheck=false;find.className=month.className='field';l.append(find);m.append(month);fields.append(l,m)
- const option=(v,t)=>{const o=el('option',t);o.value=v;return o}
  month.append(option('','All months'),...[...new Set(rows.map(x=>String(x.r.date).slice(0,7)))].filter(x=>/^\d{4}-\d\d$/.test(x)).sort().reverse().map(x=>option(x,monthText(x))))
  let hits=rows,shown=0,wait
  const rowItem=({r,kind,money})=>{const box=finItem(r.text||'No name',money==null?'unknown':dollars(money),[dayText(r.date),r.account||'account not in this copy',kind,r.status==='pending'?'pending, not counted':r.status!=='posted'&&'not counted'],!r.detail.toLowerCase().startsWith(r.text.toLowerCase())&&r.detail,r.note&&'Note: '+r.note);box.append(finRowForm(f,r));return box}

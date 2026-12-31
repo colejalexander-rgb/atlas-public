@@ -76,7 +76,7 @@ function historyOf(s){
 function serviceForm(known){
  const box=el('details',''),fields={},none='A new service'
  box.append(el('summary','Add or change a service'),el('p','This only adds it to the list. Its state and history start when something reports on it.'))
- const field=(key,label,n)=>{const l=el('label',label);n.className='field';l.append(n);box.append(l);return fields[key]=n}
+ const field=fieldsIn(box,fields)
  const pick=field('pick','Which',el('select',''));pick.append(el('option',none),...known.map(s=>el('option',s.name+' ('+s.id+')')))
  field('group','Group',el('select','')).append(...['Apps','House','Agents','Experiments'].map(g=>el('option',g)))
  for(const [key,label] of [['name','Service name'],['address','Address, starting with http'],['host','Runs on']])field(key,label,el('input','')).type='text'
@@ -92,3 +92,4 @@ function serviceForm(known){
  }))
  return box
 }
+function forgetServices(){listed++;formFor='';servicesBox.replaceChildren();serviceFormBox.replaceChildren();histories.clear()}

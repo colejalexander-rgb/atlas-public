@@ -1,4 +1,3 @@
-const count=v=>v==null?'unknown':v.toLocaleString()
 // Lines of code over time (LOC-01). Counted when Atlas was built, or sent by the reader from main. Nothing here reads Git.
 const codeFolds=new Set()
 const codeDay=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})
@@ -9,12 +8,11 @@ function codeChart(trend){
  const W=600,H=150,first=trend[0][0],span=Math.max(1,trend.at(-1)[0]-first),peak=Math.max(1,...trend.map(p=>p[1]))
  const unit=10**Math.floor(Math.log10(peak)),top=Math.ceil(peak/unit)*unit
  const x=t=>(W*(t-first)/span).toFixed(1),y=n=>(H-H*n/top).toFixed(1)
- const svg=(tag,set)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in set)n.setAttribute(k,set[k]);return n}
  const line='M'+x(first)+' '+y(trend[0][1])+trend.slice(1).map(([t,n])=>'H'+x(t)+'V'+y(n)).join('')
- const plot=svg('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'img',tabindex:'0','aria-label':'Lines of code from '+codeDay(first)+' to '+codeDay(trend.at(-1)[0])+'. Arrow keys read each point.'})
- const cursor=svg('line',{class:'loc-cursor',x1:W,x2:W,y1:0,y2:H,visibility:'hidden'})
- plot.append(...[0,.5,1].map(f=>svg('line',{class:'loc-grid',x1:0,x2:W,y1:H*f,y2:H*f})),
-  svg('path',{class:'loc-wash',d:line+'V'+H+'H0Z'}),svg('path',{class:'loc-line',d:line}),cursor)
+ const plot=drawing('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'img',tabindex:'0','aria-label':'Lines of code from '+codeDay(first)+' to '+codeDay(trend.at(-1)[0])+'. Arrow keys read each point.'})
+ const cursor=drawing('line',{class:'loc-cursor',x1:W,x2:W,y1:0,y2:H,visibility:'hidden'})
+ plot.append(...[0,.5,1].map(f=>drawing('line',{class:'loc-grid',x1:0,x2:W,y1:H*f,y2:H*f})),
+  drawing('path',{class:'loc-wash',d:line+'V'+H+'H0Z'}),drawing('path',{class:'loc-line',d:line}),cursor)
  const read=el('p',''),say=i=>atTime(trend[i][0])+' · '+trend[i][1].toLocaleString()+' lines'
  let at=trend.length-1
  const show=i=>{at=Math.max(0,Math.min(trend.length-1,i));read.textContent=say(at);cursor.setAttribute('x1',x(trend[at][0]));cursor.setAttribute('x2',x(trend[at][0]));cursor.setAttribute('visibility','visible')}
@@ -22,7 +20,7 @@ function codeChart(trend){
  plot.onpointermove=plot.onpointerdown=e=>{const box=plot.getBoundingClientRect(),t=first+span*(e.clientX-box.left)/box.width;show(trend.findLastIndex(p=>p[0]<=t))}
  plot.onkeydown=e=>{const to={ArrowLeft:at-1,ArrowRight:at+1,Home:0,End:trend.length-1}[e.key];if(to!==undefined){e.preventDefault();show(to)}}
  const frame=el('div',''),ends=el('div',''),high=el('small',top.toLocaleString()),half=el('small',(top/2).toLocaleString())
- frame.className='loc';high.className='high';half.className='half';frame.append(plot,high,half)
+ frame.className='loc';half.className='half';frame.append(plot,high,half)
  ends.className='row';ends.append(el('small',codeDay(first)),el('small',codeDay(trend.at(-1)[0])))
  return [frame,ends,read]
 }

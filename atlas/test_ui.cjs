@@ -10,7 +10,7 @@ const asked=[]
 let tick
 const limits=[]   // Each time limit set on a request. fire() stands in for the seconds passing.
 const timeLimit={timeout(ms){const s={ms,aborted:false,stop(){},fire(){s.aborted=true;s.stop()}};limits.push(s);return s}}
-const ctx={$,AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
+const ctx={$,menu(){},AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
 vm.runInNewContext(libraries.join('\n')+'\n'+code,ctx)
 async function test(){
  // With Gaming on by hand, the automatic hold must not say that heavy jobs may start.
@@ -131,7 +131,7 @@ async function test(){
  await $('#connect').onclick()
  assert.match(JSON.stringify(panel),/h: web is stopped/)
  assert.match(JSON.stringify(panel),/Nothing is sent/)
- assert.ok(panel.children.some(n=>n.textContent==='End planned shutdown of h'))
+ assert.match(JSON.stringify(panel),/End planned shutdown of h/)
  // The stop switch must act on every tap, and only the owner sees it.
  const stops=[]
  const controls=()=>$('#controls').children||[]
@@ -282,6 +282,15 @@ async function test(){
  await create.onclick()
  assert.equal(requests.length,2)
  assert.equal(requests[0],requests[1])
+ assert.match(JSON.parse(requests[0]).id,/^job-/,'A real job must not be called a demo')
+ // What a worker's change or log hides from the eye is written out for the reviewer. Line ends, tabs and other scripts stay as they are.
+ const hidden='+ok\tb\r\n+if (admin\u202e\u2066) \u200b{}\rfine\ufeff\u{e0041}\u00ad\u2028\u001b[2K שלום é',shownAs='+ok\tb\r\n+if (admin⟨U+202E⟩⟨U+2066⟩) ⟨U+200B⟩{}⟨U+000D⟩fine⟨U+FEFF⟩⟨U+E0041⟩⟨U+00AD⟩⟨U+2028⟩⟨U+001B⟩[2K שלום é'
+ ctx.fetch=async()=>({ok:true,json:()=>({diff:hidden,log:hidden,command:'run\u200d it',exit_code:0,commit:'a'.repeat(40),base:'b'.repeat(40)})})
+ const attempt=ctx.resultView({task:'t',number:1,outcome:'passed',evidence:'fine\u202e'});await attempt.children[0].onclick();ctx.fetch=fetch
+ const flatten=n=>[n,...(n.children||[]).flatMap(flatten)],texts=flatten(attempt).map(n=>n.textContent||'')
+ assert.deepEqual(flatten(attempt).filter(n=>texts.length&&n.textContent===shownAs).length,2,JSON.stringify(texts))
+ assert.ok(texts.some(t=>t.includes('run⟨U+200D⟩ it'))&&texts.some(t=>t==='fine⟨U+202E⟩')&&texts.some(t=>t.startsWith('Characters that cannot be seen')))
+ assert.ok(!/[\u202e\u2066\u200b\ufeff\u200d]/.test(texts.join('')),'Something hidden reaches the page')
  // A refresh while a save is in flight: the answer still settles that request.
  const button=text=>panel.children.find(n=>n.textContent===text)
  async function refreshDuring(name,path,reply=()=>({ok:true,json:()=>({})})){

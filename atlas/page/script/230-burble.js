@@ -45,7 +45,8 @@ function burState(d,w,now,{asking=false,missed='',lost=''}={}){
  return {title,lines:[...(old?['A drop zone gets no score when its forecast is 20 minutes old or more. Ask again.']:[]),...(out?[many(out,'station')+' gave no position and '+(out===1?'is':'are')+' left out. A low cloud over one of them goes unseen here.']:[]),...not],
   figures:[['Fetched',at===null?'nothing':span+', '+(clock(at)===clock(last)?'':'the oldest ')+burAge(now-at)],['Forecast, Open-Meteo',how(meteo)],['Stations, Aviation Weather Center',how(stations)],['Stations left out',out==null?'not known':String(out)]]}
 }
-async function loadBur(){
+// again: the page was open already, so weather it has stays, unless the settings changed.
+async function loadBur(again){
  const current=session,mine=++bur.asked,old=()=>current!==session||mine!==bur.asked
  if(!bur.data)drawBur()
  let d
@@ -53,7 +54,7 @@ async function loadBur(){
  if(old())return
  if(bur.data&&['revision','places_revision','fetching'].some(k=>bur.data[k]!==d[k]))bur.weather=null
  bur.data=d;bur.lost='';drawBur();showTag()
- if(d.places.length&&d.settings.homeLat!==null)burAsk()
+ if(d.places.length&&d.settings.homeLat!==null&&!(again&&bur.weather))burAsk()
 }
 // Only opening the page, a saved change and the button ask. Atlas keeps an answer for 20 minutes, so asking often costs nothing.
 // Atlas lets one request fetch and one wait, and refuses a third, so the page has only one under way.
@@ -111,7 +112,7 @@ function burParts(){
  q.tabs.className='tabs';q.tabs.role='group';q.tabs.ariaLabel='Burble'
  q.tabs.append(...['Drop zones','Load boards','Settings'].map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>{bur.view=name;drawBur()};return b}))
  q.title.className='big';q.title.role='status';q.top.className='host';q.top.append(q.title,q.told,el('p',Burble.NOTICE));q.bar.className='fields picks';q.ask.type='button';q.ask.className='primary';q.ask.onclick=()=>{if(q.ask.ariaDisabled!=='true')bur.data.settings.homeLat===null||bur.lost?loadBur():burAsk()}
- const put=(label,...options)=>{const l=el('label',label),n=el('select','');n.className='field';l.append(n);q.bar.append(l);n.fill=list=>n.replaceChildren(...list.map(([v,t])=>{const o=el('option',t);o.value=v;return o}));n.fill(options);return n}
+ const put=(label,...options)=>{const l=el('label',label),n=el('select','');n.className='field';l.append(n);q.bar.append(l);n.fill=list=>n.replaceChildren(...list.map(([v,t])=>option(v,t)));n.fill(options);return n}
  q.day=put('Day');q.order=put('Start with',['first','Exceptions'],['near','The nearest'],['best','The best score']);q.order.value=bur.order
  q.day.onchange=()=>{bur.day=q.day.value;drawBur()};q.order.onchange=()=>{bur.order=q.order.value;drawBur()}
  const limits=el('details',''),rules=el('ul','');limits.className='host'
@@ -197,7 +198,7 @@ function burHome(){
  const f=gigForm('Home and wishes','Save',()=>send());f.known=null
  const lat=burText(f,'Home latitude',20),lon=burText(f,'Home longitude',20),keys={maxDistanceMi:['Farthest distance, miles',25,1000],minimumCeilingFt:['Ceiling at least, ft',3000,14000],maximumWindKt:['Wind up to, kt',8,27],maximumPrecipChance:['Rain chance up to, %',5,95],minimumVisibilitySm:['Visibility at least, miles',4,10]},boxes={}
  for(const k in keys){boxes[k]=burText(f,keys[k][0],20);boxes[k].inputMode='decimal'}
- const l=el('label','Columns on a wide screen'),columns=el('select','');columns.className='field';for(const [v,t] of [['','As many as fit'],['1','1'],['2','2'],['3','3']]){const o=el('option',t);o.value=v;columns.append(o)}l.append(columns);f.fields.append(l)
+ const l=el('label','Columns on a wide screen'),columns=el('select','');columns.className='field';for(const [v,t] of [['','As many as fit'],['1','1'],['2','2'],['3','3']])columns.append(option(v,t));l.append(columns);f.fields.append(l)
  f.box.append(el('p','Your home position stays in Atlas. It is never sent to a weather service. Empty both boxes to take it out.'));f.end()
  burUnits(f,[
   {label:'Home position',inputs:[lat,lon],show:s=>{lat.value=s.homeLat??'';lon.value=s.homeLon??''},put:()=>{
@@ -240,14 +241,14 @@ function burOne(){
   const s=d.settings,all=new Map(),note=(k,t)=>all.set(k,[...(all.get(k)||[]),t]);s.boards.forEach(b=>note(b.dzId,'always listed'));s.hiddenDzIds.forEach(k=>note(k,'hidden'));Object.keys(s.dzOverrides).forEach(k=>note(Number(k),'position corrected'))
   const held=mine.contains?.(document.activeElement)&&document.activeElement.dz
   mine.replaceChildren(el('h3','What you changed'),...(all.size?[...all].sort((a,b)=>burName(d,a[0]).localeCompare(burName(d,b[0]))).map(([k,t])=>{const row=item(burName(d,k),t.join(', ')),b=el('button','Change');b.type='button';b.dz=k;b.ariaLabel='Change '+burName(d,k);b.onclick=()=>out.pick(k);row.append(b);return row}):[el('p','Every drop zone is as it stands on the list.')]))
-  if(held)[...mine.children].map(r=>r.children[r.children.length-1]).find(b=>b.dz===held)?.focus({preventScroll:true})
+  if(held)[...mine.children].map(r=>r.children[r.children.length-1]).find(b=>b?.dz===held)?.focus({preventScroll:true})
  }
  const out=f;f.box=box
  f.draw=d=>{
   const key=d.revision+' '+d.places_revision
   if(f.key!==key){
    f.key=key;const ids=[...new Set([...d.places.map(p=>p.dzId),...d.settings.boards.map(b=>b.dzId),...d.settings.hiddenDzIds,...Object.keys(d.settings.dzOverrides).map(Number),...(f.edited&&id()?[id()]:[])])].map(k=>[String(k),burName(d,k)]).sort((a,b)=>a[1].localeCompare(b[1])),now=f.next!==undefined?String(f.next):pick.value
-   f.next=undefined;pick.replaceChildren(...[...ids,['new','One that is not on the list…']].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));pick.value=ids.some(x=>x[0]===now)||now==='new'?now:ids[0][0];mineList(d)
+   f.next=undefined;pick.replaceChildren(...[...ids,['new','One that is not on the list…']].map(([v,t])=>option(v,t)));pick.value=ids.some(x=>x[0]===now)||now==='new'?now:ids[0][0];mineList(d)
   }
   if(!f.edited&&f.known!==d.revision)fill()
  }

@@ -98,8 +98,13 @@ function drawDock(){
  const g=AtlasToday.group(agents,side.data.topics||[],{topic:side.topic||'?'})[0],mine=g?.agents||[],name=topics.find(([id])=>id===side.topic)?.[1]||appOpen,said=JSON.stringify([topics,side.topic,name,mine])
  if(said===side.said)return
  side.said=said;const held=dockList.contains(document.activeElement)&&document.activeElement.key
- dockTopic.replaceChildren(...topics.map(([id,t])=>{const o=el('option',t);o.value=id;return o}));dockTopic.value=side.topic||''
+ dockTopic.replaceChildren(...topics.map(([id,t])=>option(id,t)));dockTopic.value=side.topic||''
  dockNote.textContent=mine.length?many(mine.length,'agent')+'.'+aiNote():''
  dockList.replaceChildren(...(mine.length?mine.map(a=>{const card=agentCard(a),b=card.children[0].children[0];card.className=card.className.replace(' here','');b.ariaPressed=null;b.onclick=()=>goAgent(a.id);b.ariaLabel=a.name+', open in Agents';return card}):[el('h3',side.topic==='none'?'None':'Not configured'),el('p',side.topic==='none'?'Every agent has a topic.':'No agent works on '+name+'. Nothing is set up or started by itself.')]))
  if(held)([...dockList.querySelectorAll('button')].find(n=>n.key===held)||dock.querySelector('h2')).focus({preventScroll:true})
+}
+function forgetApps(){appsLoaded=false;offerApps=null;for(const b of [appsBox,sampleBox,samples])b.replaceChildren()}
+function forgetDock(){
+ hideDock();Object.assign(side,{topic:'',data:null,why:'',said:''});dockNote.textContent=''
+ for(const b of [dock,dockList,dockTopic])b.replaceChildren()
 }
