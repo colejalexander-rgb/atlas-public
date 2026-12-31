@@ -123,7 +123,7 @@ Rehearsals on Linux with real processes and fake programs: `python agents.py` (r
     python handoff.py list REVISION
     python handoff.py merged ID REVISION
 
-REVISION is the number that counts now, and for `merged` the one from before that edit. The brief that gave this number ended at 6 on 31 December 2026, so use 6. A note is `review` (ready), `stale` (written against another revision), `conflict` (one ID with two texts, so ask for a new ID) or `merged`.
+REVISION is the number that counts now, and for `merged` the one from before that edit. The brief that gave this number ended at 10 on 31 December 2026, so use 10. A note is `review` (ready), `stale` (written against another revision), `conflict` (one ID with two texts, so ask for a new ID) or `merged`.
 
 ## The page
 
