@@ -1,4 +1,4 @@
-"""ADVISE-01, the advisors, against a pretend OpenAI and a worker that this test plays. ADV-8, the page, is not built."""
+"""ADVISE-01, the advisors, against a pretend OpenAI and a worker that this test plays. ADV-8, the page, is in smoke_advisors.py."""
 import os, threading, time, unittest
 from datetime import datetime, timezone
 from pathlib import Path

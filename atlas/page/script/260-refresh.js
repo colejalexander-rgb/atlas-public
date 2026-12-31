@@ -34,7 +34,7 @@ async function refresh(){
  place('Work')
  ws.append(agentsBox)
  if(can('task'))ws.append(giveBox)
- if(can('owner'))ws.append(waysBox,crewFormBox)
+ if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox)
  place('Agents')
  ws.append(changesBox)
  if(can('owner'))ws.append(changeFormBox)
