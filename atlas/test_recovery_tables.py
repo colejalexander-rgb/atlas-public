@@ -4,7 +4,7 @@ import json, os, re, shutil, sqlite3, unittest
 from contextlib import closing
 from pathlib import Path
 from api_case import ApiCase
-import app, handoff, ledger, recovery
+import app, handoff, ledger, recovery, storage
 import ledger_shape, test_gig, test_job_search, test_ledger_edit, test_income, test_resale      # for their made-up records
 
 HERE = Path(__file__).parent
@@ -43,7 +43,7 @@ NO_APP = set("""job reminders events request_log audit project_memory project_hi
 class Tables(ApiCase):
     def setUp(self):
         super().setUp()
-        with app.db() as c: handoff.ready(c,1)   # the inbox is made only when a note is first staged
+        with storage.db() as c: handoff.ready(c,1)   # the inbox is made only when a note is first staged
     def dump(self,path):
         c = sqlite3.connect(path)
         try: return {t:c.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall() for t, in c.execute(NAMES).fetchall()}

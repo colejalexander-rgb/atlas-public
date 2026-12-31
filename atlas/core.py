@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, HTTPException, Header
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, ConfigDict
-from app import db, WRITE_WAIT
+from storage import db, WRITE_WAIT
 from settings import setting
 
 router = APIRouter(prefix="/v1")
