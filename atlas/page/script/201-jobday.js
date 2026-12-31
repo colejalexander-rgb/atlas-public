@@ -27,7 +27,7 @@ async function loadJobs(own){
   jobs.data=d;jobs.lost='';jobs.read=new Date().toLocaleTimeString()}
  catch(e){if(old())return;jobs.lost=e.message}
  if(own)jobs.busy=false
- drawJobs()
+ drawJobs();if(jobs.view==='apply')loadApply()
  if(jobs.moved){jobs.moved=false;if(jobs.view==='decide'&&hunt.shown&&tab==='Apps')jobNext()}
 }
 // Drawn again only when it says something new, so that the keyboard and an open text stay where they are.
@@ -47,13 +47,14 @@ function drawJobs(fresh){
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
- if(jobs.view==='limits')body.push(limitBox())
+ const own={limits:limitBox,apply:applyBox}[jobs.view]      // these keep their fields while the rest is drawn again
+ if(own)body.push(own())
  else if(jobs.view!=='all'){
   if(jobs.lost)body.push(el('p',(d?'Not updated. This was read at '+jobs.read+'. ':'Your jobs for today could not be read. ')+jobs.lost),jobButton('Try again',()=>loadJobs()))
   if(d)body.push(...jobAge(d),...{today:jobToday,decide:jobDecide,applied:jobApplied}[jobs.view](d))
   else if(!jobs.lost)body.push(el('p','Looking for today’s jobs…'))
  }
- row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(jobs.view!=='limits'||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
+ row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(!own||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
  if(held&&document.activeElement!==held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobDay.querySelector('.jobtitle');to?.focus({preventScroll:true})}
 }
 // back is the posting that was open, when this is the way back from it.
@@ -70,13 +71,15 @@ async function showJob(id){
   const current=session;jobs.told={text:'Opening…'};drawJobs();await loadHunt();if(current!==session)return
   if(!hunt.parts){jobs.told={text:'The posting cannot be opened, because the list of jobs could not be read. '+hunt.lost+' Press it again to try once more.'};drawJobs();return}
  }
- const from=jobs.view==='all'?'':jobs.view;jobs.told={};jobs.view='all';drawJobs();jobs.from=from;openPosting(id)
+ // From the page for applying the way back is the one from there, so that the two never lead to each other for ever.
+ const from=jobs.view==='all'?'':jobs.view!=='apply'?jobs.view:applying.from==='all'?applying.back:applying.from;jobs.told={};jobs.view='all';drawJobs();jobs.from=from;openPosting(id)
 }
 const jobMeta=p=>[p.company,p.location||'place unknown'].map(flat).join(' · ')
 function jobStep(s){
  const n=s.days,state=s.kind==='late'?many(-n,'day')+' late':s.kind==='offer'?'offer open':s.kind==='today'?'today':s.kind==='quiet'?'quiet for '+many(s.silent,'day'):n===1?'tomorrow':'in '+many(n,'day')
- return dayRow({key:'step '+s.id,title:s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>showJob(s.id)})
+ return dayRow({key:'step '+s.id,title:s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>s.kind==='quiet'||['shortlisted','ready_to_apply','applied'].includes(s.status)?openApply(s.id):showJob(s.id)})
 }
+const jobRowOf=(...n)=>{const r=el('div','');r.className='jobgo';r.append(...n);return r}
 function jobCard(title,...lines){const c=el('div',''),h=el('h3',title);c.className='day-card';c.append(h,...lines);return c}
 // Why nothing is picked, without saying more than is known.
 const jobNone=d=>(d.way.worth?'The jobs that are worth a look are left out because of your limits or earlier answers.':'No job that waits for your decision has a rating that makes it worth a look. Weak matches and jobs without a rating are under All jobs.')+(seek.data?.on&&!seek.data.problem?' New ones come with the next fetch.':'')
@@ -110,8 +113,7 @@ const jobMore=()=>{jobs.goal=jobs.data.decided+5;jobs.told={};jobs.view='decide'
 function jobToday(d){
  const n=d.picks.length,top=el('div',''),words=el('div',''),title=el('h3',n?many(n,'job')+' worth your time today':d.decided?'Done for today':'No new job is worth your time today');top.className='jobtop';words.className='jobwords';title.className='jobtitle';title.tabIndex=-1;title.key='title'
  words.append(title,el('p',n?'Nearer to you is a better match, larger is better pay, hollow is pay unknown and green was found today.':d.decided?'You decided about '+many(d.decided,'job')+'. '+(d.waiting?many(d.waiting,'more is','more are')+' worth a look.':'Nothing else is worth a look right now.'):jobNone(d)))
- const go=n?jobButton(d.decided?'Go on deciding':'Start deciding',()=>{turnJobs('decide');jobFocus()},'start'):d.waiting?jobButton('Show five more',jobMore,'more'):null;const row=el('div','');row.className='jobgo';if(go){go.className='solid';row.append(go)}
- row.append(jobButton('Your limits',openLimits,'limits'));words.append(row)
+ const go=n?jobButton(d.decided?'Go on deciding':'Start deciding',()=>{turnJobs('decide');jobFocus()},'start'):d.waiting?jobButton('Show five more',jobMore,'more'):null;if(go)go.className='solid';words.append(jobRowOf(...(go?[go]:[]),jobButton('Your limits',openLimits,'limits')))
  top.append(words);if(n)top.append(jobMap(d.picks))
  const way=el('dl','');way.className='jobway'
  for(const [k,name] of [['found','held'],['worth','worth a look'],['applied','applied'],['answered','answered'],['offers',d.way.offers===1?'offer':'offers']]){const x=el('div',''),v=el('dd',d.way[k].toLocaleString('en-US'));x.append(el('dt',name),v);way.append(x)}
@@ -150,7 +152,7 @@ function jobDecide(d){
  const press=(name,k,go)=>{const b=jobButton(name,go,'do '+k);if(hasKeys()){const x=el('kbd',k);x.setAttribute('aria-hidden','true');b.append(x);b.setAttribute('aria-keyshortcuts',k)}b.ariaDisabled=String(jobs.busy);return b}
  bar.append(...jobPresses(p).map(p=>press(...p)))
  left.append(seen,title,about,el('p',Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.new?' · found today':' · found '+dayOf(p.first_seen))),jobFacts(p,d))
- right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),jobText(p),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'),jobButton('Open everything about it',()=>showJob(p.id)))
+ right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),jobText(p),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'),jobRowOf(jobButton('Get ready to apply',()=>openApply(p.id)),jobButton('Open everything about it',()=>showJob(p.id))))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  card.append(left,right,why,bar);return [card]
 }
@@ -168,12 +170,12 @@ const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
 async function doJob(p,change,done,undo){
  if(undo?jobs.busy:jobEarly())return
  const current=session,name='“'+clipped(p.title)+'”';jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
- const press={id:p.id,title:p.title,name,version:p.version,change,done,undo};let told=null
+ const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,notes:p.decision?.notes||''};let told=null
  try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
  catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
  if(current!==session)return
  jobs.told=told||{text:'Atlas did not answer. '+(undo?'The undo of '+name+' may have gone through or not':name+' may be saved or not')+'. This says so once Atlas answers.'};jobs.settle=told?null:press
- await loadJobs(true)
+ await loadJobs(true);jobs.fresh=Date.now()      // the second press of a double click does nothing
  if(current===session)loadHunt()
 }
 // Whether a press was kept is asked and not guessed. A lost press is settled by the next reading that gets through.
@@ -181,13 +183,16 @@ async function settleJob(){
  const s=jobs.settle,current=session,d=await postingOf(s.id).catch(e=>{if(s.sure||!e.lost)return null;throw e})
  if(current!==session||jobs.settle!==s)return
  const c=d?.change,now=c?.decision;jobs.settle=null
- if(!s.sure&&!(s.undo?c&&c.version!==s.version:now?.status===s.change.status&&(!s.change.next_action||now.next_action===s.change.next_action))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
+ if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
  jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
+ if(s.change?.note)delete applying.own?.get(s.id)?.note      // the next follow-up starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
  else{jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
+// Every part of the press has to be there: another change can have the same stage and the same next step.
+const jobKept=(now,change,notes)=>['status','next_action','next_action_at','resume_variant'].every(k=>change[k]==null||(now[k]||'')===change[k])&&(!change.note||(now.notes||'').slice(notes.length).includes(change.note))
 function undoJob(){const u=jobs.told.undo;if(u)doJob(u,null,'Undone. “'+clipped(u.title)+'” is as it was before.',u)}
 // Four weeks up to today. What is older stands at the edge, and the words below hold every date.
 const LINE=28
@@ -216,4 +221,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
