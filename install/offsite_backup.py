@@ -111,7 +111,10 @@ class Place:
         self.restic("check","-q")      # before anything older is removed
         # By host alone: each copy has names of its own, and would otherwise be a group of its own and stay for ever.
         self.restic("forget","-q",*OURS,"--group-by","host",*KEEP,"--prune")
-        return dict(copy=src.name,made=when(src).isoformat(),kept=len(self.copies()))
+        kept = [c[0] for c in self.copies()]
+        # Enough copies dated in the future would push every new one out. They are not deleted here: this clock may be the wrong one.
+        if src.name not in kept: raise RuntimeError(src.name+" was pushed out by copies with a later date. Check the clock, and see status for their names")
+        return dict(copy=src.name,made=when(src).isoformat(),kept=len(kept))
     def fetch(self,into,name=None):
         into = Path(into); found = self.copies()
         if into.exists() and (not into.is_dir() or any(into.iterdir())): raise ValueError(f"{into} already holds something. Name a new folder")

@@ -270,9 +270,11 @@ install/offsite_backup.py sends each finished copy from `D:\AtlasBackup` to Goog
 2. Download and unpack `AtlasEncrypted` and run the `fetch` line in `C:\Atlas`, as in step 6 above. It must say `"matches": true`.
 3. In `C:\Atlas\atlas` enter `docker compose down`. In `C:\Atlas` enter `python install/desktop_backup.py restore $HOME\AtlasRebuild`. Then `docker compose up -d --wait` in `C:\Atlas\atlas`.
 4. Open Atlas, sign in with the new owner token and look through your records. Only then delete `AtlasRebuild` and the zip.
-5. To send copies from the new computer: steps 2 and 4 above with the **same** client ID and secret from the password manager, then `init`. It must say `connected to the copies already there`. If it says that a new place will be made, stop with Ctrl and C.
+5. To send copies from the new computer: steps 2 and 4 above with the **same** client ID and secret from the password manager, then `init`. It must say `connected to the copies already there`. If it says that a new place will be made, stop with Ctrl and C. Then do steps 7 and 8 above again, or nothing is sent and Status does not watch it.
 
-**If somebody may have had your Windows account,** they may have the password too. Change the Google password and remove the app under your Google account's connections. On the Google Drive website rename `AtlasEncrypted` to `AtlasEncrypted-old`. Rename the file `password` in `$HOME\AtlasOffsite` to `password-old`, and `log.jsonl` to `log-old.jsonl`. Make a new password, connect again with the `reconnect` line above, and do step 5. Keep the old password until you delete the old folder.
+If the computer was stolen, the password and the connection on its disk may be in other hands. Then do the next paragraph in place of step 5.
+
+**If somebody may have had your Windows account,** they may have the password too. Change the Google password and remove the app under your Google account's connections. On the Google Drive website rename `AtlasEncrypted` to `AtlasEncrypted-old`. Rename the file `password` in `$HOME\AtlasOffsite` to `password-old`, and `log.jsonl` to `log-old.jsonl`. Make a new password, and connect again with step 4 of the set-up. Then run the three lines of step 5 of the set-up: `init`, which this time rightly says that a new place will be made, `run` and `drill --ask`. Keep the old password until you delete the old folder.
 
 To stop: `Unregister-ScheduledTask "Atlas encrypted copy"`, the same with `"Atlas encrypted copy test"`, and take the option from step 8 out again. The copies in Google stay.
 

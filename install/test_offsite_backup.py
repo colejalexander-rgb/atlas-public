@@ -128,6 +128,13 @@ class Real(Case):
         self.time += timedelta(days=700); self.copy(); ahead = b.newest(self.to).name; self.go("run",self.to)
         self.time -= timedelta(days=699); self.copy(); self.go("run",self.to); self.assertNotEqual(ahead,self.said["copy"]); right = self.said["copy"]
         self.assertTrue(o.healthy(self.home)); self.assertEqual(right,self.go("status")["copy"]); self.assertEqual(right,self.go("drill")["copy"])
+    def test_a_new_copy_pushed_out_by_later_dates_is_not_called_arrived(self):
+        self.go("run",self.to); real = o.Place.copies; gone = b.newest(self.to).name; asked = []
+        def copies(place):
+            asked.append(1); return [c for c in real(place) if len(asked)<2 or c[0]!=gone]
+        (self.home/"log.jsonl").unlink()      # so that the run goes on to the end
+        with patch.object(o.Place,"copies",copies): self.go("run",self.to,code=1)
+        self.assertIn("pushed out",self.said["error"]); self.assertFalse(o.healthy(self.home))
     def test_a_damaged_copy_is_never_sent(self):
         with open(b.newest(self.to),"ab") as f: f.write(b"x")
         self.go("run",self.to,code=1); self.go("status",code=1); self.assertIn("no finished copy",self.said["error"])
