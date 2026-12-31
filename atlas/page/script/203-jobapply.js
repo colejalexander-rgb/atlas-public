@@ -11,21 +11,24 @@ function applyBox(){if(!applying.box){applying.box=el('div','');applying.box.cla
 async function openApply(id){
  const from=jobs.view==='apply'?applying.from:jobs.view
  if(applying.id!==id)Object.assign(applying,{id,data:null,seen:'',open:false})
- applying.from=from;if(jobs.view==='all')applying.back=jobs.from
+ applying.from=from;talking.money=null;applying.seen='';if(jobs.view==='all')applying.back=jobs.from
  applyBox();if(!applying.data)applying.box.replaceChildren(applyBack(),jobTitle('Reading the posting…'));turnJobs('apply');jobFocus()
 }
 const applyBack=()=>jobButton('Back',()=>{if(applying.from==='all')showJob(applying.id);else{turnJobs(applying.from||'today');jobFocus()}},'apply back')
+// Whether it was read. null: a newer reading took its place.
 async function loadApply(){
  const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked
  try{
-  const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return
+  const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return null
+  if(applySentOff(d.decision)){d.talk=await talkRead(id);if(old())return null}
   if(jobs.told.unread)applySay('')
-  const seen=JSON.stringify(d);if(seen===applying.seen)return
-  applying.data=d;applying.seen=seen;drawApply()
+  const seen=JSON.stringify([today(),d.talk?.talks.map(talkOver),d]);if(seen===applying.seen)return true
+  applying.data=d;applying.seen=seen;drawApply();return true
  }catch(e){
-  if(old())return
+  if(old())return null
   if(applying.data)applySay('Not read again. '+e.message,true)
   else applying.box.replaceChildren(applyBack(),jobTitle('This job could not be opened'),el('p',e.message),jobButton('Try again',loadApply))
+  return false
  }
 }
 // The words stand at the top of the window, wherever the button was.
@@ -43,15 +46,15 @@ function drawApply(){
  const sent=applySentOff(d.decision),two=el('div',''),place=el('p',jobMeta(d));two.className='applytwo'
  two.append(...(sent?applySent(d):applySteps(d)),applyAnswers(d))
  applying.box.replaceChildren(applyBack(),jobTitle((sent?'Your application: ':'Apply: ')+d.title),place,two)
- if(held||applying.form?.box.contains(on)){const to=on.isConnected&&applying.box.contains(on)?on:[...applying.box.querySelectorAll('button,input,select,textarea,summary,h3')].find(n=>n.key===held)||applying.box.querySelector('.jobtitle');to.focus({preventScroll:true});if(mark&&to.setSelectionRange)to.setSelectionRange(...mark)}
+ if(held||applying.form?.box.contains(on)||talkHeld()?.box.contains(on)){const to=on.isConnected&&applying.box.contains(on)?on:[...applying.box.querySelectorAll('button,input,select,textarea,summary,h3')].find(n=>n.key===held)||applying.box.querySelector('.jobtitle');to.focus({preventScroll:true});if(mark&&to.setSelectionRange)to.setSelectionRange(...mark)}
 }
 const UNNAMED='\u0000other'
 function applySteps(d){
  const own=applyOwn(),names=[...new Set([...d.resumes.map(r=>r.name),...d.used])],pick=el('select',''),label=el('label','Resume to send'),why=el('div',''),free=el('label','Its name'),name=el('input',''),chosen=()=>pick.value===UNNAMED?name.value.trim():pick.value
  pick.className=name.className='field';pick.key='resume';name.key='resume name';name.maxLength=200;name.autocomplete='off';name.value=own.other||''
  // Without a comparison nothing is chosen for the owner.
- if(!d.resumes.length){const o=el('option','Not chosen');o.value='';pick.append(o)}
- pick.append(...names.map(n=>{const o=el('option',resumeName(n));o.value=n;return o}),(()=>{const o=el('option','Another one');o.value=UNNAMED;return o})())
+ if(!d.resumes.length)pick.append(option('','Not chosen'))
+ pick.append(...names.map(n=>option(n,resumeName(n))),(()=>option(UNNAMED,'Another one'))())
  pick.value=own.resume??d.decision?.resume_variant??d.resumes[0]?.name??''
  label.append(pick);free.append(name)
  const tell=()=>{
@@ -72,11 +75,11 @@ function applySteps(d){
   applyPart('2. Send it yourself',el('p','Atlas never applies for you. The answers to copy are on this page.'),original(d.url),jobRowOf(went,jobButton('Open everything about it',()=>showJob(d.id))))]
 }
 function applySent(d){
- const n=d.decision,open=['applied','recruiter_screen','interview','offer'].includes(n.status),out=[]
- if(open){
+ const n=d.decision,open=['applied','recruiter_screen','interview','offer'].includes(n.status),out=talkParts(d)
+ if(open&&!d.talk?.offer&&!d.talk?.talks.some(t=>!talkOver(t))){
   const box=el('textarea',''),label=el('label','Follow-up note'),own=applyOwn(),fill={title:flat(d.copy?.title||d.title),company:flat(d.copy?.company||d.company),day:n.applied_at?dayOf(n.applied_at):''}
   box.className='field';box.rows=9;box.key='note';box.value=own.note??(n.applied_at?d.note:d.note.replace(/ on \{day\}/g,'')).replace(/\{(title|company|day)\}/g,(_,k)=>fill[k]);box.oninput=()=>{own.note=box.value};label.append(box)
-  const went=jobButton('I sent the note',()=>{const day=inWeek();return doJob(d,{note:'Sent a follow-up.',day:today(),next_action:'Follow up',next_action_at:day},'Noted. The next follow-up is on '+dayOf(day+'T12:00')+'.')},'note sent'),copy=jobButton('Copy the note',()=>applyCopy(box.value,box,'The note'),'copy note');copy.className='solid'
+  const went=jobButton('I sent the note',()=>{const day=inWeek();return doJob(d,{note:'Sent a follow-up.',day:today(),next_action:'Follow up',next_action_at:day},'Noted. The next follow-up is on '+dayOf(day+'T12:00')+'.',null,'note')},'note sent'),copy=jobButton('Copy the note',()=>applyCopy(box.value,box,'The note'),'copy note');copy.className='solid'
   out.push(applyPart('Follow up',el('p',n.next_action?'Your next step: '+n.next_action+(n.next_action_at?' on '+dayOf(n.next_action_at.slice(0,10)+'T12:00'):'')+'.':'No next step is set.'),label,el('p','Atlas sends nothing. Copy it into your own mail.'),jobRowOf(copy,went)))
  }
  const kept=el('details',''),s=el('summary','The posting as it read when you applied'),c=d.copy;s.key='kept';kept.open=applying.open;kept.ontoggle=()=>{applying.open=kept.open}

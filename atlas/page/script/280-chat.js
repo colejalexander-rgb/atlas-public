@@ -167,7 +167,7 @@ function drawWriter(){
   let wish='';try{wish=localStorage.atlasChatModel||''}catch{}
   wish=p.model.value||wish
   const gpt=el('optgroup',''),claude=el('optgroup',''),off=el('option','Off. Waits for Anthropic');gpt.label='ChatGPT';claude.label='Claude';off.disabled=true;off.value=''
-  gpt.append(...(chat.models.length?chat.models:[{id:'',name:'No model yet'}]).map(m=>{const o=el('option',m.name);o.value=m.id;return o}));claude.append(off)
+  gpt.append(...(chat.models.length?chat.models:[{id:'',name:'No model yet'}]).map(m=>option(m.id,m.name)));claude.append(off)
   p.model.replaceChildren(gpt,claude);p.model.key=key
   p.model.value=chat.models.some(m=>m.id===wish)?wish:chat.models[0]?.id||''
  }

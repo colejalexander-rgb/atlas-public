@@ -62,7 +62,7 @@ function drawTopics(){
  crewNote.textContent=agents.length?many(agents.length,'agent')+' · '+['working','needs you','waiting'].map(s=>[s,agents.filter(a=>a.state===s).length]).filter(([s,n])=>n||s==='working').map(([s,n])=>n+' '+(s==='needs you'?n===1?'needs you':'need you':s)).join(' · ')+'.'+aiNote():'No agent is set up yet. '+(overview.identity.scopes.includes('owner')?'You add one below.':'The owner adds one.')
  if(said===crew.said&&topicBox.children.length)return
  crew.said=said
- const options=(n,all)=>{const now=JSON.stringify(all);if(n.said===now)return;n.said=now;const v=n.value;n.replaceChildren(...all.map(([v,t])=>{const o=el('option',t);o.value=v;return o}));n.value=all.some(o=>o[0]===v)?v:''}
+ const options=(n,all)=>{const now=JSON.stringify(all);if(n.said===now)return;n.said=now;const v=n.value;n.replaceChildren(...all.map(([v,t])=>option(v,t)));n.value=all.some(o=>o[0]===v)?v:''}
  options(sieve.state,[['','Any state'],...Object.entries(AGENT)]);options(sieve.topic,[['','Every topic'],...(crew.data.topics||[]).map(t=>[t.id,t.name]),['none','Unassigned']])
  const parts=groups.map(g=>{const box=el('section',''),h=el('h3',g.name);box.className='topic'+(g.agents.length?'':' none');if(g.agents.length){h.append(' ');const n=el('span',String(g.agents.length));n.className='much';h.append(n)}box.append(h,...(g.agents.length?g.agents.map(agentCard):[el('p',g.configured?'No agent fits.':g.id==='none'?'Every agent has a topic.':'Not configured')]));return box})
  const some=parts.filter((p,i)=>groups[i].agents.length),none=el('div','');none.className='topics-none';none.append(...parts.filter((p,i)=>!groups[i].agents.length))

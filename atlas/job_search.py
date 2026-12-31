@@ -13,7 +13,7 @@ import core, job_records
 from adapters.jobsearch import rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
-from job_list import is_weak, listed, reasons, set_aside, shown
+from job_list import is_weak, lines, listed, reasons, set_aside, shown
 from job_records import KINDS, STATUSES
 from job_store import gone, rows, saved, words_of
 
@@ -59,11 +59,14 @@ def due(day:date,authorization:str|None=Header(None)):
         authenticate(c,authorization,"owner")
         rows = c.execute(f"""SELECT d.id,p.title,p.company,d.next_action,substr(d.next_action_at,1,10),p.active,p.link_status,s.absent FROM job_decisions d JOIN job_postings p ON p.id=d.id LEFT JOIN job_signs s ON s.id=d.id
             WHERE d.status NOT IN ({','.join('?'*len(OVER))}) AND d.next_action_at<>'' ORDER BY 5,d.id""",OVER).fetchall()
-        found = []
+        found,again = [],None
         for id,title,company,step,at,active,link,absent in rows:
             # The older app let anything be typed as a date. One that is none has no place in a list by date.
             try: left = (date.fromisoformat(at)-day).days
             except ValueError: continue
+            if left<=7 and (absent or not active or link in ("closed","broken")):      # the job may be listed again, and then the step is about that one (JOB-17)
+                again = again or {row["id"]:p for row,p in lines(c,shown(c))}
+                if p := again.get(id): id,title,company,active,link,absent = (p[k] for k in ("id","title","company","active","link_status","absent"))
             if left<=7: found.append(dict(id=id,title=title,company=company,next_action=step,day=at,days=left,gone=gone(dict(active=active,link_status=link,absent=absent))))
         return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,due=found)
 

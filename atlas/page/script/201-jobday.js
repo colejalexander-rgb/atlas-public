@@ -47,7 +47,7 @@ function drawJobs(fresh){
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
- const own={limits:limitBox,apply:applyBox,add:addBox}[jobs.view]      // these keep their fields while the rest is drawn again
+ const own={limits:limitBox,apply:applyBox,add:addBox,results:resultBox}[jobs.view]      // these keep their fields while the rest is drawn again
  if(own)body.push(own())
  else if(jobs.view!=='all'){
   if(jobs.lost)body.push(el('p',(d?'Not updated. This was read at '+jobs.read+'. ':'Your jobs for today could not be read. ')+jobs.lost),jobButton('Try again',()=>loadJobs()))
@@ -77,8 +77,8 @@ async function showJob(id){
 }
 const jobMeta=p=>[p.company,p.location||'place unknown'].map(flat).join(' · ')
 function jobStep(s){
- const n=s.days,state=s.kind==='late'?many(-n,'day')+' late':s.kind==='offer'?'offer open':s.kind==='today'?'today':s.kind==='quiet'?'quiet for '+many(s.silent,'day'):n===1?'tomorrow':'in '+many(n,'day')
- return dayRow({key:'step '+s.id,title:s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>s.kind==='quiet'||['shortlisted','ready_to_apply','applied'].includes(s.status)?openApply(s.id):showJob(s.id)})
+ const n=s.days,state=s.kind==='after'?(n===-1?'yesterday':many(-n,'day')+' ago'):s.kind==='late'?many(-n,'day')+' late':s.kind==='offer'?'offer open':s.kind==='today'?'today':s.kind==='quiet'?'quiet for '+many(s.silent,'day'):n===1?'tomorrow':'in '+many(n,'day')
+ return dayRow({key:'step '+s.id,title:s.kind==='after'?'Say how your interview went':s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet','after'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>s.kind==='quiet'||s.status!=='none'?openApply(s.id):showJob(s.id)})
 }
 const jobRowOf=(...n)=>{const r=el('div','');r.className='jobgo';r.append(...n);return r}
 function jobCard(title,...lines){const c=el('div',''),h=el('h3',title);c.className='day-card';c.append(h,...lines);return c}
@@ -98,8 +98,8 @@ function jobLeft(d){
 }
 // Nearer to the middle is a better rating. The list beside it says the same, so the drawing is for the eye and the mouse only.
 function jobMap(picks){
- const map=el('div',''),NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),me=el('span','You');map.className='jobmap';map.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 100 100')
- for(const r of [18,31,44]){const c=document.createElementNS(NS,'ellipse');for(const [k,v] of [['cx',50],['cy',47],['rx',r],['ry',r]])c.setAttribute(k,v);svg.append(c)}
+ const map=el('div',''),svg=drawing('svg',{viewBox:'0 0 100 100'}),me=el('span','You');map.className='jobmap';map.setAttribute('aria-hidden','true')
+ for(const r of [18,31,44])svg.append(drawing('ellipse',{cx:50,cy:47,rx:r,ry:r}))
  me.className='me';map.append(svg,me)
  const best=Math.max(...picks.map(p=>p.rank)),worst=Math.min(...picks.map(p=>p.rank)),pays=picks.map(p=>p.yearly).filter(Boolean),most=Math.max(...pays),least=Math.min(...pays)
  picks.forEach((p,i)=>{
@@ -152,7 +152,7 @@ function jobDecide(d){
  const about=el('p',jobMeta(p));about.className='jobmeta'
  const press=(name,k,go)=>{const b=jobButton(name,go,'do '+k);if(hasKeys()){const x=el('kbd',k);x.setAttribute('aria-hidden','true');b.append(x);b.setAttribute('aria-keyshortcuts',k)}b.ariaDisabled=String(jobs.busy);return b}
  bar.append(...jobPresses(p).map(p=>press(...p)))
- left.append(seen,title,about,el('p',Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.new?' · found today':' · found '+dayOf(p.first_seen))),jobFacts(p,d))
+ left.append(seen,title,about,el('p',Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.new?' · found today':' · found '+dayOf(p.first_seen))+(p.again?' · listed again, first found '+dayOf(p.again):'')),jobFacts(p,d))
  right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),jobText(p),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'),jobRowOf(jobButton('Get ready to apply',()=>openApply(p.id)),jobButton('Open everything about it',()=>showJob(p.id))))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  card.append(left,right,why,bar);return [card]
@@ -168,10 +168,10 @@ const jobNext=()=>{jobFocus();if(jobDay.getBoundingClientRect?.().top<0)jobDay.s
 function jobShows(id){if(jobs.shown!==id){jobs.shown=id;jobs.fresh=Date.now()}}
 const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
 // One press at a time. It ends when Atlas has said what it holds now.
-async function doJob(p,change,done,undo){
+async function doJob(p,change,done,undo,draft){
  if(undo?jobs.busy:jobEarly())return
  const current=session,name='“'+clipped(p.title)+'”';jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
- const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,notes:p.decision?.notes||''};let told=null
+ const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,draft,notes:p.decision?.notes||''};let told=null
  try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
  catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
  if(current!==session)return
@@ -186,7 +186,7 @@ async function settleJob(){
  const c=d?.change,now=c?.decision;jobs.settle=null
  if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
  jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
- if(s.change?.note)delete applying.own?.get(s.id)?.note      // the next follow-up starts from the wording again
+ if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
  else{jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
@@ -215,11 +215,11 @@ function jobApplied(d){
  card.append(title,el('p',d.applications.length?'Each line runs from the day you applied to today, over the last four weeks. Open one to change its stage or next step.':'When you apply, press I applied. Then its line starts here.'))
  if(open.length){const ends=el('div','');ends.className='jobends';ends.setAttribute('aria-hidden','true');ends.append(el('span','4 weeks ago'),el('span','2 weeks'),el('span','today'));card.append(ends,...open.map(jobRow))}
  if(over.length){const box=el('details',''),s=el('summary',many(over.length,'application')+' ended');s.key='ended';box.open=!!jobs.ended;box.ontoggle=()=>{jobs.ended=box.open};box.append(s,...over.map(jobRow));card.append(box)}
- return [card]
+ card.append(jobRowOf(jobButton('What gets answers',openResults,'results')));return [card]
 }
 document.addEventListener('keydown',e=>{
  if(!hunt.shown||tab!=='Apps'||jobs.view!=='decide'||jobs.busy||!single||find.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest?.('input,select,textarea,[contenteditable],dialog'))return
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetAdd();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetTalk();forgetResults();forgetAdd();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
