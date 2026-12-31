@@ -40,6 +40,8 @@ def tables(c):
     # old is set in a restored copy, whose readings say nothing about now however fresh their time is.
     c.execute("""CREATE TABLE IF NOT EXISTS change_latest(repo TEXT PRIMARY KEY COLLATE NOCASE, actor TEXT NOT NULL, request_id TEXT NOT NULL,
         payload TEXT NOT NULL, tried REAL NOT NULL, trouble TEXT, at REAL, reading TEXT, old INTEGER NOT NULL DEFAULT 0)""")
+    # What the last definite answer said: 1 public, 0 not public. A try that failed for another reason leaves it. None is not known.
+    core.add_columns(c,"change_latest",public="INTEGER")
 
 class Project(Request):
     repo:Repo
@@ -126,6 +128,9 @@ def show(c,repo,x,fresh,now):
         required=None if x["checks"] is None else len(x["checks"]),checked_at=iso(x["checked"]),left_out=x["left_out"],
         task=owned_task(c,x["task"]) if x["mine"] and x["task"] else None)
 
+def public(c,repo):
+    """Whether this project is listed and the last definite reading of it here said that anyone may read it."""
+    return bool(c.execute("SELECT 1 FROM change_projects p JOIN change_latest l ON l.repo=p.repo WHERE p.repo=? AND p.simulated=0 AND l.public=1 AND l.old=0",(repo,)).fetchone())
 def real(c):
     """Whether a list from GitHub itself is held, so the page never calls it sample data."""
     return c.execute("SELECT EXISTS(SELECT 1 FROM change_projects p JOIN change_latest l ON l.repo=p.repo WHERE p.simulated=0 AND l.reading IS NOT NULL)").fetchone()[0]==1
@@ -179,10 +184,11 @@ def report(req:Report,authorization:str|None=Header(None)):
     with store() as c, acting(authenticate(c,authorization,"report")) as actor:
         if not req.simulated and setting("LIVE_STATUS")!="on": fail(403,"Live readings are switched off")
         p = find(c,req.repo)
-        if req.private: fail(403,"Only public projects can be shown")
+        if req.private:      # kept even though the report is refused, so that nothing of it is sent on (advisors.py)
+            c.execute("UPDATE change_latest SET public=0 WHERE repo=?",(p["repo"],)); c.commit(); fail(403,"Only public projects can be shown")
         if p["simulated"]!=req.simulated: fail(409,"Sample and real readings cannot share a project")
         payload = hashlib.sha256(stringify(req.model_dump(mode="json")).encode("utf-8","surrogatepass")).hexdigest()
-        old = c.execute("SELECT actor,request_id,payload,tried,at,reading,old FROM change_latest WHERE repo=?",(p["repo"],)).fetchone()
+        old = c.execute("SELECT actor,request_id,payload,tried,at,reading,old,public FROM change_latest WHERE repo=?",(p["repo"],)).fetchone()
         if old:
             # The owner may try a project out without keeping its real reader away.
             if old[0] not in (actor,"owner") and not c.execute("SELECT 1 FROM identities WHERE name=? AND revoked=1",(old[0],)).fetchone(): fail(403,"Another reader reports on this project")
@@ -191,9 +197,10 @@ def report(req:Report,authorization:str|None=Header(None)):
                 return dict(repo=p["repo"],accepted=True)
             if at<=old[3]: fail(409,"A newer reading is already stored")
         # A failed try is remembered beside the last list and never replaces it.
-        if req.trouble: last = old[4:] if old else (None,None,0)
-        else: last = at,stringify(dict(changes=[kept(p["repo"],x) for x in req.changes],more=req.more)),0
-        c.execute("INSERT OR REPLACE INTO change_latest VALUES(?,?,?,?,?,?,?,?,?)",(p["repo"],actor,req.request_id,payload,at,req.trouble,*last))
+        if req.trouble: last = old[4:] if old else (None,None,0,None)
+        else: last = at,stringify(dict(changes=[kept(p["repo"],x) for x in req.changes],more=req.more)),0,1
+        if req.trouble=="not-public": last = (*last[:3],0)
+        c.execute("INSERT OR REPLACE INTO change_latest(repo,actor,request_id,payload,tried,trouble,at,reading,old,public) VALUES(?,?,?,?,?,?,?,?,?,?)",(p["repo"],actor,req.request_id,payload,at,req.trouble,*last))
         return dict(repo=p["repo"],accepted=True)
 
 def made_up(number,title,branch,hours,states,now,author="sample",draft=False,task=None,left_out=False):
@@ -214,7 +221,7 @@ def sample(req:Request,authorization:str|None=Header(None)):
         old = [made_up(7,"Add a dark theme","dark-theme",30,(ok,ok,ok),now-3*3600)]
         for name,at,tried,trouble,changes in (("busy-app",now,now,None,busy),("quiet-app",now,now,None,[]),("unreachable-app",now-3*3600,now,"unreachable",old),("new-app",None,None,None,None)):
             repo = SAMPLE+name; add(c,repo,1)
-            if tried: c.execute("INSERT INTO change_latest VALUES(?,?,?,'',?,?,?,?,0)",(repo,actor,req.request_id,tried,trouble,at,stringify(dict(changes=changes,more=False))))
+            if tried: c.execute("INSERT INTO change_latest(repo,actor,request_id,payload,tried,trouble,at,reading,old) VALUES(?,?,?,'',?,?,?,?,0)",(repo,actor,req.request_id,tried,trouble,at,stringify(dict(changes=changes,more=False))))
         return dict(added=4)
     return mutate(authorization,"owner","change-sample",req,op)
 @router.post("/sample/clear")

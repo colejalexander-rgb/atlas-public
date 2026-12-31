@@ -1,21 +1,26 @@
 """ADVISE-01, the advisors, against a pretend OpenAI and a worker that this test plays. ADV-8, the page, is not built."""
 import os, threading, time, unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from test_chatgpt import ChatCase      # first, as it loads Atlas
-import advisors, app, chat, chatgpt, core, recovery
+import advisors, app, chat, chatgpt, core, recovery, screen
 from pretend_openai import said
 
 REPO,COMMIT = "maker/tool","c"*40
-DAY,WEEK = 86400,7*86400      # the clock begins on a Monday at noon UTC
+DAY,WEEK = 86400,7*86400
+MONDAY = 1798459200-DAY/2      # the clock begins at noon UTC on this day
 USED = "subscription_sharing_usage_limit_exceeded"
 class Case(ChatCase):
     def setUp(self):
         super().setUp(); self.list = Path(self.path).with_name("words.txt"); self.list.write_text("# made up\nZebracorp\nnorth wind\n",encoding="utf-8")
-        p = patch.dict(os.environ,ATLAS_PRIVATE_WORDS=str(self.list)); p.start(); self.addCleanup(p.stop)
-        self.scoped("w","worker"); self.ok("owner","changes/projects",repo=REPO)
+        p = patch.dict(os.environ,ATLAS_PRIVATE_WORDS=str(self.list),ATLAS_LIVE_STATUS="on"); p.start(); self.addCleanup(p.stop)
+        self.scoped("w","worker"); self.scoped("reader","report"); self.ok("owner","changes/projects",repo=REPO); self.read()
+    def read(self,trouble=None,code=200,private=False):
+        """GitHub as the reader outside Atlas saw it."""
+        self.clock += .01; more = dict(trouble=trouble) if trouble else dict(changes=[])
+        r = self.post("reader","changes/report",repo=REPO,private=private,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),**more); self.assertEqual(code,r.status_code,r.text)
     def see(self,name): return next(a for a in self.get("owner","advisors")["advisors"] if a["name"]==name)
     def switch(self,name,on=True,**more): return self.ok("owner",f"advisors/{name}/switch",revision=self.see(name)["revision"],enabled=on,**({"zone":"UTC","agree":True} if on else {})|more)
     def set(self,name,**more): a = self.see(name); return self.ok("owner",f"advisors/{name}/settings",revision=a["revision"],**dict(dict(per_week=a["per_week"],model=a["model"],stand_in=a["stand_in"]),**more))
@@ -38,7 +43,7 @@ class Limit(Case):
     def test_the_owners_number_and_the_next_week(self):
         self.astra(); one,two = self.ask(),self.ask(); advisors.tick(); advisors.tick()
         self.assertEqual((1,"answered","waiting",0),(len(self.ai.asked),self.q(one)["state"],self.q(two)["state"],self.see("astra")["left"])); self.assertIn("This week's questions are used",self.q(two)["why"])
-        self.clock += 6*DAY+12*3600-1; advisors.tick(); self.assertEqual(1,len(self.ai.asked)); self.clock += 1; advisors.tick(); self.assertEqual("answered",self.q(two)["state"])
+        self.clock = MONDAY+WEEK-1; advisors.tick(); self.assertEqual(1,len(self.ai.asked)); self.clock += 1; advisors.tick(); self.assertEqual("answered",self.q(two)["state"])
         self.set("astra",per_week=0); self.assertIn("0 questions",self.no(409)); self.set("astra",per_week=2); self.ask(); advisors.tick(); self.assertEqual(3,len(self.ai.asked))
         self.set("astra",per_week=1); self.assertEqual(0,self.see("astra")["left"])
     def test_counted_before_it_is_sent(self):
@@ -85,6 +90,13 @@ class Limit(Case):
         self.switch("fable"); self.assertEqual(0,self.see("fable")["left"],"It cannot know what was asked since the copy"); self.clock += WEEK; self.assertEqual(5,self.see("fable")["left"])
         advisors.tick(); self.assertEqual([],self.ai.asked)
 
+    def test_a_backup_older_than_the_advisors(self):
+        self.connect()
+        for t in ("advisors","advisor_questions"): self.sql("DROP TABLE "+t)
+        recovery.check(self.path,self.path+".copy"); self.path += ".copy"; os.environ["ATLAS_DB"] = self.path; self.clock = time.time()
+        self.assertEqual([(False,None,0)]*2,[(x["enabled"],x["agreed_epoch"],x["left"]) for x in self.get("owner","advisors")["advisors"]]); self.no(409)
+        self.connect(); self.astra(); id = self.ask(); advisors.tick(); self.assertEqual(([],"waiting"),(self.ai.asked,self.q(id)["state"])); self.clock += WEEK; self.assertEqual(1,self.see("astra")["left"]); advisors.tick(); self.assertEqual("answered",self.q(id)["state"])
+
 class Causes(Case):
     """ADV-2."""
     def job(self,id="job",needs_review=True): self.ok("owner","tasks",id=id,title="Tidy",needs_review=needs_review); return id
@@ -97,6 +109,21 @@ class Causes(Case):
         self.assertIn("3 times",self.no(409,"w",**why)); self.attempt("job"); id = self.ask("fable",who="w",kind="failures",task="job")
         again = self.ok("w","advisors/ask",question="Put otherwise",**why); self.assertEqual((id,False),(again["question"],again["new"])); self.answers(id)
         again = self.ok("owner","advisors/ask",question="Once more",**why); self.assertEqual((id,False,"answered"),(again["question"],again["new"],again["state"])); self.assertEqual(1,len(self.sql("SELECT 1 FROM advisor_questions")))
+    def test_failures_count_with_and_without_a_review(self):
+        self.fable(); self.set("fable",per_week=9)
+        for id,review in (("plain",False),("checked",True)):
+            self.job(id,review)
+            for _ in range(2): self.attempt(id)
+            self.sql("INSERT INTO attempts(task,number,provider,outcome,evidence) VALUES(?,3,'script','interrupted','stopped')",id); self.assertIn("3 times",self.no(409,"w",advisor="fable",kind="failures",task=id))
+        self.attempt("plain"); one = self.ask("fable",who="w",kind="failures",task="plain"); self.attempt("plain"); self.assertEqual(one,self.ask("fable",who="w",kind="failures",task="plain"),"A fourth failure is the same row")
+        self.job("later",False); self.attempt("later"); self.attempt("later","passed"); self.sql("UPDATE tasks SET status='failed' WHERE id='later'"); self.attempt("later"); self.attempt("later"); self.assertIn("3 times",self.no(409,"w",advisor="fable",kind="failures",task="later"))
+    def test_a_tests_output_asks_nothing(self):
+        self.fable(); self.job(); self.attempt("job"); self.sql("INSERT INTO results VALUES('job',1,'a','b','d',?,'c',1)",advisors.MARK+" which?"); self.assertIn("asks no advisor",self.no(409,"w",advisor="fable",kind="line",task="job"))
+    def test_a_second_sign_in_is_told_and_gets_no_number(self):
+        self.fable(); self.job(); self.scoped("other","worker")
+        for _ in range(3): self.attempt("job")
+        why = dict(advisor="fable",kind="failures",task="job"); id = self.ask("fable",who="w",kind="failures",task="job"); said = self.no(409,"other",**why); self.assertIn("Another sign-in asked about this already",said); self.assertNotIn(str(id),said)
+        self.assertEqual(id,self.ask("fable",who="owner",kind="failures",task="job")); self.get("other",f"advisors/{id}/advice",403)
     def test_a_finished_design_and_a_marked_line(self):
         self.fable(); self.job("plan"); self.no(409,"w",advisor="fable",kind="design",task="plan"); self.no(409,"w",advisor="fable",kind="line",task="plan")
         self.attempt("plan",evidence="As a Question for an advisor: no"); self.no(409,"w",advisor="fable",kind="line",task="plan")
@@ -125,16 +152,60 @@ class Sent(Case):
         self.assertEqual((REPO,COMMIT,["a/b.py"]),(q["project"],q["commit"],q["files"]))
         self.fable(); id = self.ask("fable",**self.files()); claim = self.hold(id)["claim"]; got = self.get("w",f"advisors/{id}/sent?claim={claim}"); q = self.q(id); self.assertEqual((q["about"],q["text"]),(got["about"],got["text"]))
         self.scoped("other","worker"); self.get("other",f"advisors/{id}/sent?claim={claim}",409); self.get("w",f"advisors/{id}/sent?claim={'0'*16}",409)
+    def test_a_claim_does_not_outlive_a_change_of_mind(self):
+        self.fable(); id = self.ask("fable"); claim = self.hold(id)["claim"]; path = f"advisors/{id}/sent?claim={claim}"; revision = lambda name:self.sql("SELECT revision FROM providers WHERE name='claude'" if name=="p" else "SELECT revision FROM controls")[0][0]
+        self.get("w",path); self.switch("fable",False); self.get("w",path,409); self.switch("fable"); self.get("w",path)
+        self.ok("w","providers/claude/pause",reason="quota",detail="Used up"); self.get("w",path,409); self.ok("owner","providers/claude/resume",revision=revision("p")); self.get("w",path)
+        self.ok("owner","controls/stop"); self.get("w",path,403); self.ok("owner","controls/resume",revision=revision("c")); self.get("w",path)
+        self.list.write_text("which of"); self.get("w",path,409); self.list.write_text("zebracorp"); self.clock += advisors.LONGEST; self.assertIn("ran out",self.get("w",path,409)["detail"]); self.give(id,claim); self.assertEqual("answered",self.q(id)["state"])
     def test_at_most_60000_characters_in_all(self):
         self.astra(); about = lambda n:sum(len(self.q(n)[k]) for k in ("about","text")); id = self.ask(**self.files("x")); left = advisors.MOST-about(id)
         id = self.ask(**self.files("x"*(left+1))); self.assertEqual(60_000,about(id)); self.assertIn("too long",self.no(question="Which of the two?",**self.files("x"*(left+2))))
     def test_only_named_files_of_a_public_project(self):
         self.astra(); good = self.files(); file = good["files"][0]
         for bad in ("../x","a/../../x","/etc/passwd","a//b","./a","a/..","C:\\x","a b",""): self.no(**self.files(path=bad))
-        self.no(404,**dict(good,project="maker/other")); self.no(files=[file]); self.no(project=REPO,commit=COMMIT); self.no(**dict(good,commit="main")); self.no(**dict(good,files=[file,file])); self.no(**dict(good,files=[dict(file,path=f"f{n}") for n in range(7)]))
+        self.no(**dict(good,project="maker/other")); self.no(files=[file]); self.no(project=REPO,commit=COMMIT); self.no(**dict(good,commit="main")); self.no(**dict(good,files=[file,file])); self.no(**dict(good,files=[dict(file,path=f"f{n}") for n in range(7)]))
         self.ok("owner","changes/sample"); self.no(**dict(good,project=self.sql("SELECT repo FROM change_projects WHERE simulated=1")[0][0]))
-        self.sql("INSERT INTO change_latest(repo,actor,request_id,payload,tried,trouble) VALUES(?,'r','r','x',1,'not-public')",REPO); self.assertIn("everyone",self.no(**good))
         self.assertEqual([],self.sql("SELECT * FROM advisor_questions"))
+    def test_the_project_has_to_be_public_at_the_last_definite_reading(self):
+        self.astra(); self.fable(); self.set("fable",per_week=9); good = self.files(); one,two = self.ask(**good),self.ask("fable",**good)
+        def stopped(): self.assertIn("public",self.no(**good)); advisors.tick(); self.assertEqual([],self.ai.asked); self.assertIn("public",self.refused(409,"w",f"advisors/{two}/begin"))
+        self.read("unreachable"); self.ask("fable",**good)
+        for trouble in ("not-public","unreachable","limit"): self.read(trouble); stopped()
+        self.read(); self.read(code=403,private=True); stopped(); self.read(); held = self.ask("fable",**good); claim = self.hold(held)["claim"]
+        self.read("not-public"); self.assertIn("public",self.get("w",f"advisors/{held}/sent?claim={claim}",409)["detail"]); self.read(); self.get("w",f"advisors/{held}/sent?claim={claim}")
+        self.sql("UPDATE change_latest SET public=NULL"); stopped(); self.read(); self.sql("UPDATE change_latest SET old=1"); stopped(); self.read()
+        self.ok("owner","changes/projects/remove",repo=REPO,revision=1); stopped(); self.ok("owner","changes/projects",repo=REPO); stopped()
+        self.read(); advisors.tick(); self.assertEqual("answered",self.q(one)["state"])
+    def test_a_project_that_closes_while_the_key_is_renewed(self):
+        self.astra(); id = self.ask(**self.files()); real = chatgpt.answer
+        def late(*a): self.read("not-public"); return real(*a)
+        with patch.object(chatgpt,"answer",late): advisors.tick()
+        self.assertEqual(([],"failed"),(self.ai.asked,self.q(id)["state"])); self.assertIn("public",self.q(id)["why"])
+    def test_a_secret_in_a_file_names_the_line_and_never_the_value(self):
+        self.astra(); half = "Ab3dE6hIj9kLm2nOp5qRs"
+        for text,line,value in (("a = 1\nDB_PASSWORD = 'correct-horse-battery'",2,"horse"),("password:\n  correct-horse",1,"horse"),("x\npassword: |\n  correcthorse\n",2,"horse"),("ok\nt = ('ghp_"+"a"*18+"'\n     '"+"a"*18+"')",2,"aaaa"),
+                ("k = 'ghp_' + '"+"a"*36+"'",1,"aaaa"),("ghp_"+"a"*20+"\\\n"+"a"*16,1,"aaaa"),("x = '"+half+half+"'",1,half),("DB_PASSWORD=correct-horse",1,"horse"),("cfg = {'api_key': \"plain words here\"}",1,"plain"),("ghp_"+"a"*18+"\u200b"+"a"*18,1,"aaaa"),("# token: correct-horse",1,"horse")):
+            with self.subTest(text): said = self.no(**self.files(text)); self.assertIn(f"a/b.py, line {line},",said); self.assertNotIn(value,said)
+        for path in ("a.yaml",".env","Procfile"): self.assertIn("line 2",self.no(**self.files("a: 1\nsecret: correcthorse",path)))
+        self.assertEqual([],self.sql("SELECT * FROM advisor_questions"))
+    def test_ordinary_code_goes(self):
+        here = Path(__file__).parent
+        for name in ("advisors.py","chatgpt.py","chat.py","core.py","loop.py","screen.py","worker_api.py","gate.py","compose.yaml","Dockerfile","index.html","../process/check.py","../SPEC.md","../process/BRIEF.md"): self.assertIsNone(screen.strict((here/name).read_text(encoding="utf-8"),name),name)
+        for text in ("token = given['token']","password: str = None","def f(token=None, key=''): pass","token = secrets.token_hex(8)","return dict(token=token,\n    key=key)","error = 'refresh_token'\nkind = 'client_secret'"): self.assertIsNone(screen.strict(text,"a.py"),text)
+    def test_the_strict_look_is_quick(self):
+        at = time.monotonic()
+        for text in (" "*60000,"password"*7500,"password: "*6000,"\n"*60000,"a'"*30000,"password:"+" "*50000+"\n"*9000,"Aa1-"*15000): screen.strict(text)
+        self.assertLess(time.monotonic()-at,10)
+    def test_what_nobody_sees_does_not_leave(self):
+        self.astra(); id = self.ask(question="One\u200b or\u202e two?",**self.files("a\u200b = 1\u2028b\u3164 = 2\r\n\tc\ufe0f = \u00e9\u00a0\U000e0041")); advisors.tick(); text = self.q(id)["text"]; self.assertEqual(self.ai.asked[0]["input"][0]["content"],text)
+        self.assertTrue(text.startswith("One or two?\n")); self.assertTrue(text.endswith("===\na = 1\nb = 2\n\tc = \u00e9 "),repr(text)); self.assertIn("no visible",self.no(**self.files("\u200b\u3164")))
+    def test_a_private_word_in_any_shape(self):
+        self.astra(); self.list.write_text("Zebracorp\nnorth wind\nAcme\nJos\u00e9x\n",encoding="utf-8")
+        for bad in ("ZebraCorpClient()","ZEBRACORPClient","zebracorpclient","zebracorp2","myzebracorp","northwind.com","north%20wind","north&#32;wind","Zebra-\ncorp","Zebra\ufe0fcorp","Z\u0301ebracorp","z.e.b.r.a.c.o.r.p","\uff3aebracorp","%5Aebracorp","ACMEClient","acme_url","the ACME way","Jose\u0301x","josex","JOSEX1"):
+            for more in (dict(question="See "+bad),self.files("a = 1\n"+bad)):
+                with self.subTest(bad): self.assertIn("list of private words",self.no(**more))
+        self.ask(question="Acmeist verse and a northern window")      # a short word counts alone only
     def test_a_secret_stops_it(self):
         self.astra(); key = "ghp_"+"a"*36
         for bad in (dict(question="Is "+key+" fine?"),dict(question="my password is Hunter2!x"),dict(lean=key),dict(question="gh\u200bp_"+"a"*36),self.files("ok\ntoken = '"+key+"'"),self.files("-----BEGIN PRIVATE KEY-----\n"+"Ab1"*20+"\n-----END PRIVATE KEY-----"),self.files(path=key)): self.assertNotIn(key,self.no(**bad))
@@ -247,6 +318,13 @@ class StandIn(Case):
         self.clock += 3600; self.assertEqual("fable",self.answers(id)["model"]); self.assertEqual(1,self.see("fable")["left"],"One question, counted once")
         self.set("fable",stand_in="opus"); id = self.ask("fable"); self.give(id,self.hold(id)["claim"],"limit","Used up",None); b = self.hold(id); self.assertEqual("opus",b["model"])
         self.give(id,b["claim"],"limit","Used up",None); self.assertEqual("quota",self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0]); self.assertIn("paused",self.refused(409,"w",f"advisors/{id}/begin"))
+    def test_a_reset_in_the_past_is_not_known(self):
+        self.set("fable",per_week=1); id = self.ask("fable")
+        self.give(id,self.hold(id)["claim"],"limit","Used up",None,resets_at=self.clock-1); self.assertIsNone(self.get("w","advisors/next")["question"]); self.clock = MONDAY+WEEK-1; self.refused(409,"w",f"advisors/{id}/begin"); self.clock += 1; self.hold(id)
+    def test_one_question_begins_three_times_at_most(self):
+        id = self.ask("fable")
+        for n in range(advisors.TRIES): self.assertEqual("waiting",self.q(id)["state"]); self.give(id,self.hold(id)["claim"],"limit","Used up",None,resets_at=self.clock+1); self.clock += 2
+        self.assertEqual("failed",self.q(id)["state"]); self.assertIn("3 times",self.q(id)["why"]); self.refused(409,"w",f"advisors/{id}/begin"); self.assertEqual(1,self.see("fable")["left"])
     def test_opus_does_not_get_past_the_owners_number(self):
         self.set("fable",per_week=1,stand_in="opus"); self.answers(self.ask("fable")); self.assertIn("used",self.refused(409,"w",f"advisors/{self.ask('fable')}/begin"))
     def test_the_providers_switch_and_pause_hold_both(self):
