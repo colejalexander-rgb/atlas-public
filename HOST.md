@@ -436,6 +436,43 @@ So a power cut in the evening or at night is told only the next day. Switching o
 
 **To undo it.** `Unregister-ScheduledTask "Atlas check-in"`, delete the check on the website and delete the folder `$HOME\AtlasCheckin`. For a longer absence with the computer off, press **Pause** on the check. The next check-in ends the pause.
 
+## 12. Show what NextDNS blocked
+
+After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
+
+**The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the NextDNS account. It stays in one file on this computer. Atlas never gets it. Never paste it into a chat or a command line.
+
+1. As in section 8 step 1: `ATLAS_LIVE_STATUS=on` in `C:\Atlas\atlas\.env`, then `docker compose up -d --wait` in that folder. Skip this if section 8 or 9 is already done.
+2. Make an empty key file and open it. Copy or create a key under **API** on [NextDNS's account page](https://my.nextdns.io/account), paste it into the window, save and close:
+
+        New-Item -ItemType Directory -Force $HOME\AtlasNextDNS | Out-Null
+        New-Item -ItemType File $HOME\AtlasNextDNS\key | Out-Null
+        icacls "$HOME\AtlasNextDNS\key" /inheritance:d /q
+        notepad $HOME\AtlasNextDNS\key
+
+3. Look at what it would send. This sends nothing. If the account has several profiles, add `--profile` and the ID from NextDNS's Setup page, here and in the lines below. The program refuses a key file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasNextDNS\key` in place of `AtlasReader\token`.
+
+        python C:\Atlas\install\nextdns_reporter.py --print
+
+4. Make its own Atlas sign-in, which can only send readings, and send one real reading:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        (Ask identities @{name='nextdns-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasNextDNS\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasNextDNS\token" /inheritance:d /q
+        python C:\Atlas\install\nextdns_reporter.py --live
+
+5. At each sign-in and every hour:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\nextdns_reporter.py" --live'
+        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1))
+        Register-ScheduledTask "Atlas NextDNS" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
+        Start-ScheduledTask "Atlas NextDNS"
+
+`$HOME\AtlasNextDNS\log.txt` has one line for each run. The counts read unknown when the last reading is over three hours old. The day counts are those of the 24 hours before each day's last reading, so they cannot be added up. The month begins on the first, in UTC.
+
+To switch it off: `Unregister-ScheduledTask "Atlas NextDNS"`, delete the key at NextDNS and the folder `$HOME\AtlasNextDNS`, revoke nextdns-reader-1 under **List identities** and press **Forget nextdns** on the Network page, which also removes its days. After a restore it needs a new sign-in with a new name: repeat step 4 with `nextdns-reader-2`.
+
 ## 13. Stay on the newest main
 
 After the owner says yes, the installed Atlas can update itself. A small program, install/updater.py, runs every minute. It installs only a version of main that GitHub's checks passed, makes a backup and tries the new version on a copy first, and puts the old version and its data back if the new one does not work. Atlas is away for about half a minute. GitHub gets no way into the computer, and the program has no GitHub key. The rules are in [UPDATE-01](process/specs/UPDATE-01.md).
@@ -477,41 +514,41 @@ It installs nothing until you ask in Atlas, for one update or for all of them. R
 
 To remove it: `Unregister-ScheduledTask "Atlas updater"`, and revoke updater-1 under **List identities**. After a restore the updates are off, and the updater needs a new sign-in with a new name, such as `updater-2`.
 
-Reference https://tailscale.com/docs/reference/tailscale-cli/serve
+## 14. Read the AI allowance by itself
 
-## 12. Show what NextDNS blocked
+Atlas's fuel gauge believes a reading of the Claude or Codex allowance for one hour. A small program, install/allowance_reader.py, can send one every 20 minutes. It asks Claude Code and Codex, signed in by you on this computer, for the figures they show you. No model is asked, so it uses none of the allowance. It never opens their sign-in files and sends Atlas four figures: what is left of the week and of the five hours, and when each starts again. It has not been tried with a real account yet. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
 
-After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
+1. See what it can read. This sends nothing. Compare the figures with the account's own usage page. `--provider claude` or `--provider codex` asks only one.
 
-**The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the NextDNS account. It stays in one file on this computer. Atlas never gets it. Never paste it into a chat or a command line.
+        python C:\Atlas\install\allowance_reader.py --print
 
-1. As in section 8 step 1: `ATLAS_LIVE_STATUS=on` in `C:\Atlas\atlas\.env`, then `docker compose up -d --wait` in that folder. Skip this if section 8 or 9 is already done.
-2. Make an empty key file and open it. Copy or create a key under **API** on [NextDNS's account page](https://my.nextdns.io/account), paste it into the window, save and close:
+   "Not found" means that the program itself is not installed for this user. The desktop apps alone may not be enough.
 
-        New-Item -ItemType Directory -Force $HOME\AtlasNextDNS | Out-Null
-        New-Item -ItemType File $HOME\AtlasNextDNS\key | Out-Null
-        icacls "$HOME\AtlasNextDNS\key" /inheritance:d /q
-        notepad $HOME\AtlasNextDNS\key
-
-3. Look at what it would send. This sends nothing. If the account has several profiles, add `--profile` and the ID from NextDNS's Setup page, here and in the lines below. The program refuses a key file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasNextDNS\key` in place of `AtlasReader\token`.
-
-        python C:\Atlas\install\nextdns_reporter.py --print
-
-4. Make its own Atlas sign-in, which can only send readings, and send one real reading:
+2. Make the reader's own sign-in and name it for each provider. Until it is named, Atlas refuses its readings. Leave out the line of a provider you do not want read:
 
         $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
         function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
-        (Ask identities @{name='nextdns-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasNextDNS\token -NoNewline -Encoding ascii
-        icacls "$HOME\AtlasNextDNS\token" /inheritance:d /q
-        python C:\Atlas\install\nextdns_reporter.py --live
+        function Reader($who) { foreach ($r in (Invoke-RestMethod http://127.0.0.1:8876/v1/allowance -Headers @{Authorization="Bearer $owner"}).readers) { if ($r.provider -in $args) { Ask "allowance/$($r.provider)" @{revision=$r.revision; reader=$who} } } }
+        New-Item -ItemType Directory -Force $HOME\AtlasAllowance | Out-Null
+        (Ask identities @{name='allowance-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasAllowance\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasAllowance\token" /inheritance:d /q
+        Reader 'allowance-reader-1' claude
+        Reader 'allowance-reader-1' codex
 
-5. At each sign-in and every hour:
+   The icacls line is explained in section 8. If the program says that other users can read the token, section 8 step 3 says how to take them off, with AtlasAllowance in place of AtlasReader.
 
-        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\nextdns_reporter.py" --live'
-        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1))
-        Register-ScheduledTask "Atlas NextDNS" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
-        Start-ScheduledTask "Atlas NextDNS"
+3. Send one, then look at **Usage** in Atlas:
 
-`$HOME\AtlasNextDNS\log.txt` has one line for each run. The counts read unknown when the last reading is over three hours old. The day counts are those of the 24 hours before each day's last reading, so they cannot be added up. The month begins on the first, in UTC.
+        python C:\Atlas\install\allowance_reader.py
 
-To switch it off: `Unregister-ScheduledTask "Atlas NextDNS"`, delete the key at NextDNS and the folder `$HOME\AtlasNextDNS`, revoke nextdns-reader-1 under **List identities** and press **Forget nextdns** on the Network page, which also removes its days. After a restore it needs a new sign-in with a new name: repeat step 4 with `nextdns-reader-2`.
+4. Every 20 minutes, once. To read only one, write `--provider claude` after the inner closing quote:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\allowance_reader.py"'
+        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 20)
+        Register-ScheduledTask "Atlas allowance" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)) -Force
+
+   `$HOME\AtlasAllowance\log.txt` has one line for each run, with the reason when something could not be read. After an hour without a reading the gauge, when it is on, holds agents back and says that its reading is old. You can still type one in.
+
+To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, and revoke allowance-reader-1 under **List identities**. After a restore repeat step 2 with a new name, such as `allowance-reader-2`.
+
+Reference https://tailscale.com/docs/reference/tailscale-cli/serve

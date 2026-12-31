@@ -118,6 +118,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [BURBLE-01](process/specs/BURBLE-01.md) | Drop zone weather scores as the older Burble app gives them, and Not known for missing or old weather | None, Cole's request of 30 December |
 | [BURBLE-02](process/specs/BURBLE-02.md) | Burble's private settings and drop zone list in Atlas, and weather fetched from two fixed services, switched off | None, Cole's request of 30 December |
 | [BURBLE-03](process/specs/BURBLE-03.md) | The Burble screen: drop zones with word, score and reasons, and the settings | BURBLE-02 |
+| [BURBLE-04](process/specs/BURBLE-04.md) | Burble's live load boards, one press away as the provider's own page | BURBLE-03 |
 | [GIG-03](process/specs/GIG-03.md) | The GigCheck screen on those records | GIG-02 |
 | [GIG-02](process/specs/GIG-02.md) | Atlas keeps the shift log and takes over the older app's records | None, Cole's request of 30 December |
 | [INCOME-01](process/specs/INCOME-01.md) | A place for income experiments, with stop rules | None, roadmap AG6 |
@@ -136,6 +137,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [CREW-02](process/specs/CREW-02.md) | Add an agent or move it to another AI provider on Atlas's page | None, Cole's principle of 28 December |
 | [CHECK-01](process/specs/CHECK-01.md) | An agent's check is held back and counted like any other job | None, Cole's request of 28 December |
 | [FUEL-02](process/specs/FUEL-02.md) | See on Atlas's page whether the week lasts, and set what is kept | None, Cole's request of 28 December |
+| [FUEL-03](process/specs/FUEL-03.md) | The gauge gets fresh readings from the providers' own programs, sent by one sign-in the owner names. Off until then | FUEL-01, FUEL-02. Cole's yes of 30 December to building and merging it. Setting it up waits for Cole |
 | [GIVE-01](process/specs/GIVE-01.md) | Give an agent a job on Atlas's page and see its open jobs | None, Cole's wish of 28 December for agents that run all day |
 | [READ-01](process/specs/READ-01.md) | Agents read the text of their jobs, from any sign-in allowed to create them | Cole's choice of 29 December |
 | [OWN-01](process/specs/OWN-01.md) | Write a custom agent, try it, put it in use and go back | None, Cole's request of 29 December |
