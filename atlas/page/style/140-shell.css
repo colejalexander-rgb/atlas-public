@@ -1,0 +1,12 @@
+/* What is on the page is old: said where the eye is, above the bottom bar on a phone. */
+#old{position:fixed;z-index:1;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--open);border:1px solid var(--warn);border-radius:var(--radius)}#old[hidden]{display:none}#old p{margin:0;font-size:14px;color:var(--ink)}#old button{flex:none}
+.icon{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#menu,.more,#crumb{display:none}header button,#tabs button,#apps button,#workspace>.row button{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+#home{padding:0 6px 0 0;border:0;font-size:20px;font-weight:600;letter-spacing:-.6px}#home:disabled{opacity:1;color:var(--ink);cursor:default}#home .icon{width:26px;height:26px;fill:var(--accent);stroke:none}
+body:not(.signed) .tag{margin-right:auto}body.signed #control>summary,body.signed main>hr{display:none}body.signed #workspace{padding:0;margin:0;border:0;background:none}
+body.signed #tabs button{border-color:transparent;color:var(--soft)}body.signed #tabs [aria-current=true]{color:var(--accent);background:var(--wash)}body.signed #tabs button:hover:not([aria-current=true]){color:var(--ink);background:var(--open);border-color:transparent}
+/* The state of the computers stays on the first screen of every section, with every line that says what is wrong or unknown. */
+body.signed #status article{border-radius:12px;margin:0;padding:9px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}body.signed #status article>*{margin:1px 0;min-width:0;overflow-wrap:anywhere}body.signed #status article>p:not(:only-of-type){flex-basis:100%}body.signed #status article h2{font-size:15px}body.signed #status article p{font-size:13px}body.signed #status:not(:empty){margin:0}body.signed #status article:not(.attention){background:var(--sheet);border-color:var(--line)}
+#controls .primary.danger{border-radius:12px}
+/* The apps, one press apart. */
+#apps{display:flex!important;flex-wrap:wrap;gap:4px}#apps button{padding:8px 14px;color:var(--soft);border-color:transparent}#apps [aria-current=true]{color:var(--accent)}

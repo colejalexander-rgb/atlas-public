@@ -140,9 +140,18 @@ Give the jobs one `workflow` name, and name what each waits for in `needs`. A jo
 
 A task made with `needs_review` waits for an approval from an identity with the `review` scope before the owner can accept it. That identity cannot also work on tasks. After a failure such a task waits before the next attempt, and after three in a row it is held for the owner. `python agents.py` rehearses this with fake programs. [ACTIVATION.md](ACTIVATION.md) lists what must be true before a real provider runs. All of them are off.
 
+## The page
+
+[index.html](index.html) is the frame. [page/script](page/script) and [page/style](page/style) hold the parts, one per area, such as `210-finance.js`. [page_parts.py](page_parts.py) joins them in the order of their names into one script and one style block, and app.py allows that one script by its hash.
+
+- Edit the part of your area. Everything is still one script, so a name at the top of one part is known in all of them and may exist only once.
+- For a new area add a file with a free number. No list has to change.
+- Code from another folder, or code with a test of its own, stays in its file and is named in [page/libraries.json](page/libraries.json). Any such file also needs a line in Dockerfile and in .dockerignore.
+- Then run `node test_ui.cjs`, `python -m unittest test_page_parts` and the `smoke_` file of the area.
+
 ## Look
 
-[DESIGN.md](../DESIGN.md) governs the page. The tokens sit at the top of the style block in index.html. Decisions made for Atlas on 29 December 2026:
+[DESIGN.md](../DESIGN.md) governs the page. The tokens sit at the top of [page/style/010-base.css](page/style/010-base.css). Decisions made for Atlas on 29 December 2026:
 
 - **Color.** Cole approved a grey design and asked for less flashy colors, then set the DESIGN.md palette. Since the Orbit redesign of 30 December 2026 Atlas has its own palette, described at the top of DESIGN.md, with the lavender accent only on what is selected, links and focus. Green, amber and red mark a state, and red also marks the dangerous buttons.
 - **Light theme.** DESIGN.md gives dark values only. The light values here were chosen to match, and smoke_layout.py checks the contrast of both.
