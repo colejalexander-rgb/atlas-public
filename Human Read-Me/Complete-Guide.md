@@ -26,7 +26,7 @@ These pages explain Atlas in everyday language. They are for anyone who wants to
 
 **In one sentence:** Atlas is a private project that will give you one web page for your home computers, your small apps and the work your AI assistants do.
 
-**Where it stands on 31 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. A lot was built in the night to 31 December, and it waits for your yes before it goes on the desktop. No older app is replaced yet.
+**Where it stands on 31 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. Everything built in the night to 31 December has been on it since that day. No older app is replaced yet.
 
 ### Pick what you need
 
@@ -448,7 +448,7 @@ Press a **line**, or the number on it, to read the messages between those two, n
 
 #### Development
 
-**Atlas's own version** comes first. It says which version runs here and what is newer on GitHub. **Pull from main** installs the newest one: a backup and a trial on a copy come first, Atlas is away for about half a minute, and the version before comes back if the new one does not work. This needs a small program on the desktop that is not installed yet. Until then the page says so, and an assistant installs new versions by hand after your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
+**Atlas's own version** comes first. It says which version runs here and what is newer on GitHub. **Pull from main** installs the newest one: a backup and a trial on a copy come first, Atlas is away for about half a minute, and the version before comes back if the new one does not work. A small program on the desktop does this. A version that changes your data, Atlas's settings or a program on the computer always waits for your press, and the page names which. If the program is missing the page says so. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
 
 **Open changes** come next. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
@@ -925,15 +925,17 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 
 ### Getting a newer version
 
-What is merged on GitHub does not reach your desktop by itself. An assistant installs it there after your yes:
+A small program on your desktop brings what is merged on GitHub, once all of GitHub's tests have passed. It does so by itself while nobody uses Atlas, or when you press **Pull from main** on the Development page.
 
-1. You get a list of what changes, what starts by itself afterwards and how to go back.
-2. A backup is made just before, and the new version is tried on a copy of your data.
-3. Atlas is away for about half a minute. Your records stay as they are.
+1. A backup is made just before, and the new version is tried on a copy of your data.
+2. Atlas is away for about half a minute. Your records stay as they are.
+3. If the new version does not work, the version before comes back.
+
+A version that changes your data, Atlas's settings or a program on the computer never comes by itself. The page names which of the three it is and waits for your press.
 
 Going back means the older version together with that backup, so anything recorded since is lost. It also signs out your devices and the limited sign-ins.
 
-A small program that does this at the press of a button, or by itself while nobody uses Atlas, is built. It is not installed, and installing it and letting it run by itself each need your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
+The steps by hand and the switch are in [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main).
 
 ### Bring back one app
 
@@ -1018,8 +1020,8 @@ This page tells you what has been built, how well it has been checked, and what 
 
 - **Built:** Atlas and its companion parts exist and work together on made-up data.
 - **Checked:** the automatic tests pass. That includes the tests that open Atlas in a real web browser.
-- **At home:** Atlas runs on your Windows desktop, in the version of the evening of 30 December 2026. You have signed in from your phone with Face ID.
-- **Not on your desktop yet:** everything built in the night to 31 December. It waits for your yes. [The list is below](#built-in-the-night-to-31-december-2026).
+- **At home:** Atlas runs on your Windows desktop, since 31 December 2026 with everything built in the night before. You have signed in from your phone with Face ID.
+- **New versions:** your desktop now gets them from GitHub, by itself while you are not using Atlas, or when you press the button. One that changes your data, its settings or a program on the computer waits for your press.
 - **Your records:** Finance, Job Search, GigCheck and Burble have pages that can show your own records, once a copy is brought over.
 - **Live data:** Finance can update itself from the bank, and Job Search can fetch new postings, once you switch each on.
 - **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works in Atlas by itself. Claude did one trial job, started by hand.
@@ -1121,14 +1123,13 @@ All of this is on your desktop. The numbers start again at 1 there.
 
 #### Built in the night to 31 December 2026
 
-**None of this is on your desktop yet.** Nearly all of it was tried on made-up data only.
+This has been on your desktop since 31 December. Nearly all of it was tried on made-up data only, so the first days with your own records are the real test.
 
 | Pull requests | What they add |
 |---|---|
 | 69 and 98 | Job Search picks at most five jobs a day, shows them one at a time and shows where each application stands |
 | 107, 113 and 117 | Your limits changed on the page, one page to get ready to apply, and adding a job you found yourself |
 | 119, 125 and 126 | Interviews and offers, which applications get answers, and jobs that are listed again |
-| 128 | Where Atlas looks: employers and search words changed on the page. It comes with the update after the next one |
 | 74, 96 and 120 | Nine more kinds of employer sites are read, and closed jobs leave the list |
 | 93 | A look-only check that nothing you decided in the older Job Search app is missing |
 | 81, 100 and 105 | Finance shows what is left per day, the run rate, each day's spending and what you kept in each month |
@@ -1143,9 +1144,24 @@ All of this is on your desktop. The numbers start again at 1 there.
 | 94 | The count of lines of code follows GitHub |
 | 85, 92, 95, 109, 112, 121, 122 and 123 | The code tidied into smaller parts, ten faults of the page fixed, every page checked in the engine of Safari, and Atlas still quick with years of data |
 | 71, 77, 78 and 83 | GitHub proposes newer versions of the outside code, and nothing changes until one is merged |
-| 73, 75, 76, 80, 87, 89, 97, 104 and 129 | Things that are ready and stay off until you say yes: [the list](#ready-and-off-until-you-say-yes) |
+| 73, 75, 76, 80, 87, 89, 97 and 104 | Things that are ready and stay off until you say yes: [the list](#ready-and-off-until-you-say-yes) |
 
-The numbers that are missing in both tables were guides, plans and small fixes.
+#### On 31 December 2026
+
+This came with the second update of that day.
+
+| Pull requests | What they add |
+|---|---|
+| 128 and 133 | Where Atlas looks for jobs: employers and search words changed on the page, and employers picked by name from a public list |
+| 134 and 139 | A failed bank update says what went wrong. Atlas waits longer for a slow answer and asks again when the bank service is not ready |
+| 135 | You can count hotels and flights as spending |
+| 137 | Employers on Workday are read more slowly, each about once a day |
+| 132 | A Product Owner for Job Search, an agent that proposes improvements and never decides. It is off |
+| 136 | The program for LinkedIn and Indeed runs in a sealed container of its own. It is off |
+| 129 and 138 | Fixes in the small program that updates Atlas, one of them for a false alarm at your first press |
+| 131 | Small faults found by the second security check, among them one in how old backups are thinned out |
+
+The numbers that are missing in these tables were guides, plans and small fixes.
 
 ### How well it has been checked
 
@@ -1155,7 +1171,7 @@ The numbers that are missing in both tables were guides, plans and small fixes.
 
 **On GitHub.** GitHub repeats the tests on every pull request, including the ones that open Atlas in a web browser. It also builds the sealed box that Atlas runs in and starts it with the desktop's own settings.
 
-**A rehearsal of the next update.** On 31 December the next update was practised on a computer in the cloud, with the desktop's own settings and made-up records. Atlas was away for 31 seconds, every record was the same afterwards, and going back to the earlier version worked too. It has not been tried on Windows.
+**The updates of 31 December.** Both were practised first on a computer in the cloud, with the desktop's own settings and made-up records, and going back worked there too. An assistant installed the first one. The second was the first that you started yourself with the button. Atlas was away for about half a minute each time, and every record was the same afterwards.
 
 **A practice move.** On 29 December Atlas was installed on a simulated Linux computer from start to finish, and a backup was restored there. It shows that Atlas can move to another computer if you ever want that.
 
@@ -1196,7 +1212,8 @@ None of these is urgent.
 
 | What | Why it matters | Time |
 |---|---|---|
-| Say yes or no to the next update of your desktop. You get one list of its steps in the project chat | [Everything built in the night to 31 December](#built-in-the-night-to-31-december-2026) is on GitHub only until then | About 5 minutes to read |
+| Set your monthly limit on the Budget card in Finance | "Left per day" stays empty without it | 1 minute |
+| Use Job Search and Finance in Atlas for a normal week, and say what is missing | It decides whether they can take over from the older apps | A few minutes a day |
 | Turn on alerts on your iPhone, if you have not yet: [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) | Atlas can then tell you when a backup, the bank or the job search stops | 5 minutes |
 | Shut the desktop down for one night, when it suits you | It shows that everything missed catches up by itself | None of yours |
 | Finish what is still open in steps 6, 7 and 9 of [HOME.md](../HOME.md). An assistant can guide you | No older app is replaced before step 7 has passed | About two hours, in parts |
@@ -1204,7 +1221,7 @@ None of these is urgent.
 
 ### Ready, and off until you say yes
 
-Each of these is built and does nothing yet. You can take them one at a time, or leave them. They come after the next update, because the desktop does not have them before it.
+Each of these is built and does nothing yet. You can take them one at a time, or leave them.
 
 | What | What it gives you | What it needs from you |
 |---|---|---|
@@ -1212,8 +1229,7 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 | [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | A new password that only you keep, and a Google connection of your own |
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
-| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | To switch it on as a trial, a step of its own after an update that contains it |
-| [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Your yes to install it, and another to let it run by itself. It comes with the update after the next one, and its first use on Windows is a trial |
+| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Your yes to switch it on as a trial, as a step of its own |
 | [Surplus auctions](#apps) | A second income experiment to look at | A free key, typed into its page |
 
 The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.
@@ -1234,7 +1250,7 @@ There are seven milestones. Each is done only when you can see the result yourse
 | Milestone | On 31 December 2026 |
 |---|---|
 | 1. **Safe to rely on.** You can get everything back, even without this computer | Built and on your desktop. A night off, sleep and wake are still to be tried |
-| 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built. The newest pages come with the next update. Then one normal week decides |
+| 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built and on your desktop. One normal week decides |
 | 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is ready and not set up |
 | 4. **Older apps retired**, one at a time, Job Search first | Not started. It follows milestone 2 |
 | 5. **Agents do real work**, inside limits you set | One trial job ran, started by hand. The first two agents are built and work with the pretend AI only |
@@ -1652,7 +1668,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Unverified.** Nobody has checked it yet. It may work or it may not.
 
-**Updater.** A small program that installs a newer Atlas at the press of a button, or by itself. It is built but not installed.
+**Updater.** A small program that installs a newer Atlas at the press of a button, or by itself. It keeps the version before, in case the new one does not work.
 
 ### V
 
