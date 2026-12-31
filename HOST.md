@@ -1,6 +1,6 @@
 # Desktop and phone rehearsal
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 The order of work is in [HOME.md](HOME.md). This page has the detail for its steps 1 to 5. The Linux commands are here so that Atlas can also run on another computer.
 
@@ -169,7 +169,7 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 
 Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
 
-Before going back to a version from before PR 29 (commit 93135364), save the Job Search settings without their `rating` part. Such a version refuses settings that have it, and then fetches nothing. A copy of Atlas made before the part was saved needs no change.
+Before going back to a version from before PR 29 (commit 93135364), save the Job Search settings without their `rating` part. Such a version refuses settings that have it, and then fetches nothing. A copy of Atlas made before the part was saved needs no change. A version older than JOB-09 v3 fetches but rates nothing with settings that have `rarity` in the `rating` part, or a fraction in its `tiers`. After going back to one, save the settings again without `rarity` and with whole numbers in `tiers`. Do it after the restore, because the copy that is put back may hold them.
 
 Beyond those steps, confirm the proxy preserves Host and indicates HTTPS. If rejected, inspect the proxy configuration and keep the allowlist strict. Check /state is disabled and /v1/overview rejects anonymous calls. An unrelated device must be denied. Open the authenticated workspace on iPhone over cellular with Tailscale active. Create one sample, record its ID and revision, refresh on desktop, record a sample pass there and refresh on phone. Repeat in reverse. Verify stale changes fail and only the desktop owner accepts. Restart the sandbox and reconnect both clients. Confirm task counts, acceptance and audit history persist. Revoke the scoped identity and verify denial. Disconnect Tailscale on cellular and verify loss of access. Never use a production credential for this rehearsal.
 
@@ -205,7 +205,7 @@ After the owner says yes, Atlas can stay on the desktop beside the other apps. S
    `-Force` replaces a task of the same name, such as the nightly one from before. After a night off, the copy that was missed is made within an hour of the computer and Docker being ready. A run that finds Docker still starting writes one failed line to `D:\AtlasBackup\log.jsonl`, and the next hour tries again. `python install/desktop_backup.py status D:\AtlasBackup` says how old the newest copy is and fails after 48 hours. With section 9, Status shows a copy over 48 hours old, a failed backup and a restore test over 30 days old. To hear of these on the iPhone, see section 10. To undo: `Unregister-ScheduledTask "Atlas backup"` and `Unregister-ScheduledTask "Atlas restore test"`. The copies stay.
 5. Docker must be started by Windows or the Start menu. Started from an assistant's terminal it ends with that program. Atlas runs only while you are signed in to Windows.
 
-To update: `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between.
+To update: `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between. Going back past some versions needs the Job Search settings saved again: see the end of [New job postings](#new-job-postings).
 
 A restore signs out every limited sign-in and every device with a passkey, and switches providers and agents off, so nothing you removed since can come back. Sign in with the owner token, then add the devices and sign-ins again. What was recorded since the copy is lost. The replaced file stays in the volume as before-restore-DATE.db. If a restore is interrupted, run it again: the old or the new database is in place at every moment. To stop: `docker compose down`, never with `-v`, and `tailscale serve --https=443 off`.
 
@@ -261,10 +261,11 @@ After the owner says yes, the installed Atlas can list the open pull requests of
         function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
         New-Item -ItemType Directory -Force $HOME\AtlasReader | Out-Null
         (Ask identities @{name='pull-request-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasReader\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasReader\token" /inheritance:d /q
         Ask changes/projects @{repo='ACCOUNT/PROJECT'}
 
-   The page does the same under **Add a limited sign-in** and **Choose the projects**.
-3. Try it. The first line only names the projects. The second asks GitHub and shows the answer without sending it to Atlas. The program refuses a token file that other people on the computer can read.
+   The `icacls` line lets the token file keep its own access list, so that a later change to the folder does not reach it. The page does the rest under **Add a limited sign-in** and **Choose the projects**.
+3. Try it. The first line only names the projects. The second asks GitHub and shows the answer without sending it to Atlas. The program refuses a token file that other people on the computer can read. If it does, enter the `icacls` line of step 2 again. Then `icacls "$HOME\AtlasReader\token"` lists who has access. Only your own account, Administrators and SYSTEM belong there. Take any other off with `icacls "$HOME\AtlasReader\token" /remove:g "NAME"`. Codex, for example, can give its group `COMPUTER\CodexSandboxUsers` access to folders in your home.
 
         python C:\Atlas\linux\changes_reader.py
         python C:\Atlas\linux\changes_reader.py --live --print
@@ -291,8 +292,11 @@ After the owner says yes, the installed Atlas can show the real state of the des
         function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
         New-Item -ItemType Directory -Force $HOME\AtlasStatus | Out-Null
         (Ask identities @{name='status-reporter-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasStatus\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasStatus\token" /inheritance:d /q
 
-3. Try it. Name the drives to watch with `--drive`. The first line only shows the reading. The second sends it once and marks it as real. The program refuses a token file that other people on the computer can read.
+   The last line is explained in section 8.
+
+3. Try it. Name the drives to watch with `--drive`. The first line only shows the reading. The second sends it once and marks it as real. The program refuses a token file that other people on the computer can read. Section 8 step 3 says how to take them off, with AtlasStatus in place of AtlasReader.
 
         python C:\Atlas\install\desktop_reporter.py --backup D:\AtlasBackup --drive C:\ --drive D:\ --print
         python C:\Atlas\install\desktop_reporter.py --backup D:\AtlasBackup --drive C:\ --drive D:\ --live
