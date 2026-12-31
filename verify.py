@@ -17,9 +17,9 @@ gates = [
     ("atlas", [python,"-B","acceptance.py"]),
     ("host-readiness", [python,"-B","static_validate.py"]),
     ("jobs", unit), ("experiments", unit), ("gigcheck", ["node","test.js"]), ("burble", ["node","test.js"]),
-    ("finance", unit), ("finance", [python,"-B","demo.py"]), ("finance", ["node","test_figures.js"]), ("finance", ["node","test_plan.js"]),
+    ("finance", unit), ("finance", [python,"-B","demo.py"]), ("finance", ["node","test_figures.js"]), ("finance", ["node","test_plan.js"]), ("finance", ["node","test_pace.js"]),
     ("bridge", unit), ("home", [python,"-B","validate.py"]), ("home", unit), ("network", unit),
-    ("monitoring", ["node","--test","test.mjs"]), ("monitoring", unit), ("sdr", unit), ("media", unit), ("parked", unit), ("linux", unit+["test_backup"]), ("linux", unit+["test_readiness","test_reporter","test_energy","test_dns_reporter","test_checkin","test_service_reporter","test_changes_reader","test_usage"]), ("migration", unit), ("install", unit),
+    ("monitoring", ["node","--test","test.mjs"]), ("monitoring", unit), ("sdr", unit), ("media", unit), ("parked", unit), ("linux", unit+["test_backup"]), ("linux", unit+["test_readiness","test_reporter","test_energy","test_dns_reporter","test_checkin","test_service_reporter","test_changes_reader","test_usage"]), ("migration", unit), ("install", unit), ("template", unit),
     ("atlas", ["node","test_ui.cjs"]), ("atlas", ["node","test_today.js"]), ("atlas", ["node","test_chain.js"]), ("atlas", ["node","test_history.js"])
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
@@ -78,6 +78,9 @@ if __name__ == "__main__":
             if folder == "process":
                 for doc in ("HOST.md", "SPEC.md", "ROADMAP-STATUS.md", "ARCHITECTURE.md", "HOME.md", "README.md", ".dockerignore", ".gitattributes"):
                     shutil.copy(root/doc, tmp)
+            if folder == "template":   # A new project takes these from Atlas.
+                for name in ("DESIGN.md",".gitattributes"): shutil.copy(root/name,tmp)
+                shutil.copytree(root/".github",Path(tmp)/".github")
             for name in folders: shutil.copytree(root/name,Path(tmp)/name,ignore=skip)
             try:
                 done = subprocess.run(cmd,cwd=Path(tmp)/folder,env={**env,**(extra[0] if extra else {})},timeout=600,   # Far above the slowest gate, so only one that hangs is stopped.

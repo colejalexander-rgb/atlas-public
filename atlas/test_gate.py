@@ -90,6 +90,23 @@ class Deciding(unittest.TestCase):
         self.assertEqual(k.decide({**ask(2),"headers":{f"x-{n}":["1"] for n in range(101)}})[0]["action"],"deny")
         k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(READS))); k.decide(ask(1)); self.assertIn("could not be read",k.read(dict(t="body",id=1,data="***"))[1]["why"])
         self.assertEqual(gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"allow":[["GET","/v1/models"]]}))).decide(ask(1,"GET","/v1/models"))[0]["action"],"allow")      # nothing to read
+    def test_only_the_chosen_model_may_be_asked_for(self):
+        """TEAM-2."""
+        def read(chosen,model,provider="claude"):
+            k = gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"models":providers.asked(provider,chosen)}))); k.decide(ask(1)); return k.read(body(1,model=model,messages=[]))
+        for chosen,model,fine in (("sonnet","claude-sonnet-5-6",True),("sonnet","claude-sonnet-5-20260514",True),("sonnet","claude-opus-5-6",False),("sonnet","claude-sonnet-5-6[1m]",False),("sonnet","sonnet",False),("sonnet","claude-3-sonnet",False),("opus","claude-opus-5-6",True),
+                                  ("fable","claude-opus-5-6",False),("claude-opus-5-6","claude-opus-5-6",True),("claude-opus-5-6","claude-opus-5-60",False),("claude-opus-5-6","claude-opus-5x6",False)):
+            with self.subTest(chosen=chosen,model=model):
+                verdict,line = read(chosen,model); self.assertEqual((verdict["action"],line["allowed"]),("allow" if fine else "deny",fine))
+                if not fine: self.assertIn(f"asks for the model {model}, which is not the one chosen",line["why"]); self.assertNotIn("credential",verdict)
+        self.assertIn("another server",(lambda k:(k.decide(ask(1)),k.read(body(1,model="claude-opus-5-6",messages=[],mcp_servers=[]))))(gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"models":"x"}))))[1][1]["why"])
+        for bad in (dict(models="("),dict(models=""),dict(models=3),dict(models=["x"]),dict(models="x"*301)):
+            with self.subTest(bad): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,json.dumps({**READS,**bad}))
+        self.assertRaises(gatekeeper.Bad,gatekeeper.plan,json.dumps({**PLAN,"models":"x"}))      # nothing would look at it
+        for name in ("","--x","gpt-6",None,"claude-.*"): self.assertRaises(providers.Off,providers.asked,"claude",name)
+        stand = dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"); claude = gate.ROUTES["claude"]
+        self.assertEqual(gate.Gate(GATE,claude,SIGN_IN,stand,"x").models,"x"); self.assertIsNone(gate.Gate(GATE,claude,SIGN_IN,stand).models)
+        for route,models in ((claude,""),(dataclasses.replace(claude,reads=None),"x")): self.assertRaisesRegex(providers.Off,"cannot be enforced",gate.Gate,GATE,route,SIGN_IN,stand,models)
     def test_a_run_has_only_so_many_requests_and_the_log_never_holds_the_sign_in(self):
         k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(PLAN))); seen = [k.decide(ask(n)) for n in range(1,6)]
         self.assertEqual([v["action"] for v,_ in seen],["allow"]*3+["deny"]*2); self.assertEqual(seen[3][0]["status"],429); self.assertIn("3 requests",seen[3][1]["why"])
@@ -408,6 +425,14 @@ class Rehearsing(Standing):
         # The reader let every one of its model requests out. What it refused is the program asking Anthropic for settings, which a job does not need.
         self.assertFalse([l for l in g.said if l["path"].startswith("/v1/messages") and not l["allowed"]],g.summary()); self.assertTrue(all(l["method"]=="GET" and l["path"].startswith("/api/") for l in g.said if not l["allowed"]),g.summary())
         self.assertTrue(g.gone and b.gone)
+    def test_the_real_program_gets_the_chosen_model_and_no_other(self):
+        """TEAM-1 and TEAM-2 with the real program: started with a model it asks for that one alone, and the gateway stops any other."""
+        claude = providers.PROVIDERS["claude"]
+        def go(model,allowed):
+            with gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,self.pretend,providers.asked("claude",allowed)) as g, box.Box(CLAUDE,g) as b: code,out,err = self.run_in(b,claude.command("Write the file",effort="low",model=model))
+            return claude.read(code,out),[l for l in g.said if l["path"]=="/v1/messages"]
+        seen,asks = go("sonnet","sonnet"); self.assertEqual(seen.state,"ok",seen); self.assertRegex(seen.model,providers.asked("claude","sonnet")); self.assertTrue(asks and all(l["allowed"] for l in asks),asks)
+        seen,asks = go("opus","sonnet"); self.assertNotEqual(seen.state,"ok"); self.assertTrue(asks and not any(l["allowed"] for l in asks),asks); self.assertIn("not the one chosen",asks[0]["why"])
 
 @unittest.skipUnless(READY and have(CLAUDE),"needs the atlas-box-claude image, which holds the real Claude Code program")
 class Working(Standing,Worker):
