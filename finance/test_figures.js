@@ -291,6 +291,11 @@ test("texts that were asked for before are kept until they are forgotten, and gi
 });
 
 const sumOf = (f) => Math.round(f.transactions.filter((x) => x.kind === "expense" && x.status === "posted").reduce((sum, x) => sum + x.amount * 100, 0)) / 100;
+test("TRAVEL-1 asks about 5,000 rows without cleaning 5,000 marks for each of them", () => {
+  const rows = Array.from({ length: 5000 }, (_, i) => row(`t${i}`, "1.00", i % 2 ? "Harbour Hotel" : "Paper shop")), overrides = Object.fromEntries(rows.map((r) => [`old-${r.id}`, "expense"]));
+  const started = Date.now(), f = work(set({ rows, settings: { profile: { autoWorkTravel: true }, overrides } }));
+  assert.equal(f.travel.rows, 2500); assert.ok(Date.now() - started < 10000);
+});
 test("TRAVEL-1 and TRAVEL-2 what the travel rule leaves out, and what it counts once it is off", () => {
   const rows = [row("h", "90.00", "Hotel"), row("air", "210.50", "Some Airlines", { date: "2026-11-02" }), row("mine", "40.00", "Hotel", { date: "2026-12-20" }), row("w", "30.00", "Hotel", { date: "2026-12-21" }),
     row("back", "-15.00", "Hotel"), row("pend", "7.00", "Hotel", { status: "pending" }), row("s", "9.00", "Paper shop"), row("fund", "50.00", "Online transfer Hotel fund"), row("card", "-8.00", "Hotel refund", { accountId: "k" }), row("credit", "-6.00", "Hotel", { accountId: "k" })], accounts = [account("a", "100.00"), card("k", "-10.00")];

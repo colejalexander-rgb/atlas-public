@@ -1452,7 +1452,8 @@
   // What the rule for work travel decides, whether it is on or off: the payments it keeps out of spending, less the refunds
   // that spending would take off, and the refunds that would count as something else once it is off.
   function travelRows(rows, older, settings) {
-    const under = (on) => ({ ...settings, profile: { ...settings.profile, autoWorkTravel: on } }), on = under(true), off = under(false);
+    // Cleaned once here. A copy that is not would be cleaned again for every row.
+    const under = (on) => sanitizeSettings({ ...settings, profile: { ...settings.profile, autoWorkTravel: on } }), on = under(true), off = under(false);
     const ruled = rows.filter((row) => { const found = older.classifyTransaction(row, on); return found.source === "setup" && found.classification === "reimbursable"; });
     const spent = ruled.filter((row) => older.classifyTransaction(row, off).classification === "expense"), paid = (row) => toNumber(row.amount) > 0;
     const stray = ruled.filter((row) => !paid(row) && ["income", "unresolved_credit"].includes(older.classifyTransaction(row, off).classification));
