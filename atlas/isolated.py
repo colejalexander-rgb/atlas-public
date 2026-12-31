@@ -130,8 +130,8 @@ def first(job):
     at = tests_at(job["id"]); return at if at and job.get("output")==at else None
 CUT = "\n... middle removed ...\n"
 def alone(change,at):
-    """Whether a stored change is whole and is about this one plain file."""
-    top = change.split("\n@@ ",1)[0].split("\n"); return CUT not in change and [x for x in change.split("\n") if x.startswith("diff --git ")]==[f"diff --git a/{at} b/{at}"] and top[-1]==f"+++ b/{at}" and all(x.endswith(" 100644") for x in top if " mode " in x)
+    """Whether a stored change is whole and does nothing but add this one plain file. One that was there before may hold what accepted work rests on."""
+    top = change.split("\n@@ ",1)[0].split("\n"); return CUT not in change and [x for x in change.split("\n") if x.startswith("diff --git ")]==[f"diff --git a/{at} b/{at}"] and top[-1]==f"+++ b/{at}" and "new file mode 100644" in top
 def beside(path,protected):
     """Whether Python would load this in place of a protected file: a folder, a link or a compiled part of the same name."""
     stem = protected.removesuffix(".py"); return stem!=protected and (path==stem or path.startswith(stem+"/") or path.startswith(stem+".") and path.endswith(proof.LOADED) and path!=protected)

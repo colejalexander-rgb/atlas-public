@@ -41,7 +41,7 @@ def missing(output,said):
         if last.re is KNOWN[0] and last[2]: ran = min(ran,max(ran-int(last[2]),sum(x.count(".")+x.count("x") for x in DOTS.findall(end[:last.start()])),len(LINES.findall(end[:last.start()]))))
     except (TypeError,ValueError): return "The test did not say how many tests ran, so it is no pass"
     return None if ran>=least else f"Only {ran} of at least {least} test{'s'[:least>1]} ran, so it is no pass"
-FAILED = re.compile(r"^Ran (\d+) tests? in \S+s\n+FAILED \(([^()\n]+)\)$",re.M)
+FAILED = re.compile(r"^Ran (\d{1,7}) tests? in \S+s\n+FAILED \(([^()\n]+)\)$",re.M)
 def failing(output):
     """Whether tests that were written before the work fail as they should: (why not, None) or (None, what they showed). Only unittest tells a failed check from an error (LINE-03)."""
     seen = list(FAILED.finditer(COLOUR.sub("",output.replace("\r\n","\n"))[-TAIL:]))

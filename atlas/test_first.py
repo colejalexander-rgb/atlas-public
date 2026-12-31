@@ -22,6 +22,7 @@ class Proof(unittest.TestCase):
         for body,why in ((OK+" def test_a(self): self.assertEqual(1,2)\n def test_b(self): nothing\n","1 errors"),(MISSING+" @unittest.skip('x')\n def test_c(self): pass\n","1 skipped"),(MISSING+" @unittest.expectedFailure\n def test_c(self): self.fail()\n","1 expected failures"),
                 (MISSING+" @unittest.expectedFailure\n def test_c(self): pass\n","1 unexpected successes"),("import nothing_like_it\n","1 errors"),("import os\nos._exit(1)\n","without saying"),(OK+" def test_a(self): pass\n","without saying")):
             with self.subTest(body): self.assertIn(why,ran(body)[0])
+    def test_a_number_that_no_program_can_read(self): self.assertIn("without saying",proof.failing("Ran "+"9"*5000+" tests in 0.1s\n\nFAILED (failures=1)\n")[0]); self.assertIsNone(proof.failing("Ran 2 tests in 0.1s\n\nFAILED (failures="+"9"*5000+")\n")[0])
 class Files(unittest.TestCase):
     def test_which_job_writes_tests(self):
         for id,output,want in (("ticket-7-tests","atlas/test_ticket_7.py",True),("ticket-7-2-tests","atlas/test_ticket_7_2.py",True),("ticket-7-tests","atlas/test_core.py",False),("ticket-7","atlas/test_ticket_7.py",False),("x-tests",None,False)): self.assertEqual(output if want else None,isolated.first(dict(id=id,output=output)))
@@ -62,7 +63,7 @@ class Passing(Case):
         self.job("e-tests"); self.ok("t","tasks/e-tests/attempt",revision=1,provider="script",outcome="passed",evidence="typed in",command="c"); self.assertEqual("review",self.review("e-tests",commit=None)["status"])
     def test_atlas_looks_at_the_files_itself(self):
         at = "atlas/test_h.py"
-        for n,diff in enumerate((new("atlas/core.py"),new(at)+new("atlas/core.py"),new(at,"120000"),new(at)+isolated.CUT,f"diff --git a/{at} b/{at}\nold mode 100644\nnew mode 100755\n","d")):
+        for n,diff in enumerate((new("atlas/core.py"),new(at)+new("atlas/core.py"),new(at,"120000"),new(at)+isolated.CUT,f"diff --git a/{at} b/{at}\nindex 1111111..2222222 100644\n--- a/{at}\n+++ b/{at}\n@@ -1 +1 @@\n-x\n+y\n",f"diff --git a/{at} b/{at}\nold mode 100644\nnew mode 100755\n","d")):
             with self.subTest(diff): self.job("h-tests" if not n else f"h{n}-tests",workflow=f"h{n}"); id = "h-tests" if not n else f"h{n}-tests"; self.finish(id,diff=diff.replace("test_h.py",f"test_h{n or ''}.py")); self.assertEqual("review",self.review(id)["status"])
     def test_nobody_can_ask_for_it(self):
         for who in ("owner","t"): self.assertEqual(422,self.post(who,"tasks",id="f-tests",title="x",passes_on=True).status_code)
