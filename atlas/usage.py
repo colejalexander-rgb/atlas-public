@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from fastapi import APIRouter, Header
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 import core
 from core import Request, add_columns, authenticate, fail, mutate, store
 from settings import setting
@@ -96,6 +96,15 @@ class Counted(BaseModel):
     trend:list[tuple[Number,Number]]=Field(min_length=1,max_length=200)
     days:list[tuple[Day,Number]]=Field(max_length=4000)
     rows:list[tuple[Model,Number,Number,Number]]=Field(max_length=40)
+    # The lines of each area at each point of the trend (LOC-01 v4). A reader from before it sends neither.
+    areas:list[Model]|None=Field(default=None,max_length=20)
+    split:list[list[Number]]|None=Field(default=None,max_length=200)
+
+    @model_validator(mode="after")
+    def one_row_for_each_point(self):
+        if (self.areas is None)!=(self.split is None) or self.split is not None and (len(self.split)!=len(self.trend) or any(len(x)!=len(self.areas) for x in self.split)):
+            raise ValueError("The split does not fit the trend")
+        return self
 
 # Only in memory: the reader sends it again every ten minutes, and the built count stands in until then.
 followed = None

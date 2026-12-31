@@ -7,7 +7,7 @@ With --gate a provider's program in that container also gets a gateway to its pr
 """
 import argparse, contextlib, ctypes, json, os, posixpath, secrets, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
 from pathlib import Path
-import screen
+import proof, screen
 from box import NOTES, Bad, Box, quiet
 import gate
 from providers import PROVIDERS, Off, asked, program
@@ -21,6 +21,8 @@ NAMES = 12_000   # characters of a change that is cut that go to the names of it
 WHOLE = 4<<20    # characters of a change that are searched for secrets. That length takes 2 to 7 seconds here, so there is room for a slower computer
 SEARCH = 20      # and the seconds that may take
 LOUD = 32<<20    # bytes a program may print before it is ended, so that it cannot fill the disk
+
+LINKED = "The protected path {} goes through a link, so protecting it means nothing. Name the files themselves"
 
 class Ended(Exception): pass
 class Refused(Ended): """Git would not do something."""
@@ -66,6 +68,18 @@ def inside(path):
     p = posixpath.normpath(path)
     if not path or p.startswith(("/","../")) or p=="..": raise Ended("A protected path must be inside the repository")
     return p
+def linked(tree,protect):
+    """The first protected path that a link leads to or away from, or None. Behind a link other files count, and a job may change those."""
+    tree = Path(tree).resolve()
+    def safe(link):      # where it points, and where that ends, as another link can stand in between
+        said = Path(os.readlink(link)).parts
+        if ".." in said[next((n for n,x in enumerate(said) if x!=".."),0):]: return False      # back out of a folder that may itself be a link
+        return all(any(p==at or p in at.parents for p in (tree/x for x in protect)) for at in (Path(os.path.normpath(link.parent/os.readlink(link))),Path(os.path.realpath(link))))
+    for name in protect:
+        at = tree/name
+        if any(p.is_symlink() for p in (at,*at.parents) if p!=tree and tree in p.parents): return name
+        for folder,dirs,files in os.walk(at):
+            if any((p := Path(folder)/x).is_symlink() and not safe(p) for x in dirs+files): return name
 def alive(folder):
     """Whether the worker that marked this folder still runs, or None if no mark can be read. A job can write marks too, so one that lives is enough."""
     said = []
@@ -137,6 +151,18 @@ def searched(change,lease=None):
                 if lease: lease.check()
                 spent = time.monotonic()-began
                 if spent>SEARCH or lease and spent>1 and lease.left()<2: return None      # so that there is time to say so
+        finally: p.kill()
+PROVER = [sys.executable,"-I","-B",str(Path(__file__).resolve().with_name("proof.py"))]
+def shown_to_run(output,said,lease):
+    """What proof.missing says about a test's output. The pattern is the person's own and can be slow, so it gets a program and a limit of its own."""
+    me,until,given = os.getpid(),time.monotonic()+min(SEARCH,max(1,lease.left()-2)),json.dumps(dict(output=output[-2*proof.TAIL:],said=said)).encode()
+    with subprocess.Popen(PROVER,env=clean("/nonexistent"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,preexec_fn=lambda:tied(me)) as p:
+        try:
+            while time.monotonic()<until:
+                try: said,_ = p.communicate(given,timeout=.1); return json.loads(said) if p.returncode==0 else "The proof of the test could not be read, so it is no pass"
+                except subprocess.TimeoutExpired: given = None
+                lease.check()
+            return "The pattern of the proof took too long, so it is no pass. Make it simpler"
         finally: p.kill()
 LARGE,SLOW = "The change is too large to be searched for passwords and keys, so it cannot pass","The change could not be searched for passwords and keys in time, so it cannot pass"
 def kept(change,lease=None):
@@ -338,6 +364,7 @@ def work(a,token,repo,lease,folder):
         absent = left_out(given,merged(tree,given["inputs"]) if given["workflow"] else ())
         base = build_on(tree,given,folder,lease) or base
         with plain(repo,folder) as g: lay_out(g,base,tree)      # the files go in as they will be recorded, or converted line endings would look like the worker's change
+        if name := linked(tree,a.protect): raise Unfit(LINKED.format(name[:200]))
         home = Path(folder)/"home"; home.mkdir()
         env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
         progress = (Inside if a.box else Progress)(lease,folder,given["checkpoint"]) if a.can_yield else None
@@ -358,12 +385,19 @@ def work(a,token,repo,lease,folder):
         set_aside(folder,fresh)
         guarded = [f for f in changed if any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
         # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
+        env = {**env,"PYTHONUNBUFFERED":"1"}      # or what a test printed could stand after its ending
         tested,text = boxed(a.box,a.test,fresh/"tree",env,lease)[:2] if a.box else run(a.test,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
         if not lease.empty: freed = dict(released="no")
         # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
         wish = next((x.strip() for x in (without(PROVIDERS[a.provider].said(log).replace(token,"[removed]"),a.secrets) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
+        if not problem and a.proof is not None:
+            # From Git and not from the folder, as the test ran there and may have changed it.
+            with plain(repo,folder) as g:
+                added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
+                before,after = ({f:about[:6] for about,_,f in (x.partition("\t") for x in g("ls-tree","-r","-z",at).split("\0")) if f} for at in (base,commit))
+            problem = proof.refused(added,{f for f in added if after.get(f)=="120000"},{f.removesuffix("/__init__.py") for f in before if f in after and f.endswith("/__init__.py")}) or shown_to_run(text,a.proof,lease)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
         log = without(log,a.secrets)
@@ -402,6 +436,7 @@ def main():
     p.add_argument("--stand-in",type=named,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Without it the gateway leads to the provider itself, for the provider's own program alone")
     p.add_argument("--fake",type=named,help="the fake provider command as a JSON list. Without it the provider's own program runs, which needs --box and --gate")
     p.add_argument("--test",type=json.loads,required=True,help='the test command as a JSON list')
+    p.add_argument("--proof",type=named,help='what the test must print to count, as JSON: {} for unittest or pytest, or says and least. See proof.py. A real AI needs it')
     p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
     p.add_argument("--ttl",type=int,default=30)
     p.add_argument("--can-yield",action="store_true",help="the program saves its state and stops when asked. See Progress")
@@ -418,6 +453,8 @@ def main():
             if a.fake is not None and pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
             a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend,models)),[signed]
         real = bool(a.provider) and a.fake is None and a.stand_in is None or None      # a stand-in answers a rehearsal, whichever program asks
+        if a.proof is not None: proof.asked(a.proof)
+        elif real: raise Off("A real AI's result needs the proof that its test ran. Give --proof")
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
@@ -434,7 +471,7 @@ def main():
             with tempfile.TemporaryDirectory(prefix=FOLDER) as folder: report = work(a,token,a.repo,lease,folder)
             print(json.dumps(post(a.base,token,"finish",dict(lease_id=lease.claim["lease_id"],**report),max(0,lease.left()))))
         finally: lease.done.set()
-    except (Ended,Off) as e: sys.exit(str(e))
+    except (Ended,Off,proof.Wrong) as e: sys.exit(str(e))
     except urllib.error.HTTPError as e: sys.exit(f"Atlas refused: {e.code} {e.read(300).decode(errors='replace')}")
     except (OSError,subprocess.SubprocessError) as e: sys.exit(f"Could not run: {e}")
 
