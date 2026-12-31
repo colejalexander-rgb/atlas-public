@@ -21,7 +21,7 @@ def pretend_check(told,mode):
 def pretend_owner(told):
     """What a Product Owner answers, in the form it was asked for. It counts the postings it was given and reads nothing else."""
     n = told.count("\ntitle: ")
-    if '"suggestions"' in told: return json.dumps(dict(note=f"Pretend work. I was given {n} records and looked at none of them.",suggestions=[dict(kind="skill",say="Pretend work. Learn the first skill on the list.",because="It stands first.")]))
+    if '"suggestions"' in told: return json.dumps(dict(note=f"Pretend work. I was given {n} records and looked at none of them.",suggestions=[dict(kind="skill",say=f"Pretend work. Learn {w}.",because="It stands first.") for w in re.findall(r"^word: (.+)$",told,re.M)[:1]]))
     answer = dict(note=f"Pretend work. I was given {n} records and looked at none of them.",notes=f"Pretend notes. Last time there were {n} records.")
     if '"tickets"' in told: answer["tickets"] = [dict(title="Show how old a posting is",notice="Each posting in the list says how many days ago it was first seen.",today="Pretend work. The list shows no age.",checks=["A posting first seen three days ago says 3 days","A posting from today says today"],unchanged="The order of the list.",size="small")]
     return json.dumps(answer)

@@ -73,7 +73,7 @@ def save(req:Save,authorization:str|None=Header(None)):
             first = error.errors()[0]; at = [p for p in first["loc"] if isinstance(p,int)]
             fail(422,"Nothing was saved. "+(f"Answer {at[0]+1}: " if at else "")+{"string_too_short":"a question is empty","string_too_long":"a text is too long","too_long":"40 answers are the most"}.get(first["type"],first["msg"]))
         if any(screen.secret(t) for a in given["answers"] for t in (a["question"],a["answer"],f"{a['question'].rstrip(' ?!.:')}: {a['answer']}")) or screen.secret(given["note"]): fail(422,screen.MESSAGE)
-        if at := next((n for n,a in enumerate(given["answers"],1) if a["share"] and claims.sensitive(a["question"])),None): fail(422,f"Nothing was saved. Answer {at}: an answer about pay, permission to work or you as a person is never sent, so it cannot be allowed for drafts")
+        if at := next((n for n,a in enumerate(given["answers"],1) if a["share"] and claims.kept(a["question"],a["answer"])),None): fail(422,f"Nothing was saved. Answer {at}: an answer about pay, permission to work or you as a person is never sent, so it cannot be allowed for drafts")
         now = held(c)["revision"]
         if now!=req.revision: fail(409,"The answers were changed elsewhere")
         c.execute("INSERT OR REPLACE INTO job_answers VALUES(1,?,?,?)",(now+1,json.dumps(given),core.now()))

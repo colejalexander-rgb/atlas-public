@@ -128,9 +128,9 @@ def career_due(c,o):
     if newest and date.fromisoformat(newest["day"])>=today: return False,"It was tried today"
     if datetime.fromtimestamp(core.now(),ZoneInfo(o["zone"] or "UTC")).hour<o["hour"]: return False,f"It starts from {o['hour']:02}:00"
     if good and today-date.fromisoformat(good["day"])<timedelta(days=A_WEEK): return False,f"The next review is due from {date.fromisoformat(good['day'])+timedelta(days=A_WEEK)}"
+    if why := fuel.halfway(c,PROVIDER): return False,why      # before the text is made, which takes longest
     if made(c,o,LOOK)["stand"]==(good["stand"] if good else ""): return False,"Nothing changed since the last review" if good else "There is nothing to look at yet"
-    why = fuel.halfway(c,PROVIDER)
-    return not why,why
+    return True,None
 def turn(c,o):
     """(kind, None) of the run that may begin now, or (None, why none). A career review goes only when no daily look does, and one of the two waits for the other."""
     if any(state(r)=="asking" for r in runs(c,"agent=? AND state='asking'",o["agent"])): return None,"It is reading now"
@@ -224,13 +224,13 @@ def weighed(text,r):
     except (ValueError,RecursionError): raise Bad("The answer is not in the agreed form") from None
     said = [a.note,*(x for s in a.suggestions for x in (s.say,s.because))]
     if any(screen.hidden(y) for x in said for y in (x,advisors.clean(x))): raise Bad("The answer looks like it holds a password, token or key")
-    tidy = lambda x:briefs.lines(advisors.clean(x)); note = tidy(a.note); given = claims.amounts(r["text"])
+    tidy = lambda x:briefs.lines(advisors.clean(x)); note = tidy(a.note); given = claims.amounts(r["text"]); listed = re.findall(r"^word: (.+)$",r["text"],re.M)
     if not note: raise Bad("The note has no visible text")
     judged = re.search(r"^old_enough: (\d+)$",r["text"],re.M); few = not judged or int(judged[1])<job_results.FEW
-    kept = [s for s in a.suggestions if s.kind=="skill" or not few]; out = len(a.suggestions)-len(kept)
-    strange = lambda text:sorted(set(claims.amounts(text))-set(given))
+    kept = [s for s in a.suggestions if (any(claims.has(s.say,w) for w in listed) if s.kind=="skill" else not few)]; out = len(a.suggestions)-len(kept)
+    strange = lambda text:sorted({n for n in claims.amounts(text) if n not in given}|{w for w,n in claims.spelled(text) if n not in given})
     return dict(note=note,strange=strange(note),suggestions=[dict(kind=s.kind,say=tidy(s.say),because=tidy(s.because),strange=strange(f"{s.say} {s.because}")) for s in kept]),\
-        f"{out} suggestion{'s' if out>1 else ''} about roles or searches left out, as fewer than {job_results.FEW} applications are old enough to judge" if out else None
+        f"{out} suggestion{'s' if out>1 else ''} left out. "+(f"Fewer than {job_results.FEW} applications are old enough to judge, so only a skill on the list is suggested" if few else "A skill that is not on the list is not suggested") if out else None
 def understood(text,kind):
     """The whole answer in the agreed form, or Bad."""
     if m := re.fullmatch(r"\s*```(?:json)?\s*\n(.*)\n\s*```\s*",text,re.S): text = m[1]

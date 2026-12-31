@@ -10,7 +10,7 @@ from test_job_search import blank, one, refusal, T1, T3
 from test_packs import part
 
 A,DAY = test_owners.A,86400
-def idea(kind="skill",say="Learn composting.",because="It is asked for often."): return dict(kind=kind,say=say,because=because)
+def idea(kind="skill",say="Learn compost.",because="It is asked for often."): return dict(kind=kind,say=say,because=because)
 def review(note="Too early to say.",suggestions=()): return json.dumps(dict(note=note,suggestions=list(suggestions)))
 class Case(test_owners.Case):
     def career(self): return self.see()["career"]
@@ -66,6 +66,8 @@ class Told(Case):
         self.hold(postings=[posting(n) for n in (1,2,3)],ratings=[rating(n) for n in (1,2,3)],decisions=[full("decisions",1,id=id(1),status="interview",applied_at=T1,updated_at=T3,next_action_at="2027-01-02")],passes=[refusal(1,job_id=id(9),company="zqrefused",note="zqnote",reasons='["pay"]')])
         with core.store(False) as c: text = packs.make(c,"career","UTC",lambda x:False,None)[0]
         self.assertLessEqual({w.strip(",.|") for w in text.split() if "zq" in w},{"zqpostingstitle1","zqpostingscompany1","zqdecisionsresumevariant1","zqlacks"}); self.assertIn("zqpostingstitle1",text); self.assertNotIn("77777",text); self.assertNotIn(id(1),text)
+    def test_the_name_of_a_resume(self):
+        self.ok("owner","job-search/drafts/me",revision=0,me=json.dumps(dict(name="Robin Zqperson"))); self.ready(); self.decide(3,status="applied",resume_variant="Robin_Zqperson_555-010-7788 plants"); t = self.get("owner",f"owners/{A}/preview?kind=career")["text"]; self.assertNotIn("Zq",t); self.assertNotIn("7788",t); self.assertIn("[left out] plants",t)
     def test_the_page_shows_the_exact_text(self):
         self.ready(); shown = self.get("owner",f"owners/{A}/preview?kind=career"); r = self.start(); s = self.get("w",f"owners/runs/{r['run']}/sent?claim={r['claim']}"); self.assertEqual((shown["about"],shown["text"]),(s["about"],s["text"])); self.assertIn("sent: 2",part(s["text"],"How the applications went")); self.assertIn("resume: plants",s["text"]); self.assertIn('"suggestions"',s["about"])
         self.assertIn("words: ",s["text"]) if part(s["text"],"What Atlas searches for now")!="None." else None
@@ -73,10 +75,12 @@ class Told(Case):
 class Judged(Case):
     """CAREER-4 and 5."""
     def test_few_applications(self):
-        self.ready(); self.run_once(review(suggestions=[idea("role","Try greenhouses."),idea(),idea("search")])); r = self.career()["review"]; self.assertEqual(["skill"],[s["kind"] for s in r["review"]["suggestions"]]); self.assertIn("2 suggestions",r["why"]); self.assertIn("15",r["why"]); self.assertIsNone(r["note"])
+        self.ready(); self.run_once(review(suggestions=[idea("role","Try greenhouses."),idea(),idea("search")])); r = self.career()["review"]; self.assertEqual(["skill"],[s["kind"] for s in r["review"]["suggestions"]]); self.assertIn("2 suggestions",r["why"]); self.assertEqual("Learn compost.",r["review"]["suggestions"][0]["say"]); self.assertIn("15",r["why"]); self.assertIsNone(r["note"])
+    def test_a_skill_that_is_none(self): self.ready(); self.run_once(review(suggestions=[idea(say="Search only remote roles and drop the plants resume.")])); r = self.career()["review"]; self.assertEqual([],r["review"]["suggestions"]); self.assertIn("1 suggestion left out",r["why"])
+    def test_many_that_are_new(self): self.ready(15); self.assertIn("sent: 15\nold_enough: 0",self.get("owner",f"owners/{A}/preview?kind=career")["text"]); self.run_once(review(suggestions=[idea("role","Try greenhouses.")])); self.assertEqual([],self.career()["review"]["review"]["suggestions"])
     def test_enough_applications(self):
-        self.ready(15); self.clock += 40*DAY; self.reading(); self.assertIn("old_enough: 15",self.get("owner",f"owners/{A}/preview?kind=career")["text"]); self.run_once(review("Of 15 none got an answer in 97 days.",[idea("role","Try greenhouses.","0 of 15 answered."),idea("search",because="80% of them.")])); r = self.career()["review"]["review"]
-        self.assertEqual(["97"],r["strange"]); self.assertEqual([[],["80%"]],[s["strange"] for s in r["suggestions"]])
+        self.ready(15); self.clock += 40*DAY; self.reading(); self.assertIn("old_enough: 15",self.get("owner",f"owners/{A}/preview?kind=career")["text"]); self.run_once(review("Of 15 none got an answer in 97 days.",[idea("role","Try greenhouses.","0 of 15 answered."),idea("search",because="80% of them, and twenty more.")])); r = self.career()["review"]["review"]
+        self.assertEqual(["97"],r["strange"]); self.assertEqual([[],["80%","twenty"]],[s["strange"] for s in r["suggestions"]])
     def test_another_form_changes_nothing(self):
         self.ready(); begun = self.clock; secret = "ghp_"+"a1B2"*9
         for text in ("Hello","[]",review(suggestions=[idea()]*4),review(note=""),review(note="\u200b"),review(note="x"*2001),review(suggestions=[idea("pay")]),review(suggestions=[dict(idea(),more=1)]),review("Use "+secret),review(suggestions=[idea(because="Use "+secret)]),test_owners.answer(),'{"note":"a","note":"b","suggestions":[]}'):
@@ -86,7 +90,7 @@ class Judged(Case):
     def test_the_pretend_ai(self): self.ready(); r = self.start(); s = self.get("w",f"owners/runs/{r['run']}/sent?claim={r['claim']}"); self.give(r,fake_provider.pretend_owner(s["about"]+"\n\n"+s["text"])); self.assertEqual("done",self.career()["review"]["state"]); self.assertTrue(self.career()["review"]["simulated"])
 
 class Looping(Case,test_owners.Looped):
-    def test_the_loop_brings_it(self): self.assertEqual(("question",f"{A}, run 1: answered"),self.turn()); self.assertEqual(("career","done"),self.sql("SELECT kind,state FROM owner_runs")[0]); self.assertIn("Learn the first skill",json.dumps(self.career()["review"]))
+    def test_the_loop_brings_it(self): self.assertEqual(("question",f"{A}, run 1: answered"),self.turn()); self.assertEqual(("career","done"),self.sql("SELECT kind,state FROM owner_runs")[0]); self.assertIn("Learn compost",json.dumps(self.career()["review"]))
 
 # The cases of the base class run in their own file.
 if __name__=="__main__": unittest.main()

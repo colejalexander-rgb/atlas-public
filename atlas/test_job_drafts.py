@@ -1,9 +1,9 @@
 """JOB-24: what a draft is sent, when it may, and how its answer is judged. The owner of this test is made up."""
-import json, os, unittest
+import json, os, shutil, unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from unittest.mock import patch
-import claims, core, fake_provider, job_drafts, recovery
+import claims, core, fake_provider, job_drafts, job_me, recovery
 from test_job_day import id, many
 from test_job_search import one, own
 from test_packs import Area, part
@@ -45,7 +45,7 @@ class Facts(Case):
         self.assertEqual((0,"",[]),tuple(self.get("owner",B+"/me")[k] for k in ("revision","name","resumes"))); self.facts(); self.assertEqual(me(),{k:v for k,v in self.get("owner",B+"/me").items() if k in me()})
         self.assertIn("elsewhere",self.refused(409,"owner",B+"/me",revision=0,me=json.dumps(me()))); self.ok("owner",B+"/me",revision=1,me='{"name":""}')
         self.ready(); d = self.whole(said(changes=[change("Zqchanged watering")],letter=[dict(text="Zqletter",sources=["R1"])])); self.ok("owner",f"{B}/runs/{d['draft']}/settle",revision=d["revision"],n=0,text="Zqmine")
-        logs = json.dumps([self.sql(f"SELECT * FROM {t}") for t in ("request_log","audit","events")]); self.assertFalse([w for w in ("Zq","zq","greenhouse","Excel","plants before") if w in logs]); self.assertNotIn("Zq",json.dumps(self.get("owner","overview")))
+        self.ask(2,questions="Zqasked?",resume="plants"); logs = json.dumps([self.sql(f"SELECT * FROM {t}") for t in ("request_log","audit","events")]); self.assertFalse([w for w in ("Zq","zq","greenhouse","Excel","plants") if w in logs]); self.assertNotIn("Zq",json.dumps(self.get("owner","overview")))
     def test_what_is_refused(self):
         for words,given in (("Two resumes",me(resumes=[dict(name="a",text="x"),dict(name="A",text="y")])),("lines",me(facts="x\n"*201+"y\n"*5)),("characters",me(facts="x"*601)),("resumes.0.name",me(resumes=[dict(name=" ",text="x")])),("password",me(facts="password: hunter22x")),("Nothing",me(other=1))): self.assertIn(words,self.refused(422,"owner",B+"/me",revision=0,me=json.dumps(given)))
         self.assertEqual(0,self.get("owner",B+"/me")["revision"])
@@ -62,9 +62,16 @@ class Sent(Case):
     def test_the_owners_details_stay_here(self):
         self.ready(); t = self.preview()["text"]; self.assertFalse([w for w in ("Robin","robin","Zq","zq","@","010","example.com","example.org") if w in t],t)
         self.assertEqual(["R1: [left out]","R2: [left out]","R3: Seedling grower, Example Nursery, 2019 to 2023","R4: Helped with watering 400 trays a day","R5: Kept stock lists in Excel"],part(t,"The person's resume").split("\n")); self.assertIn("F1: I once repaired a greenhouse pump.\nF2: Mail me at [left out]",t); self.assertIn("title: Seed Packer\nemployer: Garden 1",t)
-        for given in ("+1 555.010.7788","5550107788","555-010-7788","robin zqperson","ZQPERSON, Robin","https://x.example/a?b=c","linkedin.com/in/robin","a.b@example.com","a [at] b.com"):
-            with self.subTest(given): self.assertEqual("Call [left out] now",job_drafts.without(f"Call {given} now",me(contact=["linkedin.com/in/robin","ZQPERSON, Robin"])))
-        self.assertEqual("In 2019 to 2023 I sold 1,500,000 seeds",job_drafts.without("In 2019 to 2023 I sold 1,500,000 seeds",me()))
+        for given in ("555‑010‑7788","555–010–7788","(555) 010 – 7788","+44 20 7946 0958","555-010-7788x12","robin.design/work","robin.xyz","bit.ly/abc","ROBIN J. ZQPERSON","robin q zqperson","robin_zqperson","+1 555.010.7788","5550107788","555-010-7788","robin zqperson","ZQPERSON, Robin","https://x.example/a?b=c","linkedin.com/in/robin","a.b@example.com","a [at] b.com"):
+            with self.subTest(given): self.assertEqual("Call [left out] now",job_me.without(f"Call {given} now",me(contact=["linkedin.com/in/robin","ZQPERSON, Robin"])))
+        self.assertEqual("In 2019 to 2023 I sold 1,500,000 seeds",job_me.without("In 2019 to 2023 I sold 1,500,000 seeds",me()))
+        for text in ("ASP.NET, VB.NET/C#, Node.js/React and Socket.io","Grown 2019-2023 in 3 places","The robin sang"): self.assertEqual(text,job_me.without(text,me()))
+        self.assertEqual("[left out]_resume and [left out]",job_me.without("Bo_Li_resume and Bo Q. Li",me(name="Bo Li")))
+        self.answers(("Who knows Robin Zqperson?","Mail robin.zqperson@example.com",True)); t = self.preview(questions="May we call you Robin Zqperson at (555) 010-7788?")["text"]; self.assertFalse([w for w in ("Robin","Zq","zq","010") if w in t],t); self.assertIn("A1: ",t); self.assertIn("Q1: ",t)
+    def test_a_line_that_looks_like_a_secret_stops_it(self):
+        with patch.object(job_drafts.screen,"hidden",lambda x:"pump" in x): self.facts(); self.assertIn("password",self.preview(code=422)["detail"])
+    def test_an_answer_that_says_it_itself(self):
+        for q,a in (("What are you currently earning?","61000"),("Anything else?","I need H-1B sponsorship"),("Anything else?","I make $61,000"),("Anything else?","About 30 dollars an hour")): self.assertIn("never sent",self.refused(422,"owner","job-search/apply/answers",revision=0,answers=json.dumps(dict(answers=[dict(question=q,answer=a,share=True)],note=""))))
     def test_only_what_the_list_names(self):
         """Every other thing Atlas knows of the job holds a word of its own."""
         self.ready(); self.decide(1,status="shortlisted",note="zqnote",next_action="zqnext"); self.answers(("Tools?","Zyshared",True),("Hobby?","zqunshared",False)); t = self.preview()["text"]; self.assertNotIn("zq",t); self.assertIn("A1: Tools? Zyshared",t); self.assertNotIn(id(1),t)
@@ -112,7 +119,8 @@ class May(Case):
         self.assertEqual([200,409,409,409],sorted(codes)); self.assertEqual([(1,)],self.sql("SELECT count(*) FROM draft_runs"))
     def test_one_press_sent_twice_and_one_that_is_under_way(self):
         self.ready(); a,b = (self.post("owner",f"{B}/postings/{id(1)}",rid="same",questions=FORM).json() for _ in range(2)); self.assertEqual(a,b); self.assertIn("under way",self.refused(409,"owner",f"{B}/postings/{id(1)}"))
-        self.ok("owner",f"{B}/runs/{a['draft']}/withdraw"); self.assertEqual(3,self.see()["left"]["today"]); r = self.begin_(self.ask()); self.refused(409,"owner",f"{B}/runs/{r['draft']}/withdraw"); self.refused(409,"w",f"{B}/runs/{r['draft']}/begin",provider="claude")
+        self.ok("owner",f"{B}/runs/{a['draft']}/withdraw"); self.assertEqual(3,self.see()["left"]["today"]); r = self.begin_(self.ask()); self.refused(409,"owner",f"{B}/runs/{r['draft']}/withdraw"); self.refused(409,"w",f"{B}/runs/{r['draft']}/begin",provider="claude"); self.assertIn("under way",self.refused(409,"owner",f"{B}/postings/{id(1)}"))
+    def test_a_clock_set_back_gives_none_extra_today(self): self.ready(); [self.whole(said(),n) for n in (1,2,3)]; self.clock -= DAY; self.assertEqual(0,self.see()["left"]["today"])
     def test_the_allowance(self):
         """Also with the gauge off, as it is here."""
         self.ready(); path = f"{B}/postings/{id(1)}"; self.assertEqual([(0,)],self.sql("SELECT enabled FROM fuel WHERE provider='claude'"))
@@ -121,7 +129,7 @@ class May(Case):
     def test_each_stop_keeps_a_text_here(self):
         self.ready(); r = self.begin_(self.ask()); self.text(r)
         for off,on in ((lambda:self.agree(False),self.agree),(lambda:self.provider(False),self.provider),(lambda:self.sql("UPDATE providers SET paused='quota',detail='Used up' WHERE name='claude'"),lambda:self.sql("UPDATE providers SET paused=NULL"))): off(); self.text(r,409); on(); self.text(r)
-        self.facts(facts="Other"); self.assertIn("changed since",self.text(r,409)["detail"]); self.facts(); self.text(r,409); self.assertTrue(self.one(r["draft"])["older"]); self.ok("owner","controls/stop"); self.get("w",f"{B}/runs/{r['draft']}/sent?claim={r['claim']}",403)
+        self.facts(facts="Other"); self.assertIn("changed since",self.text(r,409)["detail"]); self.assertTrue(self.one(r["draft"])["older"]); self.facts(); self.text(r); self.ok("owner","controls/stop"); self.get("w",f"{B}/runs/{r['draft']}/sent?claim={r['claim']}",403)
     def test_an_end_that_is_unclear_is_not_repeated(self):
         self.ready(); r = self.begin_(self.ask()); self.clock += job_drafts.LONGEST; d = self.one(r["draft"]); self.assertEqual("unclear",d["state"]); self.assertIn("in time",d["why"]); self.text(r,409); self.assertIsNone(self.get("w",B+"/next")["draft"]); self.assertEqual("done",self.give(r,said())["state"],"The work was done by then"); self.refused(409,"w",f"{B}/runs/{r['draft']}/give",claim=r["claim"],outcome="failed",text="x")
         r = self.begin_(self.ask(2)); self.assertEqual("unclear",self.give(r,"Nobody knows",outcome="unclear")["state"]); self.assertIsNone(self.get("w",B+"/next")["draft"])
@@ -136,10 +144,12 @@ class May(Case):
 class Judged(Case):
     """DRAFT-6 and 7."""
     def test_a_claim_that_no_line_supports(self):
-        self.ready(); d = self.whole(said(changes=[change("Led watering of 900 trays a day with Kubernetes")])); p = d["parts"][0]; self.assertEqual({("number","900"),("name","Kubernetes"),("more","Led")},{tuple(m) for m in p["marks"]}); self.assertFalse(p["ready"])
+        self.ready(); d = self.whole(said(changes=[change("Led watering of 900 trays a day with Kubernetes")])); p = d["parts"][0]; self.assertEqual({("number","900"),("name","Kubernetes"),("more","Led"),("soft","Helped")},{tuple(m) for m in p["marks"]}); self.assertFalse(p["ready"])
         self.assertEqual(("Helped with watering 400 trays a day",[["R4","Helped with watering 400 trays a day"]],["Led","900","Kubernetes"]),(p["was"],p["sources"],p["added"])); self.assertTrue(d["simulated"])
         settle = lambda text,rev:self.ok("owner",f"{B}/runs/{d['draft']}/settle",revision=rev,n=0,text=text)["revision"]; rev = settle("Watered 400 trays a day",d["revision"]); p = self.one(d["draft"])["parts"][0]; self.assertEqual(("Watered 400 trays a day",True),(p["mine"],p["ready"])); self.assertIn("Led",p["text"])
         self.refused(409,"owner",f"{B}/runs/{d['draft']}/settle",revision=d["revision"],n=0,text="x"); self.refused(404,"owner",f"{B}/runs/{d['draft']}/settle",revision=rev,n=77,text="x"); self.assertIn("password",self.refused(422,"owner",f"{B}/runs/{d['draft']}/settle",revision=rev,n=0,text="password: hunter22x")); rev = settle("",rev); self.assertFalse(self.one(d["draft"])["parts"][0]["ready"]); settle(None,rev); self.assertEqual((None,False),tuple(self.one(d["draft"])["parts"][0][k] for k in ("mine","ready")))
+    def test_more_made_of_the_same_work(self):
+        self.ready(); d = self.whole(said(changes=[change("Watered 400 trays a day")],letter=[dict(text="I ran the greenhouse and was in charge of watering.",sources=["R4"])])); self.assertEqual([["soft","Helped"]],d["parts"][0]["marks"]); self.assertFalse([p for p in d["parts"] if p["ready"]])
     def test_an_honest_one_is_ready(self):
         self.ready(); d = self.whole(said(changes=[change("Helped water 400 trays a day")],answers=[dict(question="Q3",text="I helped with watering 400 trays a day.",sources=["R4"])],letter=[dict(text="I kept stock lists in Excel, and I would like to do the same at Garden 1.",sources=["R5"])],lacks=["A driving licence"]))
         ready = {p.get("question") or p["kind"]:(p["ready"],p["marks"]) for p in d["parts"]}; self.assertEqual((True,[]),ready["change"]); self.assertEqual((True,[]),ready["Describe your experience with plants"]); self.assertEqual((True,[]),ready["letter"]); self.assertEqual(["A driving licence"],d["lacks"]); self.assertEqual("missing",ready["Why do you want this job?"][1][0][0]); self.assertFalse(ready["Why do you want this job?"][0])
@@ -168,7 +178,10 @@ class Copy(Case):
         self.ready(); self.whole(said()); self.begin_(self.ask(2)); self.ask(3); recovery.check(self.path,self.path+".copy"); self.path += ".copy"; self.assertEqual([(None,None)],self.sql("SELECT agreed,agreed_to FROM draft_rules")); self.assertEqual(["done","unclear","unclear"],[s for s, in self.sql("SELECT state FROM draft_runs ORDER BY seq")]); self.assertEqual(1,len(self.sql("SELECT * FROM job_me")))
     def test_job_search_alone(self):
         """The facts of the copy come back. The yes and the drafts stay as they are now."""
-        self.ready(); self.ask(); old = self.path+".old"; __import__("shutil").copy(self.path,old); self.facts(facts="Later"); self.agree(False); self.ok("owner",f"{B}/runs/1/withdraw"); recovery.one(self.path,old,"job-search",self.path+".new"); self.path += ".new"
+        self.ready(); self.ask(); old = self.path+".old"; shutil.copy(self.path,old); self.facts(facts="Later"); self.agree(False); self.ok("owner",f"{B}/runs/1/withdraw"); recovery.one(self.path,old,"job-search",self.path+".new"); self.path += ".new"
         self.assertEqual([(None,)],self.sql("SELECT agreed FROM draft_rules")); self.assertEqual([],self.sql("SELECT * FROM draft_runs")); self.assertIn("pump",self.sql("SELECT data FROM job_me")[0][0])
+    def test_a_draft_does_not_outlive_the_facts_it_was_made_from(self):
+        """Bringing the app back moves the revisions back, so they cannot tell."""
+        self.ready(); old = self.path+".old"; shutil.copy(self.path,old); self.facts(facts="Zqwrong"); self.ask(); recovery.one(self.path,old,"job-search",self.path+".new"); self.path += ".new"; p = patch.dict(os.environ,ATLAS_DB=self.path); p.start(); self.addCleanup(p.stop); self.assertIn("changed since",self.get("w",B+"/next")["why"]); self.facts(facts="Right"); self.assertIn("changed since",self.get("w",B+"/next")["why"])
 
 if __name__=="__main__": unittest.main()

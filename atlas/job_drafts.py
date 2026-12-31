@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Header
 from pydantic import AfterValidator, Field, StringConstraints, ValidationError
 import advisors, briefs, chat, claims, controls, core, fuel, job_apply, job_list, job_store, packs, pauses, screen
+from job_me import LEFT, me, without
 from core import Request, Rev, Strict, authenticate, fail, mutate, store
 
 router = APIRouter(prefix="/v1/job-search/drafts")
@@ -21,7 +22,6 @@ POSTING = 15_000      # of them for the posting's own text
 LINES,LINE = 200,600  # lines of one resume or of the facts, and characters of one
 QUESTIONS = 30
 CHANGES,LETTER = 5,3000
-LEFT = "[left out]"   # stands where a contact detail was
 RULE = 1              # raise it when the same list comes to mean more than before
 # What the owner says yes to. Nothing else is put into the text.
 SENT = [("The job",["title","employer","place","pay, as your list shows it",f"the first {POSTING:,} characters of its text"]),
@@ -54,7 +54,7 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS draft_rules(one INTEGER PRIMARY KEY CHECK(one=1), revision INTEGER NOT NULL, agreed REAL, agreed_to TEXT, zone TEXT,
         per_day INTEGER NOT NULL, per_week INTEGER NOT NULL, again INTEGER NOT NULL, model TEXT NOT NULL)""")
     c.execute("INSERT OR IGNORE INTO draft_rules VALUES(1,1,NULL,NULL,NULL,3,10,1,'sonnet')")
-    # state: waiting, asking, done, failed or unclear. facts: the revisions of the facts and answers it was made from. parts: the draft, with what the owner made of it.
+    # state: waiting, asking, done, failed or unclear. facts: the mark of the facts and answers it was made from. parts: the draft, with what the owner made of it.
     c.execute("""CREATE TABLE IF NOT EXISTS draft_runs(seq INTEGER PRIMARY KEY AUTOINCREMENT, revision INTEGER NOT NULL, job TEXT NOT NULL, state TEXT NOT NULL, why TEXT, at REAL NOT NULL, day TEXT NOT NULL, week TEXT NOT NULL,
         began REAL, expires REAL, ended REAL, worker TEXT, claim TEXT, provider TEXT NOT NULL, model TEXT NOT NULL, answered_by TEXT, real INTEGER, resume TEXT NOT NULL, facts TEXT NOT NULL, mark TEXT NOT NULL,
         about TEXT NOT NULL, text TEXT NOT NULL, asked TEXT NOT NULL, parts TEXT, lacks TEXT)""")
@@ -70,10 +70,6 @@ class Me(Strict):
     contact:list[Text(300,1)]=Field(default=[],max_length=20)      # taken out of everything that is sent, as the name is
     resumes:list[Resume]=Field(default=[],max_length=10)
     facts:Text(20_000)=""
-NOBODY = dict(name="",contact=[],resumes=[],facts="")
-def me(c):
-    row = c.execute("SELECT revision,data FROM job_me").fetchone()
-    return dict(revision=row[0],**json.loads(row[1])) if row else dict(revision=0,**NOBODY)
 class SaveMe(Request):
     revision:int=Field(ge=0,strict=True)
     me:str=Field(max_length=800_000)      # Me as JSON text. The request log keeps its digest only
@@ -101,17 +97,6 @@ def save_me(req:SaveMe,authorization:str|None=Header(None)):
 # ─── What is sent ────────────────────────────────────────────────────────────
 def mark(): return hashlib.sha256(core.stringify([RULE,SENT,NEVER]).encode()).hexdigest()[:16]
 def rows(text): return [x for x in (" ".join(l.split()) for l in briefs.lines(advisors.clean(text)).split("\n")) if x]
-MAIL = re.compile(r"[^\s@<>()\[\],;:]+\s?(?:@|\[at\]|\(at\))\s?[^\s@<>()\[\],;:]+",re.I)
-LINK = re.compile(r"(?:https?://|www\.)\S+|\b(?:[\w-]{1,63}\.){1,4}(?:com|org|net|io|dev|me|edu|info|ai|app|co|us|tech|site|online)(?:/\S*)?(?!\w)",re.I)
-PHONE = re.compile(r"(?<![\w$])(?:\+?\d{1,3}[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}(?!\w)")
-def without(text,m):
-    """A text of the owner's without the contact details they listed, and without anything that looks like one."""
-    for listed in sorted([m["name"],*m["contact"]],key=len,reverse=True):
-        if parts := re.findall(r"\w+",listed): text = re.sub(r"(?<!\w)"+r"[\W_]*".join(map(re.escape,parts))+r"(?!\w)",lambda x:"\n".join([LEFT]*(x[0].count("\n")+1)),text,flags=re.I)      # a line stays a line
-    # The parts of a name stand alone too, such as in a file name or a heading.
-    for part in re.findall(r"\w{3,}",m["name"]): text = re.sub(rf"(?<!\w){re.escape(part)}(?!\w)",LEFT,text)
-    for shape in (MAIL,LINK,PHONE): text = shape.sub(LEFT,text)
-    return re.sub(rf"(?:{re.escape(LEFT)}[^\S\n]*[,|·•/-]*[^\S\n]*)+{re.escape(LEFT)}",LEFT,text)
 def asked(questions,answers):
     """Each question of the form as (what stands on the page, ID it is sent under or None, the saved answer or None)."""
     given = [q[:500] for q in rows(questions)]
@@ -129,6 +114,9 @@ def picked(c,p,row,text,m,name):
     if not name: name = next((r["name"] for r in job_apply.compared(job_store.saved(c)[1],row["title"],text)),None) or (next(iter(texts)) if len(texts)==1 else fail(409,"Choose a resume first"))
     if name not in texts: fail(409,f"Atlas does not have the text of the resume {name}. Put it into Settings, or choose another")
     return name,texts[name]
+def standing(c):
+    """The mark of the owner's facts and answers as they are now. Revisions would not do: bringing back an older copy moves them back."""
+    return hashlib.sha256(core.stringify([{k:v for k,v in x.items() if k!="revision"} for x in (me(c),job_apply.held(c))]).encode()).hexdigest()[:16]
 def made(c,id,questions,resume,letter):
     """What a draft for this job would be sent now, and what its answer is judged by."""
     p = job_list.listed(c,id); row = job_store.rows(c,"postings","id=?",p["id"])[0]; m,own = me(c),job_apply.held(c)
@@ -136,7 +124,7 @@ def made(c,id,questions,resume,letter):
     if not posting.strip(): fail(409,"Atlas has no text of this posting, so there is nothing to write a draft for")
     name,resume_text = picked(c,p,row,posting,m,resume); form = asked(questions,own["answers"])
     lines = {f"R{n}":x for n,x in enumerate(rows(without(resume_text,m)),1)}|{f"F{n}":x for n,x in enumerate(rows(without(m["facts"],m)),1)}
-    shared = [a for a in own["answers"] if a.get("share") and a["answer"] and not claims.sensitive(a["question"])]
+    shared = [a for a in own["answers"] if a.get("share") and a["answer"] and not claims.kept(a["question"],a["answer"])]
     lines |= {f"A{n}":" ".join(rows(without(f"{a['question']} {a['answer']}",m))) for n,a in enumerate(shared,1)}
     of = lambda letter:"\n".join(f"{k}: {v}" for k,v in lines.items() if k[0]==letter) or "None."
     job = [("title",row["title"]),("employer",row["company"]),("place",row["location"]),("pay",job_list.pay(p)[0])]
@@ -146,7 +134,7 @@ def made(c,id,questions,resume,letter):
     text = "\n\n".join(f"=== {k} ===\n{v}" for k,v in parts)
     if any(screen.hidden(x) for x in lines.values()): fail(422,screen.MESSAGE)
     if len(WORDS)+len(text)>MOST: fail(422,f"This is too long to send. All of it together may have {MOST:,} characters")
-    return dict(job=p["id"],resume=name,about=WORDS,text=text,form=form,lines=lines,letter=letter,facts=f"{m['revision']}.{own['revision']}")
+    return dict(job=p["id"],resume=name,about=WORDS,text=text,form=form,lines=lines,letter=letter,facts=standing(c))
 
 # ─── Whether it may ──────────────────────────────────────────────────────────
 COLS = ("revision","agreed","agreed_to","zone","per_day","per_week","again","model")
@@ -177,7 +165,7 @@ def barred(c,r):
     """Why the text of this draft may not leave, or None."""
     if why := closed(c): return why
     if r["mark"]!=drafting(c)["agreed_to"]: return "This text was made for an older list than the one you said yes to. Withdraw it and ask again"
-    if r["facts"]!=f"{me(c)['revision']}.{job_apply.held(c)['revision']}": return "Your facts or answers changed since. Withdraw it and ask again"
+    if r["facts"]!=standing(c): return "Your facts or answers changed since. Withdraw it and ask again"
 def ready(c,r): return barred(c,r) or fuel.halfway(c,r["provider"])
 
 # ─── The owner asks ──────────────────────────────────────────────────────────
@@ -186,7 +174,7 @@ class What(Strict):
     resume:Text(100,1)|None=None
     letter:bool=True
 class Preview(What): request_id:str|None=Field(default=None,max_length=96)
-class Ask(Request,What): digested:ClassVar=("questions",)
+class Ask(Request,What): digested:ClassVar=("questions","resume")
 @router.post("/postings/{id}/preview")
 def preview(id:str,req:Preview,authorization:str|None=Header(None)):
     """What would leave now, to the letter. Nothing is stored or sent."""
@@ -349,7 +337,7 @@ def shown(c,r):
     s,parts = state(r),json.loads(r["parts"]) if r["parts"] else []
     why = ready(c,r) if s=="waiting" else r["why"] if s==r["state"] else "No answer came back in time. It may still have used the allowance"
     return dict(draft=r["seq"],revision=r["revision"],state=s,why=why,at_epoch=r["at"],ended_epoch=r["ended"],resume=r["resume"],model=r["model"],answered_by=r["answered_by"],simulated=not r["real"],
-        parts=[dict(p,n=n,ready=is_ready(p)) for n,p in enumerate(parts)],lacks=json.loads(r["lacks"]) if r["lacks"] else [],older=r["facts"]!=f"{me(c)['revision']}.{job_apply.held(c)['revision']}")
+        parts=[dict(p,n=n,ready=is_ready(p)) for n,p in enumerate(parts)],lacks=json.loads(r["lacks"]) if r["lacks"] else [],older=r["facts"]!=standing(c))
 @router.get("")
 def overview(authorization:str|None=Header(None)):
     with store(False) as c:
