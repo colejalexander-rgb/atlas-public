@@ -120,7 +120,9 @@ def records(kind:Literal[tuple(KINDS)],after:int=0,limit:int=Query(500,ge=1,le=1
         authenticate(c,authorization,"owner")
         found = rows(c,kind,"rowid>? ORDER BY rowid LIMIT ?",after,limit)
         full = len(found)==limit
-        return dict(rows=found,yours=sorted({*(id for k,id in mine(c) if k==kind),*(id for id, in c.execute("SELECT id FROM job_theirs WHERE kind=?",(kind,)))}),after=c.execute(f"SELECT rowid FROM job_{kind} WHERE id=?",(found[-1]["id"],)).fetchone()[0] if full else None)
+        # What the older app last said of the rows the owner's changes stand on or before: what waits, or else what was there first.
+        older = {**{id:row for (k,id),row in mine(c).items() if k==kind and row},**{id:json.loads(d) for id,d in c.execute("SELECT id,data FROM job_theirs WHERE kind=?",(kind,))}}
+        return dict(rows=found,older=list(older.values()),yours=sorted({*(id for k,id in mine(c) if k==kind),*(id for id, in c.execute("SELECT id FROM job_theirs WHERE kind=?",(kind,)))}),after=c.execute(f"SELECT rowid FROM job_{kind} WHERE id=?",(found[-1]["id"],)).fetchone()[0] if full else None)
 # These ask for nothing more, whatever next step was once written on them.
 OVER = ("rejected","withdrawn","closed","passed")
 @router.get("/due")
