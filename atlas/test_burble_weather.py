@@ -113,7 +113,9 @@ class Leaving(Case):
         with patch.dict(os.environ,{"RELAY_BURBLE_WEATHER":"on"}): self.assertFalse(self.weather()["fetching"])
         self.assertEqual([],Services.seen)
     def test_only_the_list_leaves(self):
-        self.weather(); self.assertEqual([FILE,FORECAST],self.paths()); everything = json.dumps(Services.seen)
+        self.weather(); self.assertEqual([FILE,FORECAST],self.paths()); seen = [(path,q,{k.lower():v for k,v in head.items()}) for path,q,head in Services.seen]
+        for _,_,head in seen: self.assertRegex(head.pop("host"),r"^127\.0\.0\.1:\d+$")   # the test's own address, whose port may hold any digits
+        everything = json.dumps(seen)
         for private in ("12.34","30.98","12.35","30.99","Example","9000","synthetic-owner","150"): self.assertNotIn(private,everything)
         for path,q,head in Services.seen:
             head = {k.lower():v for k,v in head.items()}
