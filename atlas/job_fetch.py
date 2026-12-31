@@ -221,11 +221,13 @@ def held_job(c,id):
     if not held or not row: return None
     text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
     return dict(held,description=text[0] if text else ""),row
+DRIVEN = ("bucket","loc_note","commute_min")                 # what the drives in the settings say of a posting (JOB-24)
 def today(held,row,settings):
     """The row with job family, seniority, pay and place as today's settings judge them. What was kept stays kept."""
     job = posting.Job(held["source"],held["external_id"],held["company"],held["title"],held["url"],held["location"] or "",held["description"],work_mode_hint=held["work_mode_hint"])
+    place = posting.where(job,settings)
     return dict(row,family=gate.job_family(job.title,job.description,settings,None),senior=int(bool(gate.title_exclusion(job.title,settings)[1])),
-        salary_lane=gate.salary_lane(row["sal_min"],row["sal_max"],settings["pay"]),loc_weight=posting.where(job,settings).weight)
+        salary_lane=gate.salary_lane(row["sal_min"],row["sal_max"],settings["pay"]),loc_weight=place.weight,bucket=place.bucket,loc_note=place.note,commute_min=place.minutes)
 def rate_found(only=None):
     """Rate what Atlas's fetch added and no copy holds: what has no rating yet, or all of it after the settings or an
     answer "Needs experience I don't have" changed. only: one posting, just added by the owner (JOB-16). A rating that fails leaves the posting as it was."""
@@ -243,7 +245,7 @@ def rate_found(only=None):
         with store() as c: jobs = [job for id in ids[start:start+BATCH] if (job := held_job(c,id))]
         made = []
         for held,row in jobs:
-            try: made.append((held["id"],scoring.stored(held,today(held,row,settings),settings,core.now(),stock,lessons)))
+            try: now = today(held,row,settings); made.append((held["id"],{**scoring.stored(held,now,settings,core.now(),stock,lessons),**{n:now[n] for n in DRIVEN}}))
             except Exception as error: failed += 1; print("Job rating failed:",type(error).__name__,file=sys.stderr)
         with store() as c:
             # A copy may have taken a posting over since it was read. Its rating stays.
@@ -308,7 +310,7 @@ def ask_all(web):
             keep(c,data)
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
-    makes_near = "local" in settings and not local.problem(settings); data["near_since"] = (data.get("near_since") or moment()) if makes_near else None      # for the comparison
+    makes_near = "local" in settings and not local.problem(settings) and bool(settings["local"]["kinds"].keys()-{*settings["local"]["off"]}); data["near_since"] = (data.get("near_since") or moment()) if makes_near else None      # for the comparison
     web.slow = left_alone(data); results,added = [],0
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day

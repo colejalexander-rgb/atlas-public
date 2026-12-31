@@ -25,7 +25,7 @@ MODULES = tuple("""
     passkeys
     gig
     chat
-    job_store job_search job_decisions job_copy job_day job_limits job_apply job_talks job_results job_fetch job_add job_places job_known
+    job_store job_search job_decisions job_copy job_day job_limits job_options job_apply job_talks job_results job_fetch job_add job_places job_known
     ledger ledger_edit bank
     burble
     resale income auctions
