@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for one reading of each account compared with its usage page.*
+
 ## FUEL-03 v1
 
 30 December 2026. From Cole's yes that evening to building automatic readings of the Claude and Codex allowance. FUEL-01 and FUEL-02 left them out. The way each one is read and the numbers below are Claude's proposals. Cole approved the merge that evening. The question was put because a limited sign-in gets something new it can be allowed to do. Owner acceptance is pending.

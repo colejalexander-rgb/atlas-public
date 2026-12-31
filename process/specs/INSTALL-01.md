@@ -1,6 +1,8 @@
 # Guided Windows inventory and installation rehearsal
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## INSTALL-01 v1
 

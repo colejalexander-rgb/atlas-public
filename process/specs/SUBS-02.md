@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## SUBS-02 v1
 
 31 December 2026. Requested by the owner on 30 December 2026. Follows [SUBS-01](SUBS-01.md), whose figures it shows, and [FIN-09](FIN-09.md). Owner acceptance is pending.

@@ -1,6 +1,8 @@
 # The loop that keeps the agents working
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for the owner's written yes and a reviewed change before it starts a real AI.*
 
 ## LOOP-01 v1
 

@@ -50,7 +50,7 @@ Besides pending rows, old balances and the like, spending is not complete when o
 - The newest transaction of all accounts is more than 7 days old.
 - One open account has been silent for longer than usual. Usual is its longest gap in the half year before its newest row, and at least 7 days. An account with rows on fewer than 4 days in that half year has no usual gap yet, and is only doubted after 95 days.
 
-So a savings account with interest every month gives no doubt, and a card used daily gives one after a week. A new account with few rows that stops can go unnoticed for up to 95 days, as long as another account goes on. A gap that was itself caused by lost rows counts as usual.
+A new account with few rows that stops can go unnoticed for up to 95 days while another account goes on. A gap caused by lost rows counts as usual.
 
 A retirement balance is in doubt after 100 days. A loan without a balance that can be read makes the loans and the net worth Not known.
 
@@ -60,7 +60,7 @@ These are kept as they were, for the owner to decide.
 
 | Rule | What it does |
 |---|---|
-| Interest on a loan | Is rounded to the cent at each payment in floating point. An exact half cent can go the wrong way: 16,425.00 at 6.5 percent for 27 days is 78.975, and 78.97 is used. This is the only place found where floating point moves a shown figure |
+| Interest on a loan | Is rounded to the cent at each payment in floating point. An exact half cent can go the wrong way: 16,425.00 at 6.5 percent for 27 days is 78.975, and 78.97 is used. The only such place found that moves a shown figure |
 | A loan's balance | Is the balance after the last payment. Interest since then is not in it |
 | A card paid too much | Counts as debt, because the sign of a card's balance is dropped. A doubt names the card |
 | A card without a balance | Its available amount counts as debt. A doubt says so |

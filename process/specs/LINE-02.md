@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: practice. Waits for the update on the desktop and the first real jobs. The Test Engineer and the release step come later.*
+
 ## LINE-02 v1
 
 31 December 2026. The second part of "a main sdlc flow of connected agents" that the owner asked for and approved on 30 and 31 December. It refines LINE-01, OWNER-01 and AGENT-01. Owner acceptance is pending.

@@ -108,8 +108,7 @@ async function checkStatus(){
 const seenAs=t=>String(t).replace(/(?![\n\t]|\r\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/gu,c=>'⟨U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')+'⟩')
 // A job that writes a design has this one file (LINE-02), as isolated.py says it. Its result is that file and is read as text, not as a change.
 const isDesign=t=>!!t&&t.output==='process/designs/'+t.id+'.md'
-// The whole text of the one new file that a change adds, or null where the change is anything else, or was cut.
-// The text of a design, if the change is that one plain new file and nothing else.
+// The whole text of a design, if the change is that one plain new file, or null where it is anything else or was cut.
 function newFile(diff,path){
  const [head,body,more]=String(diff).split(/\n@@ -0,0 [^\n]*@@\n/)
  if(body==null||more!=null||(head.match(/^diff --git /gm)||[]).length!==1||!head.split('\n').includes('new file mode 100644')||!head.endsWith('\n+++ b/'+path))return null

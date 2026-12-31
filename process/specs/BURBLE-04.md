@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a real board opened by the owner.*
+
 ## BURBLE-04 v1
 
 30 December 2026. Follows [BURBLE-03](BURBLE-03.md). Part of CONTINUITY-01, for roadmap G7. Requested by the owner on 30 December 2026. Owner acceptance is pending.

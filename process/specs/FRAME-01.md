@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's look on the desktop and the iPhone.*
+
 ## FRAME-01 v1
 
 31 December 2026. Requested by the owner on 31 December 2026: "when i click to open the app, atlas UI still takes up %40 of the screen on desktop", no Settings tab is in sight to configure an app, "atlas and each app will have their own settings", and "build it so you can get to atlas settings from app settings, and vice versa". The owner saw a picture of the new layout beside the old one and said "app screen looks much better". Refines ORBIT-01 (ORB-2, ORB-3, ORB-14), UI-01 and PAGE-01. Owner acceptance in use is pending.

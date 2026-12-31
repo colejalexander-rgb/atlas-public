@@ -1,6 +1,8 @@
 # Home network blocking and monitoring
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: aside. Waits for a computer that is always on. NextDNS took its place for now.*
 
 ## NET-01 v1
 

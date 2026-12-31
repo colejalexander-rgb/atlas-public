@@ -1,6 +1,8 @@
 # Implement, review and retry within limits
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for a real provider, after the steps in atlas/ACTIVATION.md.*
 
 ## AGENT-01 v1
 

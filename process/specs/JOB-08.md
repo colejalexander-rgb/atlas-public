@@ -1,6 +1,8 @@
 # Atlas's own job search compared with the older app
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for a week of both apps side by side on the owner's lists.*
 
 ## JOB-08 v1
 

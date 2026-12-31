@@ -1,6 +1,8 @@
 # Agents read the text of their jobs
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice.*
 
 ## READ-01 v1
 

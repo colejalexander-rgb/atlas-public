@@ -1,6 +1,8 @@
 # Atlas keeps the finance records
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## FIN-01 v1
 

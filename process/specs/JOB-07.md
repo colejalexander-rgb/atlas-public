@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a look at every source. Workday refuses automated visitors, so the older app still reads it.*
+
 ## JOB-07 v2
 
 30 December 2026. Follows [JOB-03](JOB-03.md), which holds the rules, and [JOB-04](JOB-04.md) and [JOB-06](JOB-06.md), which keep the records and the decisions. Part of CONTINUITY-01, for roadmap G2. Requested by the owner on 30 December 2026. Owner acceptance is pending.

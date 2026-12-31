@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: aside. Waits for the owner's word, a password and a Google connection.*
+
 ## SAFE-02 v1
 
 31 December 2026. Requested by the owner on 30 and 31 December 2026: an encrypted copy of Atlas's backup in Google Drive, with restic and rclone. Refines C6, C8 and SAFE-01. Owner acceptance is pending.

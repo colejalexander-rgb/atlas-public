@@ -1,7 +1,7 @@
-"""Join the pages of this folder into Complete-Guide.md and Complete-Guide.html. Edit the pages, never the joined files.
+"""Join the pages of this folder into Complete-Guide.html. Edit the pages, never the joined file.
 
-  python combine.py          say whether the joined files are out of date. Exit code 1 if they are
-  python combine.py --write  build both again. Needs: python -m pip install markdown
+  python combine.py          say whether the joined page is out of date. Exit code 1 if it is
+  python combine.py --write  build it again. Needs: python -m pip install markdown
 """
 import base64, hashlib, html, re, sys
 from pathlib import Path
@@ -67,9 +67,9 @@ def sections():
     return [("Contents",top,[])]+[(page.name,body(page,text),heads) for page,_,text,heads in parts]
 
 
-def joined(marked=False):
-    """The Markdown of the whole guide. Marked, a comment before each part says which one starts."""
-    out = [(f"<!-- part {name} -->\n\n" if marked else "")+text for name,text,_ in sections()]
+def joined():
+    """The Markdown of the whole guide. A comment before each part says which one starts."""
+    out = [f"<!-- part {name} -->\n\n{text}" for name,text,_ in sections()]
     return out[0]+"\n\n"+"\n\n---\n\n".join(out[1:])+"\n"
 
 
@@ -116,7 +116,7 @@ END = '</main><a class="top" href="#contents">Contents</a></body></html>\n'
 def web():
     """One web page that works without a connection: the pictures are inside it."""
     import markdown
-    text = joined(marked=True)
+    text = joined()
     found = DIAGRAM.search(text)
     if found:
         drawn = re.search(r"source ([0-9a-f]{64})",DRAWN.read_text("utf8"))
@@ -160,14 +160,13 @@ def current(page):
 
 def outdated():
     """What must be built again. Needs nothing beyond Python."""
-    md,page = HERE/"Complete-Guide.md",HERE/"Complete-Guide.html"
-    stale = [p.name for p,right in ((md,lambda t:t==joined()),(page,current)) if not p.is_file() or not right(p.read_text("utf8"))]
-    return [f"Human Read-Me/{n} is out of date. Run python combine.py --write in that folder" for n in stale]
+    page = HERE/"Complete-Guide.html"
+    if page.is_file() and current(page.read_text("utf8")): return []
+    return ["Human Read-Me/Complete-Guide.html is out of date. Run python combine.py --write in that folder"]
 
 
 if __name__=="__main__":
     if sys.argv[1:]==["--write"]:
-        (HERE/"Complete-Guide.md").write_text(joined(),"utf8",newline="\n")
         (HERE/"Complete-Guide.html").write_text(web(),"utf8",newline="\n")
     elif sys.argv[1:]: sys.exit(__doc__)
     if late := outdated(): sys.exit("\n".join(late))

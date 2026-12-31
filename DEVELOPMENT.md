@@ -4,7 +4,7 @@
 
 ## Using less AI
 
-1. **Find the smallest relevant source.** Search tracked paths and headings first. For example, run `git grep -n -E '^\| G3 \||^## GIG-' -- process/REQUIREMENTS.md process/specs` for the offer calculator. Read the matched row, its current spec, linked dependencies and affected tests. Skip generated copies, historical reviews and unrelated packages unless the task needs them.
+1. **Find the smallest relevant source.** Search tracked paths and headings first. For example, run `git grep -n -i 'offer' -- process/STATUS.md process/specs` for the offer calculator. Read the matched row, its current spec, linked dependencies and affected tests. Skip generated copies, historical reviews and unrelated packages unless the task needs them.
 2. **Keep one working record.** Use the existing issue or PR. Capture the original example and exclusions once. Link that record from the handoff. Group closely related fixes under the same outcome. Avoid a second agent independently rebuilding the same solution.
 3. **Spend reasoning on uncertainty.** Use a script for repeatable calculations and a focused test while iterating. Keep full logs locally. Return the failing assertion and relevant lines. Retry after a change in evidence or implementation. Run the required full gates on the candidate and preserve independent review.
 4. **Resume across providers.** Record task ID, base and tested SHA, changed paths, result or first failing check, and one next command in the existing handoff format. On return compare `git diff --stat <tested-sha> HEAD` and inspect uncommitted work. If history diverged, reconcile before continuing. Never send raw private logs to another provider.
@@ -71,7 +71,7 @@ For a large or risky change.
 4. Test each criterion, including applicable denial, replay, restore and isolation paths. Record command, environment, tested SHA, actual result and skips. Keep simulated and live evidence separate. A skip remains unverified.
 5. For a large or risky change, a separate reviewer, by default a second Claude session, compares the baseline request and spec with the entire diff and reruns key checks. Record reviewer, reviewed SHA, gaps by ID and retest evidence. Revisit affected checks after fixes. Self-review leaves independent review open.
 6. Show the user the agreed example and any deviations. Record acceptance, rejection or pending status with the decision source. Keep merge, release and live verification separate. For an authorized release, record the prior version, verify a restore before data changes, smoke-test the released revision and compare with expected results. On failure stop writes, revert the change, restore affected data if needed and repeat the checks.
-7. Update the project docs, requirement index and [roadmap](ROADMAP-STATUS.md). Write a dated GitHub handoff in process/handoffs with commit, evidence, open risks and next action. Only the reviewed writer reconciles it against a freshly read brief. A stale or conflicting update stays pending.
+7. Update the state line of the spec, the pages the change makes wrong and, if the next step changed, the [roadmap](ROADMAP-STATUS.md). Write a dated GitHub handoff in process/handoffs with commit, evidence, open risks and next action. Only the reviewed writer reconciles it against a freshly read brief. A stale or conflicting update stays pending.
 
 ## What runs automatically
 
@@ -98,14 +98,6 @@ GitHub's Dependabot proposes newer versions of the packages, images and actions 
 A new version waits 7 days before it is proposed, because a bad one is usually found by then. A package that another one's update needs can be younger.
 
 The desktop gets a merged version with its next update. Once the updater of [UPDATE-01](process/specs/UPDATE-01.md) is switched on, that can be minutes after the merge, so merge only what may go live. A new folder with pinned code must be added to the settings file: `python process/updates.py` fails until it is. To change a Python package by hand, edit atlas/requirements.in and run the command written in it.
-
-## Requirement index
-
-See the [full register](process/REQUIREMENTS.md). The pilot below refines G2.
-
-| ID | Request and scope | Implementation | Evidence and gaps | Next action |
-| --- | --- | --- | --- | --- |
-| JOB-01 | [Weekly response rates, v1](SPEC.md#job-01-v1) | PR 5 at 8c77854afe2e | [Report tests](jobs/test_report.py): JOB-01a and b passed locally on 495ed610ef4a. JOB-01c was added in review and passed locally in the commit that adds it. Original request is in roadmap v9, section G. No live evidence or accepted deviations. | Independent audit, then fresh-session recovery. |
 
 ## Checking a decision
 

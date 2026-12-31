@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for the loop's step for drafts, the first real job and the owner's yes.*
+
 ## JOB-25 v1
 
 31 December 2026. The second part of the plan named in [JOB-24](JOB-24.md). Follows [JOB-19](JOB-19.md) and [JOB-20](JOB-20.md). Refines [OWNER-01](OWNER-01.md): beside its one run a day, the Job Search Product Owner may have one career review a week. Owner acceptance is pending.

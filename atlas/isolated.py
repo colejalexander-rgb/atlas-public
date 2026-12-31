@@ -329,7 +329,7 @@ def build_on(tree,given,folder,lease=None):
     with plain(tree,folder) as g:
         g("read-tree",head)
         for i in given["inputs"]:
-            if i["diff"] is None and i["task"]==f"{given['workflow']}-design": raise Unfit(f"The design {i['task']} was recorded by hand, so there is no file to build from")
+            if i["diff"] is None and i["task"]==f"{given.get('task')}-design" and git(tree,"cat-file","-t",f"{head}:{DESIGN.format(i['task'])}",check=False).strip()!="blob": raise Unfit(f"The design {i['task']} was recorded by hand, so there is no file to build from")
             if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
             if known := there(tree,i["base"]) and there(tree,i["commit"]): accepted(tree,i,lease)
             if i["task"] in done: continue      # left_out() names it

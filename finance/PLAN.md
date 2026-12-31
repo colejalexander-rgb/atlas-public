@@ -63,7 +63,7 @@ Kept as it was. The app calculates in floating point, so an exact half cent, or 
 
 | Place | Example |
 |---|---|
-| The monthly part of a commitment that comes every few months | 0.29 every 2 months is 0.145, and 0.14 is used. In 9,173 of the 300,000 amounts up to 3,000.00 the half cent goes down |
+| The monthly part of a commitment that comes every few months | 0.29 every 2 months is 0.145, and 0.14 is used |
 | Planned to date, room for this week, and the average, by the same division | A limit of 0.29 after 15 of 30 days is 0.14 |
 | The day the cash ends | The daily amount is added up unrounded. 12.00 at 1.20 a day ends on day 11, not 10. 120.00 ends on day 100 |
 | Whether two charges are alike, within 20 percent or 10.00 | 40.08 and 50.10 are exactly 20 percent apart and are not alike. 60.00 and 75.00 are |

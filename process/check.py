@@ -10,7 +10,7 @@ import rules
 from rules import identity, mapping
 
 ROOT = Path(__file__).resolve().parent.parent
-# A new spec goes beside the others of its kind, here and in the tables of SPEC.md and REQUIREMENTS.md, not at the end. Then two branches can each add one.
+# A new spec goes beside the others of its kind, not at the end. Then two branches can each add one.
 SPECS = {
     'process/specs/POOL-01.md': ('ebaecbf3a576', 'POOL-01 v1', {'W1','W2','W3','W4','W5','W6','G1','G2','G3','G4','D1','D2','D3'}),
     'SPEC.md#p0-v1--28-december-2026': ('ebaecbf3a576', 'P0 v1', {'FLOW-1','TRACE-1','MEM-1'}),
@@ -131,6 +131,7 @@ SPECS = {
     'process/specs/UPDATE-01.md': ('5dbb9aadb2cb', 'UPDATE-01 v1', {'FRESH-1','FRESH-2','FRESH-3','FRESH-4','FRESH-5','FRESH-6','FRESH-7','FRESH-8','FRESH-9'}),
     'process/specs/REF-01.md': ('6801a4c6a4b9', 'REF-01 v1', {'REF-1','REF-2','REF-3','REF-4','REF-5'}),
     'process/specs/DEV-02.md': ('f163fa9014a7', 'DEV-02 v1', {'DEV-10','DEV-11','DEV-12','DEV-13','DEV-14','DEV-15','DEV-16'}),
+    'process/specs/DOCS-01.md': ('a196bb38bb41', 'DOCS-01 v1', {'DOC-1','DOC-2','DOC-3','DOC-4','DOC-5','DOC-6','DOC-7','DOC-8'}),
     'process/specs/DEV-03.md': ('3d2af021011e', 'DEV-03 v1', {'DEV-17','DEV-18','DEV-19','DEV-20','DEV-21','DEV-22','DEV-23'}),
 }
 

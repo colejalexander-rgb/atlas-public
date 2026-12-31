@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for the owner's setup, sign-in and yes at the computer.*
+
 ## TEAM-03 v1
 
 31 December 2026. On 31 December the owner read what is left before agents are useful, and answered: skip the trial week, full steam ahead. This prepares the connection, switched off. It refines GATE-03 and TEAM-01 and needs PROOF-01. The sign-in, the installation and the first run stay the owner's own steps at the computer. Owner acceptance is pending.

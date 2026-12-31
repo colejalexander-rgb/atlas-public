@@ -1,8 +1,8 @@
-> **Historical snapshot from 27 December 2026.** Bills and runway were added later in bills.py. For the current state see [ROADMAP-STATUS.md](../ROADMAP-STATUS.md).
+> **Historical snapshot from 27 December 2026.** Bills and runway were added later in bills.py. For the current state see [STATUS.md](../../process/STATUS.md).
 
 # Finance roadmap advance — standalone offline reference
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
 
 27 December 2026. No production changes, no data connectors or purchases.
 

@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## INCOME-04 v1
 
 30 December 2026. Follows [INCOME-03](INCOME-03.md). The owner read the plan for the platform that evening and said to build it. That covers its shape, and more than one experiment at a time: one that needs the owner's time and up to two that do not. Owner acceptance of the result is pending.

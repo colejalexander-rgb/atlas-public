@@ -1,6 +1,8 @@
 # Overdue and due-today follow-ups
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for the owner's decision on the demo.*
 
 ## JOB-02 v1
 

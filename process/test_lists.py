@@ -57,7 +57,6 @@ class Guide(unittest.TestCase):
         self.build()
 
     def build(self):
-        (self.here/'Complete-Guide.md').write_text(combine.joined(),'utf8')
         (self.here/'Complete-Guide.html').write_text(combine.web(),'utf8')
 
     def change(self, name, old, new):
@@ -90,15 +89,14 @@ class Guide(unittest.TestCase):
                 html.write_text(text,'utf8')
                 self.assertEqual(['Complete-Guide.html'],self.late())
         html.write_text(good,'utf8')
-        both = ['Complete-Guide.md','Complete-Guide.html']
         self.change('2-Two.md','Text','Word')
-        self.assertEqual(both,self.late())
+        self.assertEqual(['Complete-Guide.html'],self.late())
         self.build()
         (self.here/'images'/'a.svg').write_text('<svg />','utf8')
         self.assertEqual(['Complete-Guide.html'],self.late())
         self.build()
         (self.here/'3-Three.md').unlink()
-        self.assertEqual(both,self.late())
+        self.assertEqual(['Complete-Guide.html'],self.late())
 
     @unittest.skipUnless(shutil.which('git'),'needs git')
     def test_changes_to_two_pages_merge_and_one_that_moves_a_link_is_noticed(self):

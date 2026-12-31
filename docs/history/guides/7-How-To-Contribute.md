@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 This page shows how to turn an idea or a problem into a finished change, what your part is, and how to stay safe on GitHub.
 
 Your most useful contributions are clear descriptions, honest reactions to demonstrations, and decisions. Assistants such as Claude and ChatGPT write the code.
@@ -36,11 +38,11 @@ This is how the Job Search follow-up feature could have been asked for:
 > **What this should not do:** Send messages, set reminders or use real applications.
 > **How I will know it is done:** The page shows those two groups, and no job is in both.
 
-An assistant turned the agreed idea into a [spec](../process/specs/JOB-02.md), a written agreement about what will be built. Read its "Outcome" and "Exclusions" parts to see how close they are to plain words.
+An assistant turned the agreed idea into a [spec](../../../process/specs/JOB-02.md), a written agreement about what will be built. Read its "Outcome" and "Exclusions" parts to see how close they are to plain words.
 
 ## What happens to your idea
 
-A small fix is lighter: the assistant makes it, tests it and describes it in a few lines. A large or risky change takes all of these steps. [The rule](../DEVELOPMENT.md#small-changes-and-large-ones) says which is which.
+A small fix is lighter: the assistant makes it, tests it and describes it in a few lines. A large or risky change takes all of these steps. [The rule](../../../DEVELOPMENT.md#small-changes-and-large-ones) says which is which.
 
 1. **Agree.** The assistant writes the spec with numbered checks, before any code. You read the outcome and say yes, no or change this.
 2. **Build.** The assistant works on a [branch](8-Glossary.md), a separate copy of the project, so the main version is untouched. Then it runs the automatic tests.
@@ -49,7 +51,7 @@ A small fix is lighter: the assistant makes it, tests it and describes it in a f
 5. **Merge.** The change joins the main version on GitHub. You can do it, and you let Claude do it once every check passes. Large or risky changes also need a second review first.
 6. **Hand off.** The assistant writes down what was done, what is unproven and what comes next.
 
-The full rules are in [DEVELOPMENT.md](../DEVELOPMENT.md) and [AGENTS.md](../AGENTS.md). Most are habits that people must keep. GitHub does not enforce them, so it will let you merge something nobody reviewed.
+The full rules are in [DEVELOPMENT.md](../../../DEVELOPMENT.md) and [AGENTS.md](../../../AGENTS.md). Most are habits that people must keep. GitHub does not enforce them, so it will let you merge something nobody reviewed.
 
 | You decide | Assistants do |
 |---|---|
@@ -134,6 +136,6 @@ The same goes for descriptions and comments. Use invented names and amounts.
 - **GitHub reports a conflict.** Two changes touched the same lines. Ask an assistant to resolve it on the branch.
 - **Something looks wrong in Atlas.** Press **Stop all work**. It stops new work. Note the time and what you saw.
 - **An assistant claims something you doubt.** Ask, "Show me the evidence, and say whether it was sample data or real."
-- **A step at home fails.** Use the "Stop if" and "Go back" lines for that step in [HOME.md](../HOME.md).
+- **A step at home fails.** Use the "Stop if" and "Go back" lines for that step in [HOME.md](../../../HOME.md).
 
 If you are lost, do nothing new. Paste the message you see into a chat, without private details, and ask what it means.

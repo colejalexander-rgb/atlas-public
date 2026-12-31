@@ -1,6 +1,8 @@
 # A place for income experiments, with stop rules
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## INCOME-01 v1
 

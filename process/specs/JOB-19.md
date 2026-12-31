@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## JOB-19 v1
 
 31 December 2026. The second half of the fourth part of the plan for Job Search, which the owner accepted on 30 December 2026. Follows [JOB-06](JOB-06.md), [JOB-09](JOB-09.md), [JOB-12](JOB-12.md), [JOB-14](JOB-14.md) and [JOB-18](JOB-18.md). Refines G2 and CONTINUITY-01. Owner acceptance is pending.

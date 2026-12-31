@@ -1,6 +1,8 @@
 # The agent map: who said what to whom
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice.*
 
 ## MAP-01 v1
 
