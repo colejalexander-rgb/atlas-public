@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from adapters.jobsearch import posting
 import job_sources as sources
+import job_sites      # adds its sites to the sources
 
 # The older app's stages. Shortlisted is saved, and passed is hidden: the owner decided not to apply.
 STATUSES = ("shortlisted","ready_to_apply","applied","recruiter_screen","interview","offer","rejected","withdrawn","closed","passed")
@@ -149,6 +150,7 @@ class Employer(Listed):
     search:Terms=[]
     max_pages:int=Field(default=5,ge=1,le=10)
     region:str|None=None
+    state:Annotated[str,Field(pattern=r'^[A-Z]{2}$')]|None=None      # where the towns are, for a site that names only the town
     place:Annotated[str,Field(max_length=100)]|None=None
     enabled:bool=True
 class Himalayas(Listed): enabled:bool=True; searches:Terms=[]; pages:int=Field(default=2,ge=1,le=3)
@@ -178,8 +180,9 @@ def part(model,given,where):
         first = error.errors()[0]
         raise ValueError(f"{'.'.join([where,*(str(p)[:40] for p in first['loc'])])}: {first['msg'][:200]}") from None
 GROUPS,ONLY = {"companies","remote_boards","jobspy"},"Give companies, remote_boards and jobspy, and nothing else"
-def searches(text):
-    """The employers and searches, checked. A board is read only when it is named here."""
+def searches(text,saved=False):
+    """The employers and searches, checked. A board is read only when it is named here. In a list saved by an earlier
+    version an address on a site it did not read may be wrong. That employer is not read, and the others are."""
     given = loaded(text)
     if not isinstance(given,dict) or set(given)-GROUPS: raise ValueError(ONLY)
     companies,boards = given.get("companies") or [],given.get("remote_boards") or {}
@@ -190,6 +193,8 @@ def searches(text):
         bad = lambda what:ValueError(f"companies.{n}.{what}")
         if e["ats"]=="workday":
             if not e["url"] or not sources.workday_board(e["url"]): raise bad("url must be a careers address at myworkdayjobs.com, with the site's name after it")
+        elif e["ats"] in sources.CHECK:
+            if not saved and (wrong := sources.CHECK[e["ats"]](e)): raise bad(wrong)
         elif e["ats"] in sources.COMPANY and not re.fullmatch(sources.SLUG,e["slug"] or ""): raise bad("slug must be the board's short name")
         out["companies"].append(e)
     for name,(model,needs) in BOARDS.items():

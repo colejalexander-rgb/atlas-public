@@ -158,6 +158,8 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
 
+**Instead: NextDNS.** An outside service that does the same job without a computer at home. It sees which names your devices look up. A small program is ready to show its counts in Atlas, and it waits for your yes. [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) has the steps.
+
 ## Resale test
 
 **What it is for.** Finding out whether buying things in shops to sell again would pay, before any money is spent.

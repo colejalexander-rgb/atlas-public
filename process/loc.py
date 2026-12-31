@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 
-KINDS = '.py', '.js', '.mjs', '.cjs', '.sh', '.html', '.ps1'
+KINDS = '.py', '.js', '.mjs', '.cjs', '.sh', '.html', '.css', '.ps1'
 # The history before the public copy began: the line counts as they stood at its import commit.
 SEED = Path(__file__).with_name('loc-seed.json')
 POINTS = 200

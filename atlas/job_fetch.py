@@ -38,7 +38,7 @@ def held_searches(c):
     """(revision, searches or None, what is wrong with them)."""
     row = c.execute("SELECT revision,data FROM job_searches").fetchone()
     if not row: return 0,None,"The list of employers and searches is missing"
-    try: return row[0],job_records.searches(row[1]),None
+    try: return row[0],job_records.searches(row[1],saved=True),None
     except ValueError as error: return row[0],None,f"The saved searches no longer fit. {error}"
 def state(c):
     row = c.execute("SELECT data FROM job_fetch").fetchone()
@@ -51,7 +51,7 @@ def wait(data):
     return max(done[-1]+PAUSE if done else 0, done[-A_DAY]+DAY if len(done)>=A_DAY else 0)
 def planned(searches):
     """[(name shown, site, its settings)] of what one run reads."""
-    out = [(f"{e['name']} ({e['ats']})",e["ats"],e) for e in searches["companies"] if e["enabled"] and e["ats"] in sources.COMPANY]
+    out = [(f"{e['name']} ({e['ats']})",e["ats"],e) for e in searches["companies"] if e["enabled"] and sources.readable(e)]
     return out+[(sources.LABELS[n],n,cfg) for n,cfg in searches["remote_boards"].items()]+words.planned(searches)
 def gap(site):
     """Seconds between two runs that ask this site."""
@@ -63,7 +63,7 @@ def unread(searches):
     """How many employers use each site that Atlas does not read."""
     out = {}
     for e in searches["companies"]:
-        if e["enabled"] and e["ats"] not in sources.COMPANY: out[e["ats"]] = out.get(e["ats"],0)+1
+        if e["enabled"] and not sources.readable(e): out[e["ats"]] = out.get(e["ats"],0)+1
     return out
 
 # ─── One source ──────────────────────────────────────────────────────────────
@@ -78,7 +78,7 @@ def read(site,cfg,web,settings,known,dropped):
     def judge(job):
         place = posting.where(job,settings)
         return gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place
-    new,out,same,asked,left,bad,done,cut = [],[],[],0,0,0,set(),None
+    new,out,same,asked,tried,left,bad,done,cut = [],[],[],0,0,0,0,set(),None
     for job in found:
         listed.add(job.id)
         if job.id in done or job.id in known or job.id in dropped: continue
@@ -88,15 +88,16 @@ def read(site,cfg,web,settings,known,dropped):
             g,place = judge(job)
             if job.id in details and (g.passed or g.read_posting):
                 if other := repeat(job,settings): same.append(other); continue
-                if asked==DETAILS and site not in words.SITES or cut: left += 1; continue      # a word search has a limit of its own
-                asked += 1
-                try: job = found.full(job) if site in words.SITES else sources.placed(sources.filled(job,web.json(details[job.id])),cfg.get("place"))
+                # A word search has a limit of its own.
+                if site not in words.SITES and (asked==DETAILS or tried==2*DETAILS or tried>=DETAILS and web.source>=sources.MOST_SOURCE) or cut: left += 1; continue
+                tried += 1      # one that cannot be read does not take the place of one that can
+                try: job = found.full(job) if site in words.SITES else sources.placed(sources.full(job,details[job.id],web),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
                 except (sources.Refused,sources.Limit) as error:
                     # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, WORDS-6).
                     if site!="workday" and site not in words.SITES: raise
                     cut = str(error); left += 1; continue
-                g,place = judge(job)
+                asked += 1; g,place = judge(job)
             if g.passed: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False)); new.append((job,g,place))
             else: out.append(job.id)
         except sources.BAD: bad += 1
@@ -246,10 +247,11 @@ def run():
                 known = {id for id, in c.execute("SELECT id FROM job_postings")}
                 dropped = {id for id, in c.execute("SELECT id FROM job_dropped")}
             listed,whole,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped)
+            sure = gap(site)>0 or sources.alone(cfg,searches["companies"])
             with store() as c:
-                n,closed = apply(c,site,cfg,settings,listed,whole,new,out,same)
+                n,closed = apply(c,site,cfg,settings,listed,whole and sure,new,out,same)
                 result.update(ok=True,why=cut,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
-            if not cut:      # when it was read (JOB-08). One read only in part shows nothing about what was not brought
+            if not cut and sure:      # when it was read (JOB-08). One read only in part shows nothing about what was not brought
                 reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])
                 today = [t for t in old if t[:10]==asked[:10]]
                 reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]

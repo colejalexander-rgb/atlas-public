@@ -1,6 +1,6 @@
 # Roadmap v11 priorities and status
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## Milestones
 
@@ -46,7 +46,7 @@ GitHub issues 12 (the queue) and 17 (the process trial) are in the private archi
 What Atlas can do. What the owner's own copy holds, and results on the owner's devices, are in the private notes.
 
 - **Records.** Finance, Job Search, GigCheck and Burble have their own screens, and can take over a copy of the older records.
-- **Live data.** Each is off until the owner switches it on. Finance can update itself from the bank through SimpleFIN Bridge (FIN-06) and the owner can change what it shows (FIN-07). Job Search can take a fresh copy from the older app every day (JOB-06) and fetch new postings itself (JOB-07). Burble can fetch weather (BURBLE-02). The Development page can list pull requests (DEV-02). The chat with ChatGPT is built (CHAT-01).
+- **Live data.** Each is off until the owner switches it on. Finance can update itself from the bank through SimpleFIN Bridge (FIN-06) and the owner can change what it shows (FIN-07). Job Search can take a fresh copy from the older app every day (JOB-06) and fetch new postings itself (JOB-07, JOB-11). Burble can fetch weather (BURBLE-02). The Development page can list pull requests (DEV-02). The chat with ChatGPT is built (CHAT-01).
 - **An installed copy.** It shows only real things (PAGE-01), shows the computer's state and backup age on Status (SAFE-01), compares its job search with the older app (JOB-08) and can bring back one app from a backup (ONE-01). Bringing back one app had not been tried on Windows on 30 December 2026.
 - **Not connected.** No home device, and no real AI does agent work.
 - **Not accepted.** No acceptance of a feature is recorded.
@@ -86,7 +86,7 @@ Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the g
 | P2 real pull requests and checks on the Development screen | running on the desktop since 30 Dec 2026 for one public project, [specified](process/specs/DEV-02.md): the Development page, atlas/changes.py for the list and linux/changes_reader.py, every ten minutes by [HOST.md section 8](HOST.md#8-show-your-real-pull-requests). Its first list matched GitHub | The page at iPhone width on real data |
 | P3 Atlas's own checks for private projects | not done | P2, a limited GitHub key, and Cole's yes for the helper |
 | P4 Atlas's agents build real projects | not done. The agents are rehearsed with fake programs under AG | AG3 with its supervised first run through the gateway ([GATE-01](process/specs/GATE-01.md)), and a key that can push branches |
-| P5 a template for new projects | not done | P3 |
+| P5 a template for new projects | built, [specified](process/specs/DEV-03.md): one command, in [template](template/README.md). It did not need P3, so it came first | The first real project, and a yes for its repository |
 | P6 releases with a way back | not done | P4 |
 
 ## Design gaps · from 29 December 2026
@@ -197,6 +197,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 |---|---|---|
 | Pi-hole status, query and block counts | simulated | Network page; linux/dns_reporter.py. Its figures were read from a real Pi-hole 2026.12.0 in a throwaway container on 28 December, not at home |
 | Blocked counts by day | simulated | Five weeks kept per resolver. The last 24-hour counts of each UTC day, never a sum |
+| Lookups and blocked counts from NextDNS | simulated | install/nextdns_reporter.py ([NET-02](process/specs/NET-02.md)). Tested against a pretend NextDNS. It waits for the owner's yes, a key and one task |
 | Stale, offline and blocking-off states | simulated | Old figures show as unknown, never zero |
 | Alert when DNS stops answering | simulated | Shown, and sent to an iPhone once alerts are on (ALERT-01). linux/checkin.py covers this and the host itself going down on Linux, once an outside account exists |
 | Pause blocking and list changes | simulated | Recorded in Atlas with owner approval and the stop switch. Nothing is sent to Pi-hole |
@@ -230,7 +231,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 |---|---|---|
 | Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). Atlas can fetch new postings itself and judges them by the older app's rules (JOB-03, JOB-07), without a score. The made-up demo with follow-ups shows for every other sign-in |
 | GigCheck | simulated | Set aside for now. Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The code stays |
-| Finance | simulated | The older app's records on the page: net worth, accounts, spending, what needs attention, transactions, bills, budget and runway (FIN-01 to FIN-05). The owner changes them with undo (FIN-07), and the bank can update them through SimpleFIN Bridge (FIN-06). The made-up demo shows for every other sign-in |
+| Finance | simulated | The older app's records on the page: net worth, accounts, spending, what needs attention, transactions, bills, budget and runway (FIN-01 to FIN-05). The run rate, daily spending and what is left per day are worked out, but not on the page yet (FIN-08). The owner changes the records with undo (FIN-07), and the bank can update them through SimpleFIN Bridge (FIN-06). The made-up demo shows for every other sign-in |
 | Host Metrics | simulated | Days and weeks, gaps shown. Windows readings blocked: desktop |
 | Atlas Media | simulated queue; playback blocked: Fire TV | |
 | Gig Gateway | blocked: its source | Callers must be traced before any change |
