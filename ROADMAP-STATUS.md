@@ -233,12 +233,12 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 |---|---|---|
 | Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). Atlas can fetch new postings itself and judges them by the older app's rules (JOB-03, JOB-07), without a score. The made-up demo with follow-ups shows for every other sign-in |
 | GigCheck | simulated | Set aside for now. Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The code stays |
-| Finance | simulated | The older app's records on the page: net worth, accounts, spending, what needs attention, transactions, bills, budget and runway (FIN-01 to FIN-05). The run rate, daily spending and what is left per day are worked out, but not on the page yet (FIN-08). The owner changes the records with undo (FIN-07), and the bank can update them through SimpleFIN Bridge (FIN-06). The made-up demo shows for every other sign-in |
+| Finance | simulated | The older app's records on the page: net worth, accounts, spending, what needs attention, transactions, bills, budget and runway (FIN-01 to FIN-05). The run rate, daily spending and what is left per day are worked out, but not on the page yet (FIN-08). Nor are subscriptions, price rises and charges that are easy to have forgotten (SUBS-01). The owner changes the records with undo (FIN-07), and the bank can update them through SimpleFIN Bridge (FIN-06). The made-up demo shows for every other sign-in |
 | Host Metrics | simulated | Days and weeks, gaps shown. Windows readings blocked: desktop |
 | Atlas Media | simulated queue; playback blocked: Fire TV | |
 | Gig Gateway | blocked: its source | Callers must be traced before any change |
 | Pilot Dashboard | blocked: its README and screens | Purpose not known, so nothing was guessed |
-| Burble | simulated | The owner's drop zones with word, score and reasons, and the settings, on a page (BURBLE-01, BURBLE-02, BURBLE-03). Weather fetching is off until the owner switches it on, and without it every drop zone reads Not known. The load boards are not in Atlas |
+| Burble | simulated | The owner's drop zones with word, score and reasons, and the settings, on a page (BURBLE-01, BURBLE-02, BURBLE-03), and links to their live load boards (BURBLE-04). Weather fetching is off until the owner switches it on, and without it every drop zone reads Not known. The boards open as the provider's own page and are not shown inside Atlas |
 | Harness | not carried over | Cole's decision, 29 December. Its quota rules and routing tests may still be worth reusing |
 
 ## M: media

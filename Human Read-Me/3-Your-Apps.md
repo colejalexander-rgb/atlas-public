@@ -38,7 +38,9 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
 
-**Not yet.** It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
+**LinkedIn and Indeed.** Atlas can search these by words too, but this is off until you switch it on, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. Until you switch it on, your older app is still the one that looks there.
+
+**Not yet.** It does not send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ## GigCheck
 
@@ -172,11 +174,13 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
 
+**Load boards.** Under **Load boards** stand the drop zones you marked **Always list it**. **Open load board** opens Burble's own live page in a new tab. The same link is in each drop zone when you open its row. Some drop zones don't show their board to the public.
+
 **Try it.** In the `burble` folder, with Node, a free program that runs this kind of code:
 
     node test.js
 
-**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not in Atlas.
+**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not shown inside Atlas, because Burble's terms don't let another program copy them without written consent.
 
 ## Parked projects
 
