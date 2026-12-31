@@ -29,10 +29,10 @@ def tables(c):
     c.execute("INSERT OR IGNORE INTO updates(id,revision,auto) VALUES(1,1,0)")
 
 def heard(path,page,imports):
-    """Called for each answered request. Browsers say themselves that a request comes from a page. Programs do not."""
+    """Called for each answered request. Browsers say themselves that a request comes from Atlas's own page. Programs do not."""
     global _page,_sent
     if page and path.startswith("/v1/"): _page = core.now()
-    elif not page and path in imports: _sent = core.now()
+    if path in imports: _sent = core.now()
 def lately(at,span): return at is not None and 0<=core.now()-at<span
 
 def working(c):
@@ -85,7 +85,7 @@ class Report(Strict):
     checks:Literal["passed","running","failed","unknown"]
     holds:list[Hold]=Field(max_length=3)
     step:Literal["idle","preparing","switching"]
-    trouble:Literal["github","changed","line","computer"]|None=None
+    trouble:Literal["github","changed","line","image"]|None=None
     last:Last|None=None
     answered:float|None=None        # the press that is dealt with, by its time
 @router.post("/report")

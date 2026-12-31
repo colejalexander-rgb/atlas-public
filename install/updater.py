@@ -8,52 +8,59 @@ checks passed, after a backup and a trial on a copy, and puts the old version an
 It has no GitHub key and merges nothing. It never reads or changes atlas/.env. Beside the token file it keeps state.json,
 log.txt and, while Atlas is being replaced, under-way.json.
 """
-import argparse, contextlib, http.client, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import argparse, contextlib, http.client, json, os, re, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.append(str(ROOT/"linux"))
-import desktop_backup, dns_reporter, reporter, trial
+import desktop_backup, dns_reporter, reporter
 from changes_reader import alone, note
 
 LOOK = 10*60            # how often main is looked at. GitHub answers 60 questions an hour, and the pull request reader asks up to 50
 BETWEEN = 3600          # between two updates that nobody asked for, and before a failed one is tried again by itself
 FRESH = 30*60           # after this long the old database is not put back by itself: too much was recorded since
-TRIES = 3               # at putting things right, before it is left to a person
+TRIES = 10              # at putting old data back, before it is left to a person
 JOBS = ("portable","docker","browser")
 WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
 # What runs on the computer itself, outside the container. test_updater.py fails when one of these uses a file that is not here.
-PROGRAMS = re.compile(r"(install|linux)/(?!test_)[^/]+\.(py|ps1|sh)|atlas/(acceptance|agents|box|checker|gate|gate_relay|gatekeeper|isolated|loop|providers|recovery|sample_work|screen|settings|trial|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+")
-SETTINGS = re.compile(r"(atlas/)?compose[^/]*\.ya?ml")
+PROGRAMS = re.compile(r"(install|linux)/([^/]+/)*(?!test_)[^/]+\.(py|ps1|sh)|atlas/(acceptance|agents|box|checker|gate|gate_relay|gatekeeper|isolated|loop|providers|recovery|sample_work|screen|settings|trial|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+")
+SETTINGS = re.compile(r"(atlas/)?compose[^/]*\.ya?ml|atlas/Dockerfile")
 
-# Both run on the volume while Atlas is stopped, in the image that ran before. Each can be run again after being cut off.
+# Both run on the volume while Atlas is stopped, in the image that ran before. The word they get names this one update.
+# Each can be run again after being cut off, and neither ever replaces or removes what a failed version wrote.
 FREEZE = """
-import os,sqlite3
+import glob,json,os,sqlite3,sys
 from settings import database
-new='/state/before-update.new'
+new='/state/before-update.new'; keep='/state/before-update-'+sys.argv[1]+'.db'
 if os.path.exists(new): os.remove(new)
 a=sqlite3.connect(database()); b=sqlite3.connect(new); a.backup(b)
 assert b.execute('PRAGMA integrity_check').fetchone()==('ok',),'damaged'
+names=[n for n, in b.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+counts={n:b.execute('SELECT count(*) FROM "'+n.replace('"','""')+'"').fetchone()[0] for n in names}
 b.close(); a.close()
 with open(new,'rb+') as f: os.fsync(f.fileno())
-os.replace(new,'/state/before-update.db')
+os.replace(new,keep)
+for old in sorted(glob.glob('/state/before-update-*.db'))[:-5]: os.remove(old)
+print(json.dumps(counts))
 """
 THAW = """
-import os,shutil,sqlite3
+import filecmp,os,shutil,sqlite3,sys
 from settings import database
-live,new,failed=database(),'/state/restoring.db','/state/failed-update.db'
-with open('/state/before-update.db','rb') as a, open(new,'wb') as b: shutil.copyfileobj(a,b); b.flush(); os.fsync(b.fileno())
-c=sqlite3.connect(live)
-try: c.execute('PRAGMA journal_mode=DELETE').fetchone(); c.execute('SELECT count(*) FROM sqlite_master').fetchone()
-except sqlite3.Error: pass
-finally: c.close()
-if os.path.exists(failed): os.remove(failed)
-os.link(live,failed)
-for end in ('-journal','-wal','-shm'):
-    if os.path.exists(live+end): os.replace(live+end,failed+end)
-os.replace(new,live)
+live,new,keep=database(),'/state/restoring.db','/state/before-update-'+sys.argv[1]+'.db'
+if not filecmp.cmp(live,keep,shallow=False) or any(os.path.exists(live+e) for e in ('-journal','-wal')):
+    with open(keep,'rb') as a, open(new,'wb') as b: shutil.copyfileobj(a,b); b.flush(); os.fsync(b.fileno())
+    c=sqlite3.connect(live)
+    try: c.execute('PRAGMA journal_mode=DELETE').fetchone(); c.execute('SELECT count(*) FROM sqlite_master').fetchone()
+    except sqlite3.Error: pass
+    finally: c.close()
+    n=1
+    while os.path.exists(failed:='/state/failed-update-'+sys.argv[1]+'-'+str(n)+'.db'): n+=1
+    os.link(live,failed)
+    for end in ('-journal','-wal','-shm'):
+        if os.path.exists(live+end): os.replace(live+end,failed+end)
+    os.replace(new,live)
 """
 
 class Failed(Exception):
@@ -65,7 +72,9 @@ def command(args,wait=300,**kw):
     done = subprocess.run(args,stdin=kw.pop("stdin",subprocess.DEVNULL),stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=wait,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),**kw)
     if done.returncode: raise RuntimeError(f"{Path(args[0]).stem} {args[1]}: "+done.stderr.decode(errors="replace").strip()[-300:])
     return done.stdout.decode(errors="replace").strip()
-def docker(*args,**kw): return command([desktop_backup.docker(),*args],**kw)
+def docker(*args,**kw):
+    # A build starts other programs of Docker, which a scheduled task may not have on its path.
+    exe = desktop_backup.docker(); return command([exe,*args],env={**os.environ,"PATH":str(Path(exe).parent)+os.pathsep+os.environ.get("PATH","")},**kw)
 
 class Code:
     """The checkout that Atlas is built from."""
@@ -78,6 +87,12 @@ class Code:
         found = re.fullmatch(r"https://github\.com/([A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}?)(\.git)?/?",self.git("remote","get-url","origin"))
         if not found: raise RuntimeError("origin is not a project at github.com")
         return found[1]
+    def restore(self,sha):
+        """Back to this commit after a turn that was cut short, maybe while Git wrote files. The files were clean when that turn
+        began. Whatever differs now is put in Git's stash, so that nothing of anybody's is lost."""
+        (self.root/".git/index.lock").unlink(missing_ok=True)
+        if self.changed() or self.git("status","--porcelain"): self.git("-c","user.name=Atlas","-c","user.email=atlas@localhost","stash","push","--quiet","--include-untracked")
+        if self.head()!=sha: self.git("reset","--quiet","--keep",sha)
     def changed(self): return bool(self.git("status","--porcelain","--untracked-files=no"))
     def earlier(self,a,b): return self.git("merge-base",a,b)==a
     def files(self,a,b): return self.git("diff","--name-only","--no-renames",a,b).splitlines()
@@ -125,7 +140,7 @@ class Atlas:
             docker("build","--quiet","--label","atlas.commit="+sha,"-f",str(Path(d)/"atlas/Dockerfile"),"-t",self.tag("next"),d,wait=1800)
     def trial(self,copy):
         with open(copy,"rb") as f: return json.loads(docker("run","--rm","-i","--network","none","--memory","512m",self.tag("next"),"python","trial.py","start",stdin=f).splitlines()[-1])
-    def volume_run(self,script): docker("run","--rm","--network","none","-v",self.volume+":/state",self.tag("before"),"python","-c",script)
+    def volume_run(self,script,name): return docker("run","--rm","--network","none","-v",self.volume+":/state",self.tag("before"),"python","-c",script,name)
     def up(self): self.compose("up","-d","--wait","--wait-timeout","240","--no-build",wait=400)
     def look(self): return json.loads(self.compose("exec","-T","atlas","python","trial.py","look").splitlines()[-1])
     def page(self,path):
@@ -136,10 +151,14 @@ class Atlas:
     def works(self,sha,before):
         """Why the version that runs now is not good, or None."""
         if docker("inspect","--format",'{{index .Config.Labels "atlas.commit"}}',self.compose("ps","-q","atlas"))!=sha: return "another version runs"
-        if [self.page(p) for p in ("/v1/health","/","/v1/overview")]!=[200,200,401]: return "it does not answer as it should"
+        for left in range(6,0,-1):      # Docker's own door to the container can open a little later
+            with contextlib.suppress(OSError,http.client.HTTPException):
+                if [self.page(p) for p in ("/v1/health","/","/v1/overview")]==[200,200,401]: break
+            if left==1: return "it does not answer as it should"
+            time.sleep(5)
         found = self.look()
         if not found["whole"]: return "the database is not whole"
-        lost = [t for t,n in before.items() if n and not found["counts"].get(t)]
+        lost = [t for t,n in found["counts"].items() if 2*n<before.get(t,0)]
         return "records are gone: "+", ".join(lost) if lost else None
 
 class State:
@@ -156,7 +175,11 @@ class State:
 def write(path,data):
     new = path.with_suffix(".new")
     with open(new,"w",encoding="utf-8") as f: json.dump(data,f); f.flush(); os.fsync(f.fileno())
-    os.replace(new,path)
+    for left in range(5,0,-1):
+        try: return os.replace(new,path)
+        except PermissionError:      # another program on Windows looks at the file for a moment
+            if left==1: raise
+            time.sleep(.2)
 
 class Turn:
     def __init__(self,a,code=None):
@@ -193,10 +216,12 @@ class Turn:
         if self.code.changed(): self.trouble = "changed"
         elif self.head!=self.new and not self.code.earlier(self.head,self.new): self.trouble = "line"
         self.checks = "passed" if self.new==self.head else (self.state.get("checks") or {}).get(self.new,"unknown")
+        if self.state.get("other"): self.trouble = self.trouble or "image"
         if self.state.get("lost"): self.trouble = self.trouble or "github"
     def look(self):
         """Fetch main, and ask GitHub how its checks went. Written down first, so that a turn that is cut short still counts."""
-        self.state.put(looked=now(),lost=False)
+        # An image that this program made says its commit. Another than the checkout's means that a step by hand was left out.
+        runs = self.atlas.label("latest"); self.state.put(looked=now(),lost=False,other=bool(runs) and runs!=self.head)
         try:
             self.code.fetch(); new = self.code.newest()
             if new!=self.head and (self.state.get("checks") or {}).get(new)!="passed": self.state.put(checks={new:checked(self.code.project(),new)})
@@ -214,9 +239,10 @@ class Turn:
         if not 0<=since<LOOK or press and press["asked"]!=self.state.get("press"):
             if press: self.state.put(press=press["asked"])      # a new press looks at once, and then waits like any turn
             self.look(); said = self.tell(); press = said["pull"]
+        if press and press["asked"]==self.state.get("used"): self.tell("idle",press["asked"]); return      # its turn was cut short, and mend() ended it
         if not press and not said["may"]: return
         answer = lambda:self.tell("idle",press["asked"]) if press else None
-        if self.trouble in ("changed","line") or self.head==self.new or self.checks=="failed": answer(); return
+        if self.trouble in ("changed","line","image") or self.head==self.new or self.checks=="failed": answer(); return
         if self.checks!="passed": return      # a press waits for the checks until it lapses
         accepted = set(press["accept"]) if press and press["commit"]==self.new else set()
         if set(self.holding)-accepted: answer(); return
@@ -226,11 +252,13 @@ class Turn:
             if 0<=now()-self.state.get("began",0)<BETWEEN: return
         try:
             if not self.ready() and self.prepare() and "data" not in accepted: return self.tell("idle",press and press["asked"])
-            said = self.tell("switching")
+            if not desktop_backup.fresh(self.a.backup,.25): self.backup()
+            said = self.tell("switching")      # nothing slow may come between this answer and the stop
             if press and (not said["pull"] or said["pull"]["asked"]!=press["asked"]): return self.tell()      # taken back meanwhile
             if not (said["free"] if press else said["may"]): return self.tell()
+            if press: self.state.put(used=press["asked"])
             self.switch()
-        except (Failed,OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as e:
+        except (Failed,sqlite3.Error,OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as e:
             why,detail = e.args if isinstance(e,Failed) else ("computer",f"{type(e).__name__}: {str(e)[:300]}")
             if self.state.journal.exists(): raise      # mend() has the last word on those
             self.finish("failed",self.new,why,detail,final=why=="trial")
@@ -252,19 +280,19 @@ class Turn:
         try: desktop_backup.run(self.a.backup)
         except Exception as e: raise Failed("backup",f"{type(e).__name__}: {str(e)[:200]}")
     def switch(self):
-        if not desktop_backup.fresh(self.a.backup,.25): self.backup()
-        before = trial.look(desktop_backup.newest(self.a.backup))["counts"]
         old = self.atlas.ident("latest"); had = None
         with contextlib.suppress(RuntimeError): had = self.atlas.ident("before")
         docker("tag",old,self.atlas.tag("before"))
         # opened: the new version may have written to the database, so going back needs the copy.
-        self.note = dict(old=self.head,new=self.new,image=old,at=now(),opened=False,back=None,tries=0,counts=before); write(self.state.journal,self.note)
+        self.note = dict(old=self.head,new=self.new,image=old,at=now(),name=f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}",stopped=False,opened=False,back=None,tries=0,counts={}); write(self.state.journal,self.note)
         self.state.put(began=now()); self.log(f"Replacing {self.head[:12]} by {self.new[:12]}")
+        try: self.code.git("merge","--quiet","--ff-only",self.new)
+        except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
+            self.code.restore(self.head); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
         try:
-            self.code.git("merge","--quiet","--ff-only",self.new)
-            self.atlas.compose("stop"); self.atlas.volume_run(FREEZE)
+            self.keep(stopped=True); self.atlas.compose("stop"); self.keep(counts=json.loads(self.atlas.volume_run(FREEZE,self.note["name"])))
             docker("tag",self.atlas.tag("next"),self.atlas.tag("latest")); self.keep(opened=True); self.atlas.up()
-            bad = self.atlas.works(self.new,before)
+            bad = self.atlas.works(self.new,self.note["counts"])
         except (OSError,ValueError,KeyError,IndexError,RuntimeError,http.client.HTTPException,subprocess.SubprocessError) as e: bad = f"{type(e).__name__}: {str(e)[-300:]}"
         if bad: return self.back("check" if self.note["opened"] else "start",bad)
         self.done(had)
@@ -276,13 +304,17 @@ class Turn:
     def back(self,why,detail):
         """The old version with the database it had. Anything that fails here is tried again by the next turn."""
         n = self.note; self.keep(tries=n["tries"]+1,back=why); self.log(f"Going back to {n['old'][:12]}: {detail}")
-        self.atlas.compose("stop")
-        if self.code.head()!=n["old"]: self.code.git("reset","--quiet","--keep",n["old"])
-        docker("tag",n["image"],self.atlas.tag("latest"))
-        if n["opened"]: self.atlas.volume_run(THAW); self.keep(opened=False)
+        if n["stopped"]: self.atlas.compose("stop")
+        self.code.restore(n["old"]); docker("tag",n["image"],self.atlas.tag("latest"))
+        if n["opened"]: self.atlas.volume_run(THAW,n["name"]); self.keep(opened=False)
         self.atlas.up()
         if self.atlas.page("/v1/health")!=200: raise RuntimeError("The version before does not answer")
         self.finish("went-back",n["new"],why,"The version before runs again",final=True); self.state.journal.unlink()
+    def by_hand(self):
+        """--go-back: a person decided that the database from before the update counts, however long ago that was."""
+        try: self.note = json.loads(self.state.journal.read_text(encoding="utf-8")); self.note["old"]
+        except (OSError,ValueError,KeyError,TypeError): sys.exit("No update was cut short, or under-way.json cannot be read")
+        self.back(self.note["back"] or "cut-short","asked for by hand")
     def mend(self):
         """An earlier turn was cut short, by a shutdown or because going back failed. Gives whether updates may go on."""
         try: self.note = json.loads(self.state.journal.read_text(encoding="utf-8")); n = self.note; age = n.get("left") or now()-n["at"]
@@ -295,13 +327,17 @@ class Turn:
             with contextlib.suppress(OSError,ValueError,KeyError,IndexError,RuntimeError,http.client.HTTPException,subprocess.SubprocessError):
                 self.atlas.up(); good = self.atlas.works(n["new"],n["counts"]) is None
             if good: self.log("The update that was cut short works"); self.done(); return True
-        if n["tries"]>=TRIES: return self.stuck("Going back failed three times")
+        # Before the new version ran, going back costs nothing, so that is tried for ever.
+        if n["opened"] and n["tries"]>=TRIES: return self.stuck("Going back failed too often")
         if n["opened"] and not 0<=age<FRESH: return self.stuck("The new version does not work, and it is too late to put the old data back by itself")
         self.back(n["back"] or "cut-short","an earlier turn was cut short"); return True
     def stuck(self,detail):
-        self.keep(left=True); self.finish("stuck",self.note["new"],"cut-short",detail+". See HOST.md section 13",final=True); return False
+        self.keep(left=True)
+        # Atlas itself carries the news to the page and the phone, so some version should run.
+        with contextlib.suppress(OSError,RuntimeError,subprocess.SubprocessError): self.atlas.up()
+        self.finish("stuck",self.note["new"],"cut-short",detail+". See HOST.md section 13",final=True); return False
     def finish(self,outcome,commit,why=None,detail="",final=False):
-        self.state.put(last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
+        self.state.put(other=False,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
 
 def options(argv):
@@ -312,6 +348,7 @@ def options(argv):
     p.add_argument("--project",default=desktop_backup.PROJECT,help="the Compose project")
     p.add_argument("--root",default=str(ROOT),help="the checkout that Atlas is built from")
     p.add_argument("--print",action="store_true",help="only say how things stand")
+    p.add_argument("--go-back",action="store_true",help="after an update that was cut short: put back the version and the database from before it. HOST.md section 13")
     a = p.parse_args(argv)
     if not re.fullmatch(r"http://(127\.0\.0\.1|localhost)(:\d{1,5})?/?",a.base): p.error("--base must be this computer")
     return a
@@ -321,8 +358,8 @@ def main(argv=None):
         t = Turn(a); t.see(); print(json.dumps(t.report(),indent=1)); return 0
     folder.mkdir(parents=True,exist_ok=True)
     with alone(folder/"state.json"):
-        try: Turn(a).run()
-        except (Failed,SystemExit,OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as e:
+        try: Turn(a).by_hand() if a.go_back else Turn(a).run()
+        except (Exception,SystemExit) as e:
             said = str(e.args[-1]) if isinstance(e,Failed) else f"{type(e).__name__}: {str(e)[-300:]}"
             state = State(folder)
             # Every minute the same line would push everything else out of the log.

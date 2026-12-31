@@ -402,7 +402,7 @@ It installs nothing until you ask in Atlas, for one update or for all of them. R
         icacls "$HOME\AtlasUpdater\token" /inheritance:d /q
 
    The last line is explained in section 8, and so is what to do when the program says that others can read the token.
-2. See how things stand. This changes nothing and tells Atlas nothing. `installed` must be the version you run, and `trouble` must be null:
+2. See how things stand. This changes nothing and tells Atlas nothing. `installed` must be the version you run, and `trouble` must be null. `changed` means that files in C:\Atlas were changed, `line` that it is not an earlier version of main, `github` that main could not be looked at, and `image` that the code was updated but not built:
 
         cd C:\Atlas
         git fetch origin main
@@ -420,9 +420,9 @@ It installs nothing until you ask in Atlas, for one update or for all of them. R
 
 **What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. `holds` names them as `data`, `settings` and `programs`. To accept them for that one version: `Ask updates/pull @{commit='THE WHOLE COMMIT'; accept=@('data')}`.
 
-**When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update.db until the next time.
+**When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE.db. The databases from before the last five updates stay there as before-update-DATE.db.
 
-**When it says that a person is needed,** an update was cut short, and too much time passed or going back failed. Nothing is changed any more. Look at the last lines of log.txt and at `docker compose ps`. If Atlas works, delete `$HOME\AtlasUpdater\under-way.json`. If it does not, go back as section 6 says, with the commit that log.txt names, and then delete the file.
+**When it says that a person is needed,** an update was cut short, and too much time passed or going back failed. Nothing is changed any more. Look at the last lines of log.txt and at `docker compose ps`. If Atlas works, delete `$HOME\AtlasUpdater\under-way.json`, and updates go on. If it does not, `python install/updater.py --backup D:\AtlasBackup --go-back` in `C:\Atlas` puts back the version and the exact database from before the update, sign-ins included. What was recorded since then is set aside in failed-update-DATE.db and no longer shows. While Atlas itself is down neither the page nor the phone can tell you, so look at log.txt when Atlas does not open.
 
 **Going back later** because of a fault you find yourself: switch the updates off first, or the same version returns. Then go back as section 6 says.
 

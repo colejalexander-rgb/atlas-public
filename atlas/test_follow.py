@@ -37,6 +37,7 @@ class Updates(ApiCase):
         self.clock += follow.QUIET-1; self.assertFalse(self.may())
         self.clock += 1; self.assertTrue(self.may())
         self.get("owner","overview"); self.assertTrue(self.may(),"a program is no page")
+        self.page("health",**{"sec-fetch-site":"cross-site"}); self.assertTrue(self.may(),"another website is no page of Atlas")
         self.page(Authorization="Bearer wrong"); self.assertTrue(self.may(),"a page that is not signed in is not in use")
     def test_after_a_start_an_open_page_gets_time_to_be_heard(self):
         self.on()
@@ -89,6 +90,10 @@ class Trial(ApiCase):
         for change,expected in ((more,dict(shape=True,tables=["made_up"])),(row,dict(shape=False,tables=["gig_settings"]))):
             copy = self.copy(); real = gig.tables
             with patch.object(gig,"tables",lambda c:(real(c),change(c))): self.assertEqual(expected,self.start(copy))
+    def test_a_change_made_only_by_the_server_s_start_is_found(self):
+        import chat
+        self.ok("owner","tasks",id="t",title="Sample"); copy = self.copy()
+        with patch.object(chat,"sweep",lambda:sqlite3.connect(copy,isolation_level=None).execute("UPDATE tasks SET title='x'")): self.assertEqual(dict(shape=False,tables=["tasks"]),self.start(copy))
     def test_look_counts_records_and_names_none(self):
         found = trial.look(self.copy()); self.assertTrue(found["whole"]); self.assertEqual(0,found["counts"]["gig_shifts"]); self.assertNotIn("job_staged",found["counts"]); self.assertNotIn("identities",found["counts"])
         with closing(sqlite3.connect(self.path+".copy")) as c, c: c.execute("DROP TABLE tasks")

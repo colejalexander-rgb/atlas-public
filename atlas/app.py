@@ -165,7 +165,7 @@ class Guard:
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
-    if response.status_code<400: follow.heard(request.url.path,"sec-fetch-site" in request.headers,IMPORTS)
+    if response.status_code<400: follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin",IMPORTS)
     return response
 
 async def private_access(request,call_next):
