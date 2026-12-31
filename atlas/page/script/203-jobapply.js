@@ -68,7 +68,7 @@ function applySteps(d){
   }
   why.replaceChildren(...out.map(t=>el('p',t)))
  }
- pick.onchange=()=>{own.resume=pick.value;tell();if(pick.value===UNNAMED)name.focus()};name.oninput=()=>{own.other=name.value};tell()
+ pick.onchange=()=>{own.resume=pick.value;draftStale();tell();if(pick.value===UNNAMED)name.focus()};name.oninput=()=>{own.other=name.value;draftStale()};tell()
  const went=jobButton('I sent it',async()=>{
   const n=chosen(),day=inWeek();await doJob(d,{status:'applied',resume_variant:n,next_action:'Follow up',next_action_at:day},'“'+clipped(d.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(day+'T12:00')+'.')},'sent');went.className='solid'
  return [applyPart('1. The resume',label,free,why,el('p','Atlas compares only the words of each resume. Read the posting before you choose.')),
@@ -105,13 +105,13 @@ function applyForm(d){
 }
 async function saveAnswers(){
  const f=applying.form,current=session;if(!f||applying.busy)return
- applying.busy=true;for(const n of f.box.querySelectorAll('input,textarea'))n.readOnly=true
+ const hold=on=>{for(const n of f.box.querySelectorAll('input,textarea'))n.type==='checkbox'?n.disabled=on:n.readOnly=on};applying.busy=true
  f.said.textContent='Saving…';let failed=null,now=null
- const given=JSON.parse(f.read()),tidy=JSON.stringify({answers:given.answers.map(a=>({question:a.question.trim(),answer:a.answer.trim(),share:a.share})),note:given.note.trim()})
+ const given=JSON.parse(f.read());hold(true);const tidy=JSON.stringify({answers:given.answers.map(a=>({question:a.question.trim(),answer:a.answer.trim(),share:a.share})),note:given.note.trim()})
  try{await api('job-search/apply/answers',{revision:f.revision,answers:f.read()})}catch(e){failed=e}
  if(current===session&&failed?.status===409)now=await api('job-search/apply/answers',undefined,false,15).catch(()=>null)
  if(current!==session)return
- applying.busy=false;for(const n of f.box.querySelectorAll('input,textarea'))n.readOnly=false
+ applying.busy=false;hold(false);draftStale()
  if(failed){
   const late=now&&f.sent===JSON.stringify({answers:now.answers,note:now.note})
   if(now){f.revision=now.revision;f.first=''}

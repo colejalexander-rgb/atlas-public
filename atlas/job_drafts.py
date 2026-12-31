@@ -124,7 +124,8 @@ def made(c,id,questions,resume,letter):
     if not posting.strip(): fail(409,"Atlas has no text of this posting, so there is nothing to write a draft for")
     name,resume_text = picked(c,p,row,posting,m,resume); form = asked(questions,own["answers"])
     lines = {f"R{n}":x for n,x in enumerate(rows(without(resume_text,m)),1)}|{f"F{n}":x for n,x in enumerate(rows(without(m["facts"],m)),1)}
-    shared = [a for a in own["answers"] if a.get("share") and a["answer"] and not claims.kept(a["question"],a["answer"])]
+    shared = [a for a in own["answers"] if a.get("share") and a["answer"] and not claims.kept(a["question"],a["answer"])]; told = {claims.alike(a["question"]) for a in shared}
+    for q in form: q["shared"] = q["saved"] is not None and claims.alike(q["question"]) in told      # its answer goes along as a fact
     lines |= {f"A{n}":" ".join(rows(without(f"{a['question']} {a['answer']}",m))) for n,a in enumerate(shared,1)}
     of = lambda letter:"\n".join(f"{k}: {v}" for k,v in lines.items() if k[0]==letter) or "None."
     job = [("title",row["title"]),("employer",row["company"]),("place",row["location"]),("pay",job_list.pay(p)[0])]
@@ -174,19 +175,23 @@ class What(Strict):
     resume:Text(100,1)|None=None
     letter:bool=True
 class Preview(What): request_id:str|None=Field(default=None,max_length=96)
-class Ask(Request,What): digested:ClassVar=("questions","resume")
+class Ask(Request,What):
+    looked:Annotated[str,Field(pattern=r'^[0-9a-f]{16}$')]|None=None      # the text the owner was shown last, as stamp() names it
+    digested:ClassVar=("questions","resume")
+def stamp(m): return hashlib.sha256((m["about"]+"\n\n"+m["text"]).encode()).hexdigest()[:16]
 @router.post("/postings/{id}/preview")
 def preview(id:str,req:Preview,authorization:str|None=Header(None)):
     """What would leave now, to the letter. Nothing is stored or sent."""
     with store(False) as c:
         authenticate(c,authorization,"owner"); m = made(c,id,req.questions,req.resume,req.letter)
-        return dict(mark=mark(),resume=m["resume"],about=m["about"],text=m["text"],form=[dict(question=q["question"],sent=bool(q["id"]),saved=q["saved"] is not None,yours=q["yours"]) for q in m["form"]])
+        return dict(mark=mark(),resume=m["resume"],about=m["about"],text=m["text"],looked=stamp(m),form=[dict(question=q["question"],sent=bool(q["id"]),saved=q["saved"] is not None,shared=q["shared"],yours=q["yours"]) for q in m["form"]])
 @router.post("/postings/{id}")
 def ask(id:str,req:Ask,authorization:str|None=Header(None)):
     """The owner's press. It counts from here on."""
     def op(c,actor):
         if why := closed(c) or fuel.halfway(c,PROVIDER): fail(409,why)
         m,d = made(c,id,req.questions,req.resume,req.letter),drafting(c); day,week = calendar(d["zone"])
+        if req.looked and req.looked!=stamp(m): fail(409,"What would be sent changed since you looked at it. Look again, then ask")
         if any(state(r) in ("waiting","asking") for r in runs(c,"job=?",m["job"])): fail(409,"A draft for this job is under way")
         if why := full(c,m["job"]): fail(409,why)
         seq = c.execute("INSERT INTO draft_runs(revision,job,state,at,day,week,provider,model,resume,facts,mark,about,text,asked) VALUES(1,?,'waiting',?,?,?,?,?,?,?,?,?,?,?)",
@@ -308,7 +313,7 @@ def judged(c,r,d,given):
         if x.text!=was: out.append(part("change",x,"",line=x.line,was=was,why=x.why,added=claims.added(x.text,was)))
     said = {x.question:x for x in d.answers}
     for q in given["form"]:
-        if q["saved"] is not None: out.append(dict(kind="answer",question=q["question"],text=q["saved"],sources=[],marks=[],mine=None,settled=False,saved=True))
+        if q["saved"] is not None: out.append(dict(kind="answer",question=q["question"],text=q["saved"],sources=[],marks=[],mine=None,settled=False,saved=True,shared=q["shared"]))
         elif q["yours"]: out.append(dict(kind="answer",question=q["question"],text="",sources=[],marks=[],mine=None,settled=False,yours=True))
         else: out.append(part("answer",said.get(q["id"]) or Reply(question=q["id"],text="",sources=[],missing="The draft left this one out"),question=q["question"]))
     out += [part("letter",x) for x in d.letter if x.text or x.missing]
@@ -332,7 +337,9 @@ def give(seq:int,req:Give,authorization:str|None=Header(None)):
     return mutate(authorization,"worker",f"job-search:draft-give:{seq}",req,op)
 
 # ─── The owner reads and settles ─────────────────────────────────────────────
-def is_ready(p): return bool((p["text"] if p["mine"] is None else p["mine"]) and (p["settled"] or not p["marks"]))
+def is_ready(p):
+    final = p["text"] if p["mine"] is None else p["mine"]
+    return bool(final) and LEFT not in final and (p["settled"] or not p["marks"])      # a gap is no answer, whoever confirmed it
 def shown(c,r):
     s,parts = state(r),json.loads(r["parts"]) if r["parts"] else []
     why = ready(c,r) if s=="waiting" else r["why"] if s==r["state"] else "No answer came back in time. It may still have used the allowance"
