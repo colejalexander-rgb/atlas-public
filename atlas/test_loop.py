@@ -143,6 +143,15 @@ class Picking(ApiCase):
             l.run(until=lambda:"good" in tried or len(tried)>40); self.assertEqual(len(tried),16); self.assertLess(at[0],30)
             for id in list(l.failed): l.failed[id] = (0,"no")
             self.job("late",priority=9); d = self.get("phone","overview"); l.run(until=lambda:len(tried)>16); self.assertEqual(tried[-1],"late","One not tried yet goes before those that failed")
+    def test_a_run_whose_worker_died_is_no_try_of_the_pretend_ai(self):
+        """Until the next claim that run still reads as running, even though its lease is over."""
+        self.job("a"); self.claim("a",agent="builder",ttl=1); self.clock += 2; modes = []; case = self
+        class S:
+            def ok(self,path,**kw): return case.get("robot" if path=="workers/status" else "phone",path)
+        l = loop.Loop(S(),".","worker-secret","review-secret")
+        def start(task,mode,provider): modes.append(mode); raise RuntimeError("enough")
+        with patch.object(l.c,"start",start),patch.object(loop.time,"time",lambda:self.clock),self.assertRaisesRegex(RuntimeError,"enough"): l.turn()
+        self.assertEqual("running",self.get("phone","overview")["attempts"][-1]["outcome"]); self.assertEqual(["ok"],modes)
     def test_a_paused_job_still_counts_as_started(self):
         for id in "abcd": self.job(id)
         lease = self.claim("d",agent="builder").json()["lease_id"]; self.ok("robot","workers/finish",lease_id=lease,outcome="paused",evidence="x",pause=dict(reason="quota",detail="Used up"))

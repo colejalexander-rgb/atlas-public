@@ -120,7 +120,7 @@ class Loop:
             review = c.judge(task,attempts[-1],"Same provider as the work. " if attempts[-1]["provider"]==agent["runs_on"] else "",agent["id"],agent["runs_on"],agent["version"],brought)
             self.kept[self.now] = 0,{**review,"hold":self.hold},f"{agent['name']} on {agent['runs_on']}: {task['id']}, {review['verdict']}"
             return self.send(self.now)
-        mode = self.modes[min(sum(a["outcome"] not in ("paused","interrupted") for a in attempts),len(self.modes)-1)]
+        mode = self.modes[min(sum(a["outcome"] not in ("paused","interrupted","running") for a in attempts),len(self.modes)-1)]
         c.agent = agent["id"]
         # Claiming a job whose worker died ends the old run, even when the agent may not start and is refused.
         p = c.start(task,mode,provider=agent["runs_on"] or agent["provider"])
