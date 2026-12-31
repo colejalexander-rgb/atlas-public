@@ -16,7 +16,7 @@ from dates import LINE, shown
 ROOT = Path(__file__).resolve().parent.parent
 GUIDES = "Human Read-Me/"
 SWITCHES = "atlas/SWITCHES.md"
-BUILT = (SWITCHES,"process/STATUS.md",GUIDES+"Complete-Guide.md")
+BUILT = (SWITCHES,"process/STATUS.md")
 FIXED = ("process/specs/","process/handoffs/","docs/history/")   # true on their day, so only their links are looked at
 # Files a new project gets. Their links work in that project, not here.
 ELSEWHERE_LINKS = "template/files/"
@@ -29,8 +29,7 @@ USUAL = 1200
 LIMITS = {"HOST.md":10400,"SPEC.md":5200,"atlas/README.md":4400,"linux/SETUP.md":4000,"HOME.md":3600,"ARCHITECTURE.md":3400,"atlas/ACTIVATION.md":3100,
           "jobs/README.md":2800,"DEVELOPMENT.md":2800,"home/README.md":2500,"process/SHARED-MEMORY.md":2400,"network/PIHOLE.md":2200,"DESIGN.md":2100,
           "AGENTS.md":2050,"finance/PACE.md":1750,"finance/PLAN.md":1600,"install/README.md":1500,"host-readiness/README.md":1450,"design/orbit/PRODUCT.md":1450,
-          "finance/LOANS.md":1350,GUIDES+"1-What-Is-Atlas.md":2000,GUIDES+"2-Using-Atlas.md":9500,GUIDES+"3-Your-Apps.md":3500,GUIDES+"4-Home-Setup.md":3000,
-          GUIDES+"5-Progress-So-Far.md":3500,GUIDES+"6-Roadmap.md":2000,GUIDES+"7-How-To-Contribute.md":2000,GUIDES+"8-Glossary.md":3500}
+          "finance/LOANS.md":1350,GUIDES+"2-Using-Atlas.md":1500}
 # What a value means where the Compose file has no comment beside it.
 MEANS = {"ATLAS_OWNER_TOKEN":"The owner's key. Without it nothing can be changed","ATLAS_OTHER_TOKEN":"The owner's key of a second Atlas, to try a rebuild",
          "ATLAS_TS_HOST":"The private Tailscale address Atlas answers at","ATLAS_JELLYFIN_BIND":"The address Jellyfin listens at","ATLAS_MEDIA_DIR":"The folder with films and music",
@@ -66,7 +65,7 @@ def links(name,text,files,root=ROOT):
         try: inside = path.resolve().relative_to(root.resolve()).as_posix()
         except ValueError: inside = ""
         if inside not in known: yield f"{name} links to {link}, which is not there"
-        elif anchor and inside.endswith(".md") and anchor not in anchors((root/inside).read_text("utf8")): yield f"{name} links to the heading {link}, which is not there"
+        elif anchor and not name.startswith("docs/history/") and inside.endswith(".md") and anchor not in anchors((root/inside).read_text("utf8")): yield f"{name} links to the heading {link}, which is not there"
 
 
 def paths(name,text,files):

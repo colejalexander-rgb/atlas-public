@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 This page tells you what has been built, how well it has been checked, and what has not been proven.
 
 ## The short version
@@ -180,4 +182,4 @@ These cannot be answered from the cloud. They need your devices.
 
 What has been tried on your own computer is written in your private notes, with dates.
 
-For the full list, item by item, see [STATUS.md](../process/STATUS.md).
+For the full list, item by item, see [STATUS.md](../../../process/STATUS.md).

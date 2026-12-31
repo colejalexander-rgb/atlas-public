@@ -1,42 +1,70 @@
-# Human Read-Me
+# Start here
 
 *Last edited 31 December 2026.*
 
-These pages explain Atlas in everyday language. They are for anyone who wants to understand the project, try it or help shape it without writing code.
+**Atlas is one private web page for your apps, your computers and the work your AI assistants do.** It runs on your Windows desktop. Your phone opens it through Tailscale, a private network that only your own devices can join.
 
-**In one sentence:** Atlas is a private project that will give you one web page for your home computers, your small apps and the work your AI assistants do.
+These pages are in plain language and describe the Atlas on your desktop.
 
-**Where it stands on 31 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. Everything built in the night to 31 December has been on it since that day. No older app is replaced yet.
+| I want to... | Read |
+|---|---|
+| Open Atlas, or know what a page does | [Using Atlas](2-Using-Atlas.md) |
+| Know what happens at home: a night off, updates, backups | [At home](3-At-Home.md) |
+| Know what waits for me and what comes next | [Status and next](4-Status-And-Next.md) |
+| Fix a problem, ask for a change or look up a word | [Help and words](5-Help-And-Words.md) |
 
 <!-- separate pages only -->
-**Prefer one file?** Everything is also in [Complete-Guide.md](Complete-Guide.md). [Complete-Guide.html](Complete-Guide.html) is the same guide as a web page: click **Download raw file** on GitHub, then open it. It works offline.
+To read everything offline, open [Complete-Guide.html](Complete-Guide.html), press **Download raw file** and open the file in your browser.
 
 <!-- end -->
-## Pick what you need
+## What Atlas does, and does not do
 
-| I want to... | Read | Time |
-|---|---|---|
-| Understand what this is | [1. What Is Atlas?](1-What-Is-Atlas.md) | 6 minutes |
-| Open Atlas and click around, or look up one page of it | [2. Using Atlas](2-Using-Atlas.md) | 10 minutes to start. All of it takes about 40 |
-| Know what each app does | [3. Your Apps](3-Your-Apps.md) | 14 minutes |
-| See how it runs at home, and what is left to do there | [4. Home Setup](4-Home-Setup.md) | 9 minutes |
-| Know what is finished | [5. Progress So Far](5-Progress-So-Far.md) | 10 minutes |
-| Know what comes next, and what is waiting for me | [6. Roadmap](6-Roadmap.md) | 5 minutes |
-| Suggest an idea, report a problem or approve a change | [7. How To Contribute](7-How-To-Contribute.md) | 8 minutes |
-| Look up a word | [8. Glossary](8-Glossary.md) | As needed |
+- **Your own records** for Finance and Job Search are in it. Finance reads your bank, and Job Search fetches new postings.
+- **Your older apps still run.** Atlas replaces none of them until you say so.
+- **It sends nothing in your name.** It does not apply for jobs, move money, buy or bid.
+- **No AI works in it by itself yet.** Agents run with a pretend AI until you give your written yes.
+- **No lamp, plug or TV is connected.** When the desktop is off, Atlas is off, and nothing at home depends on it.
 
-New here? Read page 1, then page 6.
+## How the parts connect
 
-## Three things to remember
+Solid lines work today. Dotted lines are planned.
 
-1. **"Works on sample data" is not "works at home".** These pages always say which one they mean.
-2. **At home, follow [HOME.md](../HOME.md) and nothing else.** Page 4 explains it, but HOME.md is the instruction list.
-3. **You can stop at any point.** No step is urgent, and leaving a decision open breaks nothing.
+```mermaid
+flowchart TD
+    You["You, on phone or desktop browser"]
+    AI["AI assistants: Claude and ChatGPT"]
+    Atlas["Atlas, on your Windows desktop"]
+    GitHub["GitHub: code, plans and decisions"]
+    DB[("Atlas's database: history")]
+    Apps["Your older apps, on the same desktop"]
+    Copy["Backup, away from the desktop"]
 
-## Keeping these pages true
+    You -->|"private connection"| Atlas
+    You -->|"decide and approve"| GitHub
+    AI -->|"propose changes, add notes"| GitHub
+    GitHub -->|"tested version is installed"| Atlas
+    Atlas --> DB
+    Apps -.->|"move in, one at a time"| Atlas
+    DB -.->|"every night"| Copy
+```
 
-Pages 5 and 6 go out of date fastest. Whoever changes the project should update them in the same pull request. <!-- separate pages only -->
-After changing a page, build the single-file versions again: `python combine.py --write` in this folder, or ask an assistant to do it.
+In words: you open Atlas over the private connection. The assistants propose changes on GitHub, and a version that passed its tests is installed on your desktop. Atlas keeps its history in one file and copies it to a second disk every night. Your older apps move in one at a time.
 
-<!-- end -->
-The technical version of the same facts is [STATUS.md](../process/STATUS.md), and what comes next is in [ROADMAP-STATUS.md](../ROADMAP-STATUS.md). If the two disagree, trust those and fix this one.
+## Where things are kept
+
+| What | Where |
+|---|---|
+| Your records and Atlas's history | One database file on your desktop, with a copy every night |
+| The code and these pages | GitHub, where anyone can read them. No personal detail belongs there |
+| Notes about you, and what was tried on your own computer | Your private memory repository |
+
+## The rules Atlas keeps
+
+- An old or missing reading shows as **unknown**, never as fine.
+- **Stop all work** stops everything at once.
+- An approval counts once and for a short time.
+- Whoever did the work cannot approve it.
+- When an AI allowance runs out, work waits. Nothing is paid extra.
+- A backup counts only after a test restore.
+
+For the technical side start at the [main page of the project](../README.md). [STATUS.md](../process/STATUS.md) lists every feature and what it waits for.
