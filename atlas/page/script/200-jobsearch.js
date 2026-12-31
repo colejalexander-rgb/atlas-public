@@ -40,7 +40,7 @@ function huntParts(){
  q.told=el('div','');q.told.className='told'
  q.words=put('Title, employer or place',el('input',''));q.words.type='search';q.words.autocomplete='off';q.words.spellcheck=false;q.words.maxLength=200;q.words.enterKeyHint='search'
  q.status=put('Your status',el('select',''));q.order=put('Order',el('select',''))
- for(const [value,name] of [['best','Best rating first'],['newest','Newest found first']]){const o=el('option',name);o.value=value;q.order.append(o)}
+ for(const [value,name] of [['best','Best rating first'],['newest','Newest found first']])q.order.append(option(value,name))
  q.order.value=huntOrder()
  const again=()=>{clearTimeout(q.idle);hunt.start=0;loadHunt()}
  q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
@@ -63,7 +63,7 @@ function drawHunt(){
  if(!q.sift.parentNode)huntBox.replaceChildren(q.note,q.sift,q.count,q.told,q.panes)
  q.note.replaceChildren(el('p',(d.as_of?'A copy of your records from '+dayOf(d.as_of)+'. '+(seek.data?.on&&!seek.data.problem?'Atlas also fetches new postings itself.':'It does not update by itself.'):'Atlas fetched these postings itself, or you added them.')+' The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'),...(d.differs?[el('p','The older app says something else about '+many(d.differs,'posting')+'. Atlas kept what you decided here. The filter “Differs from the older app” shows '+(d.differs===1?'it.':'them.'))]:[]),...(d.missing?[el('p','The older app’s newest copy lacks '+many(d.missing,'posting')+' that earlier ones had. That is unusually many, so the copy may be incomplete and '+(d.missing===1?'it stays':'they stay')+' in the list.')]:[]),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
  const chosen=q.status.value||''
- q.status.replaceChildren(...[['','Any status ('+(d.held-(d.left||0))+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[]),...(d.left||chosen==='left'?[['left','Left the older app’s copy ('+(d.left||0)+')']]:[])].map(([value,name])=>{const o=el('option',name);o.value=value;return o}))
+ q.status.replaceChildren(...[['','Any status ('+(d.held-(d.left||0))+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[]),...(d.left||chosen==='left'?[['left','Left the older app’s copy ('+(d.left||0)+')']]:[])].map(([value,name])=>option(value,name)))
  q.status.value=chosen
  const last=d.start+d.rows.length
  q.count.textContent=d.found?(d.found>d.size?(d.start+1)+' to '+last+' of ':'')+many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
@@ -262,7 +262,7 @@ function huntForm(id){
  const line=()=>passed()&&(units[0].mine()||units[5].mine())?passLine(picked(),ticks[0].checked?oneLine(detail.value):'',oneLine(note.value)):oneLine(note.value),noted=n=>(n?.notes||'').split('\n').at(-1).replace(/^\[[\d-]+\] /,'')===line()
  const field=(label,n,key)=>({label,inputs:[n],show:d=>{n.value=d.change.decision?.[key]??''},put:()=>({[key]:n.value.trim()}),has:n2=>(n2?.[key]||'').trim()===n.value.trim()||key==='next_action'&&!n.value.trim()&&n2?.next_action==='Follow up'})
  const units=[
-  {label:'Status',inputs:[status],show:d=>{const at=d.change.decision?.status||'';status.replaceChildren(...[...(at?[]:[['','No decision yet']]),...Object.entries(STAGES).filter(([k])=>!['none','hidden'].includes(k))].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));status.value=at},put:()=>status.value?{status:status.value}:{},has:n=>(n?.status||'')===status.value},
+  {label:'Status',inputs:[status],show:d=>{const at=d.change.decision?.status||'';status.replaceChildren(...[...(at?[]:[['','No decision yet']]),...Object.entries(STAGES).filter(([k])=>!['none','hidden'].includes(k))].map(([v,t])=>option(v,t)));status.value=at},put:()=>status.value?{status:status.value}:{},has:n=>(n?.status||'')===status.value},
   field('Next step',next,'next_action'),field('Do it by',due,'next_action_at'),field('Resume you sent',sent,'resume_variant'),
   {label:'The note',inputs:[note],show:()=>{note.value=''},put:()=>({note:oneLine(note.value)}),has:noted},
   {label:'The reasons',inputs:[...ticks,detail],unused:()=>!passed(),show:()=>{for(const n of ticks)n.checked=false;detail.value=''},put:()=>({}),has:noted}]
@@ -273,7 +273,7 @@ function huntForm(id){
   const mine=f.version?f.mine():[],there=f.lost&&mine.every(u=>u.has(d.change.decision))   // the answer to a save was lost, and the save was not
   if(there)f.said.textContent='Saved. Atlas already holds this.'
   f.lost=false;if(mine.length&&!there)f.rebase(d);else f.fill(d)
-  f.version=d.change.version;names.replaceChildren(...d.change.resumes.map(r=>{const o=el('option','');o.value=r;return o}));looks()}
+  f.version=d.change.version;names.replaceChildren(...d.change.resumes.map(r=>option(r,'')));looks()}
  f.pass=()=>{f.more.open=true;status.value='passed';looks();ticks[0].focus({preventScroll:true});f.more.scrollIntoView?.({block:'nearest'})}
  const send=async()=>{
   const current=session,mine=f.mine(),redraw=d=>{if(hunt.open===id)drawPosting(hunt.body,d);loadHunt();loadJobs()}

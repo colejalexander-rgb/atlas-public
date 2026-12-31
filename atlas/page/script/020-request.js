@@ -1,12 +1,18 @@
 let session=0, privateMode=globalThis.location?.hostname.endsWith('.ts.net')||false, credential='', overview=null
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n}
+const option=(value,text)=>{const n=el('option',text);n.value=value;return n}
+const drawing=(tag,set)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in set)n.setAttribute(k,set[k]);return n}
+// A form's way to add a field with its label. It keeps the field under its key.
+const fieldsIn=(form,fields)=>(key,label,n)=>{const l=el('label',label);n.className='field';l.append(n);form.append(l);return fields[key]=n}
+const count=v=>v==null?'unknown':v.toLocaleString()
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const ws=$('#ws-content'), wm=$('#ws-message')
 // One symbol for each section and app. The name always stands beside it or is its label.
 const ICONS={Pause:'M9 5v14M15 5v14',Play:'M7 4l13 8-13 8z',Today:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Status:'M2 12h5l3-8 4 16 3-8h5',Services:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',Work:'M4 6l2 2 3-4M4 16l2 2 3-4M13 6h7M13 17h7',
  Agents:'M8 5a3 3 0 1 1 0 .1M5 8v8m0 0a3 3 0 1 1-.1 0M8 19q11 0 11-10m-3-3a3 3 0 1 1 0 .1',Development:'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',Usage:'M4 18a9 9 0 1 1 16 0M12 15l4-6',Apps:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17 14v7m-3.5-3.5h7',
  Home:'M3 11l9-7 9 7v9H3zM10 20v-6h4v6',Network:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q8 9 0 18M12 3q-8 9 0 18',Records:'M2 5h8l2 3h10v12H2z',Chat:'M3 4h18v13H10l-5 4v-4H3z',More:'M4 7h16M4 12h16M4 17h16',
  'Job Search':'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0M12 13v3',Finance:'M3 19V5m0 14h18M6 14l5-5 4 3 6-7',GigCheck:'M2 15l3-8h14l3 8v4h-3v-2H5v2H2zM4 13h16M6 15h1m10 0h1',Burble:'M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 0 7z','Income experiments':'M3 3h9l9 9-9 9-9-9zM7.5 7.5h.01'}
-function icon(name){const box=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path');box.setAttribute('viewBox','0 0 24 24');box.setAttribute('class','icon');box.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);box.append(line);return box}
+function icon(name){const box=drawing('svg',{viewBox:'0 0 24 24',class:'icon','aria-hidden':'true'});box.append(drawing('path',{d:ICONS[name]}));return box}
 // The name is the button's own text, so it can be found by it, and stays its label when the rail shows the symbol alone.
 function withIcon(n){const t=n.textContent;if(ICONS[t]){n.title=t;n.prepend?.(icon(t))}return n}
 // PAGE-01. bare: Atlas leaves the practice parts out, so nothing made up is offered and the header never calls a record sample data.
