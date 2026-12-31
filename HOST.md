@@ -557,4 +557,20 @@ Atlas's fuel gauge believes a reading of the Claude or Codex allowance for one h
 
 To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, and revoke allowance-reader-1 under **List identities**. After a restore repeat step 2 with a new name, such as `allowance-reader-2`.
 
+## 15. Let agents work with Claude
+
+After the owner says yes, a Software Developer and a Code Reviewer can do small jobs on Atlas's own code with the real Claude, inside your plan. One program does the whole setup in one sitting of about half an hour, most of it waiting. It says each step first and asks before anything is switched on. The rules are in [TEAM-03](process/specs/TEAM-03.md).
+
+1. In Docker Desktop open Settings, Resources, set **Memory limit** to **4 GB** and press **Apply & restart**. Wait until Atlas opens again.
+2. Open `C:\Atlas\install` and double-click **Connect-Agents.cmd**. The first time it builds the sandbox, which can take a quarter of an hour.
+3. When it shows an address, open it, sign in with the Claude subscription, allow it, and paste the code back into the window. Nobody else types that code.
+4. If Claude Code is not on Windows yet it asks to install it, and then opens the browser for a second sign-in. The first sign-in can only ask Claude. The second lets Atlas see how much of your week is left, and without that figure nothing real starts. Compare the figure it shows with your usage page.
+5. Check that extra paid usage is off in the account's settings, then type `yes`. The first job starts by itself. Watch it under **Agents**.
+
+If it stops, it says what is missing. Put that right and double-click it again: what is done stays done. After a restore do the same, because a restore signs the loop out.
+
+`python install/connect_agents.py --look` says how things stand. **Stop all work** in Atlas ends what runs at once. `python install/connect_agents.py --off` takes everything back. To end the sign-in at Claude as well, remove it in the account's settings on claude.ai.
+
+Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. An agent's first version counts as tried after its first approved job. Until then press **Use** for it yourself or give it another trial job.
+
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

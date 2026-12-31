@@ -14,6 +14,7 @@ Twelve tools. One reads the Windows desktop and says what is ready. One rehearse
 | desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off. A night off stays quiet | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
 | nextdns_reporter.py | Sends NextDNS's lookup and blocked counts to the Network page, with a sign-in that can only send readings | [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) |
 | allowance_reader.py | Reads what is left of the Claude and Codex allowance from their own programs and sends it to the fuel gauge | [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself) |
+| connect_agents.py, Connect-Agents.cmd | Connects the loop to the real Claude in one sitting, asks before anything is switched on, and takes it back | [HOST.md section 15](../HOST.md#15-let-agents-work-with-claude) |
 | updater.py | Installs a newer version of main after a backup and a trial on a copy, and goes back if it does not work. At a press, or by itself once the owner allows it | [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) |
 
 None installs anything on a real computer.

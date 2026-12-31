@@ -20,6 +20,8 @@ class Docker:
         if a[:2]==("network","rm"): self.net = False; return ""
         if a[:2]==("compose","up"): self.case.assertIn(c.FILE,self.case.it.files()); self.up = True; return ""
         if a[:2]==("compose","rm"): self.up = False; return ""
+        if a[:2]==("volume","ls"): return "atlas-gate-1"
+        if a==("volume","rm","atlas-gate-1"): return ""
         if a[:2]==("volume","rm"): self.case.assertFalse(self.up,"a volume in use cannot go"); self.key = False; return ""
         if a[0]=="build": return ""
         if a[0]=="run": self.case.assertTrue(shown); self.key = self.case.brings; return 0

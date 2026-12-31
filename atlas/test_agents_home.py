@@ -8,6 +8,7 @@ HERE = Path(__file__).resolve().parent
 SAID = dict(loop="l"*40,worker="w"*40,reviewer="r"*40)
 def done(code=0,out=b"",err=b""): return subprocess.CompletedProcess([],code,out,err)
 
+@unittest.skipUnless((HERE.parent/".dockerignore").exists(),"needs the whole project, not Atlas's image")
 class Files(unittest.TestCase):
     def test_the_loop_is_started_for_claude_alone_with_a_sandbox_and_a_gateway(self):
         cmd = home.Home().command(); at = lambda x:cmd[cmd.index(x)+1]; self.assertEqual((cmd.count("--real"),at("--real"),at("--box"),at("--gate"),at("--checker")),(1,"claude","atlas-box-atlas","atlas-gate","code-reviewer")); self.assertNotIn("--stand-in",cmd); self.assertNotIn("--no-box",cmd)
@@ -64,7 +65,7 @@ class Turns(unittest.TestCase):
         q = self.home.p; (self.keys/"claude").unlink(); self.assertIn("no usable sign-in",self.why()); self.assertIsNotNone(q.poll(),"without the sign-in nothing goes on")
         self.sign(); self.home.turn(); q = self.home.p; q.kill(); q.wait(); self.assertEqual(self.home.turn(),home.AGAIN); self.assertIsNone(self.home.p); self.home.turn(); self.assertIsNotNone(self.home.p)
 
-@unittest.skipIf(sys.platform=="win32","it runs on Linux")
+@unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
 class Copies(unittest.TestCase):
     def test_the_row_is_kept_as_this_version_has_it_and_older_copies_go_once_nothing_is_only_there(self):
         with tempfile.TemporaryDirectory() as folder:

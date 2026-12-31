@@ -201,6 +201,7 @@ class Setup:
         self.say("Claude and the two agents are switched off in Atlas"); project = self.project()
         if FILE in self.files(): self.docker("compose","rm","-s","-f","agents"); self.name([f for f in self.files() if f!=FILE])
         self.docker("volume","rm","-f",project+"_agents-keys"); self.docker("network","rm",NET,inside=True)
+        for x in (self.docker("volume","ls","-q","--filter","label=atlas.gate=agent") or "").split(): self.docker("volume","rm",x,inside=True)      # the gateways' own small folders
         for part in SCOPES:
             for name in self.fresh("agents-"+part)[1]: self.atlas(f"identities/{name}/revoke",{})
         self.say("The loop is gone, and so is Claude's sign-in here. To end that sign-in at Claude too, remove it in your account's settings on claude.ai.\nThe reader of your allowance stays: HOST.md section 14 says how to remove it. Results stay in Atlas")
