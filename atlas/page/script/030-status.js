@@ -109,9 +109,10 @@ const seenAs=t=>String(t).replace(/(?![\n\t]|\r\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI
 // A job that writes a design has this one file (LINE-02), as isolated.py says it. Its result is that file and is read as text, not as a change.
 const isDesign=t=>!!t&&t.output==='process/designs/'+t.id+'.md'
 // The whole text of the one new file that a change adds, or null where the change is anything else, or was cut.
-function newFile(diff){
+// The text of a design, if the change is that one plain new file and nothing else.
+function newFile(diff,path){
  const [head,body,more]=String(diff).split(/\n@@ -0,0 [^\n]*@@\n/)
- if(body==null||more!=null||(head.match(/^diff --git /gm)||[]).length!==1)return null
+ if(body==null||more!=null||(head.match(/^diff --git /gm)||[]).length!==1||!head.split('\n').includes('new file mode 100644')||!head.endsWith('\n+++ b/'+path))return null
  const lines=body.replace(/\n$/,'').split('\n').filter(l=>l[0]!=='\\');return lines.every(l=>l[0]==='+')?lines.map(l=>l.slice(1)).join('\n'):null
 }
 function resultView(a,design){
@@ -125,8 +126,8 @@ function resultView(a,design){
    const pair=el('div',''),change=el('div',''),test=el('div','');pair.className='pair'
    const [diff,log,command,evidence]=[r.diff,r.log,r.command,a.evidence].map(t=>seenAs(t??'')),hid=diff+log+command+evidence!==[r.diff,r.log,r.command,a.evidence].join('')
    change.append(el('small','Change'),el('pre',diff||'No change'));test.append(el('small','Test exit '+r.exit_code+' · '+command),el('pre',log));pair.append(change,test)
-   const text=design?newFile(diff):null
-   if(text!=null){const n=el('pre',text),t=el('details','');n.className='design';t.append(el('summary','Its test'),el('pre',log));change.replaceChildren(n);pair.className='';test.replaceChildren(t)}else if(design)change.prepend(el('p','This is not one new file, so it is shown as a change.'))
+   const text=design?newFile(diff,'process/designs/'+a.task+'.md'):null
+   if(text!=null){const n=el('pre',text),t=el('details','');n.className='design';t.append(el('summary','Its test'),el('pre',log));change.replaceChildren(n);pair.className='';test.replaceChildren(t)}else if(design)change.prepend(el('p','This is not its one new file, so it is shown as a change.'))
    box.replaceChildren(el('h3',(design?'Design, attempt ':'Attempt ')+a.number+' · '+a.outcome),el('p',evidence),...(hid?[el('p','Characters that cannot be seen or that turn the text around are shown by their number, such as ⟨U+202E⟩.')]:[]),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
   }catch(e){if(current===session)wm.textContent=e.message}
  }

@@ -17,7 +17,7 @@ The owner reads it as plain text and is no programmer. Use short plain sentences
 
 Compare your design with one simpler alternative and say in two sentences why you did not choose it. If the simpler one is good enough, choose it.
 
-If the ticket is unclear or two readings lead to different designs, change nothing. End with the one question that decides it.
+If the ticket is unclear or two readings lead to different designs, design the likelier one. Right below the day, write the one question that decides it and what you assumed. The owner reads it there and can send the design back with the answer.
 
 If a hard choice would be costly to reverse and you are unsure, ask an advisor: end with one line that begins with "Question for an advisor:" and holds the choice, the two options and what you lean to. Ask at most one.
 

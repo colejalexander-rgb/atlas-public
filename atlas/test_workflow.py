@@ -96,6 +96,8 @@ class HandedOn(unittest.TestCase):
         a,b = self.change("a",one=b"x\r\ny\r\n"),self.change("b",two=bytes(range(256))); self.build(a,b)
         self.assertEqual(((self.repo/"one").read_bytes(),(self.repo/"two").read_bytes()),(b"x\r\ny\r\n",bytes(range(256)))); self.build(a,b)      # the owner had merged them by then
         self.assertEqual(self.git("status","--porcelain"),"")
+    def test_no_build_without_the_file_of_its_design(self):
+        with self.assertRaisesRegex(isolated.Unfit,"w-design was recorded by hand"): self.build(dict(task="w-design",attempt=1,base=None,commit=None,diff=None,made_from=[]))
     def test_changes_that_do_not_fit_are_refused_by_name(self):
         with self.assertRaisesRegex(isolated.Unfit,"change of b does not fit"): self.build(self.change("a",one=b"x\n"),self.change("b",one=b"y\n"))
     def test_only_the_accepted_change_itself_is_handed_on(self):

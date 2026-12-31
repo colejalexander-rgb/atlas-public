@@ -171,7 +171,8 @@ function sendBack(t,place){
 }
 // What the owner can decide about a job that waits for them. Used where Work is hidden, so the decision is never out of reach.
 function deciding(t){
- if(!overview.identity.scopes.includes('owner')||overview.controls?.stopped||!jobState(t)[1])return []
+ if(!overview.identity.scopes.includes('owner')||overview.controls?.stopped)return []
+ if(!jobState(t)[1])return t.status==='review'?[sendBack(t,'agents')]:[]      // its check is still to come, and the owner may be first
  const post=(path,more)=>()=>api('tasks/'+t.id+'/'+path,{revision:t.revision,...more}),press=(text,work)=>{const n=action(text,work);n.key=t.id+' '+text;return n},stop=press('Cancel task',post('cancel'));stop.className=''
  return [...(t.status==='review'?[press('Accept reviewed result',post('accept')),sendBack(t,'agents')]:[]),...(t.held&&t.status==='failed'?[press('Let it continue',post('continue'))]:[]),
   ...(['ready','failed'].includes(t.status)&&t.max_attempts!=null&&t.attempts>=t.max_attempts&&t.max_attempts<20?[press('Allow one more attempt',post('limits',{max_attempts:t.max_attempts+1}))]:[]),stop]

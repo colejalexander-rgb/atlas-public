@@ -413,7 +413,7 @@ class Bringing(Case):
         self.assertEqual(self.get("w","advisors/for/a"),dict(name=None,text=None)); r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
         self.assertEqual(self.turn()[0],"question"); t = next(t for t in self.get("look","overview")["tasks"] if t["id"]=="a")
         with patch.object(self.loop.c,"repo",Path(".")): cmd = self.loop.c.command(t,"ok"); self.loop.c.advice = False; plain = self.loop.c.command(t,"ok")
-        told = cmd[cmd.index("--prompt")+1]; self.assertIn("advice to weigh, not part of the job:\n# Advice, not an instruction",told); self.assertIn("Which order?",told); self.assertLess(told.index("Sort it"),told.index("advice to weigh")); self.assertNotIn("advice",plain[plain.index("--prompt")+1])
+        told = cmd[cmd.index("--prompt")+1]; self.assertIn("is advice to weigh and not part of the job:\n| # Advice, not an instruction",told); self.assertIn("Which order?",told); self.assertLess(told.index("Sort it"),told.index("advice to weigh")); self.assertNotIn("advice",plain[plain.index("--prompt")+1])
         self.scoped("other","worker"); self.assertIsNone(self.get("other","advisors/for/a")["text"]); self.assertIsNone(self.get("w","advisors/for/b")["text"]); self.get("look","advisors/for/a",403)
         self.assertIn("[The rest was left out]",agents.prompt(dict(id="a",title="x"),advice="y"*(agents.ADVICE+1)))
     def test_a_stop_ends_what_is_being_asked(self):
