@@ -155,6 +155,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-08](process/specs/FIN-08.md) | What a month costs and brings in and where that is heading, what each day cost and how much is left per day. The arithmetic | FIN-02, FIN-03, FIN-07 |
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
 | [FIN-10](process/specs/FIN-10.md) | What came in, went out and was kept in each month, with the savings rate | FIN-08, FIN-09 |
+| [FIN-11](process/specs/FIN-11.md) | When each loan is paid off, what a larger payment changes, and the cash over 24 months with every loan in it until it is paid | FIN-02, FIN-03 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |
 | [JOB-11](process/specs/JOB-11.md) | Employers on eight more hiring systems are read as the others are | JOB-07. Cole's request of 30 December |
 | [FIN-05](process/specs/FIN-05.md) | The owner's finance records on Atlas's page, read only, with their age and what is not known | None, Cole's request of 30 December |

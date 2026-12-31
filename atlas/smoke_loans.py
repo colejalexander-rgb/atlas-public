@@ -1,0 +1,86 @@
+"""When each loan is paid off, a larger payment and the cash with the loans on the Finance page (FIN-11), in a real browser. Everything here is made up."""
+import contextlib, io, json, os, sys, tempfile
+from datetime import date, timedelta
+from pathlib import Path
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+import ledger_import, ledger_settings
+
+OWNER = Path(__file__).resolve().parent.parent/"finance/owner.sample.json"
+NOW = date(2026,12,30)
+problems = []
+def expect(ok,what): problems.append(what) if not ok else None
+SMALL = "[...document.querySelectorAll('#fin button,#fin summary,#fin input:not([type=checkbox])')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent||n.ariaLabel)"
+
+def loan(id="l",**more): return dict(dict(id=id,name="Boat",lender="Example Lender",apr=0,startingBalance=1000,balanceAsOf="2026-12-20",monthlyPayment=300,dueDay=5,matchText="example lender"),**more)
+def files(*loans,until=NOW,items=None,ledger="5000.00"):
+    """5,000.00 of cash, a rent of 100.00 on the 5th and nothing else each month."""
+    t = {}
+    def add(id,amount,day,name): t[id] = dict(id=id,accountId="a",amount=f"{amount:.2f}",date=str(day),description=name,counterparty=name,category="uncategorized",status="posted")
+    for n in range((until-date(2026,7,1)).days+1):
+        day = date(2026,7,1)+timedelta(days=n)
+        if day.day==5: add(f"r{n}",100,day,"Paper room")
+        if day.day%7==0: add(f"s{n}",1,day,"Paper shop")
+    room = dict(id="r",name="Room",amount=100,kind="housing",everyMonths=1,dueDay=5,decision="keep",match="paper room")
+    return {"finance-data":dict(accounts=dict(a=dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger=ledger,available=ledger,balanceDate=str(until),source="feed")),transactions=t,manualLoans={x["id"]:x for x in loans},lastSync=str(until)+"T18:00:00.000Z"),
+        "analysis-settings":dict(runway=dict(monthlyIncome=0,everydayMonthly=0,items=[room] if items is None else items)),"budget-settings":{}}
+BIKE = loan("m",name="Bicycle <img src=x onerror=alert(1)> with a rather long name in the Harbour Arcade",apr=36.5,dueDay=30,monthlyPayment=400,matchText="bicycle lender",lender="")
+
+with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
+    os.environ["ATLAS_OWNER_TOKEN"] = TOKEN; copy = Path(d)/"copy"; copy.mkdir()
+    def run(command,*args):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said),contextlib.redirect_stderr(said): code = command.main(list(map(str,args)))
+        expect(code==0,"a command: "+said.getvalue())
+    page = b.new_page(viewport=dict(width=1440,height=900)); errors,asked = [],[]; page.on("pageerror",lambda e:errors.append(str(e))); page.on("request",lambda r:asked.append(r.url+" "+(r.post_data or "")))
+    page.clock.set_fixed_time("2026-12-30T17:00:00"); fin = page.locator("#fin")
+    card = lambda title:fin.locator(".host",has=page.locator("h3",has_text=title)).first; CASH = "Cash with the loans"
+    owed = fin.locator(".host",has=page.get_by_role("heading",name="Loans",exact=True)); cash = card(CASH)
+    def has(at,*wants): [expect(w in (seen := at.inner_text()),f"missing {w!r}: "+seen) for w in wants]
+    def bring(data,wanted=None):
+        for name,rows in data.items(): (copy/(name+".json")).write_text(json.dumps(rows),encoding="utf8")
+        run(ledger_import,copy,"--url",url,"--replace"); page.evaluate("typeof loadFin==='function'&&session&&loadFin()") if wanted else None
+        if wanted: comes(lambda:wanted in fin.inner_text(),True); expect(wanted in fin.inner_text(),f"never came: {wanted!r}")
+    # Without the private settings nothing is known, and each card says so.
+    bring(files(loan(),BIKE)); sign_in(page,url); section(page,"Apps","Finance"); cash.wait_for()
+    for at in (owed,cash): has(at,"Not known","private settings are missing","atlas/ledger_settings.py"); expect("$" not in at.inner_text(),"LOAN-6 an amount without settings: "+at.inner_text())
+    # By hand. The boat: 1,000.00 at 0 percent in four payments. The bicycle: 10.00, 18.91 and 6.64 of interest, and 235.55 on 28 February.
+    run(ledger_settings,OWNER,"--url",url); page.evaluate("fin.day='';loadFin()"); comes(lambda:"All paid off by" in owed.inner_text(),True)
+    has(owed,"All paid off by Apr 5, 2027","$2,000.00 is owed, with $35.55 of interest still to come.","$300.00 a month at 0% · 4 payments left","Paid off on Apr 5, 2027, with a last payment of $100.00 · $0.00 of interest still to come","$400.00 a month at 36.5% · 3 payments left","Paid off on Feb 28, 2027, with a last payment of $235.55 · $35.55 of interest","Fees are not in it.","From records up to Dec 28, 2026 · 2 days old.")
+    # Cash: 5,000.00 less 24 rents, 1,000.00 and 1,035.55 leaves 564.45. If they went on, 800.00 a month in two halves, the first today: 200.00 is left after 5 June.
+    has(cash,"More than 24 months","It lasts that long because loans end. Otherwise it would end on Jun 30, 2027.","Cash on Dec 29, 2028","$564.45","Starts from $5,000.00 of cash less cards, less $400.00 of loan payments due today.")
+    cash.locator("summary",has_text="When each loan payment ends").click(); has(cash,"Boat","$300.00 a month · added here, because none of your commitments pays it","Feb 28, 2027")
+    order = page.evaluate("[...document.querySelectorAll('#fin .host h3')].map(n=>n.textContent)"); expect(order.index("Budget")<order.index("Loans")<order.index(CASH)<order.index("Accounts and cards"),f"LOAN-7 the order {order}")
+    expect(not fin.locator("img").count(),"LOAN-7 a name becomes part of the page")
+    # A larger payment: 200.00 more. The bicycle: 422.71 on 30 January, one payment and 12.84 less. The boat: 500.00 twice.
+    asked.clear(); more = owed.get_by_label("On top of each monthly payment"); has(owed,"Type an amount to see what it changes for each loan."); more.focus(); page.keyboard.type("200")
+    has(owed,"for each loan as if only that one got it","Jan 30, 2027","$600.00 a month · 1 payment fewer · $12.84 less interest","Feb 5, 2027","$500.00 a month · 2 payments fewer · $0.00 less interest")
+    page.evaluate("fin.keep=true;drawFin()"); expect(more.input_value()=="200" and page.evaluate("document.activeElement.closest('.extra')!==null") and "1 payment fewer" in owed.inner_text(),"LOAN-7 a redraw loses the amount or the keyboard")
+    more.fill("some"); has(owed,"Enter an amount above 0, such as 50.00."); more.fill("0"); has(owed,"Enter an amount above 0"); more.fill("1,250.5")
+    has(owed,"$1,550.50 a month"); expect(not asked and "1,250" not in page.evaluate("JSON.stringify([location.href,{...localStorage},{...sessionStorage},document.cookie])"),f"LOAN-3 the amount leaves the page: {asked}"); more.fill("200")
+    def every(name):
+        for state in (True,False):
+            page.evaluate("open=>{for(const n of document.querySelectorAll('#fin details'))n.open=open}",state)
+            for width,theme in looks(page,(320,390,768,1440)):
+                expect(not sideways(page),f"LOAN-7 {name} {width} {theme} scrolls sideways"); expect(not page.evaluate(SMALL),f"LOAN-7 {name} {width}: too small {page.evaluate(SMALL)}")
+                if folder := os.getenv("ATLAS_SHOTS"): owed.locator("xpath=..").screenshot(path=f"{folder}/loans-{name}-{'open' if state else 'shut'}-{width}-{theme}.png")
+        page.set_viewport_size(dict(width=1440,height=900))
+    every("two")
+    # One loan that a commitment pays, one that is never paid off, one that lacks its rate and one that is paid.
+    pays = dict(id="p",name="Boat payment",amount=300,kind="loan",everyMonths=1,dueDay=5,decision="keep",match="example lender"); room = files()["analysis-settings"]["runway"]["items"][0]
+    bring(files(loan(),items=[room,pays]),"Paid off on Apr 5, 2027\n")
+    cash.locator("summary",has_text="When each loan payment ends").click(); has(cash,"your commitment Boat payment","$1,600.00","Otherwise it would end on Jan 5, 2028."); has(owed,"$1,000.00 is owed, with $0.00 of interest still to come.")
+    bring(files(loan(),loan("n",name="Barn",apr=36.5,monthlyPayment=20,matchText="barn lender",lender=""),loan("k",name="Kite",apr="",matchText="kite lender",lender=""),loan("z",name="Lamp",startingBalance=0,matchText="lamp lender",lender="")),"1 of 4 not known")
+    has(owed,"1 thing could make this wrong","The payment does not cover the interest, so this loan is never paid off.","Kite has no interest rate that can be right.","Put it right there","Lamp\nPaid off","On the loans that are known, $2,000.00 is owed, with $0.00 of interest still to come on the loans that end.","Without it the loan is never paid off.")
+    has(cash,"could make this wrong"); expect("Kite is not counted in the cash" in cash.evaluate("n=>n.textContent"),"LOAN-6 what the cash leaves out"); every("mixed")
+    # Many loans stand behind a fold.
+    bring(files(*[loan(f"l{n}",name=f"Loan {n:02}",matchText=f"lender {n:02} x",lender="") for n in range(30)]),"The other loans"); expect(owed.locator(".item:visible").count()==12,"LOAN-7 thirty loans stand open"); every("many")
+    # No commitment, old records and no loan at all.
+    bring(files(loan(),items=[]),"No commitments are entered."); has(cash,"Not known","on the card How long the cash lasts"); has(owed,"Paid off on Apr 5, 2027"); expect("$" not in cash.inner_text(),"LOAN-6 an amount without commitments")
+    bring(files(loan(),until=NOW-timedelta(days=12)),"The records end on 2026-12-14."); has(cash,"Not known","bring newer finance records"); expect("$" not in cash.inner_text(),"LOAN-6 an amount from old records")
+    # A mistake in this part leaves the rest.
+    page.evaluate("()=>{window.held=FinanceLoans.loans;FinanceLoans.loans=()=>{throw Error('made to fail')};drawFin()}"); has(owed,"These could not be worked out. made to fail"); has(fin,"Net worth","Transactions"); page.evaluate("()=>{FinanceLoans.loans=held}")
+    bring(files(),"2 days old"); comes(lambda:page.locator("#fin h3",has_text="Loans").count(),0); expect(not cash.count() and not owed.count(),"LOAN-7 a card without a loan")
+    # Signing out leaves nothing.
+    page.click("#disconnect"); expect(page.evaluate("fin.extra===''&&!finBox.children.length"),"LOAN-7 signing out leaves what was typed"); expect(not errors,str(errors))
+if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
+print("Finance shows when each loan is paid off and the cash with the loans, at 4 widths in 2 themes")

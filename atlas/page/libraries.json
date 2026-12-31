@@ -3,6 +3,7 @@
   "../finance/figures.js",
   "../finance/plan.js",
   "../finance/pace.js",
+  "../finance/loans.js",
   "../burble/weather.js",
   "today.js",
   "chain.js",
