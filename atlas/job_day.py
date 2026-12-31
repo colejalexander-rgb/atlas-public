@@ -26,7 +26,7 @@ def yearly(low,high):
     most = max(low or 0,high or 0)
     return None if not most else most*2080 if most<300 else most
 def paid(r): return yearly(r["sal_min"],r["sal_max"]) or yearly(r["salary_min"],r["salary_max"]) or yearly(r["hourly_min"],r["hourly_max"])
-FACTS = """SELECT p.id,p.location,p.salary_min,p.salary_max,r.sal_min,r.sal_max,r.senior,r.family,r.yoe,r.work_mode,r.commute_min,r.kw_hits,r.kw_missing,l.hourly_min,l.hourly_max,l.commute_min near_min
+FACTS = """SELECT p.id,p.location,p.salary_min,p.salary_max,r.sal_min,r.sal_max,r.senior,r.family,r.yoe,r.work_mode,r.bucket,r.commute_min,r.kw_hits,r.kw_missing,l.hourly_min,l.hourly_max,l.commute_min near_min
  FROM job_postings p LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id"""
 def facts(c):
     cursor = c.execute(FACTS); names = [n for n,*_ in cursor.description]
@@ -74,7 +74,7 @@ def beyond(p,r,s):
     most,drive = paid(r),r["near_min"] if p["local"] else r["commute_min"]
     if most and most<s["pay"]["floor"]: return "limit_pay"
     if r["yoe"] is not None and r["yoe"]>s["years"]["max"]: return "limit_years"
-    if r["work_mode"]!="remote" and drive is not None and drive>s["commute"]["max"]: return "limit_drive"
+    if r["work_mode"]!="remote" and (drive is not None and drive>s["commute"]["max"] or drive is None and r["bucket"]=="local_reject" and s["commute"]["unlisted_is_far"]): return "limit_drive"      # the second: in a town that is not on the list
     # As at a fetch: "senior" is let through only in the owner's own kinds of work, where the posting is known to ask for few years.
     out,senior = gate.title_exclusion(p["title"],s)
     if out or senior and (r["family"]=="adjacent" or r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"

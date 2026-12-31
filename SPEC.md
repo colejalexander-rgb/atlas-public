@@ -198,6 +198,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [JOB-21](process/specs/JOB-21.md) | Employers picked by name from a public list, which Atlas gets when the owner asks for it | JOB-20. The owner's plan of 30 December |
 | [JOB-22](process/specs/JOB-22.md) | A second list, of jobs near home, made by Atlas with an hourly floor and a drive of its own | JOB-07, JOB-09, JOB-12. The owner's plan of 30 December |
 | [JOB-23](process/specs/JOB-23.md) | Job Search with the open pick beside the list, and a Settings tab with everything about it that can be changed on a page | JOB-12 to JOB-22, OWNER-01. The owner's request of 31 December |
+| [JOB-26](process/specs/JOB-26.md) | The drive to each town, what counts as a local job and the hidden employers, changed on pages under Settings | JOB-06, JOB-13, JOB-22, JOB-23. The owner's yes of 31 December |
 | [JOB-24](process/specs/JOB-24.md) | Drafts for an application the owner picks, made from the owner's own facts, with every unsupported claim marked. Off, and the owner sends every application | JOB-09, JOB-14, OWNER-01. The owner's plan of 31 December |
 | [JOB-25](process/specs/JOB-25.md) | A weekly look at the direction of the job hunt, beside the Product Owner's daily one, with a yes of its own. Off | JOB-19, JOB-20, OWNER-01. The owner's plan of 31 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |

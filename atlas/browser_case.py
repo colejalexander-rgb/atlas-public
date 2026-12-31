@@ -54,6 +54,10 @@ def browser(safari=False):
         finally: b.close()
 
 PATIENCE = 20      # seconds. GitHub's computers can stand still for longer than eight
+# What is wrong on a page of Job Search: buttons and fields under 44 px, words that are cut off, and controls without a name.
+SMALL = "[...document.querySelectorAll('#jobday button,#jobday summary,#jobday a,#jobday input,#jobday select,#hunt button,#hunt summary')].filter(n=>n.checkVisibility()&&(n.type==='checkbox'?n.closest('label'):n).getBoundingClientRect().height<43.5).map(n=>n.textContent||n.key)"
+CUT = "[...document.querySelectorAll('#jobday *,#hunt *')].filter(n=>n.checkVisibility()&&!n.closest('.jobline')&&n.scrollWidth>n.clientWidth+1&&!['inline','list-item'].includes(getComputedStyle(n).display)&&!['INPUT','SELECT','svg'].includes(n.tagName)).map(n=>n.className||n.tagName)"
+NAMELESS = "[...document.querySelectorAll('#jobday :is(input,select,textarea,button)')].filter(n=>n.checkVisibility()&&!n.labels?.length&&!n.ariaLabel&&!n.textContent.trim()).map(n=>n.key||n.tagName)"
 def comes(read,want,seconds=PATIENCE):
     """What read gives, once it is what is wanted or the time is up. For a page that is still redrawing."""
     end = time.time()+seconds

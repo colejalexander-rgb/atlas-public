@@ -64,18 +64,19 @@ function fillLimits(){
  if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||jobTop())?.focus({preventScroll:true})
 }
 // A list of words, each of which one press takes away, and a field to add to it.
-function limitList(name,words,after){
+// page: whose list this is, when it is not the limits' own (JOB-26).
+function limitList(name,words,after,page={busy:()=>lim.busy,adds:lim.adds,tried:limitTry,typed:limitButtons}){
  const box=el('div',''),chips=el('div',''),row=el('div',''),l=el('label',name),n=el('input','')
  n.key='field '+name
  chips.className='chips';row.className='limitadd';n.className='field';n.maxLength=80;n.autocomplete='off';l.append(n)
- const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{if(lim.busy)return;words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();limitTry()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
+ const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{if(page.busy())return;words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();page.tried()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
  const add=()=>{
-  if(lim.busy)return false
-  const given=n.value.split(',').map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);n.value='';if(!given.length)return false
+  if(page.busy())return false
+  const given=(page.whole?[n.value]:n.value.split(',')).map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);n.value='';if(!given.length)return false
   for(const w of given)if(!words().some(h=>h.toLowerCase()===w.toLowerCase()))words().push(w)
-  draw();limitTry();return true}
+  draw();page.tried();return true}
  n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}}
- add.field=n;n.oninput=limitButtons;lim.adds.push(add);row.append(l,jobButton('Add',()=>{add();n.focus()}));row.lastChild.ariaLabel=name;box.append(chips,row);draw();return box
+ add.field=n;n.oninput=page.typed;page.adds.push(add);row.append(l,jobButton('Add',()=>{add();n.focus()}));row.lastChild.ariaLabel=name;box.append(chips,row);draw();return box
 }
 const limitSay=text=>{if(lim.said)lim.said.textContent=text||''}
 function limitEffect(e,wrong){
@@ -118,7 +119,7 @@ async function saveLimits(back){
  const t=back?{limits:back}:limitTyped(),current=session;if(!t.limits){limitEffect(null,t.wrong);t.box.focus();return}
  if(!lim.unsure&&limitKey(t.limits)===limitKey(lim.data.limits)){limitSay('Nothing has changed.');return}
  const before={limits:{...lim.data.limits,title_rules:lim.data.title_rules}},earlier=lim.unsure,{title_rules,...plain}=t.limits;lim.asked++;limitBusy(true);limitButtons();limitSay('Saving…');let failed=null,now=null,read=null
- try{const r=await api('job-search/limits',{revision:lim.data.revision,limits:JSON.stringify(t.limits)});before.revision=r.revision;now={...lim.data,revision:r.revision,limits:plain,title_rules:title_rules||null}}catch(e){failed=e}
+ try{const r=await api('job-search/limits',{revision:lim.data.revision,limits:JSON.stringify(t.limits)});before.revision=r.revision;settingsMoved(lim.data.revision,r.revision,lim);now={...lim.data,revision:r.revision,limits:plain,title_rules:title_rules||null}}catch(e){failed=e}
  if(current!==session)return
  if(!failed||failed.status===409){read=await api('job-search/limits',undefined,false,15).catch(()=>null);if(current!==session)return;now=read||now}
  limitBusy(false)
