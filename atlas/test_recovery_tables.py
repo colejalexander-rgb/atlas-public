@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 from api_case import ApiCase
 import app, handoff, ledger, recovery
-import ledger_shape, test_gig, test_job_search, test_ledger_edit      # for their made-up records
+import ledger_shape, test_gig, test_job_search, test_ledger_edit, test_resale      # for their made-up records
 
 HERE = Path(__file__).parent
 FAR = 4e9   # long after any clock these tests use
@@ -81,7 +81,7 @@ class Classified(Tables):
 class OneApp(Tables):
     def test_every_kept_table_of_an_app_is_in_that_app(self):
         """ONE-2."""
-        self.assertEqual({"finance","job-search","gigcheck","burble"},set(recovery.APPS))
+        self.assertEqual({"finance","job-search","gigcheck","burble","resale"},set(recovery.APPS))
         self.assertEqual(set(recovery.KEEP)-NO_APP,set().union(*recovery.APPS.values()),"Say in recovery.APPS which app this table belongs to, or in NO_APP that it is no app's")
         self.assertEqual(sum(map(len,recovery.APPS.values())),len(set().union(*recovery.APPS.values())),"One table, one app"); self.assertEqual(set(),NO_APP-set(recovery.KEEP))
         for name,mine in recovery.APPS.items():      # one() knows a table of a later version by its first word
@@ -97,13 +97,15 @@ class OneApp(Tables):
                 info = c.execute(f"PRAGMA table_info({t})").fetchall()
                 c.execute(f"INSERT OR IGNORE INTO {t} VALUES({','.join('?'*len(info))})",[mark if kind in ("INTEGER","REAL") else f"made up {mark}" for _,_,kind,*_ in info])
     def work(self):
-        """All four apps with records, a copy, and then something new in each app and beside them."""
+        """Every app with records, a copy, and then something new in each app and beside them."""
         self.ok("owner","ledger/import",records=ledger_shape.write(test_ledger_edit.records()))
         jobs = test_job_search.FULL
         self.ok("owner","job-search/import",import_id="a",as_of=test_job_search.T3,parts=1,counts={k:len(v) for k,v in jobs.items()})
         self.ok("owner","job-search/import/part",import_id="a",part=1,records=json.dumps(jobs)); self.ok("owner","job-search/import/finish",import_id="a")
         self.ok("owner","gig/shifts",**test_gig.ONE)
         self.ok("owner","burble/import",settings=json.dumps(dict(homeLat=12.3,homeLon=-34.5)),places=json.dumps([dict(name="Example North",dzId=900001)]))
+        item = dict(day="2026-12-28",**{**test_resale.USUAL,**test_resale.GOOD})
+        self.ok("owner","resale/usual",revision=1,**test_resale.USUAL); self.ok("owner","resale/items",id="made-up",**item)
         self.copy,self.live = self.path+".copy",self.path+".live"; shutil.copy(self.path,self.copy)
         edit = self.get("owner","ledger/screen")["edit"]["version"]
         self.ok("owner","ledger/edit/change",version=edit,change=json.dumps(dict(op="row",id="t1",category="dining")))
@@ -112,6 +114,7 @@ class OneApp(Tables):
         self.ok("owner","gig/shifts",**{**test_gig.ONE,"id":"later"}); self.ok("owner","gig/shifts/made-up/removed",removed=True)
         self.ok("owner","gig/settings",revision=1,**{**test_gig.COSTS,"goal_cents":60000})
         self.ok("owner","burble/import",settings=json.dumps(dict(homeLat=1,homeLon=2)),places="[]",replace=True)
+        self.ok("owner","resale/usual",revision=2,**dict(test_resale.USUAL,travel="")); self.ok("owner","resale/items",id="later",**item)
         self.scoped("phone","read"); self.ok("owner","tasks",id="new",title="Made since the copy")
         shutil.copy(self.path,self.live)
     def ids(self):

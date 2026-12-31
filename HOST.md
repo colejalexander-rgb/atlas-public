@@ -169,6 +169,8 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 
 Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
 
+Before going back to a version from before PR 29 (commit 93135364), save the Job Search settings without their `rating` part. Such a version refuses settings that have it, and then fetches nothing. A copy of Atlas made before the part was saved needs no change.
+
 Beyond those steps, confirm the proxy preserves Host and indicates HTTPS. If rejected, inspect the proxy configuration and keep the allowlist strict. Check /state is disabled and /v1/overview rejects anonymous calls. An unrelated device must be denied. Open the authenticated workspace on iPhone over cellular with Tailscale active. Create one sample, record its ID and revision, refresh on desktop, record a sample pass there and refresh on phone. Repeat in reverse. Verify stale changes fail and only the desktop owner accepts. Restart the sandbox and reconnect both clients. Confirm task counts, acceptance and audit history persist. Revoke the scoped identity and verify denial. Disconnect Tailscale on cellular and verify loss of access. Never use a production credential for this rehearsal.
 
 Separately complete SYNC-03 in fresh desktop assistant sessions, as in line A of [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread). Recover the brief revision, latest handoff ID and next action from GitHub. Use a separate test note, verify it from the other client and leave the canonical brief to its designated writer.

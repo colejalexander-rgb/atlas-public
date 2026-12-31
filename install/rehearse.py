@@ -11,7 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CODE = ("atlas","bridge","finance","gigcheck","burble","sdr","media")   # what atlas/Dockerfile copies from
+CODE = ("atlas","bridge","finance","gigcheck","burble","sdr","media","experiments")   # what atlas/Dockerfile copies from
 PENDING = ["Docker Desktop on Windows: build from the pinned image, start and restart","The Windows share: only atlas-backup can open it","Backup from a Linux host to the desktop over the network",
            "Restore on the desktop with winget's restic and the saved password","A clear failure while the desktop is off or asleep","The nightly schedule and the 48-hour flag on real dates","Any real app or its data"]
 
