@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: planned. Waits for the steps in its last paragraph.*
+
 ## DOCS-01 v1
 
 31 December 2026. The owner asked for documents that are more concise, accurate, regularly updated and useful, and approved this plan the same day. Refines MEM-1 and SYNC-03 v1. Owner acceptance of the result is pending.

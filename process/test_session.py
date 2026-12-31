@@ -39,6 +39,13 @@ class Session(unittest.TestCase):
         self.assertIn(KEY, resume(SHA, changed)['historical_or_stale'])
         self.assertEqual(check(SHA, changed, SHA, DRAFT.replace('trial','new')), 'stale')
 
+    def test_an_archived_id_is_not_used_again(self):
+        files = {**snapshot(), mem.ARCHIVE + KEY + '.md': DRAFT}
+        self.assertEqual(resume(SHA, files)['pending'], [])
+        self.assertEqual(check(SHA, files, SHA, DRAFT), 'duplicate')
+        self.assertEqual(check(SHA, files, SHA, DRAFT + ' again'), 'conflict')
+        self.assertEqual(check(SHA, files, SHA, DRAFT.replace(KEY, KEY.upper())), 'conflict')
+
     def test_windows_and_cli_replay(self):
         files = {**snapshot(), PATH: DRAFT}
         other = DRAFT.replace(KEY, KEY.upper())

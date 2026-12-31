@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a first link read from the real sites.*
+
 ## JOB-16 v1
 
 31 December 2026. Of the third part of the plan for Job Search, which the owner accepted on 30 December 2026. Follows [JOB-07](JOB-07.md), [JOB-09](JOB-09.md), [JOB-12](JOB-12.md) and [JOB-14](JOB-14.md). Refines G2 and CONTINUITY-01. Owner acceptance is pending.

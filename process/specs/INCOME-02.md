@@ -1,6 +1,8 @@
 # The resale test on a page
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for 20 real items looked up.*
 
 ## INCOME-02 v1
 

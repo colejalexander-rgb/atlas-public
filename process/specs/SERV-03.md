@@ -1,6 +1,8 @@
 # Readings from the listed apps
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for a list of real apps. Its schedule is for Linux only.*
 
 ## SERV-03 v1
 

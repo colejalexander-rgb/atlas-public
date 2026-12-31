@@ -1,6 +1,8 @@
 # Agents in the search
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice.*
 
 ## MAP-03 v1
 

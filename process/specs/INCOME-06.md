@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## INCOME-06 v1
 
 30 December 2026. Follows [INCOME-04](INCOME-04.md) and [INCOME-05](INCOME-05.md). The owner asked that evening for "income experiments" in place of the label "retail arbitrage test", and said to build the plan that this page is part of. Owner acceptance of the result is pending.

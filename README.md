@@ -32,7 +32,7 @@ Use Python 3.12 and Node 24 with an isolated Python environment activated.
 
 The runner checks the copied files and runs its gates in a temporary directory, and says how many passed. `--part 2/3` runs one share of them. Atlas's unit tests run twice, with and without the private host name set. For Chromium with Python Playwright installed, set CHROMIUM_PATH to its executable and run python verify.py --browser. The browser checks use temporary servers. One walks through the main workflow. One checks the follow-up groups in Job Search. One checks the development features. One checks loading, offline, stale and refused states. One opens every section at four widths in both themes and checks fit, contrast, labels, button size and keyboard use. One opens every section and app at iPhone size in WebKit, the engine of Safari. It runs here only with WEBKIT_PATH set to the pw_run.sh of Playwright's WebKit, and it does not replace a look on a real iPhone. Hosted CI is on since 28 December 2026, by Cole's decision. On each pull request it divides the portable, Docker and browser checks over several computers. The jobs named portable, docker and browser each pass only when all their shares did. The repository variable ATLAS_CI_ENABLED switches it.
 
-`python atlas/acceptance.py` rehearses the roadmap's end-to-end run and prints each line as a simulated pass, blocked or failed. [ROADMAP-STATUS.md](ROADMAP-STATUS.md) says what is merged, open and next, and marks every roadmap item.
+`python atlas/acceptance.py` rehearses the roadmap's end-to-end run and prints each line as a simulated pass, blocked or failed. [ROADMAP-STATUS.md](ROADMAP-STATUS.md) says what comes next, and [process/STATUS.md](process/STATUS.md) what is built and what it waits for.
 
 ## Try Atlas
 
@@ -58,8 +58,8 @@ The container base image, the CI actions and every Python package are pinned, so
 - template starts a new project with its rules and checks. Each project then lives in its own repository.
 - network holds the Pi-hole compose file and its install and rollback guide. It never starts with the rest.
 - linux, called laptop until 30 December 2026 and in older specs, holds what Atlas needs on a Linux computer: status reporters, encrypted backups, a read-only check and a setup guide. It keeps Atlas portable. Of these, the desktop uses only the pull request reader.
-- process holds the specs, the requirement register, the memory protocol and the checks on them. [DEVELOPMENT.md](DEVELOPMENT.md) describes how a change is delivered.
-- docs/history holds superseded status text. It is not current.
+- process holds the specs, the [list of what is built and open](process/STATUS.md), the memory protocol and the checks on them. [DEVELOPMENT.md](DEVELOPMENT.md) describes how a change is delivered.
+- docs/history holds superseded status text and the notes of finished work. It is not current.
 - Component handoffs describe their original snapshots. SPEC.md governs integration. Release candidates use a reviewed commit and a version tag after acceptance. Revert code separately from data.
 
 ## Review and recovery

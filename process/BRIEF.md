@@ -14,4 +14,4 @@ Main at the checkpoint above. Portable evidence uses made-up data. A copy runs o
 
 ## Next
 
-The goals are in [GOALS](../GOALS.md). The next step is in [the roadmap](../ROADMAP-STATUS.md#what-is-next). For approved outcomes see [SPEC](../SPEC.md), for open evidence see [requirements](REQUIREMENTS.md). Verify client recovery separately. Keep growth reporting deferred.
+The goals are in [GOALS](../GOALS.md). The next step is in [the roadmap](../ROADMAP-STATUS.md#what-is-next). For approved outcomes see [SPEC](../SPEC.md), for what is open see [the list of states](STATUS.md). Verify client recovery separately. Keep growth reporting deferred.

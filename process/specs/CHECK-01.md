@@ -1,6 +1,8 @@
 # A check uses the allowance too
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for real readings, to measure how large a check is next to a job.*
 
 ## CHECK-01 v1
 

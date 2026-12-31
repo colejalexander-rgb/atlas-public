@@ -1,6 +1,8 @@
 # Atlas Development dashboard
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for the first real feature recorded in it.*
 
 ## DASH-01 v1
 

@@ -180,7 +180,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **README.** The first page to read in a folder.
 
-**Register.** The [list](../process/REQUIREMENTS.md) that shows, for every requirement, what exists and what is still unproven.
+**List of states.** The [page](../process/STATUS.md) that shows, for every feature, whether it is installed, switched off or for practice, and what it waits for. Built by a program.
 
 **Relay.** What the Atlas web page was called until 30 December 2026. Older notes still use it.
 

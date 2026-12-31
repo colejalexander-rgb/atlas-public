@@ -1,6 +1,8 @@
 # Burble's settings and weather in Atlas
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## BURBLE-02 v1
 

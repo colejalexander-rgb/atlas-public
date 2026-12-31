@@ -36,6 +36,12 @@ def resume(sha, files, topic=''):
     return report
 
 
+def taken(files, key):
+    """The note that already has this ID, open or archived, in any capitals."""
+    names = {p.casefold(): p for p in files if p != memory.BRIEF}
+    return next((names[n] for n in ((f + key + '.md').casefold() for f in (memory.FOLDER, memory.ARCHIVE)) if n in names), None)
+
+
 def check(sha, files, expected, body):
     """Check a proposed technical note from stdin without printing its contents."""
     from pathlib import Path
@@ -48,10 +54,9 @@ def check(sha, files, expected, body):
     path = memory.FOLDER + key + '.md'
     candidate = {**files, path: body}
     _, _, _, notes = memory.inspect(candidate)
-    if path not in files and any(p.casefold() == path.casefold() for p in files):
-        return 'conflict'
-    if path in files:
-        return 'duplicate' if fields(files[path]) == fields(body) else 'conflict'
+    if prior := taken(files, key):
+        same = prior.endswith('/' + key + '.md') and fields(files[prior]) == fields(body)
+        return 'duplicate' if same else 'conflict'
     if expected != sha or notes[key] != revision:
         return 'stale'
     if not re.search(r'-[0-9]{8}$', key):

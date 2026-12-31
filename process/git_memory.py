@@ -6,7 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BRIEF = 'process/BRIEF.md'
-FOLDER = 'process/handoffs/'
+FOLDER = 'process/handoffs/'            # work with a next step still open
+ARCHIVE = 'docs/history/handoffs/'      # notes whose next step is done, unchanged
 ID = r'[A-Za-z0-9_-]{1,64}'
 
 
@@ -19,7 +20,7 @@ def pin(ref):
 
 
 def read(sha):
-    paths = git('ls-tree', '-r', '--name-only', sha, '--', BRIEF, FOLDER).splitlines()
+    paths = git('ls-tree', '-r', '--name-only', sha, '--', BRIEF, FOLDER, ARCHIVE).splitlines()
     return {p: git('show', sha + ':' + p) for p in paths}
 
 
@@ -36,7 +37,7 @@ def inspect(files):
     checkpoint = field('Checkpoint', '[0-9a-f]{40}(?:[0-9a-f]{24})?')
     notes = {}
     for path, text in files.items():
-        if path == BRIEF:
+        if path == BRIEF or path.startswith(ARCHIVE):
             continue
         fields = {}
         for line in text.strip().splitlines():
@@ -59,7 +60,9 @@ def inspect(files):
 def compare(before, after):
     revision, accepted, _, notes = inspect(after)
     for path, body in before.items():
-        if path != BRIEF and after.get(path) != body:
+        # A finished note may move to the archive, with the same bytes. It cannot come back or be in both.
+        moved = ARCHIVE + path.removeprefix(FOLDER)
+        if path != BRIEF and [after.get(p) for p in {path, moved} if p in after] != [body]:
             raise ValueError('Preserve the original handoff')
     if BRIEF in before:
         old = inspect(before)[0]

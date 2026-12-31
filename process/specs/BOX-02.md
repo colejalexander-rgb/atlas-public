@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: practice. Waits for a first real job recorded this way.*
+
 ## BOX-02 v1
 
 31 December 2026. A review found two ways in which an agent could hide what it changed. Cole chose "Merge two fixes that stop an AI agent hiding what it changed? Yes, merge once reviewed". This is one of the two fixes. Owner acceptance of the build is pending.

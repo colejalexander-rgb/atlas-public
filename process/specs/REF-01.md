@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: development.*
+
 ## REF-01 v1
 
 30 December 2026. Requested by the owner that day: a review first, then a larger refactor based on it. Refines ARCH-01 and takes up its findings 3, 5 and 8.

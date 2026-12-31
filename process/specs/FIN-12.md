@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a real break at a real bank.*
+
 ## FIN-12 v1
 
 31 December 2026. A review of the bank feed found three faults and reproduced them with made-up records. Atlas works out how far back to ask from the newest row of any account, so while one bank works, the weeks another bank missed are never asked for and the sync reads as good. A sign-in problem at one bank keeps finished pending purchases of every other bank. After the computer's clock ran ahead, syncing waits until real time catches up. Corrects [FIN-06](FIN-06.md).

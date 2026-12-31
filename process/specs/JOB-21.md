@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the public list, fetched once by the installed copy.*
+
 ## JOB-21 v1
 
 31 December 2026. The second half of the fifth part of the plan for Job Search, which the owner accepted on 30 December 2026. Follows [JOB-20](JOB-20.md). Refines G2 and CONTINUITY-01. Owner acceptance is pending.

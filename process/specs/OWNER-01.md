@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for the owner's yes to the fields that are sent, a private word list and a loop that may start a real AI.*
+
 ## OWNER-01 v1
 
 31 December 2026. The owner asked for persistent agents that act as product owners for each app or area, and for all of it to be built. Refines CREW-01, GIVE-01, OWN-02 and TEAM-01. Owner acceptance is pending.

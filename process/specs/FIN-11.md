@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## FIN-11 v2
 
 31 December 2026. Requested by the owner on 30 December 2026 as the step after [FIN-10](FIN-10.md). Follows [FIN-02](FIN-02.md) for a loan's balance and [FIN-03](FIN-03.md) for the runway. Owner acceptance is pending. Version 2 changes LOAN-2, LOAN-4, LOAN-5 and LOAN-6 after an independent review: version 1 could take a commitment for a loan's payment that it is not, and leave a loan out of the cash.

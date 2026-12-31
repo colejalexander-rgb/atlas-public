@@ -1,6 +1,8 @@
 # Switching Claude on behind the gateway
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: off. Waits for the account's usage page compared with Atlas. Runs by hand only.*
 
 ## GATE-03 v1
 

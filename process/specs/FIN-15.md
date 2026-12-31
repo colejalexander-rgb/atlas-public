@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed.*
+
 ## FIN-15 v1
 
 31 December 2026. Requested by the owner on 31 December 2026. Refines BANK-3 and BANK-6 of [FIN-06](FIN-06.md). Owner acceptance is pending.

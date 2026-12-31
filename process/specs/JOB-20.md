@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## JOB-20 v1
 
 31 December 2026. The first half of the fifth part of the plan for Job Search, which the owner accepted on 30 December 2026. The other half, picking employers from a public list, gets a spec of its own. Follows [JOB-07](JOB-07.md), [JOB-10](JOB-10.md), [JOB-11](JOB-11.md), [JOB-13](JOB-13.md) and [JOB-16](JOB-16.md). Refines G2 and CONTINUITY-01. Owner acceptance is pending.

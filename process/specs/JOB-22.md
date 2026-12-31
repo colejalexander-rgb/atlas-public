@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for the owner's yes to add the local part to the private settings, and one fetch.*
+
 ## JOB-22 v1
 
 31 December 2026. The last part of the fifth step of the plan for Job Search, which the owner accepted on 30 December 2026. Follows [JOB-07](JOB-07.md), [JOB-09](JOB-09.md) and [JOB-12](JOB-12.md). Refines G2 and CONTINUITY-01. Owner acceptance is pending.

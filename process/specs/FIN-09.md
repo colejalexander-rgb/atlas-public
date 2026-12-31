@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## FIN-09 v1
 
 30 December 2026. Requested by the owner on 30 December 2026. Follows [FIN-08](FIN-08.md), whose figures it shows, and [FIN-05](FIN-05.md). Owner acceptance is pending.

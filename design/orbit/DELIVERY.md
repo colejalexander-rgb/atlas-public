@@ -1,6 +1,6 @@
 # Engineering plan and verification
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## Reuse the existing Atlas implementation
 
@@ -16,7 +16,7 @@ Handoff baseline in atlas-public is 33fd832769bd3546fb1f1176cb23fbdc4acc54fb. Ve
 | Which project? | atlas/projects.py, GET /v1/projects | A project index and memory history do not establish a feature relationship. Verify joins. |
 | Where to integrate? | atlas/index.html, atlas/render.cjs, atlas/test_ui.cjs, atlas/test_page.py, atlas/smoke_layout.py and smoke_states.py | Preserve existing authentication, search, routing, theme, focus, responsive and failure behavior. |
 
-Read DESIGN.md, ARCHITECTURE.md, ROADMAP-STATUS.md, SPEC.md, process/REQUIREMENTS.md, DEVELOPMENT.md and HOME.md where relevant. Trace UI-01, AGENT-01, CREW-01/02, MAP-01/02/03, GIVE-01, CHECK-01, LOOP-01, POOL-01 and FUEL-01 plus newer applicable specs. Update the canonical spec and register for changed outcomes. Keep the private brief out of public commits.
+Read DESIGN.md, ARCHITECTURE.md, ROADMAP-STATUS.md, SPEC.md, process/STATUS.md, DEVELOPMENT.md and HOME.md where relevant. Trace UI-01, AGENT-01, CREW-01/02, MAP-01/02/03, GIVE-01, CHECK-01, LOOP-01, POOL-01 and FUEL-01 plus newer applicable specs. Update the canonical spec and register for changed outcomes. Keep the private brief out of public commits.
 
 ## Delivery sequence
 

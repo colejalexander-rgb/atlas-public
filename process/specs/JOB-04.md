@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed.*
+
 ## JOB-04 v2
 
 30 December 2026. Part of CONTINUITY-01, for roadmap G2. Requested by the owner on 30 December 2026: import the existing apps. Owner acceptance is pending. Version 2, of the same day and before any code was committed, takes only the postings that matter. Version 1 took all of them.

@@ -139,7 +139,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
 | `monitoring` | A watcher that notices, from another computer, when Atlas goes silent |
-| `process` | The working rules, agreed specifications and list of requirements |
+| `process` | The working rules, agreed specifications and the list of what is built |
 | `burble` | Burble: weather scores for a drop zone. The page in Atlas uses them |
 | `experiments` | Ideas for earning money, their limits and the rules for stopping. The Income experiments page uses them |
 | `template` | Starts a new software project with its rules and checks in place |
@@ -1605,7 +1605,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **README.** The first page to read in a folder.
 
-**Register.** The [list](../process/REQUIREMENTS.md) that shows, for every requirement, what exists and what is still unproven.
+**List of states.** The [page](../process/STATUS.md) that shows, for every feature, whether it is installed, switched off or for practice, and what it waits for. Built by a program.
 
 **Relay.** What the Atlas web page was called until 30 December 2026. Older notes still use it.
 

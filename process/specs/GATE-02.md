@@ -1,6 +1,8 @@
 # The real program, rehearsed without an account
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice.*
 
 ## GATE-02 v1
 
