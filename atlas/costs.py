@@ -20,6 +20,9 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS cost_readings(seq INTEGER PRIMARY KEY, provider TEXT NOT NULL, observed REAL NOT NULL,
         allowance_left_pct REAL, resets_at REAL, cost_cents INTEGER, period_start REAL, period_end REAL)""")
     add_columns(c,"cost_readings",short_left_pct="REAL",short_resets_at="REAL")   # the five-hour limit, where a plan has one
+    # A reader sends one every few minutes for years, and what is asked for is the newest. A figure that is seldom given has an index of its own.
+    c.execute("CREATE INDEX IF NOT EXISTS cost_readings_newest ON cost_readings(provider,observed)")
+    for seldom in ("cost_cents","short_left_pct"): c.execute(f"CREATE INDEX IF NOT EXISTS cost_readings_{seldom} ON cost_readings(provider,observed) WHERE {seldom} IS NOT NULL")
     c.execute("CREATE TABLE IF NOT EXISTS pause_log(provider TEXT NOT NULL, began REAL NOT NULL, ended REAL)")
 def paused(c,name):
     if not c.execute("SELECT 1 FROM pause_log WHERE provider=? AND ended IS NULL",(name,)).fetchone():
