@@ -11,7 +11,8 @@ RESTIC = shutil.which("restic")
 FILL = """
 import os,sys,warnings;warnings.simplefilter('ignore')
 sys.path.insert(0,sys.argv[1]);os.environ['ATLAS_DB']=sys.argv[2]
-from app import db
+import app
+from storage import db
 with db() as c:
     c.execute("INSERT INTO tasks(id,title) VALUES('a','synthetic')")
     c.execute("INSERT INTO identities VALUES('phone','x','read',0)")

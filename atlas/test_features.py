@@ -3,7 +3,7 @@ import json, os, sqlite3, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
-import app, features, recovery
+import storage, features, recovery
 
 HERE = Path(__file__).resolve().parent
 
@@ -134,13 +134,13 @@ class Steps(ApiCase):
         seen = set()
         for work in steps:
             work()
-            with app.db(False) as c: r = features.record(features.events(c,"F"))
+            with storage.db(False) as c: r = features.record(features.events(c,"F"))
             for release in (False,True): self.assertEqual(features.judge(r,release),check.blockers(r,r["commit"],release))
             seen.add(tuple(features.judge(r)))
         self.assertIn((),seen); self.assertGreater(len(seen),9)
         # The one difference: only the command line has a checkout, so only it notices that a named file is missing.
         self.check("JOB-1",commit=B); self.check("JOB-1",commit=B,evidence="no/such/file.py")
-        with app.db(False) as c: r = features.record(features.events(c,"F"))
+        with storage.db(False) as c: r = features.record(features.events(c,"F"))
         self.assertNotIn("JOB-1",features.judge(r)); self.assertIn("JOB-1",check.blockers(r,B))
 
 class Walkthrough(ApiCase):
@@ -211,7 +211,7 @@ class Schema(ApiCase):
     def setUp(self):
         super().setUp(); from old_database import SQL
         with sqlite3.connect(self.path) as c: c.executescript(SQL)
-        c.close(); self.before = self.dump(); app._initialized = None
+        c.close(); self.before = self.dump(); storage._initialized = None
     def dump(self,path=None):
         c = sqlite3.connect(path or self.path)
         try: return {t:c.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall() for t, in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
@@ -220,7 +220,7 @@ class Schema(ApiCase):
     def test_upgrade_restart_and_removal_lose_nothing(self):
         old = Path(self.path+".before"); old.write_bytes(Path(self.path).read_bytes())
         self.assertEqual([(a["task"],a["number"]) for a in self.get("owner","overview")["attempts"]],[("done",1),("done",2),("leased",1)])
-        self.ok("owner","features/sample"); app._initialized = None; seen = self.get("owner","features"); self.assertEqual(len(seen["features"][0]["history"]),7)
+        self.ok("owner","features/sample"); storage._initialized = None; seen = self.get("owner","features"); self.assertEqual(len(seen["features"][0]["history"]),7)
         with_it = self.dump(); saved = Path(self.path+".json")
         r = self.tool("remove",self.path,saved); self.assertEqual(r.returncode,0,r.stderr); self.assertEqual(len(json.loads(saved.read_text())["events"]),7)
         after = self.dump(); self.assertEqual(set(with_it)-set(after),{"features","feature_events"})
@@ -229,7 +229,7 @@ class Schema(ApiCase):
             now = [tuple(x)[:len(rows[0])] for x in after[t]] if rows else after[t]
             if t in ("identities","tasks","attempts","project_history","request_log"): self.assertLessEqual(set(rows),set(now),t)
         self.assertEqual(self.dump(old),self.before,"The copy made before the upgrade is as it was")
-        os.environ["ATLAS_DB"] = str(old); app._initialized = None; self.assertEqual(self.get("owner","overview")["accepted"],1)
+        os.environ["ATLAS_DB"] = str(old); storage._initialized = None; self.assertEqual(self.get("owner","overview")["accepted"],1)
     def test_removal_never_replaces_a_file(self):
         self.ok("owner","features/sample"); saved = Path(self.path+".json"); saved.write_text("keep")
         before = self.dump(); r = self.tool("remove",self.path,saved); self.assertNotEqual(r.returncode,0); self.assertEqual((saved.read_text(),self.dump()),("keep",before))

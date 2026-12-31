@@ -3,7 +3,7 @@ import json, os, tempfile, time, types, unittest, urllib.error
 from pathlib import Path
 from unittest import mock
 from test_pool import Pool as Base
-import app, isolated, modes, recovery, worker_api
+import app, storage, isolated, modes, recovery, worker_api
 
 RESULT = dict(base="a"*40,commit="b"*40,diff="d",log="l",command="c",exit_code=0)
 class Modes(Base):
@@ -41,13 +41,13 @@ class Modes(Base):
     def test_memory_that_nobody_confirmed_free_holds_the_next_graphics_job(self):
         a = self.heavy("ann","a",load="gpu"); self.new("b",load="gpu"); self.new("c"); self.held("uses the graphics card","ben","b",adapter="isolated")
         self.end("ann",a,"passed",result=RESULT); self.assertEqual([(r["task"],r["state"]) for r in self.mode()["not_free"]],[("a","unknown")])
-        self.held("not confirmed free","ben","b",adapter="isolated"); self.lease("ben","c",adapter="isolated"); app._initialized = None; self.held("not confirmed free","cat","b",adapter="isolated")
+        self.held("not confirmed free","ben","b",adapter="isolated"); self.lease("ben","c",adapter="isolated"); storage._initialized = None; self.held("not confirmed free","cat","b",adapter="isolated")
         self.refused(404,"cat","workers/released",lease_id=a); self.refused(403,"phone",f"modes/free/{a}"); self.ok("ann","workers/released",lease_id=a); b = self.lease("cat","b",adapter="isolated")
         self.end("cat",b,"failed",result=dict(RESULT,exit_code=1),released="no"); self.assertEqual(self.mode()["not_free"][0]["state"],"no"); self.ok("owner",f"modes/free/{b}"); self.assertEqual(self.mode()["not_free"],[])
     def test_a_dead_worker_confirms_nothing(self):
         self.heavy("ann","a",load="gpu"); self.clock += 61; self.ok("owner","workers/sweep"); self.assertEqual((self.outcomes("a"),self.mode()["not_free"][0]["state"]),(["interrupted"],"unknown"))
     def test_gaming_survives_a_restart_and_undoes_no_other_hold(self):
-        self.new("a"); self.set("gaming"); app._initialized = None; self.assertEqual(self.mode()["mode"],"gaming")
+        self.new("a"); self.set("gaming"); storage._initialized = None; self.assertEqual(self.mode()["mode"],"gaming")
         self.ok("owner","controls/heavy",revision=1,paused=True); self.set("normal"); self.held("paused by the owner","ann","a",adapter="isolated")
         self.ok("owner","controls/heavy",revision=2,paused=False); self.ok("owner","controls/stop"); self.set("gaming"); self.set("normal"); self.assertTrue(self.get("owner","overview")["controls"]["stopped"]); self.refused(403,"ann","workers/claim",task_id="a",revision=1,adapter="isolated")
     def test_idle_raises_the_load_slowly(self):

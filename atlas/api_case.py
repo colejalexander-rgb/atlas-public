@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from isolation import isolate
-import app, core
+import app, core, storage
 
 OWNER = "synthetic-owner-token-"*2
 # Request numbers, digests and clock times change with every run, so a short private value can turn up in one by chance.
@@ -24,7 +24,7 @@ class ApiCase(unittest.TestCase):
         p = patch.object(core,"now",lambda:self.clock)
         p.start(); self.addCleanup(p.stop)
         # A page read gives up after a quarter of a second, which a slow disk in a check can take. That is not what these tests ask.
-        p = patch.object(app,"READ_WAIT",app.WRITE_WAIT)
+        p = patch.object(storage,"READ_WAIT",storage.WRITE_WAIT)
         p.start(); self.addCleanup(p.stop)
         self.http = TestClient(app.app,base_url="http://localhost")
         self.tokens,self.n = {"owner":OWNER},0
@@ -52,7 +52,7 @@ class ApiCase(unittest.TestCase):
         c = sqlite3.connect(self.path,isolation_level=None,check_same_thread=False); c.execute("BEGIN EXCLUSIVE")
         done = threading.Timer(seconds,lambda:(c.execute("ROLLBACK"),c.close())); done.start()
         try:
-            with patch.object(app,"READ_WAIT",.05): yield
+            with patch.object(storage,"READ_WAIT",.05): yield
         finally: done.join()
     def sql(self,text,*args):
         c = sqlite3.connect(self.path)

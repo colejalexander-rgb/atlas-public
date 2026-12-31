@@ -1,6 +1,6 @@
 # Glossary
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page explains the words you will meet in Atlas, in alphabetical order. Look a word up here instead of guessing. On github.com, press Ctrl and F to search the page.
 

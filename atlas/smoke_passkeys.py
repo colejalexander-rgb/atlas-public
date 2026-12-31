@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_TS_HOST=HOS
         # The phone needs only the short code.
         case.section(pc,"Records"); pc.get_by_text("Make a code for another device").click()
         said = pc.get_by_text("Code: ").inner_text(); code = said.split("Code: ")[1][:11]
-        phone.set_default_timeout(8000); phone.goto("https://"+HOST+"/"); phone.locator("#passkey-in").wait_for()
+        phone.set_default_timeout(case.PATIENCE*1000); phone.goto("https://"+HOST+"/"); phone.locator("#passkey-in").wait_for()
         assert not case.sideways(phone); case.picture(phone,"passkey-sign-in")
         phone.get_by_text("Add this device").first.click(); phone.fill("#passkey-code","aaaaa-aaaaa"); phone.fill("#passkey-name","Phone")
         phone.click("#passkey-add"); says(phone,"This code is wrong, used or too old")

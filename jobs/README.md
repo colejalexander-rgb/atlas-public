@@ -43,7 +43,7 @@ Kept as it was, and worth knowing:
 
 ## The older app's records in Atlas
 
-atlas/job_search.py keeps them and atlas/job_search_import.py brings them over, agreed in [JOB-04](../process/specs/JOB-04.md). Make a finished copy with the older app's own backup command. Then, in atlas/:
+atlas/job_store.py keeps them, atlas/job_search_import.py sends them from the copy and atlas/job_copy.py takes them in, agreed in [JOB-04](../process/specs/JOB-04.md). Make a finished copy with the older app's own backup command. Then, in atlas/:
 
 ```
 python job_search_import.py COPY.db                  check every row and say what would be taken and left out

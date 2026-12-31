@@ -1,8 +1,7 @@
 """Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
-import asyncio, importlib, os, sqlite3
-from pathlib import Path
-from contextlib import contextmanager
-from settings import database, setting
+import asyncio, importlib, sqlite3
+from settings import setting
+from storage import db, use_tables
 import page_parts, sections
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -12,97 +11,63 @@ from pydantic import BaseModel, Field
 from typing import Literal
 from contextlib import asynccontextmanager
 from fastapi.responses import JSONResponse
-from collections import deque
-from threading import Lock
 import base64, hashlib, re
-from time import monotonic
 
 # To add a module, name it here and nowhere else in this file. Its tables(c) then runs on every database, old or new,
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
-# to an earlier one's table. If the module makes a table, also say in recovery.py what a restored copy does with it.
-MODULES = ("worker_api","briefs","pool","workflow","modes","presence","schedules","monitor","controls","limits","results","reviews","pauses","costs","fuel","allowance","alerts","power","metrics","appviews",
-           "usage","radio","compare","projects","resolver","features","feature_steps","walkthrough","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_day","job_fetch","ledger","ledger_edit","bank","burble","resale","income","auctions","push","follow","advisors")
+# to an earlier one's table. Give a new area a line of its own, so that branches do not collide. If the module makes a table, also say in recovery.py what a restored copy does with it.
+MODULES = tuple("""
+    worker_api briefs pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics
+    appviews usage radio compare projects resolver
+    features feature_steps walkthrough voice services changes
+    crew crewmap checks versions opinions
+    passkeys
+    gig
+    chat
+    job_store job_search job_decisions job_copy job_day job_fetch
+    ledger ledger_edit bank
+    burble
+    resale income auctions
+    push
+    follow
+    advisors
+    """.split())
 
-_init_lock = Lock()
+# What Atlas does by itself while it runs: each of these has a forever().
+LOOPS = tuple("""
+    alerts
+    bank
+    job_fetch
+    upkeep
+    push
+    auctions
+    advisors
+    """.split())
 
-class Line:
-    """A lock that is handed over in the order it was asked for. A plain Lock lets a newcomer in first."""
-    def __init__(self): self.guard,self.waiting = Lock(),deque()       # the first one in the line holds the turn
-    def acquire(self,timeout):
-        mine = Lock(); mine.acquire()
-        with self.guard: self.waiting.append(mine); first = len(self.waiting)==1
-        if first or mine.acquire(timeout=timeout): return True
-        with self.guard:
-            if mine.acquire(blocking=False): return True                # its turn came just as the time ran out
-            self.waiting.remove(mine); return False
-    def release(self):
-        with self.guard:
-            self.waiting.popleft()
-            if self.waiting: self.waiting[0].release()
-
-_turn = Line()      # held by the one write under way
-_initialized = None
-
-def initialize(c, path):
-    # Tests and offline tools can switch databases without a server restart.
-    global _initialized
-    stat = os.stat(path)
-    key = (path, stat.st_dev, stat.st_ino)
-    with _init_lock:
-        if key == _initialized and stat.st_size:
-            return
-        from core import schema
-        with c:
-            c.execute("BEGIN IMMEDIATE")
-            c.execute("CREATE TABLE IF NOT EXISTS job(id INTEGER PRIMARY KEY, revision INTEGER, step INTEGER)")
-            c.execute("INSERT OR IGNORE INTO job VALUES(1,1,0)")
-            c.execute("CREATE TABLE IF NOT EXISTS reminders(request_id TEXT PRIMARY KEY)")
-            c.execute("CREATE TABLE IF NOT EXISTS events(key TEXT PRIMARY KEY, rev INTEGER, action TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP)")
-            schema(c)
-            for module in modules:
-                if hasattr(module,"tables"): module.tables(c)
-        _initialized = key
-
-# Seconds to wait for the database lock. A page read should fail fast. A write is worth queuing for.
-READ_WAIT = 0.25
-WRITE_WAIT = 5
-
-@contextmanager
-def db(write=True,wait=None):
-    path,limit=database(),wait if wait is not None else WRITE_WAIT if write else READ_WAIT
-    started=monotonic()
-    # SQLite only looks again now and then, so in a burst one write could be passed over until its time was up.
-    # Here the writes of this process wait for each other instead, and SQLite's wait is for other programs.
-    if write and not _turn.acquire(timeout=limit):
-        late=sqlite3.OperationalError("database is locked"); late.sqlite_errorcode=sqlite3.SQLITE_BUSY; raise late
-    try:
-        c=sqlite3.connect(path,timeout=max(0,limit-(monotonic()-started)))
-        try:
-            initialize(c,path)
-            with c:
-                c.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-                yield c
-        finally:
-            c.close()
-    finally:
-        if write: _turn.release()
+def tables(c):
+    """Every table, in this order, on every database, old or new."""
+    from core import schema
+    c.execute("CREATE TABLE IF NOT EXISTS job(id INTEGER PRIMARY KEY, revision INTEGER, step INTEGER)")
+    c.execute("INSERT OR IGNORE INTO job VALUES(1,1,0)")
+    c.execute("CREATE TABLE IF NOT EXISTS reminders(request_id TEXT PRIMARY KEY)")
+    c.execute("CREATE TABLE IF NOT EXISTS events(key TEXT PRIMARY KEY, rev INTEGER, action TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    schema(c)
+    for module in modules:
+        if hasattr(module,"tables"): module.tables(c)
 
 @asynccontextmanager
 async def lifespan(app):
-    import advisors, alerts, auctions, bank, chat, denials, job_fetch, push, upkeep
+    import advisors, chat, denials
     with db(False):
         pass
     chat.sweep(); advisors.sweep()
-    checks,banking = asyncio.create_task(alerts.forever()),asyncio.create_task(bank.forever())
-    hunting,upkeeping = asyncio.create_task(job_fetch.forever()),asyncio.create_task(upkeep.forever())
-    ringing,collecting,advising = asyncio.create_task(push.forever()),asyncio.create_task(auctions.forever()),asyncio.create_task(advisors.forever())
+    running = [asyncio.create_task(importlib.import_module(name).forever()) for name in LOOPS]
     yield
-    checks.cancel(); banking.cancel(); hunting.cancel(); upkeeping.cancel(); ringing.cancel(); collecting.cancel(); advising.cancel()
+    for loop in running: loop.cancel()
     denials.flush()
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 
-HERE = Path(__file__).parent
 PAGE = page_parts.joined()
 # Name the page's one script by its hash. Anything injected into the page cannot run.
 SCRIPT = base64.b64encode(hashlib.sha256(re.search(r"<script>([\s\S]*?)</script>",PAGE)[1].encode()).digest()).decode()
@@ -276,3 +241,4 @@ modules = [importlib.import_module(name) for name in MODULES]
 import follow      # after core, which it needs
 for module in modules:
     if hasattr(module,"router"): app.include_router(module.router)   # worker_api's is inside core's
+use_tables(tables)
