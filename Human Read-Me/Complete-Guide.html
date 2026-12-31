@@ -439,6 +439,10 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <td>Open a section, in the order of the menu</td>
 </tr>
 <tr>
+<td>S, A, X, L</td>
+<td>In Job Search under Decide: save, I applied, not interested, later</td>
+</tr>
+<tr>
 <td>?</td>
 <td>Show the shortcuts, with a box to switch the single keys off</td>
 </tr>
@@ -625,9 +629,17 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <li><strong>With your own sign-in</strong> you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.</li>
 <li><strong>With a limited sign-in</strong> the pages show made-up examples, marked as sample data. Your records never reach it.</li>
 </ul>
-<p><strong>Job Search</strong> shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press <strong>Fetch now</strong>. Atlas rates them the way your older app does without AI, and each says <strong>rated by Atlas</strong>. Choose <strong>Best rating first</strong> to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.</p>
+<p><strong>Job Search</strong> has four views, once it holds postings:</p>
+<ul>
+<li><strong>Today</strong> picks at most five jobs worth deciding about, and lists what to do next: late steps, open offers, today's steps and applications that went quiet. In the drawing, nearer to you is a better match and larger is better pay. The same jobs are in the list below it.</li>
+<li><strong>Decide</strong> shows one pick at a time: its pay beside your lowest, the years it asks beside yours, the skills it names, and the reasons for and against. Press <strong>Save</strong>, <strong>I applied</strong>, <strong>Not interested</strong> or <strong>Later</strong>, and the next one follows. <strong>Undo</strong> shows at the top right after. Later you find it when you open the job. <strong>I applied</strong> also notes a follow-up for a week later, which then stands under <strong>What to do next</strong>. Atlas sends nothing: you apply on the employer's own site. Fixed rules read the posting and can miss what it asks, so read it before you apply.</li>
+<li><strong>Applied</strong> has a line for each application over the last four weeks, with each stage and its day. After seven days without news or a next step it is called quiet. Press one to change it.</li>
+<li><strong>All jobs</strong> is the list of every posting. Weak matches are hidden there until you press <strong>Show ... weak matches too</strong>. A search looks through all of them.</li>
+</ul>
+<p>Your answers teach the picks. For 90 days after <strong>Pay too low</strong>, jobs that pay no more than that one are left out. <strong>Too senior for me</strong> leaves out jobs marked senior, a refused place leaves out that place, and three times <strong>Not the kind of work I want</strong> leaves out that kind. Today says how many were left out and why, and Undo brings them back.</p>
+<p><strong>All jobs</strong> shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press <strong>Fetch now</strong>. Atlas rates them the way your older app does without AI, and each says <strong>rated by Atlas</strong>. Choose <strong>Best rating first</strong> to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.</p>
 <p><strong>Resale test</strong> (Apps, then <strong>Resale test</strong>). Set your usual costs once. In a shop, press <strong>Check an item</strong>, type the item and its price, press <strong>See what it sold for</strong>, then type a low sold price with shipping and how many sold in 14 days. <strong>Save item</strong> gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press <strong>Change</strong>. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.</p>
-<p><strong>Compared with your older app.</strong> While Atlas fetches, Job Search shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.</p>
+<p><strong>Compared with your older app.</strong> While Atlas fetches, <strong>All jobs</strong> shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.</p>
 <p>Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.</p>
 <p>To decide about a posting:</p>
 <ul>
@@ -812,9 +824,9 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <pre><code> python jobsearch.py screen synthetic_jobs.json
 </code></pre>
 <p>You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.</p>
-<p><strong>In Atlas.</strong> You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.</p>
+<p><strong>In Atlas.</strong> Job Search picks at most five jobs a day for you, lets you decide about them one at a time, says what to do next and shows where each application stands. You can also search and read all postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.</p>
 <p><strong>LinkedIn and Indeed.</strong> Atlas can search these by words too, but this is off until you switch it on, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. Until you switch it on, your older app is still the one that looks there.</p>
-<p><strong>Not yet.</strong> It does not send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.</p>
+<p><strong>Not yet.</strong> It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.</p>
 <h3 id="gigcheck">GigCheck</h3>
 <p><strong>Set aside for now.</strong> Nothing was deleted, and it can be taken up again.</p>
 <p><strong>What it is for.</strong> Checking whether a delivery offer is worth it, and what a finished shift really earned.</p>
@@ -1730,4 +1742,4 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Worker.</strong> A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.</p>
 <p><strong>Worktree.</strong> A second working folder for the same repository, so that a worker's changes stay apart from yours.</p>
 </main><a class="top" href="#contents">Contents</a></body></html>
-<!-- made from ecfbc9fd7aa996e1676fbef28413631ec6ecc576d11a5aef1769f2a12aabea86 -->
+<!-- made from e609e731e0a67b4c80b4fcb8885c7c65d5d00650717a58323887bec107fe34ca -->
