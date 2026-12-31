@@ -1,12 +1,12 @@
 """Job Search and Finance together in Chromium: both hold the owner's own made-up records, and neither shows to another sign-in."""
 import json, sys, tempfile, urllib.request
 import job_records
-from browser_case import TOKEN, browser, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
 def call(url,path,**body):
-    r = urllib.request.Request(url+"/v1/"+path,json.dumps(dict(body,request_id=path.replace("/","-"))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
+    r = urllib.request.Request(url+"/v1/"+path,json.dumps({"request_id":path.replace("/","-"),**body}).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
     with urllib.request.urlopen(r,timeout=10) as a: return json.load(a)
 AT = "2026-12-20T18:00:00+00:00"
 POSTING = {**dict.fromkeys(job_records.Posting.model_fields),**dict(id="0"*11+"1",source="a",external_id="1",company="Sample Lamps",title="Lamp Tester",first_seen=AT,last_seen=AT,active=1)}
@@ -32,6 +32,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for app in ("Job Search","Finance"):
         section(page,"Apps",app)
         for width,theme in looks(page,(320,390,768,1440)): expect(not sideways(page),f"{app} {width} {theme} scrolls sideways"); picture(page,f"ownapps-{app.split()[0].lower()}-{width}-{theme}")
+    # Coming back to Apps, and Refresh there, read the open app again. What is typed in the search and the month stay.
+    page.set_viewport_size(dict(width=390,height=844))
+    page.on("request",lambda r:reads.append(r.url)); reads = []
+    for app,path in (("Finance","/v1/ledger/screen"),("Burble","/v1/burble")):
+        section(page,"Apps",app); page.wait_for_load_state("networkidle"); reads.clear(); count = lambda:(page.wait_for_timeout(50),sum(u.endswith(path) for u in reads))[1]
+        if app=="Finance": page.locator("#fin input[type=search]").fill("Paper")
+        for how in (lambda:(section(page,"Status"),section(page,"Apps")),lambda:page.click("#connect")):
+            before = count(); how(); expect(comes(count,before+1)==before+1,f"{app} is not read again")
+        if app=="Finance":
+            call(url,"ledger/import",records=json.dumps({**LEDGER,"finance-data":{**LEDGER["finance-data"],"transactions":{**LEDGER["finance-data"]["transactions"],"u":dict(id="u",accountId="a",amount="7.00",date="2026-12-21",description="Paper kite",status="posted")}}}),replace=True,request_id="newer")
+            section(page,"Status"); section(page,"Apps"); there("Paper kite"); expect(page.locator("#fin input[type=search]").input_value()=="Paper","coming back to Finance loses the search")
     # Signing out clears both, before anyone else signs in.
     page.click("#disconnect"); held = page.evaluate("[hunt.data,fin.data,fin.files,gig.data,huntBox.children.length,finBox.children.length,gigBox.children.length]")
     expect(held==[None,None,None,None,0,0,0] and not any(w in page.evaluate("document.querySelector('main').textContent") for w in OWN) and tag()=="Sandbox · Sample data",f"signing out leaves records: {held} {tag()}")
