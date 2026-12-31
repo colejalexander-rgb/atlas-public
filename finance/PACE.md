@@ -29,6 +29,8 @@ Pay that comes every two weeks is in some months three times. A purchase can rea
 
 A commitment's text can take other purchases for itself, as [PLAN.md](PLAN.md) explains. Then they count as bills instead of everyday. The money out stays the same. A charge that fits several commitments pays one of them: first one not paid in the 10 days before, then one of about this amount, then the one due nearest to that day. Commitments with one text that are paid in parts can be mixed up. Then too much can be kept back. A text of its own for each prevents it.
 
+Money that comes into an account that is neither cash nor a card, such as a loan's own, is the other side of a payment and counts nowhere here.
+
 A refund to a bank account counts as money in, as on the Spending card. Only a refund to a card lowers the spending. A doubt names one that fits a commitment and has the amount of a charge from the 31 days before.
 
 ## What is kept back from the amount per day
@@ -46,6 +48,7 @@ Each figure has the doubts of figures.js for its own period. Further doubts are:
 - a cause that is in several of the months compared is said once, with each month
 - a monthly commitment that is in one of the months twice or not at all, and one that comes every few months and is in it whole
 - work expenses and repayments that are left out, card credits nobody classified, a debt payment that could be for a loan or for a card, and payments to a card that is not here. If a payment does not say whose card it is, this is noticed only when no card is here at all
+  Payments to such a card are a doubt of all three figures, because its purchases are missing from each
 - a commitment's payment that looks as if it came back
 - a card whose balance shows purchases its feed never listed. The runway counts them, and no figure here does
 - an account whose first rows come after the first month compared

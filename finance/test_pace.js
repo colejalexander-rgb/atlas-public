@@ -164,6 +164,7 @@ test("PACE-5 no limit, or old records, and what is left is not known", () => {
 test("PACE-5 further doubts of the run rate", () => {
   const says = (options, pattern) => { const f = rate(options); assert.equal(f.complete, false, String(pattern)); assert.match(f.doubts.join("\n"), pattern); };
   const [first, ...others] = [...ROOM].reverse();
+  says({ base: [...STEADY, ...others], items: [item({ nextDate: "2027-01-05" })] }, /Room is not counted/);
   says({ base: [...STEADY, ...others] }, /Room is not counted, so the money out may be too low: in the month up to 2026-12-27\./);
   says({ rows: [row("x", "300.00", "Paper room", "2026-12-26")] }, /Room is counted more than once: 2 times in the month up to 2026-12-27/);
   assert.equal(rate({ base: [...STEADY, ...others, { ...first, amount: "160.00" }], rows: [row("x", "155.00", "Paper room", "2026-12-08")] }).complete, true);   // paid in two parts
@@ -229,6 +230,13 @@ test("PACE-1 the owner's words for a card payment, and work repayments", () => {
   assert.deepEqual([of(OWNER.words.payments[0]), of(OWNER.words.paymentCodes[0])], [[305, false], [305, false]]);
   assert.match(rate({ rows: [row("w", "-40.00", PAY, "2026-12-12")] }).doubts.join(), /\$0\.00 paid and \$40\.00 repaid/);
 });
+test("PACE-1 a loan whose own account is here", () => {
+  const accounts = [account("a", "1.00"), account("l", "-900.00", { type: "loan", subtype: "loan" })], far = (text) => rate({ accounts, rows: MONTHS.flatMap((month) => [row(`o${month}`, "210.00", `${LENDER} loan payment`, `2026-${month}-12`), row(`i${month}`, "-210.00", text, `2026-${month}-13`, { accountId: "l" })]) }).value.month;
+  for (const text of ["Loan payment", "Payment received"]) assert.deepEqual([far(text).loans, far(text).out, far(text).in], [210, 515, 0], text);
+});
+test("PACE-1 a commitment paid twice within days", () => {
+  assert.match(rate({ rows: [row("x", "300.00", "Paper room", "2026-12-08")] }).doubts.join(), /Room is counted more than once/);
+});
 test("PACE-2 a doubtful month before the latest is said", () => {
   const says = (options, pattern) => { const f = rate(options); assert.equal(f.complete, false); assert.match(f.doubts.join("\n"), pattern); };
   says({ items: [item(), item({ id: "h", name: "Roof", amount: 600, everyMonths: 6, nextDate: "2027-04-10", match: "roof club" })], rows: [row("x", "600.00", "Roof club", "2026-10-10")] }, /Roof comes every 6 months, and all of it is counted: in the month up to 2026-10-27/);
@@ -291,6 +299,8 @@ test("PACE-4 over the limit today is 0 per day, and what else counts as today", 
 test("PACE-5 doubts reach the days and what is left", () => {
   const f = work(set({ accounts: [account("a", "1.00"), card("g", "-500.00", { institution: GAPS })], data: { cardBalanceSnapshots: [{ accountId: "g", providerBalanceDate: "2026-10-15", rawBalance: 0 }] } }));
   for (const name of ["runRate", "daily", "left"]) assert.match(f[name].doubts.join(), /of charges since 2026-10-15 are in its balance/, name);
+  const away = work(set({ accounts: [account("a", "1.00"), card("c", "-1.00")], rows: [bought, row("x", "400.00", `${ISSUER} credit card payment`, "2026-12-12")] }));
+  for (const name of ["runRate", "daily", "left"]) assert.match(away[name].doubts.join(), /card that is not here/, name);
   const odd = work(set({ rows: [row("s", "1.00", "Paper shop", "2026-12-28", { status: "lost" })], data: { manualSpendingEstimate: { date: "2026-12-10", amount: 20 } } }));
   for (const name of ["runRate", "daily", "left"]) assert.match(odd[name].doubts.join(), /neither pending nor posted/, name);
   assert.deepEqual([odd.left.value.spent, odd.daily.value.days.some((day) => day.spent === 20)], [325, false]);
