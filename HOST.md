@@ -4,7 +4,7 @@
 
 The order of work is in [HOME.md](HOME.md). Sections 1 to 7 have the detail for its steps. Sections 8 to 14 each switch on one more thing. The Linux commands keep a move to another computer possible.
 
-In sections 1 to 5 use made-up data only. For each gate record the commit, date, result, evidence and way back. Never commit host reports, database copies, tokens or network details.
+In sections 1 to 5 use made-up data only, and never a key or password that is really in use. For each gate record the commit, date, result, evidence and way back. Never commit host reports, database copies, tokens or network details.
 
 ## 1. Inventory before changes
 
@@ -192,7 +192,7 @@ In a list, an employer on NEOGOV or Taleo can have a `state`, such as "OH", for 
 
 **LinkedIn and Indeed** are a switch of their own, only for the owner to turn on. Both sites forbid automated reading in their terms, and may refuse this address for a while, also in the owner's own browser. They see the home's internet address and the search words, never a sign-in. Atlas asks about once a day and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).
 
-1. Add the searches on the page, under **Where Atlas looks**. Or save lists that have a `jobspy` part, as in step 1 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
+1. Add the searches on the page, under **Where Atlas looks**. Or save lists that have a `jobspy` part, as in step 2 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
 2. Name one more Compose file. In .env, add `;compose.words.yaml` to the end of the line `COMPOSE_FILE=` (on Linux `:compose.words.yaml`), with `ATLAS_JOB_FETCH=on` in the same file, and use the same `up` line. That file starts the program that does the reading, in a container of its own called words, and tells Atlas to use it. `docker compose ps` then shows two containers. The new one has no network, no data and no sign-in of Atlas's. It uses up to 384 MB of memory while it reads.
 
 To switch it off, take the file out of that line again and use the `up` line with `--remove-orphans` at the end. What was found stays.
@@ -564,7 +564,7 @@ install/updater.py runs every minute and can keep the installed Atlas on the new
 4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the window of step 1 asks for the same. `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
 5. Only when that went well, and with the owner's yes, press **Switch automatic updates on** in the same place. It then waits until no page of Atlas has been in view for five minutes, no game is on and nothing runs in it, and updates at most once an hour. The same button switches it off.
 
-**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. The page names them and asks for your yes, for that one version. Whether the data changes shows only in the trial, so after a press the page can ask for one more yes.
+**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container or adds a file that Python would load in their place. The page names them and asks for your yes, for that one version. Whether the data changes shows only in the trial, so after a press the page can ask for one more yes.
 
 **When a version does not work** the one before comes back by itself, with its data and sign-ins. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE-1.db. The databases from before the last five updates stay as before-update-DATE.db.
 

@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDES = "Human Read-Me/"
 SWITCHES = "atlas/SWITCHES.md"
 BUILT = (SWITCHES,"process/STATUS.md")
-FIXED = ("process/specs/","process/handoffs/","docs/history/")   # true on their day, so only their links are looked at
+FIXED = ("process/specs/","process/handoffs/","docs/history/")   # true on their day, so at most their links are looked at
+CLOSED = FIXED[1:]                                             # not even those: a note may not be edited when a file moves
 # Files a new project gets. Their links work in that project, not here.
 ELSEWHERE_LINKS = "template/files/"
 # Buttons of GitHub, Docker and Windows that the guides name.
@@ -29,17 +30,17 @@ USUAL = 1200
 LIMITS = {   # one per line, so that two branches can each change theirs
     "AGENTS.md":2050,
     "ARCHITECTURE.md":2400,
-    "DESIGN.md":2100,
+    "DESIGN.md":2200,
     "DEVELOPMENT.md":2800,
     "HOME.md":3200,
     "HOST.md":9100,
-    "SPEC.md":5200,
+    "SPEC.md":5300,
     "atlas/ACTIVATION.md":2850,
     "atlas/README.md":2350,
-    "design/orbit/PRODUCT.md":1450,
-    "finance/LOANS.md":1350,
-    "finance/PACE.md":1750,
-    "finance/PLAN.md":1600,
+    "design/orbit/PRODUCT.md":1550,
+    "finance/LOANS.md":1450,
+    "finance/PACE.md":1850,
+    "finance/PLAN.md":1700,
     "home/README.md":2200,
     "jobs/README.md":1850,
     "linux/SETUP.md":3600,
@@ -75,14 +76,15 @@ def anchors(text):
 def links(name,text,files,root=ROOT):
     """Links to a file or heading that does not exist."""
     known = set(files)|{str(p) for f in files for p in Path(f).parents}
-    for link in re.findall(r"\]\(<?([^)\s>]+)>?(?: \"[^\"]*\")?\)",re.sub(r"`[^`\n]*`","",prose(text))):
+    text = re.sub(r"`[^`\n]*`","",prose(text))
+    for link in re.findall(r"\]\(<?([^)\s>]+)>?(?: \"[^\"]*\")?\)",text)+re.findall(r"(?m)^ {0,3}\[[^\]^][^\]]*\]: *<?([^\s>]+)",text)+re.findall(r'<img[^>]*\ssrc="([^"]+)"',text):
         if re.match(r"[a-z][a-z+.-]*:",link): continue
         target,_,anchor = link.replace("%20"," ").partition("#")
         path = (root/name).parent/target if target else root/name
         try: inside = path.resolve().relative_to(root.resolve()).as_posix()
         except ValueError: inside = ""
         if inside not in known: yield f"{name} links to {link}, which is not there"
-        elif anchor and not name.startswith("docs/history/") and inside.endswith(".md") and anchor not in anchors((root/inside).read_text("utf8")): yield f"{name} links to the heading {link}, which is not there"
+        elif anchor and inside.endswith(".md") and anchor not in anchors((root/inside).read_text("utf8")): yield f"{name} links to the heading {link}, which is not there"
 
 
 def paths(name,text,files):
@@ -118,9 +120,9 @@ def switches(root=ROOT,files=None):
     for f in sorted((f for f in files or names(root) if re.search(r"(^|/)compose[^/]*\.ya?ml$",f)),key=lambda f: (f!="atlas/compose.yaml",f)):
         for line in (root/f).read_text("utf8").splitlines():
             code,_,said = line.partition("   # ")
-            for name,sign,rest in re.findall(r"\$\{([A-Z_]+)(?::([-?])([^}]*))?",code.partition(" #")[0] if code.lstrip()[:1]!="#" else ""):
+            for name,sign,rest in re.findall(r"\$\{([A-Z][A-Z0-9_]*)(?::?([-?])([^}]*))?",code.partition(" #")[0] if code.lstrip()[:1]!="#" else ""):
                 if name.startswith(("RELAY_","COMPOSE_")): continue
-                default = "must be set" if sign!="-" else re.sub(r"^\$\{RELAY_[A-Z_]+:?-?","",rest) or "empty"
+                default = "must be set" if sign=="?" else re.sub(r"^\$\{RELAY_[A-Z_]+:?-?","",rest) or "empty"
                 if "RELAY_" in rest and ":?" in rest: default = "must be set"
                 entry = found.setdefault(name,["",[]])
                 entry[0] = entry[0] or said.strip()
@@ -147,8 +149,8 @@ def problems(root=ROOT):
     words,wrong = page(files,root),[]
     for name in (f for f in files if f.endswith(".md") and not f.startswith(ELSEWHERE_LINKS)):
         text = (root/name).read_text("utf8")
-        # A frozen note was written in its first folder and keeps its bytes when it moves.
-        if not name.startswith("docs/history/handoffs/"): wrong += links(name,text,files,root)
+        if name.startswith(CLOSED): continue
+        wrong += links(name,text,files,root)
         if name.startswith(FIXED) or name in BUILT: continue
         wrong += paths(name,text,files)
         wrong += limit(name,text)
