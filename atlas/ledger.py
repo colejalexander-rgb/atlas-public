@@ -4,7 +4,9 @@ These are the owner's own records, not sample data, so only the owner's sign-in 
 and ledger_edit.py write here. Once the bank has added records or the owner has changed one, an import of another copy is
 refused, so that it cannot undo them.
 """
-import json
+import json, re
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
@@ -76,6 +78,18 @@ def every(authorization:str|None=Header(None)):
         return dict(records=shape.write(held(c)))
 # Kept for later calculations. The screen has no use for them, and a phone should not have to load them.
 UNSEEN = ("balanceSnapshots","cardBalanceSnapshots","historyImports","institutions")
+KEPT_DAYS = 120      # the page shows 90 at most, counted from its own today
+DATE = re.compile(r"\d{4}-\d\d-\d\d")
+def balances(records):
+    """The cash less cards kept for a day, as [day, cents], in the order of the days. A day that cannot be read is left out, so it shows as a gap."""
+    found = {}
+    kept = records.get("balanceSnapshots")
+    for s in kept if isinstance(kept,list) else []:
+        if not isinstance(s,dict) or not isinstance(s.get("date"),str) or not DATE.fullmatch(s["date"]): continue
+        try: date.fromisoformat(s["date"]); cents = Decimal(str(s.get("netLiquidPosition")))*100
+        except (ValueError,ArithmeticError): continue
+        if cents.is_finite() and abs(cents)<Decimal(10)**15: found[s["date"]] = int(cents.to_integral_value(ROUND_HALF_UP))
+    return [[d,found[d]] for d in sorted(found)][-KEPT_DAYS:]
 @router.get("/screen")
 def screen(authorization:str|None=Header(None)):
     """What the Finance page needs: the records and the settings as text, and when they came in."""
@@ -85,8 +99,9 @@ def screen(authorization:str|None=Header(None)):
         files = held(c)
         edit = ledger_edit.state(c,files) if files else None
         imported,settings,at = c.execute("SELECT imported,settings,settings_at FROM ledger_about").fetchone()
+        kept = balances(files[shape.RECORDS]) if files else []
         if files: files[shape.RECORDS] = {k:v for k,v in files[shape.RECORDS].items() if k not in UNSEEN}
-        return dict(records=shape.write(files) if files else None,imported=imported,settings=settings,settings_at=at,edit=edit)
+        return dict(records=shape.write(files) if files else None,imported=imported,settings=settings,settings_at=at,edit=edit,balances=kept)
 @router.get("/settings")
 def settings(authorization:str|None=Header(None)):
     with store(False) as c:
