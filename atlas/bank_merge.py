@@ -21,7 +21,8 @@ EMPTY = dict(accounts={},transactions={},institutions={},unsupportedAccounts={},
     delayedCardReconciliations={},expectedReimbursements={},manualLoans={},historyImports=[],manualSpendingEstimate=None,historicalBackfill=None,
     lastSync=None,lastSyncAttempt=None)
 USUAL = 44       # days back from today in which a posted row that the bank no longer gives goes away
-NEAR = 3         # days between two dates of one purchase, as an export and the feed may give it
+NEAR = 3         # days between two dates of one purchase when the bank numbers it anew
+WIDE = 10        # and when an export gives the day of the purchase and the feed the day it was booked
 RENUMBERED = "The bank feed gave known accounts new numbers, so nothing was stored"
 TYPES = ("checking","savings","credit_card","ignore")
 # JavaScript's \s, which is not Python's.
@@ -169,28 +170,34 @@ def asked(row,start_day):
     at = row.get("postedAt")
     return (at if isinstance(at,str) else row["date"])>=start_day
 def twins(held,new,start_day):
-    """The new rows that are held already under another ID, as {new ID: held ID}: the same amount within NEAR days. Both are
-    {ID: row}. One held row stands for one new row.
+    """The new rows that are held already under another ID, as {new ID: held ID}: the same amount within NEAR days, or WIDE
+    for an imported one. Both are {ID: row}. One held row stands for one new row.
 
     An export can be off by the same number of days throughout. That difference needs two rows from the days asked for, and
-    more than no difference explains. A new row outside the days of the export, so counted, is not in it."""
+    more than no difference explains. A new row outside the days of the export, so counted, is not in it, unless one is left
+    for it as far away as two rows inside were."""
     ordinal = lambda r:date.fromisoformat(r["date"]).toordinal()
     first,found,groups = date.fromisoformat(start_day).toordinal(),{},defaultdict(dict)
     for k,r in held.items(): groups[r.get("source")][k] = r
-    for rows in groups.values():
+    for source,rows in groups.items():
+        most = NEAR if source=="simplefin" else WIDE
         there,days = defaultdict(list),[ordinal(r) for r in rows.values()]
         for k,r in rows.items(): there[rounded(r.get("amount")),ordinal(r)].append(k)
         wanted = defaultdict(list)
         for k,r in new.items():
             if k not in found: wanted[rounded(r.get("amount")),ordinal(r)].append(k)
-        common = {far:sum(min(len(keys),len(there.get((n,d+far),()))) for (n,d),keys in wanted.items() if d+far>=first) for far in range(-NEAR,NEAR+1)}
+        common = {far:sum(min(len(keys),len(there.get((n,d+far),()))) for (n,d),keys in wanted.items() if d+far>=first) for far in range(-most,most+1)}
+        begins,ends = min(days),max(days)
         off = max(common,key=lambda far:(common[far],-abs(far),far))
         if common[off]<2: off = 0
-        for far in sorted(common,key=lambda far:(abs(far-off),abs(far),far)):
-            for (n,d),keys in wanted.items():
-                if not min(days)<=d+off<=max(days): continue
-                same = there.get((n,d+far),[])
-                while keys and same: found[keys.pop()] = same.pop()
+        near,seen = sorted(common,key=lambda far:(abs(far-off),abs(far),far)),Counter()
+        for inside in (True,False):
+            for far in near:
+                if not inside and seen[far]<2: continue
+                for (n,d),keys in wanted.items():
+                    if inside!=(begins<=d+off<=ends): continue
+                    same = there.get((n,d+far),[])
+                    while keys and same: found[keys.pop()] = same.pop(); seen[far] += inside
     return found
 def both(data,id,new):
     """Accounts that only statements bring and that hold most of the rows which are new in this one, as [ID, how many, first
