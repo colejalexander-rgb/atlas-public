@@ -34,15 +34,19 @@ def apps(c,actor):
     # The resale test is always offered: its page is where the first item is typed.
     return ["Job Search",*(["GigCheck"] if holds(c,"SELECT 1 FROM gig_shifts") else []),"Finance","Burble","Resale test"]
 
-def notices(c,view):
-    """alerts.view without what was told about sample hosts, resolvers and services. A notice keeps only its words, so a name is what tells."""
-    import alerts, services      # here, because app.py reads this file before the database it needs is set up
-    def names(simulated): return {n for n, in c.execute("""SELECT source FROM readings WHERE json_extract(envelope,'$.simulated')=:s
+def names(c):
+    """The names of the real hosts, resolvers and services, and those of the sample ones."""
+    import services      # here, because app.py reads this file before the database it needs is set up
+    def of(simulated): return {n for n, in c.execute("""SELECT source FROM readings WHERE json_extract(envelope,'$.simulated')=:s
         UNION SELECT name FROM resolvers WHERE simulated=:s UNION SELECT name FROM services WHERE simulated=:s
         UNION SELECT id FROM services WHERE simulated=:s""",dict(s=simulated))}
-    real = names(0)
+    real = of(0)
     # The practice buttons' own names count also once they are removed.
-    made_up = (names(1)|{"sample-computer","sample-laptop",*(word for x in services.SAMPLES for word in x[:2])})-real
+    return real,(of(1)|{"sample-computer","sample-laptop",*(word for x in services.SAMPLES for word in x[:2])})-real
+def teller(c):
+    """A function that takes the lines of a notice and leaves out what was told about sample hosts, resolvers and services.
+    A notice keeps only its words, so a name is what tells."""
+    real,made_up = names(c)
     def word(name): return rf"(?<![\w-]){re.escape(name)}(?![\w-])"
     def about(line,found): return any(re.search(word(n),line) for n in found)
     def told(line):
@@ -52,11 +56,14 @@ def notices(c,view):
         left = line
         for name in sorted(made_up,key=len,reverse=True): left = re.sub(word(name),"",left)
         return line+" · sample data" if about(left,real) else None
-    kept = []
+    return lambda lines: [t for line in lines if (t:=told(line))]
+def notices(c,view):
+    """alerts.view without the sample ones."""
+    import alerts
+    tell,made_up,kept = teller(c),names(c)[1],[]
     # Every stored notice is looked at, so that newer sample ones cannot push a real one off the list.
-    for at,kind,lines in c.execute("SELECT at,kind,lines FROM notices ORDER BY id DESC"):
-        if shown := [t for line in json.loads(lines) if (t:=told(line))]:
-            kept.append(dict(at=alerts.iso(at),kind=kind,lines=shown,delivery="simulated"))
+    for id,at,kind,lines in c.execute("SELECT id,at,kind,lines FROM notices ORDER BY id DESC"):
+        if left := tell(json.loads(lines)): kept.append((id,at,kind,left))
         if len(kept)==alerts.SHOWN: break
-    return dict(view,notices=kept,open=[a for a in view["open"] if a["source"].split(":",1)[-1] not in made_up],
+    return dict(view,notices=alerts.shown(kept),open=[a for a in view["open"] if a["source"].split(":",1)[-1] not in made_up],
                 planned=[x for x in view["planned"] if x["source"] not in made_up])

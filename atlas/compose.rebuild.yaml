@@ -16,6 +16,7 @@ services:
       ATLAS_BURBLE_WEATHER: ""
       ATLAS_JOB_FETCH: ""
       ATLAS_LIVE_STATUS: ""
+      ATLAS_PRACTICE: "off"   # the same page as the installed Atlas
     volumes: !override ["state:/state"]
     read_only: true
     tmpfs: ["/tmp:size=64m"]

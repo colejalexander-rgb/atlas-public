@@ -23,10 +23,10 @@ class Alerts(ApiCase):
     def kinds(self): return [k for k,_ in self.told()]
     def planned(self,hours=8,who="owner",**kw): return self.ok(who,"alerts/planned",**{**dict(source="pc",until=self.iso(hours*HOUR)),**kw})
 
-    def test_healthy_is_quiet_and_nothing_is_really_sent(self):
+    def test_healthy_is_quiet_and_without_a_phone_nothing_is_sent(self):
         self.report(); self.later(30)
-        self.assertEqual(self.view(),dict(delivery="simulated",open=[],notices=[],planned=[]))
-        self.report(down=["web"]); self.assertEqual({n["delivery"] for n in self.view()["notices"]},{"simulated"})
+        self.assertEqual(self.view(),dict(delivery="page",open=[],notices=[],planned=[]))
+        self.report(down=["web"]); self.assertEqual({n["delivery"] for n in self.view()["notices"]},{"page"})
     def test_a_repeated_problem_is_told_once(self):
         for _ in range(20): self.report(down=["web"]); self.later(MIN)
         self.assertEqual(self.told(),[("problem",["pc: web is stopped"])])

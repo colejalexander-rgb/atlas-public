@@ -310,4 +310,23 @@ For 15 minutes after a start, a service that does not run yet is left out instea
 
 To switch it off: `Disable-ScheduledTask "Atlas status"`, or `Unregister-ScheduledTask "Atlas status"` to remove it. To take its access away too, revoke status-reporter-1 under **List identities**, and remove desktop on **Status**, or it stays there with no current reading. After a restore the reporter needs a new sign-in with a new name, because a restore signs every one of them out: repeat step 2 with `status-reporter-2`. Its log says so.
 
+## 10. Alerts on your iPhone
+
+Atlas can ring on the iPhone when something breaks. It needs iOS 18.4 or later, Tailscale on the phone, and the private https address of section 4. There is no app to install, no account and no switch in .env: nothing is sent until a phone turns it on. It rings for real readings only, so do [section 9](#9-show-this-computer-on-status) first. Without it only the test alert arrives.
+
+1. In Safari on the iPhone open Atlas's https address. Press Share, which may be behind the three dots, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
+2. Open Atlas from the new icon and sign in there. That sign-in is separate from Safari's. If Face ID is refused, add the phone again there with a code from another device, as under [Face ID and Windows Hello](#face-id-and-windows-hello).
+3. On **Status**, under **Alerts on this phone**, press **Turn on alerts** and allow it.
+4. Press **Send a test alert**. It should arrive within seconds, also with the phone locked.
+
+A new problem rings within about a minute of being noticed. What is over, or no longer checked, arrives without a sound. Several at once are one message. If Apple cannot be reached, Atlas tries for six hours. An older notice is not sent, so after a night off there is no pile of old ones. What was told about sample data never rings.
+
+**What leaves the house.** Atlas asks one more outside address, Apple's push service. Apple sees the home's internet address, that a message was sent, when, how long it is and to which phone. It cannot read the words or Atlas's address, because they are encrypted for that phone. A lock screen shows them to whoever looks at it: names of machines and services and what is wrong with them, never an amount, an employer or a posting. To hide them there, choose Settings, Notifications, Atlas, Show Previews on the phone.
+
+**If it stops.** The card says why and what to press. If it says that the clock is wrong, set the clock of the computer. A lost phone is turned off from any other device on the same card.
+
+**To undo it.** Press **Turn off** on the card, which deletes the phone from Atlas. If Atlas is taken off the Home Screen instead, it forgets the phone when Apple refuses the next alert.
+
+The keys and the phones are in push.json beside the database, in no backup. Restoring a backup on the same computer leaves them, and the phone goes on ringing. On a new computer turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
+
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
