@@ -25,7 +25,7 @@ async function loadJobs(own){
   if(old())return
   if(!Array.isArray(d.picks))throw Error('Atlas sent nothing to show.')
   // The first postings came in while the list was open. It stays open.
-  if(jobs.data&&!jobs.data.held&&d.held&&jobs.view!=='settings')jobs.view='all'
+  if(jobs.data&&!jobs.data.held&&d.held&&!['settings','add'].includes(jobs.view))jobs.view='all'
   jobs.data=d;jobs.lost='';jobs.read=new Date().toLocaleTimeString()}
  catch(e){if(old())return;jobs.lost=e.message}
  if(own)jobs.busy=false
@@ -35,14 +35,14 @@ async function loadJobs(own){
 // Drawn again only when it says something new, so that the keyboard and an open text stay where they are.
 function drawJobs(fresh){
  const d=jobs.data,empty=d&&!d.held
- if(empty&&jobs.view!=='settings')jobs.view='all'
+ if(empty&&!['settings','add'].includes(jobs.view))jobs.view='all'
  allJobs.hidden=jobs.view!=='all'
  if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p)jobShows(p.id)}
  if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
  const now=JSON.stringify([d,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.all,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting]);if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
  const held=jobDay.contains?.(document.activeElement)&&document.activeElement,key=held&&held.key
  // These parts stay, so that a screen reader hears what is said in the second.
- if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className='jobviews apptabs';q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.told.append(q.said,q.undo);q.body.className='jobbody';jobDay.append(q.row,q.told,q.body)}
+ if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),tolds:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className='jobviews apptabs';q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.told.append(q.said,q.undo);q.body.className='jobbody';q.tolds.className='jobtolds';q.tolds.append(q.told);jobDay.append(q.row,q.tolds,q.body)}
  const {row,said}=jobs.parts,views=[],body=[]
  // Without records there is only the list, which says what to do, and the settings.
  for(const [k,name] of Object.entries(JOBVIEWS)){
@@ -66,7 +66,7 @@ function turnJobs(view,back){
  if(!back){jobs.from='';jobs.told={}}
  if(hunt.open)closeQuietly()
  jobs.view=view;jobs.why='';drawJobs();if(view!=='all')loadJobs()
- const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back].includes(n.key))||jobTop());(row||b)?.focus({preventScroll:!row})
+ const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key))||jobTop());(row||b)?.focus({preventScroll:!row})
 }
 function closeQuietly(){const from=jobs.from;jobs.from='';closePosting();jobs.from=from}
 // Opens a posting with everything about it. Back leads to where it was opened.
@@ -104,11 +104,11 @@ function jobRing(rank,fresh){
  const i=el('i',String(Math.round(rank))),g=drawing('svg',{viewBox:'0 0 40 40'}),c=(cls,more={})=>drawing('circle',{cx:20,cy:20,r:17,class:cls,...more});i.className='jobring'+(fresh?' new':'')
  g.setAttribute('aria-hidden','true');g.append(c('all'),c('part',{pathLength:100,'stroke-dasharray':Math.max(0,Math.min(100,rank))+' 100'}));i.append(g);i.title='Rating '+Math.round(rank)+' of 100';return i
 }
-function pickJob(id){jobs.later=jobs.later.filter(i=>i!==id);jobShows(id);jobs.told={};turnJobs('decide');jobFocus()}
+function pickJob(id){jobs.later=jobs.later.filter(i=>i!==id);jobShows(id);jobs.told={};turnJobs('decide');jobs.fresh=Date.now();jobNext()}
 const jobSeen=n=>n&&n.offsetParent!==null?n:null
 // The pick on the screen: beside the list where there is room, and in its place on a narrow page.
 const pickSeen=()=>jobSeen(jobDay.querySelector?.('.jobpick'))
-const jobTop=()=>jobs.view==='decide'&&jobSeen(jobDay.querySelector('.picktitle'))||[...jobDay.querySelectorAll('.jobtitle')].find(jobSeen)
+const jobTop=()=>jobs.view==='decide'&&jobSeen(jobDay.querySelector('.picktitle'))||jobs.view==='settings'&&jobs.part&&jobSeen(setting.title)||[...jobDay.querySelectorAll('.jobtitle')].find(jobSeen)
 const jobFocus=()=>jobTop()?.focus({preventScroll:true})
 const jobMore=()=>{jobs.goal=jobs.data.decided+5;jobs.told={};jobs.view='decide';return loadJobs().then(jobFocus)}
 // How many jobs came how far, when Atlas looked last, and adding a job.
@@ -160,7 +160,7 @@ function jobText(p){
  read();return box
 }
 function jobDecide(d,p){
- const title=el('h3',p.title),card=el('div',''),top=el('div',''),head=el('div',''),left=el('div',''),right=el('div',''),bar=el('div',''),back=jobButton('All picks',()=>turnJobs('today'),'picks')
+ const title=el('h3',p.title),card=el('div',''),top=el('div',''),head=el('div',''),left=el('div',''),right=el('div',''),bar=el('div',''),back=jobButton('All picks',()=>{jobs.told={};turnJobs('today',p.id)},'picks')
  title.className='picktitle';title.tabIndex=-1;title.key='pick title';card.className='day-card jobpick';top.className='jobhead';left.className='jobleft';right.className='jobright';bar.className='jobbar';back.className='jobback'
  const about=el('p',jobMeta(p));about.className='jobmeta'
  const press=(name,k,go)=>{const b=jobButton(name,go,'do '+k);if(hasKeys()){const x=el('kbd',k);x.setAttribute('aria-hidden','true');b.append(x);b.setAttribute('aria-keyshortcuts',k)}b.ariaDisabled=String(jobs.busy);return b}
@@ -179,7 +179,7 @@ const jobPresses=p=>[['Save','S',()=>doJob(p,{status:'shortlisted'},'“'+clippe
  ['Not interested','X',()=>{if(jobEarly())return;jobs.why=jobs.why?'':p.id;drawJobs();[...jobDay.querySelectorAll('button')].find(b=>b.key===(jobs.why?'why experience':'do X'))?.focus({preventScroll:true});if(jobs.why)jobDay.querySelector('.jobwhy').scrollIntoView({block:'nearest'})}],
  ['Later','L',()=>{if(jobEarly())return;jobs.later=[...jobs.later.filter(i=>i!==p.id),p.id];jobs.shown='';jobs.view='decide';jobs.why='';jobs.told={text:jobs.data.picks.length>1?'“'+clipped(p.title)+'” comes back after the others.':'This is the only pick that is left.'};drawJobs();jobNext()}]]
 const jobNo=(p,reasons)=>doJob(p,{status:'passed',reasons,day:today()},'“'+clipped(p.title)+'” is out.'+(reasons.length?' Reason: '+REFUSED[reasons[0]]+'.':''))
-const jobNext=()=>{jobFocus();if(jobDay.getBoundingClientRect?.().top<0)jobDay.scrollIntoView({block:'start'})}
+const jobNext=()=>{(jobs.view==='today'&&pickSeen()?jobDay.querySelector('.picktitle'):jobTop())?.focus({preventScroll:true});if(jobDay.getBoundingClientRect?.().top<0)jobDay.scrollIntoView({block:'start'})}
 // A second press on the same spot must not decide about the job that has just come up there.
 function jobShows(id){if(jobs.shown!==id){jobs.shown=id;jobs.fresh=Date.now()}}
 const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
@@ -205,7 +205,7 @@ async function settleJob(){
  if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
- else{jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
+ else{if(jobs.shown===s.id)jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
 // Every part of the press has to be there: another change can have the same stage and the same next step.
@@ -234,7 +234,7 @@ function jobApplied(d){
  const two=el('div','');two.className='jobtwo';two.append(card,resultBox());return [jobStrip(d),two]
 }
 document.addEventListener('keydown',e=>{
- if(!hunt.shown||tab!=='Apps'||!['today','decide'].includes(jobs.view)||!pickSeen()||jobs.busy||!single||find.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest?.('input,select,textarea,[contenteditable],dialog'))return
+ if(!hunt.shown||tab!=='Apps'||!['today','decide'].includes(jobs.view)||!pickSeen()||jobs.busy||!single||find.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest?.('input,select,textarea,[contenteditable],dialog,.jobline-pick:not([aria-current=true])'))return      // on the row of another pick a letter would decide about the open one
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })

@@ -26,14 +26,18 @@ function settingBox(){
  return setting.box
 }
 function answerBox(){if(!setting.answers){setting.answers=el('div','');setting.answers.className='jobapply';setting.answers.append(el('p','Reading your answers…'))}return setting.answers}
-// The same form as on the page for applying, with what was typed there.
+// The same form as on the page for applying, with what was typed there. An answer never takes the place of what was typed while Atlas was asked.
 async function loadAnswers(){
- const current=session,mine=setting.asked=(setting.asked||0)+1,f=applying.form,box=answerBox()
- if(f&&(applying.busy||!f.first||f.read()!==f.first)){box.replaceChildren(f.box);return}
+ const current=session,mine=setting.asked=(setting.asked||0)+1,f=applying.form,box=answerBox(),show=()=>{const n=applying.form;if(box.firstChild!==n.box||box.children.length>1)box.replaceChildren(n.box)},typed=()=>{const n=applying.form;return n&&(applying.busy||!n.first||n.read()!==n.first)}
+ if(typed()){show();return}
+ if(f)show();else box.replaceChildren(el('p','Reading your answers…'))
  let d=null,lost='';try{d=await api('job-search/apply/answers',undefined,false,15)}catch(e){lost=e.message}
- if(current!==session||mine!==setting.asked)return
+ // On another page the form belongs to that page. This part reads again once it is opened.
+ if(current!==session||mine!==setting.asked||jobs.view!=='settings')return
+ if(typed()){show();return}
  if(!d){box.replaceChildren(el('p','Your answers could not be read. '+lost),jobRowOf(jobButton('Try again',loadAnswers,'answers again')));return}
- applyForm(d);applying.form.first=applying.form.read();box.replaceChildren(applying.form.box)
+ if(applying.form?.revision!==d.revision){applyForm(d);applying.form.first=applying.form.read()}
+ const held=box.contains(document.activeElement);show();if(held&&!box.contains(document.activeElement))jobFocus()
 }
 async function openAnswers(){await loadAnswers();jobFocus()}
 function forgetSettings(){const asked=(setting.asked||0)+1;setting.box?.replaceChildren();setting.answers?.replaceChildren();for(const k in setting)delete setting[k];setting.asked=asked;jobs.part=''}

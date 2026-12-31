@@ -17,7 +17,7 @@ async function openApply(id){
 const applyBack=()=>jobButton('Back',()=>{if(applying.from==='all')showJob(applying.id);else{turnJobs(applying.from||'today');jobFocus()}},'apply back')
 // Whether it was read. null: a newer reading took its place.
 async function loadApply(){
- const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked
+ const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked||jobs.view!=='apply'      // on another page nothing is drawn, as the form may stand there
  try{
   const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return null
   if(applySentOff(d.decision)){d.talk=await talkRead(id);if(old())return null}
@@ -118,7 +118,8 @@ async function saveAnswers(){
   f.said.textContent=late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too.':failed.lost?'Atlas did not answer. This may be saved or not. Press Save again, it counts once.':now?'Your answers were changed elsewhere, so these are not saved. Press Save to put these in their place, or Leave as it was to see the others.':'Not saved. '+failed.message;return
  }
  applying.form=null;applying.seen='';if(jobs.view==='settings'){await loadAnswers();if(current!==session||!applying.form)return;applying.form.said.textContent='Your answers are saved.';if(document.activeElement===document.body)applying.form.save.focus({preventScroll:true});return}
- await loadApply();if(current!==session)return
+ if(jobs.view!=='apply'){applySay('Your answers are saved.');return}
+ await loadApply();if(current!==session||jobs.view!=='apply')return
  if(applying.seen)applySay('Your answers are saved.')
  else{drawApply();applySay('Your answers are saved. They could not be read again yet.')}
  ;[...applying.box.querySelectorAll('button')].find(b=>b.key==='change')?.focus({preventScroll:true})

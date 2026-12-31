@@ -144,7 +144,10 @@ async function loadFetch(){
  const current=session,mine=++seek.asked,old=()=>current!==session||mine!==seek.asked
  clearTimeout(seek.timer)
  try{const d=await api('job-search/fetch',undefined,false,10);if(!old()){seek.said='';takeFetch(d)}}
- catch(e){if(old()||!seek.data)return;seek.said='This could not be read again. '+e.message;drawFetch();if(seek.data.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)}
+ catch(e){
+  if(old())return
+  if(!seek.data){fetchBox.replaceChildren(el('p','Whether Atlas fetches could not be read. '+e.message),action('Try again',loadFetch));fetchBox.hidden=false;return}
+  seek.said='This could not be read again. '+e.message;drawFetch();if(seek.data.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)}
 }
 // Compared with the older app (JOB-08). Only while fetching is on.
 const WHY={site:['on a site Atlas does not read','On a site Atlas does not read'],employer:['at an employer not on your list','Employer not on your list'],local:['on the older app’s list of local jobs','On the older app’s list of local jobs'],board:['on your list, which Atlas did not bring','On your list, but Atlas did not bring it']}
@@ -194,8 +197,8 @@ function drawCompare(){
  // The keyboard stays on the same posting or the list, or on the heading when neither is there now.
  if(held&&!held.isConnected)([...box.querySelectorAll('.post')].find(b=>b.posting===held.posting)||(held.tagName==='SUMMARY'&&box.querySelector('summary'))||head).focus({preventScroll:true})
 }
-// Nothing is asked while the card is out of sight.
-function pollFetch(){if(!hunt.shown)return;if(!fetchBox.offsetParent&&!jobDay.querySelector('.jobfetched')?.offsetParent){seek.timer=setTimeout(pollFetch,3000);return}loadFetch()}
+// Nothing is asked while neither the card, the line about it nor the list that new postings come into is on the page.
+function pollFetch(){if(!hunt.shown)return;if(!fetchBox.offsetParent&&!allJobs.offsetParent&&!jobDay.querySelector('.jobfetched')?.offsetParent){seek.timer=setTimeout(pollFetch,3000);return}loadFetch()}
 async function sendFetch(){
  const current=session
  seek.busy=true;seek.asked++;clearTimeout(seek.timer);seek.said='';drawFetch()

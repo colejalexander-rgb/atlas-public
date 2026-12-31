@@ -151,7 +151,7 @@ with browser() as b:
         def running(route):
             answer = route.fetch(); route.fulfill(response=answer,json={**answer.json(),"running":True})
         page.route("**/v1/job-search/fetch",running); sign_in(page,url); section(page,"Apps"); job_settings(page,"Fetching")
-        page.locator("#fetch").get_by_text("The older app has sent no copy yet").wait_for(); page.close()
+        page.locator("#fetch").get_by_text("The older app has sent no copy yet").wait_for(); page.unroute_all(behavior="ignoreErrors"); page.close()      # the page asks every 3 seconds while a run goes on
     expect(not errors,"script errors: "+"; ".join(errors))
 
 print("\n".join(problems) or "JOB-07 and JOB-08 in the browser: all checks passed"); sys.exit(bool(problems))

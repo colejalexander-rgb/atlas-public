@@ -32,5 +32,6 @@
 .jobtwo{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}
 }
 @container jobs (min-width:1500px){.jobdesk{grid-template-columns:400px minmax(0,1fr)}.jobpick{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)}.jobpick .jobfacts div{grid-template-columns:90px minmax(0,1fr)}.jobpick .jobfacts dd+dd{grid-column:2}.jobpick>.jobtext{grid-column:3;grid-row:3/span 3;border:0;padding:0}.jobpick>:is(.jobhead,.jobbar,.jobwhy){grid-column:1/-1}.jobpick>.jobwhy:not([hidden])~.jobtext{grid-row:4/span 3}}
-/* On a wide page what became of a press stands over the counts, so that nothing below it moves. */
-@media(min-width:1100px){.jobtold:not(.quiet):has(+.jobbody>.jobstrip:first-child){margin-bottom:-52px}}
+/* On a wide page what became of a press stands over the counts, beside the line on the last fetch, so that nothing below it moves. */
+.jobtolds{container:tolds/inline-size;position:sticky;top:var(--bar,0px);z-index:3}.jobtolds:has(>.quiet){position:static}
+@container tolds (min-width:900px){.jobtolds:has(+.jobbody>.jobstrip:first-child)>.jobtold:not(.quiet){max-width:calc(100% - 420px);margin-bottom:-52px}}
