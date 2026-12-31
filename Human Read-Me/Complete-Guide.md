@@ -527,6 +527,8 @@ Your answers teach the picks. For 90 days after **Pay too low**, jobs that pay n
 
 **Where Atlas looks**, on Today and under All jobs, lists the employers whose jobs Atlas reads and how the last fetch went at each. To add one, find it by name: **Get the list** fetches a public list of about 36,000 employers once, and after that you type a part of the name and pick. Or paste the link of its jobs page and press **Look it up**. Atlas says how many jobs it lists there, and you check the name before you add it. **Pause** stops reading an employer and keeps it in the list. Below stand the words that LinkedIn, Indeed and Himalayas are asked: press one to take it away, or add your own. **Undo** brings back the last change. Changes count from the next fetch. Whether Atlas fetches at all, and whether it asks LinkedIn and Indeed, is still switched on the PC.
 
+**Local jobs** are jobs near home that would bring in money soon but are not your own kind of work. Atlas keeps them on a list of their own: choose **Local jobs** under status in All jobs. They have their own lowest hourly pay and longest drive, which are set on the PC. Among the day's picks they stand last, and only those within **Your limits** get there: one that is known to pay less than your lowest pay is on the local list only.
+
 To apply, press **Get ready to apply** on a job. The page says which of your resumes is closest and why, and what the posting asks for that only another resume says. Atlas knows only the words of each resume, not the resume itself. Beside it are your answers to the usual questions, each with a **Copy** button. Fill them in once under **Change answers and wording**. Then open the original and send it yourself. **I sent it** marks the job as applied, notes the resume and sets a follow-up a week later. Atlas also keeps the posting as it read that day, because employers take them down. When a follow-up is due, the same page has a note ready to copy, in your own wording.
 
 Found a job yourself? **Add a job**, on Today and under All jobs, takes it in. Paste its link. For a job at Greenhouse, Lever or Ashby, **Read the link** fills in the rest while fetching is switched on. For any other site, type the title and the employer, and paste what the posting says. **Save this job** saves it, rates it and opens the page to apply from. A job that Atlas holds already is opened and not added twice.
@@ -1161,6 +1163,8 @@ This came with the second update of that day.
 | 129 and 138 | Fixes in the small program that updates Atlas, one of them for a false alarm at your first press |
 | 131 | Small faults found by the second security check, among them one in how old backups are thinned out |
 
+What is merged later arrives by itself, or waits for your press. The first of it is 140: Atlas finds jobs near home by itself, outside your own kind of work, and keeps them on a list of their own.
+
 The numbers that are missing in these tables were guides, plans and small fixes.
 
 ### How well it has been checked
@@ -1171,7 +1175,7 @@ The numbers that are missing in these tables were guides, plans and small fixes.
 
 **On GitHub.** GitHub repeats the tests on every pull request, including the ones that open Atlas in a web browser. It also builds the sealed box that Atlas runs in and starts it with the desktop's own settings.
 
-**The updates of 31 December.** Both were practised first on a computer in the cloud, with the desktop's own settings and made-up records, and going back worked there too. An assistant installed the first one. The second was the first that you started yourself with the button. Atlas was away for about half a minute each time, and every record was the same afterwards.
+**The updates of 31 December.** Both were practised first on a computer in the cloud, with the desktop's own settings and made-up records, and going back worked there too. An assistant installed the first one. The second was the first that you started yourself with the button. The checks before and after showed the same records and the same money totals each time.
 
 **A practice move.** On 29 December Atlas was installed on a simulated Linux computer from start to finish, and a backup was restored there. It shows that Atlas can move to another computer if you ever want that.
 

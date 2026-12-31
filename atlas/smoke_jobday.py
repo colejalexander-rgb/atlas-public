@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     was = title(); key("Control+k"); page.keyboard.press("s"); page.keyboard.press("Escape"); page.evaluate("single=false"); box.locator(".jobtitle").focus(); page.keyboard.press("s"); page.wait_for_timeout(300); expect(title()==was,"DAY-11 a key works where it should not"); page.evaluate("single=true")
     # A second press right after the first decides about nothing, and nor does one on a job that a new reading would have put there.
     n = lambda:sum(bool(about(i)["decision"]) for i in range(1,10)); before = n(); key("s"); comes(lambda:title()!=was,True); page.keyboard.press("s"); page.wait_for_timeout(300); expect(n()==before+1,f"DAY-4 a double press decides {n()-before} times")
-    stays = title(); extra = dict(call(url,"job-search/day?day="+day(0)+"&since="+at(0)[:19]+"%2B00:00&goal=99")["picks"][0],id=id(99),title="A better one",rank=99)
+    stays = title(); extra = dict(call(url,"job-search/day?day="+day(0)+"&since="+day(0)+"T00:00:00%2B00:00&goal=99")["picks"][0],id=id(99),title="A better one",rank=99)
     def better(r): a = r.fetch(); g = a.json(); r.fulfill(response=a,json={**g,"picks":[extra,*g["picks"]]})
     page.route("**/job-search/day*",better); page.evaluate("loadJobs()"); comes(lambda:"Decide2" in view("Decide").inner_text().replace("\n",""),True); expect(title()==stays,"a new pick takes the place of the one on the screen: "+title()); page.unroute("**/job-search/day*")
     # Undo that another tab was faster than is not called undone. One whose answer never came can be pressed again.

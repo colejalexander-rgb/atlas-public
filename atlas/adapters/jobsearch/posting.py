@@ -10,9 +10,9 @@ from pathlib import Path
 
 REMOTE,HYBRID,ONSITE,UNKNOWN = "remote","hybrid","onsite","unknown"
 EXAMPLE = json.loads((Path(__file__).parent/"example_settings.json").read_text(encoding="utf-8"))
-NAMED = {"commute.towns","employers.aliases","employers.starts_with","titles.families","rating.families","rating.lenses"}   # the owner chooses the names inside
-NEEDED = {"commute.towns","titles.families"}
-PATTERNS = {"titles.exclude","titles.off_lane","titles.exclude_unless_in_lane","rating.growth_words"}
+NAMED = {"commute.towns","employers.aliases","employers.starts_with","titles.families","rating.families","rating.lenses","local.kinds"}   # the owner chooses the names inside
+NEEDED = {"commute.towns","titles.families","local.kinds"}
+PATTERNS = {"titles.exclude","titles.off_lane","titles.exclude_unless_in_lane","rating.growth_words","local.exclude","local.exclude_in_posting"}
 # An empty one switches its rule off.
 MAY_BE_EMPTY = {"conflict.name","rating.certificates","rating.missing_degree.pattern","rating.front_line_titles.pattern","rating.unwanted_duties.pattern"}
 STATES = dict(zip("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(),
@@ -24,8 +24,8 @@ def example():
     return copy.deepcopy(EXAMPLE)
 def settings(given):
     """The owner's own full set, checked. Nothing missing is filled in: a made-up town must not judge a real job. The
-    "rating" part may be left out and is not looked at here: one that does not fit must not stop the filters. rating.py
-    checks it."""
+    "rating" and "local" parts may be left out and are not looked at here: one that does not fit must not stop the filters.
+    rating.py and local.py check them."""
     alike(unrated(given),unrated(EXAMPLE),"")
     if given["home"]["state"] not in STATES: raise ValueError("home.state is not a two-letter state code")
     c,t = given["commute"],given["titles"]
@@ -37,7 +37,7 @@ def settings(given):
         if lost := set(names)-t["families"].keys(): raise ValueError(f"{where} names an unknown family: {', '.join(sorted(lost))}")
     if set(t["exclude_unless_in_lane"])-set(t["exclude"]): raise ValueError("titles.exclude_unless_in_lane has a pattern that is not in titles.exclude")
     return given
-def unrated(group): return {k:v for k,v in group.items() if k!="rating"} if isinstance(group,dict) else group
+def unrated(group): return {k:v for k,v in group.items() if k not in ("rating","local")} if isinstance(group,dict) else group
 def alike(given,example,where):
     """The same shape as the example, with values that can work. The first problem is named."""
     def bad(what): raise ValueError(f"{where or 'The file'} {what}")
@@ -52,7 +52,7 @@ def alike(given,example,where):
             alike(value,example[key] if pattern is None else pattern,f"{where}.{key}".lstrip("."))
     elif isinstance(example,list):
         if not isinstance(given,list): bad("must be a list")
-        if not given and (where.startswith("titles.families.") or where=="titles.context.terms"): bad("needs at least one entry")
+        if not given and (where.startswith(("titles.families.","local.kinds.")) or where=="titles.context.terms"): bad("needs at least one entry")
         for value in given:
             if where in PATTERNS: usable(value,bad)
             else: alike(value,example[0],where)

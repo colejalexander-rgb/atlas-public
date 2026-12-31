@@ -10,7 +10,7 @@ from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, Query
 from pydantic import Field
 import core, job_records
-from adapters.jobsearch import rating as scoring
+from adapters.jobsearch import local as near, rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
 from job_list import is_weak, lines, listed, reasons, set_aside, shown
@@ -25,7 +25,7 @@ class NewSettings(Request):
     digested:ClassVar=("settings",)
 class Find(Request):
     words:str=Field(default="",max_length=200)
-    status:Literal[("",*STATUSES,"hidden","none","differs","left")]=""
+    status:Literal[("",*STATUSES,"hidden","none","differs","left","local")]=""
     order:Literal["best","newest"]="best"
     weak:bool=True         # False leaves out what is rated "skip" or was dropped, unless something is looked for (JOB-12)
     start:int=Field(default=0,ge=0,le=1_000_000,strict=True)
@@ -96,6 +96,7 @@ def find(req:Find,authorization:str|None=Header(None)):
         def wanted(p):
             if req.status=="left": return p["id"] in aside
             if req.status=="differs": return p["differs"]
+            if req.status=="local": return p["local"] and p["id"] not in aside
             return (not req.status or p["status"]==req.status) and (typed or p["id"] not in aside)      # words look through all
         found = [p for p in every if wanted(p) and all(w in f"{p['title']} {p['company']} {p['location'] or ''}".casefold() for w in typed)]
         weak = sum(map(is_weak,found)) if not (req.weak or typed or req.status not in ("","none")) else 0
@@ -104,7 +105,7 @@ def find(req:Find,authorization:str|None=Header(None)):
         if req.order=="best": found.sort(key=lambda p:-1 if p["rank"] is None else p["rank"],reverse=True)
         last = c.execute("SELECT as_of,finished,counts FROM job_import WHERE one=2").fetchone()
         hiding = hidings(c)
-        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,left=len(aside),missing=json.loads(last[2]).get("missing",0) if last else 0,differs=sum(p["differs"] for p in every),
+        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,left=len(aside),missing=json.loads(last[2]).get("missing",0) if last else 0,differs=sum(p["differs"] for p in every),local=sum(p["local"] and p["id"] not in aside for p in every),
             newest=max((p["first_seen"] for p in every),default=None),as_of=last and last[0],finished=last and last[1])
 
 @router.get("/settings")
@@ -117,6 +118,7 @@ def change(req:NewSettings,authorization:str|None=Header(None)):
     def op(c,actor):
         try:
             given = job_records.settings(req.settings)
+            if "local" in given: near.check(given["local"])
             if "rating" in given: scoring.check(given["rating"])      # settings without the part are whole: nothing is rated
         except (ValueError,RecursionError) as error: fail(422,f"The settings were not saved. {error}")
         if saved(c)[0]!=req.revision: fail(409,"The settings changed. Refresh first")

@@ -94,7 +94,7 @@ class Settings(unittest.TestCase):
             ("weights",dict.fromkeys(S["weights"],0),"weights would drop"),("pay.floor",70000,"above pay.target"),
             ("licenses",[""],"licenses"),("conflict.product","x","unknown product"),("titles.context",[dict(family="plants",terms=[])],"titles.context lacks over")):
             with self.subTest(path=path,value=value),self.assertRaisesRegex(ValueError,said): settings(changed(path,value))
-        for part in S.keys()-{"rating"}:      # rating.py reads that one, and it may be left out
+        for part in S.keys()-{"rating","local"}:      # rating.py and local.py read those, and they may be left out
             with self.subTest(part),self.assertRaisesRegex(ValueError,"The file lacks "+part): settings({k:v for k,v in S.items() if k!=part})
         for nothing in ([],None,"{}"):
             with self.assertRaisesRegex(ValueError,"group"): settings(nothing)
