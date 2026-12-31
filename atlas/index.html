@@ -2460,8 +2460,13 @@ function finHistory(f){
  const box=el('div',''),title=el('h3','Cash less cards'),pick=el('div',''),body=el('div','');box.className='host balance';pick.className='spans';pick.role='group';pick.ariaLabel='How many days'
  const head=el('div','');head.className='row';head.append(title,pick)
  pick.append(...SPAN.map(n=>{const b=el('button',n+' days');b.type='button';b.onclick=()=>{fin.span=n;fin.at=null;draw()};return b}))
- const draw=()=>{for(const [i,b] of [...pick.children].entries())b.ariaPressed=String(SPAN[i]===fin.span);body.replaceChildren(...finDays(fin.data.balances||[],fin.span,AtlasHistory.newest(fin.data.balances||[],fin.day),finOld(f.accounts.value)))}
+ const draw=()=>{for(const [i,b] of [...pick.children].entries())b.ariaPressed=String(SPAN[i]===fin.span);body.replaceChildren(...finDays(fin.data.balances||[],fin.span,AtlasHistory.newest(fin.data.balances||[],fin.day),[...finSilent(f.accounts.value),...finOld(f.accounts.value)]))}
  draw();box.append(head,body);return box
+}
+// An account the bank did not answer for last time. Its old balance is in the newest day.
+function finSilent(a){
+ const held=fin.files["finance-data"]?.accounts||{},out=a?[...a.rows.cash,...a.rows.card].filter(r=>held[r.id]?.syncMissing):[];if(!out.length)return []
+ const p=el('p','The bank did not answer for '+out.map(a=>flat(a.name||'an account')).join(', ')+' last time, so an older balance is counted.');p.style.color='var(--warn)';p.style.overflowWrap='anywhere';return [p]
 }
 function finDays(kept,span,now,old){
  const h=AtlasHistory.over(kept,span,now),of=c=>usd(c),between=g=>g.days===1?dayText(g.from):dayText(g.from)+' to '+dayText(g.to)

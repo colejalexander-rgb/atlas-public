@@ -40,6 +40,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     plot.focus(); [page.keyboard.press("ArrowLeft") for _ in range(3)]; expect(reading()=="Dec 27, 2026 · no balance was kept" and plot.get_attribute("aria-valuetext")==reading(),"ORB-13 a gap by keyboard: "+reading())
     page.keyboard.press("Home"); expect(reading()=="Dec 1, 2026 · $10,588.37","ORB-13 Home: "+reading()); page.keyboard.press("ArrowLeft"); expect(reading().startswith("Dec 1,"),"ORB-13 before the first day"); page.keyboard.press("End")
     box = plot.bounding_box(); page.mouse.move(box["x"]+box["width"]*17/29,box["y"]+40); expect(reading()=="Dec 18, 2026 · $10,058.37","ORB-13 by pointer: "+reading())
+    # The bank left an account out: its old balance is counted, and the card says so.
+    left = files(range(10)); left["finance-data"]["accounts"]["a"]["syncMissing"] = True; bring(copy,url,left); page.evaluate("fin.keep=true;loadFin()"); comes(lambda:"did not answer for Everyday last time" in text(),True)
+    expect("did not answer for Everyday last time, so an older balance is counted" in text(),"ORB-13 an account left out: "+text())
     # The day being read and the span stay after new records, and the keyboard stays where it was.
     pick(7).click(); plot.focus(); page.keyboard.press("Home"); bring(copy,url,files(n for n in range(60) if n not in GONE|{1})); page.evaluate("fin.keep=true;loadFin()")
     comes(lambda:"3 days of 7 without a balance" in text(),True); expect(reading().startswith("Dec 24, 2026"),"ORB-13 the day read after new records: "+reading())
