@@ -112,7 +112,7 @@ function drawFin(){
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
-const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account'}
+const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan'}
 const COUNTS=[['expense','Spending'],['income','Income'],['reimbursable','Work expense, not spending'],['reimbursement_received','Work repayment'],['debt_payment','Card or loan payment, not spending'],['transfer','Transfer, not spending'],['unresolved_credit','Unclassified card credit'],['ignore','Ignore it']]
 const finValue=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0,finShown=v=>finValue(v)?finValue(v).toFixed(2):''
 const finOwn=name=>fin.files?.['analysis-settings']?.[name]
@@ -378,7 +378,7 @@ function finAccounts(f,data){
  const waiting=Object.values(data.unsupportedAccounts||{}).filter(w=>!data.accounts[w.id])   // one that is in the records has its button above
  if(waiting.length)out.push(el('h4','Waiting for a type'),...waiting.map(w=>{const name=flat(w.name||'Account'),box=finItem(name,finOwn('accountTypeOverrides')?.[w.id]?'type chosen':'not counted',[w.institution]);box.append(finTypeForm(data,w.id,name,'',true));return box}))
  if(f.loans.value?.rows.length)out.push(el('h4','Loans, owed'),...f.loans.value.rows.map(l=>item(l.name,dollars(l.balance),(l.balanceAsOf?'balance of '+dayText(l.balanceAsOf):'no date for the balance')+(l.lastPaymentDate?' less payments up to '+dayText(l.lastPaymentDate):''))))
- return finCard('Accounts and cards',...out,...finWhy(f.accounts,f.loans))
+ return finCard('Accounts and cards',...out,...finWhy(f.accounts,f.loans),finLoanForm(null,null))
 }
 function finAttention(f){
  const all=f.attention.items.map(i=>el('p',flat(i.text))),rest=el('details','');for(const p of all)p.className='item'

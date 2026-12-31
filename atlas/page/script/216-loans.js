@@ -22,12 +22,43 @@ function finOwed({rows}){
   el('p','This counts on every payment coming on its due day, at the same rate and amount. Fees are not in it.')]
 }
 function finLoan(r){
+ const box=finLoanItem(r),was=Object.entries(fin.files['finance-data'].manualLoans).find(([,l])=>String(l?.id??'').trim()===r.id)
+ if(was)box.append(finLoanForm(...was))
+ return box
+}
+function finLoanItem(r){
  const v=r.value,name=flat(r.name)
- if(!v)return item(name,'Not known',...r.unknown.map(t=>flat(t)),'Loans come from the older app. Put it right there and bring the records into Atlas again.')
+ if(!v)return item(name,'Not known',...r.unknown.map(t=>flat(t)),'Press Change to put it right.')
  if(v.paidOff)return item(name,'Paid off')
  const pays=dollars(v.payment)+' a month at '+v.apr+'%'
  return item(name,dollars(v.balance)+' owed',...(v.never?[pays,finNever(v)]:
   [pays+' · '+(v.payments===1?'1 payment left':v.payments+' payments left'),'Paid off on '+dayText(v.last)+(v.payments>1?', with a last payment of '+dollars(v.lastAmount):' with '+dollars(v.lastAmount))+' · '+dollars(v.interest)+' of interest still to come']))
+}
+// Adds a loan, or changes one (FIN-13). What the older app holds beyond these fields stays as it is.
+function finLoanForm(id,was){
+ const parts=FinanceFigures.parts,today=parts.localIsoDate(new Date()),name0=flat(was?.name??''),money=v=>v==null||String(v).trim()===''?'':parts.toNumber(v).toFixed(2)
+ return finEdit(id===null?'l+':'l'+id,id===null?'Add a loan':'Change',id===null?'':'Change the loan '+name0,({field,draft})=>{
+  const name=field('name','Name',was?.name),lender=field('lender','Lender (optional)',was?.lender),rate=field('apr','Interest rate, % a year',was?.apr),balance=field('balance','Balance, $',money(was?.startingBalance)),day=field('asOf','Day of this balance',String(was?.balanceAsOf||(was?'':today)).slice(0,10),null,'date')
+  const pay=field('payment','Monthly payment, $',finShown(was?.monthlyPayment)),due=field('dueDay','Due day of the month',was?.dueDay||''),match=field('match','Text on the bank charge',String(was?.matchText||'').split(/[\n,;]+/).map(t=>t.trim()).filter(Boolean).join(', ')),hint=el('p','')
+  name.maxLength=lender.maxLength=80;match.maxLength=200;day.max=today;for(const n of [rate,balance,pay])n.inputMode='decimal';due.inputMode='numeric'
+  const texts=()=>match.value.split(/[,;]/).map(parts.normalizeText).filter(Boolean),typed={balance:balance.oninput,match:match.oninput,day:day.oninput}
+  const looks=()=>{
+   const words=texts(),out=words.length?Object.values(fin.files['finance-data'].transactions).filter(t=>t.status==='posted'&&parts.toNumber(t.amount)>0&&words.some(w=>parts.transactionText(t).includes(w))):[]
+   hint.textContent=words.length?many(out.length,'payment out holds','payments out hold')+' this text, '+out.filter(t=>t.date>day.value).length+' of them after the day of the balance. Those come off the balance. All of them count as loan payments, not as spending.':'The text finds the payments, so that they come off the balance and do not count as spending. Put a comma between two texts.'
+  }
+  // A new balance is of today unless the owner says otherwise.
+  balance.oninput=e=>{typed.balance(e);if(was&&draft.asOf===undefined&&day.value!==today){day.value=draft.asOf=today;looks()}}
+  match.oninput=match.onchange=e=>{typed.match(e);looks()};day.oninput=day.onchange=e=>{typed.day(e);looks()};looks()
+  return {after:[hint],more:was?[['Remove',{op:'loan',id,item:null},'The loan “'+clipped(name0)+'” was removed.']]:[],read(){
+   const title=finNeed(name,'Name'),percent=finNeed(rate,'Interest rate').replace(/[%\s]/g,'')
+   if(!/^(\d{1,3}(\.\d{0,3})?|\.\d{1,3})$/.test(percent)||Number(percent)>100){rate.focus();throw Error('Interest rate: enter a number from 0 to 100, such as 6.25.')}
+   finNeed(balance,'Balance');const cents=finCents(balance,'Balance')
+   if(!parts.isRealDay(finNeed(day,'Day of this balance'))||day.value>today){day.focus();throw Error('Day of this balance: enter a day that is not in the future.')}
+   for(const text of texts())if(parts.isTooGeneral(text)){match.focus();throw Error('“'+clipped(text)+'” is too short or too general, so it would catch other payments.')}
+   const change={op:'loan',...(id===null?{}:{id}),item:{name:title,lender:lender.value.trim(),rate:Math.round(Number(percent)*1000),cents,asOf:day.value,payment:finCents(pay,'Monthly payment'),dueDay:finWhole(due,'Due day of the month',1,31),match:match.value.trim()}}
+   return [change,'Saved. “'+clipped(title)+'” was '+(was?'changed.':'added.')]
+  }}
+ })
 }
 const finNever=v=>v.never==='interest'?'The payment does not cover the interest, so this loan is never paid off.':'After 600 payments it is still not paid off.'
 // What is typed here stays on the page, like the search, and goes when the owner signs out.

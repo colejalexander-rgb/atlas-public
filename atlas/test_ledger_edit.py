@@ -64,6 +64,30 @@ class Changes(Case):
         self.undo(); self.assertEqual(records()[BUDGET],self.files()[BUDGET])
         for bad in (dict(limit=-1),dict(limit=12.5),dict(limit="1"),dict(limit=10**10),dict(categories=dict(dining=1.5))): self.edit("budget",422,**bad)
         self.edit("budget",422,categories=dict(yachts=1))
+    def test_a_loan(self):
+        """LOANEDIT-1 to LOANEDIT-5."""
+        loans = lambda:self.files()[DATA].get("manualLoans",{})
+        given = dict(name=" Kite  boat ",lender="Example Lender",rate=6490,cents=500050,asOf="2026-12-01",payment=15000,dueDay=12,match="example lender; kite pay")
+        self.edit("loan",item=given); [(id,new)] = loans().items(); made = new.pop("createdAt"); new.pop("updatedAt")
+        self.assertEqual(dict(id=id,kind="other",name="Kite boat",lender="Example Lender",apr=6.49,startingBalance=5000.5,balanceAsOf="2026-12-01",monthlyPayment=150,dueDay=12,matchText="example lender, kite pay"),new)
+        self.assertEqual("loan",self.screen()["edit"]["undo"]["what"])
+        self.assertEqual(0,self.edit("loan",id=id,item=given)["changed"])
+        self.edit("loan",id=id,item={**given,"cents":0,"rate":7000,"payment":0,"dueDay":None}); self.assertEqual((0,7,0,None,made),tuple(loans()[id][k] for k in ("startingBalance","apr","monthlyPayment","dueDay","createdAt")))
+        self.undo(); self.assertEqual(5000.5,loans()[id]["startingBalance"])
+        self.edit("loan",id=id,item=None); self.assertEqual({},loans()); self.undo(); self.assertIn(id,loans()); self.undo(); self.assertEqual({},loans())
+        for bad in (dict(name=""),dict(rate=100001),dict(rate=6.5),dict(rate="6"),dict(cents=-1),dict(cents=1.5),dict(asOf=""),dict(asOf="2026-02-30"),dict(asOf="2999-01-01"),dict(payment=-1),dict(dueDay=0),dict(dueDay=32),dict(match="ab"),dict(match="fine, x"),dict(name="a\u0000b"),dict(kind="auto")):
+            self.edit("loan",422,item={**given,**bad})
+        self.assertEqual({},loans()); self.edit("loan",409,id="gone",item=given); self.edit("loan",409,id="gone",item=None); self.assertIn("nothing to add",self.edit("loan",422))
+    def test_a_loan_of_the_older_app(self):
+        """LOANEDIT-2 and LOANEDIT-4: what the page does not show stays, also through a sync's own reading, and another copy is refused."""
+        old = dict(id="x",name="Barn",lender="",kind="auto",apr="6.5",originalPrincipal=9000,startingBalance="400.00",balanceAsOf="2026-08-01",monthlyPayment="",dueDay="",matchText="barn lender",accountId="a",createdAt="2026-01-01")
+        files = records(); files[DATA]["manualLoans"] = {"x":old}; self.ok("owner","ledger/import",records=shape.write(files),replace=True)
+        page = self.screen()["edit"]["version"]
+        self.edit("loan",id="x",item=dict(name="Barn",rate=6500,cents=30000,asOf="2026-12-01",payment=0,match="barn lender"))
+        new = self.files()[DATA]["manualLoans"]["x"]; self.assertEqual(("auto",9000,"a","2026-01-01",300,6.5),tuple(new[k] for k in ("kind","originalPrincipal","accountId","createdAt","startingBalance","apr")))
+        self.edit("loan",409,version=page,id="x",item=None)
+        self.undo(); self.assertEqual(old,self.files()[DATA]["manualLoans"]["x"])
+        self.edit("loan",409,id="y",item=None)
     def test_commitments_and_income(self):
         """EDIT-3."""
         item = dict(name="Room",cents=31000,dueDay=1,everyMonths=3,match="paper room",kind="housing",decision="cancelled",cancelledOn="2027-01-31",nextDate="2027-01-01")

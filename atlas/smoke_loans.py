@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     bring(files(loan(),items=[room,pays]),"Paid off on Apr 5, 2027\n")
     cash.locator("summary",has_text="When each loan payment ends").click(); has(cash,"your commitment Boat payment","$1,600.00","Otherwise it would end on Jan 5, 2028."); has(owed,"$1,000.00 is owed, with $0.00 of interest still to come.")
     bring(files(loan(),loan("n",name="Barn",apr=36.5,monthlyPayment=20,matchText="barn lender",lender=""),loan("k",name="Kite",apr="",matchText="kite lender",lender=""),loan("z",name="Lamp",startingBalance=0,matchText="lamp lender",lender="")),"1 of 4 not known")
-    has(owed,"1 thing could make this wrong","The payment does not cover the interest, so this loan is never paid off.","Kite has no interest rate that can be right.","Put it right there","Lamp\nPaid off","On the loans that are known, $2,000.00 is owed, with $0.00 of interest still to come on the loans that end.","Without it the loan is never paid off.")
+    has(owed,"1 thing could make this wrong","The payment does not cover the interest, so this loan is never paid off.","Kite has no interest rate that can be right.","Press Change to put it right.","Lamp\nPaid off","On the loans that are known, $2,000.00 is owed, with $0.00 of interest still to come on the loans that end.","Without it the loan is never paid off.")
     has(cash,"could make this wrong"); has(cash,"Counted all the way, because the end is not known: Kite.","Because loans end, the cash lasts 92 days longer."); every("mixed")
     bring(files(loan(),loan("k",name="Kite",monthlyPayment="",matchText="kite lender",lender="")),"Not in it, so the cash may end sooner: Kite. What is paid each month is not known."); expect("Kite is not counted in the cash" in cash.evaluate("n=>n.textContent"),"LOAN-6 what the cash leaves out"); every("missing")
     # Many loans stand behind a fold.
@@ -79,8 +79,27 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     bring(files(loan(),items=[]),"No commitments are entered."); has(cash,"Not known","on the card How long the cash lasts"); has(owed,"Paid off on Apr 5, 2027"); expect("$" not in cash.inner_text(),"LOAN-6 an amount without commitments")
     bring(files(loan(),until=NOW-timedelta(days=12)),"The records end on 2026-12-14."); has(cash,"Not known","bring newer finance records"); expect("$" not in cash.inner_text(),"LOAN-6 an amount from old records")
     # A mistake in this part leaves the rest.
-    page.evaluate("()=>{window.held=FinanceLoans.loans;FinanceLoans.loans=()=>{throw Error('made to fail')};drawFin()}"); has(owed,"These could not be worked out. made to fail"); has(fin,"Net worth","Transactions"); page.evaluate("()=>{FinanceLoans.loans=held}")
+    page.evaluate("()=>{window.loansWere=FinanceLoans.loans;FinanceLoans.loans=()=>{throw Error('made to fail')};drawFin()}"); has(owed,"These could not be worked out. made to fail"); has(fin,"Net worth","Transactions"); page.evaluate("()=>{FinanceLoans.loans=loansWere}")
     bring(files(),"2 days old"); comes(lambda:page.locator("#fin h3",has_text="Loans").count(),0); expect(not cash.count() and not owed.count(),"LOAN-7 a card without a loan")
+    # The owner adds a loan where none is, corrects it, enters a new balance, takes that back and removes it (FIN-13).
+    bring(files(),"2 days old"); comes(lambda:page.locator("#fin h3",has_text="Cash with the loans").count(),0); held = lambda:page.evaluate("Object.values(fin.files['finance-data'].manualLoans||{})")
+    form = page.get_by_role("form",name="Add a loan"); told = fin.locator(".told"); field = lambda at,name:at.get_by_label(name,exact=True)
+    def saved(said): told.get_by_text(said,exact=False).wait_for()
+    def fill(at,**given):
+        for name,value in given.items(): field(at,NAMES[name]).fill(value)
+    NAMES = dict(name="Name",lender="Lender (optional)",rate="Interest rate, % a year",balance="Balance, $",day="Day of this balance",payment="Monthly payment, $",due="Due day of the month",text="Text on the bank charge")
+    opener = fin.get_by_role("button",name="Add a loan",exact=True); opener.focus(); page.keyboard.press("Enter"); form.wait_for(); expect(page.evaluate("document.activeElement.ariaLabel||document.activeElement.parentNode.textContent").startswith("Name") and field(form,NAMES["day"]).input_value()=="2026-12-30","LOANEDIT-6 the form opens elsewhere")
+    def refused(said): form.get_by_role("button",name="Save").click(); has(form,said); expect(not held(),"LOANEDIT-1 something was saved")
+    refused("Name is empty."); fill(form,name="Boat <b>x</b>"); refused("Interest rate is empty."); fill(form,rate="101"); refused("enter a number from 0 to 100"); fill(form,rate="0%"); refused("Balance is empty."); fill(form,balance="1,000",day="2027-01-02"); refused("a day that is not in the future"); fill(form,day="2026-12-20",text="payment"); refused("too short or too general")
+    fill(form,text="paper room"); has(form,"6 payments out hold this text, 0 of them after the day of the balance.","count as loan payments, not as spending"); fill(form,day="2026-10-20"); has(form,"2 of them after the day"); fill(form,day="2026-12-20",text="example lender",payment="300",due="5")
+    for width,theme in looks(page,(320,390,768,1440)):
+        expect(not sideways(page),f"LOANEDIT-6 the form {width} {theme} scrolls sideways"); expect(not page.evaluate(SMALL),f"LOANEDIT-6 {width}: too small {page.evaluate(SMALL)}")
+        if folder := os.getenv("ATLAS_SHOTS"): form.screenshot(path=f"{folder}/loan-form-{width}-{theme}.png")
+    page.set_viewport_size(dict(width=1440,height=900)); form.get_by_role("button",name="Save").click(); saved("Saved. “Boat <b>x</b>” was added."); has(owed,"Paid off on Apr 5, 2027","4 payments left"); has(cash,"$1,600.00")
+    change = page.get_by_role("form",name="Change the loan Boat <b>x</b>"); owed.get_by_role("button",name="Change the loan Boat <b>x</b>").click(); expect(field(change,NAMES["balance"]).input_value()=="1000.00" and field(change,NAMES["rate"]).input_value()=="0","LOANEDIT-2 what is held does not show")
+    fill(change,balance="600"); expect(field(change,NAMES["day"]).input_value()=="2026-12-30","LOANEDIT-2 a new balance keeps its old day"); change.get_by_role("button",name="Save").click(); saved("was changed."); has(owed,"2 payments left"); [now] = held(); expect((now["startingBalance"],now["balanceAsOf"],now["kind"])==(600,"2026-12-30","other"),str(now))
+    fin.get_by_role("button",name="Undo the last change, to a loan").click(); saved("Undone."); has(owed,"4 payments left"); owed.get_by_role("button",name="Change the loan Boat <b>x</b>").click(); change.get_by_role("button",name="Remove").click(); saved("was removed."); comes(lambda:owed.count(),0); expect(not held() and not fin.locator("b",has_text="x").count(),"LOANEDIT-1 a removed loan stays")
+    for _ in range(2): fin.get_by_role("button",name="Undo the last change, to a loan").click(); saved("Undone.")
     # Signing out leaves nothing.
     page.click("#disconnect"); expect(page.evaluate("fin.extra===''&&!finBox.children.length"),"LOAN-7 signing out leaves what was typed"); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")

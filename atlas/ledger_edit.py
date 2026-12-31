@@ -7,7 +7,7 @@ first. The bank writes only the records, and it reads and writes in one transact
 Only the owner's sign-in gets here. A change returns a count and nothing else, so no name, text or amount reaches the audit list.
 """
 import json, re, uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field, TypeAdapter, ValidationError, field_validator
@@ -21,7 +21,7 @@ KINDS = ("expense","income","reimbursable","reimbursement_received","debt_paymen
 # The categories the older app has when the records name none.
 CATEGORIES = "housing utilities groceries dining transportation car insurance subscriptions shopping entertainment travel health alcohol fees_interest reimbursement other uncategorized".split()
 # The most that app reads of each.
-MOST = dict(overrides=10000,rules=250,items=100,manualBills=100,dismissedBills=300)
+MOST = dict(overrides=10000,rules=250,items=100,manualLoans=100,manualBills=100,dismissedBills=300)
 OUTDATED = "Your finance records or settings have changed since this page read them. Nothing was saved"
 
 def tables(c):
@@ -33,7 +33,7 @@ def state(c,files):
     it, so a sync does not make a page out of date."""
     changes = c.execute("SELECT id,undone IS NOT NULL FROM ledger_changes ORDER BY id").fetchall()
     last = c.execute("SELECT at,what FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
-    return dict(version=digest(shape.write([files.get(SETTINGS),files.get(BUDGET),changes])),undo=last and dict(at=last[0],what=last[1]))
+    return dict(version=digest(shape.write([files.get(SETTINGS),files.get(BUDGET),files.get(shape.RECORDS,{}).get("manualLoans"),changes])),undo=last and dict(at=last[0],what=last[1]))
 
 def plain(value):
     """One line. A secret does not belong in a name."""
@@ -51,7 +51,7 @@ Place = Field(ge=0,le=100_000,strict=True)
 Day = Annotated[int,Field(ge=1,le=31,strict=True)]
 
 class Text(Strict):
-    @field_validator("name","match","every",check_fields=False,mode="before")
+    @field_validator("name","match","every","lender",check_fields=False,mode="before")
     @classmethod
     def one_line(cls,value): return plain(value)
 class Row(Text):
@@ -103,7 +103,33 @@ class Account(Strict):
     op:Literal["account"]
     id:str=RowId
     type:Literal[bank_merge.TYPES]
-CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account,Field(discriminator="op")])
+class Owed(Text):
+    name:str=Field(min_length=1,max_length=80)
+    lender:str=Field(default="",max_length=80)
+    rate:int=Cents(0,100_000)               # thousandths of a percent, the most that figures.js reads
+    cents:int=Cents(0,1_000_000_000)        # the balance on the day asOf
+    asOf:str=Field(min_length=10,max_length=10)
+    payment:int=Cents(0,100_000_000)        # 0 is not entered
+    dueDay:Day|None=None
+    match:str=Field(default="",max_length=200)
+    @field_validator("asOf")
+    @classmethod
+    def past(cls,value):
+        # The page asks for the owner's own day. Here it is only not later than the day after, which is the latest it can be anywhere.
+        if real(value)>str(datetime.now(timezone.utc).date()+timedelta(days=1)): raise ValueError("is in the future")
+        return value
+    @field_validator("match")
+    @classmethod
+    def parts(cls,value):
+        # As loanMatchTerms() splits it. A shorter one would be left out there without a word.
+        found = [part.strip() for part in re.split("[,;]",value) if part.strip()]
+        if any(len(part)<3 for part in found): raise ValueError("needs at least 3 characters for each text")
+        return ", ".join(found)
+class Loan(Strict):
+    op:Literal["loan"]
+    id:str|None=Field(default=None,min_length=1,max_length=600)     # None adds one
+    item:Owed|None=None                                             # None removes it
+CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan,Field(discriminator="op")])
 
 def read(files,path):
     node = files
@@ -111,7 +137,7 @@ def read(files,path):
     return [node[path[-1]]] if isinstance(node,dict) and path[-1] in node else []
 def write(files,path,value):
     # A change of an account never makes an account.
-    if path[0]==shape.RECORDS and path[2] not in files[shape.RECORDS]["accounts"]: return
+    if tuple(path[:2])==(shape.RECORDS,"accounts") and path[2] not in files[shape.RECORDS]["accounts"]: return
     node = files
     for step in path[:-1]:
         node = node.setdefault(step,{})
@@ -226,7 +252,20 @@ def account(files,given):
         kind,subtype = dict(ignore=("other",""),credit_card=("credit","credit_card")).get(given.type,("depository",given.type))
         out += [((shape.RECORDS,"accounts",given.id,"type"),[kind]),((shape.RECORDS,"accounts",given.id,"subtype"),[subtype])]
     return "account",out
-OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account)
+def loan(files,given):
+    found = held(files,(shape.RECORDS,"manualLoans"),dict); item = given.item
+    if given.id is None:
+        if item is None: fail(422,"Nothing was saved. There is nothing to add")
+        room(found,"manualLoans")
+    elif not isinstance(found.get(given.id),dict): fail(409,OUTDATED)
+    id = given.id or f"loan-{uuid.uuid4()}"; path = (shape.RECORDS,"manualLoans",id)
+    if item is None: return "loan",[(path,[])]
+    was = found.get(id) or dict(id=id,kind="other",createdAt=stamp())
+    new = dict(name=item.name,lender=item.lender,apr=item.rate//1000 if item.rate%1000==0 else item.rate/1000,startingBalance=shape.number(item.cents),balanceAsOf=item.asOf,
+        monthlyPayment=shape.number(item.payment),dueDay=item.dueDay,matchText=item.match)
+    if given.id and shape.same({**was,**new},was): return "loan",[]
+    return "loan",[(path,[{**was,**new,"updatedAt":stamp()}])]
+OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan)
 
 class Undo(Request):
     version:str=Field(min_length=1,max_length=64)     # of what the page showed
