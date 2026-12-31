@@ -7,7 +7,7 @@ import agents, loop
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
 def talk(page): return page.locator(".talk").inner_text()
-def pick(page,name): page.locator(".who",has=page.get_by_text(name,exact=True)).click()
+def pick(page,name): page.locator(".topics").get_by_role("button",name=name,exact=True).click()
 def rows(page): return [t.split("\n")[:2] for t in page.locator(".talk .item").all_inner_texts() if t.startswith("Version ")]
 def at(page): return page.evaluate("document.activeElement.textContent")
 def key(page,text): page.get_by_role("button",name=text,exact=True).focus(); page.keyboard.press("Enter")

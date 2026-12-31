@@ -39,21 +39,23 @@ def fresh(s):
 def game(c):
     """Whether running heavy work should come to a stop. A sensor that fell silent during a game has not seen it end."""
     return bool(row(c)["enabled"]) and any(s["seen"]=="game" for s in sensors(c))
-def holds(c):
-    """Why no heavy job may start now, or None."""
+def holding(c):
+    """Why no heavy job may start now and who can end that: the owner, the sensor, the game or time. Or None."""
     import modes
     p,heard = row(c),sensors(c)
     if not p["enabled"]: return None
-    if any(s["seen"]=="game" and fresh(s) for s in heard): return "A game is running"
+    if any(s["seen"]=="game" and fresh(s) for s in heard): return "A game is running","game"
     for s in heard:
-        if s["gone"]: return f"The sensor {s['name']} is signed out, so it cannot say whether a game runs. The owner can turn the automatic hold off and on again to leave it out"
+        if s["gone"]: return f"The sensor {s['name']} is signed out, so it cannot say whether a game runs. The owner can turn the automatic hold off and on again to leave it out","owner"
     for s in heard:
-        if s["seen"]=="game": return f"A game was running when {s['name']} was last heard"
+        if s["seen"]=="game": return f"A game was running when {s['name']} was last heard","sensor"
     for s in heard:
-        if not fresh(s): return f"It is not known whether a game runs. The sensor {s['name']} is silent"
-    if not heard or any(s["seen"]=="unknown" for s in heard): return "It is not known whether a game runs"
-    if any(s["observed"]-s["quiet"]<QUIET for s in heard): return "Heavy jobs return after five quiet minutes"
-    if p["slow"] and modes.lately(c): return "Heavy jobs return one at a time"
+        if not fresh(s): return f"It is not known whether a game runs. The sensor {s['name']} is silent","sensor"
+    if not heard or any(s["seen"]=="unknown" for s in heard): return "It is not known whether a game runs","sensor"
+    if any(s["observed"]-s["quiet"]<QUIET for s in heard): return "Heavy jobs return after five quiet minutes","time"
+    if p["slow"] and modes.lately(c): return "Heavy jobs return one at a time","time"
+def holds(c): return (holding(c) or (None,))[0]
+
 def claimed(c,heavy,running,slots):
     """A job just started. Once every heavy slot is in use, work has returned and the pace is normal again."""
     if heavy and running>=slots: c.execute("UPDATE presence SET slow=0 WHERE id=1")

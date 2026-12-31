@@ -32,14 +32,14 @@ def since(days): return core.now()-days*86400
 
 @router.get("/map")
 def show(days:int=Query(7,ge=1,le=366),authorization:str|None=Header(None)):
-    with store(False) as c, acting(authenticate(c,authorization,"read")):
+    with store(False) as c, acting(authenticate(c,authorization,"read")) as actor:
         said,links = messages(c,since(days)),{}
         for m in said:
             pair = tuple(sorted((m["sender"],m["receiver"])))
             count,_ = links.get(pair,(0,0)); links[pair] = count+1,m["at_epoch"]
         nodes = [dict(id=id,name=NAMES[id],kind="owner" if id==OWNER else "atlas" if id==ATLAS else "other",agent=None) for id in (OWNER,ATLAS,OTHER) if id!=OTHER or any(OTHER in p for p in links)]
         nodes += [dict(id=a["id"],name=a["name"],kind="agent",agent=a) for a in crew.view(c)]
-        return dict(simulated=True,days=days,nodes=nodes,links=[dict(between=list(p),messages=n,last_at_epoch=at) for p,(n,at) in sorted(links.items(),key=lambda x:-x[1][1])])
+        return dict(simulated=True,days=days,topics=crew.topics(c,actor),nodes=nodes,links=[dict(between=list(p),messages=n,last_at_epoch=at) for p,(n,at) in sorted(links.items(),key=lambda x:-x[1][1])])
 @router.get("/messages")
 def between(one:str=Query(max_length=64),other:str=Query(max_length=64),days:int=Query(7,ge=1,le=366),skip:int=Query(0,ge=0,le=1_000_000),authorization:str|None=Header(None)):
     with store(False) as c, acting(authenticate(c,authorization,"read")):

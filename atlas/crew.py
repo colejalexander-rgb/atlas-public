@@ -6,7 +6,7 @@ switches a provider on or gets past a pause or the fuel gauge. The choice is mad
 from typing import Annotated, Literal
 from fastapi import APIRouter, Header
 from pydantic import AfterValidator, Field
-import core, controls, fuel, modes, pauses, presence
+import core, controls, costs, fuel, modes, pauses, presence
 from core import Request, Rev, add_columns, fail, mutate
 from pauses import Name
 from services import Id, Label, plain
@@ -15,11 +15,14 @@ router = APIRouter(prefix="/v1/crew")
 MOST = 30
 WEEK = fuel.WEEK
 Duty = Annotated[str,Field(min_length=1,max_length=400),AfterValidator(plain)]
-FIELDS = ("name","duty","part","provider","fallback","share_pct")
+FIELDS = ("name","duty","part","provider","fallback","share_pct","topic")
+# What an agent works on. The owner chooses it, and a name never decides. An app's topic is named as its app. Recipes has no app yet.
+TOPICS = {"development":"Development","finance":"Finance","job-search":"Job Search","recipes":"Recipes","gigcheck":"GigCheck","burble":"Burble","resale":"Resale test"}
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS crew(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, name TEXT NOT NULL, duty TEXT NOT NULL, part TEXT NOT NULL,
         provider TEXT NOT NULL, fallback TEXT, share_pct REAL NOT NULL, enabled INTEGER NOT NULL)""")
+    add_columns(c,"crew",topic="TEXT")
     add_columns(c,"attempts",agent="TEXT")
     add_columns(c,"tasks",agent="TEXT",priority="INTEGER")
 
@@ -38,6 +41,7 @@ class About(Request):
     provider:Name
     fallback:Name|None=None
     share_pct:float=Field(default=0,ge=0,le=100)   # of the week, for main staff
+    topic:Literal[tuple(TOPICS)]|None=None         # none is Unassigned
 class New(About):
     id:Id
 class Change(Rev,About): pass
@@ -89,29 +93,47 @@ def held(c,a,name,crew,tanks):
     if left>job: return None,left
     return ("its share so far is used and " if staff and a["share_pct"] else "")+"no capacity is spare",left
 
+def release(c,name,tanks):
+    """Who can free a provider that is closed, and when if that is known: the owner, time alone, or a new reading, which only
+    the owner can give. A reading counts for an hour and not past its reset, so time alone frees only what opens before."""
+    p,g = pauses.one(c,name),tanks[name]
+    if not p["enabled"]: return "owner",None
+    if p["paused"]: return "owner",p["resets_at_epoch"]
+    if g["may_start"]: return "owner",None      # Open, but the shares leave nothing for this agent. A new week alone does not change shares.
+    opens,read = g["opens_at_epoch"],costs.latest(c,name,"allowance_left_pct")
+    return ("time" if opens and opens<min(read[1]+fuel.MAX_AGE,g["resets_at_epoch"]) else "reading"),opens
 def choose(c,a,crew,tanks):
-    """Which provider an agent's next job would use: may_start, runs_on, why."""
-    if not a["enabled"]: return dict(may_start=False,runs_on=None,why=f"{a['name']} is switched off")
-    if controls.stopped(c): return dict(may_start=False,runs_on=None,why=controls.STOPPED)
-    if controls.heavy(c)["paused"]: return dict(may_start=False,runs_on=None,why="Heavy jobs are paused by the owner")
-    if (mode := modes.now_on(c)["mode"]) in ("gaming","maintenance"): return dict(may_start=False,runs_on=None,why="Heavy jobs wait while Gaming is on" if mode=="gaming" else "Only maintenance starts now")
-    if (why := presence.holds(c) or modes.pace(c)): return dict(may_start=False,runs_on=None,why=why)
+    """Which provider an agent's next job would use: may_start, runs_on, why. When none, also who can change that and when."""
+    def no(why,who="owner",until=None): return dict(may_start=False,runs_on=None,why=why,who=who,until_epoch=until)
+    if not a["enabled"]: return no(f"{a['name']} is switched off")
+    if controls.stopped(c): return no(controls.STOPPED)
+    if controls.heavy(c)["paused"]: return no("Heavy jobs are paused by the owner")
+    if (mode := modes.now_on(c)["mode"]) in ("gaming","maintenance"): return no("Heavy jobs wait while Gaming is on" if mode=="gaming" else "Only maintenance starts now")
+    if (found := presence.holding(c)): return no(*found,presence.view(c)["returns_epoch"] if found[1]=="time" else None)
+    if (why := modes.pace(c)): return no(why,"time")
     names = places(a)
     seen = {n:held(c,a,n,crew,tanks) for n in names}
     free = [n for n in names if seen[n][0] is None]
-    if not free: return dict(may_start=False,runs_on=None,why=". ".join(f"{n}: {seen[n][0]}" for n in names))
+    if not free:
+        by = [release(c,n,tanks) for n in names]; who = next(w for w in ("time","reading","owner") if any(w==x for x,_ in by))
+        return no(". ".join(f"{n}: {seen[n][0]}" for n in names),who,min((t for x,t in by if x==who and t),default=None))
     pick,why = free[0],"First choice"
     if pick!=a["provider"]: why = f"Shifted from {a['provider']}: {seen[a['provider']][0]}"
     elif sooner(free,tanks): pick,why = names[1],f"Shifted from {names[0]}: it is forecast to run out before its reset"
     elif len(free)==2 and a["part"]=="experiment" and not sooner(free[::-1],tanks) and seen[names[1]][1]>seen[names[0]][1]: pick,why = names[1],f"More is spare here than on {names[0]}"
-    return dict(may_start=True,runs_on=pick,why=why)
+    return dict(may_start=True,runs_on=pick,why=why,who=None,until_epoch=None)
 
 def show(c,a,crew,tanks):
     jobs = dict(c.execute("SELECT provider,count(*) FROM (SELECT provider FROM attempts WHERE agent=? UNION ALL SELECT provider FROM task_checks WHERE agent=?) GROUP BY provider",(a["id"],a["id"])).fetchall())
-    return dict(a,simulated=True,jobs=jobs,**choose(c,a,crew,tanks))
+    return dict(a,simulated=True,jobs=jobs,used_pct=used(c,a["id"],tanks),**choose(c,a,crew,tanks))
 def view(c):
     crew,tanks = members(c),gauges(c)
     return [show(c,a,crew,tanks) for a in crew]
+def topics(c,actor):
+    """The topics this sign-in sees: Development, the apps it is offered and Recipes, and any other that has an agent."""
+    import sections
+    offered = {"Development","Recipes",*sections.apps(c,actor)}; taken = {a["topic"] for a in members(c)}
+    return [dict(id=id,name=name) for id,name in TOPICS.items() if name in offered or id in taken]
 def one(c,id):
     crew = members(c)
     a = next((a for a in crew if a["id"]==id),None) or fail(404,"No such agent")
@@ -142,7 +164,9 @@ def change(id:Id,req:Change,authorization:str|None=Header(None)):
     values = sensible(req)
     def op(c,actor):
         current(c,id,req.revision)
-        c.execute(f"UPDATE crew SET revision=revision+1,{','.join(f+'=?' for f in FIELDS)} WHERE id=?",(*values,id))
+        # A page or program from before topics does not name one. That is no wish to take it away.
+        new = {**dict(zip(FIELDS,values)),**({} if "topic" in req.model_fields_set else dict(topic=c.execute("SELECT topic FROM crew WHERE id=?",(id,)).fetchone()[0]))}
+        c.execute(f"UPDATE crew SET revision=revision+1,{','.join(f+'=?' for f in FIELDS)} WHERE id=?",(*new.values(),id))
         return one(c,id)
     return mutate(authorization,"owner",f"crew:change:{id}",req,op)
 @router.post("/{id}/switch")

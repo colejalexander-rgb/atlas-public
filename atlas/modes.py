@@ -44,17 +44,19 @@ def pace(c):
     """In Idle heavy jobs start one after the other, so that the load on the computer grows slowly."""
     now = now_on(c)
     return "Heavy jobs start one a minute in Idle" if now["mode"]=="idle" and lately(c,now["since_epoch"]) else None
-def waits(c,id,weight):
-    """Why a job of this weight may not start in the mode that is on, or None."""
+def waiting(c,id,weight):
+    """Why a job of this weight may not start in the mode that is on, and who can end that. Or None."""
     mode,upkeep = now_on(c)["mode"],told(c,id)[1]
-    if mode=="maintenance" and not upkeep: return "Only maintenance starts now"
-    if upkeep and mode!="maintenance": return "This is maintenance. It waits until Maintenance is on"
+    if mode=="maintenance" and not upkeep: return "Only maintenance starts now","owner"
+    if upkeep and mode!="maintenance": return "This is maintenance. It waits until Maintenance is on","owner"
     if weight in ("heavy","gpu"):
-        if gaming(c): return "Heavy jobs wait while Gaming is on"
-        if (why := presence.holds(c) or pace(c)): return why
+        if gaming(c): return "Heavy jobs wait while Gaming is on","owner"
+        if (found := presence.holding(c)): return found
+        if (why := pace(c)): return why,"time"
     if weight=="gpu":
-        if (row := held_memory(c)): return f"The graphics memory of {row[0]['task']} is not confirmed free"
-        if any(l["load"]=="gpu" for l in running(c)): return "Another job uses the graphics card"
+        if (row := held_memory(c)): return f"The graphics memory of {row[0]['task']} is not confirmed free","owner"
+        if any(l["load"]=="gpu" for l in running(c)): return "Another job uses the graphics card","other"
+def waits(c,id,weight): return (waiting(c,id,weight) or (None,))[0]
 def may_start(c,id,adapter):
     weight = load(c,id,adapter)
     if weight is None: fail(409,"This kind of work is not classified yet, so it is held")
@@ -62,7 +64,8 @@ def may_start(c,id,adapter):
     if (why := waits(c,id,weight)): fail(409,why)
 def details(c,id):
     said,upkeep,_ = told(c,id); status, = c.execute("SELECT status FROM tasks WHERE id=?",(id,)).fetchone()
-    return dict(load=said,maintenance=bool(upkeep),waits=waits(c,id,load(c,id)) if status in ("ready","failed") else None)
+    why,who = (waiting(c,id,load(c,id)) if status in ("ready","failed") else None) or (None,None)
+    return dict(load=said,maintenance=bool(upkeep),waits=why,waits_who=who)
 
 def running(c):
     import pool

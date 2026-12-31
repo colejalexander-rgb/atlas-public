@@ -400,7 +400,18 @@ While **Stop all work** is on, the buttons for making and running tasks are hidd
 
 #### Agents
 
-This is a map of your AI agents and who talks to whom. It says "No agent is set up yet" until you add one. Everything on it is simulated, because only a pretend AI can run. Agents work in a sandbox: a sealed container that cannot see your files, passwords or network and is thrown away after each step.
+This lists your AI agents by topic. Everything on it is simulated, because only a pretend AI can run. Agents work in a sandbox: a sealed container that cannot see your files, passwords or network and is thrown away after each step.
+
+**By topic** gives every app a place, and Development and Recipes too. A topic without an agent reads **Not configured**. You choose the topic of an agent with **What it works on**, and one without a topic stands under **Unassigned**. Its name decides nothing. Each card says:
+
+- what the agent does **now**, and for which feature
+- the **last** thing that happened to its work, with the time
+- what comes **next**
+- what it is **stopped by**, and whether you, a reviewer, another job or only time can change that.
+
+Search by agent, feature or task, or choose a state or a topic. Press a card for the rest: its jobs, its **Runs** with what they ran on, its limits, how it works and its messages. On a phone these open below the list, and **Back to the list** returns.
+
+**Map of messages** shows who talks to whom:
 
 <img src="images/atlas-agents.png" width="320" alt="The Agents section on a phone. Cole is at the top, Atlas at the bottom and five agents between them, joined by lines that show how many messages went between each pair.">
 
@@ -408,13 +419,13 @@ This is a map of your AI agents and who talks to whom. It says "No agent is set 
 - **ready** means the agent may start a job now, and names the AI company it would use. **waiting** means it is on but may not start yet. **off** means you switched it off.
 - **A dashed outline** is an experiment. It only uses capacity that is left over.
 
-Press an **agent** to see why it may or may not work, what its job is, which company it uses, and which one it moves to if the first is full, paused or switched off. **Switch off** and **Switch on** are there too.
+Press an **agent**, on the map or in the list, to see why it may or may not work, what its job is, which company it uses, and which one it moves to if the first is full, paused or switched off. **Switch off** and **Switch on** are there too.
 
-**Add or change an agent**, below the map, makes a new one or changes its name, job, company, second choice, group and share of the week. A new agent is off until you switch it on. To move an agent to another AI company, press it, press **Change**, pick the company and press **Save agent**. Its history stays. If you pick its second choice, the two swap places.
+**Add or change an agent**, below the list, makes a new one or changes its name, topic, job, company, second choice, group and share of the week. A new agent is off until you switch it on. To move an agent to another AI company, press it, press **Change**, pick the company and press **Save agent**. Its history stays. If you pick its second choice, the two swap places.
 
-**Give an agent a job**, below the map, writes one job for one agent. Say what should be done and how soon, and press **Give this job**. You can also press an agent and then **Give ... a job**. The agent with the ID **checker** checks the results, so do not give that one a job. A checked result waits for you. The agent reads your text, and so does anyone who may see Atlas's tasks, so Atlas refuses text that looks like a password or key. For now a pretend AI only repeats the text and does the same sample work. **Open jobs**, in an agent's own box, shows what is not finished yet, with the jobs that need you first. Accept or cancel them in **Work**.
+**Give an agent a job**, below the list, writes one job for one agent. Say what should be done and how soon, and press **Give this job**. You can also press an agent and then **Give ... a job**. The agent with the ID **checker** checks the results, so do not give that one a job. A checked result waits for you. The agent reads your text, and so does anyone who may see Atlas's tasks, so Atlas refuses text that looks like a password or key. For now a pretend AI only repeats the text and does the same sample work. **Open jobs**, in an agent's own box, shows what is not finished yet, with the jobs that need you first. Accept or cancel them in **Work**.
 
-**Write how an agent works**, below the map, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
+**Write how an agent works**, below the list, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
 
 A new version is not used right away. Press the agent, then **Try version 1**, and give it a job as a trial. When the job passed and the checker approved it, **Use version 1** appears. The agent works by it from its next job on. You can press **Use version** on an earlier one that was tried at any time (**Show older versions** lists them all), or **Go back to the fixed words**. Only a pretend AI reads your words for now.
 
@@ -422,7 +433,7 @@ The **checker** can follow your words too. It cannot check its own work, so its 
 
 Press a **line**, or the number on it, to read the messages between those two, newest first. A result goes to the checker. The checker asks for changes or approves, and an approved result comes to you. Agents never talk to each other directly. Atlas works these messages out from the records it keeps of each job.
 
-The box above the map chooses the last 7 days, 30 days or year. New messages appear by themselves every 30 seconds.
+**Messages from** chooses the last 7 days, 30 days or year. New messages appear by themselves every 30 seconds.
 
 #### Development
 

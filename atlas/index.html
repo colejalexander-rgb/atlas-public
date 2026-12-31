@@ -64,6 +64,9 @@ section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}div.told p{margin:0;color:var(--ink);overflow-wrap:anywhere;min-width:0}.told:empty,.told>:empty{display:none}p.told{color:var(--ink)}.job-row{border-top:1px solid var(--line)}.job-row .post{border-top:0}.quick{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px 10px}.quick button{padding:8px 12px;font-size:14px}.decision .quick{padding:0;margin:8px 0}.decision{border:solid var(--line);border-width:1px 0;padding-bottom:12px;margin:12px 0}.decision>h3{margin-top:12px}.decision form button{margin-bottom:8px}.decision h4{margin:12px 0 0;font-size:14px}.decision fieldset{border:0;padding:0;margin:0 0 8px;min-width:0}.decision legend{padding:0}.decision [aria-disabled=true]{opacity:.6}.decision .notice{border:1px solid var(--warn);border-radius:var(--radius);padding:0 12px 8px;margin:12px 0}
 @media(min-width:700px){.decision fieldset{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.decision legend,.decision fieldset>p{grid-column:1/-1}.sift{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.sift label:first-child{grid-column:auto}}
 @media(min-width:1100px){#hunt:not(.reading) .post{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2px 24px}#hunt:not(.reading) .post>*{margin:0;grid-column:1}#hunt:not(.reading) .post>.money{grid-area:1/2}#hunt:not(.reading) .post>.stage{grid-area:2/2}#hunt.reading .sift{display:grid}#hunt.reading .tally{display:block}#hunt.reading div.told{display:flex}#hunt:not(.reading) .job-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:center}#hunt:not(.reading) .quick{justify-content:end}#hunt:not(.reading) .quick{padding:10px 12px}#hunt.reading .listed{display:block}#hunt.reading .panes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}#hunt.reading .posting{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;margin:0}}
+.views{display:flex;gap:8px;margin:8px 0}.views [aria-pressed=true]{border-color:var(--accent);background:var(--open)}.agent-find{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:0 12px;margin-bottom:8px}.agent-find .field,.agent-find .period{width:100%;min-width:0;min-height:44px}
+.topics{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}.topics-none{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px 10px}.topic{margin:0;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel);padding:4px 16px 8px}.topic.none{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:0;background:none}.topic h3{margin:10px 0;min-width:0;overflow-wrap:anywhere}.topic>p{margin:10px 0}
+.agent-card{position:relative;border-top:1px solid var(--line);padding:8px 0}.agent-card.here{box-shadow:inset 3px 0 var(--accent);padding-left:12px}.agent-card .row{align-items:center}.agent-card .row button{min-width:0;border:0;background:none;padding:0;min-height:44px;margin:0;font-size:16px;text-align:left;overflow-wrap:anywhere}.agent-card .row button::after{content:'';position:absolute;inset:0}.agent-card .row button:hover{text-decoration:underline}.agent-card em{flex:none;font-style:normal;font-size:13px;color:var(--soft)}.agent-card.hot em{color:var(--warn)}.agent-card.on em{color:var(--ok)}.agent-card p{margin:0 0 6px;overflow-wrap:anywhere}
 /* Finance: two cards side by side where there is room. */
 #fin .field{min-width:0;min-height:44px}#fin button{min-height:44px}#fin .edit{margin:8px 0;padding:0 0 4px;border-bottom:1px solid var(--line)}#fin .edit button{margin:0 8px 8px 0}#fin .edit .tick{flex-direction:row;justify-content:flex-start;align-items:center;align-self:end}#fin>div>.told{padding-inline:8px}#fin .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}#fin h4{margin:12px 0 4px;font-size:14px}#fin ul{margin:0;padding-left:18px;color:var(--soft)}#fin li{margin:4px 0;overflow-wrap:anywhere}#fin p,#fin .item span,#fin summary{overflow-wrap:anywhere}#fin .item span{min-width:0}#fin .item span,#fin bdi{unicode-bidi:isolate}#fin table{width:100%;border-collapse:collapse;margin:8px 0}#fin th,#fin td{padding:7px 0 7px 10px;border-top:1px solid var(--line);text-align:right;vertical-align:baseline;font-weight:400}#fin th:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}#fin thead th{border:0;font-size:13px;color:var(--soft)}#fin tbody tr:first-child>*{font-weight:600}
 @media(min-width:900px){#fin .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}}
@@ -861,14 +864,14 @@ function item(title,value,...lines){
 }
 // The agent map. Agents never talk directly: Atlas works the messages out from the jobs, results and reviews it keeps.
 const agentsBox=el('div',''),giveBox=el('div',''),crewMap=el('div',''),talkBox=el('div',''),crewFormBox=el('div',''),waysBox=el('div',''),crewNote=el('p',''),period=el('select','')
-const crew={tasks:[],data:null,pick:null,ways:null,read:new Set(),talk:null,asked:0,listed:0,drawn:''},beside=globalThis.matchMedia?.('(min-width:1100px)')
+const crew={view:'topics',find:{text:'',state:'',topic:''},topics:[],tasks:[],data:null,pick:null,ways:null,read:new Set(),talk:null,asked:0,listed:0,drawn:''},beside=globalThis.matchMedia?.('(min-width:1100px)')
 const SPANS={'Last 7 days':7,'Last 30 days':30,'Last year':366},KINDS={job:'Job given',result:'Result',failed:'Failed',paused:'Paused',interrupted:'Interrupted',changes:'Asked for changes',approved:'Approved',accepted:'Accepted'}
 crewMap.className='map';talkBox.className='talk';talkBox.role='region';talkBox.ariaLabel='What you chose on the map';period.className='field period';period.ariaLabel='Period'
-period.append(...Object.keys(SPANS).map(t=>el('option',t)));period.onchange=()=>{crew.talk=null;crew.asked++;if(crew.data){crew.data.links=[];crew.wait=true;crew.drawn='';drawMap();drawTalk()}loadAgents()}
+period.append(...Object.keys(SPANS).map(t=>el('option',t)));period.onchange=()=>{crew.talk=null;crew.asked++;if(crew.data){crew.data.links=[];crew.wait=true;crew.drawn='';drawCrew();drawTalk()}loadAgents()}
 const days=()=>SPANS[period.value]||7,moment=t=>new Date(t*1000).toLocaleString(),called=id=>crew.data.nodes.find(n=>n.id===id)?.name||id
 const pairKey=l=>[...l.between].sort().join(' '),isPick=l=>crew.pick===pairKey(l),links=id=>crew.data.links.filter(l=>l.between.includes(id))
 const stand=a=>!a.enabled?['off','off']:a.may_start?['running','ready · '+a.runs_on]:['unhealthy','waiting']
-new (globalThis.ResizeObserver||class{observe(){}})(()=>{if(crew.data&&crewMap.clientWidth&&crewMap.clientWidth!==crew.wide)drawMap()}).observe(crewMap)
+new (globalThis.ResizeObserver||class{observe(){}})(()=>{if(crew.data&&crew.view==='map'&&crewMap.clientWidth&&crewMap.clientWidth!==crew.wide)drawMap()}).observe(crewMap)
 // Cole at the top, Atlas at the bottom and the agents down both sides, on a curve. Lines start at the inner side of a name, so none runs behind a third one.
 function spots(nodes,wide){
  const chip=Math.min(170,Math.floor((wide-90)/2)),at={},ends={},least=chip/2+8,most=wide/2-chip/2-8,mid=nodes.filter(n=>n.kind!=='owner'&&n.kind!=='atlas').sort((a,b)=>(a.agent?.part!=='staff')-(b.agent?.part!=='staff')),rows=Math.ceil(mid.length/2),high=Math.max(280,76+(rows+1)*98)
@@ -887,7 +890,53 @@ function numberSpot([x1,y1],[x2,y2],taken,at,chip){
 function redraw(box,parts){
  const held=box.contains?.(document.activeElement)&&document.activeElement.key
  box.replaceChildren(...parts)
- if(held)([...box.querySelectorAll('button,h3')].find(n=>n.key===held)||(held==='Show older messages'&&[...box.querySelectorAll('button')].find(n=>n.key.startsWith('about ')))||talkBox.firstChild||$('#tabs')).focus({preventScroll:true})
+ if(held)([...box.querySelectorAll('button,h3,summary')].find(n=>n.key===held)||(held==='Show older messages'&&[...box.querySelectorAll('button')].find(n=>n.key.startsWith('about ')))||talkBox.firstChild||$('#tabs')).focus({preventScroll:true})
+}
+// The map's answer is the newest word on the agents themselves.
+// Typing in the search uses the last answer, which is a second old at most.
+function crewModel(){
+ const m=crew.model,now=Date.now();if(m&&m.o===asRead()&&m.d===crew.data&&m.f===daily.parts.features&&now-m.at<1000)return m.agents
+ const agents=dayModel(new Date(now),crew.data.nodes.filter(n=>n.agent).map(n=>n.agent)).agents.filter(a=>a.id);crew.model={o:asRead(),d:crew.data,f:daily.parts.features,at:now,agents};return agents
+}
+// The list by topic. Each card says what the agent does now, what comes next and what stops it, without being opened.
+const topicBox=el('div',''),crewViews=el('div',''),findBar=el('div',''),sieve={},findNote=el('p','')
+topicBox.className='topics';crewViews.className='views';crewViews.role='group';crewViews.ariaLabel='Show the agents';findBar.className='agent-find'
+for(const [view,label] of [['topics','By topic'],['map','Map of messages']]){const b=el('button',label);b.type='button';b.key=view;b.onclick=()=>{crew.view=view;drawCrew();if(crew.data)drawTalk()};crewViews.append(b)}
+for(const [key,label,n] of [['text','Agent, feature or task',el('input','')],['state','State',el('select','')],['topic','Topic',el('select','')]]){const l=el('label',label);n.className='field';n.ariaLabel=label;l.append(n);findBar.append(l);sieve[key]=n;n.oninput=()=>{crew.find[key]=n.value;drawTopics()}}
+sieve.text.type='search';sieve.text.maxLength=80
+{const l=el('label','Messages from');l.append(period);findBar.append(l)}
+const WHOCAN={reviewer:'A reviewer decides',other:'Another job has to end first',atlas:'Atlas lets the next worker take it',game:'It can go on five quiet minutes after the game ends',sensor:'It needs a report that no game runs, or the automatic hold turned off'}
+function whoCan(b){
+ const owner=overview.identity.scopes.includes('owner')
+ if(b.who==='time')return b.until?'It can go on by itself '+when(b.until):'It goes on by itself'
+ if(b.who==='reading')return b.until?'It opens '+when(b.until)+', and then needs a new reading from '+(owner?'you':'the owner'):(owner?'You enter':'The owner enters')+' a new reading of the allowance'
+ if(b.who==='decision')return owner?'You decide':'The owner decides'
+ return b.who==='owner'?(owner?'You':'The owner')+' can change this'+(b.until?'. The limit resets '+when(b.until):''):WHOCAN[b.who]
+}
+const agentFacts=a=>[['Now',a.job?a.job.title+(a.state==='working'?a.job.since?', since '+clock(a.job.since):'':a.state==='silent'?', its time ran out at '+clock(a.job.until):', as last read at '+daily.read):a.state==='unknown'?'Unknown':'Not working'],...(a.feature?[['For',a.feature]]:[]),['Last',a.event?a.event.text+' '+when(a.event.at):'Nothing yet'],['Next',a.next],...(a.decision?[['Waits for '+(overview.identity.scopes.includes('owner')?'you':'the owner'),a.decision.text]]:[]),...(a.blocker?[['Stopped by',a.blocker.text+(/[.?!]$/.test(a.blocker.text)?' ':'. ')+whoCan(a.blocker)+'.']]:[])]
+const TONE={working:'on','needs you':'hot',silent:'hot',waiting:'hot'}
+function agentCard(a){
+ const box=el('div',''),head=el('div',''),b=el('button',a.name),s=el('em',AGENT[a.state]);box.className='agent-card '+(TONE[a.state]||'')+(crew.pick===a.id?' here':'');head.className='row';b.type='button';b.key=a.id;b.ariaPressed=String(crew.pick===a.id);b.onclick=()=>pickOn(a.id)
+ head.append(b,s);box.append(head,el('p',a.duty),facts(agentFacts(a)));return box
+}
+function drawTopics(){
+ if(!crew.data||crew.view!=='topics'||!overview)return
+ const agents=crewModel(),groups=AtlasToday.group(agents,crew.data.topics||[],crew.find),said=JSON.stringify([groups,crew.pick,crew.find,daily.why.features])
+ findNote.textContent=daily.why.features?'The features could not be read, so no card names one. '+daily.why.features:'';findNote.hidden=!findNote.textContent
+ crewNote.textContent=agents.length?many(agents.length,'agent')+' · '+['working','needs you','waiting'].map(s=>[s,agents.filter(a=>a.state===s).length]).filter(([s,n])=>n||s==='working').map(([s,n])=>n+' '+(s==='needs you'?n===1?'needs you':'need you':s)).join(' · ')+'. Simulated: only a pretend AI can run.':'No agent is set up yet. '+(overview.identity.scopes.includes('owner')?'You add one below.':'The owner adds one.')
+ if(said===crew.said&&topicBox.children.length)return
+ crew.said=said
+ const options=(n,all)=>{const now=JSON.stringify(all);if(n.said===now)return;n.said=now;const v=n.value;n.replaceChildren(...all.map(([v,t])=>{const o=el('option',t);o.value=v;return o}));n.value=all.some(o=>o[0]===v)?v:''}
+ options(sieve.state,[['','Any state'],...Object.entries(AGENT)]);options(sieve.topic,[['','Every topic'],...(crew.data.topics||[]).map(t=>[t.id,t.name]),['none','Unassigned']])
+ const parts=groups.map(g=>{const box=el('section',''),h=el('h3',g.name);box.className='topic'+(g.agents.length?'':' none');if(g.agents.length){h.append(' ');const n=el('span',String(g.agents.length));n.className='much';h.append(n)}box.append(h,...(g.agents.length?g.agents.map(agentCard):[el('p',g.configured?'No agent fits.':g.id==='none'?'Every agent has a topic.':'Not configured')]));return box})
+ const some=parts.filter((p,i)=>groups[i].agents.length),none=el('div','');none.className='topics-none';none.append(...parts.filter((p,i)=>!groups[i].agents.length))
+ redraw(topicBox,parts.length?[...some,...(none.children.length?[none]:[])]:[el('p','No agent fits what you chose.')])
+}
+function drawCrew(){
+ if(!crew.data)return
+ const map=crew.view==='map';for(const b of crewViews.children)b.ariaPressed=String(b.key===crew.view)
+ topicBox.hidden=map;crewMap.hidden=!map;for(const l of [...findBar.children].slice(0,3))l.hidden=map
+ if(map)drawMap();else{crew.said='';drawTopics()}
 }
 function drawMap(){
  const {nodes,links:all}=crew.data,wide=crewMap.clientWidth||600,{at,ends,chip,high}=spots(nodes,wide),parts=[],taken=[],near=l=>!crew.pick||isPick(l)||l.between.includes(crew.pick)
@@ -918,16 +967,16 @@ function drawMap(){
  crewNote.textContent=crew.wait?'Loading the messages of this period…':many(agents.length,'agent')+' · '+ready+' may work now · '+many(all.reduce((n,l)=>n+l.messages,0),'message')+'. Simulated: only a pretend AI can run.'+(left?' The map is too full for '+many(left,'number')+'. Choose an agent to see its own.':'')
 }
 function pickOn(key){
- crew.pick=key;crew.talk=null;crew.asked++;drawMap();drawTalk()
+ crew.pick=key;crew.talk=null;crew.asked++;drawCrew();drawTalk()
  if(key.includes(' '))loadTalk()
  // Beside the map on a wide screen. Below it on a phone, so go there.
  if(!beside?.matches){const h=talkBox.querySelector('h3');h.focus({preventScroll:true});talkBox.scrollIntoView({block:'start'})}
 }
-function backToMap(){const n=[...crewMap.children].find(n=>n.key===crew.pick)||crewMap.querySelector('.who');n.focus({preventScroll:true});n.scrollIntoView({block:'center'})}
+function backToMap(){const n=crew.view==='map'?[...crewMap.children].find(n=>n.key===crew.pick)||crewMap.querySelector('.who'):[...topicBox.querySelectorAll('button')].find(n=>n.key===crew.pick)||topicBox.querySelector('button')||crewViews.firstChild;n.focus({preventScroll:true});n.scrollIntoView({block:'center'})}
 function drawTalk(){
- const key=crew.pick,head=el('h3',''),out=[head],press=(text,run,k)=>{const b=el('button',text);b.key=k||text;b.onclick=run;b.style.margin='4px 8px 4px 0';return b},back=press('Back to the map',backToMap);back.className='back'
+ const key=crew.pick,head=el('h3',''),out=[head],press=(text,run,k)=>{const b=el('button',text);b.key=k||text;b.onclick=run;b.style.margin='4px 8px 4px 0';return b},back=press(crew.view==='map'?'Back to the map':'Back to the list',backToMap);back.className='back'
  head.tabIndex=-1;head.key='head'
- if(!key||!crew.data){redraw(talkBox,[el('p','Choose an agent to see what it is doing, or a line to read its messages.')]);return}
+ if(!key||!crew.data){redraw(talkBox,[el('p',crew.view==='map'?'Choose an agent to see what it is doing, or a line to read its messages.':'Choose an agent to see its runs, limits and messages.')]);return}
  if(key.includes(' ')){
   const two=key.split(' '),t=crew.talk
   head.textContent=two.map(called).join(' and ')
@@ -941,12 +990,13 @@ function drawTalk(){
   const n=crew.data.nodes.find(n=>n.id===key),a=n?.agent
   head.textContent=n?.name||key
   if(a){
-   const [mark,word]=stand(a),state=el('p',word);state.className='state '+mark
-   out.push(state,el('p',a.why+'.'),el('p',a.duty),facts([['Provider',a.provider],['Second choice',a.fallback||'none, it waits'],['Group',a.part==='staff'?'main staff':'experiment'],['Share of the week',a.part==='staff'?a.share_pct+'%':'spare only'],
+   const now=crewModel().find(x=>x.id===a.id)
+   const [mark,ways]=stand(a),word=now&&crew.view!=='map'?AGENT[now.state]+(a.may_start?' · next on '+a.runs_on:''):ways,state=el('p',word);state.className='state '+mark
+   out.push(state,el('p',a.why+'.'),el('p',a.duty),...(now&&crew.view==='map'?[facts(agentFacts(now))]:[]),facts([['Provider',a.provider],['Second choice',a.fallback||'none, it waits'],['Group',a.part==='staff'?'main staff':'experiment'],['Share of the week',a.part==='staff'?a.share_pct+'%, about '+(+(a.used_pct||0).toFixed(1))+'% used':'spare only'],['Topic',(crew.data.topics||[]).find(t=>t.id===a.topic)?.name||'Unassigned'],['Limit',limitOf(a.provider)],
     ['Jobs so far',Object.entries(a.jobs).map(([p,n])=>p+' × '+n).join(', ')||'none']]))
    if(overview.identity.scopes.includes('owner')){const n=action((a.enabled?'Switch off ':'Switch on ')+a.name,async()=>{await api('crew/'+a.id+'/switch',{revision:a.revision,enabled:!a.enabled});crew.back='switch'});n.key='switch';out.push(n,press('Change '+a.name,()=>crewFormBox.children[0].open_for(a),'change'))}
    if(overview.identity.scopes.includes('task'))out.push(press('Give '+a.name+' a job',()=>giveBox.children[0].open_for(a),'give'))
-   out.push(...jobList(a.id),...waysList(a))
+   out.push(...jobList(a.id),runList(a),...waysList(a))
   }else if(n)out.push(el('p',n.kind==='owner'?'You. You accept finished work.':n.kind==='atlas'?'The program on the server. It hands out the jobs and keeps every record. It uses no AI.':'Checks that name no agent, such as one made by hand.'))
   const mine=n?links(key):[]
   out.push(el('h3','Talks with'),...mine.map(l=>press(called(l.between.find(x=>x!==key))+' · '+many(l.messages,'message')+' · last '+moment(l.last_at_epoch),()=>pickOn(pairKey(l)),pairKey(l))),...(mine.length?[]:[el('p',crew.wait?'Loading…':'Nobody in this period.')]))
@@ -956,20 +1006,21 @@ function drawTalk(){
 // Settings of an agent. Atlas checks them all again, and a new agent stays off until it is switched on.
 // The form is made once. News from a check only renews the list behind it, so it cannot wipe what is being typed.
 function agentForm(){
- const box=el('details',''),fields={},wait='None, it waits',note=el('p',''),GROUPS={'Main staff':'staff',Experiment:'experiment'},SETTINGS=['name','duty','part','provider','fallback','share_pct']
+ const box=el('details',''),fields={},wait='None, it waits',note=el('p',''),GROUPS={'Main staff':'staff',Experiment:'experiment'},SETTINGS=['name','duty','part','provider','fallback','share_pct','topic']
  let known=[],typed=false,before=''
  box.className='settings';note.role='status'
  box.append(el('summary','Add or change an agent'),el('p','A new agent is off until you switch it on.'))
  const field=(key,label,n)=>{const l=el('label',label);n.className='field';l.append(n);box.append(l);return fields[key]=n}
  const options=(n,all)=>n.replaceChildren(...all.map(([v,t])=>{const o=el('option',t);o.value=v;return o}))
  field('who','Which agent',el('select',''));field('name','Agent name',el('input','')).type='text';fields.name.maxLength=80
- field('duty','What it does',el('textarea','')).rows=3;fields.duty.maxLength=400
+ field('duty','What it does',el('textarea','')).rows=3;fields.duty.maxLength=400;field('topic','What it works on',el('select',''))
  field('provider','AI provider',el('select',''));field('fallback','Second choice, when the first cannot be used',el('select',''));field('part','Agent group',el('select',''))
  options(fields.part,Object.keys(GROUPS).map(t=>[GROUPS[t],t]))
  const share=field('share','Share of the week, %. Main staff only',el('input',''));share.type='number';share.min=0;share.max=100;share.step='any'
  const chosen=()=>known.find(a=>a.id===fields.who.value),fit=()=>{share.disabled=fields.part.value==='experiment'}
  const fill=()=>{
   const a=chosen(),listed=(overview.providers||[]).map(p=>p.name),names=[...new Set([...listed,a?.provider,a?.fallback].filter(Boolean))].map(n=>[n,listed.includes(n)?n:n+' (not available)'])
+  options(fields.topic,[['','Unassigned'],...crew.topics.map(t=>[t.id,t.name])]);fields.topic.value=a?.topic||''
   options(fields.provider,names);options(fields.fallback,[['',wait],...names])
   fields.name.value=a?.name||'';fields.duty.value=a?.duty||'';before=fields.provider.value=a?.provider||listed[0]||'';fields.fallback.value=a?.fallback||'';fields.part.value=a?.part||'staff';share.value=a?.share_pct??0
   typed=false;note.textContent='';fit()
@@ -990,7 +1041,7 @@ function agentForm(){
   const a=chosen(),tidy=n=>String(n.value).trim().replace(/\s+/g,' '),name=tidy(fields.name),duty=tidy(fields.duty),part=fields.part.value||'staff',pct=part==='staff'?String(share.value).trim():'0'
   if(!name||!duty)throw Error('Give the agent a name and say what it does.')
   if(pct===''||!(+pct>=0&&+pct<=100))throw Error('The share must be a number from 0 to 100.')
-  const body={name,duty,part,provider:fields.provider.value,fallback:fields.fallback.value||null,share_pct:+pct}
+  const body={name,duty,part,provider:fields.provider.value,fallback:fields.fallback.value||null,share_pct:+pct,topic:fields.topic.value||null}
   const id=a?a.id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64)
   if(!id)throw Error('Use at least one plain letter or digit in the name.')
   await api(a?'crew/'+id+'/change':'crew',a?{revision:a.revision,...body}:{id,...body})
@@ -1115,7 +1166,9 @@ async function loadWays(){
  }catch(e){if(old())return;ways.error=e.message}
  if(crew.pick===id&&JSON.stringify([ways.versions,ways.error])!==was)drawTalk()
 }
-const openJobs=id=>crew.tasks.filter(t=>(t.agent||overview.attempts.findLast(a=>a.task===t.id)?.agent)===id&&!['accepted','cancelled'].includes(t.status))
+// The overview of the last check. overview itself is only renewed by a full refresh.
+const asRead=()=>daily.data||overview
+const openJobs=id=>crew.tasks.filter(t=>(t.agent||asRead().attempts.findLast(a=>a.task===t.id)?.agent)===id&&!['accepted','cancelled'].includes(t.status))
 // In words: [state, whether the owner must act, why]. Those that need the owner go first, then the newest.
 const MODES={normal:'Normal',gaming:'Gaming',idle:'Idle',maintenance:'Maintenance'}
 const held=m=>m.held.reduce((n,h)=>n+h.tasks.length,0)
@@ -1182,6 +1235,20 @@ function deciding(t){
  return [...(t.status==='review'?[action('Accept reviewed result',post('accept'))]:[]),...(t.held&&t.status==='failed'?[action('Let it continue',post('continue'))]:[]),
   ...(['ready','failed'].includes(t.status)&&t.max_attempts!=null&&t.attempts>=t.max_attempts&&t.max_attempts<20?[action('Allow one more attempt',post('limits',{max_attempts:t.max_attempts+1}))]:[]),stop]
 }
+// What is known of a provider's limit. Without a reading it stays unknown.
+function limitOf(name){const g=(asRead().fuel||[]).find(g=>g.provider===name);return !g||!g.enabled?'not watched':g.usable_pct==null?'unknown':(+g.usable_pct.toFixed(1))+'% may be used'+(g.resets_at_epoch?', resets '+when(g.resets_at_epoch):'')}
+// Every try of an agent, the newest first: what it was made from, what came out and on which provider it ran.
+function runList(a){
+ const at=x=>x.recorded_at??(Date.parse(x.at)/1000||0),mine=[...(asRead().attempts||[]),...asRead().reviews||[]].filter(x=>x.agent===a.id).sort((x,y)=>at(y)-at(x)),box=el('details',''),key='runs '+a.id
+ const top=el('summary','Runs, '+mine.length);top.key=key;box.append(top,...mine.slice(0,20).map(x=>{
+  const t=crew.tasks.find(t=>t.id===x.task)
+  if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,at(x)?moment(at(x)):'at an unknown time')
+  const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
+  const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
+  if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20?[el('p','And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
+ box.open=opened.has(key);box.ontoggle=()=>{if(box.isConnected)box.open?opened.add(key):opened.delete(key)}
+ return box
+}
 function jobList(id){
  const here=!tabs.includes('Work')
  const mine=openJobs(id).reverse().map(t=>[t,...jobState(t)]),rows=[...mine.filter(r=>r[2]),...mine.filter(r=>!r[2])],can=s=>overview.identity.scopes.includes(s)
@@ -1209,19 +1276,19 @@ async function loadAgents(){
 async function askAgents(){
  const current=session,mine=++crew.listed,old=()=>current!==session||mine!==crew.listed
  let d
+ readDay(['features'],drawTopics)
  if(!crew.data)agentsBox.replaceChildren(el('p','Loading agents…'))
  try{d=await api('crew/map?days='+days(),undefined,false,10)}catch(e){if(!old())lostAgents('The agents are unavailable. '+e.message);return}
  if(old())return
  if(crew.ways&&crew.ways.id===crew.pick)loadWays()
- const agents=d.nodes.filter(n=>n.agent).map(n=>n.agent),now=JSON.stringify([d,agents.map(a=>openJobs(a.id))]),fresh=!crew.data
- if(overview.identity.scopes.includes('owner')){if(!crewFormBox.children.length)crewFormBox.replaceChildren(agentForm());crewFormBox.children[0].renew(agents)
+ const agents=d.nodes.filter(n=>n.agent).map(n=>n.agent),now=JSON.stringify([d,agents.map(a=>openJobs(a.id)),(asRead().attempts||[]).filter(x=>x.agent).map(x=>[x.task,x.number,x.outcome]),asRead().fuel,dayModel(undefined,agents).agents.map(a=>a.id+a.state)]),fresh=!crew.data
+ if(overview.identity.scopes.includes('owner')){if(!crewFormBox.children.length)crewFormBox.replaceChildren(agentForm());crew.topics=d.topics||[];crewFormBox.children[0].renew(agents)
   if(agents.length){if(!waysBox.children.length)waysBox.replaceChildren(waysForm());waysBox.children[0].renew(agents)}}
  if(overview.identity.scopes.includes('task')&&agents.length){if(!giveBox.children.length)giveBox.replaceChildren(jobForm());giveBox.children[0].renew(agents)}
- if(now===crew.drawn&&!fresh&&!crew.talk?.error)return
+ if(now===crew.drawn&&!fresh&&!crew.talk?.error){drawTopics();return}
  crew.data=d;crew.drawn=now;crew.wait=false
- if(!d.nodes.some(n=>n.agent)){crew.data=null;agentsBox.replaceChildren(el('h2','Agents'),el('p','No agent is set up yet. The owner adds one below.'));return}
- if(fresh){const both=el('div','');both.className='crew';both.append(crewMap,talkBox);agentsBox.replaceChildren(el('h2','Agents'),crewNote,period,both)}
- drawMap()
+ if(fresh){const both=el('div','');both.className='crew';both.append(topicBox,crewMap,talkBox);agentsBox.replaceChildren(el('h2','Agents'),crewNote,crewViews,findBar,findNote,both)}
+ drawCrew()
  if(crew.pick?.includes(' ')){
   const l=d.links.find(isPick),mark=l?l.messages+' '+l.last_at_epoch:'none'
   if(crew.talk?.mark!==mark)return drawTalk(),loadTalk()
@@ -3061,17 +3128,22 @@ function dayCard(title,count,link,...rows){
 const plainRow=t=>{const p=el('p',t);p.className='none';return p}
 const AGENT={working:'Working',silent:'No answer','needs you':'Needs you',waiting:'Waiting',idle:'Idle',off:'Off',unknown:'Unknown'}
 function agentLine(a){
- if(a.job)return (a.job.title)+(a.state==='working'?' · since '+clock(a.job.since):a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
+ if(a.job)return (a.job.title)+(a.state==='working'?a.job.since?' · since '+clock(a.job.since):'':a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
  return a.why||(a.last?'Last: '+(a.last.outcome==='passed'?'passed ':a.last.outcome+' ')+when(a.last.recorded_at):a.state==='off'?'Switched off':'No job yet')
 }
 // Made-up work says so in its row. Without the practice parts nothing else on the page would.
 const sample=n=>n.simulated||n.kind==='task'&&bare?'Simulated · ':''
+// What Today and Agents both say, from the same reading.
+function dayModel(now=new Date(),agents){
+ const p=daily.parts,o=asRead()
+ return AtlasToday.today({o:agents?{...o,crew:agents}:o,features:p.features??null,changes:p.changes?.changes??null,projects:p.changes?.projects,due:p.due?.due??null,state:jobState,lost:!!failed,now:+now,bare,owner:overview.identity.scopes.includes('owner')})
+}
 function drawToday(){
  if(!overview)return
  const owner=overview.identity.scopes.includes('owner'),p=daily.parts,now=new Date(),lost=!!failed
  // Not read yet and could not be read are both unknown. Only the words differ.
  const wait=k=>!(k in p)&&!lost
- const t=AtlasToday.today({o:daily.data||overview,features:p.features??null,changes:p.changes?.changes??null,projects:p.changes?.projects,due:p.due?.due??null,state:jobState,lost,now:+now,bare,owner})
+ const t=dayModel(now)
  const reading=wait('features')||owner&&(wait('changes')||wait('due')),greet=AtlasToday.greeting(now.getHours())
  const said=JSON.stringify([t,p.due,p.money,daily.why,lost&&failed,daily.read,daily.all,greet,now.toDateString(),reading,wait('money')])
  if(said===daily.drawn&&dayBox.children.length)return
@@ -3127,11 +3199,14 @@ async function readMoney(){
 }
 // The overview and when it was read belong together, whichever section is open.
 function daySeen(data){daily.data=data;daily.read=clock(Date.now()/1000)}
-async function loadToday(){
+const PARTS={features:async()=>(await api('features',undefined,false,10)).features,changes:()=>api('changes',undefined,false,10),due:()=>api('job-search/due?day='+today(),undefined,false,10),money:readMoney}
+async function readDay(names,draw){
  const current=session,mine=++daily.asked,old=()=>current!==session||mine!==daily.asked
+ await Promise.all(names.map(async name=>{try{const v=await PARTS[name]();if(old())return;daily.parts[name]=v;delete daily.why[name]}catch(e){if(old())return;daily.parts[name]=null;daily.why[name]=e.message}draw();if(name==='due'||name==='money')showTag()}))
+}
+function loadToday(){
  drawToday()
- const ask=async(name,read)=>{try{const v=await read();if(old())return;daily.parts[name]=v;delete daily.why[name]}catch(e){if(old())return;daily.parts[name]=null;daily.why[name]=e.message}drawToday();if(name==='due'||name==='money')showTag()}
- await Promise.all([ask('features',async()=>(await api('features',undefined,false,10)).features),...(overview.identity.scopes.includes('owner')?[ask('changes',()=>api('changes',undefined,false,10)),ask('due',()=>api('job-search/due?day='+today(),undefined,false,10)),ask('money',readMoney)]:[])])
+ return readDay(overview.identity.scopes.includes('owner')?Object.keys(PARTS):['features'],drawToday)
 }
 function forgetToday(){daily.asked++;Object.assign(daily,{data:null,read:'',parts:{},why:{},drawn:'',all:false,money:null});heroSaid.replaceChildren();dayBox.replaceChildren()}
 // The drawing is only decoration. It rests out of sight, when paused and when the system asks for less motion, and says nothing about activity.
@@ -3798,7 +3873,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
+ $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.model=null;crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')
