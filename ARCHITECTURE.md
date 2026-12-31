@@ -33,7 +33,7 @@ Identify the decision the service improves, the existing owner of the data and w
 
 ## Packages without a service
 
-jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
+jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration, template and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
 
 GigCheck's shift log is the first of four exceptions. atlas/gig.py keeps the owner's own records in atlas.db, and nothing but the owner's sign-in reads them.
 
@@ -45,7 +45,7 @@ The owner's chat is the one part that can reach an AI service, and it is off unt
 
 The owner's Burble settings and drop zone list are the fourth, kept by atlas/burble.py. atlas/burble_weather.py can also ask outside the home. It asks two public weather services and is off unless `ATLAS_BURBLE_WEATHER=on`. atlas/compose.yaml passes that on, empty unless the owner sets it. burble/weather.js scores that weather inside the page, and the page asks for it only when it is opened, when a setting is saved or when the owner presses the button.
 
-atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). It is off unless `ATLAS_JOB_FETCH=on`.
+atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). atlas/job_sites.py adds eight more hiring systems to the first ([JOB-11](process/specs/JOB-11.md)). It is off unless `ATLAS_JOB_FETCH=on`.
 
 ## Installed programs nobody has inspected
 
