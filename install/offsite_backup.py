@@ -26,6 +26,8 @@ PLACE = "rclone:atlas-drive:AtlasEncrypted"
 OURS = ("--host","atlas","--tag","atlas-offsite")
 KEEP = ("--keep-daily",str(desktop_backup.DAYS),"--keep-weekly",str(desktop_backup.WEEKS))
 SHORTEST = 20           # characters in a password
+TEST_DAYS = 14          # Status wants a passed restore test at least this often
+PAIR = 2                # files in a whole copy: the database and its record
 WAIT = 3*3600           # seconds for one step. The first upload can be slow
 NO_PLACE,WRONG = 10,12  # restic's exit codes for "nothing there" and "wrong password", since 0.17.1
 
@@ -60,20 +62,20 @@ class Place:
         done = subprocess.run([program("restic"),"-r",self.address,"--retry-lock","10m",*map(str,args)],env=self.environment(),cwd=cwd,stdin=subprocess.DEVNULL,
             capture_output=True,timeout=WAIT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))      # a run in the background must not flash a window
         if done.returncode:
-            said = done.stderr.decode(errors="replace").strip()
-            if "invalid_grant" in said or "token expired" in said: said = "Google no longer accepts the connection. Connect Google Drive again, as in HOST.md section 7"
+            said,conf = done.stderr.decode(errors="replace").strip(),self.home/"rclone.conf"
+            if "invalid_grant" in said or "token expired" in said: said = f'Google no longer accepts the connection. Run: rclone config reconnect atlas-drive: --config "{conf}"'
             elif done.returncode==WRONG: said = "The password does not open the encrypted copies"
-            elif done.returncode==NO_PLACE: said = "There are no encrypted copies at this place"
+            elif done.returncode==NO_PLACE: said = "There are no encrypted copies at this place"+("" if self.address.startswith("rclone:") else ". Name the folder that itself holds config, data, keys and snapshots")
             raise Refused(done.returncode,f"{said[-400:] or "It was stopped"} (restic {args[0]})")
         return done.stdout.decode(errors="replace")
-    def copies(self):
-        """What is there, newest first: (name, time, restic's id)."""
+    def there(self):
+        """(name, time, restic's id, whether it is whole). When restic cannot read one of the two files it still keeps the other."""
         found = []
         for s in json.loads(self.restic("snapshots","--json",*OURS)) or []:
-            for path in s["paths"]:
-                name = PureWindowsPath(path).name      # reads both kinds of slash
-                if NAME.fullmatch(name): found.append((name,when(Path(name)),s["id"]))
+            for name in {PureWindowsPath(path).stem+".db" for path in s["paths"]}:      # reads both kinds of slash. Either file may be the one that is missing
+                if NAME.fullmatch(name): found.append((name,when(Path(name)),s["id"],s.get("summary",{}).get("total_files_processed")==PAIR))
         return sorted(found,reverse=True)
+    def copies(self): return [c[:3] for c in self.there() if c[3]]
 
     def init(self):
         with contextlib.suppress(FileNotFoundError):
@@ -82,6 +84,7 @@ class Place:
         except Refused as e:
             if e.code!=NO_PLACE: raise
             new = True
+        if new and sys.stdout: print("No encrypted copies were found there, so a new place will be made. If you already have some, stop now with Ctrl and C")
         if new and self.typed!=ask("The same password once more, copied again from where you keep it: "): raise ValueError("The two were not the same. Nothing was set up")
         # The file first: a place without a saved password would only fail later, when nobody looks.
         self.home.mkdir(parents=True,exist_ok=True,mode=0o700); file = self.home/"password"
@@ -92,21 +95,28 @@ class Place:
         except BaseException: file.unlink(missing_ok=True); raise
         return dict(set_up="new" if new else "connected to the copies already there")
     def run(self,folder):
-        src = desktop_backup.newest(folder); there = src.name in {n for n,_,_ in self.copies()}
-        if there and last(self.home,"run",default=dict(ok=False))["ok"]: return None
+        src = current([(p,when(p)) for p in desktop_backup.copies(folder)] if Path(folder).is_dir() else [])[0]
+        there = src.name in {c[0] for c in self.copies()}; before = last(self.home,"run",default=dict(ok=False))
+        # A run that was killed wrote nothing, so the last line must be about this very copy.
+        if there and before["ok"] and before.get("copy")==src.name: return None
         self.restic("unlock")      # only a lock left by a run that was cut off
         if not there:
-            desktop_backup.unchanged(folder)      # a damaged copy never leaves the computer
+            # A damaged copy never leaves the computer.
+            if desktop_backup.facts(src)!=json.loads(src.with_suffix(".json").read_text(encoding="utf-8")): raise ValueError(src.name+" changed since it was made")
             # Dated as the copy itself, so that ages and the days to keep are those of the records in it.
             self.restic("backup","-q",*OURS,"--time",f"{when(src).astimezone():%Y-%m-%d %H:%M:%S}",src.name,src.with_suffix(".json").name,cwd=folder)
+            for name,_,ident,whole in self.there():
+                if not whole: self.restic("forget","-q",ident)
+            if src.name not in {c[0] for c in self.copies()}: raise RuntimeError(src.name+" did not arrive whole")
+        self.restic("check","-q")      # before anything older is removed
         # By host alone: each copy has names of its own, and would otherwise be a group of its own and stay for ever.
-        self.restic("forget","-q",*OURS,"--group-by","host",*KEEP,"--prune"); self.restic("check","-q")
+        self.restic("forget","-q",*OURS,"--group-by","host",*KEEP,"--prune")
         return dict(copy=src.name,made=when(src).isoformat(),kept=len(self.copies()))
     def fetch(self,into,name=None):
         into = Path(into); found = self.copies()
         if into.exists() and (not into.is_dir() or any(into.iterdir())): raise ValueError(f"{into} already holds something. Name a new folder")
-        chosen = next((c for c in found if name in (None,c[0])),None)
-        if not chosen: raise ValueError("That copy is not there. status lists them" if found else "There is no copy there")
+        chosen = next((c for c in found if c[0]==name),None) if name else current(found)
+        if not chosen: raise ValueError("That copy is not there. status lists them")
         into.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.restic("restore",chosen[2],"--target",into.resolve(),"--no-cache"); desktop_backup.unchanged(into)
         return dict(copy=chosen[0],folder=str(into),matches=True)
@@ -114,13 +124,19 @@ class Place:
         self.restic("unlock"); self.restic("check","-q","--read-data")
         with tempfile.TemporaryDirectory() as d: self.fetch(Path(d)/"copy"); return desktop_backup.drill(Path(d)/"copy")
     def status(self):
-        found = self.copies()
-        if not found: raise ValueError("There is no copy there")
-        hours = (desktop_backup.now()-found[0][1])/timedelta(hours=1)
-        return dict(copy=found[0][0],age_hours=round(hours,1),copies=[n for n,_,_ in found],ok=0<=hours<=desktop_backup.MAX_HOURS)
+        found = self.copies(); newest = current(found)
+        hours = (desktop_backup.now()-newest[1])/timedelta(hours=1)
+        return dict(copy=newest[0],age_hours=round(hours,1),copies=[n for n,_,_ in found],ok=0<=hours<=desktop_backup.MAX_HOURS)
 
+def current(found):
+    """The newest of these, by the time in second place. One dated in the future was made while the clock was wrong."""
+    if not found: raise ValueError("There is no finished copy there")
+    for c in found:
+        if c[1]<=desktop_backup.now()+timedelta(minutes=5): return c
+    raise ValueError("Every copy there is dated in the future. Check the clock of this computer")
 def ask(prompt):
     said = getpass.getpass(prompt).strip()
+    if not said.isascii(): raise ValueError("Use only plain letters, digits, spaces and signs, so that it can be typed on any keyboard")
     if any(ord(x)<32 for x in said): raise ValueError("That was not pasted as text. In this window, paste with the right mouse button")
     return said
 def lines(home):
@@ -136,9 +152,11 @@ def tested(home,days):
     passed = last(home,"drill",ok=True)
     return bool(passed) and timedelta(0)<=desktop_backup.now().replace(tzinfo=None)-datetime.strptime(passed["at"],"%Y-%m-%d %H:%M UTC")<timedelta(days=days)
 def healthy(home):
-    """For Status: a copy no older than 48 hours has arrived, and the last restore test, if there was one, passed."""
+    """For Status: a copy no older than 48 hours has arrived, the last restore test passed, and one passed in the last two weeks."""
     arrived = last(home,"run",ok=True)
     if not arrived or not last(home,"drill",default=arrived)["ok"]: return False
+    first = [s for s in lines(home) if s["action"]=="run" and s["ok"]][-1]      # a new set-up has as long for its first test
+    if not tested(home,TEST_DAYS) and desktop_backup.now()-datetime.fromisoformat(first["made"])>timedelta(days=TEST_DAYS): return False
     return timedelta(0)<=desktop_backup.now()-datetime.fromisoformat(arrived["made"])<=timedelta(hours=desktop_backup.MAX_HOURS)
 
 def main(args=None):

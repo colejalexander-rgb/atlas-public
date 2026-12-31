@@ -65,6 +65,7 @@ class Reader(Machine,unittest.TestCase):
         state = lambda *more: [s["state"] for s in self.reading(*more or (None,),"--offsite",str(self.folder))["payload"]["services"] if s["name"]=="encrypted-copy"]
         self.assertEqual(["unhealthy"],state()); self.assertEqual([],state(60),"right after a start it may still be on its way")
         (self.folder/"log.jsonl").write_text(json.dumps(dict(at="x",action="run",ok=True,made=self.ago(hours=40).isoformat()))+"\n"); self.assertEqual(["running"],state())
+        (self.folder/"log.jsonl").write_text('{"action":"run","ok":true}\n'); self.assertEqual(["unhealthy"],state(),"a line without its date is no reason to leave it out")
         self.time += 9*3600; self.assertEqual(["unhealthy"],state())
     def test_what_cannot_be_read_is_missing_and_never_zero(self):
         def no(*a): raise OSError("no")

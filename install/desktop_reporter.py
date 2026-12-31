@@ -90,8 +90,9 @@ def google_drive():
     return "running" if b"googledrivefs.exe" in done.stdout.lower() else "stopped"
 def services(young,offsite=None):
     asked = [("docker",docker),("tailscale",tailscale),("google-drive",google_drive)]
-    # Told as a service, so that an old or failed encrypted copy shows on Status like anything else that stopped working.
-    if offsite: asked.append(("encrypted-copy",lambda:"running" if offsite_backup.healthy(offsite) else "unhealthy"))
+    # Told as a service, so that an old or failed encrypted copy shows on Status like anything else that stopped working. A log that
+    # cannot be read counts as a problem, because leaving it out would look as if all were well.
+    if offsite: asked.append(("encrypted-copy",lambda:"running" if attempt(lambda:offsite_backup.healthy(offsite)) else "unhealthy"))
     out = []
     for name,read in asked:
         state = attempt(read)

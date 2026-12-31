@@ -105,9 +105,32 @@ class Real(Case):
         real = o.Place.restic
         with patch.object(o.Place,"restic",cut): self.go("run",self.to,code=1)
         self.go("run",self.to); self.assertEqual([False,True],[l["ok"] for l in self.log()]); self.assertEqual(1,len(self.go("status")["copies"]))
+    def test_a_copy_that_arrived_in_part_is_sent_again_and_never_counts(self):
+        real,src = o.Place.restic,b.newest(self.to); place = o.Place(o.PLACE,self.home)
+        for lost in (src,src.with_suffix(".json")):
+            data = lost.read_bytes()
+            def losing(place,*args,**kw):
+                if args[0]=="backup": lost.unlink()      # gone between the check and the sending
+                return real(place,*args,**kw)
+            with patch.object(o.Place,"restic",losing): self.go("run",self.to,code=1)
+            lost.write_bytes(data); self.assertEqual([],place.copies())
+        self.assertEqual([False]*2,[c[3] for c in place.there()]); self.assertFalse(o.healthy(self.home))
+        self.go("run",self.to); self.assertEqual([True],[c[3] for c in place.there()]); self.go("drill")
+    def test_a_killed_run_is_finished_though_an_older_one_was_fine(self):
+        self.go("run",self.to); self.time += timedelta(days=1); self.copy(); real = o.Place.restic
+        class Killed(BaseException): pass
+        def kill(place,*args,**kw):
+            if args[0]=="forget": raise Killed
+            return real(place,*args,**kw)
+        with patch.object(o.Place,"restic",kill), self.assertRaises(Killed): self.go("run",self.to)
+        self.assertEqual(1,len(self.log())); self.go("run",self.to); self.assertEqual(b.newest(self.to).name,self.log()[-1]["copy"])
+    def test_a_copy_from_the_future_does_not_stop_the_others(self):
+        self.time += timedelta(days=700); self.copy(); ahead = b.newest(self.to).name; self.go("run",self.to)
+        self.time -= timedelta(days=699); self.copy(); self.go("run",self.to); self.assertNotEqual(ahead,self.said["copy"]); right = self.said["copy"]
+        self.assertTrue(o.healthy(self.home)); self.assertEqual(right,self.go("status")["copy"]); self.assertEqual(right,self.go("drill")["copy"])
     def test_a_damaged_copy_is_never_sent(self):
         with open(b.newest(self.to),"ab") as f: f.write(b"x")
-        self.go("run",self.to,code=1); self.go("status",code=1); self.assertIn("no copy",self.said["error"])
+        self.go("run",self.to,code=1); self.go("status",code=1); self.assertIn("no finished copy",self.said["error"])
     def test_a_second_computer_connects_to_the_same_copies(self):
         self.go("run",self.to); (self.home/"password").unlink()
         self.go("init",typed=["a wrong password that is long"],code=1); self.assertFalse((self.home/"password").exists())
@@ -128,6 +151,7 @@ class Rules(Case):
         p = patch.object(o.Place,"restic",restic); p.start(); self.addCleanup(p.stop)
     def test_the_password_is_long_typed_twice_and_saved_for_you_alone(self):
         self.go("init",typed=["short"],code=1); self.assertEqual([],self.calls)
+        self.go("init",typed=["caf\u00e9 "*6],code=1); self.assertIn("plain letters",self.said["error"])
         self.go("init",typed=["\x16"],code=1); self.assertIn("paste",self.said["error"])
         self.go("init",typed=[PASSWORD,PASSWORD+"x"],code=1); self.assertNotIn("init",self.calls); self.assertFalse((self.home/"password").exists())
         self.go("init",typed=[PASSWORD,PASSWORD]); self.assertEqual("init",self.calls[-1]); self.assertEqual(PASSWORD,(self.home/"password").read_text())
@@ -153,6 +177,11 @@ class Rules(Case):
         self.write(at="2026-12-30 08:50 UTC",action="drill",ok=True); self.assertTrue(o.healthy(self.home))
         with open(self.home/"log.jsonl","a") as f: f.write('{"cut off')
         self.time += timedelta(hours=47); self.assertTrue(o.healthy(self.home)); self.time += timedelta(hours=1,minutes=1); self.assertFalse(o.healthy(self.home))
+    def test_status_hears_when_no_restore_was_tested_for_two_weeks(self):
+        def run(): self.write(at="x",action="run",ok=True,copy="c",made=self.time.isoformat())
+        run(); self.time += timedelta(days=13); run(); self.assertTrue(o.healthy(self.home)); self.time += timedelta(days=2); run(); self.assertFalse(o.healthy(self.home))
+        self.write(at=f"{self.time:%Y-%m-%d %H:%M} UTC",action="drill",ok=True); self.assertTrue(o.healthy(self.home))
+        self.time += timedelta(days=15); run(); self.assertFalse(o.healthy(self.home))
     def test_a_daily_task_tests_a_restore_once_a_week(self):
         self.write(at="2026-12-30 08:00 UTC",action="drill",ok=True); self.go("drill","--every","6.5"); self.assertEqual([],self.calls)
         self.time += timedelta(days=7); self.go("drill","--every","6.5",code=1); self.assertIn("check",self.calls)      # there is no copy, so it fails, and the next day tries again
@@ -165,7 +194,7 @@ class Words(Case):
     def test_what_goes_wrong_is_said_in_words(self):
         (self.home/"password").write_text(PASSWORD); (self.home/"password").chmod(0o600)
         place = o.Place("folder",self.home)
-        for code,said,wanted in ((1,b"oauth2: invalid_grant","Connect Google Drive again"),(12,b"x","does not open"),(10,b"x","no encrypted copies"),(1,b"disk full","disk full")):
+        for code,said,wanted in ((1,b"oauth2: invalid_grant","rclone config reconnect atlas-drive:"),(12,b"x","does not open"),(10,b"x","no encrypted copies"),(1,b"disk full","disk full")):
             with patch.object(o,"program",lambda n:n), patch.object(o.subprocess,"run",lambda *a,**k:subprocess.CompletedProcess(a,code,b"",said)), self.assertRaisesRegex(o.Refused,wanted): place.restic("check")
         with patch.object(o.shutil,"which",lambda *a,**k:None), self.assertRaisesRegex(RuntimeError,"restic is not installed"): place.restic("check")
 
