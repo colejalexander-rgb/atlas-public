@@ -346,7 +346,7 @@ class Turn:
             self.note = dict(new=self.code.head()); return self.stuck("under-way.json cannot be read")
         if n.get("left"): return False
         docker("version")      # when Docker is not up yet this turn ends here and counts for nothing
-        if 0<=now()-n.get("tried",0)<60*min(n["tries"],30)-30: return None      # longer and longer pauses, so that Atlas is not restarted every minute
+        if 0<=now()-n.get("tried",0)<60*min(n["tries"],3 if n["opened"] else 30)-30: return None      # longer pauses, so that Atlas is not restarted every minute, yet all TRIES fit within FRESH
         if n["opened"] and not n["back"]:
             good = False
             with contextlib.suppress(OSError,ValueError,KeyError,IndexError,RuntimeError,http.client.HTTPException,subprocess.SubprocessError):

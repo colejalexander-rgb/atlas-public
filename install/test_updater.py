@@ -148,9 +148,9 @@ class Updater(Case):
         self.commit("a","1"); self.atlas.bad = {"check","thaw"}
         with self.assertRaises(RuntimeError): self.turn(700,may=True)
         for _ in range(u.TRIES-1):
-            self.atlas.did.clear()
-            with self.assertRaises(RuntimeError): self.turn(700)
-        self.assertEqual("stuck",self.turn()["last"]["outcome"])
+            with self.assertRaises(RuntimeError): self.turn(180)
+        self.turn(60); self.assertEqual([],self.atlas.did,"not every minute")
+        self.assertEqual("stuck",self.turn(180)["last"]["outcome"])
         self.assertEqual(["up"],self.atlas.did,"some version has to carry the news")
         self.atlas.bad = set(); t = self.make(); t.by_hand(); self.assertEqual((self.first,self.first,"old data"),self.runs()); self.assertFalse((self.home/"under-way.json").exists())
     def test_going_back_before_the_new_one_ran_is_never_given_up(self):
