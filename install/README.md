@@ -16,7 +16,7 @@ Twelve tools. One reads the Windows desktop and says what is ready. One rehearse
 | allowance_reader.py | Reads what is left of the Claude and Codex allowance from their own programs and sends it to the fuel gauge | [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself) |
 | updater.py | Installs a newer version of main after a backup and a trial on a copy, and goes back if it does not work. At a press, or by itself once the owner allows it | [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) |
 
-None installs anything on a real computer.
+Only updater.py installs anything, and only a newer version of Atlas. The plan, the rehearsal and the trial reader change nothing on a real computer.
 
 ## Plan, on Windows
 

@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. What is installed on the desktop, and which records it holds, is in the private notes.
+This describes code tested on made-up data. What is installed on the desktop, and which records it holds, is in the private notes.
 
 **Where it runs.** Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off or restarting, so nothing essential at home may depend on Atlas. Portability is a rule: one database file, settings instead of fixed paths, and pinned images, so that a restore brings Atlas back on any computer with Docker. [HOME.md](HOME.md#moving-to-another-computer) lists what keeps that true. The rows marked Linux below are for such a move and do not run on the desktop.
 
@@ -14,7 +14,7 @@ Identify the decision the service improves, the existing owner of the data and w
 
 | Service | Starts from | Owns this data | Trust boundary | Needs | If it is lost | Tests |
 |---|---|---|---|---|---|---|
-| Atlas portal and API | atlas/app.py in atlas/compose.yaml, port 8876 on loopback | One SQLite file, atlas.db. It is the only writer | A bearer token per identity with scopes. Tailscale Serve is the only way in from outside | Read-only code from bridge, finance, gigcheck, sdr and media | Restore with install/desktop_backup.py, or linux/backup.py on Linux. Identities are signed out, readings become unknown | atlas/test_*.py, atlas/smoke_*.py |
+| Atlas portal and API | atlas/app.py in atlas/compose.yaml, port 8876 on loopback | One SQLite file, atlas.db. It is the only writer | A bearer token per identity with scopes. Tailscale Serve is the only way in from outside | Read-only code from bridge, finance, gigcheck, burble, sdr, media and experiments | Restore with install/desktop_backup.py, or linux/backup.py on Linux. Identities are signed out, readings become unknown | atlas/test_*.py, atlas/smoke_*.py |
 | Scripted worker | atlas/worker.py or atlas/isolated.py, by hand | Nothing. Results go through the API | The worker scope only. It cannot read the overview or accept work | A disposable Git repository for isolated.py | Its lease expires and its attempt reads interrupted. Other workers go on | atlas/test_worker.py, atlas/test_isolated.py, atlas/test_pool.py, atlas/test_workflow.py, atlas/smoke_pool.py, atlas/smoke_workflow.py |
 | Agent loop | atlas/loop.py, by hand. Not installed anywhere | Nothing. It reads what to do next from Atlas each time | Three tokens: read, worker and review. Never the owner's. Atlas checks every claim and review again | Atlas, the projects listed on its computer (atlas/projects_here.py), Docker, and fake programs only. Programs run in a sandbox (atlas/box.py) and reach none of these. The loop can hand each step a gateway to one provider (atlas/gate.py), for a rehearsal with a stand-in. Claude's own program runs only behind such a gateway, for a single worker started by hand on a computer the owner set up. atlas/ways.py holds which the loop may start: none | Jobs wait. A running lease expires, and the attempt reads interrupted | atlas/test_loop.py |
 | Host reporter, Linux | linux/reporter.py on a systemd timer | Nothing | The report scope only | Atlas | The page reads unknown after a few minutes | linux/test_reporter.py |
@@ -39,7 +39,7 @@ Identify the decision the service improves, the existing owner of the data and w
 
 jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration, template and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
 
-GigCheck's shift log is the first of four exceptions. atlas/gig.py keeps the owner's own records in atlas.db, and nothing but the owner's sign-in reads them.
+GigCheck's shift log is the first of several exceptions. atlas/gig.py keeps the owner's own records in atlas.db, and nothing but the owner's sign-in reads them.
 
 The owner's finance records are the second. atlas/ledger.py keeps them in atlas.db, and nothing but the owner's sign-in reads them. A positive transaction amount is money in, as in the finance package. The older finance app has it the other way round, and atlas/ledger_shape.py is the only place that turns the sign. finance/figures.js works out the figures from those records in the older form, inside the page, and has no other source. The private words it sorts by are in the same database, set by atlas/ledger_settings.py. The records start as a copy of the older app's. Once the owner connects SimpleFIN Bridge on the page, atlas/bank.py asks that one outside service every 6 hours and atlas/bank_merge.py adds what is new ([FIN-06](process/specs/FIN-06.md)). The access address is kept in bank.json beside the database, which no backup reads.
 
@@ -51,13 +51,17 @@ A Product Owner (atlas/owners.py) never reaches an AI service from inside Atlas.
 
 The owner's Burble settings and drop zone list are the fourth, kept by atlas/burble.py. atlas/burble_weather.py can also ask outside the home. It asks two public weather services and is off unless `ATLAS_BURBLE_WEATHER=on`. atlas/compose.yaml passes that on, empty unless the owner sets it. burble/weather.js scores that weather inside the page, and the page asks for it only when it is opened, when a setting is saved or when the owner presses the button.
 
-atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). atlas/job_sites.py adds eight more hiring systems to the first ([JOB-11](process/specs/JOB-11.md)). It is off unless `ATLAS_JOB_FETCH=on`. With atlas/compose.words.yaml among the Compose files as well, atlas/word_search.py also searches LinkedIn and Indeed ([JOB-10](process/specs/JOB-10.md)). JobSpy, the outside code that reads them, runs in a second container as another user, by atlas/word_search_child.py. That container has none of Atlas's settings, sign-ins or data and no network. The two meet at a socket in a small shared folder, which Atlas can only read. A small process of Atlas's, atlas/word_search_way.py, opens each connection for the program, to that site alone, and carries the sealed bytes. Atlas stops that process when the time is up, whatever the program does. What the program answers is treated like a page from a stranger. install/test_words_docker.py tries to break out of it.
+atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). atlas/job_sites.py adds nine more hiring systems to the first ([JOB-11](process/specs/JOB-11.md)). It is off unless `ATLAS_JOB_FETCH=on`. With atlas/compose.words.yaml among the Compose files as well, atlas/word_search.py also searches LinkedIn and Indeed ([JOB-10](process/specs/JOB-10.md)). JobSpy, the outside code that reads them, runs in a second container as another user, by atlas/word_search_child.py. That container has none of Atlas's settings, sign-ins or data and no network. The two meet at a socket in a small shared folder, which Atlas can only read. A small process of Atlas's, atlas/word_search_way.py, opens each connection for the program, to that site alone, and carries the sealed bytes. Atlas stops that process when the time is up, whatever the program does. What the program answers is treated like a page from a stranger. install/test_words_docker.py tries to break out of it.
 
 atlas/auctions.py asks the government's service for public surplus auctions ([INCOME-05](process/specs/INCOME-05.md)). It is off until the owner types a key, which it keeps in auctions.json beside the database, outside every backup.
 
-## Installed programs nobody has inspected
+atlas/income.py and atlas/resale.py keep the owner's income experiments in atlas.db, for the owner's sign-in only.
 
-GigCheck's source was read on 30 December 2026 and its rules are in atlas/gig.py. The rest still holds. Job Search, Finance, Host Metrics, Gig Gateway, Pilot Dashboard, Burble, Harness and the old controller may run on the Windows desktop. Their entry points, databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. Burble's source was read on 30 December 2026 too, and burble/weather.js holds its weather rules. The older finance app's source was read that day too, and atlas/ledger_shape.py says what its files hold. The older Job Search app's source was read too, and jobs/README.md says what differs. No Atlas package may be treated as a replacement until migration/move.py proves the data matches.
+atlas/push.py sends new notices to the iPhones the owner added, through Apple's push service and nothing else ([ALERT-01](process/specs/ALERT-01.md)). The keys and phones are in push.json beside the database, outside every backup.
+
+## The older programs on the desktop
+
+The source of four was read on 30 December 2026: GigCheck (rules in atlas/gig.py), Burble (burble/weather.js), Finance (atlas/ledger_shape.py says what its files hold) and Job Search (jobs/README.md says what differs). Nobody has read Host Metrics, Gig Gateway, Pilot Dashboard, Harness or the old controller. Their entry points, databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. No Atlas package may be treated as a replacement until migration/move.py proves the data matches.
 
 ## Who retries
 
@@ -68,6 +72,7 @@ GigCheck's source was read on 30 December 2026 and its rules are in atlas/gig.py
 | atlas/loop.py | Leaves a step that failed alone for five minutes. Sends a verdict that did not arrive again after 30 seconds, without checking the work again | Atlas allows one lease per job and per worker, and refuses a changed revision |
 | linux/reporter.py, also used by the DNS and service reporters and the pull request reader | Repeats the same reading for a few seconds | Same request ID |
 | Atlas itself | Never repeats a power action, a provider call or a write | |
+| atlas/push.py | Tries a notice again after 1, 5, 15 and then every 60 minutes, for up to 6 hours | It remembers which notices were sent |
 | process/memory.py | Never repeats. It reads the journal first | One entry per ID |
 
 Each caller retries its own request and the server removes the repeats. Keep it that way: a second retry layer inside Atlas would hide failures.

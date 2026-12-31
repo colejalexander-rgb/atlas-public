@@ -16,7 +16,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **API.** The set of requests a program answers, so that other programs can use it. Atlas's own page gets everything it shows through Atlas's API.
 
-**Assistant.** Claude or ChatGPT, helping you write, review or explain. In some documents "agent" means the same thing.
+**Assistant.** Claude or ChatGPT, helping you write, review or explain. An **agent** is something else: a helper inside Atlas with one job, listed on the Agents page. Some older documents mix the two.
 
 **Atlas.** The whole project, its GitHub repository and the private web page that shows apps, work and home status in one place.
 

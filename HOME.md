@@ -105,7 +105,7 @@ If `git` is not found, install Git for Windows first. The result names the first
 
 - **Who:** you or an assistant with your yes, about 45 minutes
 - **Before:** step 4 has passed, and the rehearsal is stopped.
-- **Do:** [HOST.md section 6](HOST.md#6-installed-on-the-desktop). It gives Atlas its own project, volume, private address and a copy every night. Start with sample data.
+- **Do:** [HOST.md section 6](HOST.md#6-installed-on-the-desktop). It gives Atlas its own project, volume, private address and about one copy a day. It starts empty.
 - **See:** `docker compose ps` says healthy, the private address opens on the phone, and the restore drill passes.
 - **Record:** the commit, the backup folder and the drill's result.
 - **Stop if:** another app's container, port or private address changes.
@@ -128,22 +128,22 @@ If `git` is not found, install Git for Windows first. The result names the first
 - **Who:** you, with an assistant, about 90 minutes
 - **Before:** step 5 has run well for a few days. Choose a place for a copy that is not in this computer. Encrypted is better: then save its password in your password manager. [HOST.md section 7](HOST.md#7-a-copy-in-google-drive) describes an encrypted copy in Google Drive, and a simpler one that is not encrypted.
 - **Do:** restore a copy into a clean place and compare it. Do it again with only the copy from outside and its saved password or account, as if this computer were gone. Then make the destination unavailable and run a backup.
-- **See:** 1) matching hashes, counts and one familiar task, 2) the same from the outside copy alone, 3) a clear failure, with the earlier copies still there when the destination is back. With Google Drive, look in its own window, because Atlas does not check it. Then turn on the nightly schedule for it.
+- **See:** 1) matching hashes, counts and one familiar task, 2) the same from the outside copy alone, 3) a clear failure, with the earlier copies still there when the destination is back. Atlas can show how old the encrypted copy is ([section 9](HOST.md#9-show-this-computer-on-status), with `--offsite`). For the simpler one, look in the window of Google Drive. Then turn on its schedule, as section 7 says.
 - **Record:** the counts, the date of the last good copy, whether the outside copy is encrypted, and that its password came from your password manager.
 - **Stop if:** any of the three fails, or there is too little space. Then every older app stays in use and keeps its own data.
-- **Go back:** switch the new schedule off. The copies and the nightly one from step 5 stay.
+- **Go back:** switch the new schedule off. The copies and the daily one from step 5 stay.
 - **Resume:** at the first of the three that has not passed.
 
 Until this step has passed, Atlas may hold only sample data or a copy of records that an older app still has. Until then keep the older app up to date too. What you change or fetch only in Atlas can be lost with it, such as changes made in Finance, decisions made in Job Search and postings Atlas found. [GigCheck is set aside](GOALS.md#left-out-on-purpose-until-then) for now. If you log shifts again, log them in the older app too until this step has passed.
 
-A second disk in the same computer protects against a broken disk, not against theft, fire or losing the whole computer. Keep seven daily and four weekly copies, catch up a missed night once, repeat the restore every month and flag anything older than 48 hours. Every app that moves into Atlas joins the backup with its settings. Leave out media that can be replaced. [install/desktop_backup.py](install/README.md) makes plain copies on another disk. linux/backup.py makes encrypted ones, on Linux only.
+A second disk in the same computer protects against a broken disk, not against theft, fire or losing the whole computer. Keep seven daily and four weekly copies, catch up a missed night once, repeat the restore every month and flag anything older than 48 hours. Every app that moves into Atlas joins the backup with its settings. Leave out media that can be replaced. [install/desktop_backup.py](install/README.md) makes plain copies on another disk. install/offsite_backup.py makes encrypted ones in Google Drive, and linux/backup.py does so on Linux.
 
 ### 8. Move one app · optional
 
 - **Who:** you, with an assistant. One app at a time, never two
 - **Before:** step 7. That app's record in [migration/](migration/README.md) says ready to move, a fresh copy was taken, and you have agreed to this app and this day.
-- **Do:** [migration/README.md](migration/README.md), then add the app's folder to the backup.
-- **See:** "Everything matches", the app works from the phone, and `install/plan.py coverage` names nothing missing.
+- **Do:** [migration/README.md](migration/README.md). An app whose records are inside Atlas is in its backup already. For an app that keeps a folder of its own, set up a copy of that folder first: the desktop backup saves the database of Atlas only.
+- **See:** "Everything matches", the app works from the phone, and a restored copy holds its records. On Linux, `install/plan.py coverage` also names any app missing from the backup.
 - **Record:** both snapshots' result and the time of the switch.
 - **Stop if:** anything differs. Never let the old and the new app write at the same time.
 - **Go back:** freeze the new writer, reconcile all new entries into a verified recovery copy and confirm counts before restoring the original service.
@@ -154,7 +154,7 @@ A second disk in the same computer protects against a broken disk, not against t
 - **Who:** you, a few minutes at a time
 - **Before:** step 5. Repeat it after each app from step 8.
 - **Do:** use the desktop, the phone and your games as usual. [Judge a gaming trial](install/README.md#judge-a-gaming-trial) compares games with and without Atlas. Afterwards work through the table below, one device at a time.
-- **See:** Atlas stays healthy, the nightly copy arrives, games run as before, and a reading that stops shows its real age, never an old all-clear.
+- **See:** Atlas stays healthy, the daily copy arrives, games run as before, and a reading that stops shows its real age, never an old all-clear.
 - **Record:** any restart, stutter, missed copy, or time it was unreachable while the desktop was on.
 - **Stop if:** games get repeatably worse, memory runs short, or an older app fails.
 - **Go back:** stop Atlas as in step 5. The older apps go on.

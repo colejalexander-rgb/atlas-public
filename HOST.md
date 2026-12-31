@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-The order of work is in [HOME.md](HOME.md). This page has the detail for its steps 1 to 5. The Linux commands are here so that Atlas can also run on another computer.
+The order of work is in [HOME.md](HOME.md). Sections 1 to 7 have the detail for its steps. Sections 8 to 14 each switch on one more thing. The Linux commands are here so that Atlas can also run on another computer.
 
 Use disposable data only. Record the commit, host, date, result, evidence and rollback for each gate. Do not commit host reports, database copies, tokens or identifying network details.
 
@@ -196,9 +196,13 @@ Stop the foreground Serve process, recheck Serve status, and run docker compose 
 
 ## 6. Installed on the desktop
 
-After the owner says yes, Atlas can stay on the desktop beside the other apps. Start with sample data. It gets a project and volume of its own. Put the copies on a second, healthy disk.
+After the owner says yes, Atlas can stay on the desktop beside the other apps. It starts empty, with the practice screens hidden. It gets a project and volume of its own. Put the copies on a second, healthy disk.
 
-1. Clone main to C:\Atlas and note the commit. Make `C:\Atlas\atlas\.env`, readable by you alone, with these lines. Git ignores the file. Keep the owner token in the password manager too.
+1. Clone main to C:\Atlas and note the commit. Make `C:\Atlas\atlas\.env`, readable by you alone. Git ignores the file. Keep the owner token in the password manager too. **After every change to this file by hand, set its access list again,** because many editors write a new file that others on this computer can read:
+
+        icacls C:\Atlas\atlas\.env /inheritance:r /grant:r "$($env:USERNAME):F" "*S-1-5-18:F" "*S-1-5-32-544:F"
+
+   The last two are SYSTEM and Administrators. `icacls C:\Atlas\atlas\.env` must then list only those three. The file holds:
 
         COMPOSE_FILE=compose.yaml;compose.desktop.yaml;compose.installed.yaml
         ATLAS_OWNER_TOKEN=(40 or more letters and digits)
@@ -233,7 +237,7 @@ One simple way to keep a copy away from the computer. **This copy is not encrypt
 3. On the Google Drive website, open **Computers**, then this PC. The newest `atlas-DATE.db` and its `.json` must both be there. Download the pair into a new folder and run `python install/desktop_backup.py drill` on that folder. "matches": true means the copy in Google works.
 4. Copies of other apps can go in a folder of their own beside them. Leave out passwords and connection files, and never add the live data of a running app.
 
-The folder is mirrored, and it can work both ways. Never delete or change anything under **Computers** on the Google Drive website, because that can remove the copy on this computer too. A copy that is removed here also goes to the trash in Google Drive, and a damaged file replaces the good one there. The older nightly copies protect you from a damaged one, but not from somebody who gets into the account. A copy that the account cannot reach, such as one on a disk you unplug, does. The Drive app shows a stopped or full sync only in its own window. With section 9, Status shows whether the Drive app runs, not whether the newest copy arrived.
+The folder is mirrored, and it can work both ways. Never delete or change anything under **Computers** on the Google Drive website, because that can remove the copy on this computer too. A copy that is removed here also goes to the trash in Google Drive, and a damaged file replaces the good one there. The older copies protect you from a damaged one, but not from somebody who gets into the account. A copy that the account cannot reach, such as one on a disk you unplug, does. The Drive app shows a stopped or full sync only in its own window. With section 9, Status shows whether the Drive app runs, not whether the newest copy arrived.
 
 **When this computer is lost,** the Google sign-in is enough: download the newest pair, then restore it into a new Atlas as section 6 says. The connection to the bank, the sign-in to ChatGPT, limited sign-ins and passkeys are not in the copy or do not survive a restore, so set them up again.
 

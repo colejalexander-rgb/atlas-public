@@ -1,6 +1,6 @@
 # Run Atlas on a Linux computer
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 **Not part of the current plan.** Atlas runs on the Windows desktop, and [HOME.md](../HOME.md) is the order to follow there. This guide keeps a move to another computer possible. Do not run its installer on the desktop.
 
@@ -385,7 +385,7 @@ Open Atlas on the phone. The server shows first, marked as sample data. To mark 
     sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --no-backup --live
     sudo systemctl daemon-reload
 
-Within a minute the server is no longer marked as sample data. The label at the top of the page stays, because the rest is still a sandbox, and the box under it keeps saying that the Windows desktop does not report yet. If the reporter stops, Atlas shows unknown after five minutes.
+Within a minute the server is no longer marked as sample data. If the reporter stops, Atlas shows unknown after five minutes.
 
 ## If something goes wrong
 

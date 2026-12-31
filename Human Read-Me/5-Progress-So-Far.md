@@ -157,7 +157,7 @@ The numbers that are missing in these tables were guides, plans and small fixes.
 
 **On your desktop and phone.** Since 29 December Atlas has run on your Windows desktop. Your phone opened it privately, a cancelled sign-in was refused, and Face ID and Windows Hello both worked. Your older apps kept running.
 
-**Automatic tests.** On 31 December all 56 groups of tests passed on GitHub's computers, with made-up data, and so did the 49 that open Atlas in a real web browser. One more opens every page at iPhone size in the engine that Safari uses. That is close to an iPhone, but it is not one. None of the browser tests has run on Windows or a phone.
+**Automatic tests.** GitHub's computers run every test on each change, with made-up data, and nothing is merged until all pass. About 50 groups open Atlas in a real web browser. One more opens every page at iPhone size in the engine that Safari uses. That is close to an iPhone, but it is not one. None of the browser tests has run on Windows or a phone.
 
 **On GitHub.** GitHub repeats the tests on every pull request, including the ones that open Atlas in a web browser. It also builds the sealed box that Atlas runs in and starts it with the desktop's own settings.
 

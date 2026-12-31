@@ -1,6 +1,6 @@
 # Atlas home, voice and media pilot
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 **28 December 2026 • Offline prototype • Added spending $0**
 
@@ -63,16 +63,15 @@ Never wire modem, desktop or network power into Goodnight, Leaving or Vacation.
 ## Run Home Assistant and Jellyfin
 Both would run on the Windows desktop, so they stop when it is off. Every light needs a switch that works without them, and the TV keeps its own remote. Prefer devices that can also be used directly. If something must run around the clock, that is a reason to look at another host, not to keep the desktop awake.
 
-Do this at home, after Atlas, its backups and the 48-hour observation pass. Start one service, watch it for a day, then add the other. All commands run from the repository folder.
+Do this at home, after Atlas, its backups and the 48-hour observation pass. Start one service, watch it for a day, then add the other. Run the commands in the `home` folder of the repository. In the folder above it, the same words would also start a second, empty Atlas that wants the address of the installed one.
 
 | Command | Result |
 |---|---|
-| `docker compose up -d` | Atlas only |
-| `docker compose --profile home up -d` | Atlas and Home Assistant at `http://127.0.0.1:8123` on the desktop |
-| `docker compose --profile media up -d` | Atlas and Jellyfin at `http://127.0.0.1:8096` on the desktop |
+| `docker compose --profile home up -d` | Home Assistant at `http://127.0.0.1:8123` on the desktop |
+| `docker compose --profile media up -d` | Jellyfin at `http://127.0.0.1:8096` on the desktop |
 | `docker compose --profile home stop home-assistant` | Stops it and keeps its data |
 
-Settings, in the same `.env` file as Atlas's:
+Settings, in a file named `.env` in the `home` folder, which Git ignores:
 
 - `ATLAS_TZ`: your time zone, such as `Europe/Paris`.
 - `ATLAS_MEDIA_DIR`: the folder of films, `/srv/media` if unset, which is a Linux path. On Windows give the full path of the folder, and add it to Docker Desktop's shared folders if Docker asks. It is mounted read-only. If it does not exist, Jellyfin does not start.
