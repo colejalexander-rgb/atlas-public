@@ -27,7 +27,7 @@ function openLimits(){const from=jobs.view;turnJobs('limits');if(from!=='limits'
 // While a save is under way nothing can be typed that it would lose. The fields keep the focus, so that no key goes elsewhere.
 function limitBusy(on){lim.busy=on;for(const n of lim.form.querySelectorAll('input'))n.readOnly=on}
 // What Atlas holds now. A save can be taken back only while nothing else was saved after it.
-function limitHeld(d){if(lim.before&&d.revision!==lim.before.revision)lim.before=null;lim.data=d;lim.unsure=null}
+function limitHeld(d){if(lim.before&&d.revision!==lim.before.revision)lim.before=null;lim.data=d;lim.unsure=null;lim.undoing=false}
 async function loadLimits(){
  const current=session,mine=lim.asked=(lim.asked||0)+1
  try{const d=await api('job-search/limits',undefined,false,15);if(current!==session||mine!==lim.asked||lim.busy||limitsChanged())return;limitHeld(d);fillLimits()}
@@ -83,7 +83,9 @@ function limitEffect(e,wrong){
 }
 function limitButtons(){
  const changed=limitsChanged(),save=jobButton('Save',saveLimits,'save'),key=lim.buttons.contains(document.activeElement)&&document.activeElement.key;save.className='solid';save.ariaDisabled=String(!!lim.busy||!changed)
- lim.buttons.replaceChildren(save,...(changed?[jobButton('Put back',putBack,'put')]:lim.before?[jobButton('Undo',()=>saveLimits(lim.before.limits),'undo')]:[]))
+ // An Undo whose answer was lost can be pressed again.
+ const undo=lim.before&&(!changed||lim.undoing)?[jobButton('Undo',()=>saveLimits(lim.before.limits),'undo')]:[]
+ lim.buttons.replaceChildren(save,...undo,...(changed?[jobButton('Put back',putBack,'put')]:[]))
  if(key)([...lim.buttons.children].find(b=>b.key===key)||save).focus({preventScroll:true})
 }
 // After a press whose answer was lost, only Atlas knows what it holds.
@@ -123,7 +125,7 @@ async function saveLimits(back){
   // What was typed stays. The next press sends the same request again, or stands on what Atlas holds now.
   const late=failed.status===409&&now?.limits&&limitKey(now.limits)===earlier
   if(now?.limits)limitHeld(now)
-  if(failed.lost)lim.unsure=limitKey(t.limits)
+  if(failed.lost){lim.unsure=limitKey(t.limits);lim.undoing=!!back}
   limitButtons();limitSay(late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too, or Put back to see what Atlas holds.':failed.lost?'Atlas did not answer. Your limits may be saved or not. Press '+(back?'Undo':'Save')+' again, it counts once.':failed.status===409&&now?.limits?'The limits were changed elsewhere, so yours are not saved. Press Save to put yours in their place, or Put back to see what Atlas holds.':'Not saved. '+failed.message);return
  }
  lim.before=back||!before.limits.title_rules?null:before;limitHeld(now);fillLimits();if(!read)limitTry();limitSay(back?'Undone. Your limits are as they were before.':'Saved. The picks follow these limits now.');loadJobs()
