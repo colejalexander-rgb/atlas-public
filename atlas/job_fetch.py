@@ -109,7 +109,7 @@ def sound(job,made):
     """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
     if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
     json.dumps(made,ensure_ascii=False).encode()
-def lead(c,key): return c.execute("SELECT id,active FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL ORDER BY active DESC,id IN (SELECT id FROM job_signs WHERE absent IS NOT NULL),rowid LIMIT 1",(key,)).fetchone()
+def lead(c,key): return c.execute("SELECT id,active FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL ORDER BY active DESC,(SELECT absent FROM job_signs s WHERE s.id=job_postings.id) IS NOT NULL,rowid LIMIT 1",(key,)).fetchone()
 def repeat(job,settings):
     """The ID under which this job is listed already, or None."""
     with store() as c: found = lead(c,posting.job_key(job,settings))      # waits its turn, as a run is in no hurry
