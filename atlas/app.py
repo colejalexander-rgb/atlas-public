@@ -24,7 +24,7 @@ MODULES = tuple("""
     passkeys
     gig
     chat
-    job_store job_search job_decisions job_copy job_day job_fetch
+    job_store job_search job_decisions job_copy job_day job_limits job_fetch
     ledger ledger_edit bank
     burble
     resale income auctions
@@ -60,7 +60,8 @@ async def lifespan(app):
     import advisors, chat, denials
     with db(False):
         pass
-    chat.sweep(); advisors.sweep()
+    chat.sweep()
+    advisors.sweep()
     running = [asyncio.create_task(importlib.import_module(name).forever()) for name in LOOPS]
     yield
     for loop in running: loop.cancel()
