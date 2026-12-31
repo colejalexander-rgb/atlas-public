@@ -32,7 +32,7 @@ To sign in, set `ATLAS_OWNER_TOKEN` to a private random value of 32 characters o
 
 `isolated.py` runs a command in its own worktree of a **disposable** repository, tests the result and reports the diff and log. Linux only. The commands come from whoever starts it, never from Atlas. `loop.py` passes a job's text on as the prompt, and as nothing else.
 
-The same agent can look at the direction of the job hunt once a week ([JOB-25](../process/specs/JOB-25.md)), which has a yes of its own. `job_drafts.py` keeps the drafts of an application ([JOB-24](../process/specs/JOB-24.md)): the owner asks for one, a worker would bring its text to the AI, and `claims.py` marks what the owner's own lines do not say. The loop does not fetch drafts yet. On the page, `210-jobdrafts.js` shows both: the draft where the owner applies, its facts and its yes under **Drafting** in Job Search's Settings, and the weekly look above what gets answers.
+The same agent can look at the direction of the job hunt once a week ([JOB-25](../process/specs/JOB-25.md)), which has a yes of its own. `job_drafts.py` keeps the drafts of an application ([JOB-24](../process/specs/JOB-24.md)): the owner asks for one, the loop brings its text to the AI, and `claims.py` marks what the owner's own lines do not say. A draft that was asked for goes before a Product Owner's look. On the page, `210-jobdrafts.js` shows both: the draft where the owner applies, its facts and its yes under **Drafting** in Job Search's Settings, and the weekly look above what gets answers.
 
     python sample_work.py make /tmp/sample-repo
     ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \

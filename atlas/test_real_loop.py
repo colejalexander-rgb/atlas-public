@@ -34,11 +34,11 @@ class Real(ApiCase):
     # REAL-2
     def test_nothing_real_starts_without_the_gauge_a_fresh_reading_and_room(self):
         self.done("read"); self.job("next"); self.s.sent.clear()
-        with patch.object(self.loop,"advise") as advise, patch.object(self.loop,"look") as look, patch.object(self.loop,"wish") as wish:
+        with patch.object(self.loop,"advise") as advise, patch.object(self.loop,"look") as look, patch.object(self.loop,"draft") as draft, patch.object(self.loop,"wish") as wish:
             self.assertEqual(self.loop.turn(),("wait","The allowance gauge for claude is switched off, so nothing real starts"))
             self.gauge(); what,why = self.loop.turn(); self.assertEqual(what,"wait"); self.assertRegex(why,"Nobody has read")
             self.reading(90); self.clock += 2*3600; self.assertEqual(self.loop.turn()[0],"wait","the reading is old"); self.reading(30); what,why = self.loop.turn(); self.assertEqual(what,"wait"); self.assertIn("kept for the owner",why)
-            for m in (advise,look,wish): m.assert_not_called()
+            for m in (advise,look,draft,wish): m.assert_not_called()
         self.assertEqual((self.s.sent,self.started),([],[]))
         self.reading(90); self.loop.advice = False
         with patch.object(self.loop.c,"judge",lambda task,a,*x:dict(revision=task["revision"],number=1,commit="b"*40,verdict="approved",evidence="x",agent="checker")): self.assertEqual(self.loop.turn()[0],"review")
@@ -63,6 +63,7 @@ class Real(ApiCase):
             with core.store(False) as c: return follow.working(c)
         self.assertEqual(busy(),[])
         self.sql(f"INSERT INTO owner_runs(agent,kind,day,began,expires,state,worker,provider,new,stand,mark,about,text) VALUES('x','x','x',0,{self.clock+60},'asking','w','claude','','','','','')"); self.assertEqual(busy(),["agent"]); self.clock += 61; self.assertEqual(busy(),[])
-        self.sql(f"INSERT INTO advisor_questions(advisor,asker,cause,files,about,text,asked,state,expires) VALUES('fable','x','x','','','',0,'asking',{self.clock+60})"); self.assertEqual(busy(),["agent"])
+        self.sql(f"INSERT INTO advisor_questions(advisor,asker,cause,files,about,text,asked,state,expires) VALUES('fable','x','x','','','',0,'asking',{self.clock+60})"); self.assertEqual(busy(),["agent"]); self.clock += 61; self.assertEqual(busy(),[])
+        self.sql(f"INSERT INTO draft_runs(revision,job,state,at,day,week,expires,provider,model,resume,facts,mark,about,text,asked) VALUES(1,'x','asking',0,'x','x',{self.clock+60},'claude','','','','','','','')"); self.assertEqual(busy(),["agent"])
 
 if __name__=="__main__": unittest.main()

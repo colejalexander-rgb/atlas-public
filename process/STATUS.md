@@ -39,8 +39,8 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-21](specs/JOB-21.md) | Employers can be picked from a public list | installed | The public list, fetched once by the installed copy |
 | [JOB-22](specs/JOB-22.md) | A second list, of local jobs | off | The owner's yes to add the local part to the private settings, and one fetch |
 | [JOB-23](specs/JOB-23.md) | Job Search with room for the jobs, and its settings in one place | installed | A week with the owner's own records |
-| [JOB-24](specs/JOB-24.md) | Drafts for an application the owner picks | off | The loop's step for drafts, the first real job and the owner's yes |
-| [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The loop's step for drafts, the first real job and the owner's yes |
+| [JOB-24](specs/JOB-24.md) | Drafts for an application the owner picks | off | The first real job and the owner's yes |
+| [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The first real job and the owner's yes |
 | [JOB-26](specs/JOB-26.md) | Towns, local jobs and hidden employers under Settings | installed | A look with the owner's own settings |
 
 ## Finance

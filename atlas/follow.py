@@ -41,7 +41,7 @@ def working(c):
     """What runs now and would be cut off."""
     import auctions, bank, job_fetch
     out = []
-    if c.execute("SELECT 1 FROM worker_leases WHERE status='active' AND expires>?",(core.now(),)).fetchone() or modes.checking(c) or modes.ending(c) or any(c.execute(f"SELECT 1 FROM {t} WHERE state='asking' AND expires>?",(core.now(),)).fetchone() for t in ("advisor_questions","owner_runs")): out.append("agent")
+    if c.execute("SELECT 1 FROM worker_leases WHERE status='active' AND expires>?",(core.now(),)).fetchone() or modes.checking(c) or modes.ending(c) or any(c.execute(f"SELECT 1 FROM {t} WHERE state='asking' AND expires>?",(core.now(),)).fetchone() for t in ("advisor_questions","owner_runs","draft_runs")): out.append("agent")
     if c.execute("SELECT 1 FROM chat_messages WHERE state='writing'").fetchone(): out.append("chat")
     if bank.status()["running"]: out.append("bank")
     if job_fetch._running: out.append("jobs")

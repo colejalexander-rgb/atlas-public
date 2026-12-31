@@ -2,11 +2,11 @@
 
 *Last edited 31 December 2026.*
 
-*State: off. Waits for the loop's step for drafts, the first real job and the owner's yes.*
+*State: off. Waits for the first real job and the owner's yes.*
 
-## JOB-24 v1
+## JOB-24 v2
 
-31 December 2026. The owner accepted a plan by which Atlas prepares everything up to Submit, and chose to have its first two parts built switched off. This is the first. Follows [JOB-09](JOB-09.md), [JOB-14](JOB-14.md), [ADVISE-01](ADVISE-01.md) and [OWNER-01](OWNER-01.md). Refines G2. Owner acceptance is pending.
+31 December 2026. Version 2 adds the loop's step (DRAFT-11), now that [TEAM-03](TEAM-03.md) gives the loop its one connection. The owner accepted a plan by which Atlas prepares everything up to Submit, and chose to have its first two parts built switched off. This is the first. Follows [JOB-09](JOB-09.md), [JOB-14](JOB-14.md), [ADVISE-01](ADVISE-01.md) and [OWNER-01](OWNER-01.md). Refines G2. Owner acceptance is pending.
 
 **Outcome.** For a job the owner picks, Atlas shows changes to the closest resume, an answer to each question of the form and a cover letter, all made from the owner's own facts. Whatever is not in those facts is marked. The owner reads, changes and sends it.
 
@@ -20,9 +20,9 @@
 - A posting and a form are a stranger's text. The AI has no tools and no web, and its answer is only shown.
 - It uses the one connection to Claude that advisors and Product Owners use, with no sign-in of its own.
 
-**Affected files.** New: atlas/job_drafts.py, atlas/job_me.py, atlas/claims.py, their tests, later one page part. Changed: atlas/job_apply.py, atlas/fuel.py, atlas/checks.py, atlas/pauses.py, atlas/fake_provider.py, atlas/recovery.py, atlas/app.py, the Job Search page.
+**Affected files.** New: atlas/job_drafts.py, atlas/job_me.py, atlas/claims.py, their tests, one page part. Changed: atlas/loop.py, atlas/follow.py, atlas/job_apply.py, atlas/fuel.py, atlas/checks.py, atlas/pauses.py, atlas/fake_provider.py, atlas/recovery.py, atlas/app.py, the Job Search page.
 
-**Exclusions.** No form filling, no sending, no reading of email. No fetching of a form's questions yet: the owner pastes them in. The pretend AI only, until the owner's own yes. Claude only for now. The loop does not fetch a draft yet: that step follows the change that gives it the one connection, and until then a draft that is asked for waits.
+**Exclusions.** No form filling, no sending, no reading of email. No fetching of a form's questions yet: the owner pastes them in. The pretend AI only, until the owner's own yes. Claude only for now.
 
 1. DRAFT-1. The owner's facts. Resume texts, further facts, the name and the contact details are kept in Atlas with a revision, and never appear in a log, the audit list or a request record. What another tab saved is not overwritten. Something that looks like a password, token or key is refused. Test: atlas/test_job_drafts.py.
 2. DRAFT-2. What is sent. The page shows the exact text before the yes and with every draft. It holds the posting, the lines of one resume and of the facts, the answers the owner allows, and the questions, and nothing else. Contact details, mail addresses, phone numbers and links are taken out of the owner's own texts first. Test: atlas/test_job_drafts.py.
@@ -33,7 +33,8 @@
 7. DRAFT-7. A bad answer. One that is not in the agreed form, is too long or looks like it holds a secret changes nothing and is shown as failed. Test: atlas/test_job_drafts.py.
 8. DRAFT-8. Stops. Taking back the yes, switching Claude off, a pause and Stop all work each keep a text that has not left from leaving. Nothing is repeated by itself after an unclear end. Test: atlas/test_job_drafts.py.
 9. DRAFT-9. Copies. Facts and drafts are in the backup. When Job Search alone is brought back, the facts of the copy take the place of the present ones, also when the copy has none, and the yes and the drafts stay as they are in the live Atlas. In a restored copy drafting is off, the yes is gone and a draft that was under way is not repeated. Test: atlas/test_recovery_tables.py and test_job_drafts.py.
-10. DRAFT-10. On the page. Settings and the draft work at 320, 390, 768 and 1440 pixels in both themes, and every draft says whether a real AI wrote it. A part that is not ready cannot be copied. Test: atlas/smoke_jobdraft.py, with the page part.
+10. DRAFT-10. On the page. Settings and the draft work at 320, 390, 768 and 1440 pixels in both themes, and every draft says whether a real AI wrote it. A part that is not ready cannot be copied. Test: atlas/smoke_jobdraft.py.
+11. DRAFT-11. In the loop. A loop that brings questions to Claude also brings a draft that was asked for, before a Product Owner's look, with exactly the text that Atlas keeps and no tool. One that is refused or cut off before it left waits on, counts nothing and keeps no other step from running. An answer that Atlas could not take is kept and brought again, and the draft is not asked for twice. A stop ends it, and an update of Atlas waits for it. A loop with a real program asks only while the allowance gauge lets it. Test: atlas/test_draft_loop.py.
 
 The list of sensitive questions goes by words too, and one in unusual words can be missed. The page shows which questions are sent before the owner asks for a draft.
 
