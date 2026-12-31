@@ -32,3 +32,32 @@
 8. BOX-8. An agent that checks gives no verdict on a change with a part that is not shown as text, such as a picture. A person reviews it. Test: atlas/test_opinions.py.
 
 **Rollback target.** Revert the implementation commits. No stored data changes. Results stored after this change that hold carriage returns, or files with attributes, would then not be handed on and their jobs would be done again.
+
+## BOX-02 v2
+
+31 December 2026. An independent reader compared version 1 with the build at 82660818 and found three gaps. Version 2 closes them. Everything else is as in version 1. Owner acceptance and the merge are pending.
+
+**What was found**
+
+- A long change is stored without its middle, and only what is stored was searched for secrets. With enough filler around it a key got through, and the stored change did not even name the file it was in.
+- Without a sandbox, a recorded link could lead the test back into the folder of the work.
+- Atlas trims the text of every request, so a stored change lost its last line break, and also a blank last line, and Git refused to apply it.
+
+**Changed rules**
+
+- The worker searches the whole change for secrets, before anything is cut. A change of more than 16 million characters cannot be searched in a reasonable time and cannot pass.
+- A change that is cut begins with the names of all its files. The names get 12,000 characters. What does not fit is counted, and the text says that the list is not whole. The limits of what Atlas stores stay as they are.
+- Before the test starts, everything the job could have left beside the test's folder is moved to a name that cannot be guessed. A job without a sandbox can still use other places on the computer, as version 1 says.
+- The text of a change is stored as it was sent. A repeated request counts as the same with or without the outer white space, as before. Every other field is trimmed as before.
+
+**Affected files.** As in version 1, and atlas/results.py and atlas/screen.py.
+
+5. BOX-5. A test that needs an ignored file, a nested repository, a changed Git setting, a file left in the home folder, or contents that differ from the commit fails. One that needs only the recorded files passes, also when the job ignores other files. Test: atlas/test_isolated.py.
+6. BOX-6. The stored change shows each added and removed line of a text file, although the job or the repository's settings say that it is binary, has another line ending or encoding, belongs to another diff program or is an ignored submodule. A lone carriage return never makes an added line look like an unchanged one. The search for secrets reads that same text. It holds for SHA-1 and SHA-256. Test: atlas/test_isolated.py.
+7. BOX-7. A result is handed on to the next job by the same rules and arrives exactly. A result stored before this change is still handed on if it showed the same added and removed lines. If it left some out it is refused, and the refusal says that the job has to be done again. Test: atlas/test_workflow.py.
+8. BOX-8. An agent that checks gives no verdict on a change with a part that is not shown as text, such as a picture. A person reviews it. Test: atlas/test_opinions.py.
+9. BOX-9. A key between so many other lines that the stored change leaves it out still makes the job fail. A change that is cut names every changed file, or says how many names are missing, and fits in what Atlas stores. It is handed on as before, also when it was stored in an older form. Test: atlas/test_isolated.py and atlas/test_workflow.py.
+10. BOX-10. Without a sandbox, a recorded link into the folder of the work, the job's home folder or a file beside them finds nothing during the test. The worktree is removed afterwards. Test: atlas/test_isolated.py.
+11. BOX-11. Git applies the change that Atlas hands out, also when it ends in a blank line. A finish that is sent again is answered as the first time, also when the first one was stored without the last line break. Test: atlas/test_isolated.py.
+
+**Rollback target.** As in version 1. A long change stored after version 2 would then not be handed on either.
