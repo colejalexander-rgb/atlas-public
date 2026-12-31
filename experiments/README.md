@@ -77,6 +77,10 @@ When one ends, add a line to its `results` in register.json, such as `{"date": "
 
 Retail arbitrage gives the same answer through it as through `lab.py`. Atlas keeps your own experiments with these rules ([INCOME-04](../process/specs/INCOME-04.md)). There is no page for them yet, and they have only seen made-up data.
 
+## Surplus auctions
+
+atlas/auctions.py collects open auctions of the government's surplus in the states you name, and shortlists them by your highest bid and the words you skip ([INCOME-05](../process/specs/INCOME-05.md)). It never bids. The last bid it saw is not a final price, so results lean optimistic. It is off until you type a free key from api.data.gov, and has only seen made-up data.
+
 ## Later
 
 If a paper test succeeds, the next step is one tiny real trial with its own limit. Only after something earns money by hand is it worth letting an assistant run parts of it.
