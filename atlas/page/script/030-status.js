@@ -10,7 +10,7 @@ function showLive(data,why){
  const can=scope=>data.identity.scopes.includes(scope),lost=title=>[el('h2',title),el('p',why)]
  const held=[radioBox,dnsBox].some(b=>b.contains?.(document.activeElement))&&document.activeElement.textContent
  radioBox.replaceChildren(...data?(data.radio?radioView(data.radio,can('owner')):[]):lost('Radio scanner · receive only'))
- dnsBox.replaceChildren(...data?(data.dns?dnsReadings(data.dns,can('owner')):[]):lost('Home DNS · Pi-hole'))
+ dnsBox.replaceChildren(...data?(data.dns?dnsReadings(data.dns,can('owner')):[]):lost('Home DNS'))
  if(held)refocus(held)
 }
 // What the desktop card shows as unknown. A plug that was never fitted is not missing.
