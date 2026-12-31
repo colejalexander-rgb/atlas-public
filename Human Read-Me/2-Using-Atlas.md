@@ -197,7 +197,7 @@ Inside a row:
 
 ### Work
 
-This is the list of tasks, and every attempt at each one. The first line says how many need you. Those come first, then what is still open, then the finished ones. Each task says why it stopped and what you can do.
+This is the list of tasks, and every attempt at each one. The first line says how many need you. Those come first, then what is still open, then the finished ones. Each task says why it stopped and what you can do. Of the finished ones only the newest are listed. **Show older closed tasks** below the list brings the next 50.
 
 <img src="images/atlas-work.png" width="320" alt="The Work section on a phone. It says one task needs you. Below it a sample task waits for you, with why, when it was last tried, and the buttons Cancel task and Accept reviewed result.">
 
