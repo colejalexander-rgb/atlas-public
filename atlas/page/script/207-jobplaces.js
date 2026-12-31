@@ -1,0 +1,111 @@
+// Where Atlas looks for jobs (JOB-20): the employers, and the words that LinkedIn, Indeed and Himalayas are asked. job_places.py checks and keeps them.
+// The forms stay as they are while the lists are drawn again, so that nothing typed is lost.
+const seekin={}
+const PLACEKINDS={employers:'employer',searches:'search',words:'word'}
+function openPlaces(){const from=jobs.view;turnJobs('places');if(from!=='places')seekin.from=from;loadPlaces();jobFocus()}
+function placeField(label,key,most,more={}){const l=el('label',label),n=el(more.kind||'input','');n.className='field';n.autocomplete='off';if(most)n.maxLength=most;n.key='place '+key;if(more.mode)n.inputMode=more.mode;if(more.hint)n.placeholder=more.hint;if(more.enter)n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();more.enter()}};l.append(n);seekin.fields[key]=n;return l}
+function placeBox(){
+ if(seekin.box)return seekin.box
+ const box=seekin.box=el('div',''),q=seekin.parts={};seekin.fields={};box.className='jobplaces'
+ for(const k of ['state','said','undo','employers','searches','words','boards','told','found','asked','asks'])q[k]=el(['said','told','asked','asks'].includes(k)?'p':'div','')
+ q.said.role=q.told.role=q.asked.role=q.asks.role='status';q.found.className='placefound';q.found.hidden=true;q.state.className='placestate'
+ const f=seekin.fields,said=el('div','');said.className='jobtold quiet';said.append(q.said,q.undo);q.saidrow=said
+ const add=applyPart('Add an employer',placeField('Link to the employer’s jobs page','link',1000,{mode:'url',hint:'https://',enter:lookPlace}),jobRowOf(jobButton('Look it up',lookPlace,'look')),q.told,q.found)
+ const name=placeField('Employer','name',200),words=placeField('Titles to search for there, with commas between','titles',600),town=placeField('Town and state, if its jobs name no state','town',100),save=jobButton('Add to my list',addPlace,'add place');save.className='solid';seekin.titles=words
+ q.found.append(name,words,town,jobRowOf(save,jobButton('Leave it',()=>{if(seekin.busy)return;emptyPlace();placeSay('told','');f.link.focus()},'leave')))
+ const where=placeField('Where','where',0,{kind:'select'}),near=placeField('Town and state','near',100,{enter:addSearch}),miles=placeField('Miles around it','miles',3,{mode:'numeric',enter:addSearch});f.miles.value='40'
+ f.where.append(...[['near','Near a place'],['remote','Remote']].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));f.where.onchange=()=>{near.hidden=miles.hidden=f.where.value==='remote'}
+ const row=el('div','');row.className='placerow';row.append(placeField('Words to search for','term',100,{enter:addSearch}),where,near,miles)
+ q.list=applyPart('LinkedIn and Indeed',q.searches,row,jobRowOf(jobButton('Add this search',addSearch,'add search')),q.asked)
+ q.himalayas=applyPart('Himalayas, remote jobs',q.words,placeField('Words to search for at Himalayas','word',100,{enter:addWord}),jobRowOf(jobButton('Add these words',addWord,'add word')),q.asks)
+ const title=jobTitle('Where Atlas looks');box.append(jobButton('Back',()=>{turnJobs(seekin.from||'today');jobFocus()},'places back'),title,q.state,said,add,q.employers,q.list,q.himalayas,q.boards);seekin.body=[said,add,q.employers,q.list,q.himalayas,q.boards]
+ q.state.append(el('p','Reading your lists…'));for(const n of seekin.body)n.hidden=true
+ return box
+}
+function placeSay(k,text){const n=seekin.parts?.[k];if(!n)return;n.textContent=text||'';if(k==='said')seekin.parts.saidrow.className='jobtold'+(text?'':' quiet')}
+async function loadPlaces(){
+ placeBox();const current=session,mine=seekin.asked=(seekin.asked||0)+1;let d,lost=''
+ try{d=await api('job-search/places',undefined,false,15)}catch(e){lost=e.message}
+ if(current!==session||mine!==seekin.asked||seekin.busy)return
+ if(lost){if(seekin.data)placeSay('said','Not read again. '+lost);else seekin.parts.state.replaceChildren(el('p','Your lists could not be read. '+lost),jobButton('Try again',loadPlaces,'again'));return}
+ placeHeld(d)
+}
+// What Atlas holds now. What was taken away can be put back only while nothing else was changed after it.
+function placeHeld(d){if(seekin.back&&d.revision!==seekin.back.revision)seekin.back=null;seekin.data=d;drawPlaces()}
+const placeWent=e=>!e.readable?'Atlas cannot read this site yet':!e.on?'Paused':!e.last?'Not read yet':!e.last.ok?'Not read last time: '+flat(e.last.why):many(e.last.found??0,'posting')+' listed'+(e.last.why?', only partly read: '+flat(e.last.why):'')
+const placeBad=e=>!e.readable||e.on&&e.last&&!e.last.ok
+const searchName=s=>flat(s.term)+', '+(s.remote?'remote':s.location?'within '+many(s.distance,'mile')+' of '+flat(s.location):'anywhere')
+function drawPlaces(){
+ const d=seekin.data,q=seekin.parts,held=seekin.box.contains(document.activeElement)&&document.activeElement,key=held&&held.key,open=!!q.employers.querySelector('details')?.open
+ for(const n of seekin.body)n.hidden=!!d.problem
+ if(d.problem){q.state.replaceChildren(el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save the lists again.'));return}
+ q.state.replaceChildren(el('p','Atlas reads these from the next fetch on. After a change that fetch looks at every posting again, so it takes longer.'+(d.at?' Last fetched '+bankWhen(d.at)+'.':'')),...(d.fetching?[]:[el('p','Fetching is switched off on the PC, so nothing here is read. HOST.md says how to switch it on.')]))
+ const list=d.employers.map((e,n)=>({...e,n})).sort((a,b)=>a.name.localeCompare(b.name)),bad=list.filter(placeBad),good=list.filter(e=>!placeBad(e)),paused=good.filter(e=>!e.on).length
+ const all=el('details',''),s=el('summary',many(good.length,'employer')+(bad.length?' without trouble':'')+(paused?', '+paused+' paused':''));s.key='all employers';all.open=open||good.length<=12;all.append(s,...good.map(placeRow))
+ q.employers.className='day-card';q.employers.replaceChildren(el('h4','Employers, '+list.length),...(list.length?[]:[el('p','None yet. Add one above by the link of its jobs page.')]),...(bad.length?[el('p',bad.length===1?'One was not read:':bad.length+' were not read:'),...bad.map(placeRow)]:[]),...(good.length?[all]:[]),...(list.length?[el('p','A paused employer is not read. What was found there stays under All jobs as it was last seen.')]:[]))
+ const chips=(kind,rows,name)=>{const c=el('div','');c.className='chips';c.append(...rows.map((r,n)=>{const b=jobButton(name(r),()=>changePlace({do:'take',kind,n},'Taken away: '+name(r)+'.',{do:'back',kind,n,entry:r.entry}),'take '+kind+' '+n),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+name(r);return b}));return c}
+ const sites=k=>{const a=d.asked[k];return a?k+': '+(a.ok?a.found==null?flat(a.why):many(a.found,'posting')+' found last time'+(a.why?', only partly read: '+flat(a.why):''):'not read last time: '+flat(a.why)):''},went=['LinkedIn','Indeed'].map(sites).filter(Boolean)
+ q.searches.replaceChildren(el('p',d.asking&&d.fetching?'Each search is asked about once a day.':'Switched off on the PC, so these are not asked yet. HOST.md says how to switch it on.'),chips('searches',d.searches,searchName),...(went.length?[el('p',went.join('. ')+'.')]:[]))
+ q.words.replaceChildren(chips('words',d.words,w=>flat(w.term)),...(sites('Himalayas')?[el('p',sites('Himalayas')+'.')]:[]))
+ q.boards.hidden=!d.boards.length;q.boards.className='day-card';q.boards.replaceChildren(el('h4','Other remote boards'),...d.boards.map(b=>el('p',b.name+(b.groups.length?': '+b.groups.map(g=>g.replaceAll('-',' ')).join(', '):''))),el('p','These are changed on the PC, as HOST.md says.'))
+ q.undo.replaceChildren(...(seekin.back?[jobButton('Undo',()=>changePlace(seekin.back.change,'It is back.'),'undo')]:[]))
+ if(held&&!held.isConnected)placeFocus(key)
+}
+// The focus goes to the same button, or to the one that took its place.
+function placeFocus(key){
+ const all=[...seekin.box.querySelectorAll('button,summary,input,select')].filter(n=>n.offsetParent!==null),m=/^(take|pause) (\w+) (\d+)$/.exec(key||''),near=m&&all.filter(n=>n.key?.startsWith(m[1]+' '+m[2]+' '))
+ ;(all.find(n=>key&&n.key===key)||all.find(n=>n.key==='undo')||near?.at(-1)||seekin.box.querySelector('.jobtitle')).focus({preventScroll:true})
+}
+function placeRow(e){
+ const r=el('div',''),t=el('div',''),name=flat(e.name),state=el('small',e.site+' · '+placeWent(e)+(e.words.length?' · searched for '+e.words.map(flat).join(', '):''));r.className='placeline';if(placeBad(e))state.className='warn';t.append(el('b',name),state)
+ const turn=jobButton(e.on?'Pause':'Go on',()=>changePlace({do:'pause',n:e.n,on:!e.on},name+(e.on?' is paused.':' is read again.'),{do:'pause',n:e.n,on:e.on}),'pause employers '+e.n),take=jobButton('Take away',()=>changePlace({do:'take',kind:'employers',n:e.n},'Taken away: '+name+'.',{do:'back',kind:'employers',n:e.n,entry:e.entry}),'take employers '+e.n)
+ turn.ariaLabel=(e.on?'Pause ':'Go on with ')+name;take.ariaLabel='Take away '+name;r.append(t,jobRowOf(turn,take));return r
+}
+function placeBusy(on){seekin.busy=on;for(const n of Object.values(seekin.fields)){n.readOnly=on;if(n.tagName==='SELECT')n.disabled=on}}
+// One change. back takes it back. say is where a refusal stands: beside the button that was pressed. It gives whether it was saved.
+async function changePlace(change,done,back,say='said'){
+ if(seekin.busy)return false
+ const current=session,before=seekin.data.revision;placeBusy(true);seekin.asked++;placeSay(say,'Saving…');let r=null,failed=null,d=null
+ try{r=await api('job-search/places',{revision:before,change:JSON.stringify(change)})}catch(e){failed=e}
+ if(current!==session)return false
+ if(r||failed.status===409){d=await api('job-search/places',undefined,false,15).catch(()=>null);if(current!==session)return false}
+ placeBusy(false);if(!seekin.box)return false
+ if(r){if(say!=='said')placeSay(say,'');placeSay('said',done);seekin.back=back?{change:back,revision:r.revision}:null;if(d)placeHeld(d);else{seekin.data.revision=r.revision;seekin.back=null;placeSay('said',done+' The lists below could not be read again.');loadPlaces()}return true}
+ if(d)placeHeld(d)
+ placeSay(say,failed.lost?failed.message:failed.status===409&&d&&!d.problem?'The lists were changed elsewhere, so this was not saved. The page shows what Atlas holds now. Press again if you still want it.':'Not saved. '+failed.message)
+ return false
+}
+function emptyPlace(){const f=seekin.fields;for(const k of ['link','name','titles','town'])f[k].value='';seekin.parts.found.hidden=true;seekin.looked=''}
+async function lookPlace(){
+ const f=seekin.fields,q=seekin.parts,current=session,link=f.link.value.trim();if(seekin.busy)return
+ if(!link){placeSay('told','Put the link in first.');f.link.focus();return}
+ placeBusy(true);placeSay('told','Looking at the jobs there. This can take a minute…');let d=null,failed=''
+ try{d=await api('job-search/places/look',{link},true)}catch(e){failed=e.message}
+ if(current!==session)return
+ placeBusy(false);q.found.hidden=!d||!!d.held
+ if(!d||d.held){placeSay('told',failed||'These jobs are on your list already, as “'+flat(d.held)+'”.');return}
+ // A name the owner typed for this link stays.
+ if(seekin.looked!==link){f.name.value=d.name;f.titles.value='';f.town.value=''}
+ seekin.looked=link;seekin.titles.hidden=!d.words
+ placeSay('told',d.found==null?d.why+'. You can add it all the same.':d.site+' lists '+(d.whole?many(d.found,'posting'):d.found+' postings or more')+' there.'+(d.found?'':' Check that it is the right page.')+(d.words?' Workday is read only in part, so name the titles you want.':'')+(d.name?' Check the name, then add it.':' Type the employer’s name, then add it.'))
+ f.name.focus()
+}
+const wordsOf=t=>t.split(',').map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean)
+async function addPlace(){
+ const f=seekin.fields;if(seekin.busy)return
+ if(!f.name.value.trim()){placeSay('told','The employer’s name is missing.');f.name.focus();return}
+ if(f.link.value.trim()!==seekin.looked){placeSay('told','The link was changed. Press Look it up first.');f.link.focus();return}
+ const name=f.name.value.trim(),n=seekin.data.employers.length
+ if(await changePlace({do:'employer',link:seekin.looked,name,words:seekin.titles.hidden?[]:wordsOf(f.titles.value),place:f.town.value.trim()},name+' is on your list.',{do:'take',kind:'employers',n},'told')){emptyPlace();placeSay('told',name+' is on your list. Atlas reads it at the next fetch.');placeSay('said','');f.link.focus()}
+}
+async function addSearch(){
+ const f=seekin.fields,remote=f.where.value==='remote',term=f.term.value.trim().replace(/\s+/g,' '),location=f.near.value.trim(),miles=f.miles.value.trim();if(seekin.busy)return
+ for(const [bad,what,n] of [[!term,'The words are missing.',f.term],[!remote&&!location,'The town is missing.',f.near],[!remote&&!/^\d{1,3}$/.test(miles),'The miles need a whole number.',f.miles]])if(bad){placeSay('asked',what);n.focus();return}
+ const n=seekin.data.searches.length;if(await changePlace({do:'search',term,remote,location:remote?'':location,distance:remote?40:Number(miles)},'Added: '+term+'.',{do:'take',kind:'searches',n},'asked')){f.term.value='';placeSay('asked','Added.');placeSay('said','');f.term.focus()}
+}
+async function addWord(){
+ const f=seekin.fields,term=f.word.value.trim().replace(/\s+/g,' ');if(seekin.busy)return
+ if(!term){placeSay('asks','The words are missing.');f.word.focus();return}
+ const n=seekin.data.words.length;if(await changePlace({do:'word',term},'Added: '+term+'.',{do:'take',kind:'words',n},'asks')){f.word.value='';placeSay('asks','Added.');placeSay('said','');f.word.focus()}
+}
+function forgetPlaces(){const asked=(seekin.asked||0)+1;seekin.box?.replaceChildren();for(const k in seekin)delete seekin[k];seekin.asked=asked}
