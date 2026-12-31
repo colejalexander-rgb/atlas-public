@@ -16,7 +16,7 @@ class ChatCase(ApiCase):
     def quiet(self):
         """Nothing is still being written when the database goes."""
         self.ai.go.set(); chat._last and chat._last.result(20)
-        with chatgpt._renewing: pass      # a stop does not end a renewal under way, and that saves a file here
+        with chatgpt._renewing: pass      # Stop ends an answer, not a key renewal under way, which still saves its file
     def leave(self):
         """Sign out while OpenAI is still answering something else. It waits for that, so it needs a thread of its own."""
         self.ai.during = lambda:None; self.left = []

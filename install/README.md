@@ -13,7 +13,7 @@ Eleven tools. One reads the Windows desktop and says what is ready. One rehearse
 | desktop_reporter.py | Sends the desktop's state and backup age to Status, with a sign-in that can only send readings | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
 | desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off. A night off stays quiet | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
 | nextdns_reporter.py | Sends NextDNS's lookup and blocked counts to the Network page, with a sign-in that can only send readings | [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) |
-| allowance_reader.py | Reads what is left of the Claude and Codex allowance from their own programs and sends it to the fuel gauge | [HOST.md section 13](../HOST.md#13-read-the-ai-allowance-by-itself) |
+| allowance_reader.py | Reads what is left of the Claude and Codex allowance from their own programs and sends it to the fuel gauge | [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself) |
 
 None installs anything on a real computer.
 
@@ -74,6 +74,10 @@ It reads a private folder of [PresentMon](https://github.com/GameTechDev/Present
 Each round is compared with its own A. If A alone, or the difference between the rounds, varies by more than a limit, the answer is "too noisy, repeat", unless every round is worse than the limit. A few more stutters than without Atlas can be chance and are only shown. Three rounds can miss a small real rise. More rounds find more. Start recording when the game is in its final window mode, because a new window counts as mixed. Something not measured is never counted as met. Exit code 0 means B and C met every target, 10 that something was missed, noisy or not measured, and 1 that the files cannot be used.
 
 Whether a stutter was felt and the 48 hours of normal use still need a person.
+
+## Follow main by itself
+
+`updater.py` keeps the installed Atlas on the newest main, once the owner allows it. How to set it up, what it leaves to you and how to remove it is in HOST.md section 14. test_updater_docker.py does real updates of a made-up Atlas, with `ATLAS_NEEDS_UPDATES=1` and Docker.
 
 ## If something stops half way
 

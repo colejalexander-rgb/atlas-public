@@ -31,6 +31,7 @@ RESET = dict(
     readings="An old host reading is not its health now",
     service_latest="An old reading of a service is not its state now",
     change_latest="Its last reading of GitHub is not how the changes stand now",
+    updates="An older yes to update by itself would still count",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
     passkey_sessions="A page signed in then would still be signed in")
@@ -118,7 +119,10 @@ KEEP = dict(
     resale_about="The owner's usual costs for the resale test. They allow nothing",
     resale_items="The owner's looked-up items and their dates. They allow nothing",
     income_plans="The owner's own income experiments and their limits. They allow nothing",
-    income_records="Dated results the owner typed in for those")
+    income_records="Dated results the owner typed in for those",
+    income_lots="Public surplus auctions with their last bid seen. The key for the service is in no copy",
+    income_lot_rules="The states, highest bid and skipped words the owner chose for those",
+    income_lot_reads="How the last read of the auctions went, with its times")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
 # job, without anything after it, is the practice step and belongs to no app.
@@ -128,7 +132,7 @@ APPS = {
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
-    "income":{"income_plans","income_records"}}
+    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads"}}
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)
@@ -170,6 +174,7 @@ def check(src,dst):
                 if "readings" in tables: b.execute("DELETE FROM readings")
                 if "service_latest" in tables: b.execute("DELETE FROM service_latest")
                 if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
+                if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")
                 if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
                 for gone in ("passkey_code","passkey_sessions"):
                     if gone in tables: b.execute(f"DELETE FROM {gone}")
