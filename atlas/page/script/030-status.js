@@ -70,11 +70,12 @@ function desktopCard(d){
 // When the last full reading was, why a newer one failed, and whether the work has moved on since. The bar says it in view of any scroll position.
 let readAt='',failed='',moved=false
 const workNow=d=>JSON.stringify([d.tasks,d.reviews,(d.attempts||[]).length,d.controls?.stopped,d.controls?.heavy,d.modes,d.pool?.slots,d.pool?.heavy,(d.pool?.leases||[]).map(l=>[l.task,l.worker,l.expired]),d.schedules,d.presence&&[d.presence.enabled,d.presence.seen,d.presence.holds,d.presence.returns_epoch]])
-function drawOld(){
+// told: something else has just been read out with the same words.
+function drawOld(told){
  const box=$('#old'),said=!overview?'':failed?'Read at '+readAt+', so this may be old. '+failed:moved&&tab==='Work'?'Work has changed since '+readAt+'.':''
  if(box.said===said)return
  box.said=said
- const held=box.contains?.(document.activeElement),b=el('button','Refresh');b.onclick=()=>again(b)
+ box.ariaLive=told?'off':null;const held=box.contains?.(document.activeElement),b=el('button','Refresh');b.onclick=()=>again(b)
  box.hidden=!said;box.replaceChildren(...(said?[el('p',said),b]:[]))
  if(held)said?b.focus():focusTab()
 }

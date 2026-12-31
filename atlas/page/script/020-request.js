@@ -53,7 +53,24 @@ async function api(path,body,repeatable=false,seconds=0){
  else if(overview&&r.status===403&&path==='overview')leave(why)
  throw Object.assign(Error(why),{refused:true,status:r.status})
 }
-function action(text,work){const n=el('button',text);n.className='primary';n.style.margin='4px 8px 4px 0';n.onclick=async()=>{const current=session,held=document.activeElement===n;n.disabled=true;let done=false;try{await work();if(current!==session)return;done=true;await refresh();if(current===session)wm.textContent='Updated'}catch(e){if(current===session){const said=done?'That went through. Only the page could not be refreshed. '+e.message:e.message;wm.textContent=said;if(done||e.lost||e.status===409){failed=said;drawOld()}}}finally{n.disabled=false;if(held&&current===session){const shut=n.closest('details:not([open])'),to=shut?shut.querySelector('summary'):n;if(to.isConnected&&to.offsetParent&&(!document.activeElement||document.activeElement===document.body))to.focus({preventScroll:true});refocus(text)}}};return n}
+// What went wrong stands beside the button too, because the usual line at the top is out of view in a long form.
+// A form that has just said it itself is left alone. Only one of the places is read out.
+function sayWrong(n,text){
+ const own=[...n.parentElement?.children||[]].find(x=>x!==n&&x.textContent===text)
+ if(own?.closest('[role=status],[aria-live]')){const seen=el('span',text);seen.setAttribute('aria-hidden','true');wm.replaceChildren(seen)}else wm.textContent=text
+ if(own||!n.isConnected)return
+ const p=n.wrong=el('p',text);p.className='wrong';p.section=n.section;p.hidden=!!n.hidden;n.after(p);p.scrollIntoView({block:'nearest'})
+}
+function action(text,work){
+ const n=el('button',text);n.className='primary';n.style.margin='4px 8px 4px 0'
+ n.onclick=async()=>{
+  const current=session,held=document.activeElement===n;n.disabled=true;n.wrong?.remove();let done=false
+  try{await work();if(current!==session)return;done=true;await refresh();if(current===session)wm.textContent='Updated'}
+  catch(e){if(current===session){const said=done?'That went through. Only the page could not be refreshed. '+e.message:e.message;sayWrong(n,said);if(done||e.lost||e.status===409){failed=said;drawOld(true)}}}
+  finally{n.disabled=false;if(held&&current===session){const shut=n.closest('details:not([open])'),to=shut?shut.querySelector('summary'):n;if(to.isConnected&&to.offsetParent&&(!document.activeElement||document.activeElement===document.body))to.focus({preventScroll:true});refocus(text)}}
+ }
+ return n
+}
 // A refresh rebuilds the buttons. Put keyboard focus back on the same one, or on the current section.
 function refocus(text){
  if(document.activeElement&&document.activeElement!==document.body)return

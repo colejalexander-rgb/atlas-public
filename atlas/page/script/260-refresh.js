@@ -5,6 +5,7 @@ async function refresh(first){
  // Two refreshes can overlap. Only the newest one draws, or a list would appear twice.
  if(current!==session||asked<drawn)return
  drawn=asked
+ for(const p of document.querySelectorAll?.('.wrong')||[])p.remove()
  const old=()=>current!==session||drawn!==asked
  checks++   // a check still waiting is older than this
  overview=data;crew.tasks=data.tasks||[];readAt=new Date().toLocaleTimeString();failed='';moved=false
@@ -15,7 +16,7 @@ async function refresh(first){
  ws.replaceChildren()
  daySeen(data);daily.money=null;ws.append(todayBox)
  // Everything added since the last call belongs to this section.
- const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)){placed.add(n);n.section=name;n.hidden=name!==tab}}
+ const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)&&n.className!=='wrong'){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
  showNotices(data);ws.append(noticesBox)
  if(can('owner')){ws.append(pushBox);showPush()}
