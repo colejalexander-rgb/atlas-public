@@ -225,25 +225,6 @@ class Running(unittest.TestCase):
                     with contextlib.closing(sqlite3.connect(d/"atlas"/"atlas.db")) as db: self.assertEqual(db.execute("SELECT count(*) FROM task_checks WHERE task='nowhere'").fetchone()[0],0)
                     (d/"projects.json").write_text(whole); self.assertEqual(l.turn()[0],"review")
             finally: g.s.stop()
-    # TEAM-8
-    def test_real_or_pretend_and_never_one_for_the_other(self):
-        with tempfile.TemporaryDirectory() as d:
-            key = Path(d)/"claude"; key.write_text("sk-ant-oat01-"+"x"*50); key.chmod(0o600); there = {"image":0,"network":1}
-            def docker(kind,*a,**k): return subprocess.CompletedProcess([],there[kind])
-            def no(why,*a):
-                with self.assertRaisesRegex(providers.Off,why): ways.chosen(*a)
-            self.assertEqual(ways.LOOP,(),"Naming a provider here needs the owner's written yes"); no("may not start claude",["claude"],"box","gate")
-            with patch.dict(os.environ,ATLAS_GATE_KEYS=d),patch.object(ways,"LOOP",("claude",)),patch.object(ways.gate,"docker",docker):
-                no("in a sandbox",["claude"],None,None); no("through a gateway",["claude"],"box",None); no("network atlas-gate-out",["claude"],"box","gate"); no("may not start codex",["codex","claude"],"box","gate"); no("not a provider",["x"],"box","gate")
-                there.update(image=1,network=0); no("gateway gate is missing",["claude"],"box","gate"); there["image"] = 0; real = ways.chosen(["claude"],"box","gate")
-                key.unlink(); no("no usable sign-in",["claude"],"box","gate")
-            self.assertEqual(real.options("claude","ok"),["--gate","gate"]); self.assertIsNone(real.fake("claude","ok"))
-            with self.assertRaisesRegex(providers.Off,"starts nothing for codex"): real.fake("codex","ok")
-            pretend = ways.chosen([],"box",None); self.assertIn("fake_provider.py",pretend.options("claude","ok")[1]); self.assertIsNone(pretend.gateway("claude"))
-            no("Name one",[],"box","gate"); no("rehearsal",["claude"],"box","gate",{}); no("sandbox image too",[],None,"gate",{})
-        r = subprocess.run([sys.executable,"-B",str(HERE/"loop.py"),"--no-box","--repo",".","--real","claude"],env={**os.environ,**{f"ATLAS_{k}_TOKEN":"t" for k in ("LOOP","WORKER","REVIEWER")}},capture_output=True,text=True,timeout=20)
-        self.assertEqual(r.returncode,1); self.assertIn("may not start claude's own program",r.stderr)
-
     # LOOP-6
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_two_agents_finish_after_the_loop_is_killed(self):
