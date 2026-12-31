@@ -55,7 +55,7 @@ class Projects(unittest.TestCase):
         with self.assertRaisesRegex(here.Unknown,"protects nothing"): here.refresh("sample")
     def test_a_link_protects_nothing(self):
         for n,(made,protect,fine) in enumerate((("ln -s real.py t.py; touch real.py",["t.py"],False),("mkdir real; ln -s real t; touch real/a.py",["t/a.py"],False),("mkdir t; touch real.py; ln -s ../real.py t/a.py",["t"],False),("mkdir t; ln -s /etc/hosts t/a",["t"],False),
-            ("mkdir -p t p/deep; touch p/b.py t/b.py; ln -s ../p/deep t/sub; ln -s sub/../b.py t/a.py",["t","p/deep"],False),("mkdir t; touch t/b.py; ln -s b.py t/a.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s o.py free.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s ../o.py t/a.py",["t","o.py"],True))):
+            ("mkdir -p t p/deep; touch p/b.py t/b.py; ln -s ../p/deep t/sub; ln -s sub/../b.py t/a.py",["t","p/deep"],False),("mkdir -p t p/deep; touch t/b.py; ln -s ../t/b.py p/b.py; ln -s ../p/deep t/sub; ln -s sub/../b.py t/a.py",["t","p/deep"],False),("mkdir t; touch t/b.py; ln -s b.py t/a.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s o.py free.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s ../o.py t/a.py",["t","o.py"],True))):
             with self.subTest(made):
                 tree = self.d/f"tree{n}"; tree.mkdir(); subprocess.run(["sh","-c",made],cwd=tree,check=True); self.assertEqual(None if fine else protect[0],here.isolated.linked(tree,protect))
         sample_work.make(self.d/"source"); git = lambda *a:subprocess.run(["git","-C",str(self.d/"source"),"-c","user.name=S","-c","user.email=s@example.invalid",*a],check=True)

@@ -137,7 +137,7 @@ class Opinions(ApiCase):
         return S()
     def test_the_loop_checks_by_the_version_and_pauses_a_provider(self):
         self.work("old"); self.work("t",None); self.write("Look for tests."); l = loop.Loop(self.server(),".","work","read"); told,jobs,real = [],[],checker.ask
-        def ask(*a): told.append(a[4]); jobs.append(a[2]); return real(*a)
+        def ask(*a,**k): told.append(a[4]); jobs.append(a[2]); return real(*a,**k)
         with patch.object(checker,"ask",ask),patch.object(loop.time,"time",lambda:self.clock):
             self.sql("UPDATE tasks SET agent='builder'"); self.ask(); self.assertEqual(l.turn()[0],"review"); self.assertEqual(l.turn()[0],"opinion"); self.use(1); self.assertEqual(told,[None,"Look for tests."]); self.assertEqual(self.said()[0]["state"],"approved")
             self.work("u",None); self.sql("UPDATE tasks SET agent='builder'"); self.sql("UPDATE tasks SET title=? WHERE id='u'","ghp_"+"a"*36); self.assertEqual(l.turn()[0],"review"); self.assertEqual((told[-1],jobs[-1]),("Look for tests.","The text of this job is not shown."))
@@ -158,7 +158,7 @@ class Opinions(ApiCase):
     def test_a_loop_that_is_refused_goes_on_without_a_provider(self):
         self.work("old"); self.write(); self.ask(); self.work("t",None); self.ok("phone","tasks",id="j",title="x",agent="builder"); self.sql("UPDATE tasks SET agent='builder'")
         one,two = [loop.Loop(self.server(),".","work","read") for _ in range(2)]; read,started = [],[]
-        def ask(*a):      # the second loop looks round while the first one reads
+        def ask(*a,**k):      # the second loop looks round while the first one reads
             read.append(a[2])
             if len(read)==1: two.run(until=lambda:bool(started))
             return "approved","Fine"

@@ -137,9 +137,9 @@ class Loop:
             if not kind or self.asked.get(cause,0)>time.monotonic(): continue
             tries = [x for x in d["attempts"] if x["task"]==t["id"]][-3:]
             question = (line or "This job failed again and again. What is the likely reason, and what should be tried next?")+f"\n\nThe job: {t['title']}\n"+"\n".join(f"Attempt {x['number']}, {x['outcome']}: {x['evidence']}" for x in tries)
-            try: code,_ = self.c.s.call("advisors/ask",dict(advisor="fable",question=question,kind=kind,task=t["id"]),token=self.c.worker)
-            except OSError: code = 503
-            self.asked[cause] = float("inf") if code in (200,403,422) else time.monotonic()+SKIP      # 403: another loop did this job, so it asks. 422: this text may never leave. Any other no can pass: the advisor is off, or too many wait
+            try: code,got = self.c.s.call("advisors/ask",dict(advisor="fable",question=question,kind=kind,task=t["id"]),token=self.c.worker)
+            except OSError: code,got = 503,{}
+            self.asked[cause] = float("inf") if code in (200,422) or code==403 and got.get("detail")!=STOPPED else time.monotonic()+SKIP      # 403: another loop did this job, so it asks. 422: this text may never leave. Any other no can pass: the advisor is off, or too many wait
     def advise(self):
         """Bring the next question to Fable, if one may go now."""
         c = self.c; q = c.s.ok("advisors/next",token=c.worker)

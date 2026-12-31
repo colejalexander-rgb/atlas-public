@@ -404,6 +404,10 @@ class Bringing(Case):
         self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
         r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
         plain = loop.Loop(self.s,".","worker-secret","review-secret",checks=False,wishes=True); plain.wish(self.get("look","overview")); self.assertEqual((False,True),(plain.advice,plain.c.advice)); self.assertEqual(["line:a:1"],[q["cause"] for q in self.get("owner","advisors")["questions"]])
+    def test_a_stop_in_between_loses_no_question(self):
+        self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
+        r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
+        d = self.get("look","overview"); self.ok("owner","controls/stop"); self.loop.wish(d); self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"]); self.loop.asked = {k:v if v==float("inf") else 0 for k,v in self.loop.asked.items()}; self.loop.wish(d); self.assertEqual(1,len(self.get("owner","advisors")["questions"]))
     def test_the_next_attempt_gets_the_advice_marked_and_nobody_elses(self):
         self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
         self.assertEqual(self.get("w","advisors/for/a"),dict(name=None,text=None)); r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
