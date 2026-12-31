@@ -203,20 +203,26 @@ def differences(copy,get,kept=None):
         if kept is not None: kept += [f"{kind}, ID {id}" for id in ours if id in page["yours"]]
     return wrong
 def check(copy,http,token):
-    """JOB-04 STORE-9. Reads only. True when Atlas holds every decision and answer of the copy, or the owner's own change of it."""
+    """JOB-04 STORE-9. Reads only. True when Atlas holds every decision and answer of the copy, or the owner's own change and what this copy says beside it."""
     def get(path,also): return answer(http.get("/v1/job-search"+path,headers={"Authorization":"Bearer "+token}),also)
     kept = []
     try:
         last = get("",("last_import",))["last_import"]
         if last and copy.as_of<last["as_of"]: raise Problem(f"Atlas already took a newer copy, of {last['as_of']}. Use the newest one, as this one cannot show what is missing")
         wrong = differences(copy,lambda path:get("/"+path,("rows","after","yours")),kept)
+        heard = {f"{kind}, ID {row['id']}":row for kind in ("decisions","passes") for row in get(f"/records/{kind}?limit=1",("older",))["older"]}
     except NO_ANSWER as error: raise lost(error,"Nothing was compared, and nothing was changed") from None
     copy.unchanged()
+    said = {f"{kind}, ID {row['id']}":row for kind in ("decisions","passes") for row in copy.rows(kind)}
+    # A row the owner changed in Atlas hides what the older app said later, unless Atlas has that too.
+    late = [n for n in kept if n in said and said[n]!=heard.get(n)]; kept = [n for n in kept if n not in late]
     # Without its posting a decision says nothing. Whatever else differs, such as a rating, is not the owner's word.
-    firm = [w for w in wrong if w.startswith(("decisions,","passes,")) or (w.startswith("postings,") and w.endswith("missing"))]
+    needed = {f"postings, ID {row.get('job_id',row['id'])} is missing" for row in said.values()}
+    firm = [w for w in wrong if w.startswith(("decisions,","passes,")) or w in needed]
     print(f"Compared: {copy.counts['decisions']} decisions and {copy.counts['passes']} answers. Nothing was changed")
     if kept: print(f"{len(kept)} of them you changed in Atlas, or another copy of the same job, and Atlas keeps yours. The filter Differs from the older app shows those the older app changed too:\n"+"\n".join("  "+n for n in kept))
-    if rest := len(wrong)-len(firm): print(f"{rest} postings or ratings are newer or older in Atlas than in the copy. No decision depends on them")
+    if rest := len(wrong)-len(firm): print(f"{rest} postings or ratings differ or are not in Atlas. No decision depends on them")
+    firm += [n+" has a later word of the older app, beside your own change in Atlas" for n in late]
     if n := copy.left[CONTACT]: print(f"{n} x {CONTACT}, which Atlas does not take. Write down what you need of them first")
     print("Not looked at: files beside the older app's records, such as drafts and resumes")
     if firm: print(f"NOT EVERYTHING IS IN ATLAS: {len(firm)}. Import this copy with --update, then check again:\n"+"\n".join("  "+n for n in firm[:20]))

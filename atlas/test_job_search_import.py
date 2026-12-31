@@ -189,13 +189,19 @@ class Importing(ApiCase):
             self.assertEqual(before,everything()); self.assertNotRegex(said,"Sample Gardens|Called|555-0100|too little"); return said
         self.write(); said = say(code=1); self.assertIn("NOT EVERYTHING IS IN ATLAS: 7.",said); self.assertIn(f"decisions, ID {1:012x} is missing",said); self.assertIn(f"postings, ID {3:012x} is missing",said)
         self.bring(); said = say(); self.assertIn("Compared: 2 decisions and 2 answers",said); self.assertIn("Everything you decided",said); self.assertIn("2 x contact details",said); self.assertNotRegex(said,"NOT|you changed|password")
-        self.sql("UPDATE job_ratings SET rank=1"); said = say(); self.assertIn("2 postings or ratings are newer",said); self.assertIn("Everything you decided",said)
+        self.sql("UPDATE job_ratings SET rank=1"); said = say(); self.assertIn("2 postings or ratings differ",said); self.assertIn("Everything you decided",said)
         for sql,name in (("UPDATE job_decisions SET notes='x' WHERE status='applied'",f"decisions, ID {1:012x} differs"),("DELETE FROM job_passes WHERE id=4","passes, ID 4 is missing"),(f"DELETE FROM job_postings WHERE id='{3:012x}'",f"postings, ID {3:012x} is missing")):
             self.sql(sql); self.assertIn("  "+name,say(code=1))
         self.bring(update=True); say()
         self.change(1,status="offer"); said = say(); self.assertIn("1 of them you changed in Atlas",said); self.assertIn(f"  decisions, ID {1:012x}\n",said)
         self.write({**ROWS,"decisions":[dict(ROWS["decisions"][0],status="rejected"),ROWS["decisions"][1],decided(2,notes="Portal password: hunter2hunter2")]},contact="",end="2026-12-30T10:00:00+00:00")
-        said = say(code=1); self.assertIn("NOT EVERYTHING IS IN ATLAS: 1.",said); self.assertEqual(1,said.count("looks like it holds a password")); self.assertNotRegex(said,"Write down|hunter2"); self.bring(update=True); say()
+        said = say(code=1); self.assertIn("NOT EVERYTHING IS IN ATLAS: 2.",said); self.assertEqual(1,said.count("looks like it holds a password")); self.assertNotRegex(said,"Write down|hunter2"); self.bring(update=True); say()
+        # What the older app said after the last import is not hidden by the owner's own change in Atlas, nor by what waits beside it.
+        last = [dict(ROWS["decisions"][0],status="rejected",notes="Other words"),ROWS["decisions"][1]]; at = "2026-12-30T11:00:00+00:00"
+        self.write({**ROWS,"decisions":last},end=at); said = say(code=1); self.assertIn("NOT EVERYTHING IS IN ATLAS: 1.",said); self.assertIn(f"  decisions, ID {1:012x} has a later word",said); self.assertNotIn("you changed in Atlas",said)
+        self.bring(update=True); self.assertIn("1 of them you changed",say()); last[0]["status"] = "closed"; self.write({**ROWS,"decisions":last},end=at); self.assertIn("has a later word",say(code=1)); self.bring(update=True); say()
+        self.change(3,take_back=1); say(); self.write({**ROWS,"decisions":last,"passes":[dict(ROWS["passes"][0],note="More words"),ROWS["passes"][1]]},end=at); self.assertIn("  passes, ID 1 has a later word",say(code=1)); self.bring(update=True); say()
+        self.write({**ROWS,"decisions":last,"passes":[dict(ROWS["passes"][0],note="More words"),ROWS["passes"][1]],"postings":[*ROWS["postings"],one(5)],"ratings":[*ROWS["ratings"],rated(5)]},end=at); said = say(); self.assertIn("2 postings or ratings differ or are not",said)
         self.write(); self.assertIn("already took a newer copy",say(code=1))
         class Gone(Reads):
             def get(me,*a,**k): raise httpx.ReadTimeout("x")
