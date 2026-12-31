@@ -1,15 +1,16 @@
 """What Job Search asks of the owner today (JOB-12): a few postings to decide about, the next steps, and where each application stands.
 
-It only reads what job_search.py keeps and stores nothing, so what it leaves out of the picks is still in the list.
+It only reads what job_store.py keeps and stores nothing, so what it leaves out of the picks is still in the list.
 """
 import json
 from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Header, Query
-import core, job_search
+import core, job_decisions, job_list, job_store
+from adapters.jobsearch import gate
 from adapters.jobsearch.posting import company_key
 from core import authenticate, fail, store
 from job_records import Moment
-from job_search import lead, words_of
+from job_store import lead, words_of
 
 router = APIRouter(prefix="/v1/job-search")
 GOAL,LEARNS,QUIET,SOON,SAME_WORK = 5,90,7,7,3        # picks a day, days a reason counts, days without an answer, days ahead, refusals of one kind
@@ -67,11 +68,22 @@ def decided_since(c,since):
         before,after,*_ = json.loads(what)
         if after and not before: first.setdefault(lead(c,job),after)
     return len(first)
-def candidates(c,every,known):
+LIMITS = ("limit_pay","limit_years","limit_drive","limit_title")
+def beyond(p,r,s):
+    """The first of the owner's limits that a posting is known to be beyond, or None (JOB-13)."""
+    if not s: return None
+    most,drive = paid(r),r["near_min"] if p["local"] else r["commute_min"]
+    if most and most<s["pay"]["floor"]: return "limit_pay"
+    if r["yoe"] is not None and r["yoe"]>s["years"]["max"]: return "limit_years"
+    if r["work_mode"]!="remote" and drive is not None and drive>s["commute"]["max"]: return "limit_drive"
+    # As at a fetch: "senior" is let through only in the owner's own kinds of work, where the posting is known to ask for few years.
+    out,senior = gate.title_exclusion(p["title"],s)
+    if out or senior and (r["family"]=="adjacent" or r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"
+def candidates(c,every,known,own):
     against,left,found = lessons(c,known),{},[]
     for p in every:
         if not worth(p): continue
-        if why := against(known[p["id"]]): left[why] = left.get(why,0)+1
+        if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left[why] = left.get(why,0)+1
         else: found.append(p)
     found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); found.sort(key=lambda p:(p["verdict"]=="apply",p["rank"]),reverse=True)
     return found,left
@@ -99,7 +111,7 @@ def next_day(text):
 def standings(c,every,day,since):
     """(applications, saved postings with a next step). A job has one decision, the one the list shows, whichever copy it is on."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
-    held = {row["id"]:row for row in job_search.rows(c,"decisions")}
+    held = {row["id"]:row for row in job_store.rows(c,"decisions")}
     heads = {p["id"] for p in every if not p["duplicate_of"]}      # a copy of a copy is on no other line, so it has its own
     for p in every:
         row = held.get(p["decided_on"] or p["id"])
@@ -133,13 +145,13 @@ def the_day(day:date,since:Moment,goal:int=Query(GOAL,ge=1,le=1000),authorizatio
     with store(False) as c:
         authenticate(c,authorization,"owner")
         if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
-        every,known = job_search.shown(c),facts(c)
-        found,left = candidates(c,every,known); decided = decided_since(c,since)
-        _,own,problem = job_search.saved(c); own = own or {}
-        picks,hiding = [],job_search.hidings(c)
+        every,known = job_list.shown(c),facts(c)
+        _,own,problem = job_store.saved(c); own = own or {}
+        found,left = candidates(c,every,known,own); decided = decided_since(c,since)
+        picks,hiding = [],job_decisions.hidings(c)
         for p in few(found,max(0,goal-decided)):
             r = known[p["id"]]
-            picks.append(dict(job_search.reasons(c,p),version=job_search.standing(c,p,hiding)["version"],new=p["first_seen"]>=since,yearly=paid(r),years=r["yoe"],mode=r["work_mode"],
+            picks.append(dict(job_list.reasons(c,p),version=job_decisions.standing(c,p,hiding)["version"],new=p["first_seen"]>=since,yearly=paid(r),years=r["yoe"],mode=r["work_mode"],
                 commute=r["near_min"] if p["local"] else r["commute_min"],have=words_of(r["kw_hits"]),missing=words_of(r["kw_missing"]),compared=r["kw_missing"] is not None))
         applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])

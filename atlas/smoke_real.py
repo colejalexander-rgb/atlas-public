@@ -1,7 +1,7 @@
 """An installed Atlas, with the practice parts left out: only real things, and Apps one tap away on a phone. PAGE-01."""
 import json, sys, tempfile, urllib.error, urllib.request
 from datetime import datetime, timezone
-from browser_case import TOKEN, browser, comes, looks, picture, server, sideways, sign_in, tab
+from browser_case import PATIENCE, TOKEN, browser, comes, looks, picture, server, sideways, sign_in, tab
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     asked = []; page.on("request",lambda r:asked.append(r.url))
     # Also with no answer from the demo address, the page holds nothing made up.
     page.route("**/state",lambda route:route.abort())
-    page.set_default_timeout(8000); page.goto(url); page.locator("#signin").wait_for()
+    page.set_default_timeout(PATIENCE*1000); page.goto(url); page.locator("#signin").wait_for()
     expect(comes(header.inner_text,"Live data")=="Live data","the header before the sign-in: "+header.inner_text())
     expect(not any(page.locator(s).is_visible() for s in ("nav","#view","#demo-row")),"the old demo is shown")
     expect(not any(w in body() for w in ("Reset demo","Sandbox","pretend","Sample data")),"made-up words before the sign-in: "+body()[:300])
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     for name in want:
         go(name)
         if name=="Apps":
-            expect(apps()==["Job Search","Finance","Burble","Resale test"],f"the apps: {apps()}")
+            expect(apps()==["Job Search","Finance","Burble","Income experiments"],f"the apps: {apps()}")
             for app in apps():
                 page.locator("#apps").get_by_text(app,exact=True).click(); page.wait_for_timeout(200)
                 expect(not [w for w in MADE_UP if w in body()],f"{app}: {[w for w in MADE_UP if w in body()]}"); expect(header.inner_text()=="Live data",f"{app}: {header.inner_text()}")
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     # REAL-7: GigCheck comes back with its first shift, and the app that was open stays open.
     go("Apps"); page.locator("#apps").get_by_text("Finance",exact=True).click()
     call(url,"gig/shifts",id="made-up",day="2026-12-20",platform="Spark",gross_cents=10000,miles100=6000,minutes=240); reread()
-    expect(apps()==["Job Search","GigCheck","Finance","Burble","Resale test"],f"after a shift: {apps()}")
+    expect(apps()==["Job Search","GigCheck","Finance","Burble","Income experiments"],f"after a shift: {apps()}")
     expect(page.locator("#apps [aria-current=true]").inner_text()=="Finance","the open app moved")
     expect("GigCheck" in found("GigCheck"),"search does not offer GigCheck again")
     # REAL-2, REAL-4 and REAL-5: each section joins once there is something for it, and samples are named.
@@ -128,12 +128,12 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     page.click("#search"); page.locator("#keys summary").wait_for()
     expect(not page.evaluate(SMALL),f"the search: under 44 pixels {page.evaluate(SMALL)}"); page.click("#find-close"); page.wait_for_timeout(600)
     # REAL-6: the bar and the sizes, in both themes. REAL-8: the controls stay in reach.
-    for name in ("Today","Agents","Status","Job Search","GigCheck","Finance","Burble","Resale test","More","Services","Development","Home","Network","Records"):
+    for name in ("Today","Agents","Status","Job Search","GigCheck","Finance","Burble","Income experiments","More","Services","Development","Home","Network","Records"):
         for width,theme in looks(page,(320,390,768,1440)):
             if name=="More":
                 go("Status")
                 if width<700: page.locator("#tabs .more").click()
-            elif name in ("Job Search","GigCheck","Finance","Burble","Resale test"): go("Apps"); page.locator("#apps").get_by_text(name,exact=True).click()
+            elif name in ("Job Search","GigCheck","Finance","Burble","Income experiments"): go("Apps"); page.locator("#apps").get_by_text(name,exact=True).click()
             else: go(name)
             page.wait_for_timeout(150); where = f"{name} {width} {theme}"
             expect(not sideways(page),where+" scrolls sideways")

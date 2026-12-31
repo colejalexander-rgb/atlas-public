@@ -53,15 +53,19 @@ def browser(safari=False):
         try: yield b
         finally: b.close()
 
-def comes(read,want,seconds=8):
+PATIENCE = 20      # seconds. GitHub's computers can stand still for longer than eight
+def comes(read,want,seconds=PATIENCE):
     """What read gives, once it is what is wanted or the time is up. For a page that is still redrawing."""
     end = time.time()+seconds
     while (seen := read())!=want and time.time()<end: time.sleep(.05)
     return seen
+def caught(page,requests,many):
+    """How many requests a route has caught, once there are that many. Playwright hands them over only while it is asked something."""
+    return comes(lambda:(page.evaluate("1"),len(requests))[1],many)
 
 def sign_in(page,url,token=TOKEN,to="Status"):
     """Signed in, with one section open. Atlas itself opens on Today (to=None)."""
-    page.set_default_timeout(8000); page.goto(url)
+    page.set_default_timeout(PATIENCE*1000); page.goto(url)
     page.fill("#token",token); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for()
     if to: tab(page,to).click()
 
@@ -82,6 +86,10 @@ def tab(page,name):
 def section(page,name,app=None):
     tab(page,name).click()
     if app: page.locator("#apps").get_by_text(app,exact=True).click()
+
+def all_jobs(page):
+    """Job Search's list of every posting. It opens on Today once it holds any."""
+    page.locator(".jobviews").get_by_text("All jobs",exact=True).click()
 
 def sideways(page): return page.evaluate("document.documentElement.scrollWidth>innerWidth")
 

@@ -3,7 +3,7 @@ Every job board is pretend and everything is made up."""
 import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from browser_case import TOKEN, browser, looks, picture, section, sideways, sign_in
+from browser_case import TOKEN, all_jobs, browser, looks, picture, section, sideways, sign_in
 import job_records, test_job_search as kept
 from test_job_fetch import lists
 
@@ -12,8 +12,8 @@ def expect(ok,what): problems.append(what) if not ok else None
 SMALL = "[...document.querySelectorAll('#fetch button,#fetch summary')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent)"
 CUT = "[...document.querySelectorAll('#fetch *')].filter(n=>n.offsetParent&&n.scrollWidth>n.clientWidth+1&&getComputedStyle(n).display!=='inline'&&getComputedStyle(n).display!=='list-item').map(n=>n.tagName)"
 # The server's job boards are those of the tests. Nothing leaves this computer.
-START = """import sys,httpx,uvicorn,app,job_sources as s,test_job_fetch as t
-sites = t.Sites(); sites.broken = dict(lever=(500,b'',{})); s.TRANSPORT = httpx.MockTransport(sites); s.GAP = s.SLOW_GAP = 0.05; app.READ_WAIT = app.WRITE_WAIT
+START = """import sys,httpx,uvicorn,app,storage,job_sources as s,test_job_fetch as t
+sites = t.Sites(); sites.broken = dict(lever=(500,b'',{})); s.TRANSPORT = httpx.MockTransport(sites); s.GAP = s.SLOW_GAP = 0.05; storage.READ_WAIT = storage.WRITE_WAIT
 uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),log_level='critical')"""
 
 @contextmanager
@@ -96,7 +96,7 @@ with browser() as b:
                 answer = route.fetch(); route.fulfill(response=answer,json={**answer.json(),**more})
             page.route("**/v1/job-search/find",lambda r:changed(r,dict(as_of="2026-12-29T09:00:00+00:00")))
             page.route("**/v1/job-search/fetch",(lambda said:lambda r:changed(r,dict(problem=said)))(problem))
-            sign_in(page,url); section(page,"Apps"); page.locator("#hunt").get_by_text(words).wait_for()
+            sign_in(page,url); section(page,"Apps"); all_jobs(page); page.locator("#hunt").get_by_text(words).wait_for()
             expect(("Atlas also fetches" in page.locator("#hunt").inner_text())==(problem is None),f"FETCH-8 what the list says with problem {problem}"); page.close()
     # RATE-2. Settings without a rating part: fetching goes on, and the card and the posting say why nothing is rated.
     with atlas(True) as url:
@@ -143,7 +143,7 @@ with browser() as b:
         def partly(route):
             answer = route.fetch(); route.fulfill(response=answer,json={**answer.json(),"last":last})
         page.route("**/v1/job-search/fetch",partly); sign_in(page,url); section(page,"Apps"); card = page.locator("#fetch")
-        card.get_by_text("2 employers only partly read: the site asked Atlas to slow down. 28 postings left for the next fetch.",exact=False).wait_for()
+        card.get_by_text("2 sources only partly read: the site asked Atlas to slow down. 28 postings left for the next fetch.",exact=False).wait_for()
         expect("failed" not in card.inner_text(),"FETCH-10 a partly read employer is called failed"); every(page,"partly"); page.close()
     # A card opened while a run goes on is asked for at once, not after the run.
     with atlas(True) as url:

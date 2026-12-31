@@ -3,7 +3,7 @@ Atlas itself is the real one, in this program, so a message goes the whole way: 
 import json, os, socket, tempfile, threading, time
 from unittest.mock import patch
 import httpx, uvicorn
-from browser_case import TOKEN, browser, comes, looks, picture, section, sideways, sign_in
+from browser_case import TOKEN, browser, caught, comes, looks, picture, section, sideways, sign_in
 from test_push import HOST, Phone, b64
 import app, core, push
 
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
     press(page,"Turn on alerts"); shows(page,"Alerts are on. Send a test alert to see one."); page.get_by_text("Problems ring on your phone").wait_for(); expect(page.evaluate("window.pressed"),"the phone was not asked straight from the press")
     expect(page.evaluate("window.given")==[True,list(push.unb64(push.public()))],"the key given to the phone"); [made] = push.status()["devices"]; phone = page.phones[-1]
     expect(made["id"]==page.evaluate("async e=>pushId({endpoint:e})",phone.endpoint)==push.name(phone.endpoint),"the phone and Atlas work out another id")
-    expect(page.evaluate("document.activeElement!==document.body"),"the keyboard lost its place")
+    expect(comes(lambda:page.evaluate("document.activeElement!==document.body"),True),"the keyboard lost its place")
     press(page,"Send a test alert"); shows(page,"It should arrive in a few seconds."); expect(phone.open(apple.asked[-1].content)["notification"]["body"]=="Alerts work on this phone.","the test alert"); shows(page,"last sent"); every(page,"on")
 
     # A real notice rings by itself, and the page says that it did.
@@ -92,7 +92,13 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
     # Off from another device, seen here, and on again.
     pc.click("#connect"); shows(pc,"Turned on"); expect("taken off" not in pc.card.inner_text(),"an old note stays"); press(pc,"Turn off"); shows(pc,"Alerts are off on that phone."); page.click("#connect"); shows(page,"Atlas no longer sends to this phone"); press(page,"Turn on again"); shows(page,"Alerts are on.")
     # The page asks again by itself, and what a press said goes once it is no longer so. Words that still hold stay, and so does the keyboard.
-    idle = device(clock=True); press(idle,"Turn on alerts"); shows(idle,"Alerts are on."); [mine] = [d["id"] for d in push.status()["devices"] if d["id"]==push.name(idle.phones[-1].endpoint)]
+    # While the rest of the page is still being read, the new card is there already. It is drawn once, so a press or the keyboard on it is safe.
+    idle = device(clock=True); slow = []; idle.route("**/v1/updates",lambda r:slow.append(r)); idle.evaluate("window.draws=0;new MutationObserver(()=>window.draws++).observe(document.querySelector('#push'),{childList:true})")
+    press(idle,"Turn on alerts"); first = idle.card.get_by_role("button",name="Send a test alert",exact=True); first.focus(); shows(idle,"Alerts are on."); idle.evaluate("window.kept=document.activeElement"); caught(idle,slow,1)
+    for r in slow: r.continue_()
+    idle.locator("#push button:disabled").first.wait_for(state="detached"); idle.unroute("**/v1/updates"); idle.evaluate("showPush()")
+    expect(idle.evaluate("window.draws")==1 and idle.evaluate("window.kept===document.activeElement"),f"one press draws the card {idle.evaluate('window.draws')} times, and the keyboard is on {idle.evaluate('document.activeElement.textContent')!r}")
+    shows(idle,"Alerts are on."); [mine] = [d["id"] for d in push.status()["devices"] if d["id"]==push.name(idle.phones[-1].endpoint)]
     idle.card.get_by_role("button",name="Send a test alert",exact=True).focus(); idle.evaluate("window.kept=document.activeElement"); idle.evaluate("showPush()"); shows(idle,"Alerts are on."); expect(idle.evaluate("window.kept===document.activeElement"),"the card was drawn again for nothing")
     push.remove(mine); idle.clock.fast_forward(31000); shows(idle,"Atlas no longer sends to this phone"); expect("Alerts are on." not in idle.card.inner_text(),"old words stay")
     idle.route("**/v1/push",lambda r:r.abort()); idle.clock.fast_forward(31000); shows(idle,"Whether alerts are on is unknown."); idle.unroute("**/v1/push"); idle.clock.fast_forward(31000); shows(idle,"Press Turn on again.")

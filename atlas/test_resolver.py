@@ -1,5 +1,5 @@
 """The home DNS page: honest readings, one alert per problem, and changes that stay simulated."""
-import json
+import json, storage
 import os
 import unittest
 from unittest import mock
@@ -189,7 +189,7 @@ class NextDns(Dns):
         import app
         self.report()
         for name in ("kind","queries_month"): self.sql(f"ALTER TABLE resolvers DROP COLUMN {name}")
-        app._initialized = None
+        storage._initialized = None
         r = self.one(); self.assertEqual(("pihole","answering",200,None),(r["kind"],r["state"],r["queries_total"],r["queries_month"]))
 
 class Changes(Dns):

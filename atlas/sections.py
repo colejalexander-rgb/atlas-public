@@ -30,15 +30,15 @@ def sections(c,actor):
 def apps(c,actor):
     """The apps to show this sign-in, in order."""
     owner = actor=="owner"
-    if practice(): return ["Job Search","GigCheck","Finance",*(["Burble","Resale test"] if owner else [])]
+    if practice(): return ["Job Search","GigCheck","Finance",*(["Burble","Income experiments"] if owner else [])]
     if not owner: return []
     # GigCheck is set aside until it holds a shift. A removed one counts, so that it can still be put back.
-    # The resale test is always offered: its page is where the first item is typed.
-    return ["Job Search",*(["GigCheck"] if holds(c,"SELECT 1 FROM gig_shifts") else []),"Finance","Burble","Resale test"]
+    # Income experiments is always offered: its page is where the first item is typed.
+    return ["Job Search",*(["GigCheck"] if holds(c,"SELECT 1 FROM gig_shifts") else []),"Finance","Burble","Income experiments"]
 
 def names(c):
     """The names of the real hosts, resolvers and services, and those of the sample ones."""
-    import services      # here, because app.py reads this file before the database it needs is set up
+    import services      # here, because it needs core.py, which reads this file first
     def of(simulated): return {n for n, in c.execute("""SELECT source FROM readings WHERE json_extract(envelope,'$.simulated')=:s
         UNION SELECT name FROM resolvers WHERE simulated=:s UNION SELECT name FROM services WHERE simulated=:s
         UNION SELECT id FROM services WHERE simulated=:s""",dict(s=simulated))}

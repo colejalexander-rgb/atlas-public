@@ -4,7 +4,7 @@ import json, os, re, shutil, sqlite3, unittest
 from contextlib import closing
 from pathlib import Path
 from api_case import ApiCase
-import app, handoff, ledger, recovery
+import app, handoff, ledger, recovery, storage
 import ledger_shape, test_gig, test_job_search, test_ledger_edit, test_income, test_resale      # for their made-up records
 
 HERE = Path(__file__).parent
@@ -24,6 +24,7 @@ LIVE = dict(
     approvals=f"INSERT INTO approvals VALUES('a','phone','restart','desktop',1,'approved',1,{FAR})",
     providers="UPDATE providers SET enabled=1 WHERE name='claude'",
     crew="INSERT INTO crew VALUES('a',1,'A','x','staff','claude',NULL,10,1,NULL,NULL)",
+    allowance_readers="UPDATE allowance_readers SET reader='phone' WHERE provider='claude'",
     planned=f"INSERT INTO planned VALUES('box',{FAR})",
     planned_log=f"INSERT INTO planned_log VALUES('box',1,{FAR},'owner')",
     readings="INSERT INTO readings VALUES('box','w','r',1,'{}')",
@@ -44,7 +45,7 @@ NO_APP = set("""job reminders events request_log audit project_memory project_hi
 class Tables(ApiCase):
     def setUp(self):
         super().setUp()
-        with app.db() as c: handoff.ready(c,1)   # the inbox is made only when a note is first staged
+        with storage.db() as c: handoff.ready(c,1)   # the inbox is made only when a note is first staged
     def dump(self,path):
         c = sqlite3.connect(path)
         try: return {t:c.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall() for t, in c.execute(NAMES).fetchall()}
