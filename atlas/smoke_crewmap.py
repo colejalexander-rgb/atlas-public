@@ -1,7 +1,7 @@
 """MAP-6 to MAP-9 and CREW-7 to CREW-9 in Chromium: the agent map on a real loop's messages, when crowded, late, offline and read-only."""
 import os, sys, tempfile, time
 from acceptance import OWNER
-from browser_case import browser, looks, picture, section, sideways, sign_in
+from browser_case import browser, comes, looks, picture, section, sideways, sign_in
 import agents, loop
 
 problems = []
@@ -35,6 +35,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
         section(page,"Agents"); page.get_by_text("No agent is set up yet.",exact=False).wait_for(); page.get_by_text("Map of messages").click()
         # CREW-7: the owner adds one here. It is off, chosen and has the keyboard. A refusal keeps what was typed.
         def save(): page.get_by_text("Save agent").focus(); page.keyboard.press("Enter")
+        def revision(): return page.evaluate("crew.data.nodes.find(n=>n.id==='fixer').agent.revision")   # what a press of the switch would send
         page.get_by_text("Add or change an agent").click(); save(); page.locator(".settings").get_by_text("Give the agent a name",exact=False).wait_for(); page.get_by_label("Agent name").fill("Note keeper"); page.get_by_label("What it does").fill("Keeps notes."); page.get_by_label("AI provider").select_option("codex"); page.get_by_label("Second choice, when").select_option("codex")
         page.evaluate("checkStatus()"); page.wait_for_timeout(300); save(); page.locator(".settings").get_by_text("The fallback must be another provider").wait_for(); expect(page.get_by_label("Agent name").input_value()=="Note keeper" and page.get_by_label("What it does").input_value()=="Keeps notes.","a check or a refusal wipes what was typed")
         page.get_by_label("Second choice, when").select_option("claude"); page.get_by_label("Share of the week").fill("150"); save(); page.locator(".settings").get_by_text("a number from 0 to 100",exact=False).wait_for(); page.get_by_label("Share of the week").press_sequentially("1-2"); page.get_by_label("What it does").press("Enter"); save(); page.wait_for_timeout(200); expect(who(page,"Note keeper").count()==0,"a share that is not a number is accepted")
@@ -83,7 +84,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
         page.get_by_label("What it does").fill("Half typed"); fixer = next(n["agent"] for n in g.s.ok("crew/map")["nodes"] if n["id"]=="fixer"); g.s.ok("crew/idle/switch",dict(revision=3,enabled=True)); page.evaluate("loadAgents()"); page.wait_for_timeout(300)
         expect(page.get_by_label("What it does").input_value()=="Half typed" and "elsewhere" not in page.locator(".settings").inner_text(),"news about another agent wipes the form"); page.locator(".talk").get_by_text("Switch off Fixer").click(); page.get_by_text("Switch on Fixer").wait_for(); expect(page.get_by_label("What it does").input_value()=="Half typed","its own switch wipes the form")
         g.s.ok("crew/fixer/change",dict(revision=fixer["revision"]+1,name="Fixer",duty="From elsewhere",part="staff",provider="codex",fallback=None,share_pct=0)); save(); page.locator(".settings").get_by_text("This agent changed",exact=False).wait_for(); page.evaluate("loadAgents()"); page.get_by_text("Fixer was changed elsewhere",exact=False).wait_for(); expect(page.get_by_label("What it does").input_value()=="Half typed","a refusal loses the text")
-        page.get_by_text("Undo my typing",exact=True).click(); expect(page.get_by_label("What it does").input_value()=="From elsewhere" and page.get_by_label("AI provider").input_value()=="codex","undo does not load the new settings"); save(); page.wait_for_timeout(300); page.get_by_text("Switch on Fixer").click(); page.get_by_text("Switch off Fixer").wait_for(); g.s.ok("crew/idle/switch",dict(revision=4,enabled=False))
+        page.get_by_text("Undo my typing",exact=True).click(); expect(page.get_by_label("What it does").input_value()=="From elsewhere" and page.get_by_label("AI provider").input_value()=="codex","undo does not load the new settings"); was = revision(); save(); expect(comes(revision,was+1)==was+1,"the page never shows the saved agent"); page.get_by_text("Switch on Fixer").click(); page.get_by_text("Switch off Fixer").wait_for(); g.s.ok("crew/idle/switch",dict(revision=4,enabled=False))
         count(page,"Builder","Checker").click(); page.locator(".talk .item").first.wait_for()
         for width,theme in looks(page):
             page.wait_for_timeout(60); expect(not sideways(page),f"{width} {theme} scrolls sideways"); bad = page.evaluate(OVERLAP); expect(not bad,f"{width} {theme}: {bad[:4]}"); picture(page,f"agents-{width}-{theme}")
