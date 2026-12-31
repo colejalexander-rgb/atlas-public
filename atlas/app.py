@@ -21,7 +21,7 @@ from time import monotonic
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = ("worker_api","briefs","pool","workflow","modes","presence","schedules","monitor","controls","limits","results","reviews","pauses","costs","fuel","alerts","power","metrics","appviews",
-           "usage","radio","compare","projects","resolver","features","feature_steps","walkthrough","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_fetch","ledger","ledger_edit","bank","burble","resale","push")
+           "usage","radio","compare","projects","resolver","features","feature_steps","walkthrough","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_day","job_fetch","ledger","ledger_edit","bank","burble","resale","push")
 
 _init_lock = Lock()
 
