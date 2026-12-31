@@ -177,7 +177,7 @@ async function loadTalk(more=0){
  }catch(e){if(old())return;crew.talk={error:e.message}}
  drawTalk()
 }
-function lostAgents(why){lostAdvisors(why);crew.data=crew.talk=crew.ways=null;crew.read.clear();crew.drawn='';crew.asked++;crew.listed++;agentsBox.replaceChildren(...(why?[el('h2','Agents'),el('p',why)]:[]))}
+function lostAgents(why){lostAdvisors(why&&'The advisors are not current either.');crew.data=crew.talk=crew.ways=null;crew.read.clear();crew.drawn='';crew.asked++;crew.listed++;agentsBox.replaceChildren(...(why?[el('h2','Agents'),el('p',why)]:[]))}
 async function loadAgents(){
  await Promise.all([askAgents(),loadAdvisors()])
  // A press rebuilds the section. The keyboard goes to the switch, which has another name by now, or to the agent just saved.
