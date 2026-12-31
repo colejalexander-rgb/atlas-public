@@ -801,11 +801,13 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
 
+**Load boards.** Under **Load boards** stand the drop zones you marked **Always list it**. **Open load board** opens Burble's own live page in a new tab. The same link is in each drop zone when you open its row. Some drop zones don't show their board to the public.
+
 **Try it.** In the `burble` folder, with Node, a free program that runs this kind of code:
 
     node test.js
 
-**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not in Atlas.
+**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not shown inside Atlas, because Burble's terms don't let another program copy them without written consent.
 
 ### Parked projects
 
