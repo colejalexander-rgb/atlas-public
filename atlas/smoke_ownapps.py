@@ -1,6 +1,6 @@
 """Job Search and Finance together in Chromium: both hold the owner's own made-up records, and neither shows to another sign-in.
 After signing out nothing that was read or typed is left, from any section or app."""
-import json, re, sys, tempfile, urllib.request
+import json, re, sys, tempfile, time, urllib.request
 import job_records
 from browser_case import TOKEN, all_jobs, browser, comes, looks, picture, section, server, sideways, sign_in
 from smoke_today import fill
@@ -36,6 +36,20 @@ def leaves(page):
     cdp = page.context.new_cdp_session(page); names = cdp.send("Runtime.globalLexicalScopeNames")["names"]; cdp.detach()
     return page.evaluate(f"({LEAVES})({{{','.join(names)}}})")
 
+def watched(page):
+    """Waits until the page has asked for nothing for a moment. Playwright's own wait returns at once after the first load."""
+    going = {}; last = [time.time()]
+    def on(r): going[r] = last[0] = time.time()
+    def off(r): going.pop(r,None); last[0] = time.time()
+    page.on("request",on); page.on("requestfinished",off); page.on("requestfailed",off)
+    def quiet(seconds=20):
+        end = time.time()+seconds; last[0] = time.time()
+        while time.time()<end:
+            page.wait_for_timeout(50)
+            if not going and time.time()-last[0]>.3: return
+        raise TimeoutError("still waiting for "+", ".join(r.url for r in going))
+    return quiet
+
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call(url,"job-search/import",import_id="a",as_of=AT,parts=1,counts=dict(postings=1,decisions=0,passes=0,ratings=0,locals=0)); call(url,"job-search/import/part",import_id="a",part=1,records=json.dumps(dict(postings=[POSTING]))); call(url,"job-search/import/finish",import_id="a")
     call(url,"ledger/import",records=json.dumps(LEDGER)); call(url,"gig/shifts",id="s",day="2026-12-20",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
@@ -55,9 +69,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         for width,theme in looks(page,(320,390,768,1440)): expect(not sideways(page),f"{app} {width} {theme} scrolls sideways"); picture(page,f"ownapps-{app.split()[0].lower()}-{width}-{theme}")
     # Coming back to Apps, and Refresh there, read the open app again. What is typed in the search and the month stay.
     page.set_viewport_size(dict(width=390,height=844))
-    page.on("request",lambda r:reads.append(r.url)); reads = []
+    page.on("request",lambda r:reads.append(r.url)); reads = []; quiet = watched(page)
     for app,path in (("Finance","/v1/ledger/screen"),("Burble","/v1/burble")):
-        section(page,"Apps",app); page.wait_for_load_state("networkidle"); reads.clear(); count = lambda:(page.wait_for_timeout(50),sum(u.endswith(path) for u in reads))[1]
+        section(page,"Apps",app); quiet(); reads.clear(); count = lambda:(page.wait_for_timeout(50),sum(u.endswith(path) for u in reads))[1]
         if app=="Finance": page.locator("#fin input[type=search]").fill("Paper")
         for how in (lambda:(section(page,"Status"),section(page,"Apps")),lambda:page.click("#connect")):
             before = count(); how(); expect(comes(count,before+1)==before+1,f"{app} is not read again")
@@ -84,22 +98,22 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
     wishes = dict(minimumCeilingFt=8000,maximumWindKt=18,maximumPrecipChance=30,minimumVisibilitySm=5)
     call(url,"burble/import",replace=True,places=json.dumps([dict(name="ZZ field",dzId=1,lat=12.5,lon=-30.2)]),settings=json.dumps(dict(homeLat=12.3456,homeLon=-30.4567,maxDistanceMi=175,preferences=wishes,boards=[],hiddenDzIds=[],dzOverrides={})))
     call(url,"memory",revision=1,project="ZZNOTE",note="zz private note"); call(url,"services",id="zz-service",name="ZZ service",group="Apps",address=None,host="zz-host"); call(url,"services/sample"); call(url,"features/walkthrough",step="start")
-    clean = b.new_page(); clean.set_default_timeout(8000); clean.goto(url); clean.wait_for_load_state("networkidle"); before = leaves(clean); expect(len(before)>300,f"the check sees only {len(before)} things")
+    clean = b.new_page(); quiet = watched(clean); clean.set_default_timeout(8000); clean.goto(url); quiet(); before = leaves(clean); expect(len(before)>300,f"the check sees only {len(before)} things")
     sign_in(clean,url,to=None); clean.locator(".hero h1").wait_for()
     for name in clean.evaluate("tabs"):
-        section(clean,name); clean.wait_for_load_state("networkidle")
+        section(clean,name); quiet()
         for button in ("History of ZZ service","List identities","View recent events (owner)","View denied requests (owner)"):
             if clean.get_by_text(button,exact=True).count() and clean.get_by_text(button,exact=True).first.is_visible(): clean.get_by_text(button,exact=True).first.click()
         clean.evaluate(TYPE)
     seen = set()
     for app in clean.evaluate("[...document.querySelectorAll('#apps button')].map(n=>n.textContent)"):
-        section(clean,"Apps",app); clean.wait_for_load_state("networkidle"); views = clean.locator("#ws-content [role=group]:not(#apps):visible button"); names = views.all_inner_texts()
+        section(clean,"Apps",app); quiet(); views = clean.locator("#ws-content [role=group]:not(#apps):visible button"); names = views.all_inner_texts()
         for view in names or [None]:
-            if view and views.get_by_text(view,exact=True).count(): views.get_by_text(view,exact=True).first.click(); clean.wait_for_load_state("networkidle")
+            if view and views.get_by_text(view,exact=True).count(): views.get_by_text(view,exact=True).first.click(); quiet()
             clean.evaluate(TYPE); seen.add((app,view))
     expect({("Income experiments","Surplus auctions"),("Job Search","All jobs"),("Burble","Settings"),("GigCheck","Shifts")}<=seen,f"not every view of the apps was opened: {seen}")
-    clean.click("#dock-open"); clean.wait_for_load_state("networkidle"); clean.keyboard.press("Escape"); section(clean,"Agents"); clean.get_by_label("Agent, feature or task").fill("s"); clean.locator(".agent-card button").first.click(); clean.click("#search"); clean.fill("#find-text","zz"); clean.locator("#found .hit").first.wait_for(); clean.click("#find-close")
-    clean.wait_for_load_state("networkidle"); expect("zz private note" in leaves(clean),"the check does not see the records"); clean.wait_for_timeout(600); clean.click("#disconnect"); clean.locator("#token").wait_for(); clean.wait_for_timeout(300); left = [f"{way}: {x[:60]}" for x,way in leaves(clean).items() if x not in before]; left = [x for x in left if not KEPT.fullmatch(x)]
+    clean.click("#dock-open"); quiet(); clean.keyboard.press("Escape"); section(clean,"Agents"); clean.get_by_label("Agent, feature or task").fill("s"); clean.locator(".agent-card button").first.click(); clean.click("#search"); clean.fill("#find-text","zz"); clean.locator("#found .hit").first.wait_for(); clean.click("#find-close")
+    quiet(); expect("zz private note" in leaves(clean),"the check does not see the records"); clean.wait_for_timeout(600); clean.click("#disconnect"); clean.locator("#token").wait_for(); clean.wait_for_timeout(300); left = [f"{way}: {x[:60]}" for x,way in leaves(clean).items() if x not in before]; left = [x for x in left if not KEPT.fullmatch(x)]
     expect(not left,f"signing out leaves {len(left)} things in the page: {sorted(left)[:60]}"); clean.close()
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Job Search, GigCheck and Finance each show the owner's own records, and only to the owner. Signing out leaves nothing")
