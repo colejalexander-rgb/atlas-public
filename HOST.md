@@ -333,4 +333,41 @@ A new problem rings within about a minute of being noticed. What is over, or no 
 
 The keys and the phones are in push.json beside the database, in no backup. Restoring a backup on the same computer leaves them, and the phone goes on ringing. On a new computer turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
 
+## 11. Read the AI allowance by itself
+
+Atlas's fuel gauge believes a reading of the Claude or Codex allowance for one hour. A small program, install/allowance_reader.py, can send one every 20 minutes. It asks Claude Code and Codex, signed in by you on this computer, for the figures they show you. No model is asked, so it uses none of the allowance. It never opens their sign-in files and sends Atlas four figures: what is left of the week and of the five hours, and when each starts again. It has not been tried with a real account yet. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
+
+1. See what it can read. This sends nothing. Compare the figures with the account's own usage page. `--provider claude` or `--provider codex` asks only one.
+
+        python C:\Atlas\install\allowance_reader.py --print
+
+   "Not found" means that the program itself is not installed for this user. The desktop apps alone may not be enough.
+
+2. Make the reader's own sign-in and name it for each provider. Until it is named, Atlas refuses its readings. Leave out the line of a provider you do not want read:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        function Reader($who) { foreach ($r in (Invoke-RestMethod http://127.0.0.1:8876/v1/allowance -Headers @{Authorization="Bearer $owner"}).readers) { if ($r.provider -in $args) { Ask "allowance/$($r.provider)" @{revision=$r.revision; reader=$who} } } }
+        New-Item -ItemType Directory -Force $HOME\AtlasAllowance | Out-Null
+        (Ask identities @{name='allowance-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasAllowance\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasAllowance\token" /inheritance:d /q
+        Reader 'allowance-reader-1' claude
+        Reader 'allowance-reader-1' codex
+
+   The icacls line is explained in section 8. If the program says that other users can read the token, section 8 step 3 says how to take them off, with AtlasAllowance in place of AtlasReader.
+
+3. Send one, then look at **Usage** in Atlas:
+
+        python C:\Atlas\install\allowance_reader.py
+
+4. Every 20 minutes, once. To read only one, write `--provider claude` after the inner closing quote:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\allowance_reader.py"'
+        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 20)
+        Register-ScheduledTask "Atlas allowance" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)) -Force
+
+   `$HOME\AtlasAllowance\log.txt` has one line for each run, with the reason when something could not be read. After an hour without a reading the gauge, when it is on, holds agents back and says that its reading is old. You can still type one in.
+
+To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, and revoke allowance-reader-1 under **List identities**. After a restore repeat step 2 with a new name, such as `allowance-reader-2`.
+
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

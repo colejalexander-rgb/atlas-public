@@ -213,7 +213,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 | AG5a usage log | simulated | |
 | AG5b comparison | simulated | Two-week real comparison has not started |
 | AG5c failed run, retry, handoff | simulated | |
-| Weekly fuel gauge | simulated | atlas/fuel.py. Off by default. Readings are typed in. The Usage section shows it |
+| Weekly fuel gauge | simulated | atlas/fuel.py. Off by default. Readings are typed in, or sent by install/allowance_reader.py once the owner sets it up ([FUEL-03](process/specs/FUEL-03.md)), which no real account has tried. The Usage section shows it |
 | Custom agents with versions | simulated | atlas/versions.py. The owner writes, tries and puts a version in use. The Agents section of the page has it all. The checker follows its version too (atlas/checker.py), and a new one gives a second opinion first (atlas/opinions.py) |
 | Agents with switches, two groups and a changeable provider | simulated | atlas/crew.py. Off by default. The page shows them and has their switches |
 | Loop that keeps the agents working | simulated | atlas/loop.py. Fake programs only. Not installed anywhere |
