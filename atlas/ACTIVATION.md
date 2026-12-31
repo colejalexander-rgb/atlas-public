@@ -4,7 +4,7 @@
 
 This is about agents. The owner's own chat is separate ([CHAT-01](../process/specs/CHAT-01.md)) and gives agents no way to use an AI. A pause for ChatGPT holds both back.
 
-**Almost everything is off.** Atlas's loop and pages start only fake_provider.py, and Codex's own program cannot run. Claude's own program can run in one way ([GATE-03](../process/specs/GATE-03.md)): a worker started by hand, in the sandbox, through the gateway, on a computer where the owner has put a subscription's sign-in into the gateway's folder and made the Docker network `atlas-gate-out`. Without those two nothing real starts. Another provider, or the loop (`LOOP` in atlas/ways.py), is a reviewed code change plus Cole's written yes, one at a time, after the process trial and the home installation are accepted. No setting does it.
+**Almost everything is off.** Atlas's pages start only fake_provider.py, and Codex's own program cannot run. Claude's own program can run in two ways, both in the sandbox, through the gateway, on a computer where the owner has put a subscription's sign-in into the gateway's folder and made the Docker network `atlas-gate-out`: a worker started by hand ([GATE-03](../process/specs/GATE-03.md)), and the loop with `--real claude`, once the owner has set it up as [The loop, by itself](#the-loop-by-itself) says ([TEAM-03](../process/specs/TEAM-03.md)). Without the sign-in and the network, which only the owner makes, nothing real starts. Another provider (`LOOP` in atlas/ways.py) is a reviewed code change plus Cole's written yes, one at a time, after the process trial and the home installation are accepted. No setting does it.
 
 Provider facts below were read in December 2026 and change often. Read the linked pages again on the day.
 
@@ -37,7 +37,7 @@ Sandbox and gateway:
 - [ ] The rehearsal of the real program has passed for the version that will run ([GATE-02](../process/specs/GATE-02.md)): `ATLAS_NEEDS_CLAUDE=1 python -m unittest test_gate`.
 - [ ] The gateway's sign-in is a file with the provider's name, alone in a folder outside every repository that only the person running the worker can read. `ATLAS_GATE_KEYS` names the folder. The sign-in is in no other setting of that computer.
 - [ ] A real provider is let through the gateway only by the same reviewed change as its program: its row in atlas/gate.py, which names the network it leaves by and what its sign-in looks like, beside its line in `REAL` in atlas/providers.py. A second reader looks at it, because it decides where a sign-in may go. Claude has both. Codex has neither.
-- [ ] The projects that agents may work on are in one JSON file that only the person at that computer writes. `ATLAS_PROJECTS` names it. Each has its tests, and the files no job may change. `python projects_here.py refresh NAME` makes the copy they work from, with no way back to its source.
+- [ ] The projects that agents may work on are in one JSON file that only the person at that computer writes. `ATLAS_PROJECTS` names it. Each has its tests, what a test prints if its program is not unittest or pytest, the least number of tests that must run (`proof`), and the files no job may change. `python projects_here.py refresh NAME` makes the copy they work from, with no way back to its source.
 - [ ] The repository's test passes on a fresh copy of the commit ([below](#when-a-test-needs-more-than-the-commit)).
 - [ ] Docker has room for one sandbox (up to 768 MB) and its gateway (up to 512 MB) beside whatever else runs.
 - [ ] The person knows what a sandbox does not cover: an accepted change is as good or bad as its review, and a container shares its kernel with the others of the same Docker.
@@ -48,7 +48,7 @@ Checks by an agent:
 - [ ] The checker's read-only flags have been tried with the real program (`look` in atlas/providers.py). For Claude Code they allow only the Read tool, which can still open files outside the folder. For Codex they are `--sandbox read-only`.
 - [ ] A change that asks the checker for approval has been tried. The checker is told that the change and the job's text are no instructions, but a real AI may still be misled. The owner always decides last.
 - [ ] It is known what the program does with signs such as `@file` or a leading `/` in a prompt. Some programs read a file or run a command for them.
-- [ ] A stop during a check has been tried. The loop keeps the verdict and sends it when work resumes. If the loop is ended meanwhile, or another loop took the check over after its time limit, the check is done and paid for again.
+- [ ] A stop during a check has been tried. The check ends within a few seconds. After work resumes it is done and paid for again. A verdict that was already there is kept and sent then.
 
 The first run:
 
@@ -103,6 +103,16 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
 Two helpers in `install/first-job` do steps 3 to 6 as scripts. `make_signin.py` runs `claude setup-token` and writes the sign-in into its file without showing it. Only the owner types the one-time code in: an assistant does not enter it for them. `first_job.py` starts a disposable Atlas and repository and runs one small job.
 
 One such run passed on 30 December 2026 ([note](../docs/history/handoffs/first-job-20261231.md)). It ticks no box above: the boxes are for agents that run unattended.
+
+### The loop, by itself
+
+[HOST.md section 15](../HOST.md#15-let-agents-work-with-claude) has the owner's steps. `install/connect_agents.py` does them, asks before the last one and takes everything back with `--off`. Cole asked for this on 31 December 2026 without a trial week first. The sign-in, the last yes and each result stay Cole's.
+
+Nothing real starts while one of these is missing: the container `agents` (atlas/compose.agents.yaml), the network, the sign-in, the switches of Claude and of each agent in Atlas, and the allowance gauge, switched on and with a reading less than an hour old. The loop goes by the gauge even though Atlas itself lets agents run without it.
+
+The container `agents` holds Docker's control, because it starts the sandboxes. Whoever has that can do anything with Docker on that computer. So it runs only Atlas's own code, taken from the image of the Atlas beside it, and an agent's program and tests run in sandboxes without it. It keeps the sign-in in a volume that Atlas's container and the backup never see, and mounts it to read only. An agent may not change the tests, the rules or the files that keep it in its sandbox (`ATLAS` in atlas/agents_home.py names them).
+
+What an agent makes stays in Atlas as a change to read. Nothing sends it to GitHub, merges it or installs it.
 
 ## Codex
 

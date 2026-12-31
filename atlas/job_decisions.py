@@ -53,6 +53,13 @@ def current(c,req):
     if s["version"]!=req.version: fail(409,"What you decided about this posting has changed since this page read it. Nothing was saved")
     return p,s
 def teaches(reasons,note): return bool(job_records.LESSONS&{*reasons} or "other" in reasons and note)
+def shown_again(hiding):
+    """The answers that hid an employer, without that. What else they say stays."""
+    changed = []
+    for h in hiding:
+        rest = [r for r in words_of(h["reasons"]) if r!="company"]
+        changed.append(("passes",h["id"],dict(h,reasons=json.dumps(rest)) if teaches(rest,h["note"]) else dict(h,active=0)))
+    return changed
 def keep(c,on,what,changed):
     """Write the rows and the change itself. changed: (kind, ID or None for a new answer, the new row)."""
     n = c.execute("INSERT INTO job_changes(job_id,at,what,rows) VALUES(?,?,?,'')",(on,moment(),json.dumps(what))).lastrowid
@@ -92,11 +99,7 @@ def decide(req:Decide,authorization:str|None=Header(None)):
             keep(c,on,[stage,stage,"hide"],[("passes",None,answer(None,p,["company"]))])
         elif given.employer=="show":
             if not s["hiding"]: return dict(changed=0)
-            changed = []
-            for h in s["hiding"]:
-                rest = [r for r in words_of(h["reasons"]) if r!="company"]
-                changed.append(("passes",h["id"],dict(h,reasons=json.dumps(rest)) if teaches(rest,h["note"]) else dict(h,active=0)))
-            keep(c,on,[stage,stage,"show"],changed)
+            keep(c,on,[stage,stage,"show"],shown_again(s["hiding"]))
         else:
             row = dict(was,id=on,status=given.status or stage,lane=was["lane"] or ("bridge" if p["local"] else None))   # the older app's word for its local list
             if not row["status"]: fail(422,"Nothing was saved. Choose a status first")

@@ -38,7 +38,7 @@ jobs:
   sandbox:
     if: vars.ATLAS_CI_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +56,20 @@ jobs:
       - name: Try to get past the agents' gateway, and rehearse the real program against a stand-in
         run: ATLAS_NEEDS_BOX=1 ATLAS_NEEDS_CLAUDE=1 python -m unittest -v test_gate
         working-directory: atlas
+      - run: docker build -f atlas/box-atlas.Dockerfile -t atlas-box-atlas .
+      - name: Atlas's own tests run in the sandbox that its agents get
+        run: |
+          python - <<'EOF'
+          import subprocess, sys
+          sys.path.insert(0,"atlas")
+          import agents_home
+          from box import Box
+          with Box("atlas-box-atlas") as b:
+              b.put("."); sys.exit(subprocess.run(b.command(agents_home.ATLAS["tests"]["core"])).returncode)
+          EOF
+      - run: docker build -f atlas/Dockerfile -t atlas-agents-test-atlas . && docker build -f atlas/agents.Dockerfile -t atlas-agents-test-agents .
+      - name: Start the loop's home beside a made-up Atlas (TEAM-03)
+        run: cd install && ATLAS_NEEDS_AGENTS=1 python -m unittest -v test_agents_docker
   image:
     if: vars.ATLAS_CI_ENABLED == 'true'
     runs-on: ubuntu-latest

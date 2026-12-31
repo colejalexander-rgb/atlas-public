@@ -38,6 +38,10 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-20](specs/JOB-20.md) | Where Atlas looks for jobs can be changed on the page | installed | The owner's own use |
 | [JOB-21](specs/JOB-21.md) | Employers can be picked from a public list | installed | The public list, fetched once by the installed copy |
 | [JOB-22](specs/JOB-22.md) | A second list, of local jobs | off | The owner's yes to add the local part to the private settings, and one fetch |
+| [JOB-23](specs/JOB-23.md) | Job Search with room for the jobs, and its settings in one place | installed | A week with the owner's own records |
+| [JOB-24](specs/JOB-24.md) | Drafts for an application the owner picks | off | The loop's step for drafts, the first real job and the owner's yes |
+| [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The loop's step for drafts, the first real job and the owner's yes |
+| [JOB-26](specs/JOB-26.md) | Towns, local jobs and hidden employers under Settings | installed | A look with the owner's own settings |
 
 ## Finance
 
@@ -117,6 +121,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 |---|---|---|---|
 | [CHAT-01](specs/CHAT-01.md) | One chat for more than one AI | off | The owner's own sign-in and one made-up message. Claude waits for Anthropic |
 | [CHAT-02](specs/CHAT-02.md) | The chat's page | off | The owner's own sign-in and one made-up message |
+| [FRAME-01](specs/FRAME-01.md) | An open app has the window | installed | The owner's look on the desktop and the iPhone |
 | [ORBIT-01](specs/ORBIT-01.md) | The Orbit redesign | installed | A look on the real iPhone |
 | [SIGN-01](specs/SIGN-01.md) | Signing in with a passkey | installed |  |
 | [UI-01](specs/UI-01.md) | Screen checks and high-impact fixes | installed | A look on the real iPhone |
@@ -139,6 +144,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [GATE-02](specs/GATE-02.md) | The real program, rehearsed without an account | practice |  |
 | [GATE-03](specs/GATE-03.md) | Switching Claude on behind the gateway | off | The account's usage page compared with Atlas. Runs by hand only |
 | [GIVE-01](specs/GIVE-01.md) | Giving an agent a job on the page | practice |  |
+| [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | practice | The first real jobs. The Software Architect, Test Engineer and release step come later |
 | [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | practice | The owner's written yes and a reviewed change before it starts a real AI |
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |
@@ -149,9 +155,11 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [OWN-04](specs/OWN-04.md) | Second opinions on the page | practice |  |
 | [OWNER-01](specs/OWNER-01.md) | A Product Owner that remembers its area | off | The owner's yes to the fields that are sent, a private word list and a loop that may start a real AI |
 | [POOL-01](specs/POOL-01.md) | Concurrent workers on a shared desktop | practice | A real gaming sensor and measurements on the desktop |
+| [PROOF-01](specs/PROOF-01.md) | A pass shows that the tests ran | practice | A project's own tests on the owner's computer |
 | [READ-01](specs/READ-01.md) | Agents read the text of their jobs | practice |  |
-| [TEAM-01](specs/TEAM-01.md) | The Software Developer and Code Reviewer | practice | The owner's written yes and a reviewed change before a real AI runs |
+| [TEAM-01](specs/TEAM-01.md) | The Software Developer and Code Reviewer | practice | TEAM-03 before a real AI runs |
 | [TEAM-02](specs/TEAM-02.md) | A real run reads as real | practice | A first real run, to see it marked as real |
+| [TEAM-03](specs/TEAM-03.md) | The real Claude in the loop | off | The owner's setup, sign-in and yes at the computer |
 
 ## Development
 
@@ -176,6 +184,6 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [SYNC-03](SHARED-MEMORY.md) | Personal memory shared by ChatGPT and Claude | installed | A try in the phone apps |
 | [DESKTOP-01](../SPEC.md#desktop-01-v2) | Atlas hosted on the Windows desktop | installed | Steps 6, 7 and 9 of HOME.md |
 | [CONTINUITY-01](../SPEC.md#continuity-01-v1) | Atlas takes over the owner's older software | planned | The older apps to be retired one at a time |
-| [LOC-01](../SPEC.md#loc-01-v3) | Lines of code over time | installed |  |
+| [LOC-01](../SPEC.md#loc-01-v4) | Lines of code over time | installed |  |
 | [AG5a](../SPEC.md#ag5a-local-reports-v1) | Reports on AI use | installed | A comparison with the providers' own records |
 | [P0](../SPEC.md#p0-v1--28-december-2026) | The rules for accepting a change | development |  |

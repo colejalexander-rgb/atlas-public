@@ -270,7 +270,7 @@ def reading(job,home,whole):
     return status,why,move,move_why
 
 # ---- The drive to a local job
-@functools.lru_cache(maxsize=1024)
+@functools.lru_cache(maxsize=4096)
 def town_pattern(town):
     """A town as sites spell it: LaSample is also "La Sample", Mount Sample "Mt. Sample". A county is not its town."""
     short = dict(mount=r"(?:mount|mt\.?)",fort=r"(?:fort|ft\.?)",saint=r"(?:saint|st\.?)")

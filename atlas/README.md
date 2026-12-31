@@ -32,6 +32,8 @@ To sign in, set `ATLAS_OWNER_TOKEN` to a private random value of 32 characters o
 
 `isolated.py` runs a command in its own worktree of a **disposable** repository, tests the result and reports the diff and log. Linux only. The commands come from whoever starts it, never from Atlas. `loop.py` passes a job's text on as the prompt, and as nothing else.
 
+The same agent can look at the direction of the job hunt once a week ([JOB-25](../process/specs/JOB-25.md)), which has a yes of its own. `job_drafts.py` keeps the drafts of an application ([JOB-24](../process/specs/JOB-24.md)): the owner asks for one, a worker would bring its text to the AI, and `claims.py` marks what the owner's own lines do not say. The loop does not fetch drafts yet. On the page, `210-jobdrafts.js` shows both: the draft where the owner applies, its facts and its yes under **Drafting** in Job Search's Settings, and the weekly look above what gets answers.
+
     python sample_work.py make /tmp/sample-repo
     ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \
       --work "[\"python\", \"$PWD/sample_work.py\"]" --test '["python", "test_followup.py"]'
@@ -48,8 +50,10 @@ The first attempt fails on purpose. Run it again with the task's new revision. E
 - **Without a sandbox a program runs as you,** and a worktree is no protection. `loop.py` refuses to start without `--box`, unless `--no-box` says that this is a rehearsal.
 - **A real AI** runs only by hand, with Claude, after every step of [ACTIVATION.md](ACTIVATION.md).
 - **Secrets.** A line of the diff or log that looks like a password, token or key is left out, and a change that adds one cannot pass. This misses a long random run without a name, and a value of only letters or only digits. The commit in the disposable repository still has the line.
-- **Projects.** A job may name a project and one of its tests. The file that `ATLAS_PROJECTS` names, on the worker's computer, says what they mean ([TEAM-01](../process/specs/TEAM-01.md)). Without it there the job waits. Jobs that name none use `--repo`. The reviewer reads plain copies of the project before and after, and instruction files that the change touches are set apart so that they steer nobody.
-- **Advisor and Product Owner.** The loop also brings questions to the pretend Claude ([ADVISE-01](../process/specs/ADVISE-01.md)) and runs the Product Owner of Job Search ([OWNER-01](../process/specs/OWNER-01.md)). While a question is out, up to 14 minutes, that loop does nothing else. A ticket becomes a job only when the owner approves it.
+- **Projects.** A job may name a project and one of its tests. The file that `ATLAS_PROJECTS` names, on the worker's computer, says what they mean ([TEAM-01](../process/specs/TEAM-01.md)). Without it there the job waits. Jobs that name none use `--repo`. A job passes only when its test program's own ending shows that the tests ran (`proof.py`, [PROOF-01](../process/specs/PROOF-01.md)). For a program other than unittest or pytest the file says what it prints when all went well. Give each job one test run without `-qq`, protect the project's pytest settings, and do not start a test from inside a package. Code that prints a false ending on purpose gets through, so still read the change. The reviewer reads plain copies of the project before and after, and instruction files that the change touches are set apart so that they steer nobody.
+- **Advisor and Product Owner.** The loop also brings questions to the pretend Claude ([ADVISE-01](../process/specs/ADVISE-01.md)) and runs the Product Owner of Job Search ([OWNER-01](../process/specs/OWNER-01.md)). While a question is out, up to 14 minutes, that loop does nothing else. A ticket becomes a job only when the owner approves it. The same agent can look at the direction of the job hunt once a week, with a yes of its own ([JOB-25](../process/specs/JOB-25.md)).
+- **Drafts.** `job_drafts.py` keeps the drafts of an application ([JOB-24](../process/specs/JOB-24.md)). The loop does not fetch them yet.
+- **The real Claude.** The loop runs it from a container of its own that the owner sets up, and only while the allowance gauge is on and fresh ([TEAM-03](../process/specs/TEAM-03.md)).
 
 ## Several workers at once
 

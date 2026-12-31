@@ -156,7 +156,7 @@ A second disk protects against a broken disk, not against theft, fire or losing 
 
 - **Who:** you, 5 minutes. You decide whether it is accepted
 - **Before:** the practice copy from step 3, or Atlas started without Docker as in [README.md](README.md#try-atlas).
-- **Do:** sign in as the owner, open Development and add the JOB-02 sample. Under Records add a limited sign-in with only `read`. Sign in with that one, because the owner's own does not show the demo, and open Apps, then Job Search.
+- **Do:** sign in as the owner, open Development and add the JOB-02 sample. Under Settings add a limited sign-in with only `read`. Sign in with that one, because the owner's own does not show the demo, and open Apps, then Job Search.
 - **See:** one overdue and one due today. Development lists what still blocks JOB-02.
 - **Record:** accepted or rejected, with the commit.
 - **Stop if:** the counts differ.

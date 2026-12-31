@@ -105,7 +105,7 @@ Each posting is rated by the end of the run that brought it, or in the next one.
 
 local.py keeps a second list of jobs near home that would bring money soon, by the older app's rules ([JOB-22](../process/specs/JOB-22.md)).
 
-- The settings need a `local` part. `python job_search_import.py --settings FILE.json --local PROFILE.yaml...` takes it from the older app's profile files, config/profile.example.yaml first and then your profile. It needs PyYAML, prints counts only and sends nothing. Save FILE afterwards. Without the part there is no list.
+- The settings need a `local` part. The page starts and changes one, under **Settings**, **Local jobs** (JOB-26). `python job_search_import.py --settings FILE.json --local PROFILE.yaml...` takes it from the older app's profile files, config/profile.example.yaml first and then your profile. It needs PyYAML, prints counts only and sends nothing. Save FILE afterwards. Without the part there is no list.
 - A posting the main rules keep is never on it. The rest come on by title, drive, hourly pay and hours. "Local jobs" in the status filter shows them. Among the day's picks they stand last, under the main limits.
 - A drive over the main limit is not local either. The command says so when the part allows more.
-- The older app's own Indeed searches for such jobs are not taken over. Add the words under "Where Atlas looks".
+- The older app's own Indeed searches for such jobs are not taken over. Add the words in Job Search under **Settings**, **Searches**.

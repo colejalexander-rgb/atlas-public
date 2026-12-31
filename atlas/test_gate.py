@@ -2,6 +2,7 @@
 The first class needs nothing. The others need Docker and the images from box.Dockerfile and gate.Dockerfile. A stand-in plays the provider."""
 import base64, contextlib, dataclasses, importlib.util, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
 from types import SimpleNamespace
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 import box, checker, gate, gatekeeper, isolated, providers
@@ -460,7 +461,7 @@ class Working(Standing,Worker):
             for name,text in (("paid",LIKE_PAID),("made-up",SIGN_IN)): Path(t,name).mkdir(mode=0o700); Path(t,name,"claude").write_text(text); Path(t,name,"claude").chmod(0o600)
             for why,more,keys in (("only in a sandbox with a gateway",(),None),("only in a sandbox with a gateway",("--box",CLAUDE),None),("needs --box and --provider",("--gate",GATE),None),
                                   ("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/paid"),("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/made-up")):
-                with self.subTest(why=why,more=more): r = self.start(*more,keys=keys); self.assertNotEqual(r.returncode,0); self.assertIn(why,r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
+                with self.subTest(why=why,more=more): r = self.start("--proof","{}",*more,keys=keys); self.assertNotEqual(r.returncode,0); self.assertIn(why,r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
             # A stand-in or a made-up program that is named as nothing or as an empty thing starts nothing either, whatever the file holds
             Path(t,"like-real").mkdir(mode=0o700); Path(t,"like-real","claude").write_text(LIKE_REAL); Path(t,"like-real","claude").chmod(0o600)
             for keys in (t+"/like-real",None):
@@ -471,6 +472,28 @@ class Working(Standing,Worker):
             Path(t,"codex").mkdir(mode=0o700); Path(t,"codex","codex").write_text(SIGN_IN); Path(t,"codex","codex").chmod(0o600)
             r = self.start("--box",CLAUDE,"--gate",GATE,"--stand-in",json.dumps(self.pretend),"--provider","codex",keys=t+"/codex"); self.assertNotEqual(r.returncode,0); self.assertIn("codex's own program is switched off",r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
         self.assertEqual(self.came(before),[])
+
+@unittest.skipUnless(READY and have(CLAUDE),"needs the atlas-box-claude image, which holds the real Claude Code program")
+class Whole(Standing,Worker):
+    """REAL-4: the loop, with the real program for the developer and the reviewer, against a stand-in that plays Anthropic. No account and no model."""
+    plays = ("-e","ATLAS_FAKE_PLAYS=anthropic","-e","ATLAS_FAKE_LAST=\nAPPROVED: It writes the file that was asked for")
+    def setUp(self): super().setUp(); self.token = self.api("identities",name=self.id,scopes=["worker"])["token"]
+    def tearDown(self): self.assertEqual(left(),[],"No container or folder may be left")
+    def test_a_job_is_done_and_checked_by_the_real_program_and_reads_as_rehearsed(self):
+        import loop, projects_here, sample_work, ways
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,ATLAS_PROJECTS=folder+"/projects.json",ATLAS_GATE_KEYS=self.keys):
+            Path(folder,"projects.json").write_text(json.dumps({"sample":{"from":str(sample_work.make(folder+"/source")),"folder":folder+"/copies","tests":{"unit":["sh","-c","grep -q 'pretend model' hello.txt && echo 1 checks"]},"protect":["test_followup.py"],"proof":{"unit":{"says":"^([0-9]+) checks$"}}}})); projects_here.refresh("sample")
+            self.api("providers/claude/switch",revision=1,enabled=True)
+            for id,model in (("software-developer","sonnet"),("code-reviewer","opus")): self.api("crew",id=id,name=id.title(),duty="x",part="staff",provider="claude"); self.api(f"crew/{id}/versions",revision=1,instructions="Keep it short",model=model); self.api(f"crew/{id}/switch",revision=2,enabled=True)
+            self.api("tasks",id=self.id,title="Write it",agent="software-developer",trial=1,project="sample",test="unit",details="In hello.txt.",needs_review=True)
+            read,review = (self.api("identities",name=self.id+n,scopes=s)["token"] for n,s in (("-loop",["read"]),("-judge",["read","review"])))
+            l = loop.Loop(loop.Atlas(self.base,read),None,self.token,review,checker="code-reviewer",ttl=60,box=CLAUDE,way=ways.chosen(["claude"],CLAUDE,GATE,self.pretend)); before = len(self.came())
+            self.assertEqual(l.turn(),("wait","The allowance gauge for claude is switched off, so nothing real starts")); self.assertEqual(self.came()[before:],[])
+            t = lambda s:datetime.fromtimestamp(time.time()+s,timezone.utc).isoformat(); self.api("costs/reading",provider="claude",observed_at=t(0),allowance_left_pct=90,resets_at=t(6*86400)); self.api("fuel/claude",revision=next(f for f in self.api("overview")["fuel"] if f["provider"]=="claude")["revision"],enabled=True,keep_early=40,keep_middle=20,keep_last=5)
+            self.assertEqual([l.turn()[0],l.turn()[0]],["work","review"],self.attempts()); d = self.api("overview"); task = next(t for t in d["tasks"] if t["id"]==self.id)
+            self.assertEqual((self.attempts()[-1]["outcome"],task["status"],task["review"]),("passed","review","approved")); self.assertIn("hello from the pretend model",self.api(f"tasks/{self.id}/attempts/1/result")["diff"])
+            self.assertEqual({a["simulated"] for a in self.attempts()},{1},"a rehearsal never reads as real"); self.assertEqual([bool(r["real"]) for r in d["reviews"] if r["task"]==self.id],[False])
+            self.assertEqual({(c["sign_in"],c["never"]) for c in self.came(before) if "request" in c},{("real",False)}); self.assertNotIn(SIGN_IN,json.dumps(self.api("overview")))
 
 class Jobs(Standing,Worker):
     """GATE-1, GATE-3 and GATE-4: a whole job with a real server and worker."""
@@ -562,6 +585,6 @@ class Jobs(Standing,Worker):
     for name in [n for n in dir(Worker) if n.startswith("test_")]: locals()[name] = None
     del name
 
-for name in [n for n in dir(Worker) if n.startswith("test_")]: setattr(Working,name,None)      # as in Jobs
+for name in [n for n in dir(Worker) if n.startswith("test_")]: setattr(Working,name,None); setattr(Whole,name,None)      # as in Jobs
 del Worker,Standing,name
 if __name__=="__main__": unittest.main()
