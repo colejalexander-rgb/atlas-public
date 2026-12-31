@@ -40,13 +40,13 @@ class Settings(ApiCase):
     def test_the_balance_day_by_day(self):
         """ORB-13. The days in order, in cents. What cannot be read is left out and never guessed."""
         day = lambda d,v,**more:dict(date=d,netLiquidPosition=v,**more)
-        kept = [day("2026-12-30",10878.37),day("2026-12-28","-12.345"),day("2026-12-29",0),day("2026-12-30",1),day("2026-02-30",5),day("20261227",5),day(None,5),day("2026-12-26",None),day("2026-12-25","NaN"),day("2026-12-24","1e99"),day("2026-12-23","much"),dict(date="2026-12-22"),"text",None]
+        kept = [day("2026-12-30",10878.37),day("2026-12-28","-12.345"),day("2026-12-29",0),day("2026-12-30",1),day("2026-02-30",5),day("20261227",5),day(None,5),day("2026-12-26",None),day("2026-12-25","NaN"),day("2026-12-24","1e99"),day("2026-12-24","1e999999"),day("2026-12-23","much"),dict(date="2026-12-22"),"text",None]
         self.ok("owner","ledger/import",records=json.dumps({"finance-data":FILES["finance-data"]|dict(balanceSnapshots=kept)})); seen = self.get("owner","ledger/screen")
         self.assertEqual([["2026-12-28",-1235],["2026-12-29",0],["2026-12-30",100]],seen["balances"]); self.assertNotIn("balanceSnapshots",seen["records"])
         self.scoped("phone","read","task"); self.get("phone","ledger/screen",403)
         many = [day(str(date(2026,1,1)+timedelta(days=n)),n) for n in range(364)];
         self.assertEqual(ledger.KEPT_DAYS,len(ledger.balances(dict(balanceSnapshots=many)))); self.assertEqual("2026-12-30",ledger.balances(dict(balanceSnapshots=many))[-1][0])
-        for odd in (None,{},"x",[]): self.assertEqual([],ledger.balances(dict(balanceSnapshots=odd)))
+        for odd in (None,{},"x",[],5,True): self.assertEqual([],ledger.balances(dict(balanceSnapshots=odd)))
     def test_a_restored_copy_keeps_them(self):
         self.ok("owner","ledger/settings",settings=json.dumps(OWN)); self.assertIn("ledger_about",recovery.KEEP)
         both = {**OWN,"plan":{"neverBills":["fern cello"],"unlistedCards":[],"billWords":["osprey"]}}; self.ok("owner","ledger/settings",settings=json.dumps(both))   # FIN-03

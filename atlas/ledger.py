@@ -6,7 +6,7 @@ refused, so that it cannot undo them.
 """
 import json, re
 from datetime import date
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
@@ -83,10 +83,11 @@ DATE = re.compile(r"\d{4}-\d\d-\d\d")
 def balances(records):
     """The cash less cards kept for a day, as [day, cents], in the order of the days. A day that cannot be read is left out, so it shows as a gap."""
     found = {}
-    for s in records.get("balanceSnapshots") or []:
+    kept = records.get("balanceSnapshots")
+    for s in kept if isinstance(kept,list) else []:
         if not isinstance(s,dict) or not isinstance(s.get("date"),str) or not DATE.fullmatch(s["date"]): continue
         try: date.fromisoformat(s["date"]); cents = Decimal(str(s.get("netLiquidPosition")))*100
-        except (ValueError,InvalidOperation): continue
+        except (ValueError,ArithmeticError): continue
         if cents.is_finite() and abs(cents)<Decimal(10)**15: found[s["date"]] = int(cents.to_integral_value(ROUND_HALF_UP))
     return [[d,found[d]] for d in sorted(found)][-KEPT_DAYS:]
 @router.get("/screen")
