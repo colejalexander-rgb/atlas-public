@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent/"linux"))      # behind atlas/, which has a usage.py of its own
-import desktop_backup, dns_reporter, reporter
+import desktop_backup, dns_reporter, offsite_backup, reporter
 from changes_reader import note
 
 EVERY = 5*60            # how often the task runs
@@ -88,9 +88,13 @@ def google_drive():
     done = command(tool("tasklist.exe"),"/FI","IMAGENAME eq GoogleDriveFS.exe","/NH")
     if done.returncode: raise OSError("tasklist gave no answer")
     return "running" if b"googledrivefs.exe" in done.stdout.lower() else "stopped"
-def services(young):
+def services(young,offsite=None):
+    asked = [("docker",docker),("tailscale",tailscale),("google-drive",google_drive)]
+    # Told as a service, so that an old or failed encrypted copy shows on Status like anything else that stopped working. A log that
+    # cannot be read counts as a problem, because leaving it out would look as if all were well.
+    if offsite: asked.append(("encrypted-copy",lambda:"running" if attempt(lambda:offsite_backup.healthy(offsite)) else "unhealthy"))
     out = []
-    for name,read in (("docker",docker),("tailscale",tailscale),("google-drive",google_drive)):
+    for name,read in asked:
         state = attempt(read)
         if state is None or young and state!="running": continue
         out.append(dict(name=name,state=state))
@@ -139,7 +143,7 @@ def reading(a,young_for=None):
     since = [s for s in (up,young_for) if s is not None]
     at = desktop_backup.now().isoformat()
     payload = dict(condition="up",cpu_pct=attempt(cpu),memory_pct=attempt(memory),disk_pct=disk(a.drive),uptime_s=up,
-        services=services(bool(since) and min(since)<SETTLE),
+        services=services(bool(since) and min(since)<SETTLE,a.offsite),
         backup=backup_part(a.backup) if a.backup else None)
     return dict(id=a.id,kind="host",simulated=not a.live,mode="active",last_attempt="success",last_attempt_at=at,
                 last_success_at=at,max_age_minutes=MAX_AGE,payload=payload)
@@ -152,6 +156,7 @@ def options(argv):
     p.add_argument("--id",default="desktop",help="the name shown in Atlas")
     p.add_argument("--token-file",default=str(home/"token"),help="the reporter's own sign-in")
     p.add_argument("--backup",help="the folder that desktop_backup.py copies into")
+    p.add_argument("--offsite",nargs="?",const=str(Path.home()/"AtlasOffsite"),help="also tell whether offsite_backup.py is up to date. Its folder, if not the usual one")
     p.add_argument("--drive",action="append",default=[],help="a drive to watch, such as C:\\. Repeatable, and the fullest is sent")
     p.add_argument("--base",default="http://127.0.0.1:8876",help="Atlas's address")
     p.add_argument("--live",action="store_true",help="mark the reading as real, not sample data")
