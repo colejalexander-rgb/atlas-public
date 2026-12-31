@@ -31,7 +31,8 @@ class Answers(unittest.TestCase):
         for answer,words in ((claude(None),"signed in"),(claude([]),"no weekly limit"),(claude([row("weekly_all",5,None)]),"no weekly limit"),(claude([row("weekly_scoped",5,LATER)]),"no weekly limit"),
                 (claude([row("weekly_all","5",LATER)]),"no percentage"),(claude([row("weekly_all",None,LATER)]),"no percentage"),(claude([row("weekly_all",-1,LATER)]),"no percentage"),(claude([row("weekly_all",True,LATER)]),"no percentage"),
                 (claude(version="2.1.200"),"too old"),(claude(num_turns=1),"asked a model"),(claude(is_error=True),"an error"),(claude(code=1),"an error"),((0,""),"an error"),((0,"[1]\nhello"),"an error"),
-                (claude(result="Showing last-known usage"),"older figures"),(claude(result="Usage is rate limited until 3:14am"),"older figures"),(claude("x"),"signed in")):
+                (claude(result="Showing last-known usage"),"older figures"),(claude(result="Usage is rate limited until 3:14am"),"older figures"),(claude("x"),"signed in"),(claude([row("weekly_all",5,LATER),row("session",100,None)]),"five-hour limit has no reset"),
+                (claude([dict(ROWS[1],resets_at="0001-01-01T00:00:00+14:00")]),"no weekly limit"),((0,claude()[1].replace('"message": {}','"message": {"content": [{"type": "text", "text": "Showing last-known usage"}]}')),"older figures")):
             self.why(r.claude,answer,words)
         self.assertEqual(58.8,r.claude(claude([None,5,*ROWS]))["left_pct"])
     def test_codex(self):
@@ -40,6 +41,12 @@ class Answers(unittest.TestCase):
         self.assertEqual(both,r.codex(codex(short,week))); self.assertEqual(both,r.codex(codex(week,short)))
         self.assertEqual(dict(left_pct=70,resets_at=LATER),r.codex(codex(week)))
         self.assertEqual(both,r.codex(codex(window(1,10080,LATER),None,rateLimitsByLimitId=dict(codex=dict(primary=short,secondary=week),other=dict(primary=window(99,10080,LATER))))),"its own limit, not another program's")
+    def test_codex_that_may_not_be_used(self):
+        week,full = window(30,10080,LATER),window(100,300,SOON)
+        for more in (dict(ordinaryUsageAllowed=False),dict(rateLimitsByLimitId=dict(codex=dict(primary=week,rateLimitReachedType="workspace_owner_credits_depleted"))),dict(rateLimitsByLimitId=dict(codex=dict(primary=week,spendControlReached=True)))):
+            self.why(r.codex,codex(week,**more),"may not be used now")
+        self.assertEqual(0,r.codex(codex(week,full,ordinaryUsageAllowed=False))["short_left_pct"],"the used-up limit holds agents back by itself")
+        self.assertEqual(70,r.codex(codex(week,ordinaryUsageAllowed=None))["left_pct"]); self.why(r.codex,codex(week,window(100,300,None)),"five-hour limit has no reset")
     def test_codex_without_a_reading(self):
         for answer,words in ((dict(id=1,error=dict(message="codex account authentication required to read rate limits")),"signed in"),(codex(),"no weekly limit"),(codex(window(5,300,SOON)),"no weekly limit"),
                 (codex(window(5,10080,None)),"no weekly limit"),(codex(window(5,None,LATER)),"no weekly limit"),(codex(window(None,10080,LATER)),"no percentage"),(dict(id=1,result=dict(rateLimits=None)),"no weekly limit"),
@@ -111,6 +118,9 @@ class Runs(unittest.TestCase):
             with patch.object(r,"WAIT",2): out,failed = self.run_it()
             self.assertIn(f"{silent}: not read, its program did not answer in time",failed); self.assertEqual([f"/v1/allowance/{other}/report"],[p for p,*_ in self.sent])
             self.assertTrue(self.gone(self.seen(silent)["pid"])); self.assertTrue(self.gone(int((self.home/"child").read_text())),"what it started is ended too")
+    def test_an_answer_nobody_foresaw_stops_only_its_own_provider(self):
+        with patch.dict(r.PROVIDERS,claude=(r.ask_claude,lambda a:1/0)): self.assertIn("claude: not read, ZeroDivisionError",self.run_it()[1])
+        self.assertEqual(["/v1/allowance/codex/report"],[p for p,*_ in self.sent])
     def test_other_ways_to_fail(self):
         (self.home/"claude").unlink(); self.refuse["/v1/allowance/codex/report"] = 403
         with patch.dict(os.environ,PATH=str(self.home)): out,failed = self.run_it("--provider","claude")

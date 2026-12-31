@@ -22,7 +22,7 @@ WEEK,SHORT = 7*24*60,5*60       # minutes, as Codex names its limits
 MOST = 4_000_000                # characters of an answer that are looked at
 # With one of these the program would answer for a paid key, or ask somewhere else.
 PAID = re.compile(r"ANTHROPIC_|CLAUDE_CODE_USE_|OPENAI_|CODEX_(API_KEY|ACCESS_TOKEN)$",re.I)
-OLD = re.compile(r"last-known|rate limited until|couldn't refresh|partial usage data",re.I)
+OLD = re.compile(r"last-known|rate limited until|couldn't refresh|partial usage data|temporarily limited",re.I)
 
 class Unread(Exception):
     """Why there is no reading, in words that name nothing private."""
@@ -63,6 +63,10 @@ def left(used):
     return round(max(0,100-used),2)
 def reading(week,short):
     """The least that is left of each limit, from (used, reset) pairs."""
+    week = [x for x in week if x[1]]
+    # The five hours begin with the first use, so without a reset nothing may be used yet. Anything else must not go unsaid.
+    if any(used!=0 and not reset for used,reset in short): raise Unread("its five-hour limit has no reset time")
+    short = [x for x in short if x[1]]
     if not week: raise Unread("its answer has no weekly limit with a reset time")
     out = dict(zip(("left_pct","resets_at"),min((left(u),r) for u,r in week)))
     if short: out.update(zip(("short_left_pct","short_resets_at"),min((left(u),r) for u,r in short)))
@@ -77,9 +81,10 @@ def ask_claude(folder):
         finally: end(p)
         out.seek(0); return code,out.read(MOST).decode("utf-8","replace")
 def moment(text):
-    try: t = datetime.fromisoformat(text.replace("Z","+00:00"))
-    except (ValueError,AttributeError): return None
-    return t.astimezone(timezone.utc) if t.tzinfo else None
+    try:
+        t = datetime.fromisoformat(text.replace("Z","+00:00"))
+        return t.astimezone(timezone.utc) if t.tzinfo else None
+    except (ValueError,AttributeError,OverflowError): return None
 def claude(answer):
     code,text = answer
     seen = events(text)
@@ -89,11 +94,11 @@ def claude(answer):
     if version and tuple(map(int,version.groups()))<OLDEST_CLAUDE: raise Unread("Claude Code is too old. Update it")
     if code or last is None or last.get("is_error"): raise Unread("Claude Code reported an error")
     if last.get("num_turns")!=0: raise Unread("Claude Code may have asked a model. Stop this task and check")
-    if OLD.search(str(last.get("result"))): raise Unread("Claude Code only had older figures")
+    if OLD.search(json.dumps([last.get("result"),*(e.get("message") for e in seen if e.get("type")=="assistant")],ensure_ascii=False)): raise Unread("Claude Code only had older figures")
     report = next((e["usage_report"] for e in seen if e.get("type")=="assistant" and isinstance(e.get("usage_report"),dict)),{})
     rows = (report.get("rate_limits") or {}).get("limits") if isinstance(report.get("rate_limits") or {},dict) else None
     if not isinstance(rows,list): raise Unread("Claude Code gave no plan figures. Is it signed in with the subscription?")
-    def of(kind): return [(r.get("percent"),moment(r.get("resets_at"))) for r in rows if isinstance(r,dict) and r.get("kind")==kind and moment(r.get("resets_at"))]
+    def of(kind): return [(r.get("percent"),moment(r.get("resets_at"))) for r in rows if isinstance(r,dict) and r.get("kind")==kind]
     return reading(of("weekly_all"),of("session"))
 
 QUESTION = ({"id":0,"method":"initialize","params":{"clientInfo":{"name":"atlas_allowance","title":"Atlas allowance reader","version":"1"}}},
@@ -130,11 +135,16 @@ def codex(answer):
     def of(minutes):
         out = []
         for w in windows:
-            if w.get("windowDurationMins")!=minutes or type(w.get("resetsAt")) is not int: continue
-            try: out.append((w.get("usedPercent"),datetime.fromtimestamp(w["resetsAt"],timezone.utc)))
-            except (ValueError,OverflowError,OSError): pass
+            if w.get("windowDurationMins")!=minutes: continue
+            try: reset = datetime.fromtimestamp(w["resetsAt"],timezone.utc)
+            except (KeyError,TypeError,ValueError,OverflowError,OSError): reset = None
+            out.append((w.get("usedPercent"),reset))
         return out
-    return reading(of(WEEK),of(SHORT))
+    got = reading(of(WEEK),of(SHORT))
+    # Codex can be blocked for a reason that the percentages do not show. A limit that is used up says it by itself.
+    blocked = result.get("ordinaryUsageAllowed") is False or limits.get("spendControlReached") is True or limits.get("rateLimitReachedType")
+    if blocked and got["left_pct"] and got.get("short_left_pct",1): raise Unread("Codex says it may not be used now, whatever its limits show")
+    return got
 
 PROVIDERS = dict(claude=(ask_claude,claude),codex=(ask_codex,codex))
 def read(name):
@@ -173,6 +183,7 @@ def work(a):
             said.append(f"{name}: {got['left_pct']:g}% of the week left")
         except Unread as e: said.append(f"{name}: not read, {e}"); fine = False
         except reporter.Refused as e: said.append(f"{name}: not sent, {REFUSED.get(str(e.code).rsplit(' ',1)[-1],e.code)}"); fine = False
+        except Exception as e: said.append(f"{name}: not read, {type(e).__name__}"); fine = False
     return "; ".join(said),fine
 def main(argv=None):
     a = options(argv)
