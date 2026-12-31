@@ -21,6 +21,7 @@ Commit = Annotated[str,Field(pattern="^[0-9a-f]{40}$")]
 Hold = Literal["data","settings","programs"]
 Outcome = Literal["updated","went-back","failed","stuck"]
 WORDS = {"went-back":"Atlas could not start its newest version, so it went back to the one before","stuck":"An update of Atlas was cut short and needs a person"}
+AGAIN = "The update you asked for is not installed yet. It needs one more yes from you, under Development"
 _started = core.now()       # when this Atlas started. A page that was open before it needs time to be heard again
 _page = _sent = None        # when a page, and when an import by a program, was last heard
 
@@ -71,8 +72,21 @@ def alerting(c):
     r = row(c)["report"]
     if not r: return []
     bad = r["last"] and WORDS.get(r["last"]["outcome"])
-    return [("updates","healthy",[dict(source="updates",key="update",level="problem",text=bad)] if bad else [],[])]
-def over(c,name,key): return "The problem with the update is settled"
+    found = [("update",bad)] if bad else []
+    if r.get("again"): found.append(("yes",AGAIN))
+    return [("updates","healthy",[dict(source="updates",key=k,level="problem",text=t) for k,t in found],[])]
+def over(c,name,key): return "The update no longer waits for your yes" if key=="yes" else "The problem with the update is settled"
+def again(c,before,req,said):
+    """When the owner's press was that ended without an update, because the version needs a yes that the press did not give. It
+    stays until something else is installed or the updater tried, also when a newer version comes meanwhile."""
+    # The press itself and not row(), because a long build can outlast the hour that a press counts.
+    asked,pull = c.execute("SELECT asked,pull FROM updates WHERE id=1").fetchone()
+    if pull and asked==req.answered and req.checks=="passed" and req.trouble in (None,"github") and not (req.last and req.last.outcome!="failed" and req.last.at.timestamp()>=asked):
+        pull = json.loads(pull)
+        if set(req.holds)-set(pull["accept"] if pull["commit"]==req.newest else ()):
+            c.execute("DELETE FROM alerts WHERE source='updates' AND key='yes'"); return asked      # each such press is told anew
+    same = before and all(before[k]==said[k] for k in ("installed","last")) and req.newest!=req.installed
+    return before.get("again") if same else None
 
 class Last(Strict):
     outcome:Outcome
@@ -101,6 +115,7 @@ def report(req:Report,authorization:str|None=Header(None)):
         if at>core.now()+60: fail(422,"This report is from the future. Check the clock")
         said = req.model_dump(mode="json",exclude={"answered"}); said["news"] = [t for t in map(screen.tidy,req.news) if t and not screen.secret(t)]
         if req.last and (not old["report"] or old["report"]["last"]!=said["last"]): note(c,actor,"update:"+req.last.outcome,said["last"])
+        said["again"] = again(c,old["report"],req,said)
         c.execute("UPDATE updates SET heard=?,report=? WHERE id=1",(core.now(),json.dumps(said)))
         if req.answered is not None and old["pull"] and old["pull"]["asked"]==req.answered: c.execute("UPDATE updates SET asked=NULL,pull=NULL WHERE id=1"); old["pull"] = None
         busy = working(c)
@@ -132,5 +147,5 @@ def pull(req:Pull,authorization:str|None=Header(None)):
     return mutate(authorization,"owner","updates:pull",req,op)
 @router.post("/cancel")
 def cancel(req:Request,authorization:str|None=Header(None)):
-    def op(c,actor): c.execute("UPDATE updates SET asked=NULL,pull=NULL WHERE id=1"); return view(c)
+    def op(c,actor): c.execute("UPDATE updates SET asked=NULL,pull=NULL,report=json_remove(report,'$.again') WHERE id=1"); return view(c)
     return mutate(authorization,"owner","updates:cancel",req,op)
