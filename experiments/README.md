@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 A place to try ways of earning money, cheaply and honestly. An experiment starts on paper, has a rule for continuing and a rule for stopping, and leaves a result either way.
 

@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 from test_pool import Pool as Base
-import app, loop, presence, recovery
+import app, storage, loop, presence, recovery
 
 class Presence(Base):
     def setUp(self):
@@ -55,10 +55,10 @@ class Presence(Base):
         self.on(); self.say("game"); self.say("clear",ago=1,code=409); self.say("clear",ago=61,code=409); self.say("clear",ago=-6,code=422); self.assertEqual(self.auto()["seen"],"game")
         self.clock += 10; first,twice = self.say("clear",rid="r"),self.say("clear",rid="r"); self.assertEqual(first,twice)
     def test_it_undoes_nothing_that_someone_decided(self):
-        self.on(); self.ok("owner","modes",revision=1,mode="gaming"); self.say("game"); self.quiet(600); self.held("Gaming is on","ann","a"); app._initialized = None; self.assertEqual(self.get("owner","overview")["modes"]["mode"],"gaming")
+        self.on(); self.ok("owner","modes",revision=1,mode="gaming"); self.say("game"); self.quiet(600); self.held("Gaming is on","ann","a"); storage._initialized = None; self.assertEqual(self.get("owner","overview")["modes"]["mode"],"gaming")
         self.ok("owner","modes",revision=2,mode="maintenance"); self.quiet(300); self.held("Only maintenance","ann","a"); self.ok("owner","modes",revision=3,mode="normal"); self.ok("owner","controls/heavy",revision=1,paused=True); self.held("paused by the owner","ann","a")
         self.ok("owner","controls/heavy",revision=2,paused=False); self.ok("owner","identities/ann/revoke"); self.refused(401,"ann","workers/claim",task_id="a",revision=1,adapter="job-followup"); self.ok("owner","controls/stop"); self.assertEqual(self.post("ben","workers/claim",task_id="a",revision=1,adapter="job-followup").status_code,403)
-    def test_a_restart_does_not_shorten_the_wait(self): self.on(); self.say("game"); self.quiet(270); app._initialized = None; self.held("five quiet minutes","ann","a"); self.quiet(60); self.lease("ann","a")
+    def test_a_restart_does_not_shorten_the_wait(self): self.on(); self.say("game"); self.quiet(270); storage._initialized = None; self.held("five quiet minutes","ann","a"); self.quiet(60); self.lease("ann","a")
     def test_only_reports_show_that_it_was_quiet(self):
         self.on(); self.say("clear"); self.quiet(240); self.clock += 60; self.held("five quiet minutes","ann","a"); self.say("clear"); self.lease("ann","a")
     def test_a_late_game_starts_the_wait_again(self):
@@ -94,7 +94,7 @@ class Presence(Base):
     def test_an_older_copy_opens_and_waits(self):
         self.get("owner","overview"); self.sql("DROP TABLE presence_sensors"); self.sql("DROP TABLE presence")
         self.sql("CREATE TABLE presence(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, enabled INTEGER NOT NULL, seen TEXT NOT NULL, observed REAL, quiet REAL, slow INTEGER NOT NULL, started REAL)"); self.sql("INSERT INTO presence VALUES(1,4,1,'clear',?,?,0,NULL)",self.clock,self.clock-900)
-        app._initialized = None; self.assertEqual((self.auto()["enabled"],self.auto()["revision"]),(True,4)); self.held("not known","ann","a"); self.say("clear"); self.quiet(300); self.lease("ann","a")
+        storage._initialized = None; self.assertEqual((self.auto()["enabled"],self.auto()["revision"]),(True,4)); self.held("not known","ann","a"); self.say("clear"); self.quiet(300); self.lease("ann","a")
     def test_a_copy_waits_for_a_new_report(self): self.ready(); recovery.check(self.path,self.path+".copy")
 
 for n in [n for n in dir(Base) if n.startswith("test_")]: setattr(Presence,n,None)      # the pool's own tests run in test_pool.py

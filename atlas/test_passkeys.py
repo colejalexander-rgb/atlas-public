@@ -6,7 +6,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from api_case import ApiCase
-import app, passkeys, recovery
+import app, passkeys, recovery, storage
 
 HOST = "atlas.example.ts.net"
 def b64(raw): return base64.urlsafe_b64encode(raw).decode().rstrip("=")
@@ -142,7 +142,7 @@ class Passkeys(ApiCase):
         self.get("phone","overview",401); self.open("add/start",401,code=code)
     def test_off_and_on_again_does_not_revive_anything(self):
         d = self.add(); self.enter(d); code = self.code()
-        def restart(): app._initialized = None; self.get("owner","overview")
+        def restart(): storage._initialized = None; self.get("owner","overview")
         restart(); self.get("phone","overview")                                # an ordinary restart keeps a page signed in
         with patch.dict(os.environ,ATLAS_PASSKEYS=""): restart()
         restart(); self.get("phone","overview",401); self.open("add/start",401,code=code)

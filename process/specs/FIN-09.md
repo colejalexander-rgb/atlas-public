@@ -1,6 +1,6 @@
 # Run rate and daily spending on the Finance page
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## FIN-09 v1
 
