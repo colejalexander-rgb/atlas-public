@@ -24,7 +24,7 @@ gates = [
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
 SECONDS = {"test_agents":35,"test_burble_weather":18,"test_hostile":38,"test_isolated":14,"test_loop":15,"test_workflow":5,
-    "install":36,"jobs":18,"test_backup":8,"test_readiness":30,"smoke_pool.py":14,"smoke_gaming.py":10,"smoke_jobs.py":42,"smoke_chat.py":42,"smoke_changes.py":25,"smoke_versions.py":22,"smoke_finance.py":15,
+    "install":60,"jobs":18,"test_backup":8,"test_readiness":30,"smoke_pool.py":14,"smoke_gaming.py":10,"smoke_jobs.py":42,"smoke_chat.py":42,"smoke_changes.py":25,"smoke_versions.py":22,"smoke_finance.py":15,
     "smoke_crewmap.py":15,"smoke_browser.py":13,"smoke_jobsearch.py":13,"smoke_jobday.py":14,"smoke_layout.py":18,"smoke_orbit.py":6,"smoke_today.py":14,"smoke_agents.py":9,"smoke_chain.py":12,"smoke_balance.py":8,"smoke_panel.py":16,"smoke_states.py":12,"smoke_search.py":12,"smoke_gig.py":11,"smoke_real.py":11,"smoke_passkeys.py":9,"smoke_push.py":15}
 def seconds(gate): return SECONDS.get(gate[0]) or sum(SECONDS.get(word,2 if word.startswith("test_") else 0) for word in gate[1]) or 5
 def share(gates,part,parts):
