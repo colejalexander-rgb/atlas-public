@@ -1,5 +1,5 @@
 """UI-01 in Chromium: the app screens on fixtures, and what the page says when something is missing, slow, offline or refused."""
-import json, sys, tempfile, urllib.request
+import json, re, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
@@ -56,7 +56,7 @@ def states(page,url,api,b):
     t = page.evaluate("overview.tasks[0]"); api.post(f"tasks/{t['id']}/attempt",revision=t["revision"],provider="claude",outcome="failed",evidence="elsewhere"); page.get_by_text("Record sample pass").click()
     expect(comes(lambda:"Stale" in text(page,"#ws-message"),True),"UI-2 stale"); page.click("#connect"); page.get_by_text("1 of 5 attempts used",exact=False).wait_for()
     # The keyboard keeps its place after an action in a section that loads by itself.
-    section(page,"Development"); page.get_by_text("Add the JOB-02 sample").click(); page.locator("summary",has_text="JOB-02").click(); page.get_by_text("Reject this commit").wait_for()
+    section(page,"Development"); page.get_by_text("Add the JOB-02 sample").click(); page.locator("summary",has_text=re.compile("JOB-02")).click(); page.get_by_text("Reject this commit").wait_for()
     page.evaluate(HOLD,"/v1/features"); page.get_by_text("Reject this commit").focus(); page.keyboard.press("Enter"); page.wait_for_timeout(800); page.evaluate("release()"); page.wait_for_timeout(500)
     expect(not focus(page).startswith("BODY"),"UI-2 keyboard: focus is lost after an action in Features")
 
