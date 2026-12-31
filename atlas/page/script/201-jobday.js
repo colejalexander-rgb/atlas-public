@@ -77,8 +77,8 @@ async function showJob(id){
 }
 const jobMeta=p=>[p.company,p.location||'place unknown'].map(flat).join(' · ')
 function jobStep(s){
- const n=s.days,state=s.kind==='late'?many(-n,'day')+' late':s.kind==='offer'?'offer open':s.kind==='today'?'today':s.kind==='quiet'?'quiet for '+many(s.silent,'day'):n===1?'tomorrow':'in '+many(n,'day')
- return dayRow({key:'step '+s.id,title:s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>s.kind==='quiet'||['shortlisted','ready_to_apply','applied'].includes(s.status)?openApply(s.id):showJob(s.id)})
+ const n=s.days,state=s.kind==='after'?(n===-1?'yesterday':many(-n,'day')+' ago'):s.kind==='late'?many(-n,'day')+' late':s.kind==='offer'?'offer open':s.kind==='today'?'today':s.kind==='quiet'?'quiet for '+many(s.silent,'day'):n===1?'tomorrow':'in '+many(n,'day')
+ return dayRow({key:'step '+s.id,title:s.kind==='after'?'Say how your interview went':s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet','after'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>s.kind==='quiet'||s.status!=='none'?openApply(s.id):showJob(s.id)})
 }
 const jobRowOf=(...n)=>{const r=el('div','');r.className='jobgo';r.append(...n);return r}
 function jobCard(title,...lines){const c=el('div',''),h=el('h3',title);c.className='day-card';c.append(h,...lines);return c}
@@ -168,10 +168,10 @@ const jobNext=()=>{jobFocus();if(jobDay.getBoundingClientRect?.().top<0)jobDay.s
 function jobShows(id){if(jobs.shown!==id){jobs.shown=id;jobs.fresh=Date.now()}}
 const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
 // One press at a time. It ends when Atlas has said what it holds now.
-async function doJob(p,change,done,undo){
+async function doJob(p,change,done,undo,draft){
  if(undo?jobs.busy:jobEarly())return
  const current=session,name='“'+clipped(p.title)+'”';jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
- const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,notes:p.decision?.notes||''};let told=null
+ const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,draft,notes:p.decision?.notes||''};let told=null
  try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
  catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
  if(current!==session)return
@@ -186,7 +186,7 @@ async function settleJob(){
  const c=d?.change,now=c?.decision;jobs.settle=null
  if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
  jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
- if(s.change?.note)delete applying.own?.get(s.id)?.note      // the next follow-up starts from the wording again
+ if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
  else{jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
@@ -222,4 +222,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetAdd();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetTalk();forgetAdd();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}

@@ -1,0 +1,7 @@
+/* Interviews and an offer on the page of an application (JOB-18). */
+.jobapply h5{margin:4px 0 0;font-size:14px}.jobapply h5+*{margin-top:-6px}.talkrow{display:grid;gap:4px;justify-items:start;padding:10px 0;border-top:1px solid var(--line)}.talkrow b,.talkrow p,.talkother,.talkstory{overflow-wrap:anywhere;min-width:0;max-width:100%}.talkrow p,.talkstory{white-space:pre-wrap}
+.talkform{display:grid;gap:12px;padding:10px 0;border-top:1px solid var(--line);min-width:0}.talkform .limitrow,.jobapply .limitrow{margin-top:0;min-width:0}.jobapply p[role=status]:empty{display:none}
+.jobbody .talkasks{list-style:none;padding:0;margin:0}.talkasks li{display:grid;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line)}.talkasks span{color:var(--soft)}.talkasks .warn span{color:var(--warn)}
+.talkother{display:grid;gap:2px;width:100%;text-align:left;font-weight:400}.applytwo .jobfacts{margin:0}
+@media(min-width:700px){.talkasks li{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.applytwo .jobfacts div{grid-template-columns:120px minmax(0,1fr) minmax(0,1fr)}}
+@media(min-width:1100px){.applytwo>:last-child{grid-row:1/span 9}}
