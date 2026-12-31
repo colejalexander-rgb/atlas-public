@@ -4,7 +4,8 @@
   python trial.py look            the installed database: whole or not, and how many records each app has
 
 install/updater.py runs both inside the image. They print names of tables and counts, never a record.
-A trial lasts two seconds and has none of the installed settings, so it does not see what only a set-up Atlas does later.
+A trial lasts two seconds. Of the installed settings it has only those that decide what a start clears (NEEDED in the updater),
+so it does not see what only a set-up Atlas does later.
 """
 import asyncio, hashlib, json, os, shutil, sqlite3, sys, tempfile
 from contextlib import closing

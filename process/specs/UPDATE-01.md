@@ -25,3 +25,12 @@
 9. FRESH-9. Little trust. Atlas can only say "you may" or "please". The updater decides what to install from GitHub's answers alone. Its sign-in can only send readings. A restored backup never updates by itself.
 
 **Rollback target.** Switch it off in Atlas, remove the scheduled task and revoke the sign-in. The older way to update in HOST.md section 6 keeps working.
+
+## UPDATE-01 v2
+
+31 December 2026. Refines v1 after the first press on the real computer, which stopped on a false alarm: the trial ran without the installed settings, so passkeys counted as off, and the start then ends every saved sign-in on the copy.
+
+**Outcome.** A saved sign-in no longer makes a version wait. One that really changes stored data still waits. The owner notices when a press has installed nothing.
+
+1. FRESH-4 and FRESH-5, refined. The trial gets the installed settings ATLAS_PASSKEYS, ATLAS_TS_HOST and ATLAS_PRACTICE, as Docker works them out for the start itself. Today only the first two decide what a start clears. No table is left out of the comparison. The trial gets no key, no network and no switch for a timed job. A setting that comes to decide what a start changes must be added to NEEDED in install/updater.py in the same pull request. Left out, it can cause a false alarm or hide a real change. That edit changes a program on the computer, so such a version waits for a yes in any case.
+2. FRESH-8, refined. When a press ends without an update because the version needs a yes that the press did not give, the page says so in plain words, and one alert goes out like for any other problem. Each such press is told once. Both end when something else is installed, the updater has tried, or the owner takes a later press back.

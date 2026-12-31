@@ -70,14 +70,15 @@ What a fetch closed stays closed when a copy still calls it active, unless the o
 
 ## When Workday says to slow down
 
-All Workday employers answer behind one front door, so they share one limit ([JOB-07](../process/specs/JOB-07.md), version 3).
+All Workday employers answer behind one front door, so they share one limit ([JOB-07](../process/specs/JOB-07.md), version 4). They are asked over one kept connection, about once a day each and at most 13 in one fetch. The one asked longest ago goes first, however it went then.
 
-- Atlas waits as long as Workday says, or 5, 10, 20 and 30 seconds when it says nothing, and asks again, at most 4 times. After that it gives up that employer and goes on. After 3 employers in a row it leaves Workday for that run.
-- A wait of more than a minute is not sat out. No Workday employer is asked until it has passed.
+- Atlas waits as long as Workday says, or 5, 10, 20 and 30 seconds when it says nothing, and asks again, at most 4 times. After that it leaves Workday alone for 6 hours.
+- A wait of more than a minute is not sat out. Workday is then left alone for 6 hours, or for as long as it said when that is longer.
+- When Workday answers with a check for automated visitors, Atlas does not try to get past it. It leaves Workday alone for 30 days and then looks once whether the check is gone. The older app goes on reading those employers, so it cannot retire yet.
 - After the first warning there are at least 3 seconds between two Workday requests.
 - Workday gets at most 600 requests or 15 minutes of a run, so the other sources are still read.
 - Postings read before a refusal or a limit are kept. The rest come next time, and nothing of that employer is marked as closed.
-- Employers not reached go first next time, then those refused.
+- Employers that were not asked are not counted as failed. The page says how many, and why.
 
 ## Compared with the older app
 
