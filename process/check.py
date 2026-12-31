@@ -49,6 +49,7 @@ SPECS = {
     'process/specs/CREW-02.md': ('ebaecbf3a576', 'CREW-02 v1', {'CREW-7','CREW-8','CREW-9'}),
     'process/specs/CHECK-01.md': ('ebaecbf3a576', 'CHECK-01 v1', {'CHECK-1','CHECK-2','CHECK-3','CHECK-4'}),
     'process/specs/FUEL-02.md': ('ebaecbf3a576', 'FUEL-02 v1', {'FUEL-10','FUEL-11','FUEL-12'}),
+    'process/specs/FUEL-03.md': ('defeff22920c', 'FUEL-03 v1', {'FUEL-20','FUEL-21','FUEL-22','FUEL-23','FUEL-24'}),
     'process/specs/GIVE-01.md': ('ebaecbf3a576', 'GIVE-01 v1', {'GIVE-1','GIVE-2','GIVE-3'}),
     'process/specs/READ-01.md': ('ebaecbf3a576', 'READ-01 v1', {'READ-1','READ-2','READ-3'}),
     'process/specs/OWN-01.md': ('ebaecbf3a576', 'OWN-01 v1', {'OWN-1','OWN-2','OWN-3','OWN-4','OWN-5'}),
