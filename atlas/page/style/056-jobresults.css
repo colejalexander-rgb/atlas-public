@@ -1,0 +1,5 @@
+/* What gets answers (JOB-19). */
+.jobresults{display:grid;gap:14px;justify-items:start;min-width:0}.jobresults>*{max-width:100%;min-width:0}.resulttwo{display:grid;gap:14px;width:100%;align-items:start}.resulttwo .day-card{display:grid;gap:10px;margin:0}
+.jobbody .resultlist{list-style:none;margin:0;padding:0;display:grid;gap:12px}.resultlist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.resultlist b{font-weight:600;overflow-wrap:anywhere;min-width:0}.resultlist span{color:var(--soft)}.resultbar{grid-column:1/-1;display:block;height:8px;border-radius:4px;background:var(--wash);overflow:hidden;forced-color-adjust:none}.resultbar i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+@media(min-width:900px){.resulttwo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:359px){.resultlist li{grid-template-columns:minmax(0,1fr)}}
