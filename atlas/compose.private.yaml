@@ -1,0 +1,9 @@
+# The owner's list of private words, for the checks before anything becomes public (OWNER-01, LINE-04). Named in COMPOSE_FILE
+# by install/connect_github.py, which puts the list there. Atlas reads it and never shows, copies or sends it.
+services:
+  atlas:
+    environment:
+      ATLAS_PRIVATE_WORDS: /private/words.txt
+    volumes: ["private-words:/private:ro"]
+volumes:
+  private-words: {}

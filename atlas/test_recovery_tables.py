@@ -30,6 +30,7 @@ LIVE = dict(
     readings="INSERT INTO readings VALUES('box','w','r',1,'{}')",
     service_latest=f"INSERT INTO service_latest VALUES('web','w','r','{{}}',{FAR},'running',1,0,NULL)",
     change_latest=f"INSERT INTO change_latest VALUES('a/b','w','r','x',{FAR},NULL,{FAR},'{{}}',0)",
+    delivery_switch="UPDATE delivery_switch SET enabled=1,since=1,seen=1,trouble='key'",
     change_public="INSERT INTO change_public VALUES('a/b',1,1)",
     advisors="UPDATE advisors SET enabled=1,agreed=1,signed=1 WHERE name='astra'",
     advisor_questions="INSERT INTO advisor_questions(advisor,asker,cause,files,about,text,asked,state) VALUES('astra','owner','owner:x','[]','a','x',1,'waiting')",
@@ -45,7 +46,7 @@ LIVE = dict(
 NAMES = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
 
 # Kept tables that belong to none of the apps. A new table goes in recovery.APPS, or here when it is not an app's.
-NO_APP = set("""job reminders events request_log audit project_memory project_history project_index task_details task_needs task_inputs task_reviews task_returns task_checks opinions
+NO_APP = set("""deliveries job reminders events request_log audit project_memory project_history project_index task_details task_needs task_inputs task_reviews task_returns task_checks opinions
     agent_versions version_models owner_notes owner_told tickets results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
     pause_log api_rates usage_log alerts notices metric_hours radio_events dns_rules dns_days schema_parts features feature_events services change_projects
     service_days service_slots service_changes chats chat_messages inbox""".split())

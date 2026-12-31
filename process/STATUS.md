@@ -147,6 +147,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | installed | A real job that is sent back |
 | [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and a first real ticket |
 | [LINE-03](specs/LINE-03.md) | The Test Engineer, who writes the tests before the work | practice | Its review, the update on the desktop and a first real ticket |
+| [LINE-04](specs/LINE-04.md) | Accepted work becomes a pull request | off | Its review, the update on the desktop and the owner's own key for GitHub |
 | [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | installed |  |
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |

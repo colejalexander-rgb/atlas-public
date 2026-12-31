@@ -1,0 +1,24 @@
+# The program that opens a pull request for work the owner accepted (LINE-04). Only with the owner's yes: install/connect_github.py
+# names this file last in COMPOSE_FILE and `--off` takes it out again. Without it nothing here exists.
+# It runs no AI, no Git and nothing of a change. It has no Docker control and none of Atlas's data.
+services:
+  deliver:
+    image: ${COMPOSE_PROJECT_NAME}-atlas   # the image that Atlas's own part builds
+    pull_policy: never
+    command: ["python", "-I", "-B", "deliver.py"]
+    restart: unless-stopped
+    init: true
+    healthcheck: {disable: true}   # the image's own asks Atlas's page. Atlas says it when this program is gone
+    user: "10004:10004"
+    volumes: ["deliver-keys:/keys:ro"]   # its sign-in to Atlas and the key for GitHub. Nothing else mounts it
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 192m
+    memswap_limit: 192m
+    pids_limit: 32
+    logging: {driver: json-file, options: {max-size: 1m, max-file: "3"}}
+volumes:
+  deliver-keys: {}
