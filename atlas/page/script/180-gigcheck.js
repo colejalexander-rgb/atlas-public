@@ -145,6 +145,7 @@ function planView(){
  }):[el('p','No shifts logged up to today. After a few, this shows when and where an hour earns more.')]))
  return wrap
 }
+function gigSet(){const box=el('div',''),form=gigSettings();box.draw=form.draw;box.append(atlasSettingsLink('GigCheck'),form);return box}
 function gigSettings(){
  const f=gigForm('Goal and costs','Save settings',send),keys={},car={};let known=null,edited=false,unsure=[],byHand=''
  const limit={goal_cents:[1,50000],hourly_cents:[1,500],cost_cents:[0,5],extra100:[0,200],gas_cents:[0,25],mpg100:[1,200],upkeep_cents:[0,2],wear_cents:[0,2]},within=k=>({least:limit[k][0],most:limit[k][1]})
@@ -183,10 +184,10 @@ function gigSettings(){
  return f.box
 }
 function drawGig(){
- const d=gig.data,make={Offer:offerForm,Shifts:shiftsView,Plan:planView,Settings:gigSettings}
+ const d=gig.data,make={Offer:offerForm,Shifts:shiftsView,Plan:planView,Settings:gigSet}
  if(!d){gigBox.replaceChildren(el('p',gig.lost?'Your GigCheck records could not be read. '+gig.lost:'Loading your GigCheck records…'),...(gig.lost?[action('Try again',loadGig)]:[]));return}
  if(!gig.top){
-  gig.top=el('div','');gig.tabs=el('div','');gig.body=el('div','');gig.tabs.className='tabs';gig.tabs.role='group';gig.tabs.ariaLabel='GigCheck'
+  gig.top=el('div','');gig.tabs=el('div','');gig.body=el('div','');gig.tabs.className='tabs apptabs';gig.tabs.role='group';gig.tabs.ariaLabel='GigCheck'
   gig.tabs.append(...Object.keys(make).map(name=>{const b=el('button',name);b.onclick=()=>{gig.view=name;drawGig()};return b}))
   gigBox.replaceChildren(gig.top,gig.tabs,gig.body)
  }

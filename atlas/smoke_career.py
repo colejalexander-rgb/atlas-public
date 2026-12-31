@@ -1,6 +1,6 @@
 """CAREER-8 in Chromium: the weekly look at the direction, off, with its yes, and with its suggestions. Every record is made up."""
 import json, sys, tempfile
-from browser_case import browser, comes, job_settings, section, server, sign_in
+from browser_case import browser, comes, job_settings, section, server, sign_in, sign_out
 from smoke_jobdraft import EVIL, call, expect, problems, reading, records, views
 from test_job_day import fit, id, many
 
@@ -20,5 +20,5 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     r = call(url,f"owners/{A}/begin",dict(provider="claude"),worker); expect(r["kind"]=="career","CAREER-1 another run begins: "+json.dumps(r)); call(url,f"owners/runs/{r['run']}/give",dict(claim=r["claim"],outcome="answered",model="pretend",text=json.dumps(dict(note="Too early to say. "+EVIL,suggestions=[dict(kind="skill",say="Learn compost. "+"W"*200,because="3 of 77 ask for it."),dict(kind="role",say="Try zoos.",because="x")]))),worker)
     page.evaluate("loadOwner()"); applied(); says("Look at your direction on"); says("by the pretend AI. Only a try, not advice."); says("Learn compost."); says("Not in what Atlas counted: 77."); says("1 suggestion left out"); expect("Try zoos" not in text() and not page.evaluate("window.ran") and not box.locator("img").count(),"CAREER-4 or hostile text"); views(page,"review","CAREER-8")
     press("Open your resume texts").click(); says("What drafts are made from"); job_settings(page,"Product Owner"); page.evaluate("loadOwner()"); box.locator("summary",has_text="Its runs").click(); says("Look at your direction on"); press("Read run 1").click(); says("Too early to say.")
-    page.click("#disconnect"); expect("Learn compost" not in page.content(),"what stays behind"); expect(not errors,"script errors: "+"; ".join(errors))
+    sign_out(page); expect("Learn compost" not in page.content(),"what stays behind"); expect(not errors,"script errors: "+"; ".join(errors))
 print("\n".join(problems) or "JOB-25 in the browser: all checks passed"); sys.exit(bool(problems))

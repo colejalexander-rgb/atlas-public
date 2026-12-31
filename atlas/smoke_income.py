@@ -106,9 +106,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     def key(r): sent.append(r.request.post_data_json); state.update(on=True); r.fulfill(json=dict(on=True))
     def show(r): a = r.fetch(); r.fulfill(json=dict(a.json(),on=state["on"]))
     page.route("**/v1/auctions/key",key); page.route("**/v1/auctions?**",show); page.route("**/v1/auctions/read",lambda r:r.fulfill(status=429,json=dict(detail="Atlas read the auctions a short time ago. Try again later")))
-    view("Surplus auctions"); said("Choose at least one state first."); expect(not box.get_by_role("button",name="Read now").count(),"EXP-5 it can read without a key"); every("auctions-off")
+    view("Surplus auctions"); said("Choose at least one state first, under Settings."); expect(not box.get_by_role("button",name="Read now").count(),"EXP-5 it can read without a key"); every("auctions-off")
     expect(field("Key from").get_attribute("type")=="password" and box.get_by_text("api.data.gov",exact=True).get_attribute("href")=="https://api.data.gov/signup/","EXP-5 the key field")
-    fill(States="zz, yyy"); press("Save choices"); said("use two letters for each"); fill(States="zz, yy",Highest_bid="200",Skip_lots="boat, trailer"); press("Save choices"); said("Saved."); said("Looking in YY, ZZ, up to $200")
+    view("Settings"); fill(States="zz, yyy"); press("Save choices"); said("use two letters for each"); fill(States="zz, yy",Highest_bid="200",Skip_lots="boat, trailer"); press("Save choices"); said("Saved."); said("Looking in YY, ZZ, up to $200"); every("settings"); view("Surplus auctions")
     # The key arrives and the answer is lost: the page empties the field and says what it knows. Forgetting it brings the empty field back.
     def drop(r): state.update(on=True); r.abort()
     page.unroute("**/v1/auctions/key",key); page.route("**/v1/auctions/key",drop); fill(Key_from=KEY); press("Save key"); said("Atlas holds a key"); expect(not page.evaluate("[...document.querySelectorAll('input')].some(n=>n.value.includes('MadeUpKey'))||[...pendingWrites.values()].some(v=>v.includes('MadeUpKey'))"),"EXP-5 a lost answer leaves the key in the page")
@@ -133,8 +133,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     view("Experiments"); press("New experiment"); fill(Name="Fourth made-up one"); page.route("**/v1/income",lambda r:held_back.append(r)); press("Save experiment"); caught(page,held_back,1)
     # EXP-7. Signing out clears it, and another sign-in is offered nothing.
     page.click("#disconnect"); held_back.pop().continue_(); page.unroute("**/v1/income"); page.wait_for_timeout(300); expect(page.evaluate("[plans.data,lots.data,incomeBox.children.length]")==[None,None,0] and "Made-up" not in page.evaluate("document.querySelector('main').textContent"),"EXP-7 signing out leaves records")
-    phone = call(url,"identities",request_id="p",name="phone",scopes=["read"])["token"]; asked.clear(); sign_in(page,url,phone); section(page,"Apps"); page.locator("#apps").wait_for()
-    expect("Income" not in page.locator("#apps").inner_text() and not any("/v1/income" in u or "/v1/auctions" in u for u in asked),"EXP-7 another sign-in is offered it")
+    phone = call(url,"identities",request_id="p",name="phone",scopes=["read"])["token"]; asked.clear(); sign_in(page,url,phone); section(page,"Apps"); page.locator("#apps").wait_for(state="attached")
+    expect("Income" not in page.locator("#apps").text_content() and not any("/v1/income" in u or "/v1/auctions" in u for u in asked),"EXP-7 another sign-in is offered it")
     expect(not errors,str(errors)); expect(not any("gsa" in u or "data.gov" in u or "ebay" in u for u in asked),"something outside was asked")
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Income experiments passed at 4 widths and 2 themes: written, started, recorded, changed, stopped and ended, with the auctions off, on and listed")

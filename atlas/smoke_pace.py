@@ -2,7 +2,7 @@
 import contextlib, io, json, os, sys, tempfile, time
 from datetime import date, timedelta
 from pathlib import Path
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in, sign_out
 import ledger_import, ledger_settings
 
 OWNER = Path(__file__).resolve().parent.parent/"finance/owner.sample.json"
@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # A mistake in this part leaves the rest.
     page.evaluate("()=>{window.held=FinancePace.pace;FinancePace.pace=()=>{throw Error('made to fail')};drawFin()}"); has("Run rate and daily spending","could not be worked out. made to fail"); expect("Net worth" in fin.inner_text() and "$3,000.00" in fin.inner_text(),"PACEVIEW-4 a mistake here empties the page"); page.evaluate("()=>{FinancePace.pace=held}")
     # Signing out leaves nothing, in the page or the browser.
-    expect(not any(w in a for a in asked for w in ("Lamp","Paper","Tea")),"PACEVIEW-6 a name leaves the page"); page.click("#disconnect")
+    expect(not any(w in a for a in asked for w in ("Lamp","Paper","Tea")),"PACEVIEW-6 a name leaves the page"); sign_out(page)
     expect(page.evaluate("fin.barAt===null&&fin.bars===30&&!finBox.children.length") and "Paper" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"PACEVIEW-6 signing out leaves records"); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Finance shows what is left per day, the run rate and each day, at 4 widths in 2 themes")

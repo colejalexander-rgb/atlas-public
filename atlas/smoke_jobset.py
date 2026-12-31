@@ -2,14 +2,11 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in
+from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in, sign_out
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
-PARTS = ("Your limits","Employers","Searches","Fetching","Answers for applying","Drafting","Product Owner")
-SMALL = "[...document.querySelectorAll('#jobday button,#jobday summary,#jobday a,#jobday input:not([type=checkbox]),#jobday .tick,#jobday select,#hunt button,#hunt summary')].filter(n=>n.checkVisibility()&&n.getBoundingClientRect().height<43.5).map(n=>n.textContent||n.key)"
-CUT = "[...document.querySelectorAll('#jobday *,#hunt *')].filter(n=>n.checkVisibility()&&!n.closest('.jobline')&&n.scrollWidth>n.clientWidth+1&&!['inline','list-item'].includes(getComputedStyle(n).display)&&!['INPUT','SELECT','svg'].includes(n.tagName)).map(n=>n.className||n.tagName)"
-NAMELESS = "[...document.querySelectorAll('#jobday :is(input,select,textarea,button)')].filter(n=>n.checkVisibility()&&!n.labels?.length&&!n.ariaLabel&&!n.textContent.trim()).map(n=>n.key||n.tagName)"
+PARTS = ("Your limits","Drive to each town","Local jobs","Employers","Hidden employers","Searches","Fetching","Answers for applying","Drafting","Product Owner")
 at = lambda days:(datetime.now(timezone.utc)-timedelta(days=days)).isoformat(timespec="seconds"); id = lambda n:f"{n:012x}"
 def call(url,path,**body):
     r = urllib.request.Request(url+"/v1/"+path,json.dumps(body).encode() if body else None,{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
@@ -68,24 +65,24 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     all_jobs(page); hunt = page.locator("#hunt"); hunt.locator(".post").first.wait_for(); expect("A copy of your records" not in hunt.inner_text(),"VIEW-6 the list begins with an explanation"); hunt.get_by_text("About this list").click(); expect("A copy of your records" in hunt.inner_text(),"VIEW-6 where the list comes from"); every("all")
     page.route("**/job-search/find",lambda r:r.abort()); page.evaluate("loadHunt()"); hunt.get_by_text("Not updated.",exact=False).wait_for(); page.unroute("**/job-search/find"); hunt.get_by_role("button",name="Try again").click()
     # VIEW-7. The parts, on a phone one after another and on a desktop beside each other.
-    tab("Settings").click(); nav = box.locator(".jobsetnav button"); expect([n.split("\n")[0] for n in nav.all_inner_texts()][:7]==list(PARTS) and active()=="settings" and not box.locator(".jobsetpane").is_visible(),"VIEW-7 the parts on a phone: "+active()); every("list")
+    tab("Settings").click(); nav = box.locator(".jobsetnav button"); to = lambda name:nav.filter(has=page.locator("b",has_text=name)).click(); expect([n.split("\n")[0] for n in nav.all_inner_texts()][:len(PARTS)]==list(PARTS) and active()=="settings" and not box.locator(".jobsetpane").is_visible(),"VIEW-7 the parts on a phone: "+active()); every("list")
     for part in PARTS: job_settings(page,part); expect(head()==part and active()=="title" and not nav.first.is_visible(),f"VIEW-7 {part}: {head()} {active()}"); page.wait_for_timeout(300); every(part.split()[-1].lower())
     press("All settings").click(); expect(nav.first.is_visible() and active()=="settings","VIEW-7 the way back: "+active())
     page.set_viewport_size(dict(width=1440,height=900)); expect(nav.first.is_visible() and head()=="Your limits","VIEW-7 a desktop shows an empty page")
     # VIEW-8. What is typed stays, in both places.
-    nav.nth(0).click(); expect(title()=="Your limits","VIEW-7 the focus on a part: "+title()); comes(lambda:field("Your lowest, $").count(),1); field("Your lowest, $").fill("55000"); nav.nth(1).click(); tab("Today").click(); tab("Settings").click(); expect(field("Your lowest, $").input_value()=="55000","VIEW-8 a typed limit is gone")
-    nav.nth(4).click(); comes(lambda:field("Answer").count()>0,True); field("Answer").first.fill("Yes, I am"); nav.nth(3).click(); nav.nth(4).click(); comes(lambda:field("Answer").count()>0,True); expect(field("Answer").first.input_value()=="Yes, I am","VIEW-8 a typed answer is gone")
+    to("Your limits"); expect(title()=="Your limits","VIEW-7 the focus on a part: "+title()); comes(lambda:field("Your lowest, $").count(),1); field("Your lowest, $").fill("55000"); to("Drive to each town"); tab("Today").click(); tab("Settings").click(); expect(field("Your lowest, $").input_value()=="55000","VIEW-8 a typed limit is gone")
+    to("Answers for applying"); comes(lambda:field("Answer").count()>0,True); field("Answer").first.fill("Yes, I am"); to("Fetching"); to("Answers for applying"); comes(lambda:field("Answer").count()>0,True); expect(field("Answer").first.input_value()=="Yes, I am","VIEW-8 a typed answer is gone")
     # What is typed while Atlas is asked again stays, and the form is not taken to a page that is not shown.
     wait = []; page.route("**/job-search/apply/**",lambda r:wait.append(r) if r.request.method=="GET" else r.continue_())
-    page.evaluate("()=>{applying.form=null;setting.part=''}"); nav.nth(3).click(); nav.nth(4).click(); says("Reading your answers"); comes(lambda:page.evaluate("1") and len(wait),1); wait.pop().continue_(); comes(lambda:field("Answer").count()>0,True)
-    nav.nth(3).click(); nav.nth(4).click(); comes(lambda:page.evaluate("1") and len(wait),1); field("Answer").first.fill("Yes, I am"); wait.pop().continue_(); page.wait_for_timeout(300); expect(field("Answer").first.input_value()=="Yes, I am" and active()!="BODY","VIEW-8 a late answer takes what was typed")
+    page.evaluate("()=>{applying.form=null;setting.part=''}"); to("Fetching"); to("Answers for applying"); says("Reading your answers"); comes(lambda:page.evaluate("1") and len(wait),1); wait.pop().continue_(); comes(lambda:field("Answer").count()>0,True)
+    to("Fetching"); to("Answers for applying"); comes(lambda:page.evaluate("1") and len(wait),1); field("Answer").first.fill("Yes, I am"); wait.pop().continue_(); page.wait_for_timeout(300); expect(field("Answer").first.input_value()=="Yes, I am" and active()!="BODY","VIEW-8 a late answer takes what was typed")
     tab("Today").click(); press("Get ready to apply").click(); comes(lambda:page.evaluate("1") and len(wait),1); job_settings(page,"Answers for applying"); wait.pop().continue_(); page.wait_for_timeout(300); expect(field("Answer").count()>0 and field("Answer").first.input_value()=="Yes, I am","VIEW-8 a page out of sight takes the form"); page.unroute("**/job-search/apply/**")
     tab("Today").click(); press("Get ready to apply").click(); says("Answers they usually ask for") if not comes(lambda:field("Answer").count()>0,True) else None; expect(field("Answer").count()>0 and field("Answer").first.input_value()=="Yes, I am","VIEW-8 the page for applying has another text")
     job_settings(page,"Answers for applying"); comes(lambda:field("Answer").count()>0,True); press("Save").click(); says("Your answers are saved."); page.route("**/job-search/apply/answers",lambda r:r.abort() if r.request.method=="GET" else r.continue_()); press("Save").click(); says("They could not be read again yet"); expect(active()!="BODY","VIEW-8 the focus after a save that is not read again"); page.unroute("**/job-search/apply/answers"); press("Try again").click(); comes(lambda:field("Answer").count()>0,True); expect(call(url,"job-search/apply/answers")["answers"][0]["answer"]=="Yes, I am" and active()!="BODY","VIEW-8 saving: "+active())
     tab("Today").click(); press("Get ready to apply").click(); says("Yes, I am"); expect(not field("Answer").count(),"VIEW-8 a form nobody typed in stays open")
     # VIEW-10. Tickets that wait are counted on the tab.
     page.evaluate("()=>{owning.data={owner:{...(owning.data?.owner||{}),waiting:2}};drawJobs()}"); expect(tab("Settings").inner_text().replace("\n","").replace(" ","")=="Settings2","VIEW-10 the tickets: "+tab("Settings").inner_text())
-    page.click("#disconnect"); expect(page.evaluate("!setting.box&&!jobs.part&&!jobDay.children.length&&!applying.form"),"something stays after signing out"); expect(not errors,"script errors: "+"; ".join(errors))
+    sign_out(page); expect(page.evaluate("!setting.box&&!jobs.part&&!jobDay.children.length&&!applying.form"),"something stays after signing out"); expect(not errors,"script errors: "+"; ".join(errors))
 
 # The first job that is added opens the page to apply from, although Atlas held none.
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:

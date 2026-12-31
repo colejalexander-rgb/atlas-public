@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import fake_provider
-from browser_case import TOKEN, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in, sign_out
 from test_job_day import fit, id, many
 
 B = "job-search/drafts"; problems = []
@@ -67,6 +67,6 @@ def main():
         press("Back").click(); box.locator(".jobline-pick").nth(1).click(); press("Get ready to apply").click(); says("2 drafts left today"); pick.select_option("plants"); press("Ask for a draft").click(); says("waits for the agents’ loop"); write("Hello"); says("could not be used. The answer is not in the agreed form")
         # The facts change: an older draft says so. Atlas away is said, and signing out leaves nothing.
         me = call(url,B+"/me"); call(url,B+"/me",dict(revision=me["revision"],me=json.dumps(dict(name="Robin Sample",resumes=me["resumes"])))); press("Back").click(); box.locator(".jobline-pick").first.click(); press("Get ready to apply").click(); says("You changed your facts since.")
-        page.route("**/job-search/drafts/postings/*/preview",lambda r:r.abort()); press("Show what would be sent").click(); says("Atlas did not answer"); page.click("#disconnect"); expect(page.evaluate("!drafts.box&&!drafts.settings&&!drafts.typed.size") and "Robin" not in page.content(),"DRAFT-1 what stays behind"); expect(not errors,"script errors: "+"; ".join(errors))
+        page.route("**/job-search/drafts/postings/*/preview",lambda r:r.abort()); press("Show what would be sent").click(); says("Atlas did not answer"); sign_out(page); expect(page.evaluate("!drafts.box&&!drafts.settings&&!drafts.typed.size") and "Robin" not in page.content(),"DRAFT-1 what stays behind"); expect(not errors,"script errors: "+"; ".join(errors))
     print("\n".join(problems) or "JOB-24 in the browser: all checks passed"); sys.exit(bool(problems))
 if __name__=="__main__": main()
