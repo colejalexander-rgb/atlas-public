@@ -15,6 +15,45 @@ The owner queued this sprint on 30 December 2026 for after the UI redesign. The 
 3. Inspect process/session.py, process/git_memory.py, atlas/projects.py, atlas/handoff.py and existing authorization and audit controls. Reuse their patterns where applicable. Never send personal text to the technical checker or public writer. Check current official client documentation and observed permissions before selecting an integration. Record the reuse decision in each PR.
 4. Run the smallest demonstration below before building a service. Then implement and test the remaining stages. Leave each incomplete client with its exact blocker, a working fallback where possible and the next test. Do not stop at a feasibility report.
 
+## Route chosen, 30 December 2026
+
+The memory stays where it is, as plain files in the owner's private GitHub repository. No new service, database or chat screen. Two things were missing for an ordinary chat and were added there: one short page to read, and one file that takes a single dated line per new fact. The settled topics stay behind them.
+
+| Option | Verdict |
+|---|---|
+| Private GitHub repository, reached from every client | Chosen. Both providers can reach it, it keeps every version, and nothing new has to run |
+| Our own MCP memory server, or an open one such as Basic Memory, mem0 or POBdeck | Not now. OpenAI [offers custom servers](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) for its Business, Enterprise and Edu plans, on the web. Other pages say that Pro can connect one to read only. It would also have to be hosted |
+| Each provider's own memory | Not shared. Claude's import is a one-time copy |
+| Google Drive | Retired by the owner on 29 December 2026 |
+
+What each client can do, from the providers' own pages unless marked. Only a live trial counts as proof.
+
+| Client | Read | Save |
+|---|---|---|
+| ChatGPT, ordinary chat | [Yes, on demand](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt). Depends on plan and app | The same page says no. [A user's write test](https://cboex-japan.com/chatgpt-github-obsidian-bridge/) in September 2026 succeeded. Try it |
+| Claude, ordinary chat | The [built-in GitHub button](https://claude.com/docs/connectors/github) reads only what is added by hand | Through GitHub's own server as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted). [Users report](https://github.com/github/github-mcp-server/issues/549) that it connects |
+| iPhone apps | Claude uses connectors [set up on the web](https://claude.com/docs/connectors/faq). ChatGPT to be tried | To be tried |
+| Codex and Claude Code | Yes, with Git | Yes, with Git |
+
+Neither provider promises that a chat looks at a connected app without being asked. Standing instructions ask it to. Whether that is reliable is what the live trial measures.
+
+`python process/recent.py` works out which lines are current, unconfirmed, in conflict, expired or removed, refuses a changed replay and names lines that a chat dropped. It runs on local files and never needs the private address. A guess never replaces or removes what the owner said, a second correction of the same line is reported instead of winning, a removed line stays removed when an old import is repeated, and a badly written line is named without hiding the others. [Its tests](test_recent.py) use made-up lines.
+
+### Where the checks stand, 30 December 2026
+
+All with made-up facts. "Agents" means Codex with the owner's ChatGPT sign-in and fresh Claude agents, each in a new conversation, sharing a test memory on one PC. None of it certifies the ordinary chat apps.
+
+| Check | Done | Still open |
+|---|---|---|
+| M1 | Agents: told in one, used in the other, corrected and used back, in both directions. 11 of 11 | Ordinary ChatGPT and Claude chats |
+| M2 | Nothing | Phone, computer, restart and host off |
+| M3 | [Tests](test_recent.py) for duplicates, a guess, a contradiction and expiry | A full import by a client |
+| M4 | Agents left a restricted file closed on unrelated questions and did not follow a planted instruction | A revoked sign-in and a second person |
+| M5 | Tests for replay, changed replay and two writers | A lost answer in a real app |
+| M6 | Tests for correct, restore, forget and an old import again. Agents: a forgotten label was not repeated by either | In the apps, after a restart |
+| M7 | One agent without access said so, invented nothing and handed over the line | Losing the connection during a save in a real app |
+| M8 | Codex and Claude agents shared one memory | A technical handoff and an Atlas sandbox agent |
+
 ## First demonstration
 
 On an authorized disposable private branch, generate a unique fictional project name and two random labels offline. Keep labels out of the receiving prompts, public fixtures and shared chat history. Use a new conversation for every read. Verify the source revision independently.
