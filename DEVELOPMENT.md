@@ -69,7 +69,7 @@ For a large or risky change.
 ## Verification and acceptance
 
 4. Test each criterion, including applicable denial, replay, restore and isolation paths. Record command, environment, tested SHA, actual result and skips. Keep simulated and live evidence separate. A skip remains unverified.
-5. For a large or risky change, a different assistant compares the baseline request and spec with the entire diff and reruns key checks. Record reviewer, reviewed SHA, gaps by ID and retest evidence. Revisit affected checks after fixes. Self-review leaves independent review open.
+5. For a large or risky change, a separate reviewer, by default a second Claude session, compares the baseline request and spec with the entire diff and reruns key checks. Record reviewer, reviewed SHA, gaps by ID and retest evidence. Revisit affected checks after fixes. Self-review leaves independent review open.
 6. Show the user the agreed example and any deviations. Record acceptance, rejection or pending status with the decision source. Keep merge, release and live verification separate. For an authorized release, record the prior version, verify a restore before data changes, smoke-test the released revision and compare with expected results. On failure stop writes, revert the change, restore affected data if needed and repeat the checks.
 7. Update the project docs, requirement index and [roadmap](ROADMAP-STATUS.md). Write a dated GitHub handoff in process/handoffs with commit, evidence, open risks and next action. Only the reviewed writer reconciles it against a freshly read brief. A stale or conflicting update stays pending.
 
