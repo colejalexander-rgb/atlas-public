@@ -6,7 +6,7 @@ import copy, json, re
 from typing import Annotated, ClassVar
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-import core, job_day, job_records, job_search
+import core, job_day, job_list, job_records, job_store
 from adapters.jobsearch import rating as scoring
 from core import Request, authenticate, fail, mutate, store
 
@@ -74,14 +74,14 @@ def changed(s,text):
     return s
 def effect(c,s):
     """How many jobs that are worth a look stay, how many each limit leaves out, and how many earlier answers do."""
-    found,left = job_day.candidates(c,job_search.shown(c),job_day.facts(c),s)
+    found,left = job_day.candidates(c,job_list.shown(c),job_day.facts(c),s)
     return dict(stay=len(found),left={k:n for k,n in left.items() if k in job_day.LIMITS},answers=sum(n for k,n in left.items() if k not in job_day.LIMITS))
 
 @router.get("")
 def show(authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        revision,s,problem = job_search.saved(c)
+        revision,s,problem = job_store.saved(c)
         if problem: return dict(revision=revision,problem=problem,limits=None)
         return dict(revision=revision,problem=None,limits=limits_of(s),title_rules={k:s["titles"][k] for k in TitleRules.model_fields},patterns=sum(not word_of(p) for p in s["titles"]["exclude"]),effect=effect(c,s))
 @router.post("/try")
@@ -89,12 +89,12 @@ def attempt(req:Try,authorization:str|None=Header(None)):
     """What these limits would leave. It changes nothing. It is a POST so that no limit is in an address or a log."""
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        try: return effect(c,changed(job_search.settings(c),req.limits))
+        try: return effect(c,changed(job_store.settings(c),req.limits))
         except (ValueError,RecursionError) as error: fail(422,str(error))
 @router.post("")
 def save(req:Save,authorization:str|None=Header(None)):
     def op(c,actor):
-        revision,s,problem = job_search.saved(c)
+        revision,s,problem = job_store.saved(c)
         if problem: fail(409,problem)
         if revision!=req.revision: fail(409,"The limits were changed elsewhere")
         try: s = changed(s,req.limits)

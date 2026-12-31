@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-pace.js works out what a month costs and brings in, which way that is heading, what each day cost and how much is left per day until the month is over. It uses figures.js for what each row counts as and plan.js for the commitments. In a page load those two first, in that order. Run `node test_pace.js` for the checks. These rules are Atlas's own, so there is no answer of the older app to compare with. No page shows them yet.
+pace.js works out what a month costs and brings in, which way that is heading, what each day cost and how much is left per day until the month is over. It uses figures.js for what each row counts as and plan.js for the commitments. In a page load those two first, in that order. Run `node test_pace.js` for the checks. These rules are Atlas's own, so there is no answer of the older app to compare with. The Finance page shows them (atlas/page/script/215-pace.js).
 
 `pace(records, owner, { now })` takes the same three things as `figures` and gives three figures. Each has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 

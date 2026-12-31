@@ -24,6 +24,8 @@
 !finance/bills.py
 !finance/figures.js
 !finance/plan.js
+!finance/pace.js
+!finance/subscriptions.js
 !gigcheck/core.js
 !burble/weather.js
 !sdr/sdr.py

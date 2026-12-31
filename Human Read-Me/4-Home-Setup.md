@@ -1,6 +1,6 @@
 # Home setup, explained
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page explains how Atlas runs at home, why the steps come in that order, and where to be careful.
 

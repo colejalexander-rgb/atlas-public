@@ -80,7 +80,7 @@ class Device(unittest.TestCase):
         for path in (source,copy):
             with self.subTest(path=path.suffix):
                 os.environ['ATLAS_DB']=str(path)
-                with patch('app._initialized',None):
+                with patch('storage._initialized',None):
                     d=self.device()
                 self.assertEqual((d['state'],d['light']),('unknown',True))
                 self.assertEqual(self.act('restart',d['revision']).status_code,409)

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from api_case import lasting
-import app, alerts, bank, job_fetch, services, upkeep
+import app, alerts, bank, job_fetch, services, upkeep, storage
 import test_job_fetch as fetching, test_job_search as jobs
 from test_services import Case
 
@@ -38,7 +38,7 @@ class Jobs(Case):
         self.ok("owner","job-search/settings",revision=self.get("owner","job-search/settings")["revision"],settings=json.dumps(jobs.own()))
         self.ok("owner","job-search/searches",revision=self.get("owner","job-search/searches")["revision"],searches=json.dumps(fetching.lists()))
     def fetched(self,*ok,ago=0):
-        with app.db() as c: job_fetch.keep(c,dict(last=dict(at=job_fetch.moment(self.clock-ago),added=0,sources=[dict(name=f"Example source {n}",ok=x,why=None if x else SECRET) for n,x in enumerate(ok)])))
+        with storage.db() as c: job_fetch.keep(c,dict(last=dict(at=job_fetch.moment(self.clock-ago),added=0,sources=[dict(name=f"Example source {n}",ok=x,why=None if x else SECRET) for n,x in enumerate(ok)])))
     def project(self):
         self.ok("owner","changes/projects",repo=REPO); self.scoped("reader","report")
     def read(self):
@@ -138,7 +138,7 @@ class NightOff(Jobs):
         """One try of the job begins now, and brings nothing."""
         if job=="bank": bank.save({**bank.load(),"times":[*bank.times(bank.load()),self.clock]})
         else:
-            with app.db() as c: data = job_fetch.state(c); job_fetch.keep(c,{**data,"times":[*job_fetch.times(data),self.clock]})
+            with storage.db() as c: data = job_fetch.state(c); job_fetch.keep(c,{**data,"times":[*job_fetch.times(data),self.clock]})
     def test_one_failed_try_after_a_night_off_is_not_told(self):
         self.connect(); self.watch.tick(); self.morning(15*HOUR); self.tried("bank")
         self.run_for(5*HOUR); self.assertEqual((self.states()["Bank sync"][0],self.notices()),("running",[]))

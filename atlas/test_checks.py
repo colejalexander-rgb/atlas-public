@@ -3,7 +3,7 @@ import sqlite3, unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from api_case import ApiCase
-import app, checks, recovery
+import storage, checks, recovery
 
 DAY = 86400
 class Checks(ApiCase):
@@ -105,14 +105,14 @@ class Checks(ApiCase):
         self.verdict(hold="two"); self.assertEqual(self.task()["review"],"approved","Nobody took over, so its work is not lost"); self.assertEqual(self.rows(),[("one",0),("two",0)])
     def test_a_hold_survives_a_restart_and_a_repeated_request(self):
         self.work(); body = dict(rid="same",revision=self.task()["revision"],number=1,agent="checker",provider="codex",hold="one"); first = self.post("judge","tasks/t/check",**body)
-        app._initialized = None; self.clock += 5; again = self.post("judge","tasks/t/check",**body); self.assertEqual((again.status_code,again.json(),len(self.rows())),(200,first.json(),1))
+        storage._initialized = None; self.clock += 5; again = self.post("judge","tasks/t/check",**body); self.assertEqual((again.status_code,again.json(),len(self.rows())),(200,first.json(),1))
         self.assertIn("reused",self.post("judge","tasks/t/check",**{**body,"hold":"two"}).json()["detail"]); self.why(hold="two"); self.assertEqual(self.check(hold="one").status_code,200,"The holder may start again"); self.assertEqual(self.rows(),[("one",0),("one",1)])
         recovery.check(self.path,self.path+".copy"); c = sqlite3.connect(self.path+".copy"); self.assertEqual(c.execute("SELECT count(*) FROM task_checks WHERE hold='one' AND ended IS NULL").fetchone(),(1,)); c.close()
         self.verdict(hold="one")
     def test_a_checker_without_access_holds_nothing(self):
         self.work(); self.check(hold="one"); self.ok("owner","identities/judge/revoke"); self.assertEqual(self.check(who="other",hold="two").status_code,200)
     def test_a_database_from_before_opens(self):
-        self.get("owner","overview"); self.sql("DROP TABLE task_checks"); app._initialized = None; self.work(); self.check(); self.verdict()
+        self.get("owner","overview"); self.sql("DROP TABLE task_checks"); storage._initialized = None; self.work(); self.check(); self.verdict()
     def test_a_person_goes_first_and_the_agents_later_verdict_is_refused(self):
         self.work("u"); self.check("u",hold="one"); self.verdict("u",agent=None,who="other"); self.assertEqual(self.sql("SELECT reviewer,agent FROM task_reviews WHERE task='u'"),[("other",None)])
         self.verdict("u",hold="one",code=409); self.assertEqual(self.sql("SELECT count(*) FROM task_reviews WHERE task='u'"),[(1,)]); self.assertEqual(self.sql("SELECT count(*) FROM task_checks WHERE ended IS NULL"),[(1,)],"Its provider may still be reading")

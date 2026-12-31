@@ -56,7 +56,7 @@ class Map(ApiCase):
         self.get("maker","crew/map",403); self.get("maker","crew/messages?one=builder&other=checker",403)
         for bad,code in (("one=builder&other=nobody",404),("one=builder",422),("one=builder&other=checker&days=0",422),("one=builder&other=checker&days=367",422),("one=builder&other=checker&skip=-1",422)): self.get("phone","crew/messages?"+bad,code)
     def test_a_database_from_before_opens(self):
-        self.get("owner","overview"); self.sql("ALTER TABLE task_reviews DROP COLUMN agent"); import app; app._initialized = None
+        self.get("owner","overview"); self.sql("ALTER TABLE task_reviews DROP COLUMN agent"); import storage; storage._initialized = None
         self.ok("phone","tasks",id="t",title="x",needs_review=True); self.work("t"); self.review("t",1,"approved"); self.assertEqual(len(self.lines("checker","@cole")),1)
 
 if __name__=="__main__": unittest.main()

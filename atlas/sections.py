@@ -38,7 +38,7 @@ def apps(c,actor):
 
 def names(c):
     """The names of the real hosts, resolvers and services, and those of the sample ones."""
-    import services      # here, because app.py reads this file before the database it needs is set up
+    import services      # here, because it needs core.py, which reads this file first
     def of(simulated): return {n for n, in c.execute("""SELECT source FROM readings WHERE json_extract(envelope,'$.simulated')=:s
         UNION SELECT name FROM resolvers WHERE simulated=:s UNION SELECT name FROM services WHERE simulated=:s
         UNION SELECT id FROM services WHERE simulated=:s""",dict(s=simulated))}
