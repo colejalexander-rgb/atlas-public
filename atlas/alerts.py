@@ -51,6 +51,7 @@ def check(c):
            c.execute("SELECT source,key,told,clear_since,held,opened,text,times,missing_since FROM alerts")}
     problem,recovery,unchecked,readable,seen = [],[],[],{},set()
     hold = {}   # per source, whether an open problem could not be checked this time
+    fixed = {}  # per source, how an open problem that is over is told
     absent = {} # per host, whether an open problem is about a service the reading leaves out
     found = []
     heard = {}   # per source, when it last reported, while the start is recent
@@ -61,7 +62,7 @@ def check(c):
         last = monitor.epoch(r["last_success_at"])
         away = name in plans or (r["payload"]["planned"] and last is not None and now-last<SELF_PLANNED)
         found.append((name,s["feed"],s["planned"],away,monitor.problems(s)))
-        hold[name] = functools.partial(monitor.unread,s); absent[name] = functools.partial(monitor.missing,s)
+        hold[name] = functools.partial(monitor.unread,s); absent[name] = functools.partial(monitor.missing,s); fixed[name] = functools.partial(monitor.over,s)
     # A home DNS resolver is watched the same way, but has no planned shutdown: the house depends on it.
     # So are the listed services, which are quiet while their host is off.
     import resolver, services
@@ -70,6 +71,7 @@ def check(c):
         heard.update(("service:"+i,at) for i,at in c.execute("SELECT service,at FROM service_latest"))
     for name,feed,problems,unread in resolver.alerting(c)+services.alerting(c):
         found.append((name,feed,False,False,problems)); hold[name] = unread.__contains__
+        kind,_,own = name.partition(":"); fixed[name] = functools.partial((resolver if kind=="dns" else services).over,c,own)
     for name,feed,planned,away,problems in found:
         readable[name] = feed,planned
         for a in problems:
@@ -110,7 +112,7 @@ def check(c):
         elif row["clear"] is None: c.execute("UPDATE alerts SET clear_since=?,missing_since=NULL WHERE source=? AND key=?",(now,name,key))
         elif now-row["clear"]>=SETTLE:
             c.execute("DELETE FROM alerts WHERE source=? AND key=?",(name,key))
-            recovery.append("Over: "+row["text"]+(f" ({row['times']} times)" if row["times"]>1 else ""))
+            recovery.append((fixed[name](key) or "No longer a problem: "+row["text"])+(f" (happened {row['times']} times)" if row["times"]>1 else ""))
     for kind,lines in (("problem",problem),("recovery",recovery),("unchecked",unchecked)):
         if lines: c.execute("INSERT INTO notices(at,kind,lines) VALUES(?,?,?)",(now,kind,json.dumps(services.brief(lines))))
     if problem or recovery or unchecked: c.execute("DELETE FROM notices WHERE id<=(SELECT max(id) FROM notices)-?",(KEPT,))
