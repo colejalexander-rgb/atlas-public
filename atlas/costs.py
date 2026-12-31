@@ -1,4 +1,5 @@
-"""What each provider's subscription costs and has left, from dated readings the owner types in.
+"""What each provider's subscription costs and has left, from dated readings the owner types in
+or a reader the owner has named sends (allowance.py).
 
 Atlas never asks a provider for these. A figure with a missing part is unknown, not zero or an estimate.
 """

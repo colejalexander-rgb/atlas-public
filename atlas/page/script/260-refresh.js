@@ -36,7 +36,7 @@ async function refresh(){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox)
  place('Agents')
- ws.append(changesBox)
+ ws.append(updateBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
@@ -173,7 +173,7 @@ async function refresh(){
  ws.append(dnsBox)
  if(overview.dns&&!bare)ws.append(...dnsChanges(overview.dns,can('home'),can('owner'),data.approvals||[]))
  place('Network')
- await showTab(tab)
+ await Promise.all([loadUpdates(),showTab(tab)])
  if(old())return
  if(can('worker'))try{
   const w=await api('workers/status')
