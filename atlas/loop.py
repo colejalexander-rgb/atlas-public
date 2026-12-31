@@ -89,10 +89,10 @@ class Loop:
         self.checks,self.hold = checks,uuid.uuid4().hex      # hold: what Atlas knows this loop by, so that no other checks the same result meanwhile
         self.now,self.failed = None,{}      # the step under way, and the ones that failed: {(task, revision): (until, why)}
         self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
-        self.owed,self.due,self.count = [],0,""      # what Atlas has not taken yet of the answer of an advisor or a Product Owner: (path, body, request), not before when, and what to say
+        self.owed,self.due,self.count = [],0,""      # what Atlas has not taken yet of the answer of an advisor, a draft or a Product Owner: (path, body, request), not before when, and what to say
         self.told = None                    # what Atlas knows of the jobs that this computer cannot do: {task: why}
         self.wishes = advice if wishes is None else wishes      # whether it asks about the jobs it does. Only the sign-in that did a job may
-        self.advice,self.c.advice,self.asked,self.rest = advice,self.wishes,{},0      # whether this loop brings questions to Fable and runs Product Owners, and the causes it has seen to: {cause: not again before}. rest: no Product Owner before this
+        self.advice,self.c.advice,self.asked,self.rest = advice,self.wishes,{},{}      # whether this loop brings questions to Fable, drafts what the owner asked for and runs Product Owners, and the causes it has seen to: {cause: not again before}. rest: no draft or no Product Owner before this: {kind: when}
         self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
     def turn(self):
         """Do one step. Returns what it was and why."""
@@ -107,7 +107,7 @@ class Loop:
         if not d["controls"]["stopped"] and (no := c.ways.holds(d.get("fuel",()))): return "wait",no
         if self.wishes and not d["controls"]["stopped"]: self.wish(d)
         if self.advice and not d["controls"]["stopped"]:
-            if not self.owed and (said := self.advise() or self.look()): return said
+            if not self.owed and (said := self.advise() or self.draft() or self.look()): return said
         lacks = {t["id"]:no for t in d["tasks"] if t["agent"] and t["status"] in ("ready","failed","running") and (no := c.lacks(t))}; self.tell(d["tasks"],lacks)
         what,task,agent,why = pick(d,w if w["active"] else None,time.time(),self.checker,{k:v[1] for k,v in self.failed.items() if v[0]>clock},self.failed,self.checks,lambda t:lacks.get(t["id"]),c.ways.real)
         if what=="wait": return what,why
@@ -163,17 +163,31 @@ class Loop:
         return self.answer(f"advisors/{q['question']}/give",held["claim"],f"Question {q['question']} for {held['model']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,None,c.over))
     def look(self):
         """Bring the next Product Owner what changed in its area, if one may run now (OWNER-01)."""
-        if time.monotonic()<self.rest: return None
+        if time.monotonic()<self.rest.get("owner",0): return None
         c = self.c; o = c.s.ok("owners/next",token=c.worker)
         if not o["agent"]: return None
         try: fake,way = c.ways.fake("claude","owner"),c.ways.gateway("claude",o["model"])
         except Off: return None
         self.now = f"owner {o['agent']}",0
         held = c.s.ok(f"owners/{o['agent']}/begin",dict(provider="claude",**({"real":True} if c.ways.truly else {})),token=c.worker)
-        try: code,text = c.s.call(f"owners/runs/{held['run']}/sent?claim={held['claim']}",token=c.worker)
+        return self.bring("owner",f"owners/runs/{held['run']}",held,f"{o['agent']}, run {held['run']}",fake,way)
+    def draft(self):
+        """Bring the draft of an application that the owner asked for, if one may go now (JOB-24)."""
+        if time.monotonic()<self.rest.get("draft",0): return None
+        c = self.c; d = c.s.ok("job-search/drafts/next",token=c.worker)
+        if not d["draft"]: return None
+        try: fake,way = c.ways.fake("claude","draft"),c.ways.gateway("claude",d["model"])
+        except Off: return None
+        self.now = f"draft {d['draft']}",0; path = f"job-search/drafts/runs/{d['draft']}"
+        return self.bring("draft",path,c.s.ok(path+"/begin",dict(provider="claude",**({"real":True} if c.ways.truly else {})),token=c.worker),f"Draft {d['draft']}",fake,way)
+    def bring(self,kind,path,held,name,fake,way):
+        """Ask with the text that Atlas hands out for a run that has begun."""
+        c = self.c
+        try: code,text = c.s.call(f"{path}/sent?claim={held['claim']}",token=c.worker)
         except OSError as e: code,text = 503,dict(detail=str(e))
-        if code!=200: self.rest = time.monotonic()+SKIP; return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",dict(outcome="unsent",text=str(text.get("detail"))[:300]))      # so that the run is not held against it
-        return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"],c.over))
+        if code!=200: got = dict(outcome="unsent",text=str(text.get("detail"))[:300]); self.rest[kind] = time.monotonic()+SKIP      # so that the run is not held against it
+        else: got = asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"],c.over)
+        return self.answer(path+"/give",held["claim"],name,got)
     def answer(self,path,claim,name,got):
         """Keep what came back until Atlas has it."""
         stop = got.pop("pause",None); self.count = f"{name}: {got['outcome']}"
