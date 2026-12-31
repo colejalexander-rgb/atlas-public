@@ -224,7 +224,7 @@ While **Stop all work** is on, the buttons for making and running tasks are hidd
 
 ### Agents
 
-This lists your AI agents by topic. Everything on it is simulated, because only a pretend AI can run. Agents work in a sandbox: a sealed container that cannot see your files, passwords or network and is thrown away after each step.
+This lists your AI agents by topic. For now they only run a pretend AI. Each run says **pretend AI** or **real AI**, and the two are never counted together. Agents work in a sandbox: a sealed container that cannot see your files, passwords or network and is thrown away after each step. The test runs on exactly the files that the job recorded, and the change you are shown lists every line of text it added or removed.
 
 **By topic** gives every app a place, and Development and Recipes too. A topic without an agent reads **Not configured**. You choose the topic of an agent with **What it works on**, and one without a topic stands under **Unassigned**. Its name decides nothing. Each card says:
 
@@ -247,9 +247,9 @@ Press an **agent**, on the map or in the list, to see why it may or may not work
 
 **Add or change an agent**, below the list, makes a new one or changes its name, topic, job, company, second choice, group and share of the week. A new agent is off until you switch it on. To move an agent to another AI company, press it, press **Change**, pick the company and press **Save agent**. Its history stays. If you pick its second choice, the two swap places.
 
-**Give an agent a job**, below the list, writes one job for one agent. Say what should be done and how soon, and press **Give this job**. You can also press an agent and then **Give ... a job**. The agent with the ID **checker** checks the results, so do not give that one a job. A checked result waits for you. The agent reads your text, and so does anyone who may see Atlas's tasks, so Atlas refuses text that looks like a password or key. For now a pretend AI only repeats the text and does the same sample work. **Open jobs**, in an agent's own box, shows what is not finished yet, with the jobs that need you first. Accept or cancel them in **Work**.
+**Give an agent a job**, below the list, writes one job for one agent. Say what should be done and how soon, and press **Give this job**. You can also press an agent and then **Give ... a job**. The agent with the ID **checker** checks the results, so do not give that one a job. A checked result waits for you. The agent reads your text, and so does anyone who may see Atlas's tasks, so Atlas refuses text that looks like a password or key. **Details** has room for a longer description. **Project** and **Its test** are for work on a real project later, so leave both empty for now. The pretend AI only repeats the text and does the same sample work. **Open jobs**, in an agent's own box, shows what is not finished yet, with the jobs that need you first. Accept or cancel them in **Work**.
 
-**Write how an agent works**, below the list, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
+**Write how an agent works**, below the list, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and, if you like, which model, then press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
 
 A new version is not used right away. Press the agent, then **Try version 1**, and give it a job as a trial. When the job passed and the checker approved it, **Use version 1** appears. The agent works by it from its next job on. You can press **Use version** on an earlier one that was tried at any time (**Show older versions** lists them all), or **Go back to the fixed words**. Only a pretend AI reads your words for now.
 
@@ -259,11 +259,13 @@ Press a **line**, or the number on it, to read the messages between those two, n
 
 **Messages from** chooses the last 7 days, 30 days or year. New messages appear by themselves every 30 seconds.
 
+**Advisors** are for a few hard questions a week. **Fable** is one of Claude's models, and **Astra** stands for a ChatGPT model you choose. Both are off. Under **Ask an advisor** write one question and, if you like, what you would do. No note, record or file of yours goes with it, and you can read exactly what was sent. The answer is advice, and nothing acts on it. **Astra** would use your ChatGPT plan, so it needs the sign-in under **Chat** and asks for your agreement when you switch it on. Questions to Fable wait for now, because no real Claude works for Atlas yet. Neither has answered a real question so far.
+
 ### Development
 
-**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader of the next paragraph running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so.
+**Atlas's own version** comes first. It says which version runs here and what is newer on GitHub. **Pull from main** installs the newest one: a backup and a trial on a copy come first, Atlas is away for about half a minute, and the version before comes back if the new one does not work. This needs a small program on the desktop that is not installed yet. Until then the page says so, and an assistant installs new versions by hand after your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
 
-**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
+**Open changes** come next. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
 The changes are sorted by what they need:
 
@@ -274,7 +276,7 @@ The changes are sorted by what they need:
 
 **Unknown** means that Atlas cannot tell right now, never that all is well. The line at the top says when GitHub was last asked. If GitHub cannot be reached, or the list is older than 30 minutes, the page says so. Press a change to see each check, open it at GitHub, or go to the Atlas task it belongs to. You cannot merge anything here.
 
-**Features**, below it, shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
+**Features** shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
 
 Each feature says, before you open it, its stage, how many of its agreed checks are proven, who works on it, what changed last, what blocks it and who acts next. Open it to see **How it hangs together**: the agreed plan, each job, the checks, the independent review, your decision and the deployment. On a wide screen this is also a drawing, and pressing a box opens it in the list. Each stage says who did it, how many tries it took, what came out, the evidence, what it was made from and where it goes next.
 
@@ -299,11 +301,13 @@ A **commit** is one saved version of the code. If the code changes after a check
 
 **Accept this commit** appears only when your decision is the last thing missing. **Mark complete** comes after that. The sample stays blocked because its checks and review are missing. **Reject this commit** is available earlier. Accepting here does not install anything.
 
+**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader that fills **Open changes** running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so.
+
 ### Usage
 
 This shows how much AI help was used and what it cost.
 
-Most values say **unknown** until you type them in, because Atlas does not ask the AI companies. Two forms let you do that:
+Most values say **unknown** until you type them in. Two forms let you do that:
 
 - **Add a reading** records a subscription's cost and how much allowance is left.
 - **Add usage from a real session** records one piece of work. Leave a box empty if you do not know the answer. Do not type 0.
@@ -314,7 +318,7 @@ Most values say **unknown** until you type them in, because Atlas does not ask t
 - **Kept for you** is the part of the week agents cannot touch. It gets smaller as the reset comes closer, so little is wasted. **What is kept for you on** a company changes the amounts.
 - **Forecast** and **At this week's pace** estimate whether the week lasts. They say "not measured yet" until there are enough readings.
 
-The figures come from the readings you type in, so for now this is practice.
+The figures come from the readings you type in, so for now this is practice. A small program can send them every 20 minutes instead. It asks Claude's and ChatGPT's own programs what is left, which uses none of the allowance. It is not set up yet and waits for your yes: [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself).
 
 **This month, side by side** compares the two assistants. Its "API equivalent" is only an estimate, not money spent.
 
@@ -354,17 +358,9 @@ A job that closed and is listed again is picked again, unless you decided about 
 
 **All jobs** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
-**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
-
-- **Experiments** lists every one with how far it is and what Atlas says: keep going, stop or promising. Press **New experiment** to write your own. Save it unfinished if you like, and it says what is missing. **Start** begins it. Then press **Add a record** each time you know a result. One that needs your time and two that do not can run at once. Changing what decides the answer starts a new round, and the page says so first. **End** asks for a sentence about what came of it, and keeps everything.
-- **Retail arbitrage** is the first test, described next.
-- **Surplus auctions** collects goods the government sells off, in the states you type, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
-
-**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
-
 **Compared with your older app.** While Atlas fetches, **All jobs** shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
 
- Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
+**To find a posting,** search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
 
 To decide about a posting:
 
@@ -388,9 +384,17 @@ What is left of your weekly goal always comes first.
 
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
-**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. **Subscriptions and repeating charges** shows what they cost a month, which went up and which are worth a look because they are easy to forget. **Not a repeating charge** leaves one out. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync now** reads them now. If one bank stops answering, the others go on. When it answers again, Atlas gets the weeks it missed, up to 89 days back. If that is not enough, the bank card names the account and the days that may be missing. A purchase that seems to be here already, such as from an import, is not added twice. The card lists each one for 30 days, so you can check.
+**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. Below it each month shows what came in, what went out and what you kept. If you have a loan, you see when it is paid off and what a larger payment would change. **Subscriptions and repeating charges** shows what they cost a month, which went up and which are worth a look because they are easy to forget. **Not a repeating charge** leaves one out. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync now** reads them now. If one bank stops answering, the others go on. When it answers again, Atlas gets the weeks it missed, up to 89 days back. If that is not enough, the bank card names the account and the days that may be missing. A purchase that seems to be here already, such as from an import, is not added twice. The card lists each one for 30 days, so you can check.
 
-**Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
+**Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. **Open load board** opens a drop zone's live board at Burble in a new tab. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
+
+**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
+
+- **Experiments** lists every one with how far it is and what Atlas says: keep going, stop or promising. Press **New experiment** to write your own. Save it unfinished if you like, and it says what is missing. **Start** begins it. Then press **Add a record** each time you know a result. One that needs your time and two that do not can run at once. Changing what decides the answer starts a new round, and the page says so first. **End** asks for a sentence about what came of it, and keeps everything.
+- **Retail arbitrage** is the first test, described next.
+- **Surplus auctions** collects goods the government sells off, in the states you type, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
+
+**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
 [Your Apps](3-Your-Apps.md) explains each one.
 
@@ -448,7 +452,8 @@ These need the owner token:
 - Stop and resume all work.
 - Approve or deny a request.
 - Accept a finished task or feature.
-- Switch an AI provider on, or resume one that was paused.
+- Switch an AI provider or an advisor on, or resume one that was paused.
+- Ask for a newer version of Atlas, once that is set up.
 - Create or cancel a limited sign-in, under **Records**.
 - Shut down the desktop, put it to sleep or use the emergency power cut. Today these are pretend.
 
@@ -465,6 +470,7 @@ These need the owner token:
 | Status unknown, "No current reading from sample-computer" | The sample is over five minutes old | Press **Send sample readings** again |
 | Status unknown, "No current desktop reading for Windows, network" | The pretend desktop has no reading, or it is over two minutes old | In **Home**, open **Practice: pretend to be the sensors** and press **Windows is running** and **Network is up** |
 | A bar saying "this may be old", or "Atlas cannot be reached" | Atlas stopped, or the connection dropped. The page keeps your place and what you typed | Do not trust the figures until it is gone. Start Atlas if it stopped, then press **Refresh** on the bar |
+| "Atlas was updated after this page was opened" on a bar | A newer version of Atlas runs now | Press **Load the new page** |
 | "Work has changed since" on a bar | Tasks changed somewhere else after this page loaded | Press **Refresh** on the bar |
 | "That went through. Only the page could not be refreshed" | Your action was done | Do not repeat it. Press **Refresh** on the bar |
 | "Stale" or "Refresh first" in a message | Something changed after this page loaded | Press **Connect / refresh**, look again, then repeat the action |

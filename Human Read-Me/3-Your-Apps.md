@@ -36,9 +36,15 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** Job Search picks at most five jobs a day for you, lets you decide about them one at a time, says what to do next and shows where each application stands. You can also search and read all postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
+**In Atlas.** Job Search follows a job from the first look to an offer:
 
-**LinkedIn and Indeed.** Atlas can search these by words too, but this is off until you switch it on, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. Until you switch it on, your older app is still the one that looks there.
+- **Finding.** It picks at most five jobs a day and shows them one at a time. You set your lowest pay, the drive, the years and the titles on the page, and which employers and search words Atlas uses. You can add a job you found yourself.
+- **Applying.** One page says which of your resumes fits best, holds your usual answers to copy and keeps the posting as it read that day. You send the application yourself.
+- **Afterwards.** Each application shows its stage, the next step, its interviews with what to get ready, and an offer beside what goes out each month. One page adds up which applications were answered, and by what.
+
+You can search and read all postings, ratings and decisions copied from your older app, change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself every 12 hours, from company job boards, more employers' own hiring sites and remote job boards. It keeps or drops and rates each one by the older app's rules, without AI. While it fetches, new postings stand first in the list of all jobs, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging. [Using Atlas](2-Using-Atlas.md#apps) has the steps.
+
+**LinkedIn and Indeed.** Atlas can search these by words too, but this is off, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others and still shares a user with the rest of Atlas. It should get one of its own before you switch it on. Until then your older app is the one that looks there.
 
 **Not yet.** It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
@@ -78,6 +84,8 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 **In Atlas.** First comes what is left to spend per day, what a month costs and brings in and which way that is heading, a bar for each day of spending, and what you kept of your income in each month. What is left per day needs a monthly limit, which you set on the Budget card. You can also read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. If your records hold a loan, you see when it is paid off, what interest is still to come, what a larger payment would change, and how long the cash lasts when each loan stops once it is paid. Cash less cards shows how your balance moved over 7, 30 or 90 days, with the opening, lowest and highest. A day without a kept balance stays an empty gap. Atlas finds subscriptions and other repeating charges in these records, with those that went up in price. It cannot see whether you still use something, and it cancels nothing for you. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours. After a bank was away, Atlas gets the weeks it missed, up to 89 days back.
 
 **Changing things.** Press the button beside what you want to change. On a transaction you can set its category, or say that it is not spending, for that one or for every row with the same text. You can set the budget limits, add, change or remove commitments, bills, monthly income and loans, say that something is not a bill, and set an account's type or leave it out. A message says what happened, and Undo takes back the newest change. A pending purchase can come back as a new row when the bank posts it, and then it loses what you changed. A commitment has no last day: mark it cancelled with a date when it ends. A loan needs a name, an interest rate and a balance with its day, and the text your bank shows on its payments, so that they come off the balance. You add one on the card Accounts and cards.
+
+Your older app counts every hotel and flight as work travel, so they are not in spending. The card Spending says how much that is, and one press counts them, in past months too.
 
 **Not yet.** You cannot change amounts, dates or names that came from the bank, the list of categories or the private settings. Once you have changed something or the bank has added rows, Atlas refuses a new copy from the older app. It does not give tax advice.
 
@@ -202,8 +210,8 @@ These may still run on your Windows desktop. Each keeps its own data.
 
 | Program | What Atlas has of it |
 |---|---|
-| Finance | Its records can be copied over, and a page to read and change them |
-| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
+| Finance | Its records can be copied over, and a page to read and change them. The bank can keep them current |
+| Job Search | Its postings, ratings and decisions can be copied over, with pages from the daily picks to an offer. A look-only check says whether anything you decided there is missing |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
 | Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |

@@ -1,6 +1,6 @@
 """FIN-06, the connection to SimpleFIN, against a pretend one. BANK-1, 2, 3, 5, 6 and 7, and FIN-12, no missing weeks. Everything here
 is made up. The merge is a small stand-in here, apart from one test and FIN-12: test_bank_merge.py is where the real one is checked."""
-import asyncio, base64, io, json, logging, os, stat, tempfile, threading, unittest
+import asyncio, base64, io, json, logging, os, socket, ssl, stat, tempfile, threading, unittest
 from datetime import datetime, timedelta, timezone
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -137,7 +137,33 @@ class Failures(BankCase):
             with self.subTest(words): self.given = lambda r,x=response:x; self.failed(words)
     def test_no_connection(self):
         def down(request): raise httpx.ConnectError(f"cannot reach {ACCESS}")
-        self.given = down; self.failed("could not be reached")
+        self.given = down; self.failed("no connection could be made")
+    def test_which_kind_of_failure_it_was(self):
+        """Raised as httpx raises them, with the real cause underneath. None of their words is repeated."""
+        def because(what,cause):
+            what.__cause__ = cause; return what
+        for error,words in ((because(httpx.ConnectError(ACCESS),socket.gaierror(-3,ACCESS)),"address was not found"),(because(httpx.ConnectError(ACCESS),ssl.SSLError(1,ACCESS)),"no secure connection"),
+                (httpx.ConnectTimeout(ACCESS),"no connection could be made"),(httpx.ReadTimeout(ACCESS),"took too long to answer"),(httpx.RemoteProtocolError(ACCESS),"broke off"),(httpx.ReadError(ACCESS),"broke off"),(httpx.DecodingError(ACCESS),"could not be read")):
+            with self.subTest(words):
+                def down(request): raise error
+                self.given = down; self.failed(words); why = self.bank()["last_try"]["why"]
+                for private in (*SECRETS,"://"): self.assertNotIn(private,why)
+        def odd(request): raise ValueError(ACCESS)
+        err = io.StringIO(); self.given = odd
+        with redirect_stderr(err): self.failed("could not ask")
+        self.assertEqual("Bank sync failed: ValueError\n",err.getvalue())
+    def test_the_last_tries_are_kept(self):
+        self.given = lambda r:httpx.Response(500); self.failed("(500)"); self.given = None; self.sync()
+        tries = self.bank()["tries"]; self.assertEqual([(True,None),(False,"SimpleFIN did not give the accounts (500)"),(True,None)],[(t["ok"],t["why"]) for t in tries])
+        self.assertTrue(all(t["took"]>=0 for t in tries)); self.assertEqual(tries[0]["at"],self.bank()["last_try"]["at"])
+        with patch.object(bank,"TRIES",2): self.sync(); self.assertEqual(2,len(self.bank()["tries"]))
+        for damaged in ("x",{"a":1},[1,None]): bank.save({**bank.load(),"tries":damaged}); self.assertEqual([],self.bank()["tries"])
+        self.act("disconnect"); self.assertEqual([],self.bank()["tries"])
+    def test_a_sync_may_wait_longer_than_connecting(self):
+        seen = []; real = httpx.Timeout
+        with patch.object(bank.httpx,"Timeout",lambda s,connect:(seen.append(s),real(s,connect=connect))[1]):
+            self.sync(); self.act("disconnect"); self.clock += bank.PAUSE; self.connect()
+        self.assertEqual([bank.SILENCE,30,bank.SILENCE],seen)
     def test_a_huge_answer(self):
         with patch.object(bank,"MOST",100): self.failed("too large")
     def test_a_slow_answer(self):

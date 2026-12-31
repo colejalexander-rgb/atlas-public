@@ -20,23 +20,23 @@ All the Human Read-Me pages in one file.
 
 ## Start here
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 These pages explain Atlas in everyday language. They are for anyone who wants to understand the project, try it or help shape it without writing code.
 
 **In one sentence:** Atlas is a private project that will give you one web page for your home computers, your small apps and the work your AI assistants do.
 
-**Where it stands on 30 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. No older app is replaced yet.
+**Where it stands on 31 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. A lot was built in the night to 31 December, and it waits for your yes before it goes on the desktop. No older app is replaced yet.
 
 ### Pick what you need
 
 | I want to... | Read | Time |
 |---|---|---|
 | Understand what this is | [1. What Is Atlas?](#1-what-is-atlas) | 6 minutes |
-| Open Atlas and click around | [2. Using Atlas](#2-using-atlas) | 10 minutes, plus setup |
-| Know what each app does | [3. Your Apps](#3-your-apps) | 8 minutes |
-| See how it runs at home, and what is left to do there | [4. Home Setup](#4-home-setup-explained) | 7 minutes |
-| Know what is finished | [5. Progress So Far](#5-progress-so-far) | 4 minutes |
+| Open Atlas and click around, or look up one page of it | [2. Using Atlas](#2-using-atlas) | 10 minutes to start. All of it takes about 40 |
+| Know what each app does | [3. Your Apps](#3-your-apps) | 14 minutes |
+| See how it runs at home, and what is left to do there | [4. Home Setup](#4-home-setup-explained) | 9 minutes |
+| Know what is finished | [5. Progress So Far](#5-progress-so-far) | 10 minutes |
 | Know what comes next, and what is waiting for me | [6. Roadmap](#6-roadmap) | 5 minutes |
 | Suggest an idea, report a problem or approve a change | [7. How To Contribute](#7-how-to-contribute-without-coding) | 8 minutes |
 | Look up a word | [8. Glossary](#8-glossary) | As needed |
@@ -57,11 +57,11 @@ Pages 5 and 6 go out of date fastest. Whoever changes the project should update 
 
 ## 1. What is Atlas?
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 After reading this page you will know what Atlas is, how the parts fit together, where your information lives, and what the software deliberately will not do.
 
-**The state today:** Atlas runs on your Windows desktop, and you can open it on your phone. It can keep a copy of your Finance, Job Search and GigCheck records, and can fetch new bank and job information once you switch that on. Your older apps still run, no AI works through Atlas yet, and no home device is connected.
+**The state today:** Atlas runs on your Windows desktop, and you can open it on your phone. It can keep a copy of your Finance, Job Search and GigCheck records, and can fetch new bank and job information once you switch that on. Your older apps still run, and no home device is connected. No AI works by itself in Atlas yet. Claude did one trial job on 30 December 2026, started by hand with your yes.
 
 ### The short answer
 
@@ -135,12 +135,14 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `home` | Practice lighting scenes, and setup files for smart home and video software |
 | `network` | Setup guide for Pi-hole, a tool that blocks adverts for the whole home |
 | `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. On the desktop only its pull request reader is used. The rest keeps a later move possible |
-| `install` | A look-only check of the Windows desktop, its nightly backup, and a rehearsed installation |
+| `install` | A look-only check of the Windows desktop, a rehearsed installation, and the small programs that look after an installed Atlas, such as its backup |
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
 | `monitoring` | A watcher that notices, from another computer, when Atlas goes silent |
 | `process` | The working rules, agreed specifications and list of requirements |
 | `burble` | Burble: weather scores for a drop zone. The page in Atlas uses them |
+| `experiments` | Ideas for earning money, their limits and the rules for stopping. The Income experiments page uses them |
+| `template` | Starts a new software project with its rules and checks in place |
 | `parked` | Older projects set aside for later |
 | `.github` | Settings GitHub uses when someone proposes a change |
 
@@ -165,9 +167,9 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 ### What Atlas does not do
 
 - It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
-- Its agents do not run Claude, ChatGPT or any paid service. A pretend program stands in for them. The one exception is your own chat with ChatGPT, which is off until you switch it on.
+- Its agents do not run Claude, ChatGPT or any paid service by themselves. A pretend program stands in for them. Your own chat with ChatGPT, and two advisors you can ask a hard question, are built and off until you switch them on.
 - It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
-- It can ring on your iPhone when something breaks, once you turn that on. It sends no email.
+- It can ring on your iPhone when something breaks, once you turn that on. It sends no email itself. An outside service can send you one when the desktop is off, [once that is set up](#when-the-desktop-is-off).
 - It does not replace your existing Windows apps yet. They are separate and unchanged. A copy of their records can come in. A newer copy has to be brought over again, which for Job Search can be done every day.
 - It does not listen to you. The voice feature is tested with typed sentences, and no microphone is connected.
 - It is not finished. Most of its tests use made-up data. They are useful evidence, but not the same as real use.
@@ -407,7 +409,7 @@ While **Stop all work** is on, the buttons for making and running tasks are hidd
 
 #### Agents
 
-This lists your AI agents by topic. Everything on it is simulated, because only a pretend AI can run. Agents work in a sandbox: a sealed container that cannot see your files, passwords or network and is thrown away after each step.
+This lists your AI agents by topic. For now they only run a pretend AI. Each run says **pretend AI** or **real AI**, and the two are never counted together. Agents work in a sandbox: a sealed container that cannot see your files, passwords or network and is thrown away after each step. The test runs on exactly the files that the job recorded, and the change you are shown lists every line of text it added or removed.
 
 **By topic** gives every app a place, and Development and Recipes too. A topic without an agent reads **Not configured**. You choose the topic of an agent with **What it works on**, and one without a topic stands under **Unassigned**. Its name decides nothing. Each card says:
 
@@ -430,9 +432,9 @@ Press an **agent**, on the map or in the list, to see why it may or may not work
 
 **Add or change an agent**, below the list, makes a new one or changes its name, topic, job, company, second choice, group and share of the week. A new agent is off until you switch it on. To move an agent to another AI company, press it, press **Change**, pick the company and press **Save agent**. Its history stays. If you pick its second choice, the two swap places.
 
-**Give an agent a job**, below the list, writes one job for one agent. Say what should be done and how soon, and press **Give this job**. You can also press an agent and then **Give ... a job**. The agent with the ID **checker** checks the results, so do not give that one a job. A checked result waits for you. The agent reads your text, and so does anyone who may see Atlas's tasks, so Atlas refuses text that looks like a password or key. For now a pretend AI only repeats the text and does the same sample work. **Open jobs**, in an agent's own box, shows what is not finished yet, with the jobs that need you first. Accept or cancel them in **Work**.
+**Give an agent a job**, below the list, writes one job for one agent. Say what should be done and how soon, and press **Give this job**. You can also press an agent and then **Give ... a job**. The agent with the ID **checker** checks the results, so do not give that one a job. A checked result waits for you. The agent reads your text, and so does anyone who may see Atlas's tasks, so Atlas refuses text that looks like a password or key. **Details** has room for a longer description. **Project** and **Its test** are for work on a real project later, so leave both empty for now. The pretend AI only repeats the text and does the same sample work. **Open jobs**, in an agent's own box, shows what is not finished yet, with the jobs that need you first. Accept or cancel them in **Work**.
 
-**Write how an agent works**, below the list, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
+**Write how an agent works**, below the list, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and, if you like, which model, then press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
 
 A new version is not used right away. Press the agent, then **Try version 1**, and give it a job as a trial. When the job passed and the checker approved it, **Use version 1** appears. The agent works by it from its next job on. You can press **Use version** on an earlier one that was tried at any time (**Show older versions** lists them all), or **Go back to the fixed words**. Only a pretend AI reads your words for now.
 
@@ -442,11 +444,13 @@ Press a **line**, or the number on it, to read the messages between those two, n
 
 **Messages from** chooses the last 7 days, 30 days or year. New messages appear by themselves every 30 seconds.
 
+**Advisors** are for a few hard questions a week. **Fable** is one of Claude's models, and **Astra** stands for a ChatGPT model you choose. Both are off. Under **Ask an advisor** write one question and, if you like, what you would do. No note, record or file of yours goes with it, and you can read exactly what was sent. The answer is advice, and nothing acts on it. **Astra** would use your ChatGPT plan, so it needs the sign-in under **Chat** and asks for your agreement when you switch it on. Questions to Fable wait for now, because no real Claude works for Atlas yet. Neither has answered a real question so far.
+
 #### Development
 
-**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader of the next paragraph running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so.
+**Atlas's own version** comes first. It says which version runs here and what is newer on GitHub. **Pull from main** installs the newest one: a backup and a trial on a copy come first, Atlas is away for about half a minute, and the version before comes back if the new one does not work. This needs a small program on the desktop that is not installed yet. Until then the page says so, and an assistant installs new versions by hand after your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
 
-**Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
+**Open changes** come next. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
 The changes are sorted by what they need:
 
@@ -457,7 +461,7 @@ The changes are sorted by what they need:
 
 **Unknown** means that Atlas cannot tell right now, never that all is well. The line at the top says when GitHub was last asked. If GitHub cannot be reached, or the list is older than 30 minutes, the page says so. Press a change to see each check, open it at GitHub, or go to the Atlas task it belongs to. You cannot merge anything here.
 
-**Features**, below it, shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
+**Features** shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
 
 Each feature says, before you open it, its stage, how many of its agreed checks are proven, who works on it, what changed last, what blocks it and who acts next. Open it to see **How it hangs together**: the agreed plan, each job, the checks, the independent review, your decision and the deployment. On a wide screen this is also a drawing, and pressing a box opens it in the list. Each stage says who did it, how many tries it took, what came out, the evidence, what it was made from and where it goes next.
 
@@ -482,11 +486,13 @@ A **commit** is one saved version of the code. If the code changes after a check
 
 **Accept this commit** appears only when your decision is the last thing missing. **Mark complete** comes after that. The sample stays blocked because its checks and review are missing. **Reject this commit** is available earlier. Accepting here does not install anything.
 
+**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader that fills **Open changes** running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so.
+
 #### Usage
 
 This shows how much AI help was used and what it cost.
 
-Most values say **unknown** until you type them in, because Atlas does not ask the AI companies. Two forms let you do that:
+Most values say **unknown** until you type them in. Two forms let you do that:
 
 - **Add a reading** records a subscription's cost and how much allowance is left.
 - **Add usage from a real session** records one piece of work. Leave a box empty if you do not know the answer. Do not type 0.
@@ -497,7 +503,7 @@ Most values say **unknown** until you type them in, because Atlas does not ask t
 - **Kept for you** is the part of the week agents cannot touch. It gets smaller as the reset comes closer, so little is wasted. **What is kept for you on** a company changes the amounts.
 - **Forecast** and **At this week's pace** estimate whether the week lasts. They say "not measured yet" until there are enough readings.
 
-The figures come from the readings you type in, so for now this is practice.
+The figures come from the readings you type in, so for now this is practice. A small program can send them every 20 minutes instead. It asks Claude's and ChatGPT's own programs what is left, which uses none of the allowance. It is not set up yet and waits for your yes: [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself).
 
 **This month, side by side** compares the two assistants. Its "API equivalent" is only an estimate, not money spent.
 
@@ -537,17 +543,9 @@ A job that closed and is listed again is picked again, unless you decided about 
 
 **All jobs** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
-**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
-
-- **Experiments** lists every one with how far it is and what Atlas says: keep going, stop or promising. Press **New experiment** to write your own. Save it unfinished if you like, and it says what is missing. **Start** begins it. Then press **Add a record** each time you know a result. One that needs your time and two that do not can run at once. Changing what decides the answer starts a new round, and the page says so first. **End** asks for a sentence about what came of it, and keeps everything.
-- **Retail arbitrage** is the first test, described next.
-- **Surplus auctions** collects goods the government sells off, in the states you type, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
-
-**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
-
 **Compared with your older app.** While Atlas fetches, **All jobs** shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
 
- Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
+**To find a posting,** search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
 
 To decide about a posting:
 
@@ -571,9 +569,17 @@ What is left of your weekly goal always comes first.
 
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
-**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. **Subscriptions and repeating charges** shows what they cost a month, which went up and which are worth a look because they are easy to forget. **Not a repeating charge** leaves one out. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync now** reads them now. If one bank stops answering, the others go on. When it answers again, Atlas gets the weeks it missed, up to 89 days back. If that is not enough, the bank card names the account and the days that may be missing. A purchase that seems to be here already, such as from an import, is not added twice. The card lists each one for 30 days, so you can check.
+**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. Below it each month shows what came in, what went out and what you kept. If you have a loan, you see when it is paid off and what a larger payment would change. **Subscriptions and repeating charges** shows what they cost a month, which went up and which are worth a look because they are easy to forget. **Not a repeating charge** leaves one out. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync now** reads them now. If one bank stops answering, the others go on. When it answers again, Atlas gets the weeks it missed, up to 89 days back. If that is not enough, the bank card names the account and the days that may be missing. A purchase that seems to be here already, such as from an import, is not added twice. The card lists each one for 30 days, so you can check.
 
-**Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
+**Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. **Open load board** opens a drop zone's live board at Burble in a new tab. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
+
+**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
+
+- **Experiments** lists every one with how far it is and what Atlas says: keep going, stop or promising. Press **New experiment** to write your own. Save it unfinished if you like, and it says what is missing. **Start** begins it. Then press **Add a record** each time you know a result. One that needs your time and two that do not can run at once. Changing what decides the answer starts a new round, and the page says so first. **End** asks for a sentence about what came of it, and keeps everything.
+- **Retail arbitrage** is the first test, described next.
+- **Surplus auctions** collects goods the government sells off, in the states you type, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
+
+**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
 [Your Apps](#3-your-apps) explains each one.
 
@@ -631,7 +637,8 @@ These need the owner token:
 - Stop and resume all work.
 - Approve or deny a request.
 - Accept a finished task or feature.
-- Switch an AI provider on, or resume one that was paused.
+- Switch an AI provider or an advisor on, or resume one that was paused.
+- Ask for a newer version of Atlas, once that is set up.
 - Create or cancel a limited sign-in, under **Records**.
 - Shut down the desktop, put it to sleep or use the emergency power cut. Today these are pretend.
 
@@ -648,6 +655,7 @@ These need the owner token:
 | Status unknown, "No current reading from sample-computer" | The sample is over five minutes old | Press **Send sample readings** again |
 | Status unknown, "No current desktop reading for Windows, network" | The pretend desktop has no reading, or it is over two minutes old | In **Home**, open **Practice: pretend to be the sensors** and press **Windows is running** and **Network is up** |
 | A bar saying "this may be old", or "Atlas cannot be reached" | Atlas stopped, or the connection dropped. The page keeps your place and what you typed | Do not trust the figures until it is gone. Start Atlas if it stopped, then press **Refresh** on the bar |
+| "Atlas was updated after this page was opened" on a bar | A newer version of Atlas runs now | Press **Load the new page** |
 | "Work has changed since" on a bar | Tasks changed somewhere else after this page loaded | Press **Refresh** on the bar |
 | "That went through. Only the page could not be refreshed" | Your action was done | Do not repeat it. Press **Refresh** on the bar |
 | "Stale" or "Refresh first" in a message | Something changed after this page loaded | Press **Connect / refresh**, look again, then repeat the action |
@@ -699,9 +707,15 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** Job Search picks at most five jobs a day for you, lets you decide about them one at a time, says what to do next and shows where each application stands. You can also search and read all postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
+**In Atlas.** Job Search follows a job from the first look to an offer:
 
-**LinkedIn and Indeed.** Atlas can search these by words too, but this is off until you switch it on, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. Until you switch it on, your older app is still the one that looks there.
+- **Finding.** It picks at most five jobs a day and shows them one at a time. You set your lowest pay, the drive, the years and the titles on the page, and which employers and search words Atlas uses. You can add a job you found yourself.
+- **Applying.** One page says which of your resumes fits best, holds your usual answers to copy and keeps the posting as it read that day. You send the application yourself.
+- **Afterwards.** Each application shows its stage, the next step, its interviews with what to get ready, and an offer beside what goes out each month. One page adds up which applications were answered, and by what.
+
+You can search and read all postings, ratings and decisions copied from your older app, change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself every 12 hours, from company job boards, more employers' own hiring sites and remote job boards. It keeps or drops and rates each one by the older app's rules, without AI. While it fetches, new postings stand first in the list of all jobs, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging. [Using Atlas](#apps) has the steps.
+
+**LinkedIn and Indeed.** Atlas can search these by words too, but this is off, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others and still shares a user with the rest of Atlas. It should get one of its own before you switch it on. Until then your older app is the one that looks there.
 
 **Not yet.** It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
@@ -741,6 +755,8 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 **In Atlas.** First comes what is left to spend per day, what a month costs and brings in and which way that is heading, a bar for each day of spending, and what you kept of your income in each month. What is left per day needs a monthly limit, which you set on the Budget card. You can also read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. If your records hold a loan, you see when it is paid off, what interest is still to come, what a larger payment would change, and how long the cash lasts when each loan stops once it is paid. Cash less cards shows how your balance moved over 7, 30 or 90 days, with the opening, lowest and highest. A day without a kept balance stays an empty gap. Atlas finds subscriptions and other repeating charges in these records, with those that went up in price. It cannot see whether you still use something, and it cancels nothing for you. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours. After a bank was away, Atlas gets the weeks it missed, up to 89 days back.
 
 **Changing things.** Press the button beside what you want to change. On a transaction you can set its category, or say that it is not spending, for that one or for every row with the same text. You can set the budget limits, add, change or remove commitments, bills, monthly income and loans, say that something is not a bill, and set an account's type or leave it out. A message says what happened, and Undo takes back the newest change. A pending purchase can come back as a new row when the bank posts it, and then it loses what you changed. A commitment has no last day: mark it cancelled with a date when it ends. A loan needs a name, an interest rate and a balance with its day, and the text your bank shows on its payments, so that they come off the balance. You add one on the card Accounts and cards.
+
+Your older app counts every hotel and flight as work travel, so they are not in spending. The card Spending says how much that is, and one press counts them, in past months too.
 
 **Not yet.** You cannot change amounts, dates or names that came from the bank, the list of categories or the private settings. Once you have changed something or the bank has added rows, Atlas refuses a new copy from the older app. It does not give tax advice.
 
@@ -865,8 +881,8 @@ These may still run on your Windows desktop. Each keeps its own data.
 
 | Program | What Atlas has of it |
 |---|---|
-| Finance | Its records can be copied over, and a page to read and change them |
-| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
+| Finance | Its records can be copied over, and a page to read and change them. The bank can keep them current |
+| Job Search | Its postings, ratings and decisions can be copied over, with pages from the daily picks to an offer. A look-only check says whether anything you decided there is missing |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
 | Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
@@ -908,6 +924,18 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 - **Your phone** cannot reach Atlas while the desktop is off.
 
 **An email when it is off by accident.** Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is ready but not switched on: it needs a free account that only you can make, and one Windows task. [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) has the steps. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.
+
+### Getting a newer version
+
+What is merged on GitHub does not reach your desktop by itself. An assistant installs it there after your yes:
+
+1. You get a list of what changes, what starts by itself afterwards and how to go back.
+2. A backup is made just before, and the new version is tried on a copy of your data.
+3. Atlas is away for about half a minute. Your records stay as they are.
+
+Going back means the older version together with that backup, so anything recorded since is lost. It also signs out your devices and the limited sign-ins.
+
+A small program that does this at the press of a button, or by itself while nobody uses Atlas, is built. It is not installed, and installing it and letting it run by itself each need your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
 
 ### Bring back one app
 
@@ -954,7 +982,7 @@ A **hard gate** is a step you must finish before going past it. There are three:
 
 **Step 6. Sleep and restart.** You lock the desktop, let it sleep, wake it and restart Windows, and see each time whether Atlas comes back. It starts after you sign in to Windows, not before. *What can go wrong:* Docker does not start. Open it from the Start menu.
 
-**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Until then keep the older app up to date too. What you change or fetch only in Atlas, such as changes in Finance, decisions in Job Search and postings Atlas found, can be lost with it.
+**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. A program that sends an encrypted one is ready but not set up, because it needs a password that only you keep: [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive). Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Until then keep the older app up to date too. What you change or fetch only in Atlas, such as changes in Finance, decisions in Job Search and postings Atlas found, can be lost with it.
 
 **Step 8. Move one app, if you want.** One app, one day, with an assistant helping. The old one is stopped and kept untouched. *What can go wrong:* the copy does not match, or both apps write at once. If you go back later, you have to copy new entries to the old app by hand.
 
@@ -984,7 +1012,7 @@ Ready to go on? Open your private notes, find the first step without a result, a
 
 ## 5. Progress so far
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page tells you what has been built, how well it has been checked, and what has not been proven.
 
@@ -992,10 +1020,11 @@ This page tells you what has been built, how well it has been checked, and what 
 
 - **Built:** Atlas and its companion parts exist and work together on made-up data.
 - **Checked:** the automatic tests pass. That includes the tests that open Atlas in a real web browser.
-- **At home:** Atlas runs on your Windows desktop, and you have signed in from your phone with Face ID.
-- **Your records:** Finance, Job Search and GigCheck have pages that can show your own records, once a copy is brought over.
+- **At home:** Atlas runs on your Windows desktop, in the version of the evening of 30 December 2026. You have signed in from your phone with Face ID.
+- **Not on your desktop yet:** everything built in the night to 31 December. It waits for your yes. [The list is below](#built-in-the-night-to-31-december-2026).
+- **Your records:** Finance, Job Search, GigCheck and Burble have pages that can show your own records, once a copy is brought over.
 - **Live data:** Finance can update itself from the bank, and Job Search can fetch new postings, once you switch each on.
-- **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works for Atlas's agents.
+- **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works in Atlas by itself. Claude did one trial job, started by hand.
 - **Waiting for you:** see [what is waiting for you](#what-is-waiting-for-you).
 
 ### Four different kinds of "done"
@@ -1007,7 +1036,7 @@ A change can be further along in one way than another, so these pages keep them 
 | Built and tested | The code exists and passes its tests on made-up data | **Yes** |
 | Merged | It is part of the main version on GitHub | **Yes** |
 | Accepted | You looked at it and said yes | **Not recorded for any feature** |
-| Live | It runs at home with real data and has been seen working there | **Not yet.** It is installed, but it replaces no older app and still needs its checks |
+| Live | It runs at home with real data and has been seen working there | **In part.** Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
 
 ### What was built, in order
 
@@ -1070,30 +1099,79 @@ Each group arrived through pull requests, which are proposed changes. The ones l
 | 135, 136 and 137 | Small fixes: the history no longer fills with signs of life, and a restore test counts only once its date has come |
 | 138 | Every document describes Atlas on the desktop, without a second computer |
 
-Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes. Then an installed copy that shows only real things, the computer's state and backup age on Status, a comparison of the job search with the older app, and bringing back one app from a backup. Then alerts to the iPhone, Atlas's own timed jobs on Services, its own ratings for fetched postings, the resale test page and a chart of lines of code. Bringing back one app had not been tried on Windows on 30 December 2026.
-
 Numbers that are missing here were small fixes, were closed without being used, or are to-do items. GitHub numbers its to-do items, called issues, in the same series.
+
+#### In the public repository, on 30 December 2026
+
+All of this is on your desktop. The numbers start again at 1 there.
+
+| Pull requests | What they added |
+|---|---|
+| 5 | GitHub's checks take about two minutes instead of about six |
+| 8, 10, 11, 13 and 16 | The list of open changes under Development |
+| 4 and 7 | Burble's page, and your list of drop zones |
+| 12, 14, 18, 19 and 20 | Live bank data, bills, budget and how long the cash lasts, and changing your finance records |
+| 17, 21 and 43 | Changing a job decision, and Atlas fetching new postings itself |
+| 26, 29, 41, 53 and 59 | Atlas's own ratings for the postings it finds |
+| 27, 36 and 39 | An installed Atlas that shows only real things, the resale test page and a chart of lines of code |
+| 28, 30 and 34 | The computer's state and backup age on Status, Atlas's own timed jobs on Services, and a comparison of the job search with the older app |
+| 40 | Bringing back one app from a backup. It had not been tried on Windows on 30 December 2026 |
+| 25, 42 and 60 | Alerts to the iPhone |
+| 37, 51 and 58 | One private memory that Claude and ChatGPT share |
+| 55 and 65 | A guarded way for an agent in its sealed container to reach one AI company, tried with a stand-in |
+| 50, 54, 57, 61, 62, 64, 66 and 68 | The Orbit redesign: Today first, agents by topic, how a feature hangs together, and agents beside an app |
+
+#### Built in the night to 31 December 2026
+
+**None of this is on your desktop yet.** Nearly all of it was tried on made-up data only.
+
+| Pull requests | What they add |
+|---|---|
+| 69 and 98 | Job Search picks at most five jobs a day, shows them one at a time and shows where each application stands |
+| 107, 113 and 117 | Your limits changed on the page, one page to get ready to apply, and adding a job you found yourself |
+| 119, 125 and 126 | Interviews and offers, which applications get answers, and jobs that are listed again |
+| 128 | Where Atlas looks: employers and search words changed on the page. It comes with the update after the next one |
+| 74, 96 and 120 | Nine more kinds of employer sites are read, and closed jobs leave the list |
+| 93 | A look-only check that nothing you decided in the older Job Search app is missing |
+| 81, 100 and 105 | Finance shows what is left per day, the run rate, each day's spending and what you kept in each month |
+| 99, 106 and 111 | Subscriptions, price rises and charges that are easy to forget |
+| 110 and 115 | When each loan is paid off, and loans you add yourself |
+| 118 and 127 | After a bank was away Finance gets the weeks it missed, without counting a purchase twice |
+| 72, 88, 91 and 102 | One page for income experiments, with government surplus auctions as the second one |
+| 86 | Links to Burble's live load boards |
+| 82, 101, 114 and 116 | Agents can work on named projects, each with its own model. Two advisors can answer hard questions. What an agent changed is shown in full. Only the pretend AI runs |
+| 67 and 70 | What Claude's own program needs to do one job started by hand, and the record of the first such job |
+| 84 | A new project starts from a template with one command |
+| 94 | The count of lines of code follows GitHub |
+| 85, 92, 95, 109, 112, 121, 122 and 123 | The code tidied into smaller parts, ten faults of the page fixed, every page checked in the engine of Safari, and Atlas still quick with years of data |
+| 71, 77, 78 and 83 | GitHub proposes newer versions of the outside code, and nothing changes until one is merged |
+| 73, 75, 76, 80, 87, 89, 97, 104 and 129 | Things that are ready and stay off until you say yes: [the list](#ready-and-off-until-you-say-yes) |
+
+The numbers that are missing in both tables were guides, plans and small fixes.
 
 ### How well it has been checked
 
-**On your desktop and phone.** On 29 and 30 December Atlas ran on your Windows desktop. Your phone opened it privately, a cancelled sign-in was refused, and Face ID and Windows Hello both worked. Your older apps kept running.
+**On your desktop and phone.** Since 29 December Atlas has run on your Windows desktop. Your phone opened it privately, a cancelled sign-in was refused, and Face ID and Windows Hello both worked. Your older apps kept running.
 
-**Automatic tests.** On 30 December all 50 groups of tests passed on a Linux computer in the cloud, with made-up data. They include opening Atlas in a real web browser. None of the browser tests has run on Windows or a phone.
+**Automatic tests.** On 31 December all 56 groups of tests passed on GitHub's computers, with made-up data, and so did the 49 that open Atlas in a real web browser. One more opens every page at iPhone size in the engine that Safari uses. That is close to an iPhone, but it is not one. None of the browser tests has run on Windows or a phone.
 
 **On GitHub.** GitHub repeats the tests on every pull request, including the ones that open Atlas in a web browser. It also builds the sealed box that Atlas runs in and starts it with the desktop's own settings.
+
+**A rehearsal of the next update.** On 31 December the next update was practised on a computer in the cloud, with the desktop's own settings and made-up records. Atlas was away for 31 seconds, every record was the same afterwards, and going back to the earlier version worked too. It has not been tried on Windows.
 
 **A practice move.** On 29 December Atlas was installed on a simulated Linux computer from start to finish, and a backup was restored there. It shows that Atlas can move to another computer if you ever want that.
 
 **A second opinion.** ChatGPT reviewed pull requests 21 to 29 and found three real problems, which Claude fixed. Separate Claude sessions then rechecked those fixes and other changes that had not been reviewed, and found more problems. One was that some private Google links could still get into the shared development records, so every Google address is now refused there.
 
-**The gap that remains.** The same AI model wrote and rechecked the 28 December fixes, so that is not an independent review. A review by ChatGPT is still open.
+**The gap that remains.** Since then a second Claude session reads every large or risky change before it is merged. It finds real faults, but it is the same AI model that wrote the change, so that is not an independent review. ChatGPT's last look, on 30 December, was at the older private copy. A review of today's code by another AI is still open.
 
 ### What nobody knows yet
 
 These cannot be answered from the cloud. They need your devices.
 
 - Whether Atlas ever slows down your games.
-- How well the new app pages suit you on your own phone.
+- How well the new app pages suit you on your own phone, and with your own records.
+- Whether the things that are ready and off work with the real services, such as LinkedIn, Google Drive or your AI accounts.
 - Whether real lights, a TV or a radio receiver work with it.
 
 What has been tried on your own computer is written in your private notes, with dates.
@@ -1120,30 +1198,52 @@ None of these is urgent.
 
 | What | Why it matters | Time |
 |---|---|---|
-| Ask ChatGPT to review the latest fixes. Copy the request below | The assistant that wrote a fix should not be the only one to check it | 5 minutes to ask |
+| Say yes or no to the next update of your desktop. You get one list of its steps in the project chat | [Everything built in the night to 31 December](#built-in-the-night-to-31-december-2026) is on GitHub only until then | About 5 minutes to read |
+| Turn on alerts on your iPhone, if you have not yet: [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) | Atlas can then tell you when a backup, the bank or the job search stops | 5 minutes |
+| Shut the desktop down for one night, when it suits you | It shows that everything missed catches up by itself | None of yours |
 | Finish what is still open in steps 6, 7 and 9 of [HOME.md](../HOME.md). An assistant can guide you | No older app is replaced before step 7 has passed | About two hours, in parts |
-| Look at the Job Search demonstration and say yes or no: [HOME.md, line B](../HOME.md#b-see-the-job-search-demo) | It is the first feature built the new way, and only you can accept it | 5 minutes |
-| Test whether each assistant can pick up the work: [HOME.md, line A](../HOME.md#a-can-each-assistant-pick-up-the-thread) | It shows whether you can switch assistants without explaining everything again | 10 minutes for each |
-| Run the browser checks on your computer, with an assistant guiding you | They pass on a Linux computer in the cloud, but have never run on Windows | Not timed |
 | Answer the open rule questions, under [Waiting on a decision](../ROADMAP-STATUS.md#waiting-on-a-decision) | Each keeps its current behaviour until you say | A few minutes |
 
-Request to copy into ChatGPT:
+### Ready, and off until you say yes
 
-> In the private GitHub repository colejalexander-rgb/atlas, review pull request 33, which Claude wrote and only Claude checked. Also confirm on the main branch of colejalexander-rgb/atlas-public that the three problems you found earlier stay fixed: the backup drive check, private Google links, and an old approval coming back. Tell me in plain words what is wrong, if anything, and what you could not test. Do not change or merge anything.
+Each of these is built and does nothing yet. You can take them one at a time, or leave them. They come after the next update, because the desktop does not have them before it.
+
+| What | What it gives you | What it needs from you |
+|---|---|---|
+| [An email when the desktop is off](../HOST.md#11-an-email-when-this-computer-is-off) | You hear of it by day after about 20 minutes. A night off stays quiet | A free account at Healthchecks.io |
+| [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | A new password that only you keep, and a Google connection of your own |
+| [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
+| [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
+| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Nothing yet. It should first run as a user of its own |
+| [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Your yes to install it, and another to let it run by itself. It comes with the update after the next one, and its first use on Windows is a trial |
+| [Surplus auctions](#apps) | A second income experiment to look at | A free key, typed into its page |
+
+The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.
+
+### Optional, whenever you like
+
+- See the first Job Search demonstration and say yes or no: [HOME.md, line B](../HOME.md#b-see-the-job-search-demo).
+- Test whether each assistant can pick up the work: [HOME.md, line A](../HOME.md#a-can-each-assistant-pick-up-the-thread).
+- Have the browser checks run on your computer. They pass on Linux but have never run on Windows.
+- Ask ChatGPT for a second opinion. The assistant that wrote a fix should not be the only one to check it. A request to copy:
+
+> Review the main branch of the GitHub repository colejalexander-rgb/atlas-public. Claude wrote nearly all of it, and so far only Claude has checked the newest parts. Start with what could lose or leak data: install/desktop_backup.py, install/offsite_backup.py, install/updater.py and atlas/bank_merge.py. Also confirm that the three problems you found earlier stay fixed: the backup drive check, private Google links, and an old approval coming back. Tell me in plain words what is wrong, if anything, and what you could not test. Do not change or merge anything.
 
 ### The order
 
 There are seven milestones. Each is done only when you can see the result yourself. No dates are promised.
 
-1. **Safe to rely on.** You can get everything back, even without this computer.
-2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps.
-3. **Tells you when something breaks**, on your phone.
-4. **Older apps retired**, one at a time, Job Search first.
-5. **Agents do real work**, inside limits you set.
-6. **Home and network.** One lamp, and ad blocking.
-7. **An income experiment** with a clear answer, on paper first.
+| Milestone | On 31 December 2026 |
+|---|---|
+| 1. **Safe to rely on.** You can get everything back, even without this computer | Built and on your desktop. A night off, sleep and wake are still to be tried |
+| 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built. The newest pages come with the next update. Then one normal week decides |
+| 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is ready and not set up |
+| 4. **Older apps retired**, one at a time, Job Search first | Not started. It follows milestone 2 |
+| 5. **Agents do real work**, inside limits you set | One trial job ran, started by hand. The first two agents are built and work with the pretend AI only |
+| 6. **Home and network.** One lamp, and ad blocking | Nothing is connected. NextDNS is chosen for ad blocking |
+| 7. **An income experiment** with a clear answer, on paper first | The page is built. No real item has been looked up |
 
-The code for milestones 1 and 2, for alerts in milestone 3 and for the Income experiments page of milestone 7 is built. Putting it on your desktop and proving it there come next. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
+[The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done. What has been proved on your own desktop is in your private notes.
 
 ### Decisions that can wait
 
@@ -1316,6 +1416,10 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Accepted.** You have looked at a finished change and said yes. It does not mean the change was merged or is running at home.
 
+**Advisor.** An AI that answers a hard question a few times a week. Its answer is advice, and nothing acts on it. Both of Atlas's advisors are off.
+
+**Allowance.** How much an AI plan lets you use before it makes you wait. Claude and ChatGPT count it by the week and by five hours.
+
 **API.** The set of requests a program answers, so that other programs can use it. Atlas's own page gets everything it shows through Atlas's API.
 
 **Assistant.** Claude or ChatGPT, helping you write, review or explain. In some documents "agent" means the same thing.
@@ -1426,7 +1530,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Linux.** A free operating system, the job Windows does on your desktop. Atlas can run on it too, which keeps a move possible.
 
-**Live.** Running for real, with real devices or data. Atlas runs on your desktop, but it reads no real device and replaces no app yet. Compare "simulated".
+**Live.** Running for real, with real devices or data. Atlas runs on your desktop and can keep your own records there, but it controls no real device and replaces no app yet. Compare "simulated".
 
 **Loopback.** An address, 127.0.0.1, that a computer uses to talk to itself. Other devices cannot reach a page that is only on loopback.
 
@@ -1439,6 +1543,10 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 **Migration.** Moving an app and its data from one computer to another, then proving that nothing was lost.
 
 **Monorepo.** One repository that holds several related programs. Atlas is one.
+
+### N
+
+**NextDNS.** An outside service that blocks known advert addresses, chosen instead of a Pi-hole for now. It sees which names your devices look up. Atlas can show its counts, once that is set up.
 
 ### O
 
@@ -1464,7 +1572,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Prompt.** What you write to an assistant.
 
-**Provider.** A company whose AI could do work through Atlas. No real one has done any yet. Claude can be given one job by hand, on a computer you have set up for it. Everything else is switched off.
+**Provider.** A company whose AI could do work through Atlas. Claude did one trial job on 30 December 2026, started by hand with your yes. Nothing else has run, and everything is switched off.
 
 **Pull request.** A proposed change on GitHub, waiting for review and your decision. Often shortened to PR.
 
@@ -1546,6 +1654,8 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Unverified.** Nobody has checked it yet. It may work or it may not.
 
+**Updater.** A small program that installs a newer Atlas at the press of a button, or by itself. It is built but not installed.
+
 ### V
 
 **verify.py.** The script that runs all the automatic tests on a computer.
@@ -1554,6 +1664,6 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 ### W
 
-**Worker.** A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.
+**Worker.** A program that takes a task from Atlas, does it and reports the result. For now they run a pretend AI.
 
 **Worktree.** A second working folder for the same repository, so that a worker's changes stay apart from yours.

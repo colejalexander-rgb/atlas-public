@@ -3,7 +3,7 @@
 The access address holds a user and a password. It lives in bank.json beside the database, as the ChatGPT sign-in does,
 so no backup, log or answer carries it. Nothing here repeats an exception's own words, which could hold an address.
 """
-import asyncio, base64, json, logging, os, re, secrets, sys, threading
+import asyncio, base64, json, logging, os, re, secrets, socket, ssl, sys, threading, time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from fastapi import APIRouter, Header
 from pydantic import Field
-import bank_merge, bank_reads, core, ledger
+import bank_merge, bank_reads, core, ledger, outside
 import ledger_shape as shape
 from core import Strict, authenticate, fail, note, store
 from settings import database
@@ -21,7 +21,9 @@ HOSTS = ("bridge.simplefin.org","beta-bridge.simplefin.org")
 EVERY,PAUSE,DAY,A_DAY = 6*3600,300,86400,20      # seconds between syncs by itself and by hand, and the most in a day. One of them may ask twice
 AHEAD = 60                       # seconds a time may lie in the future. A later one is from a clock that ran ahead
 MOST = 25<<20                    # bytes in one answer
-LONGEST = 60                     # seconds one call may take in all
+LONGEST,SILENCE = 150,120        # seconds one sync may wait for SimpleFIN in all, and without a word from it
+WHILE_CONNECTING = 60,30         # the same while the owner waits for Connect
+TRIES = 12                       # how many of the last syncs are kept, with why one failed
 LOOK = 60                        # seconds between two looks at the clock
 TRANSPORT = None                 # tests put a pretend SimpleFIN here
 REFUSED = "SimpleFIN gave no usable access. Turn the token off in SimpleFIN Bridge and make a new one"
@@ -62,13 +64,17 @@ def times(data):
 def counted(data):
     """What of the day stays when the owner disconnects: how often Atlas asked."""
     return dict(times=times(data),**(dict(wide=data["wide"]) if lately(data.get("wide")) else {}))
+def tried(data):
+    """The last syncs, the newest first: when, whether it worked, why not, and how many seconds it took."""
+    given = data.get("tries")
+    return [t for t in given if isinstance(t,dict)][:TRIES] if isinstance(given,list) else []
 def wait(data,first=False):
     """The time from which another sync may begin. first leaves out the pause between two."""
     done = times(data)
     return max(done[-1]+PAUSE if done and not first else 0, done[-A_DAY]+DAY if len(done)>=A_DAY else 0)
 def status():
     data = load(); on = bool(data.get("access")); at = wait(data)
-    return dict(connected=on,since=data.get("since"),last_good=data.get("last_good"),last_try=data.get("last_try"),
+    return dict(connected=on,since=data.get("since"),last_good=data.get("last_good"),last_try=data.get("last_try"),tries=tried(data),
         running=_running==_ends,sync_from=iso(at) if at>core.now() else None,summary=data.get("summary"))
 
 def address(text):
@@ -89,9 +95,9 @@ def access(text):
     if not url or not url.username or not url.password: raise Trouble(REFUSED)
     return f"https://{url.hostname}{url.path.rstrip('/')}/accounts",(unquote(url.username),unquote(url.password))
 
-async def ask(method,url,**more):
+async def ask(method,url,silence,**more):
     # No proxy from the environment, and no redirect that could carry the password elsewhere.
-    async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=httpx.Timeout(30,connect=10),transport=TRANSPORT) as http:
+    async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=httpx.Timeout(silence,connect=10),transport=TRANSPORT) as http:
         async with http.stream(method,url,**more) as r:
             got = bytearray()
             if r.is_success:
@@ -101,9 +107,23 @@ async def ask(method,url,**more):
             return r.status_code,bytes(got)
 def call(method,url,**more):
     """The status and the body. Only for a thread: it waits."""
-    try: return asyncio.run(asyncio.wait_for(ask(method,url,**more),LONGEST))
-    except TimeoutError: raise Trouble("SimpleFIN took too long to answer") from None
-    except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("SimpleFIN could not be reached") from None
+    longest,silence = (LONGEST,SILENCE) if method=="GET" else WHILE_CONNECTING
+    try: return outside.wait(ask(method,url,silence,**more),longest)
+    except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError) as e: raise Trouble(unanswered(e)) from None
+def unanswered(e):
+    """Which kind of failure it was, for the owner. Only kinds are told apart. The exception's own words could hold the address."""
+    kinds,seen = [],e
+    while seen and len(kinds)<20: kinds.append(seen); seen = seen.__cause__ or seen.__context__
+    def any_of(*wanted): return any(isinstance(k,wanted) for k in kinds)
+    if any_of(socket.gaierror): return "SimpleFIN could not be reached: its address was not found, so this computer may be offline"
+    if any_of(ssl.SSLError): return "SimpleFIN could not be reached: no secure connection could be made"
+    if isinstance(e,(httpx.ConnectError,httpx.ConnectTimeout)): return "SimpleFIN could not be reached: no connection could be made"
+    # asyncio's own TimeoutError is an OSError too.
+    if isinstance(e,(httpx.TimeoutException,TimeoutError)): return "SimpleFIN took too long to answer"
+    if isinstance(e,httpx.DecodingError): return "SimpleFIN's answer could not be read"
+    if isinstance(e,httpx.TransportError): return "SimpleFIN broke off the connection before its answer was complete"
+    print("Bank sync failed:",type(e).__name__,file=sys.stderr)
+    return "Atlas could not ask SimpleFIN"
 
 def claim(token):
     """Exchange a setup token, which works once, for the access address."""
@@ -183,7 +203,7 @@ def sync(mine):
         if mine!=_ends: return
         data = load()
     given,hide,why,summary,wider,short = data.get("access"),(),None,None,None,None
-    at = core.now()
+    at,began = core.now(),time.monotonic()
     try:
         hide = access(given)[1]
         zone = ZoneInfo(data["zone"])
@@ -205,9 +225,9 @@ def sync(mine):
                 summary = summary or apply(result,start_day,at,zone,hide,short=short)
             except shape.Problem as e: why = clean(e,hide)
             except Exception as e: why = "Atlas could not store the bank's answer"; print("Bank sync failed:",type(e).__name__,file=sys.stderr)
-        done = dict(last_try=dict(at=iso(at),ok=why is None,why=why and why+". No record was changed"))
+        done = dict(last_try=dict(at=iso(at),ok=why is None,why=why and why+". No record was changed")); data = load()
         if why is None: done.update(last_good=iso(at),summary=summary)
-        save({**load(),**done})
+        save({**data,**done,"tries":[dict(at=iso(at),ok=why is None,why=why,took=round(time.monotonic()-began)),*tried(data)][:TRIES]})
 
 def work(mine):
     global _running

@@ -9,7 +9,7 @@ import asyncio, csv, io, json, logging, math, os, re, zlib
 from datetime import datetime
 from threading import BoundedSemaphore, Lock
 import httpx
-import core
+import core, outside
 
 HOSTS = {"Open-Meteo":"https://api.open-meteo.com","Aviation Weather Center":"https://aviationweather.gov"}
 FORECAST,STATIONS = HOSTS
@@ -135,12 +135,7 @@ def fetch(wanted):
     async def every():
         turn,until = asyncio.Semaphore(AT_ONCE),asyncio.get_running_loop().time()+WHOLE
         return await asyncio.gather(*(ask(service,path,params,turn,until) for service,path,params,_ in asked.values()),return_exceptions=True)
-    # Not asyncio.run(), which would wait at the end for a name lookup that hangs.
-    loop = asyncio.new_event_loop()
-    try:
-        answers = loop.run_until_complete(every())
-        loop.run_until_complete(loop.shutdown_asyncgens())
-    finally: loop.close()
+    answers = outside.wait(every(),2*WHOLE)      # each has its own limit before that
     out = {k:(None,core.now(),DONE) for k in wanted if k not in asked}
     for (key,(*_,reader)),data in zip(asked.items(),answers):
         answer,trouble = None,None

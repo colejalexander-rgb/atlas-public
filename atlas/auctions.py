@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import APIRouter, Header
 from pydantic import Field, StringConstraints
-import core
+import core, outside
 from core import Request, Rev, Strict, authenticate, fail, mutate, note, store
 from resale import Day
 from settings import database
@@ -74,10 +74,11 @@ def remove():
 async def ask(held):
     # No proxy from the environment, and no redirect that could carry the key elsewhere.
     async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=httpx.Timeout(60,connect=10),transport=TRANSPORT) as http:
-        async with http.stream("GET",ADDRESS,params=dict(format="JSON"),headers={"X-API-KEY":held,"User-Agent":"auction-reader/1.0","Accept":"application/json"}) as r:
+        async with http.stream("GET",ADDRESS,params=dict(format="JSON"),headers={"X-API-KEY":held,"User-Agent":"auction-reader/1.0","Accept":"application/json","Accept-Encoding":"identity"}) as r:
             got = bytearray()
             if r.status_code==200:
-                async for part in r.aiter_bytes():
+                if r.headers.get("content-encoding","identity")!="identity": raise Trouble("The answer could not be read")      # a small packed answer can unpack to a huge one
+                async for part in r.aiter_raw():
                     got += part
                     if len(got)>MOST: raise Trouble("The answer is too large")
             return r.status_code,r.headers.get("retry-after",""),bytes(got)
@@ -88,7 +89,7 @@ def named(text):
     except BAD: return 0
 def fetch(held):
     """Every lot as the service gives it. Only for a thread: it waits."""
-    try: code,later,body = asyncio.run(asyncio.wait_for(ask(held),LONGEST))
+    try: code,later,body = outside.wait(ask(held),LONGEST)
     except TimeoutError: raise Trouble("The service took too long to answer") from None
     except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("The service could not be reached") from None
     if code in (401,403): raise Trouble("The service refused the key. Type it again or ask for a new one")
