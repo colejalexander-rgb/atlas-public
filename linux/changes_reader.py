@@ -5,14 +5,17 @@ merge, comment or start anything. Without a key GitHub answers 60 requests an ho
 This program asks at most 50, counted in its state file, and says which pull requests it left out. The count is lost
 if that file is deleted or the clock jumps ahead, and then GitHub's own limit is what stops it.
 Run it every ten minutes: by --units on Linux, by HOST.md section 8 on Windows. A run that gets no list tells Atlas why, and Atlas keeps the last one with its age.
+While Atlas's own project is listed, each run also fetches its main branch with Git, counts its lines and sends Atlas the numbers (LOC-01).
 A pull request belongs to an Atlas task when its description has a line such as "Task: tidy-inbox".
 List only projects of your own: a pull request counts as yours when the account in the project's name opened it.
 Required checks are GitHub check runs. One that a service reports as an older "commit status" reads as missing.
 """
-import argparse, contextlib, http.client, json, math, os, re, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, contextlib, hashlib, http.client, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 import dns_reporter, reporter
+sys.path.append(str(Path(__file__).resolve().parent.parent/"process"))
+import loc
 
 SERVICE = """[Unit]
 Description=Atlas reader for open pull requests (reads only)
@@ -309,6 +312,44 @@ def projects(base,token):
     if len(names)>PROJECTS or any(not isinstance(n,str) or not REPO.fullmatch(n) for n in names): sys.exit("Atlas's list of projects was broken")
     return names
 
+ATLAS = "colejalexander-rgb/atlas-public"     # whose main Atlas's lines are counted on (LOC-01)
+def count_lines(folder,source=f"https://github.com/{ATLAS}.git"):
+    """Fetch main into a bare copy and count it. What arrives is only read by Git, never checked out or run."""
+    folder = Path(folder); mirror = folder/"atlas.git"
+    # No stored or asked-for credential: GitHub shows this what it shows anyone.
+    env = dict(os.environ,GIT_TERMINAL_PROMPT="0",GCM_INTERACTIVE="never")
+    def git(*args):
+        return subprocess.run(["git",*args],check=True,env=env,timeout=120,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                              creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)).stdout.decode().strip()
+    # A run that was cut off leaves locks that stop every later one, and half a download. Only one run is in here at a time.
+    for left in [*mirror.glob("**/*.lock"),*mirror.glob("objects/**/tmp_*")]:
+        with contextlib.suppress(OSError): os.chmod(left,0o600); left.unlink()
+    git("init","--quiet","--bare",str(mirror))     # Every time: it also mends a copy that was only half made.
+    git("--git-dir",str(mirror),"-c","credential.helper=","-c","core.askPass=","-c","http.followRedirects=false",
+        # A line that stalls ends by itself, with the helper programs that Git starts.
+        "-c","http.lowSpeedLimit=1000","-c","http.lowSpeedTime=60","fetch","--quiet","--no-tags",source,"+refs/heads/main:refs/heads/main")
+    # The same main, counted by the same rules, gives the same numbers, so they are kept.
+    rules = Path(loc.__file__).read_bytes()+(loc.SEED.read_bytes() if loc.SEED.exists() else b"")
+    key = git("--git-dir",str(mirror),"rev-parse","refs/heads/main")+hashlib.sha256(rules).hexdigest()
+    kept = folder/"lines.json"
+    with contextlib.suppress(OSError,ValueError,LookupError,TypeError):
+        old = json.loads(kept.read_text(encoding="utf-8"))
+        if old["key"]==key: return dict(old["data"],read=int(time.time()))
+    before,loc.GIT = loc.GIT,["git","-c","log.showSignature=false","--git-dir",str(mirror)]
+    try: data = loc.count("refs/heads/main")
+    finally: loc.GIT = before
+    with contextlib.suppress(OSError): kept.write_text(json.dumps(dict(key=key,data=data)),encoding="utf-8")
+    return data
+def follow(a,token):
+    """Send Atlas the count. Says what happened, and never stops the reading of pull requests."""
+    try:
+        data = count_lines(Path(a.state).parent)
+        reporter.send(a.base,token,data,"/v1/usage/code")
+    except reporter.Refused as e: return f"lines not taken: {e}"
+    except SystemExit as e: return f"lines not sent: {e}"
+    except Exception as e: return f"lines not counted: {type(e).__name__}"
+    return f"lines at {data['revision']}"
+
 def address(text,what):
     parts = urllib.parse.urlsplit(text)
     # It ends up in a systemd command line, so no spaces, quotes or substitutions.
@@ -356,15 +397,19 @@ def work(a):
     repos = projects(a.base,token)
     if not repos: print("No projects are listed in Atlas"); return "No projects are listed in Atlas"
     if not a.live: print("Nothing was asked. With --live this asks GitHub about: "+", ".join(repos)); return "Nothing was asked"
-    with alone(a.state): found = list(readings(GitHub(a.github,Memory(a.state),len(repos)),repos))
-    failed = []
-    for body in found:
-        body["simulated"] = False
-        if a.print: print(json.dumps(body,indent=1)); continue
-        try: reporter.send(a.base,token,body,"/v1/changes/report")
-        except reporter.Refused as e: failed.append(f"{body['repo']}: {e}")
-        except SystemExit as e: failed.append(str(e)); break      # Atlas is away, so the rest would fail too
-    if failed: sys.exit("\n".join(failed))
-    return ("Shown only: " if a.print else "Told Atlas: ")+", ".join(f"{b['repo']} "+(b["trouble"] if "trouble" in b else f"{len(b['changes'])} open") for b in found)
+    counted = ""
+    with alone(a.state):
+        found = list(readings(GitHub(a.github,Memory(a.state),len(repos)),repos))
+        failed,away = [],False
+        for body in found:
+            body["simulated"] = False
+            if a.print: print(json.dumps(body,indent=1)); continue
+            try: reporter.send(a.base,token,body,"/v1/changes/report")
+            except reporter.Refused as e: failed.append(f"{body['repo']}: {e}")
+            except SystemExit as e: failed.append(str(e)); away = True; break      # Atlas is away, so the rest would fail too
+        # After the pull requests, so that a slow fetch never holds them back.
+        if not (a.print or away) and ATLAS.lower() in (r.lower() for r in repos): counted = "; "+follow(a,token)
+    if failed: sys.exit("\n".join(failed)+counted)
+    return ("Shown only: " if a.print else "Told Atlas: ")+", ".join(f"{b['repo']} "+(b["trouble"] if "trouble" in b else f"{len(b['changes'])} open") for b in found)+counted
 
 if __name__=="__main__": main()

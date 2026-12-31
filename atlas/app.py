@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
 import asyncio, importlib, sqlite3
 from settings import setting
 from storage import db, use_tables
@@ -11,25 +11,27 @@ from pydantic import BaseModel, Field
 from typing import Literal
 from contextlib import asynccontextmanager
 from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 import base64, hashlib, re
 
 # To add a module, name it here and nowhere else in this file. Its tables(c) then runs on every database, old or new,
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. Give a new area a line of its own, so that branches do not collide. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = tuple("""
-    worker_api briefs pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics
+    worker_api briefs work_list pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics
     appviews usage radio compare projects resolver
     features feature_steps walkthrough voice services changes
     crew crewmap checks versions opinions
     passkeys
     gig
     chat
-    job_store job_search job_decisions job_copy job_day job_fetch
+    job_store job_search job_decisions job_copy job_day job_limits job_apply job_fetch
     ledger ledger_edit bank
     burble
     resale income auctions
     push
     follow
+    advisors
     """.split())
 
 # What Atlas does by itself while it runs: each of these has a forever().
@@ -40,6 +42,7 @@ LOOPS = tuple("""
     upkeep
     push
     auctions
+    advisors
     """.split())
 
 def tables(c):
@@ -55,10 +58,11 @@ def tables(c):
 
 @asynccontextmanager
 async def lifespan(app):
-    import chat, denials
+    import advisors, chat, denials
     with db(False):
         pass
     chat.sweep()
+    advisors.sweep()
     running = [asyncio.create_task(importlib.import_module(name).forever()) for name in LOOPS]
     yield
     for loop in running: loop.cancel()
@@ -122,6 +126,10 @@ class Guard:
         try: await self.app(scope,counted,noted)
         except TooLong:
             if not answered: await no(413,"That is too long")      # otherwise the framework caught it and noted() has answered
+
+# Long answers go out packed: the page in a third of its size and its data in a tenth, which a phone away from home notices. Packing
+# cannot be used to guess what is in them, because another website's requests carry no sign-in and so get no private answer.
+app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # before protect, so that it knows how long an answer is
 
 @app.middleware("http")
 async def protect(request,call_next):

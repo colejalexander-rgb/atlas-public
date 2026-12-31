@@ -40,6 +40,9 @@ def tables(c):
     # old is set in a restored copy, whose readings say nothing about now however fresh their time is.
     c.execute("""CREATE TABLE IF NOT EXISTS change_latest(repo TEXT PRIMARY KEY COLLATE NOCASE, actor TEXT NOT NULL, request_id TEXT NOT NULL,
         payload TEXT NOT NULL, tried REAL NOT NULL, trouble TEXT, at REAL, reading TEXT, old INTEGER NOT NULL DEFAULT 0)""")
+    # What the newest definite answer said, and when. A try that failed for another reason leaves it. A table of its own, because an older Atlas
+    # writes whole rows of change_latest and would fail on one more column.
+    c.execute("CREATE TABLE IF NOT EXISTS change_public(repo TEXT PRIMARY KEY COLLATE NOCASE, public INTEGER NOT NULL, at REAL NOT NULL)")
 
 class Project(Request):
     repo:Repo
@@ -126,6 +129,13 @@ def show(c,repo,x,fresh,now):
         required=None if x["checks"] is None else len(x["checks"]),checked_at=iso(x["checked"]),left_out=x["left_out"],
         task=owned_task(c,x["task"]) if x["mine"] and x["task"] else None)
 
+def definite(c,repo,public,at):
+    """Remember whether GitHub showed a project to everyone. An older answer that comes late changes nothing, and of two at one time the closed one stands."""
+    c.execute("""INSERT INTO change_public VALUES(?,?,?) ON CONFLICT(repo) DO UPDATE SET public=excluded.public,at=excluded.at
+        WHERE excluded.at>at OR excluded.at=at AND excluded.public=0""",(repo,int(public),at))
+def public(c,repo):
+    """Whether this project is listed and the newest definite reading of it here said that anyone may read it."""
+    return bool(c.execute("SELECT 1 FROM change_projects p JOIN change_public l ON l.repo=p.repo WHERE p.repo=? AND p.simulated=0 AND l.public=1",(repo,)).fetchone())
 def real(c):
     """Whether a list from GitHub itself is held, so the page never calls it sample data."""
     return c.execute("SELECT EXISTS(SELECT 1 FROM change_projects p JOIN change_latest l ON l.repo=p.repo WHERE p.simulated=0 AND l.reading IS NOT NULL)").fetchone()[0]==1
@@ -168,6 +178,7 @@ def remove(req:Remove,authorization:str|None=Header(None)):
         p = find(c,req.repo)
         if p["revision"]!=req.revision: fail(409,"Stale revision")
         for table in ("change_latest","change_projects"): c.execute(f"DELETE FROM {table} WHERE repo=?",(req.repo,))
+        definite(c,p["repo"],0,core.now())      # listed again, it has to be read again first
         return dict(repo=p["repo"],removed=True)
     return mutate(authorization,"owner","change-project-remove",req,op)
 
@@ -179,7 +190,8 @@ def report(req:Report,authorization:str|None=Header(None)):
     with store() as c, acting(authenticate(c,authorization,"report")) as actor:
         if not req.simulated and setting("LIVE_STATUS")!="on": fail(403,"Live readings are switched off")
         p = find(c,req.repo)
-        if req.private: fail(403,"Only public projects can be shown")
+        if req.private:      # kept even though the report is refused, so that nothing of it is sent on (advisors.py)
+            definite(c,p["repo"],0,at); c.commit(); fail(403,"Only public projects can be shown")
         if p["simulated"]!=req.simulated: fail(409,"Sample and real readings cannot share a project")
         payload = hashlib.sha256(stringify(req.model_dump(mode="json")).encode("utf-8","surrogatepass")).hexdigest()
         old = c.execute("SELECT actor,request_id,payload,tried,at,reading,old FROM change_latest WHERE repo=?",(p["repo"],)).fetchone()
@@ -193,6 +205,7 @@ def report(req:Report,authorization:str|None=Header(None)):
         # A failed try is remembered beside the last list and never replaces it.
         if req.trouble: last = old[4:] if old else (None,None,0)
         else: last = at,stringify(dict(changes=[kept(p["repo"],x) for x in req.changes],more=req.more)),0
+        if not req.simulated and req.trouble in (None,"not-public"): definite(c,p["repo"],req.trouble is None,at)
         c.execute("INSERT OR REPLACE INTO change_latest VALUES(?,?,?,?,?,?,?,?,?)",(p["repo"],actor,req.request_id,payload,at,req.trouble,*last))
         return dict(repo=p["repo"],accepted=True)
 

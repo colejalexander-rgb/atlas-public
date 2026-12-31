@@ -111,9 +111,11 @@ class Integration(unittest.TestCase):
 
     def test_usage(self):
         from insights import usage
-        row = dict(simulated=True,provider="script",outcome="passed",fresh_tokens=4,
-                   cached_tokens=0,output_tokens=None,duration_ms=50)
-        result, = usage([row,dict(row,outcome="failed",output_tokens=2),dict(row,simulated=False)])
+        import core
+        with core.store() as c:
+            for n,(outcome,out,simulated) in enumerate((("passed",None,1),("failed",2,1),("passed",1,0)),1):
+                c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence,fresh_tokens,cached_tokens,output_tokens,duration_ms,simulated) VALUES('t',?,'script',?,'e',4,0,?,50,?)",(n,outcome,out,simulated))
+            result, = usage(c)
         self.assertEqual((result["attempts"],result["passed"],result["fresh_tokens"]),(2,1,8))
         self.assertIsNone(result["output_tokens"])
         self.assertEqual(result["cached_tokens"],0)

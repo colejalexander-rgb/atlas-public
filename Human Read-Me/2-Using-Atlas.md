@@ -197,7 +197,7 @@ Inside a row:
 
 ### Work
 
-This is the list of tasks, and every attempt at each one. The first line says how many need you. Those come first, then what is still open, then the finished ones. Each task says why it stopped and what you can do.
+This is the list of tasks, and every attempt at each one. The first line says how many need you. Those come first, then what is still open, then the finished ones. Each task says why it stopped and what you can do. Of the finished ones only the newest are listed. **Show older closed tasks** below the list brings the next 50.
 
 <img src="images/atlas-work.png" width="320" alt="The Work section on a phone. It says one task needs you. Below it a sample task waits for you, with why, when it was last tried, and the buttons Cancel task and Accept reviewed result.">
 
@@ -261,7 +261,7 @@ Press a **line**, or the number on it, to read the messages between those two, n
 
 ### Development
 
-**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. It is counted again at every update of Atlas. If an update could not count, it shows the recorded figures and says so.
+**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader of the next paragraph running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so.
 
 **Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
@@ -334,6 +334,10 @@ This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** a
 
 Your answers teach the picks. For 90 days after **Pay too low**, jobs that pay no more than that one are left out. **Too senior for me** leaves out jobs marked senior, a refused place leaves out that place, and three times **Not the kind of work I want** leaves out that kind. Today says how many were left out and why, and Undo brings them back.
 
+**Your limits**, a button on Today, holds what the picks must keep to: your lowest pay and the pay you hope for, how far you drive, the years a job may ask, words that leave a title out, and the titles you look for. While you change something, the bar at the bottom says how many of the jobs worth a look would stay and what leaves the others out. Nothing counts until you press **Save**, and **Undo** right after brings the earlier limits back. The picks follow at once. New postings are judged by your limits from the next fetch. A job that does not state its pay, years or drive is never left out for it, and everything left out is still under **All jobs**.
+
+To apply, press **Get ready to apply** on a job. The page says which of your resumes is closest and why, and what the posting asks for that only another resume says. Atlas knows only the words of each resume, not the resume itself. Beside it are your answers to the usual questions, each with a **Copy** button. Fill them in once under **Change answers and wording**. Then open the original and send it yourself. **I sent it** marks the job as applied, notes the resume and sets a follow-up a week later. Atlas also keeps the posting as it read that day, because employers take them down. When a follow-up is due, the same page has a note ready to copy, in your own wording.
+
 **All jobs** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
 **Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
@@ -370,7 +374,7 @@ What is left of your weekly goal always comes first.
 
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
-**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync** reads them now.
+**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. **Subscriptions and repeating charges** shows what they cost a month, which went up and which are worth a look because they are easy to forget. **Not a repeating charge** leaves one out. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync** reads them now.
 
 **Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
 

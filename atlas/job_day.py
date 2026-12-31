@@ -6,6 +6,7 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Header, Query
 import core, job_decisions, job_list, job_store
+from adapters.jobsearch import gate
 from adapters.jobsearch.posting import company_key
 from core import authenticate, fail, store
 from job_records import Moment
@@ -67,11 +68,22 @@ def decided_since(c,since):
         before,after,*_ = json.loads(what)
         if after and not before: first.setdefault(lead(c,job),after)
     return len(first)
-def candidates(c,every,known):
+LIMITS = ("limit_pay","limit_years","limit_drive","limit_title")
+def beyond(p,r,s):
+    """The first of the owner's limits that a posting is known to be beyond, or None (JOB-13)."""
+    if not s: return None
+    most,drive = paid(r),r["near_min"] if p["local"] else r["commute_min"]
+    if most and most<s["pay"]["floor"]: return "limit_pay"
+    if r["yoe"] is not None and r["yoe"]>s["years"]["max"]: return "limit_years"
+    if r["work_mode"]!="remote" and drive is not None and drive>s["commute"]["max"]: return "limit_drive"
+    # As at a fetch: "senior" is let through only in the owner's own kinds of work, where the posting is known to ask for few years.
+    out,senior = gate.title_exclusion(p["title"],s)
+    if out or senior and (r["family"]=="adjacent" or r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"
+def candidates(c,every,known,own):
     against,left,found = lessons(c,known),{},[]
     for p in every:
         if not worth(p): continue
-        if why := against(known[p["id"]]): left[why] = left.get(why,0)+1
+        if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left[why] = left.get(why,0)+1
         else: found.append(p)
     found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); found.sort(key=lambda p:(p["verdict"]=="apply",p["rank"]),reverse=True)
     return found,left
@@ -134,8 +146,8 @@ def the_day(day:date,since:Moment,goal:int=Query(GOAL,ge=1,le=1000),authorizatio
         authenticate(c,authorization,"owner")
         if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
         every,known = job_list.shown(c),facts(c)
-        found,left = candidates(c,every,known); decided = decided_since(c,since)
         _,own,problem = job_store.saved(c); own = own or {}
+        found,left = candidates(c,every,known,own); decided = decided_since(c,since)
         picks,hiding = [],job_decisions.hidings(c)
         for p in few(found,max(0,goal-decided)):
             r = known[p["id"]]

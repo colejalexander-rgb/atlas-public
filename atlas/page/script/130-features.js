@@ -46,7 +46,7 @@ function chainDrawing(f,c){
  if(typeof ResizeObserver==='function')new ResizeObserver(draw).observe(box)
  return box
 }
-const chainOf=f=>{const o=asRead();return AtlasChain.chain(f,{tasks:o.tasks||[],attempts:o.attempts||[],leases:o.pool?.leases||[],state:jobState,name:id=>(o.crew||[]).find(a=>a.id===id)?.name||id,lost:!!failed,now:Date.now()})}
+const chainOf=f=>{const o=asRead(),mine=f.jobs||{tasks:[],attempts:[]},here=new Set((o.tasks||[]).map(t=>t.id));return AtlasChain.chain(f,{tasks:[...o.tasks||[],...mine.tasks.filter(t=>!here.has(t.id))],attempts:[...o.attempts||[],...mine.attempts.filter(a=>!here.has(a.task))],leases:o.pool?.leases||[],state:jobState,name:id=>(o.crew||[]).find(a=>a.id===id)?.name||id,lost:!!failed,now:Date.now()})}
 function featureView(f,owner,c){
  const box=el('details',''),top=el('summary',''),state=el('span',f.stage),more=el('details',''),v=f.review,o=f.owner,u=f.usage,n=x=>x==null?'unknown':x.toLocaleString(),good=f.criteria.filter(x=>x.counts).length,stuck=AtlasToday.blocked(f),news=AtlasChain.changed(f)
  box.className='host service feature';box.feature=f.id;box.open=opened.has(f.id);box.ontoggle=()=>{if(!box.isConnected)return;box.open?opened.add(f.id):opened.delete(f.id)}
