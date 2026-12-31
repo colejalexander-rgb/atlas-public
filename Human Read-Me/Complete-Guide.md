@@ -525,6 +525,8 @@ Your answers teach the picks. For 90 days after **Pay too low**, jobs that pay n
 
 **Your limits**, a button on Today, holds what the picks must keep to: your lowest pay and the pay you hope for, how far you drive, the years a job may ask, words that leave a title out, and the titles you look for. While you change something, the bar at the bottom says how many of the jobs worth a look would stay and what leaves the others out. Nothing counts until you press **Save**, and **Undo** right after brings the earlier limits back. The picks follow at once. New postings are judged by your limits from the next fetch. A job that does not state its pay, years or drive is never left out for it, and everything left out is still under **All jobs**.
 
+**Where Atlas looks**, on Today and under All jobs, lists the employers whose jobs Atlas reads and how the last fetch went at each. To add one, paste the link of its jobs page and press **Look it up**. Atlas says how many jobs it lists there, and you check the name before you add it. **Pause** stops reading an employer and keeps it in the list. Below stand the words that LinkedIn, Indeed and Himalayas are asked: press one to take it away, or add your own. **Undo** brings back the last change. Changes count from the next fetch. Whether Atlas fetches at all, and whether it asks LinkedIn and Indeed, is still switched on the PC.
+
 To apply, press **Get ready to apply** on a job. The page says which of your resumes is closest and why, and what the posting asks for that only another resume says. Atlas knows only the words of each resume, not the resume itself. Beside it are your answers to the usual questions, each with a **Copy** button. Fill them in once under **Change answers and wording**. Then open the original and send it yourself. **I sent it** marks the job as applied, notes the resume and sets a follow-up a week later. Atlas also keeps the posting as it read that day, because employers take them down. When a follow-up is due, the same page has a note ready to copy, in your own wording.
 
 Found a job yourself? **Add a job**, on Today and under All jobs, takes it in. Paste its link. For a job at Greenhouse, Lever or Ashby, **Read the link** fills in the rest while fetching is switched on. For any other site, type the title and the employer, and paste what the posting says. **Save this job** saves it, rates it and opens the page to apply from. A job that Atlas holds already is opened and not added twice.
@@ -705,7 +707,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **In Atlas.** Job Search follows a job from the first look to an offer:
 
-- **Finding.** It picks at most five jobs a day and shows them one at a time. You set your lowest pay, the drive, the years and the titles on the page. You can add a job you found yourself.
+- **Finding.** It picks at most five jobs a day and shows them one at a time. You set your lowest pay, the drive, the years and the titles on the page, and which employers and search words Atlas uses. You can add a job you found yourself.
 - **Applying.** One page says which of your resumes fits best, holds your usual answers to copy and keeps the posting as it read that day. You send the application yourself.
 - **Afterwards.** Each application shows its stage, the next step, its interviews with what to get ready, and an offer beside what goes out each month. One page adds up which applications were answered, and by what.
 
@@ -1124,6 +1126,7 @@ All of this is on your desktop. The numbers start again at 1 there.
 | 69 and 98 | Job Search picks at most five jobs a day, shows them one at a time and shows where each application stands |
 | 107, 113 and 117 | Your limits changed on the page, one page to get ready to apply, and adding a job you found yourself |
 | 119, 125 and 126 | Interviews and offers, which applications get answers, and jobs that are listed again |
+| 128 | Where Atlas looks: employers and search words changed on the page |
 | 74, 96 and 120 | Nine more kinds of employer sites are read, and closed jobs leave the list |
 | 93 | A look-only check that nothing you decided in the older Job Search app is missing |
 | 81, 100 and 105 | Finance shows what is left per day, the run rate, each day's spending and what you kept in each month |
@@ -1138,7 +1141,7 @@ All of this is on your desktop. The numbers start again at 1 there.
 | 94 | The count of lines of code follows GitHub |
 | 85, 92, 95, 109, 112, 121, 122 and 123 | The code tidied into smaller parts, ten faults of the page fixed, every page checked in the engine of Safari, and Atlas still quick with years of data |
 | 71, 77, 78 and 83 | GitHub proposes newer versions of the outside code, and nothing changes until one is merged |
-| 73, 75, 76, 80, 87, 89, 97 and 104 | Things that are ready and stay off until you say yes: [the list](#ready-and-off-until-you-say-yes) |
+| 73, 75, 76, 80, 87, 89, 97, 104 and 129 | Things that are ready and stay off until you say yes: [the list](#ready-and-off-until-you-say-yes) |
 
 The numbers that are missing in both tables were guides, plans and small fixes.
 
@@ -1208,7 +1211,7 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
 | [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Nothing yet. It should first run as a user of its own |
-| [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Nothing yet. A few safety fixes come first |
+| [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Your yes to install it, and another to let it run by itself. Its first use on Windows is a trial |
 | [Surplus auctions](#apps) | A second income experiment to look at | A free key, typed into its page |
 
 The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.
