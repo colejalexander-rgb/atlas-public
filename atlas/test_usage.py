@@ -83,6 +83,7 @@ class Lines(ApiCase):
         # A count of an older main than this copy was built from does not replace it.
         self.send(at=1)
         self.assertEqual(self.code(),built)
+    @unittest.skipUnless((Path(__file__).resolve().parent.parent/"process"/"loc.py").is_file(),"needs the counter, which the image leaves out")
     def test_what_the_counter_makes_is_taken_and_a_newer_build_wins(self):
         import usage
         sys.path.append(str(Path(__file__).resolve().parent.parent/"process"))
