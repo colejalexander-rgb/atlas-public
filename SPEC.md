@@ -1,6 +1,6 @@
 # Portable integration acceptance
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Scope follows development roadmap v9. Record the commit, environment and evidence for each release. Use live pass, simulated pass, failed or blocked per check.
 
@@ -126,6 +126,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SERV-03](process/specs/SERV-03.md) | A program at home that asks each listed app whether it answers | None, Cole's first goal for Atlas |
 | [SERV-04](process/specs/SERV-04.md) | A small counter for how often each app is opened and fails | None, Cole's first goal for Atlas |
 | [NET-01](process/specs/NET-01.md) | Home network blocking and monitoring, ready to install | None, Cole's request |
+| [NET-02](process/specs/NET-02.md) | Lookups and blocked counts from NextDNS on the Network page, for the owner only and without alarms | NET-01, the owner's choice of 30 December |
 | [FUEL-01](process/specs/FUEL-01.md) | Measure a weekly allowance, forecast it to the reset and hold agents back in time | None, Cole's request for agents that use the whole week |
 | [CREW-01](process/specs/CREW-01.md) | Agents with their own switch and a changeable provider. Experiments use spare capacity only | None, Cole's requests of 28 December |
 | [LOOP-01](process/specs/LOOP-01.md) | One program keeps the agents working day and night and stops when it should | None, Cole's requests of 28 December |
