@@ -1,6 +1,6 @@
 # Using Atlas
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.
 
