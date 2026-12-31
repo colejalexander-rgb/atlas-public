@@ -110,7 +110,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 - It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
 - Its agents do not run Claude, ChatGPT or any paid service. A pretend program stands in for them. The one exception is your own chat with ChatGPT, which is off until you switch it on.
 - It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
-- It does not send alerts to your phone. Notices appear only on the page.
+- It can ring on your iPhone when something breaks, once you turn that on. It sends no email.
 - It does not replace your existing Windows apps yet. They are separate and unchanged. A copy of their records can come in. A newer copy has to be brought over again, which for Job Search can be done every day.
 - It does not listen to you. The voice feature is tested with typed sentences, and no microphone is connected.
 - It is not finished. Most of its tests use made-up data. They are useful evidence, but not the same as real use.

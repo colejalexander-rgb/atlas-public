@@ -30,7 +30,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | Outside check | A message when the copy away from the computer is too old | Nothing |
 | On the desktop | The above installed, and the rebuild test | The owner's yes for each change |
 
-A second sprint, approved the same day, is being built beside it: a message on the phone when something breaks ([ALERT-01](process/specs/ALERT-01.md)), scheduled jobs on Services ([SERV-05](process/specs/SERV-05.md)), ratings for postings Atlas found ([JOB-09](process/specs/JOB-09.md)) and the resale test on a page ([INCOME-02](process/specs/INCOME-02.md)). None of it is installed yet. After both come the rest of milestones 3 to 7. Open beside the sprint:
+A second sprint, approved the same day, is merged too: alerts on the owner's iPhone ([ALERT-01](process/specs/ALERT-01.md)), Atlas's own timed jobs on Services ([SERV-05](process/specs/SERV-05.md)), ratings for postings Atlas found ([JOB-09](process/specs/JOB-09.md)), the resale test on a page ([INCOME-02](process/specs/INCOME-02.md)) and a dated chart of lines of code ([LOC-01](SPEC.md#loc-01-v2)). Its desktop update comes next, and none of it is recorded as proven. After both come the rest of milestones 3 to 7. Open beside the sprint:
 
 - The open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
 - The owner's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
@@ -171,7 +171,7 @@ Marks: **simulated** (simulated pass), **blocked** (on what), **not done** (not 
 | E2 power actions | simulated | One at a time, time limits, no retries |
 | E3 identities and stop switch | simulated | A request over 2 MB, or 20 MB for the three imports, is refused before it is read, and so is a change sent from another website |
 | E4 private access over Tailscale | seen on the desktop and phone | Results are kept in the private notes |
-| E5 alerts and outside monitor | simulated | Notices are shown, never sent. monitoring/watch.py is not scheduled anywhere. linux/checkin.py lets an outside service send the email; needs an account, and is made for Linux |
+| E5 alerts and outside monitor | simulated | Notices are shown, and can be sent to an iPhone once turned on (ALERT-01), not yet proven on one. monitoring/watch.py is not scheduled anywhere. linux/checkin.py lets an outside service send the email; needs an account, and is made for Linux |
 | E6 pause heavy jobs | simulated | Gaming benchmark blocked: desktop |
 | E7 voice and agent permissions | simulated | Typed stand-ins for speech |
 | Desktop side-by-side layout | simulated | On wide screens, the ten sections are a menu at the left that can be hidden, status and the stop switch stay above the open section, and a change sits beside its test log. Phones have the menu along the bottom. Search and keyboard shortcuts reach every section. Checked in Chromium from 320 to 1440 pixels, not on a real desktop or phone |
@@ -185,7 +185,7 @@ Added 28 December to run the services Cole has built and keep their history. It 
 | List of services, with a year of daily history each | simulated | Services page; atlas/services.py. Made-up services only |
 | Readings from the real apps | simulated; real apps blocked: desktop | linux/service_reporter.py asks each address and reports. Run against pretend apps only. Its schedule is for Linux, so the desktop needs a way to run it. See [linux/SERVICES.md](linux/SERVICES.md) |
 | How often each app is opened and fails | simulated; real apps blocked: desktop | linux/usage.py, a small counter for a Python web app that runs as one process. Tried on pretend apps only, made with FastAPI, Flask and Django |
-| Alert when a listed service stops | simulated | Shown in the status box and the notices, never sent. Services that go silent together share one line, and a host that is off covers its services |
+| Alert when a listed service stops | simulated | Shown in the status box and the notices, and sent to an iPhone once alerts are on (ALERT-01). Services that go silent together share one line, and a host that is off covers its services |
 | Restart from Atlas | not done | Cole's decision |
 
 ## Network and DNS
@@ -197,7 +197,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 | Pi-hole status, query and block counts | simulated | Network page; linux/dns_reporter.py. Its figures were read from a real Pi-hole 2026.12.0 in a throwaway container on 28 December, not at home |
 | Blocked counts by day | simulated | Five weeks kept per resolver. The last 24-hour counts of each UTC day, never a sum |
 | Stale, offline and blocking-off states | simulated | Old figures show as unknown, never zero |
-| Alert when DNS stops answering | simulated | Shown, never sent. linux/checkin.py covers this and the host itself going down on Linux, once an outside account exists |
+| Alert when DNS stops answering | simulated | Shown, and sent to an iPhone once alerts are on (ALERT-01). linux/checkin.py covers this and the host itself going down on Linux, once an outside account exists |
 | Pause blocking and list changes | simulated | Recorded in Atlas with owner approval and the stop switch. Nothing is sent to Pi-hole |
 | Run Pi-hole and point the router at it | waits: a computer that is always on, and the router | The desktop is sometimes off, so the house must not depend on it for DNS. network/PIHOLE.md has install, fallback test and rollback. Its settings started once in the cloud, never at home |
 
