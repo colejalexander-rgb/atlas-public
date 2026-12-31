@@ -23,14 +23,14 @@ ELSEWHERE_LINKS = "template/files/"
 # Buttons of GitHub, Docker and Windows that the guides name.
 ELSEWHERE = {"Create a merge commit","Pull requests","pencil","Commit changes","Create a new branch","Propose changes","Create pull request","Download ZIP","Download raw file"}
 # Files that exist on the owner's computer or in another repository, named on purpose.
-AWAY = {"relay/home-evidence.md","config/profile.example.yaml","burble/dropzones.json","finance/owner.json","tools/private.py","process/handoffs/ID.md"}
+AWAY = {"relay/home-evidence.md","config/profile.example.yaml","burble/dropzones.json","finance/owner.json","tools/private.py","process/handoffs/ID.md","process/specs/ID.md"}
 # Words allowed in a document. A new one gets USUAL. Raise a number only with a reason in the pull request.
 USUAL = 1200
 LIMITS = {   # one per line, so that two branches can each change theirs
-    "AGENTS.md":2050,
+    "AGENTS.md":1600,
     "ARCHITECTURE.md":2400,
     "DESIGN.md":2100,
-    "DEVELOPMENT.md":2800,
+    "DEVELOPMENT.md":2000,
     "HOME.md":3200,
     "HOST.md":9100,
     "SPEC.md":5200,
@@ -44,7 +44,6 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "jobs/README.md":1850,
     "linux/SETUP.md":3600,
     "network/PIHOLE.md":2150,
-    "process/SHARED-MEMORY.md":2400,
     GUIDES+"2-Using-Atlas.md":1500,
 }
 # What a value means where the Compose file has no comment beside it.

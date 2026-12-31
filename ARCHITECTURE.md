@@ -98,7 +98,7 @@ Each caller repeats its own request, and the server removes the repeats by reque
 | What is main, and what is tested | GitHub |
 | What was agreed | process/specs and SPEC.md |
 | The state of a feature and what it waits for | The line under the date of its spec. process/STATUS.md is built from those |
-| Product decisions | process/BRIEF.md for the project, the private decisions for personal ones |
+| Product decisions | GOALS.md and ROADMAP-STATUS.md for the project, the private decisions for personal ones |
 | Backup age | The backup tool's own status, on the computer that makes the copy |
 | Task and attempt history | atlas.db |
 | What blocks a feature | process/rules.py, over the record or Atlas's history |

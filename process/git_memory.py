@@ -1,14 +1,14 @@
-"""Read Git objects only. Never fetch, stage, execute notes or publish."""
+"""Read the handoff notes from Git objects only. Never fetch, stage, execute notes or publish."""
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BRIEF = 'process/BRIEF.md'
 FOLDER = 'process/handoffs/'            # work with a next step still open
 ARCHIVE = 'docs/history/handoffs/'      # notes whose next step is done, unchanged
 ID = r'[A-Za-z0-9_-]{1,64}'
+FIELDS, MAY = {'Project', 'ID', 'Evidence', 'Next'}, {'Choice', 'Base'}   # Base counted the revisions of a brief that has ended
 
 
 def git(*args):
@@ -20,78 +20,57 @@ def pin(ref):
 
 
 def read(sha):
-    paths = git('ls-tree', '-r', '--name-only', sha, '--', BRIEF, FOLDER, ARCHIVE).splitlines()
+    paths = git('ls-tree', '-r', '--name-only', sha, '--', FOLDER, ARCHIVE).splitlines()
     return {p: git('show', sha + ':' + p) for p in paths}
 
 
-def inspect(files):
-    brief = files.get(BRIEF, '')
-    def field(key, pattern):
-        values = [line for line in brief.partition('\n\n')[0].splitlines() if line.startswith(key + ' ')]
-        if len(values) != 1 or not re.fullmatch(key + ' ' + pattern, values[0]):
-            raise ValueError('Missing or ambiguous ' + key)
-        return values[0].split()[1]
+def fields(text):
+    found = {}
+    for line in text.strip().splitlines():
+        name, sep, value = line.partition(':')
+        if not sep or not value.strip() or name in found:
+            raise ValueError('Invalid handoff fields')
+        found[name] = value.strip()
+    if len(text) > 8192 or not FIELDS <= set(found) or set(found) - FIELDS - MAY:
+        raise ValueError('Invalid handoff schema')
+    return found
 
-    revision = int(field('Revision', r'[1-9][0-9]{0,8}'))
-    accepted = field('Handoff', ID)
-    checkpoint = field('Checkpoint', '[0-9a-f]{40}(?:[0-9a-f]{24})?')
-    notes = {}
+
+def inspect(files):
+    """The IDs of the open notes. Every note, also an archived one, must be well formed and there once."""
     for path, text in files.items():
-        if path == BRIEF:
-            continue
-        fields = {}
-        for line in text.strip().splitlines():
-            name, sep, value = line.partition(':')
-            if not sep or not value.strip() or name in fields:
-                raise ValueError('Invalid handoff fields')
-            fields[name] = value.strip()
-        if len(text) > 8192 or set(fields) - {'Choice'} != {'Project','Base','ID','Evidence','Next'}:
-            raise ValueError('Invalid handoff schema')
-        key = fields['ID']
+        note = fields(text)
+        key = note['ID']
         if (not re.fullmatch(ID, key) or path not in (FOLDER + key + '.md', ARCHIVE + key + '.md')
-                or fields['Project'] not in ('ATLAS', 'RELAY') or not re.fullmatch('[1-9][0-9]{0,8}', fields['Base'])):
-            raise ValueError('Invalid note identity or base')
-        if path.startswith(FOLDER):
-            notes[key] = int(fields['Base'])
-    if accepted not in notes or notes[accepted] != revision - 1:
-        raise ValueError('Missing or stale accepted handoff')
-    return revision, accepted, checkpoint, notes
+                or note['Project'] not in ('ATLAS', 'RELAY')):
+            raise ValueError('Invalid note identity')
+    ids = [p.rpartition('/')[2].casefold() for p in files]
+    if len(ids) != len(set(ids)):
+        raise ValueError('A note is open or archived, never both, and an ID is used once')
+    return sorted(p[len(FOLDER):-3] for p in files if p.startswith(FOLDER))
 
 
 def compare(before, after):
-    revision, accepted, _, notes = inspect(after)
+    """The new open notes. Refuses a note that was changed, lost or taken back out of the archive."""
+    opened = inspect(after)
     for path, body in before.items():
         # A finished note may move to the archive, with the same bytes.
         moved = ARCHIVE + path.removeprefix(FOLDER)
-        if path != BRIEF and [after[p] for p in {path, moved} if p in after] != [body]:
+        if [after[p] for p in {path, moved} if p in after] != [body]:
             raise ValueError('Preserve the original handoff')
-    ids = [p.rpartition('/')[2].casefold() for p in after if p != BRIEF]
-    if len(ids) != len(set(ids)):
-        raise ValueError('A note is open or archived, never both, and an ID is used once')
-    if BRIEF in before:
-        old = inspect(before)[0]
-        if before[BRIEF] != after[BRIEF] and revision != old + 1:
-            raise ValueError('Brief must advance one revision')
-    elif revision != 8 or accepted != 'git-memory-20261229':
-        raise ValueError('Unexpected migration baseline')
-    return sorted(k for k, base in notes.items() if k != accepted and base == revision)
+    return [key for key in opened if FOLDER + key + '.md' not in before]
 
 
 def main(ref, base=None):
     sha = pin(ref)
     files = read(sha)
-    revision, key, checkpoint, notes = inspect(files)
+    opened = inspect(files)
     if base:
         prior = pin(base)
         git('merge-base', '--is-ancestor', prior, sha)
         compare(read(prior), files)
-    print('Atlas', sha, 'revision', revision, 'accepted', key)
-    if checkpoint != sha:
-        print('Historical checkpoint differs. Verify current changes and open PRs.')
-    for name, number in sorted(notes.items()):
-        if name != key:
-            print(name, 'pending' if number == revision else 'historical or stale')
-    print(files[BRIEF], files[FOLDER + key + '.md'], sep='\n')
+    print('Atlas', sha)
+    print('\n'.join(opened) or 'No open notes')
 
 
 if __name__ == '__main__':

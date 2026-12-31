@@ -32,7 +32,7 @@ class Dates(unittest.TestCase):
                 (root/name).parent.mkdir(parents=True,exist_ok=True); (root/name).write_text(text,"utf8",newline="\n")
             git("init","-q")
             put("a.md","# A\nOne.\n"); put("b.md",dates.stamped("# B\n\nOne.\n",OLD))
-            put("process/BRIEF.md","# Brief\nDate 2026-12-28\n"); put("process/handoffs/x-20261228.md","ID: x\n")
+            put("process/handoffs/x-20261228.md","ID: x\n")
             git("add","."); git("commit","-q","-m","one"); git("update-ref","refs/remotes/origin/main","HEAD")
             self.assertEqual(["a.md"],[p.split()[0] for p in dates.problems(root,NEW)])
             put("a.md",dates.stamped((root/"a.md").read_text("utf8"),OLD))
@@ -45,7 +45,6 @@ class Dates(unittest.TestCase):
             dates.write(root,NEW)
             self.assertEqual([],dates.problems(root,NEW))
             self.assertEqual([OLD,NEW,NEW],[dates.day((root/n).read_text("utf8")) for n in ("a.md","b.md","new.md")])
-            self.assertEqual("# Brief\nDate 2026-12-28\n",(root/"process/BRIEF.md").read_text("utf8"))
             git("add","."); git("commit","-q","-m","two")
             self.assertEqual([],dates.problems(root,date(2027,1,5)),"a committed file keeps the day it was edited")
 
