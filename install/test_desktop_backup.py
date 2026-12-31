@@ -41,9 +41,9 @@ class Backup(unittest.TestCase):
         """An Atlas that lost an app's records makes good copies too. They must not push out the last one that has them."""
         def shifts(n):
             with closing(sqlite3.connect(self.live)) as c, c: c.execute("CREATE TABLE IF NOT EXISTS gig_shifts(x)"); c.execute("DELETE FROM gig_shifts"); c.executemany("INSERT INTO gig_shifts VALUES(?)",[(i,) for i in range(n)])
-        shifts(40); self.go("run"); self.time += timedelta(days=1); shifts(50); self.go("run"); full = b.newest(self.to); self.time += timedelta(days=1); shifts(3)
+        shifts(40); self.go("run"); self.time += timedelta(days=1); shifts(50); self.go("run"); full = b.newest(self.to); self.time += timedelta(days=1); shifts(20); self.go("run"); self.time += timedelta(days=1); shifts(3)
         for _ in range(60): self.go("run"); self.time += timedelta(days=1)
-        self.assertEqual(full,b.copies(self.to)[-1]); self.assertLessEqual(len(b.copies(self.to)),12)
+        self.assertEqual(full,b.copies(self.to)[-1]); self.assertLessEqual(len(b.copies(self.to)),13)
         with redirect_stdout(io.StringIO()): self.assertEqual((0,1),tuple(b.main(["drill",str(self.to),"--copy",name]) for name in (full.name,"atlas-20200101-000000.db")))
         given = []
         with patch.object(b,"put",lambda p:given.append(b.facts(p)["counts"]["gig_shifts"])), patch.object(b,"running",lambda:False), redirect_stdout(io.StringIO()): b.main(["restore",str(self.to),"--copy",full.name])

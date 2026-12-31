@@ -10,7 +10,7 @@ permission: Atlas checks every claim and review itself. Every program and test r
 inside needs approval. Only the pretend AI runs, unless the person at this
 computer asks for a real one with --real, which this version still refuses (ways.py).
 """
-import argparse, signal, subprocess, sys, time, uuid
+import argparse, contextlib, signal, subprocess, sys, time, uuid
 import agents, asking, isolated, projects_here, ways
 from acceptance import Server
 from box import Box
@@ -125,8 +125,10 @@ class Loop:
         # Claiming a job whose worker died ends the old run, even when the agent may not start and is refused.
         p = c.start(task,mode,provider=agent["runs_on"] or agent["provider"])
         try: said,_ = p.communicate()
-        except BaseException:      # the loop is told to end. A worker that is ended takes its sandbox and program with it
-            p.terminate()
+        except BaseException as e:      # the loop is told to end. A sandbox ends with its worker
+            if isinstance(e,KeyboardInterrupt):      # Ctrl-C reached the worker too, which now cleans up
+                with contextlib.suppress(subprocess.TimeoutExpired): p.wait(10)
+            if p.poll() is None: p.terminate()
             try: p.wait(10)
             except subprocess.TimeoutExpired: p.kill(); p.wait()
             raise

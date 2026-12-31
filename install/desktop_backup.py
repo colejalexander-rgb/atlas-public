@@ -21,7 +21,7 @@ import recovery
 
 PROJECT = "atlas"      # the Compose project, which names the container, the image and the volume
 DAYS,WEEKS,MAX_HOURS = 7,4,48
-FEW = 10      # records of an app. Fewer are not worth a copy of their own
+FEW = 10      # records of an app. So few are not worth a copy of their own
 NAME = re.compile(r"atlas-(\d{8}-\d{6})\.db")
 # Runs inside the container: one consistent copy, streamed out and not left behind.
 STREAM = """
@@ -82,11 +82,13 @@ def past(found):
     """Those not dated in the future, which were made while the clock was wrong."""
     return [p for p in found if when(p)<=now()+timedelta(minutes=5)]
 def fuller(found):
-    """For each app, the newest copy that holds more than twice what the newest of all does. An app may have lost its records unseen."""
+    """For each app, the newest copy that holds more than twice what the newest of all does, and so on from there. An app may have
+    lost its records unseen."""
     held = lambda p,tables:sum(counted(p).get(t,0) for t in tables)
     for tables in recovery.APPS.values():
-        least = max(2*held(found[0],tables)+1,FEW)
-        yield from [p for p in found[1:] if held(p,tables)>=least][:1]
+        most = max(held(found[0],tables),FEW/2)
+        for p in found[1:]:
+            if (n := held(p,tables))>2*most: most = n; yield p
 def counted(path):
     try: return json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))["counts"]
     except (OSError,ValueError,KeyError): return {}
@@ -100,7 +102,7 @@ def spare(found):
     return [p for p in found if p not in keep]
 
 def fresh(folder,hours):
-    """Whether the newest finished copy is younger than this. One dated in the future does not count: the clock was wrong."""
+    """Whether the newest finished copy is younger than this. One dated more than some minutes in the future does not count: the clock was wrong."""
     found = past(copies(folder)) if Path(folder).is_dir() else []
     return bool(found) and now()-when(found[0])<timedelta(hours=hours)
 def run(folder):
