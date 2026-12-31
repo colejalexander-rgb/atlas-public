@@ -10,6 +10,10 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Accepted.** You have looked at a finished change and said yes. It does not mean the change was merged or is running at home.
 
+**Advisor.** An AI that answers a hard question a few times a week. Its answer is advice, and nothing acts on it. Both of Atlas's advisors are off.
+
+**Allowance.** How much an AI plan lets you use before it makes you wait. Claude and ChatGPT count it by the week and by five hours.
+
 **API.** The set of requests a program answers, so that other programs can use it. Atlas's own page gets everything it shows through Atlas's API.
 
 **Assistant.** Claude or ChatGPT, helping you write, review or explain. In some documents "agent" means the same thing.
@@ -120,7 +124,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Linux.** A free operating system, the job Windows does on your desktop. Atlas can run on it too, which keeps a move possible.
 
-**Live.** Running for real, with real devices or data. Atlas runs on your desktop, but it reads no real device and replaces no app yet. Compare "simulated".
+**Live.** Running for real, with real devices or data. Atlas runs on your desktop and can keep your own records there, but it controls no real device and replaces no app yet. Compare "simulated".
 
 **Loopback.** An address, 127.0.0.1, that a computer uses to talk to itself. Other devices cannot reach a page that is only on loopback.
 
@@ -133,6 +137,10 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 **Migration.** Moving an app and its data from one computer to another, then proving that nothing was lost.
 
 **Monorepo.** One repository that holds several related programs. Atlas is one.
+
+## N
+
+**NextDNS.** An outside service that blocks known advert addresses, chosen instead of a Pi-hole for now. It sees which names your devices look up. Atlas can show its counts, once that is set up.
 
 ## O
 
@@ -158,7 +166,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Prompt.** What you write to an assistant.
 
-**Provider.** A company whose AI could do work through Atlas. No real one has done any yet. Claude can be given one job by hand, on a computer you have set up for it. Everything else is switched off.
+**Provider.** A company whose AI could do work through Atlas. Claude did one trial job on 30 December 2026, started by hand with your yes. Nothing else has run, and everything is switched off.
 
 **Pull request.** A proposed change on GitHub, waiting for review and your decision. Often shortened to PR.
 
@@ -240,6 +248,8 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Unverified.** Nobody has checked it yet. It may work or it may not.
 
+**Updater.** A small program that installs a newer Atlas at the press of a button, or by itself. It is built but not installed.
+
 ## V
 
 **verify.py.** The script that runs all the automatic tests on a computer.
@@ -248,6 +258,6 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 ## W
 
-**Worker.** A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.
+**Worker.** A program that takes a task from Atlas, does it and reports the result. For now they run a pretend AI.
 
 **Worktree.** A second working folder for the same repository, so that a worker's changes stay apart from yours.

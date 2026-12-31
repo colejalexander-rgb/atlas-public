@@ -36,9 +36,15 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** Job Search picks at most five jobs a day for you, lets you decide about them one at a time, says what to do next and shows where each application stands. You can also search and read all postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
+**In Atlas.** Job Search follows a job from the first look to an offer:
 
-**LinkedIn and Indeed.** Atlas can search these by words too, but this is off until you switch it on, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The outside code that does the reading is locked in a place of its own: it cannot see your records or sign-ins, or reach anything but the one site it reads. Until you switch it on, your older app is still the one that looks there.
+- **Finding.** It picks at most five jobs a day and shows them one at a time. You set your lowest pay, the drive, the years and the titles on the page, and which employers and search words Atlas uses. You can add a job you found yourself.
+- **Applying.** One page says which of your resumes fits best, holds your usual answers to copy and keeps the posting as it read that day. You send the application yourself.
+- **Afterwards.** Each application shows its stage, the next step, its interviews with what to get ready, and an offer beside what goes out each month. One page adds up which applications were answered, and by what.
+
+You can search and read all postings, ratings and decisions copied from your older app, change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself every 12 hours, from company job boards, more employers' own hiring sites and remote job boards. It keeps or drops and rates each one by the older app's rules, without AI. While it fetches, new postings stand first in the list of all jobs, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging. [Using Atlas](2-Using-Atlas.md#apps) has the steps.
+
+**LinkedIn and Indeed.** Atlas can search these by words too, but this is off, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others, so it is locked in a place of its own. It cannot see your records or sign-ins, or reach anything but the one site it reads. Until you switch it on, your older app is the one that looks there.
 
 **Not yet.** It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
@@ -202,8 +208,8 @@ These may still run on your Windows desktop. Each keeps its own data.
 
 | Program | What Atlas has of it |
 |---|---|
-| Finance | Its records can be copied over, and a page to read and change them |
-| Job Search | Its postings, ratings and decisions can be copied over, and a page to read them and change a decision |
+| Finance | Its records can be copied over, and a page to read and change them. The bank can keep them current |
+| Job Search | Its postings, ratings and decisions can be copied over, with pages from the daily picks to an offer. A look-only check says whether anything you decided there is missing |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
 | Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |

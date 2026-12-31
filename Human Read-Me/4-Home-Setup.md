@@ -31,6 +31,18 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 
 **An email when it is off by accident.** Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is ready but not switched on: it needs a free account that only you can make, and one Windows task. [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) has the steps. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.
 
+## Getting a newer version
+
+What is merged on GitHub does not reach your desktop by itself. An assistant installs it there after your yes:
+
+1. You get a list of what changes, what starts by itself afterwards and how to go back.
+2. A backup is made just before, and the new version is tried on a copy of your data.
+3. Atlas is away for about half a minute. Your records stay as they are.
+
+Going back means the older version together with that backup, so anything recorded since is lost. It also signs out your devices and the limited sign-ins.
+
+A small program that does this at the press of a button, or by itself while nobody uses Atlas, is built. It is not installed, and installing it and letting it run by itself each need your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
+
 ## Bring back one app
 
 If the records of one app are damaged, that app alone can go back to a backup. The other apps keep everything, and you stay signed in. It had not been tried on Windows on 30 December 2026.
@@ -76,7 +88,7 @@ A **hard gate** is a step you must finish before going past it. There are three:
 
 **Step 6. Sleep and restart.** You lock the desktop, let it sleep, wake it and restart Windows, and see each time whether Atlas comes back. It starts after you sign in to Windows, not before. *What can go wrong:* Docker does not start. Open it from the Start menu.
 
-**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Until then keep the older app up to date too. What you change or fetch only in Atlas, such as changes in Finance, decisions in Job Search and postings Atlas found, can be lost with it.
+**Step 7. Prove the backups.** You restore a copy and compare it. You restore again using only the copy kept outside the computer, as if the desktop were gone. That copy is best encrypted. One in Google Drive without encryption can be read by anyone who gets into that account. A program that sends an encrypted one is ready but not set up, because it needs a password that only you keep: [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive). Then you confirm that a backup fails loudly when its destination is missing. *What can go wrong:* any of the three fails. Then your older apps stay in use. Until this step passes, Atlas may hold a copy of their records, but never the only one. Until then keep the older app up to date too. What you change or fetch only in Atlas, such as changes in Finance, decisions in Job Search and postings Atlas found, can be lost with it.
 
 **Step 8. Move one app, if you want.** One app, one day, with an assistant helping. The old one is stopped and kept untouched. *What can go wrong:* the copy does not match, or both apps write at once. If you go back later, you have to copy new entries to the old app by hand.
 

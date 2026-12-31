@@ -18,21 +18,31 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 
 ## What is next
 
-**Milestones 1 and 2.** The owner approved this sprint on 30 December 2026. The goal: the owner opens Atlas every day for Job Search and Finance, sees only real things and can trust the backup. The agreed specs are merged ([PAGE-01](process/specs/PAGE-01.md), [SAFE-01](process/specs/SAFE-01.md), [JOB-08](process/specs/JOB-08.md), [ONE-01](process/specs/ONE-01.md)). Packages A to D and the documents are merged. The rest of the desktop steps and the rebuild test come next.
+**The next update of the desktop, then a week of normal use.** Both sprints and the [Orbit redesign](process/specs/ORBIT-01.md) of 30 December 2026 are merged and installed. What was merged in the night after them is not. The owner decides on one list of steps, which was rehearsed on 31 December on Linux with made-up records. That list stops at commit 27fda1212c0d, so pull requests 124, 128 and 129 come with the update after it. After it come the week that decides milestone 2 and the night off that milestone 1 still needs.
 
-| Package | What it gives | State, or what it waits for |
+| Merged in the night to 31 December 2026 | Specs | Waits for |
 |---|---|---|
-| A real page | Only real things on the page, Apps on the phone's bottom bar, GigCheck out of the way (PAGE-01) | Merged |
-| B backup and status | The computer's real state and the backup's age on Status, a missed night caught up, tools for the rebuild test (SAFE-01) | Merged |
-| C job comparison | What Atlas's own job search misses, and new postings first (JOB-08) | Merged |
-| D restore one app | Going back in one app without losing newer records of the others (ONE-01) | Merged |
-| E documents | Guides that say what is true, one goals page, one roadmap | Merged |
-| Outside check | A message when the copy away from the computer is too old | Nothing |
-| On the desktop | The above installed, and the rebuild test | The owner's yes for each change |
+| Job Search from the daily picks to an offer, with the owner's limits, where Atlas looks, a job added by hand and what gets answers | [JOB-12](process/specs/JOB-12.md) to [JOB-20](process/specs/JOB-20.md) | The update, then the owner's own records |
+| More employer sites | [JOB-11](process/specs/JOB-11.md) | The update, then a first look at the two systems that could not be read from the cloud |
+| Finance: left per day, months, subscriptions, loans, and the weeks a bank missed | [FIN-08](process/specs/FIN-08.md) to [FIN-13](process/specs/FIN-13.md), [SUBS-02](process/specs/SUBS-02.md) | The update, then the owner's own records |
+| Income experiments on one page | [INCOME-03](process/specs/INCOME-03.md) to [INCOME-06](process/specs/INCOME-06.md) | The update, then a first real item |
+| The agent team on named projects, two advisors, and proof of what an agent changed | [TEAM-01](process/specs/TEAM-01.md), [TEAM-02](process/specs/TEAM-02.md), [ADVISE-01](process/specs/ADVISE-01.md), [BOX-02](process/specs/BOX-02.md) | The owner's written yes and a reviewed change before the loop starts a real AI |
+| The code in smaller parts, speed with years of data, and every page checked in Safari's engine | [REF-01](process/specs/REF-01.md), [SPEED-01](process/specs/SPEED-01.md), [SAFARI-01](process/specs/SAFARI-01.md) | The update |
 
-A second sprint, approved the same day, is merged too: alerts on the owner's iPhone ([ALERT-01](process/specs/ALERT-01.md)), Atlas's own timed jobs on Services ([SERV-05](process/specs/SERV-05.md)), ratings for postings Atlas found ([JOB-09](process/specs/JOB-09.md)), the resale test on a page ([INCOME-02](process/specs/INCOME-02.md)) and a dated chart of lines of code ([LOC-01](SPEC.md#loc-01-v2)). Its desktop update comes next, and none of it is recorded as proven. After both come the rest of milestones 3 to 7. Open beside the sprint:
+**Built and off.** Each needs its own yes from the owner, after the update.
 
-- The Orbit redesign, asked for on 30 December 2026 and [specified](process/specs/ORBIT-01.md): a first page with what needs the owner, the agents and development progress, then the apps inside the same frame. All its parts are merged ([handoff](process/handoffs/orbit-01-20261231.md)). It is installed only after the owner's yes, and a real iPhone is checked by the owner.
+| What | Spec | What it still needs |
+|---|---|---|
+| An email when the desktop is off | [ALERT-02](process/specs/ALERT-02.md) | The owner's account and one task |
+| An encrypted copy in Google Drive | [SAFE-02](process/specs/SAFE-02.md) | The owner's password and Google connection |
+| Allowance readings | [FUEL-03](process/specs/FUEL-03.md) | One reading compared with the real accounts |
+| NextDNS counts | [NET-02](process/specs/NET-02.md) | A key and one task |
+| LinkedIn and Indeed | [JOB-10](process/specs/JOB-10.md) | JobSpy running as a user of its own first |
+| Surplus auctions | [INCOME-05](process/specs/INCOME-05.md) | The owner's key |
+| The updater | [UPDATE-01](process/specs/UPDATE-01.md) | A version of the desktop that has the fixes of pull request 129, then a trial on Windows |
+
+Open beside this:
+
 - The open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
 - The owner's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
 - The memory trial in four clients, [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread) line A.
@@ -41,17 +51,17 @@ A second sprint, approved the same day, is merged too: alerts on the owner's iPh
 
 GitHub issues 12 (the queue) and 17 (the process trial) are in the private archive. Doing the home steps is tracked in [HOME.md](HOME.md).
 
-## Where things stand · 30 December 2026
+## Where things stand · 31 December 2026
 
 What Atlas can do. What the owner's own copy holds, and results on the owner's devices, are in the private notes.
 
-- **Records.** Finance, Job Search, GigCheck and Burble have their own screens, and can take over a copy of the older records.
-- **Live data.** Each is off until the owner switches it on. Finance can update itself from the bank through SimpleFIN Bridge (FIN-06) and the owner can change what it shows (FIN-07). Job Search can take a fresh copy from the older app every day (JOB-06) and fetch new postings itself (JOB-07, JOB-11). Burble can fetch weather (BURBLE-02). The Development page can list pull requests (DEV-02). The chat with ChatGPT is built (CHAT-01).
+- **Records.** Finance, Job Search, GigCheck, Burble and Income experiments have their own screens. The first four can take over a copy of the older records.
+- **Live data.** Each is off until the owner switches it on. Finance can update itself from the bank through SimpleFIN Bridge (FIN-06), gets the weeks a bank missed (FIN-12), and the owner can change what it shows (FIN-07). Job Search can take a fresh copy from the older app every day (JOB-06) and fetch new postings itself (JOB-07, JOB-11). Burble can fetch weather (BURBLE-02). The Development page can list pull requests (DEV-02) and count lines of code from GitHub (LOC-01). The chat with ChatGPT is built (CHAT-01).
 - **An installed copy.** It shows only real things (PAGE-01), shows the computer's state and backup age on Status (SAFE-01), compares its job search with the older app (JOB-08) and can bring back one app from a backup (ONE-01). Bringing back one app had not been tried on Windows on 30 December 2026.
-- **Not connected.** No home device, and no real AI does agent work.
+- **Not connected.** No home device, and no real AI does agent work by itself. Claude's own program did one job on the desktop on 30 December, started by hand ([note](process/handoffs/first-job-20261231.md)).
 - **Not accepted.** No acceptance of a feature is recorded.
 - **Review.** A large or risky change gets a second reader, so far another Claude session. **That is not an independent review:** the same model wrote and checked the work. ChatGPT's review of the fixes to pull requests 21 to 29 is still open ([history](docs/history/ROADMAP-2026-12-30.md)).
-- **Checks.** GitHub runs every portable, Docker and browser check on each pull request, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic and rclone after a change to backups. The browser checks have not run on Windows or a phone.
+- **Checks.** GitHub runs every portable, Docker and browser check on each pull request, divided over several computers. One check opens every page in WebKit, the engine of Safari, at iPhone size. GitHub's run does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic and rclone after a change to backups. The browser checks have not run on Windows or a phone.
 - **History.** Work since 30 December 2026 is in this public repository. Pull request numbers in older notes refer to the private archive.
 
 ## Where Atlas runs
@@ -72,7 +82,7 @@ For later agent changes see the [usage and worker references](DEVELOPMENT.md#whe
 
 ## Shared memory
 
-Next for Claude after the UI redesign is [shared personal memory](process/SHARED-MEMORY.md). First prove a preference and correction travel both ways between fresh chats. Live verification is pending.
+[Shared personal memory](process/SHARED-MEMORY.md) works as plain files in the owner's private repository, which both assistants read and add to. The first trial in the ordinary apps, on 30 December 2026, is in its table. The phone apps are not tried, and the owner reports it if something goes wrong.
 
 SYNC-03 uses the [session reader and client trial](process/MEMORY.md). Record cross-client results privately. Local checks cannot establish phone access, automatic startup or write permission.
 
@@ -208,7 +218,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 | Item | Mark | Note |
 |---|---|---|
 | AG1, AG2 handoff and service | simulated | |
-| AG3 real Codex and Claude Code | blocked: your go-ahead to run live providers, and the desktop | Only a fake program can run |
+| AG3 real Codex and Claude Code | Claude: one job by hand on the desktop on 30 December 2026. More is blocked: the owner's written yes and a reviewed change. Codex: blocked, stays manual | By itself the loop can start only a fake program |
 | AG4 isolated worktree, cancel, revoke | simulated | A separate reviewer and bounded retries are rehearsed with fake programs in atlas/agents.py |
 | AG5 local model benchmark | blocked: desktop graphics card | |
 | AG5a usage log | simulated | |
@@ -231,7 +241,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 
 | App | Mark | Note |
 |---|---|---|
-| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). It picks up to five jobs a day, shows them one at a time and shows where each application stands (JOB-12). The owner changes pay, drive, years and titles on the page, and the picks follow (JOB-13). One page per job says which resume fits, holds answers to copy, keeps the posting as it read and has a follow-up note ready (JOB-14). The owner adds a job by its link or by typing it (JOB-16). Each application holds its interviews, what to get ready for them and an offer, which stands beside what goes out each month (JOB-18). One page adds up which applications were answered, and by what (JOB-19). Atlas can fetch new postings itself and judges them by the older app's rules (JOB-03, JOB-07), without a score. The made-up demo with follow-ups shows for every other sign-in |
+| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). It picks up to five jobs a day, shows them one at a time and shows where each application stands (JOB-12). The owner changes pay, drive, years and titles on the page, and the picks follow (JOB-13). One page per job says which resume fits, holds answers to copy, keeps the posting as it read and has a follow-up note ready (JOB-14). The owner adds a job by its link or by typing it (JOB-16). Each application holds its interviews, what to get ready for them and an offer, which stands beside what goes out each month (JOB-18). One page adds up which applications were answered, and by what (JOB-19). One page lists the employers and searches that Atlas reads, and changes them (JOB-20). Atlas can fetch new postings itself, judges them by the older app's rules (JOB-03, JOB-07) and rates them without AI (JOB-09). The made-up demo with follow-ups shows for every other sign-in |
 | GigCheck | simulated | Set aside for now. Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The code stays |
 | Finance | simulated | The older app's records on the page: net worth, accounts, spending, what needs attention, transactions, bills, budget and runway (FIN-01 to FIN-05). What is left per day, the run rate and daily spending come first, then the record by month with the savings rate (FIN-08 to FIN-10). Subscriptions, price rises and charges that are easy to have forgotten have a card (SUBS-01, SUBS-02). After the budget come when each loan is paid off and the cash with the loans (FIN-11). The owner changes the records with undo (FIN-07), and the bank can update them through SimpleFIN Bridge (FIN-06). The made-up demo shows for every other sign-in |
 | Host Metrics | simulated | Days and weeks, gaps shown. Windows readings blocked: desktop |

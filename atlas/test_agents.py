@@ -65,6 +65,7 @@ class Rules(ApiCase):
         self.ok("owner","tasks/t/continue",revision=t["revision"]); self.assertEqual(self.claim().status_code,200)
     def test_a_reported_duration_cannot_stretch_the_wait(self):
         self.ok("phone","tasks/t/attempt",revision=1,provider="claude",outcome="failed",evidence="x",duration_ms=10**12)
+        self.clock -= 9*3600; self.assertIsNone(self.task()["retry_at"],"the clock ran ahead when it failed"); self.clock += 9*3600
         self.assertEqual(self.task()["retry_at"],self.clock+30); self.clock += 31; self.assertEqual(self.claim().status_code,200)
     def test_a_cancelled_task_is_not_held(self):
         for _ in range(3): self.attempt("failed"); self.clock += 700

@@ -1,10 +1,10 @@
 # What is Atlas?
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 After reading this page you will know what Atlas is, how the parts fit together, where your information lives, and what the software deliberately will not do.
 
-**The state today:** Atlas runs on your Windows desktop, and you can open it on your phone. It can keep a copy of your Finance, Job Search and GigCheck records, and can fetch new bank and job information once you switch that on. Your older apps still run, no AI works through Atlas yet, and no home device is connected.
+**The state today:** Atlas runs on your Windows desktop, and you can open it on your phone. It can keep a copy of your Finance, Job Search and GigCheck records, and can fetch new bank and job information once you switch that on. Your older apps still run, and no home device is connected. No AI works by itself in Atlas yet. Claude did one trial job on 30 December 2026, started by hand with your yes.
 
 ## The short answer
 
@@ -78,12 +78,14 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `home` | Practice lighting scenes, and setup files for smart home and video software |
 | `network` | Setup guide for Pi-hole, a tool that blocks adverts for the whole home |
 | `linux` | What Atlas needs on a Linux computer: status readings, encrypted backups and a setup guide. On the desktop only its pull request reader is used. The rest keeps a later move possible |
-| `install` | A look-only check of the Windows desktop, its nightly backup, and a rehearsed installation |
+| `install` | A look-only check of the Windows desktop, a rehearsed installation, and the small programs that look after an installed Atlas, such as its backup |
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
 | `monitoring` | A watcher that notices, from another computer, when Atlas goes silent |
 | `process` | The working rules, agreed specifications and list of requirements |
 | `burble` | Burble: weather scores for a drop zone. The page in Atlas uses them |
+| `experiments` | Ideas for earning money, their limits and the rules for stopping. The Income experiments page uses them |
+| `template` | Starts a new software project with its rules and checks in place |
 | `parked` | Older projects set aside for later |
 | `.github` | Settings GitHub uses when someone proposes a change |
 
@@ -108,9 +110,9 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 ## What Atlas does not do
 
 - It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
-- Its agents do not run Claude, ChatGPT or any paid service. A pretend program stands in for them. The one exception is your own chat with ChatGPT, which is off until you switch it on.
+- Its agents do not run Claude, ChatGPT or any paid service by themselves. A pretend program stands in for them. Your own chat with ChatGPT, and two advisors you can ask a hard question, are built and off until you switch them on.
 - It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
-- It can ring on your iPhone when something breaks, once you turn that on. It sends no email.
+- It can ring on your iPhone when something breaks, once you turn that on. It sends no email itself. An outside service can send you one when the desktop is off, [once that is set up](4-Home-Setup.md#when-the-desktop-is-off).
 - It does not replace your existing Windows apps yet. They are separate and unchanged. A copy of their records can come in. A newer copy has to be brought over again, which for Job Search can be done every day.
 - It does not listen to you. The voice feature is tested with typed sentences, and no microphone is connected.
 - It is not finished. Most of its tests use made-up data. They are useful evidence, but not the same as real use.

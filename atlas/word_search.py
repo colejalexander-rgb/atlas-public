@@ -34,7 +34,7 @@ SOCKET = "/words/search.sock"     # in the folder that atlas/compose.words.yaml 
 WAY = [sys.executable,"-I","-B",str(Path(__file__).with_name("word_search_way.py"))]
 NEEDED = ("PATH","SYSTEMROOT","TEMP","TMP")
 ABSENT = "the program for LinkedIn and Indeed is not running"
-WHY = dict(refused=sources.SLOWED,limit="needs more requests than one run allows",moved="sent Atlas to another address",gone="there is no such page at this site",
+WHY = dict(refused=sources.SLOWED,limit="needs more requests than one run allows",time="took more time than one run allows",much="sent more than one run allows",moved="sent Atlas to another address",gone="there is no such page at this site",
     unreachable="could not be reached",unreadable="answer not readable",missing="JobSpy is not installed")
 YEAR = dict(yearly=1,monthly=12,weekly=52,daily=260,hourly=2080)
 EACH = dict(monthly=" a month",weekly=" a week",daily=" a day",hourly=" an hour")
@@ -73,7 +73,7 @@ class Program:
     def ask(self,task):
         """The program's answer to one task. One that takes too long, says too much or answers oddly is left."""
         left = self.until-sources.time.monotonic()
-        if left<=0 or self.taken>=MOST_SAID: self.over = "limit"; return dict(end="limit",over="limit")
+        if left<=0 or self.taken>=MOST_SAID: self.over = "time" if left<=0 else "much"; return dict(end=self.over)
         said = self.within(min(ANSWER,left+LATE),lambda:self.exchange(task))
         if said is None:
             # What it asked is unknown, so the site counts as asked.
@@ -145,7 +145,7 @@ class Found:
                         yield job
                 end = said["end"] if said["end"]!="ok" else self.program.over      # also refused while a posting of this search was read in full
                 # What a limit cut off comes first next time. Not the run's first search: one too large must not stay in front for good.
-                if end=="limit" and (asked or not self.program.asked):
+                if end in ("limit","time","much") and (asked or not self.program.asked):
                     if before is None: del tried[k]
                     else: tried[k] = before
                 read = read or not end or bool(rows)

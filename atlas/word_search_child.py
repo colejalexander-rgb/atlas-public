@@ -19,6 +19,7 @@ KEPT = ("id","title","company","location","date_posted","job_url","job_url_direc
 
 TEXT = 50_000      # characters of one posting's description
 LINE = 1_900_000      # bytes in one answer. Atlas takes no more than 2 MB
+BRACKETS = 15_000      # in one answer. Atlas takes no more than 20,000
 NEEDED = ("PATH","TEMP","TMP")      # all that the program gets of its surroundings
 
 class Shut(Exception): pass
@@ -136,12 +137,13 @@ def call(line,program):
     run.wait()
 
 def fitting(answer):
-    """One line that Atlas takes. When it is too long, every description is cut until it fits."""
+    """One line that Atlas takes. When it is too long or has too many brackets, every description is cut until it fits."""
     cut = TEXT
     while True:
         line = json.dumps(answer,ensure_ascii=False).encode(errors="backslashreplace")+b"\n"
-        if len(line)<=LINE or cut<100 or not answer.get("jobs"): return line
-        cut //= 2; answer = {**answer,"jobs":[{**j,"description":j["description"] and j["description"][:cut]} for j in answer["jobs"]]}
+        if len(line)<=LINE and line.count(b"{")+line.count(b"[")<=BRACKETS or cut<100 or not (answer.get("jobs") or answer.get("job")): return line
+        cut //= 2
+        answer = {**answer,"jobs":[{**j,"description":j["description"] and j["description"][:cut]} for j in answer.get("jobs",())],"job":{**answer.get("job",{}),"description":(answer.get("job",{}).get("description") or "")[:cut]}}
 
 def main():
     out,sys.stdout = os.fdopen(os.dup(1),"wb"),sys.stderr      # nothing else can write an answer

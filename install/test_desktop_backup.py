@@ -33,6 +33,21 @@ class Backup(unittest.TestCase):
         kept = [b.when(p) for p in b.copies(self.to)]
         self.assertEqual(7,len({t.date() for t in kept[:7]})); self.assertEqual(4,len({t.isocalendar()[:2] for t in kept})); self.assertLessEqual(len(kept),11)
         self.assertTrue((self.to/"mine.db").exists() and (self.to/"atlas-20200101-000000.db").exists())
+    def test_a_copy_from_the_future_is_not_the_newest(self):
+        self.time += timedelta(days=400); self.go("run"); self.assertEqual(b.copies(self.to)[0],b.newest(self.to),"the only one"); ahead = b.copies(self.to)[0]; self.time -= timedelta(days=400)
+        for _ in range(10): self.go("run"); self.time += timedelta(days=1)
+        self.assertEqual(self.time-timedelta(days=1),b.when(b.newest(self.to))); self.assertEqual(0,self.go("status")); self.assertTrue(ahead.exists()); self.assertEqual(7,len(b.copies(self.to))-1,"it takes no other's place")
+    def test_the_last_copy_from_before_a_loss_stays(self):
+        """An Atlas that lost an app's records makes good copies too. They must not push out the last one that has them."""
+        def shifts(n):
+            with closing(sqlite3.connect(self.live)) as c, c: c.execute("CREATE TABLE IF NOT EXISTS gig_shifts(x)"); c.execute("DELETE FROM gig_shifts"); c.executemany("INSERT INTO gig_shifts VALUES(?)",[(i,) for i in range(n)])
+        shifts(40); self.go("run"); self.time += timedelta(days=1); shifts(50); self.go("run"); full = b.newest(self.to); self.time += timedelta(days=1); shifts(20); self.go("run"); self.time += timedelta(days=1); shifts(3)
+        for _ in range(60): self.go("run"); self.time += timedelta(days=1)
+        self.assertEqual(full,b.copies(self.to)[-1]); self.assertLessEqual(len(b.copies(self.to)),13)
+        with redirect_stdout(io.StringIO()): self.assertEqual((0,1),tuple(b.main(["drill",str(self.to),"--copy",name]) for name in (full.name,"atlas-20200101-000000.db")))
+        given = []
+        with patch.object(b,"put",lambda p:given.append(b.facts(p)["counts"]["gig_shifts"])), patch.object(b,"running",lambda:False), redirect_stdout(io.StringIO()): b.main(["restore",str(self.to),"--copy",full.name])
+        self.assertEqual([50],given); shifts(30); self.go("run"); self.assertFalse(full.exists(),"no longer needed")
     def test_a_failed_run_keeps_the_last_copy(self):
         self.go("run"); before = b.copies(self.to); self.time += timedelta(hours=1)
         def broken(into): Path(into).write_bytes(b"not a database, though long enough to look like one"*50)
@@ -80,8 +95,8 @@ class Backup(unittest.TestCase):
         with patch.object(b,"fetch",lambda into:self.fail("no copy is due")): self.assertEqual(0,hourly())
         self.assertEqual((1,1),(len(b.copies(self.to)),len(lines())))
         self.time += timedelta(minutes=1); self.assertEqual(0,hourly()); self.assertEqual((2,2),(len(b.copies(self.to)),len(lines())))
-        self.time -= timedelta(hours=2)                                              # a copy from the future is no reason to wait
-        self.assertEqual(0,hourly()); self.assertEqual(3,len(lines()))
+        self.time -= timedelta(hours=2); self.assertEqual(0,hourly()); self.assertEqual(2,len(lines()))      # the one before it is 18 hours old
+        b.copies(self.to)[1].with_suffix(".json").unlink(); self.assertEqual(0,hourly()); self.assertEqual(3,len(lines()))      # a copy from the future is no reason to wait
     def test_a_missed_copy_that_fails_is_tried_again_the_next_hour(self):
         self.go("run"); self.time += timedelta(hours=30)
         def absent(into): raise RuntimeError("Atlas gave no copy")

@@ -45,7 +45,7 @@ def details(c,id):
         out["failures"] += 1
     n = out["failures"]
     if n>=STOP_AFTER: out["held"] = f"{n} failures in a row. The owner must look before it continues"
-    elif n: out["retry_at"] = last+min(LONGEST_WAIT,(wait or WAIT)*2**(n-1))
+    elif n and last<=core.now()+60: out["retry_at"] = last+min(LONGEST_WAIT,(wait or WAIT)*2**(n-1))
     return out
 def may_start(c,id):
     d = details(c,id)

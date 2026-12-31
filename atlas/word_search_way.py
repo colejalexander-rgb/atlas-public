@@ -22,9 +22,11 @@ def dial(host):
     for family,kind,_,_,at in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM):
         left = until-time.monotonic()
         if left<=0: break
-        s = socket.socket(family,kind); s.settimeout(min(CONNECT,left))
-        try: s.connect(at); s.settimeout(None); return s
-        except OSError as error: s.close(); found = error
+        s = None
+        try: s = socket.socket(family,kind); s.settimeout(min(CONNECT,left)); s.connect(at); s.settimeout(None); return s
+        except OSError as error:      # also a computer without that kind of address. The next one may do
+            found = error
+            if s: s.close()
     raise found or OSError("no address in time")
 
 class Carried:

@@ -43,7 +43,7 @@ WantedBy=timers.target
 def attempt(read):
     """A value that cannot be read is missing. It must never stop the rest of the report."""
     try: return read()
-    except (OSError,ValueError,IndexError,KeyError,TypeError,ZeroDivisionError): return None
+    except (OSError,ValueError,IndexError,KeyError,TypeError,ZeroDivisionError,subprocess.SubprocessError): return None
 
 def cpu(root):
     def ticks():

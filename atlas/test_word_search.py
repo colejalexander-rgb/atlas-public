@@ -338,15 +338,25 @@ class Words(fetching.Fetching):
         web,program = self.hostile("deny"); program.ask({}); self.assertEqual((1,1),(web.source,web.run)); program.close()
         web,program = self.hostile("slow",2); begun = time.monotonic()
         while not program.over: program.ask({})
-        self.assertEqual("limit",program.over); self.assertLess(time.monotonic()-begun,4); program.close()
+        self.assertEqual("time",program.over); self.assertLess(time.monotonic()-begun,4); program.close()
         with patch.object(words,"MOST_SAID",40):
             _,program = self.hostile("slow")
             for _ in range(5): program.ask({})
-            self.assertEqual("limit",program.over); program.close()
+            self.assertEqual("much",program.over); program.close()
     def test_a_long_answer_is_cut_to_fit(self):
         """WORDS-8. The program shortens every description until Atlas takes the line."""
         rows = [dict(id=f"in-{n}",description="\u00e9<b>"*9000) for n in range(100)]; line = child.fitting(dict(end="ok",jobs=rows+[dict(id="in-x",description=None)]))
         self.assertLess(child.LINE,words.LINE); self.assertLessEqual(len(line),child.LINE); got = json.loads(line)["jobs"]; self.assertEqual(101,len(got)); self.assertGreater(len(got[0]["description"]),1000)
+        for odd in (dict(jobs=[dict(description="["*50000)]*3),dict(job=dict(description="{"*50000,currency="USD"))): line = child.fitting(odd); self.assertLess(line.count(b"[")+line.count(b"{"),words.BRACKETS); self.assertIn(b"[[" if "jobs" in odd else b"{{",line)
+    def test_the_next_address_when_one_cannot_be_used(self):
+        """WORDS-8. A computer without the newer kind of internet address still gets there."""
+        site = socket.create_server(("127.0.0.1",0)); self.addCleanup(site.close); real = socket.socket
+        def make(family=-1,*more,**kw):
+            if family==socket.AF_INET6: raise OSError("not here")
+            return real(family,*more,**kw)
+        both = [(socket.AF_INET6,socket.SOCK_STREAM,6,"",("::1",1,0,0)),(socket.AF_INET,socket.SOCK_STREAM,6,"",site.getsockname())]
+        with patch.object(way.socket,"getaddrinfo",return_value=both),patch.object(way.socket,"socket",make): one = way.dial("www.linkedin.com")
+        self.assertEqual(site.getsockname(),one.getpeername()); one.close()
     def test_a_search_closes_nothing_and_old_ones_go(self):
         """WORDS-5."""
         self.plan([card(1),card(2,"Seed Packer II")]); self.ready(lists("seed")); self.fetch(); self.plan([card(1)]); self.fetch(); active = lambda n:self.postings()[ident("linkedin",f"li-{n}")]["active"]

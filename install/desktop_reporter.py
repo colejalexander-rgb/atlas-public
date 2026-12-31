@@ -104,7 +104,7 @@ def backup(folder):
     """The backup part of a reading, by SAFE-3, from the copies and from log.jsonl. Dates and results only."""
     folder = Path(folder)
     copies = desktop_backup.copies(folder) if folder.is_dir() else []
-    made = desktop_backup.when(copies[0]) if copies else None
+    made = desktop_backup.when(desktop_backup.newest(folder)) if copies else None
     try: lines = (folder/"log.jsonl").read_text(encoding="utf-8",errors="replace").splitlines()
     except FileNotFoundError: lines = []
     last_run = tested = None
