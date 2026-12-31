@@ -57,6 +57,8 @@ SPECS = {
     'process/specs/BOX-01.md': ('ebaecbf3a576', 'BOX-01 v1', {'BOX-1','BOX-2','BOX-3','BOX-4'}),
     'process/specs/GATE-01.md': ('df5bd388be83', 'GATE-01 v3', {'GATE-1','GATE-2','GATE-3','GATE-4','GATE-5','GATE-6'}),
     'process/specs/GATE-02.md': ('73446b87a58c', 'GATE-02 v1', {'GATE-7','GATE-8','GATE-9'}),
+    'process/specs/TEAM-01.md': ('5b8eb59acc9d', 'TEAM-01 v1', {'TEAM-1','TEAM-2','TEAM-3','TEAM-4','TEAM-5','TEAM-6','TEAM-7','TEAM-8','TEAM-9','TEAM-10'}),
+    'process/specs/ADVISE-01.md': ('5b8eb59acc9d', 'ADVISE-01 v1', {'ADV-1','ADV-2','ADV-3','ADV-4','ADV-5','ADV-6','ADV-7','ADV-8'}),
     'process/specs/GATE-03.md': ('7538ee3b22cd', 'GATE-03 v2', {'GATE-10','GATE-11','GATE-12','GATE-13'}),
     'process/specs/FIN-01.md': ('ebaecbf3a576', 'FIN-01 v2', {'LEDGER-1','LEDGER-2','LEDGER-3','LEDGER-4','LEDGER-5','LEDGER-6','LEDGER-7','LEDGER-8'}),
     'process/specs/FIN-02.md': ('ebaecbf3a576', 'FIN-02 v1', {'SUM-1','SUM-2','SUM-3','SUM-4','SUM-5','SUM-6','SUM-7','SUM-8'}),
