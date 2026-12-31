@@ -20,6 +20,6 @@ Atlas reads these from a file named .env beside the Compose file, or from the en
 | ATLAS_PRACTICE | "off" leaves the practice screens and buttons out of the page | empty in atlas/compose.yaml<br>off in atlas/compose.installed.yaml |
 | ATLAS_TS_HOST | The private Tailscale address Atlas answers at | empty in atlas/compose.yaml |
 | ATLAS_TZ | The time zone of the home programs | Etc/UTC in home/compose.yaml |
-| PIHOLE_LAN_IP | This computer's address at home | must be set in network/compose.yaml<br>empty in network/compose.yaml |
+| PIHOLE_LAN_IP | This computer's address at home | must be set in network/compose.yaml |
 | PIHOLE_TZ | The time zone of Pi-hole | Etc/UTC in network/compose.yaml |
 | PIHOLE_WEB_PASSWORD | The password of Pi-hole's settings | must be set in network/compose.yaml |
