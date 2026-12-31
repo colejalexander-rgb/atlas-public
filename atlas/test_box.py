@@ -80,7 +80,7 @@ class Work(test_isolated.Worker):
     def log(self,n=1): return self.api(f"tasks/{self.id}/attempts/{n}/result")["log"]
     def last(self): return self.attempts()[-1]
     # A sandbox has no Git history to commit to, and shares no folder where a file could show that it still runs.
-    test_a_worker_that_commits_its_own_work_is_reported = test_moving_or_hiding_a_changed_test_is_a_failure = test_cancelling_kills_the_work = test_a_job_that_changes_gits_settings_gains_nothing = test_the_record_stands_on_what_the_job_started_from = None
+    test_a_worker_that_commits_its_own_work_is_reported = test_moving_or_hiding_a_changed_test_is_a_failure = test_cancelling_kills_the_work = test_a_job_that_changes_gits_settings_gains_nothing = test_the_record_stands_on_what_the_job_started_from = test_a_link_never_leads_the_test_back_to_the_work = None
 
     def test_it_finds_nothing_of_the_computer(self):
         self.api("tasks",id=self.id,title="x"); secret = self.dir/"secret"; secret.write_text("private-words")

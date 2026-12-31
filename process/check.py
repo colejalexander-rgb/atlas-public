@@ -54,7 +54,7 @@ SPECS = {
     'process/specs/OWN-03.md': ('ebaecbf3a576', 'OWN-03 v1', {'OWN-9','OWN-10','OWN-11','OWN-12'}),
     'process/specs/OWN-04.md': ('ebaecbf3a576', 'OWN-04 v1', {'OWN-13','OWN-14','OWN-15'}),
     'process/specs/BOX-01.md': ('ebaecbf3a576', 'BOX-01 v1', {'BOX-1','BOX-2','BOX-3','BOX-4'}),
-    'process/specs/BOX-02.md': ('28f266a3a607', 'BOX-02 v1', {'BOX-5','BOX-6','BOX-7','BOX-8'}),
+    'process/specs/BOX-02.md': ('85b85f8686a1', 'BOX-02 v2', {'BOX-5','BOX-6','BOX-7','BOX-8','BOX-9','BOX-10','BOX-11'}),
     'process/specs/GATE-01.md': ('df5bd388be83', 'GATE-01 v3', {'GATE-1','GATE-2','GATE-3','GATE-4','GATE-5','GATE-6'}),
     'process/specs/GATE-02.md': ('73446b87a58c', 'GATE-02 v1', {'GATE-7','GATE-8','GATE-9'}),
     'process/specs/GATE-03.md': ('7538ee3b22cd', 'GATE-03 v2', {'GATE-10','GATE-11','GATE-12','GATE-13'}),

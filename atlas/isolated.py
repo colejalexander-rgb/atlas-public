@@ -5,7 +5,7 @@ marked disposable (git config atlas.disposable true) that has no remotes. With -
 a throwaway container (box.py). The test runs on a fresh copy of the recorded commit, never where the work was done. Without --box both run as you, and a worktree is no sandbox, so give it only work you trust.
 With --gate a provider's program in that container also gets a gateway to its provider and nowhere else (gate.py). Its test gets none.
 """
-import argparse, contextlib, ctypes, json, os, posixpath, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
+import argparse, contextlib, ctypes, json, os, posixpath, secrets, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
 from pathlib import Path
 import screen
 from box import NOTES, Bad, Box, quiet
@@ -16,6 +16,8 @@ from worker import post
 
 FOLDER,OLD_FOLDER = "atlas-work-","relay-work-"   # the older name, from when Atlas's portal was called Relay
 LIMIT = 48_000   # characters of diff or log sent to Atlas
+NAMES = 12_000   # characters of a change that is cut that go to the names of its files
+WHOLE = 16<<20   # characters of a change that can be searched for secrets in a few seconds
 LOUD = 32<<20    # bytes a program may print before it is ended, so that it cannot fill the disk
 
 class Ended(Exception): pass
@@ -100,6 +102,20 @@ def shorten(text):
     first,last = text[:LIMIT//4],text[-LIMIT*3//4:]
     return (first[:first.rfind("\n")] if "\n" in first[-4096:] else first)+CUT+(last[last.find("\n")+1:] if "\n" in last[:4096] else last)
 def shorten_before(text): return text if len(text)<=LIMIT else text[:LIMIT//4]+CUT+text[-LIMIT*3//4:]      # how results were cut until 30 December 2026
+
+def names(change):
+    """What stands above a change that is cut, so that no file in it goes unnamed or at least uncounted."""
+    def name(both): half = len(both)//2; a,b = both[:half],both[half+1:]; return b.replace("b/","",1) if a.replace("a/","",1)==b.replace("b/","",1) else both      # a renamed file has two
+    files = list(dict.fromkeys(name(line[11:]) for line in change.split("\n") if line.startswith("diff --git "))); room,shown = NAMES,[]
+    for f in files:
+        if len(f)+3<=room: room -= len(f)+3; shown.append(f"  {f}\n")
+    missing = f"(and {len(files)-len(shown):,} more that are not named here, so this list is not whole)\n" if len(shown)<len(files) else ""
+    return f"This change is too long to be kept whole. It touches {len(files):,} files:\n"+"".join(shown)+missing+"\n"
+def kept(change):
+    """A change as it goes to Atlas, and why it cannot pass, if so. All of it is searched for secrets before anything is cut."""
+    if len(change)>WHOLE: left,why = change,"The change is too large to be searched for passwords and keys, so it cannot pass"
+    else: left,went = screen.cover(change,diff=True); why = screen.LEAKED if screen.adds(change,went) else None
+    return (left if len(left)<=LIMIT else screen.cover(names(change))[0]+shorten(left)),why
 
 class Lease:
     """Keeps the lease alive in the background and notices when Atlas ends it."""
@@ -220,7 +236,9 @@ def shown_before(repo,base,commit):
 def says(change): return [line.rstrip("\r") for line in change.split("\n") if line.startswith(("+","-"))]
 def accepted(tree,i):
     """Only Git's own copy of a result is exact. The text in Atlas is what was read and accepted, so the two have to agree."""
-    is_stored = lambda change:any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before))
+    def is_stored(change):
+        if any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before)): return True      # kept whole, or cut as until 31 December 2026
+        text,why = kept(change); return not why and screen.same(text,i["diff"])
     if is_stored(change := shown(tree,i["base"],i["commit"])): return
     if not is_stored(before := shown_before(tree,i["base"],i["commit"])): raise Unfit(f"The stored change of {i['task']} is not what was accepted")
     if says(before)!=says(change): raise Unfit(f"The stored change of {i['task']} does not show all it did, so that job has to be done again")
@@ -267,6 +285,11 @@ def record(repo,tree,base,branch,said,folder):
         fresh = Path(tempfile.mkdtemp(prefix="test-",dir=folder)); (fresh/"tree").mkdir(); (fresh/"home").mkdir()
         lay_out(g,commit,fresh/"tree")
     return commit,changed,fresh
+def set_aside(folder,fresh):
+    """Move all that the job could have left beside the test's folder, so that no link in the commit leads there. It is not emptied: a job can make that fail.
+    The worker's own mark stays, for tidy()."""
+    for left in list(Path(folder).iterdir()):
+        if left!=fresh and left.name!="worker": left.rename(left.with_name("left-"+secrets.token_hex(16)))
 def work(a,token,repo,lease,folder):
     tree,attempt = Path(folder)/"tree",lease.claim["attempt"]
     (Path(folder)/"worker").write_text(f"{os.getpid()} {birth(os.getpid())}")
@@ -295,17 +318,19 @@ def work(a,token,repo,lease,folder):
         try: commit,changed,fresh = record(repo,tree,base,branch,f"Atlas {a.task} attempt {attempt}",folder); diff = shown(repo,base,commit)
         # Without a recorded failure the job would be tried for ever. Git's own words name files, and Atlas would refuse a name that looks like a secret.
         except Refused: return dict(outcome="failed",evidence="The work left files that Git does not take",**freed)
+        set_aside(folder,fresh)
         guarded = [f for f in changed if any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
         # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
         tested,text = boxed(a.box,a.test,fresh/"tree",env,lease)[:2] if a.box else run(a.test,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
         if not lease.empty: freed = dict(released="no")
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
+        diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets)); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
-        log,diff = without(log,a.secrets),without(diff,a.secrets)
+        log = without(log,a.secrets)
         return dict(outcome="failed" if problem else "passed",evidence=problem or f"The test passed. {len(changed)} files changed",
             **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
-            **freed,result=dict(base=base,commit=commit,diff=shorten(diff.replace(token,"[removed]")),log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
+            **freed,result=dict(base=base,commit=commit,diff=diff,log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
     except (Unfit,Bad) as e: return dict(outcome="failed",evidence=str(e)[:400])
     finally: git(repo,"worktree","remove","--force",str(tree),check=False)
 

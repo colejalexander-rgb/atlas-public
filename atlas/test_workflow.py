@@ -116,6 +116,13 @@ class HandedOn(unittest.TestCase):
                 with self.subTest((line,said)), self.assertRaisesRegex(isolated.Unfit,"not what was accepted"): self.build(dict(a,diff="\n".join([*lines[:n],said,*lines[n+1:]])))
     def test_a_long_change_cut_the_older_way_is_still_handed_on(self):
         a = self.change("a",one=b"".join(b"line %d\n"%i for i in range(9000))); self.build(dict(a,diff=isolated.shorten_before(a["diff"]))); self.assertTrue((self.repo/"one").exists())
+    def test_a_long_change_arrives_in_each_form_it_was_kept_in(self):
+        key = "password = 'hunter22x'"; fill = lambda n:"".join(f"line {k}\n" for k in range(n)); (self.repo/"m").write_text(key+"\nb\n"); self.git("add","-A"); self.git("commit","-qm","before"); self.first = self.git("rev-parse","HEAD").strip()
+        a = self.change("a",a=fill(3000).encode(),m=b"b\n",z=fill(9000).encode()); text,why = isolated.kept(a["diff"]); self.assertIsNone(why); self.assertIn("\n  a\n  m\n  z\n",text); self.assertIn(isolated.CUT,text)
+        for form in (text,screen.cover(text,diff=True)[0],text.strip(),isolated.shorten(a["diff"]),isolated.shorten_before(a["diff"])): self.git("checkout","-q",self.first); self.build(dict(a,diff=form)); self.assertEqual((self.repo/"z").read_text(),fill(9000))
+        self.git("checkout","-q",self.first)
+        for wrong in (text.replace("  m\n",""),text.replace("3 files","2 files")):
+            with self.assertRaisesRegex(isolated.Unfit,"not what was accepted"): self.build(dict(a,diff=wrong))
     def test_a_long_text_is_not_cut_inside_a_line(self):
         text = "".join(f"{n} {'x'*(n%90)}\n" for n in range(3000)); first,last = isolated.shorten(text).split(isolated.CUT); self.assertLess(len(first+last),isolated.LIMIT)
         self.assertTrue(text.startswith(first+"\n") and text.endswith("\n"+last)); self.assertEqual(len(isolated.shorten("x"*60000)),isolated.LIMIT+len(isolated.CUT))

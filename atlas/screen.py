@@ -125,6 +125,7 @@ def keys(lines):
         some = range(min(n,k),max(n,k)+1)
         if any(solid(look(i)) for i in some if i!=n): went |= set(some)
     return went
+LEAKED = "The change adds what looks like a password, token or key, so it cannot pass. The line was left out"
 HIDDEN,MORE = "[Left out: this line looked like it holds a password, token or key]","[Left out]"
 def cover(text,diff=False):
     """Code or output without the lines that look like they hold a secret, and the numbers of those lines. A diff keeps the mark in front of them."""

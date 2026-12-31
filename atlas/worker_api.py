@@ -138,7 +138,7 @@ def covered(req):
     if req.usage and req.usage.model and screen.hidden(req.usage.model): new["usage"]=req.usage.model_copy(update=dict(model=None))
     if req.result:
         new["result"],leaked=results.cover(req.result)
-        if leaked and req.outcome=="passed": new.update(outcome="failed",evidence=results.LEAKED)
+        if leaked and req.outcome=="passed": new.update(outcome="failed",evidence=screen.LEAKED)
     return req.model_copy(update=new)
 @worker_router.post("/finish")
 def finish(req:Finish,authorization:str|None=Header(None)):

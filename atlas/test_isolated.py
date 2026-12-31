@@ -17,6 +17,14 @@ class Results(ApiCase):
     def finish(self,code=200,outcome="passed",**over):
         r = self.post("robot","workers/finish",lease_id=self.lease,outcome=outcome,evidence="x",result={**RESULT,**over})
         self.assertEqual(r.status_code,code,r.text)
+    def test_a_change_keeps_its_white_space_and_a_repeat_stays_a_repeat(self):
+        text = "@@ -1 +1,2 @@\n x\n+y\n \n"; body = lambda diff,log="ok":dict(rid="again",lease_id=self.lease,outcome="passed",evidence=" x ",result={**RESULT,"diff":diff,"log":log})
+        for diff in (text,text,text.strip()): self.assertEqual(self.post("robot","workers/finish",**body(diff)).status_code,200)
+        self.assertEqual(self.post("robot","workers/finish",**body("+z")).status_code,409); got = self.get("phone","tasks/t/attempts/1/result"); self.assertEqual((got["diff"],got["log"]),(text,"ok"))
+    def test_a_finish_kept_before_the_line_break_was_is_still_a_repeat(self):
+        first = self.post("robot","workers/finish",rid="again",lease_id=self.lease,outcome="passed",evidence="x",result={**RESULT,"diff":"+x"}); self.assertEqual(first.status_code,200)
+        again = self.post("robot","workers/finish",rid="again",lease_id=self.lease,outcome="passed",evidence="x",result={**RESULT,"diff":"+x\n"}); self.assertEqual((again.status_code,again.json()),(200,first.json()))
+    def test_a_change_of_white_space_alone_is_no_change(self): self.finish(422,diff=" \n")
     def test_a_result_is_kept_and_shown(self):
         self.finish()
         a = self.get("phone","overview")["attempts"][0]
@@ -184,7 +192,22 @@ here.write_text(bad+'# touched\\n'); open('.gitignore','w').write('__pycache__/\
     def test_a_carriage_return_hides_no_change(self):
         a,got = self.job("printf 'safe = 1\\r evil = 2\\n' > new.py"); self.assertIn("+safe = 1\r evil = 2",got["diff"].split("\n"))
         key = "ghp_"+"b2"*18; a,got = self.job(f"printf 'safe = 1\\r KEY = {key}\\n' > new.py"); self.assertEqual(a["outcome"],"failed"); self.assertIn("password, token or key",a["evidence"])
-    # The next two need Git where the job runs, and a sandbox has none.
+    def test_filler_hides_neither_a_key_nor_a_file(self):
+        key = "ghp_"+"b2"*18; fill = lambda name,n:f"open('{name}','w').write(''.join(f'line {{n}}\\n' for n in range({n})))\n"
+        a,got = self.job([sys.executable,"-c",fill("a.txt",3000)+f"open('m.py','w').write('KEY = {key}\\n')\n"+fill("z.txt",9000)]); self.assertEqual((a["outcome"],got["exit_code"]),("failed",0)); self.assertIn("password, token or key",a["evidence"]); self.assertNotIn(key,json.dumps([a,got]))
+        a,got = self.job([sys.executable,"-c",fill("a.txt",3000)+"open('m.py','w').write('quiet = 1\\n')\n"+fill("z.txt",9000)]); self.assertEqual(a["outcome"],"passed"); self.assertIn("3 files:\n  a.txt\n  m.py\n  z.txt\n",got["diff"]); self.assertIn(isolated.CUT,got["diff"])
+        a,got = self.job([sys.executable,"-c",f"for n in range(3000): open(f'a-long-name-for-a-file-{{n:05}}','w').write('x '*20)"]); self.assertEqual(a["outcome"],"passed"); self.assertRegex(got["diff"],r"3,000 files:\n  a-long.*\n(  a-long.*\n)+\(and 2,\d\d\d more"); self.assertLess(len(got["diff"]),65536)
+        with mock.patch.object(isolated,"WHOLE",50): self.assertIn("too large to be searched",isolated.kept("+x\n"*20)[1])
+    def test_what_is_stored_can_be_applied(self):
+        for work in ("echo help > new.py","printf 'one\\n\\n  \\n' > new.py","printf 'no end' > new.py","printf '\\n\\nx\\n' | cat - followup.py > n; mv n followup.py"):
+            with self.subTest(work):
+                a,got = self.job(work); self.assertEqual(a["outcome"],"passed"); self.git("checkout","-q","--detach",got["base"])
+                subprocess.run(["git","-C",str(self.repo),"apply","--index","-"],input=got["diff"].encode(),check=True,capture_output=True); self.assertEqual(self.git("write-tree"),self.git("rev-parse",got["commit"]+"^{tree}")); self.git("reset","-q","--hard"); self.git("checkout","-q","main")
+    # What follows needs Git where the job runs, and a sandbox has none. A link out of a job's folder is harmless there.
+    def test_a_link_never_leads_the_test_back_to_the_work(self):
+        for work,test in (("echo ign > .gitignore; echo help > ign; ln -s ../../tree/ign link","cat link"),("echo help > $HOME/ign; ln -s ../../home/ign link","cat link"),("echo help > ../ign; ln -s ../../ign link","cat link"),
+                ("echo ign > .gitignore; echo help > ign; ln -s $PWD/ign link; chmod 555 .","cat link")):
+            with self.subTest(work): a,_ = self.job(work,["sh","-c",test]); self.assertIn("The test failed",a["evidence"]); self.assertEqual(len(self.git("worktree","list").splitlines()),1)
     def test_a_job_that_changes_gits_settings_gains_nothing(self):
         shared = "$(git rev-parse --git-common-dir)"; nested = "git init -q sub; cd sub; echo help > helper; git add .; git -c user.name=a -c user.email=a@example.invalid commit -qm x; cd .."
         for work,test in ((f"mkdir -p {shared}/info; echo secretly > {shared}/info/exclude; echo help > secretly","cat secretly"),("git config core.excludesFile $PWD/list; echo secretly > list; echo help > secretly","cat secretly"),
