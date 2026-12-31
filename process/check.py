@@ -100,6 +100,7 @@ SPECS = {
     'process/specs/SAFE-02.md': ('defeff22920c', 'SAFE-02 v1', {'OFF-1','OFF-2','OFF-3','OFF-4','OFF-5','OFF-6','OFF-7','OFF-8'}),
     'process/specs/JOB-12.md': ('9b2eb2b2e556', 'JOB-12 v1', {'DAY-1','DAY-2','DAY-3','DAY-4','DAY-5','DAY-6','DAY-7','DAY-8','DAY-9','DAY-10','DAY-11'}),
     'process/specs/JOB-15.md': ('ec3899071eca', 'JOB-15 v2', {'GONE-1','GONE-2','GONE-3','GONE-4','GONE-5','GONE-6','GONE-7','GONE-8','GONE-9','GONE-10'}),
+    'process/specs/JOB-17.md': ('851fc58321c7', 'JOB-17 v1', {'AGAIN-1','AGAIN-2','AGAIN-3','AGAIN-4','AGAIN-5','AGAIN-6','AGAIN-7','AGAIN-8'}),
     'process/specs/JOB-13.md': ('a5d6e9d223b5', 'JOB-13 v1', {'LIM-1','LIM-2','LIM-3','LIM-4','LIM-5','LIM-6','LIM-7','LIM-8','LIM-9'}),
     'process/specs/JOB-14.md': ('2bad889be350', 'JOB-14 v1', {'APPLY-1','APPLY-2','APPLY-3','APPLY-4','APPLY-5','APPLY-6','APPLY-7','APPLY-8','APPLY-9'}),
     'process/specs/JOB-16.md': ('1189199e5f6b', 'JOB-16 v1', {'ADD-1','ADD-2','ADD-3','ADD-4','ADD-5','ADD-6','ADD-7','ADD-8'}),

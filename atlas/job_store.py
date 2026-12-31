@@ -26,6 +26,7 @@ def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
     c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py saw or closed (JOB-07, JOB-08). What 0 to 3 mean stands there, in apply
     c.execute("CREATE INDEX IF NOT EXISTS job_postings_by_job ON job_postings(dedupe_key)")
+    c.execute("CREATE INDEX IF NOT EXISTS job_postings_repeats ON job_postings(duplicate_of)")
     # found: when a fetch last found this job. absent: the date of the first copy that no longer held a posting an earlier one gave.
     # closed: a fetch closed it, and only who saw it later than this says that it is open (JOB-15).
     c.execute("CREATE TABLE IF NOT EXISTS job_signs(id TEXT PRIMARY KEY, found TEXT, absent TEXT, closed TEXT)")
@@ -59,6 +60,10 @@ def gone(p):
     """Why a posting is not open, or None while it is. The one place that says so (JOB-15). p has active, link_status and absent.
     "left" is not "closed": the older app's copy no longer brings it, which can also mean that it was screened out there."""
     return "closed" if not p["active"] or p["link_status"] in ("closed","broken") else "left" if p["absent"] else None
+def still_open(c,id):
+    """The posting under which a job is listed now, or None: the one shown for it, or else its repeat that was found first (JOB-17). id is the one shown."""
+    found = c.execute("""SELECT p.id,p.active,p.link_status,s.absent FROM job_postings p LEFT JOIN job_signs s ON s.id=p.id WHERE p.id=? OR p.duplicate_of=? ORDER BY p.id<>?,p.first_seen,p.id""",(id,id,id))
+    return next((p[0] for p in found if gone(dict(zip(("active","link_status","absent"),p[1:])))!="closed"),None)
 def about(c,kind,row):
     """The job a decision or answer is about, by the first of its copies, or else the employer."""
     job = row["id"] if kind=="decisions" else row["job_id"]

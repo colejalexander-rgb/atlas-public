@@ -1,0 +1,75 @@
+"""JOB-17: a job that closed and is listed again under a new ID. Every record, employer and board is made up."""
+import json, unittest
+import app, job_fetch, job_store
+import test_job_day as days, test_job_fetch as fetching, test_job_search as shared
+from api_case import ApiCase
+from test_job_day import fit, id, many
+from test_job_fetch import ident, only
+from test_job_search import decided, one, refusal
+
+at = lambda d,month=12:f"2026-{month:02d}-{d:02d}T10:00:00+00:00"      # the clock of these tests stands at 28 December, 12:00
+old = lambda n,**more:many(n,**{**dict(active=0,first_seen=at(3,11),last_seen=at(1)),**more})
+new = lambda n,of,**more:many(n,**{**dict(duplicate_of=id(of),first_seen=at(20),last_seen=at(27)),**more})
+class Again(ApiCase):
+    begin,send,finish,about,decide,undo = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide","undo"))
+    def hold(self,*postings,**records): self.send(dict(records,postings=[p for some in postings for p in some])); self.finish()
+    def day(self): return self.get("owner",days.TODAY+"&goal=50")
+    def picks(self): return [int(p["id"],16) for p in self.day()["picks"]]
+    def row(self,n): return self.get("owner","job-search/postings/"+id(n))["shown"]
+    def test_which_one_is_offered(self):
+        """AGAIN-1 and 3. 1 closed and is listed as 2 and 3. 4 closed for good. 5 is open, and so is its repeat. 7 closed, but its repeat was open all along."""
+        self.hold(old(1),new(2,1,first_seen=at(22)),new(3,1),old(4),many(5),new(6,5),old(7,last_seen=at(25)),new(8,7,first_seen=at(2)),ratings=[fit(n,90-n) for n in range(1,9)])
+        self.assertEqual([3,5,8],self.picks(),"3 was found before 2"); self.assertEqual([at(3,11),None,None,None],[self.row(n)["again"] for n in (3,2,5,8)])
+        self.assertEqual([id(3),id(3),None,None,id(8)],[self.row(1)["open_at"],self.row(1)["open_at"],self.row(3)["open_at"],self.row(4)["open_at"],self.row(7)["open_at"]]); self.assertEqual(at(3,11),self.day()["picks"][0]["again"])
+    def test_a_rated_one_goes_first(self):
+        """AGAIN-1. One that the older app left without a rating cannot be offered."""
+        self.hold(old(1),new(2,1),new(3,1,first_seen=at(22)),ratings=[fit(1),fit(3)]); self.assertEqual([3],self.picks())
+    def test_closed_again(self):
+        self.hold(old(1),new(2,1,active=0),new(3,1,first_seen=at(26),link_status="broken"),ratings=[fit(n) for n in (1,2,3)]); self.assertEqual([],self.picks()); self.assertIsNone(self.row(1)["open_at"])
+    def test_what_was_decided_holds(self):
+        """AGAIN-2."""
+        self.hold(*(old(n) for n in range(1,6)),*(new(n+10,n,) for n in range(1,4)),[one(14,company="Garden 4",duplicate_of=id(4),first_seen=at(20),last_seen=at(27))],new(15,5),ratings=[fit(n) for n in range(11,16)],decisions=[decided(1),decided(2,status="shortlisted")],passes=[refusal(1,job_id=id(3))])
+        self.decide(4,employer="hide"); self.assertEqual([15],self.picks()); self.assertEqual("passed",self.row(13)["status"])
+        self.decide(15,status="passed",reasons=["pay"]); self.assertEqual([],self.picks()); self.undo(15); self.assertEqual([15],self.picks())
+    def test_the_application_leads_to_the_new_one(self):
+        """AGAIN-6, also after it closed. One sent to the first posting stays with that."""
+        self.hold(old(1),new(2,1,description="New text."),old(3),new(4,3),ratings=[fit(2),fit(4)],decisions=[decided(3)])
+        self.decide(2,status="applied",next_action="Call",next_action_at="2026-12-29"); look = lambda:{int(a["id"],16) for a in self.day()["applications"]}
+        self.assertEqual({2,3},look()); self.assertIn(id(2),[s["id"] for s in self.day()["steps"]]); self.sql("UPDATE job_postings SET active=0 WHERE id=?",id(2)); self.assertEqual({2,3},look())
+        self.assertIn(["applied",1],[[a["status"],len(a["events"])] for a in self.day()["applications"] if a["id"]==id(2)]); d = self.get("owner","job-search/results?day=2026-12-28&since=2026-12-28T06:00:00%2B00:00"+4*"&week=2026-12-01T06:00:00%2B00:00"); self.assertEqual(2,d["sent"])
+    def test_private(self):
+        """AGAIN-8."""
+        self.scoped("helper","read","task"); self.get("helper",days.TODAY,403); self.get("helper","job-search/postings/"+id(1),403)
+
+class Fetched(fetching.Fetching):
+    def rows(self): return {n:p for n in range(1,9) if (p:=self.postings().get(ident("greenhouse",n)))}
+    def test_listed_again(self):
+        """AGAIN-4 and 5. One board. Job 1 closes and comes back as 3, and then as 4 too."""
+        other = dict(n=2,title="Seed Packer II"); self.ready(only("greenhouse")); has = lambda *found:self.sites.has.update(greenhouse=[other,*found])
+        has(1); self.fetch(); has(); self.fetch(30*86400); self.assertEqual(0,self.rows()[1]["active"])
+        has(3); self.assertEqual(1,self.fetch()["added"]); r = self.rows(); self.assertEqual((ident("greenhouse",1),1,0),(r[3]["duplicate_of"],r[3]["active"],r[1]["active"]))
+        shown = self.get("owner","job-search/postings/"+ident("greenhouse",3))["shown"]; self.assertEqual(r[1]["first_seen"],shown["again"]); self.assertIsNotNone(self.sql("SELECT closed FROM job_signs WHERE id=?",ident("greenhouse",1))[0][0],"A copy cannot open it")
+        has(3,4); self.assertEqual(0,self.fetch()["added"]); self.assertNotIn(4,self.rows()); has(4); self.assertEqual([0,1,0],[self.fetch()["added"] for _ in range(3)],"3 closes in the first of these, so 4 is new in the next"); self.assertEqual([1,0,0,1],[self.rows()[n]["active"] for n in (2,1,3,4)])
+        has(1); self.fetch(); self.assertEqual(1,self.rows()[1]["active"],"Back under its own ID")
+    def test_a_link_found_closed_hides_nothing(self):
+        """AGAIN-4."""
+        self.ready(only("greenhouse")); self.sites.has["greenhouse"] = [1]; self.fetch(); self.sql("UPDATE job_postings SET link_status='closed'"); self.sites.has["greenhouse"] = [1,3]; self.fetch()
+        self.assertIn(3,self.rows()); self.assertEqual("closed",self.rows()[1]["link_status"]); n = len(self.rows()); self.fetch(); self.assertEqual(n,len(self.rows()))
+    def test_the_full_text_is_asked_for_once(self):
+        """AGAIN-4. A site whose list has no texts."""
+        other = dict(n=2,title="Seed Packer II"); self.ready(only("smartrecruiters")); self.sites.has["smartrecruiters"] = [1,other]; self.fetch(); self.sites.has["smartrecruiters"] = [other]; self.fetch(); self.sites.has["smartrecruiters"] = [other,3]; self.fetch()
+        self.sites.has["smartrecruiters"] = [other,3,4]; before = len(self.sites.asked); self.fetch(); self.assertFalse([u for u in self.sites.asked[before:] if u.path.endswith("/S4")]); self.assertNotIn(ident("smartrecruiters",4),self.postings())
+    def test_added_by_link(self):
+        """AGAIN-7."""
+        self.ready(only("greenhouse")); self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]; self.fetch(); p = self.rows()[1]
+        give = lambda link:self.ok("owner","job-search/add",job=json.dumps(dict(title=p["title"],company=p["company"],location=p["location"],url=link,mode="",pay="",text=""))); self.assertEqual(dict(added=0,id=p["id"]),give("https://fern.example.invalid/1"))
+        self.sites.has["greenhouse"] = [dict(n=2,title="Seed Packer II")]; self.fetch(); made = give("https://fern.example.invalid/1"); self.assertEqual(1,made["added"]); shown = self.get("owner","job-search/postings/"+made["id"])["shown"]; self.assertEqual((p["id"],p["first_seen"]),(shown["duplicate_of"],shown["again"]))
+        self.assertEqual(dict(added=0,id=made["id"]),give(p["url"]),"The old link leads to where it is listed now")
+    def test_added_after_a_no(self):
+        """AGAIN-2 and 7. The no stays with the closed one, and the added job is saved."""
+        self.ready(only("greenhouse")); self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]; self.fetch(); p = self.rows()[1]; self.sql("INSERT INTO job_decisions(id,status,updated_at) VALUES(?,'passed',?)",p["id"],at(28)); self.sites.has["greenhouse"] = [dict(n=2,title="Seed Packer II")]; self.fetch()
+        made = self.ok("owner","job-search/add",job=json.dumps(dict(title=p["title"],company=p["company"],location=p["location"],url="https://fern.example.invalid/1",mode="",pay="",text=""))); shown = self.get("owner","job-search/postings/"+made["id"])["shown"]; self.assertEqual((None,"shortlisted"),(shown["duplicate_of"],shown["status"]))
+
+# The tests of the base class run in their own file.
+for name in [n for n in dir(fetching.Fetching) if n.startswith("test_")]: setattr(Fetched,name,None)
+if __name__=="__main__": unittest.main()

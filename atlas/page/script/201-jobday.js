@@ -152,7 +152,7 @@ function jobDecide(d){
  const about=el('p',jobMeta(p));about.className='jobmeta'
  const press=(name,k,go)=>{const b=jobButton(name,go,'do '+k);if(hasKeys()){const x=el('kbd',k);x.setAttribute('aria-hidden','true');b.append(x);b.setAttribute('aria-keyshortcuts',k)}b.ariaDisabled=String(jobs.busy);return b}
  bar.append(...jobPresses(p).map(p=>press(...p)))
- left.append(seen,title,about,el('p',Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.new?' · found today':' · found '+dayOf(p.first_seen))),jobFacts(p,d))
+ left.append(seen,title,about,el('p',Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.new?' · found today':' · found '+dayOf(p.first_seen))+(p.again?' · listed again, first found '+dayOf(p.again):'')),jobFacts(p,d))
  right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),jobText(p),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'),jobRowOf(jobButton('Get ready to apply',()=>openApply(p.id)),jobButton('Open everything about it',()=>showJob(p.id))))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  card.append(left,right,why,bar);return [card]

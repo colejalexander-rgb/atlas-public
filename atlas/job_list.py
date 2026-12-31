@@ -62,7 +62,26 @@ def shown(c):
         p["gone"] = gone(p)      # absent stays beside it: the date of the copy that lacked it, or None
         p["pay"],p["posted_pay"] = pay(p)
         for name in ("ai_scored_at","scored_at","salary_text","salary_min","salary_max","sal_min","sal_max","sal_source","hourly_min","hourly_max","pay_source"): del p[name]
+    stand_ins(found)
     return found
+def stand_ins(found):
+    """Which posting is offered for a job of several (JOB-17). stands: this open repeat, because the one shown closed.
+    open_at: where a closed one is listed now. again: the day a job was first found that closed and was listed again."""
+    jobs = {}
+    for p in found:
+        p.update(stands=False,open_at=None,again=None)
+        jobs.setdefault(p["duplicate_of"] or p["id"],[]).append(p)
+    for id,same in jobs.items():
+        if len(same)<2 or not (first := next((p for p in same if p["id"]==id),None)): continue
+        open_now = first
+        if first["gone"]=="closed":
+            if not (still := [p for p in same if p["gone"] is None]): continue
+            open_now = min(still,key=lambda p:(p["rank"] is None,p["first_seen"],p["id"])); open_now["stands"] = True
+        elif first["gone"]: continue
+        before = [p for p in same if p["gone"]=="closed" and p["last_seen"]<open_now["first_seen"]]
+        for p in same:
+            if p["gone"]=="closed" and p is not open_now: p["open_at"] = open_now["id"]
+        if before: open_now["again"] = min(p["first_seen"] for p in before)
 def reasons(c,p):
     """Why, why not, what is missing and other remarks, from the rating that is shown."""
     p.update(summary=None,why=[],why_not=[],gaps=[],flags=[])

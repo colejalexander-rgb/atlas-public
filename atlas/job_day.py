@@ -60,7 +60,7 @@ def lessons(c,known):
         if r["family"] in kinds: return "work"
     return against
 
-def worth(p): return p["status"]=="none" and not p["duplicate_of"] and not p["gone"] and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
+def worth(p): return p["status"]=="none" and (not p["duplicate_of"] or p["stands"]) and not p["gone"] and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
 def decided_since(c,since):
     """Jobs that had no decision before today and have one now. Adding a job is not deciding about one (JOB-16)."""
     first = {}
@@ -117,10 +117,13 @@ def standings(c,every,day,since):
     for id,steps,yes in c.execute("SELECT id,steps,json_extract(data,'$.offer.accepted') FROM job_talks"):
         talks[id] = json.loads(steps)
         if yes: accepted.add(id)
+    by_id = {p["id"]:p for p in every}
     heads = {p["id"] for p in every if not p["duplicate_of"]}      # a copy of a copy is on no other line, so it has its own
     for p in every:
         row = held.get(p["decided_on"] or p["id"])
         if p["duplicate_of"] in heads or not row or row["status"]!=p["status"]: continue
+        # Decided about under a later ID, after this one had closed: that posting is the one applied to (JOB-17).
+        if p["gone"]=="closed" and p["decided_on"] and by_id[p["decided_on"]]["first_seen"]>p["last_seen"]: p = by_id[p["decided_on"]]
         step = next_day(row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
             talk=[row["next_action"],row["next_action_at"]] in talks.get(row["id"],()) and row["next_action"].startswith(("Interview","Phone screen")),accepted=row["id"] in accepted and row["next_action"] in (None,"","First day","Answer the offer"))
