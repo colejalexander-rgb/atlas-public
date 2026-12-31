@@ -17,13 +17,15 @@ function limitTyped(){
  return {limits:out}
 }
 // A word that was typed and not added yet is a change too.
-const limitsChanged=()=>{if(!lim.draft)return false;if(lim.adds.some(a=>a.field.value.trim()))return true;const t=limitTyped();return !t.limits||limitKey(t.limits)!==limitKey(lim.data.limits)}
+const limitsChanged=()=>{if(!lim.draft)return false;if(lim.unsure)return true;if(lim.adds.some(a=>a.field.value.trim()))return true;const t=limitTyped();return !t.limits||limitKey(t.limits)!==limitKey(lim.data.limits)}
 function limitBox(){
  if(!lim.box){lim.box=el('div','');lim.box.className='joblimits';lim.box.append(jobTitle('Your limits'),el('p','Reading your limits…'));loadLimits()}
  return lim.box
 }
 function jobTitle(text){const t=el('h3',text);t.className='jobtitle';t.tabIndex=-1;t.key='title';return t}
 function openLimits(){const from=jobs.view;turnJobs('limits');if(from!=='limits')lim.from=from;if(lim.data&&!limitsChanged()&&!lim.busy)loadLimits();jobFocus()}
+// While a save is under way nothing can be typed that it would lose. The fields keep the focus, so that no key goes elsewhere.
+function limitBusy(on){lim.busy=on;for(const n of lim.form.querySelectorAll('input'))n.readOnly=on}
 // What Atlas holds now. A save can be taken back only while nothing else was saved after it.
 function limitHeld(d){if(lim.before&&d.revision!==lim.before.revision)lim.before=null;lim.data=d;lim.unsure=null}
 async function loadLimits(){
@@ -53,7 +55,7 @@ function fillLimits(){
    form.append(f)
   }
   const out=el('fieldset','');out.append(el('legend','Words that leave a title out'),el('p','A job with one of these in its title is left out, unless it is part of a title you look for. The exceptions in your settings still count, such as senior where a job asks for few years.'+(d.patterns?' '+many(d.patterns,'more rule')+' for titles '+(d.patterns===1?'is a pattern and stays as it is.':'are patterns and stay as they are.'):'')),limitList('Add a word',()=>lim.draft.leave_out))
-  const look=el('fieldset','');look.append(el('legend','Titles you look for'),el('p','A new posting is kept when its title has one of these. New postings are looked for by them from the next fetch.'))
+  const look=el('fieldset','');look.append(el('legend','Titles you look for'),el('p','From the next fetch a new posting is kept when its title has one of these. One that a word above left out comes back at once.'))
   for(const k of Object.keys(lim.draft.look_for)){const box=el('details',''),s=el('summary',''),said=()=>s.textContent=k+', '+many(lim.draft.look_for[k].length,'title');said();box.append(s,limitList('Add a title to '+k,()=>lim.draft.look_for[k],said));look.append(box)}
   form.append(out,look);bar.append(effect,said,buttons)
   lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
@@ -65,8 +67,9 @@ function fillLimits(){
 function limitList(name,words,after){
  const box=el('div',''),chips=el('div',''),row=el('div',''),l=el('label',name),n=el('input','')
  chips.className='chips';row.className='limitadd';n.className='field';n.maxLength=80;n.autocomplete='off';l.append(n)
- const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();limitTry()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
+ const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{if(lim.busy)return;words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();limitTry()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
  const add=()=>{
+  if(lim.busy)return false
   const given=n.value.split(',').map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);n.value='';if(!given.length)return false
   for(const w of given)if(!words().some(h=>h.toLowerCase()===w.toLowerCase()))words().push(w)
   draw();limitTry();return true}
@@ -87,12 +90,12 @@ function limitButtons(){
 async function putBack(){
  if(lim.busy)return
  if(lim.unsure){
-  const current=session;lim.busy=true;limitSay('Asking what Atlas holds…');limitButtons()
+  const current=session;limitBusy(true);limitSay('Asking what Atlas holds…');limitButtons()
   const d=await api('job-search/limits',undefined,false,15).catch(()=>null);if(current!==session)return
-  lim.busy=false;if(!d){limitButtons();limitSay('Atlas did not answer, so it is not known which limits it holds. Press Put back again.');return}
-  limitHeld(d)
+  limitBusy(false);if(!d){limitButtons();limitSay('Atlas did not answer, so it is not known which limits it holds. Press Put back again.');return}
+  limitHeld(d);fillLimits();limitSay('This is what Atlas holds.');return
  }
- fillLimits();limitSay('This is what Atlas holds.')
+ fillLimits();limitSay('')
 }
 // Every change is tried, so that the owner sees what it does before it is saved.
 function limitTry(){
@@ -110,12 +113,12 @@ async function saveLimits(back){
  if(!back)for(const add of lim.adds)add()
  clearTimeout(lim.timer)
  const t=back?{limits:back}:limitTyped(),current=session;if(!t.limits){limitEffect(null,t.wrong);t.box.focus();return}
- if(limitKey(t.limits)===limitKey(lim.data.limits)){limitSay('Nothing has changed.');return}
- const before={limits:{...lim.data.limits,title_rules:lim.data.title_rules}},earlier=lim.unsure;lim.busy=true;lim.form.inert=true;limitButtons();limitSay('Saving…');let failed=null,now=null
- try{const r=await api('job-search/limits',{revision:lim.data.revision,limits:JSON.stringify(t.limits)});before.revision=r.revision;now={...lim.data,revision:r.revision,limits:t.limits,stale:true}}catch(e){failed=e}
+ if(!lim.unsure&&limitKey(t.limits)===limitKey(lim.data.limits)){limitSay('Nothing has changed.');return}
+ const before={limits:{...lim.data.limits,title_rules:lim.data.title_rules}},earlier=lim.unsure,{title_rules,...plain}=t.limits;lim.asked++;limitBusy(true);limitButtons();limitSay('Saving…');let failed=null,now=null,read=null
+ try{const r=await api('job-search/limits',{revision:lim.data.revision,limits:JSON.stringify(t.limits)});before.revision=r.revision;now={...lim.data,revision:r.revision,limits:plain,title_rules:title_rules||null}}catch(e){failed=e}
  if(current!==session)return
- if(!failed||failed.status===409){const read=await api('job-search/limits',undefined,false,15).catch(()=>null);if(current!==session)return;now=read||now}
- lim.busy=lim.form.inert=false
+ if(!failed||failed.status===409){read=await api('job-search/limits',undefined,false,15).catch(()=>null);if(current!==session)return;now=read||now}
+ limitBusy(false)
  if(failed){
   // What was typed stays. The next press sends the same request again, or stands on what Atlas holds now.
   const late=failed.status===409&&now?.limits&&limitKey(now.limits)===earlier
@@ -123,6 +126,6 @@ async function saveLimits(back){
   if(failed.lost)lim.unsure=limitKey(t.limits)
   limitButtons();limitSay(late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too, or Put back to see what Atlas holds.':failed.lost?'Atlas did not answer. Your limits may be saved or not. Press '+(back?'Undo':'Save')+' again, it counts once.':failed.status===409&&now?.limits?'The limits were changed elsewhere, so yours are not saved. Press Save to put yours in their place, or Put back to see what Atlas holds.':'Not saved. '+failed.message);return
  }
- lim.before=back||now.stale||lim.data.stale?null:before;limitHeld(now);fillLimits();limitSay(back?'Undone. Your limits are as they were before.':'Saved. The picks follow these limits now.');loadJobs()
+ lim.before=back||!before.limits.title_rules?null:before;limitHeld(now);fillLimits();if(!read)limitTry();limitSay(back?'Undone. Your limits are as they were before.':'Saved. The picks follow these limits now.');loadJobs()
 }
 function forgetLimits(){clearTimeout(lim.timer);const asked=(lim.asked||0)+1,tried=(lim.tried||0)+1;lim.box?.replaceChildren();for(const k in lim)delete lim[k];Object.assign(lim,{asked,tried})}
