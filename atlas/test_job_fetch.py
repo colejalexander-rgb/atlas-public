@@ -256,6 +256,25 @@ class Fetching(ApiCase):
         self.fetch(job_fetch.PAUSE); self.fetch(sources.REST-job_fetch.PAUSE-1); self.assertEqual([0,0,0],[len(self.asked_of(n,before)) for n in names])
         said = self.said_of(self.fetch(job_fetch.PAUSE)); self.assertEqual([0,2,2],[len(self.asked_of(n,before)) for n in names])
         self.assertEqual((True,False,"asked in the last day"),tuple(said["alder"][k] for k in ("ok","asked","why")))
+    def test_workday_checks_for_automated_visitors(self):
+        """FETCH-15. One such answer is a no: it is not asked again, nor is any other employer there for thirty days."""
+        names = ("alder","birch"); mark = {"CF-Mitigated":"Challenge","Retry-After":"5"}
+        for code in (429,403,503):
+            with self.subTest(code):
+                self.sql("DELETE FROM job_fetch"); self.sql("DELETE FROM job_postings"); self.ready(self.parks(*names)); self.refusing(*names,how=(code,mark)); start = len(self.sites.asked); self.pace.slept.clear()
+                last = self.fetch(); said = self.said_of(last); self.assertEqual([1,0],[len(self.asked_of(n,start)) for n in names]); self.assertEqual([],self.pace.slept)
+                self.assertEqual((False,sources.CHECKS,1),tuple(said["alder"][k] for k in ("ok","why","requests"))); self.assertEqual((True,False,sources.CHECKS),tuple(said["birch"][k] for k in ("ok","asked","why")))
+                self.assertTrue(last["sources"][-1]["ok"],"The other sources are still read")
+        before = len(self.sites.asked); self.sites.says = lambda url:None
+        self.fetch(sources.REST+job_fetch.DAY); said = self.said_of(self.fetch(20*job_fetch.DAY)); self.assertEqual([0,0],[len(self.asked_of(n,before)) for n in names]); self.assertEqual({sources.CHECKS},{r["why"] for r in said.values()})
+        self.refusing(*names,how=(429,mark)); self.fetch(9*job_fetch.DAY); self.assertEqual(1,sum(len(self.asked_of(n,before)) for n in names),"One look, and thirty days more")
+        self.fetch(29*job_fetch.DAY); self.assertEqual(1,sum(len(self.asked_of(n,before)) for n in names))
+        self.sites.says = lambda url:None; self.assertEqual([None,None],[r["why"] for r in self.said_of(self.fetch(2*job_fetch.DAY)).values()],"The check is gone")
+        # Halfway through an employer, what was read is kept (FETCH-10). Another site's check is an ordinary failure.
+        self.sites.says = lambda url:None; self.sql("DELETE FROM job_fetch"); self.sql("DELETE FROM job_postings"); self.ready(self.parks("alder"))
+        self.sites.says = lambda url:(403,mark) if "alder" in url.host and not url.path.endswith("/jobs") else None
+        said = self.said_of(self.fetch())["alder"]; self.assertEqual((True,sources.CHECKS),(said["ok"],said["why"]))
+        self.sites.says = lambda url:(403,mark); self.ready(only("greenhouse")); self.assertEqual("refused with status 403",self.fetch(job_fetch.DAY)["sources"][0]["why"])
     def test_workday_employers_take_turns(self):
         """FETCH-11. About once a day each, some in one run, the one asked longest ago first, however it went then."""
         names = ("alder","birch","cedar","damson","elm"); self.ready(self.parks(*names)); run = lambda later:(before := len(self.sites.asked),self.fetch(later),self.first_asked(before))[1:]

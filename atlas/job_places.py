@@ -153,7 +153,7 @@ def show(authorization:str|None=Header(None)):
 def look(req:Look,authorization:str|None=Header(None)):
     """What the board behind a link holds now, read as a fetch reads it. Kept is only that a site asked to be left alone."""
     with store(False) as c:
-        authenticate(c,authorization,"owner"); _,raw,problem = held(c); later = job_fetch.state(c).get("later",{})
+        authenticate(c,authorization,"owner"); _,raw,problem = held(c); alone = job_fetch.left_alone(job_fetch.state(c))
     if problem: fail(409,problem)
     entry,name = at_link(req.link); e = job_records.Employer.model_validate({**entry,"name":name or "x"}).model_dump()
     out = dict(site=SITES[e["ats"]],words=e["ats"]=="workday",name=name,held=listed(raw,e),found=None,whole=False,why=None)
@@ -163,7 +163,7 @@ def look(req:Look,authorization:str|None=Header(None)):
         if job_fetch._running: return dict(out,why="A fetch is running, so Atlas did not ask the site too")
         if not job_fetch.looking.acquire(blocking=False): fail(409,"Atlas is reading another link")
     try:
-        web = sources.Web(READ,{k for k,t in later.items() if core.now()<t<=core.now()+job_fetch.DAY+job_fetch.AHEAD})
+        web = sources.Web(READ,alone)
         try: jobs,whole,_ = sources.COMPANY[e["ats"]](e,web); out.update(found=len(jobs),whole=whole)
         except sources.Trouble as error: out["why"] = f"The site could not be read: {error}"
         except sources.BAD: out["why"] = "The site's answer was not readable"

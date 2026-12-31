@@ -24,12 +24,14 @@ GAP,SLOW_GAP = 1.0,2.0            # seconds between two requests. Jobicy limits 
 WAITS = (5,10,20,30)              # seconds before the same thing is asked again when Workday names none
 MOST_WAIT = 60                    # a longer named wait is not waited out
 REST = 6*3600                     # seconds that Workday is left alone after it went on refusing, or longer when it names more
+CHECKED = 30*86400                # and after it answered with a check for automated visitors. Atlas does not try to get past one (FETCH-15)
 WARNED_GAP = 3.0                  # seconds between two Workday requests after it first said to slow down
 KEPT = 90                         # seconds an unused connection to it is kept, which is longer than any wait
 DRAIN,DRAINED = 3,64<<10          # seconds and bytes spent on what comes with a refusal, so that the connection can be kept
 WORKDAY_MOST,WORKDAY_TIME = 600,900      # requests and seconds Workday may take of one run, waits included
 SLOWED = "the site asked Atlas to slow down"
 RESTS = "Workday asked Atlas to slow down"      # said of the employers that were not asked because of it
+CHECKS = "Workday checks for automated visitors, so Atlas leaves it alone"
 HTML = 400_000                    # characters of a description that are read
 WORKDAY = r"[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com"
 SLUG = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}"
@@ -42,6 +44,8 @@ class Gone(Trouble): pass
 class Moved(Trouble): pass
 class Refused(Trouble):
     """Workday said to slow down and this employer is given up for the run."""
+class Checked(Refused):
+    """Workday answered with a check for automated visitors."""
 class Limit(Trouble):
     """A limit on requests or time is reached."""
 class Dropped(Exception):
@@ -77,11 +81,14 @@ class Web:
     def ask(self,url,params=None,body=None,accept=JSON,**more):
         host = urllib.parse.urlsplit(url).hostname
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
+        if limit=="workday" and "check" in self.slow: raise Stopped(CHECKS)
         if limit in self.slow: raise Stopped(RESTS if limit=="workday" else SLOWED)
         for again in range(len(WAITS)+1):
             try:
                 try: code,data,retry = self.send(url,params,body,host,limit=="workday",accept,**more)
                 except Dropped: code,data,retry = self.send(url,params,body,host,True,accept)      # once more, with the usual pause and limits
+            except Checked:
+                self.asked["check"] = CHECKED; self.slow.add("check"); self.gave_up = True; raise
             except Trouble:
                 if again: self.gave_up = True      # refused, and no later answer cleared it
                 raise
@@ -152,7 +159,9 @@ async def answer(http,url,params,body,accept,visit=None,form=None,rest=None):
     async with http.stream("GET" if body is None and form is None else "POST",url,params=params,json=body,data=form,headers={"Accept":accept}) as r:
         if visit: visit.cookies = httpx.Cookies(http.cookies); visit.to = r.headers.get("location","")
         if r.status_code!=200:
-            if rest: await rest(r)
+            if rest:      # Workday
+                if r.headers.get("cf-mitigated","").strip().lower()=="challenge": raise Checked(CHECKS)
+                await rest(r)
             return r.status_code,b"",r.headers.get("retry-after","")
         if r.headers.get("content-encoding","identity")!="identity": raise Trouble("answer not readable")   # a small packed answer can unpack to a huge one
         async for part in r.aiter_raw():
