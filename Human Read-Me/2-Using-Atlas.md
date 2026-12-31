@@ -269,6 +269,15 @@ The changes are sorted by what they need:
 
 **Features**, below it, shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
 
+Each feature says, before you open it, its stage, how many of its agreed checks are proven, who works on it, what changed last, what blocks it and who acts next. Open it to see **How it hangs together**: the agreed plan, each job, the checks, the independent review, your decision and the deployment. On a wide screen this is also a drawing, and pressing a box opens it in the list. Each stage says who did it, how many tries it took, what came out, the evidence, what it was made from and where it goes next.
+
+- **What went back** keeps every failed try and check, also after the correction.
+- **Made from an outdated result** means that something it rests on was opened again. When a job behind the current commit is opened or tried again, the proof and approvals for that commit no longer count until a new commit is recorded, or the job passes again with the same one.
+- **Deployment** stays **unknown** until somebody has recorded evidence. Accepting a feature does not install it.
+- **Everything recorded** holds the agreement, the decisions, the use of tokens and the whole history.
+
+In a practice copy, **Add a made-up feature to follow** adds a recipe filter that you can take from a failed check to your own decision, one press at a time.
+
 <img src="images/atlas-features.png" width="320" alt="The Features part of Development on a phone. JOB-02 is in progress, and a list says who must act on each of four blockers: the reviewer, the implementer twice, and the owner.">
 
 Press **Add the JOB-02 sample**, then press its title to open it. Read the **Next** line first. **What blocks completion** then names each missing item and whose turn it is:

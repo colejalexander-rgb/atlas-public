@@ -22,7 +22,7 @@ def host(url,name,simulated,**payload):
 
 # What only the practice parts draw.
 MADE_UP = ("Send sample readings","Create sample task","Record sample failure","Record sample pass","Check sample workflows","Simulated AI usage","Providers · simulated","Scripted worker",
-    "Simulated home","Desktop power","Desktop · sample data","Practice: pretend to be the sensors","Emergency: frozen desktop","Turn the light on","Changes, simulated","Add sample services","Add sample changes","Add the JOB-02 sample")
+    "Simulated home","Desktop power","Desktop · sample data","Practice: pretend to be the sensors","Emergency: frozen desktop","Turn the light on","Changes, simulated","Add sample services","Add sample changes","Add a made-up feature to follow","Add the JOB-02 sample")
 # Every button, box, fold and link on its own that can be seen and is under 44 pixels high. A link inside a sentence is not a button.
 SMALL = """()=>[...document.querySelectorAll('header button,#workspace button,#workspace input:not([type=checkbox]),#workspace select,#workspace summary,#workspace a,dialog[open] button,dialog[open] input:not([type=checkbox]),dialog[open] summary')]
  .filter(n=>(n.tagName!=='A'||n.parentElement.textContent.trim()===n.textContent.trim())&&n.checkVisibility()&&n.getBoundingClientRect().height<43.5)
