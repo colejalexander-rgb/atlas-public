@@ -121,6 +121,12 @@ class Merge(unittest.TestCase):
             held = self.with_history(("2026-09-30","5"),*more)
             for sent in ((row("n","-5","2026-10-03"),),(row("n","-5","2026-10-03"),row("m","-5","2026-09-30"))):
                 two,summary = self.far(held,row(),*sent,start="2026-09-20"); self.assertIn(f"{A}:n",rows(two)); self.assertEqual([("2026-09-30","5","2026-09-30")][:len(sent)-1],self.named(summary))
+    def test_a_row_is_not_matched_to_one_that_can_still_go(self):
+        """GAP-6: the bank numbers a purchase anew and dates it back over the edge of the 44 days. The held one goes later."""
+        held = first(row(),row("o","-5","2026-11-16"),row("p","-6"),row("q","-7","2026-11-10"))
+        two,summary = self.far(held,row(),row("p","-6"),row("n","-5","2026-11-15"),errlist=[dict(code="act.failed",account_id="a1")])
+        self.assertEqual([],summary["left"]); self.assertIn(f"{A}:n",rows(two))
+        self.assertEqual({f"{A}:t1",f"{A}:p",f"{A}:q",f"{A}:n"},set(rows(self.far(two,row(),row("p","-6"),row("q","-7","2026-11-10"),row("n","-5","2026-11-15"))[0])))
     def test_the_same_fare_every_day(self):
         """GAP-6: an export of days 0 to 20, also with days before the request, and the bank sends days 0 to 40."""
         start = datetime(2026,9,20).date(); day = lambda n:(start+timedelta(n)).isoformat()

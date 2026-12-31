@@ -152,7 +152,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-03](process/specs/FIN-03.md) | Bills, budget, missed payments and how long the cash lasts, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
 | [FIN-06](process/specs/FIN-06.md) | Live bank data through SimpleFIN Bridge, connected by the owner | FIN-01, FIN-05 |
 | [FIN-07](process/specs/FIN-07.md) | The owner changes transactions, limits, commitments, bills and accounts, with undo | FIN-04, FIN-05, FIN-06 |
-| [FIN-09](process/specs/FIN-09.md) | The weeks a bank missed come in when it answers again, and the page says which days cannot | FIN-06 |
+| [FIN-12](process/specs/FIN-12.md) | The weeks a bank missed come in when it answers again, and the page says which days cannot | FIN-06 |
 | [FIN-08](process/specs/FIN-08.md) | What a month costs and brings in and where that is heading, what each day cost and how much is left per day. The arithmetic, not yet on the page | FIN-02, FIN-03, FIN-07 |
 | [SUBS-01](process/specs/SUBS-01.md) | Which charges come again and again, which cost more than a year ago and which are easy to have forgotten, with the reason. The arithmetic, not yet on the page | FIN-02, FIN-03, FIN-08 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |

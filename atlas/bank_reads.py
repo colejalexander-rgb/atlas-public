@@ -1,4 +1,4 @@
-"""Until which day each account was read in full, so that the weeks a bank missed are asked for when it answers again. FIN-09.
+"""Until which day each account was read in full, so that the weeks a bank missed are asked for when it answers again. FIN-12.
 
 Nothing here opens a file, asks the network or reads a clock. The days are kept in ledger_about beside the records:
 {account ID: {"read": the last day it was answered for in full, "seen": instead of it, how far its rows go while it never was,
@@ -111,6 +111,6 @@ def settle(before,after,result,answered,start,today,reads,given,left=(),double=(
             if rows: entry[field] = rows
         if entry.get("left"): lists.append(left_out(name,entry["left"].values()))
         for other,(n,first,last,_) in entry.get("double",{}).items():
-            if other in now: said.append(f"{n} transactions from {spoken(first)} to {spoken(last)} are in both {name} and the statement account {str(now[other].get('name') or 'another account')[:60]}, so they may count twice. Nothing was removed")
+            if other in now: said.append(f"{n} transactions from {spoken(first)} to {spoken(last)} are in both {name[:40]} and the statement account {str(now[other].get('name') or 'another account')[:40]}, so they may count twice. Nothing was removed")
         if entry: kept[id] = entry
     return kept,said,lists

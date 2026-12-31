@@ -1,4 +1,4 @@
-"""The owner's accounts and transactions from SimpleFIN Bridge, which only reads. FIN-06 and FIN-09.
+"""The owner's accounts and transactions from SimpleFIN Bridge, which only reads. FIN-06 and FIN-12.
 
 The access address holds a user and a password. It lives in bank.json beside the database, as the ChatGPT sign-in does,
 so no backup, log or answer carries it. Nothing here repeats an exception's own words, which could hold an address.

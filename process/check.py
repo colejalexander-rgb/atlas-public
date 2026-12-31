@@ -67,7 +67,7 @@ SPECS = {
     'process/specs/JOB-07.md': ('7cd63870b26c', 'JOB-07 v3', {'FETCH-1','FETCH-2','FETCH-3','FETCH-4','FETCH-5','FETCH-6','FETCH-7','FETCH-8','FETCH-9','FETCH-10','FETCH-11','FETCH-12'}),
     'process/specs/FIN-06.md': ('2b0af2b7b864', 'FIN-06 v1', {'BANK-1','BANK-2','BANK-3','BANK-4','BANK-5','BANK-6','BANK-7'}),
     'process/specs/FIN-07.md': ('be0bc444d35c', 'FIN-07 v1', {'EDIT-1','EDIT-2','EDIT-3','EDIT-4','EDIT-5','EDIT-6','EDIT-7','EDIT-8'}),
-    'process/specs/FIN-09.md': ('73eeb7f0f7a7', 'FIN-09 v3', {'GAP-1','GAP-2','GAP-3','GAP-4','GAP-5','GAP-6','GAP-7','GAP-8','GAP-9'}),
+    'process/specs/FIN-12.md': ('81114272d2d1', 'FIN-12 v1', {'GAP-1','GAP-2','GAP-3','GAP-4','GAP-5','GAP-6','GAP-7','GAP-8','GAP-9'}),
     'process/specs/FIN-08.md': ('df4a2a3a749e', 'FIN-08 v2', {'PACE-1','PACE-2','PACE-3','PACE-4','PACE-5','PACE-6','PACE-7'}),
     'process/specs/SUBS-01.md': ('90c26f90de82', 'SUBS-01 v2', {'SUBS-1','SUBS-2','SUBS-3','SUBS-4','SUBS-5','SUBS-6','SUBS-7'}),
     'process/specs/FIN-05.md': ('ebaecbf3a576', 'FIN-05 v1', {'FINVIEW-1','FINVIEW-2','FINVIEW-3','FINVIEW-4','FINVIEW-5','FINVIEW-6','FINVIEW-7'}),

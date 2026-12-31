@@ -6,7 +6,7 @@ rules are its rules. It differs on purpose in these ways. What a bank connection
 damaged answer is refused instead of rounded or partly skipped. An account that would lose most of its rows keeps them, and
 an answer that numbers known accounts or rows anew is refused. A problem of one connection does not hold up
 another, and a posted row older than USUAL days is never removed, nor added when it is held under another number
-(FIN-09).
+(FIN-12).
 """
 import copy, math, re
 from collections import Counter, defaultdict
@@ -298,8 +298,9 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
         for k in gone: del data["transactions"][k]
         # An older row that is new here may be held under another ID: imported from a file, or numbered anew by the bank.
         old = {k:r for k,r in sent.items() if r["status"]=="posted" and r["date"]<recent and (k not in before or before[k].get("status")=="pending")}
+        # Not a newer one of the feed: it can still go away, and the row it stood for would be lost with it.
         others = {k:r for k,r in data["transactions"].items() if r.get("accountId")==id and k not in sent and r.get("status")!="pending"
-            and (r.get("source")!="simplefin" or asked(r,start_day))} if old else {}
+            and (r.get("source")!="simplefin" or asked(r,start_day) and r["date"]<recent)} if old else {}
         for k,twin in twins(others,old,start_day).items():
             left.append([id,k,sent[k],others[twin]]); del data["transactions"][k]
         double += [[id,*found] for found in both(data,id,{k:r for k,r in sent.items() if r["status"]=="posted" and k not in before and k in data["transactions"]})]

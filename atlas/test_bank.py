@@ -1,5 +1,5 @@
-"""FIN-06, the connection to SimpleFIN, against a pretend one. BANK-1, 2, 3, 5, 6 and 7, and FIN-09, no missing weeks. Everything here
-is made up. The merge is a small stand-in here, apart from one test and FIN-09: test_bank_merge.py is where the real one is checked."""
+"""FIN-06, the connection to SimpleFIN, against a pretend one. BANK-1, 2, 3, 5, 6 and 7, and FIN-12, no missing weeks. Everything here
+is made up. The merge is a small stand-in here, apart from one test and FIN-12: test_bank_merge.py is where the real one is checked."""
 import asyncio, base64, io, json, logging, os, stat, tempfile, threading, unittest
 from datetime import datetime, timedelta, timezone
 from contextlib import redirect_stderr, redirect_stdout
@@ -248,7 +248,7 @@ class Often(BankCase):
 
 A,B = "simplefin:c1:a1","simplefin:c2:b1"
 class Gaps(BankCase):
-    """FIN-09: two made-up banks with one purchase a day each, and the real merge."""
+    """FIN-12: two made-up banks with one purchase a day each, and the real merge."""
     def setUp(self):
         super().setUp()
         p = patch.object(bank.bank_merge,"merge",REAL); p.start(); self.addCleanup(p.stop)
@@ -405,6 +405,10 @@ class Gaps(BankCase):
             bank.ledger.keep(c,*shape.lay(files))
         self.connect(); said = ["43 transactions from Sep 30, 2026 to Nov 11, 2026 are in both First checking and the statement account Old checking, so they may count twice. Nothing was removed"]
         self.assertEqual((said,[],n+3+43),(self.warnings(),self.left(),len(self.records()[shape.RECORDS]["transactions"]))); self.after(29); self.assertEqual(said,self.warnings()); self.after(1); self.assertEqual([],self.warnings())
+    def test_long_account_names_leave_the_warning_whole(self):
+        both = {shape.RECORDS:dict(accounts={A:dict(id=A,name="N"*200,source="simplefin"),"s":dict(id="s",name="S"*200,source="statements")},transactions={})}
+        today = datetime(2026,12,31).date(); kept,said,_ = bank.bank_reads.settle(both,both,dict(accounts=[]),set(),self.day(44),today,{},self.day(44),double=[[A,"s",12345,"2026-09-30","2026-11-11"]])
+        self.assertTrue(bank.clean(said[0]).count("so they may count twice"),said)
     def held_rows(self,id): return [r for r in self.records()[shape.RECORDS]["transactions"].values() if r["accountId"]==id]
     def test_history_without_rows_of_the_feed_asks_44_days_first(self):
         self.older_app(0); self.sql("DELETE FROM ledger_transactions WHERE source='simplefin'"); self.assertEqual(self.day(44),bank.since(self.clock))
