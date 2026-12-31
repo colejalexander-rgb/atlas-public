@@ -37,7 +37,7 @@ def older(url,since):
     at = lambda s:(datetime.fromisoformat(since)+timedelta(seconds=s)).isoformat(timespec="seconds")
     blank = lambda kind,**given:{**dict.fromkeys(job_records.KINDS[kind].model_fields),**given}
     posts = [blank("postings",id=f"{n:012x}",source=source,external_id=external,company=company,title=title,location="Exampleton, OH",description="Pack seeds.",url=f"https://jobs.example.invalid/{n}",
-        dedupe_key=f"{company}|{title}".lower(),first_seen=at(0),last_seen=at(0),active=1) for n,source,external,company,title in ((1,"greenhouse","samplegardens:77","Sample Gardens","Bulb Sorter"),(2,"icims","x:2","Elsewhere","Gardener "+"Unbroken"*14),
+        dedupe_key=f"{company}|{title}".lower(),first_seen=at(0),last_seen=at(0),active=1) for n,source,external,company,title in ((1,"greenhouse","samplegardens:77","Sample Gardens","Bulb Sorter"),(2,"othersite","x:2","Elsewhere","Gardener "+"Unbroken"*14),
         (3,"lever","demonursery:L9","Demo Nursery","Tray Washer"))]
     rows = dict(postings=posts,ratings=[blank("ratings",id=p["id"],passed=1,rank=70.0,reasons="[]",scored_at=at(0)) for p in posts])
     call(url,"job-search/import",request_id="c1",import_id="c",as_of=at(3),parts=1,counts=dict(postings=3,decisions=0,passes=0,ratings=3,locals=0))
@@ -62,9 +62,9 @@ with browser() as b:
         page = opened(url); card = page.locator("#fetch"); said = lambda t:card.get_by_text(t,exact=False).first.wait_for()
         said("Not ready. The Job Search settings are missing."); expect(not card.get_by_role("button").is_visible(),"FETCH-1 a button before anything is set")
         call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(kept.own()))
-        searches = lists(); searches["companies"].append(dict(name="Elsewhere",ats="icims",url="https://jobs.example.invalid"))
+        searches = lists(); searches["companies"].append(dict(name="Elsewhere",ats="othersite",url="https://jobs.example.invalid"))
         call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(searches))
-        section(page,"Status"); section(page,"Apps"); said("Not fetched yet."); said("Reads 6 employers and 4 remote boards. Not read by Atlas yet: 1 employer on icims.")
+        section(page,"Status"); section(page,"Apps"); said("Not fetched yet."); said("Reads 6 employers and 4 remote boards. Not read by Atlas yet: 1 employer on othersite.")
         press = card.get_by_role("button",name="Fetch now"); press.focus(); page.keyboard.press("Enter")
         said("Last fetched "); said("9 new postings. 1 source failed and changed nothing:"); said("Demo Nursery (lever): refused with status 500")
         hunt = page.locator("#hunt"); hunt.get_by_text("9 postings").wait_for()
