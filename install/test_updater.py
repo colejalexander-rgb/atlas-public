@@ -40,7 +40,7 @@ class Case(unittest.TestCase):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name)
         self.main,self.here,self.home = self.d/"main",self.d/"here",self.d/"home"; self.main.mkdir(); self.home.mkdir()
         git(self.main,"init","-q","-b","main"); self.first = self.commit("atlas/app.py","one")
-        subprocess.run(["git","clone","-q",str(self.main),str(self.here)],check=True); (self.home/"token").write_text("t"*40); os.chmod(self.home/"token",0o600)
+        subprocess.run(["git","clone","-q","--no-hardlinks",str(self.main),str(self.here)],check=True); (self.home/"token").write_text("t"*40); os.chmod(self.home/"token",0o600)
         self.time,self.answer,self.told,self.checks,self.asked = 1e9,dict(pull=None,free=True,may=False),[],"passed",0
         self.code = u.Code(self.here); self.code.project = lambda:"made/up"
         self.atlas = FakeAtlas(self.code); self.atlas.first = self.first; self.atlas.images = dict(latest=self.first)
