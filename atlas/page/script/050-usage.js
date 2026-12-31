@@ -195,3 +195,4 @@ function alertView(a,sources,owner){
  }
  return out
 }
+function forgetUsage(){usageForms.replaceChildren();domainBox.replaceChildren();dnsOpen.clear()}

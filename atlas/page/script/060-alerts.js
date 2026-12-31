@@ -15,6 +15,7 @@ const apple=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform
 const atHome=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
 async function pushId(sub){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)))].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('')}
 function forgetPush(){pushBox.replaceChildren();pushSaid.textContent=pushDrawn=pushState='';pushNew=undefined}
+function forgetAlerts(){noticesBox.said='';noticesBox.replaceChildren();forgetPush()}
 const ownerIn=()=>!!credential&&!!overview&&overview.identity.scopes.includes('owner')
 async function showPush(said){
  // Two questions can overlap. Only the newest one draws, or an old answer would call a phone off that is on.

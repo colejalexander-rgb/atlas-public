@@ -85,3 +85,4 @@ function signInForm(){
  box.append(go)
  return [box,issued]
 }
+function forgetSignIns(){issued.replaceChildren();signInBox.replaceChildren();devicesBox.replaceChildren();deviceName.value='';deviceSaid.textContent=''}

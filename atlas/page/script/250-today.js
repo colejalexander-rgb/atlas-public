@@ -28,6 +28,7 @@ function showControls(data){
  controlBox.said=said;controlBox.replaceChildren(...rows)
  if(held){const n=rows.find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}
 }
+function forgetControls(){controlBox.said='';controlBox.replaceChildren();$('.tag').textContent=bare?LIVE_ONLY:SAMPLE}
 if(globalThis.MutationObserver)new MutationObserver(()=>{if(bare&&overview)showTag()}).observe($('#workspace'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']})
 setInterval(()=>(newDay(),checkStatus()),30000)
 document.addEventListener('visibilitychange',()=>{checkStatus();if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview)loadGig()})

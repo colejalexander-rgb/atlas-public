@@ -68,3 +68,7 @@ function item(title,value,...lines){
  row.append(el('span',title),el('b',value));box.append(row,...lines.filter(Boolean).map(t=>el('p',t)))
  return box
 }
+function forgetSections(){
+ ws.replaceChildren();$('#tabs').replaceChildren();openMore(false);$('#crumb').replaceChildren()
+ tab='Today';appOpen='';inApp=false;document.body.classList.toggle('inapp',false)
+}

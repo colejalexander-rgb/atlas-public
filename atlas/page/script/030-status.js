@@ -141,3 +141,7 @@ function costView(costs,owner){
  if(owner){if(!readingBox.children.length)readingBox.append(readingForm(costs.map(c=>c.provider)));out.push(readingBox)}
  return out
 }
+function forgetStatus(){
+ for(const b of [statusBox,$('#hosts'),radioBox,dnsBox])b.replaceChildren()
+ statusBox.said=readAt=failed='';moved=false;drawOld()
+}

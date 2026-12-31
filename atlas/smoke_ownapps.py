@@ -1,7 +1,9 @@
-"""Job Search and Finance together in Chromium: both hold the owner's own made-up records, and neither shows to another sign-in."""
-import json, sys, tempfile, urllib.request
+"""Job Search and Finance together in Chromium: both hold the owner's own made-up records, and neither shows to another sign-in.
+After signing out nothing that was read or typed is left, from any section or app."""
+import json, re, sys, tempfile, urllib.request
 import job_records
 from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from smoke_today import fill
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -14,6 +16,22 @@ LEDGER = {"finance-data":dict(accounts={"a":dict(id="a",name="Everyday",institut
     transactions={"t":dict(id="t",accountId="a",amount="42.10",date="2026-12-20",description="Paper shop",status="posted")})}
 OWN = ("Lamp Tester","Paper shop","$1,200.50")
 SAMPLES = {"Job Search":"Records Systems Analyst I","GigCheck":"Finished shifts","Finance":"Calculated balance"}
+
+# Every text and number that the page's own names lead to, shown or not, with the way there: what is held in memory, in a form or in a box out of the page.
+LEAVES = """names=>{const seen=new Set(),out={},todo=Object.entries(names)
+ while(todo.length){const [way,x]=todo.pop(),go=(k,v)=>todo.push([(way+'.'+k).slice(0,80),v])
+  if(typeof x==='string'||typeof x==='number'){if(String(x).trim())out[x]??=way;continue}
+  if(x===null||typeof x!=='object'&&typeof x!=='function'||seen.has(x)||x===window||x===document||x===document.body)continue
+  seen.add(x)
+  if(x instanceof Node){[...x.childNodes].forEach((n,i)=>go(i,n));if(x.nodeType===3)go('data',x.data);if('value' in x&&x.tagName!=='LI')go('value',x.value)}
+  if(x instanceof Map)for(const [k,v] of x){go('key',k);go(k,v)}if(x instanceof Set)for(const v of x)go('has',v)
+  for(const k of Object.keys(x)){go('called',k);try{go(k,x[k])}catch{}}}
+ return out}"""
+# Not of any person: names of fields, counts of what was asked, the time of a press, how far the page was scrolled, the drawing, folds with fixed names and the last word.
+KEPT = re.compile(r"(.*\.called: .*|(.*\.)?(asks|checks|drawn|session|going|asking|listed|changeAsked|pushAsks|asked|compared|view|n|y): \d+|(shutAt|hidAt): [\d.]+|spin\..*|codeFolds\..*|wm\.0\.data: Disconnected)",re.S)
+def leaves(page):
+    cdp = page.context.new_cdp_session(page); names = cdp.send("Runtime.globalLexicalScopeNames")["names"]; cdp.detach()
+    return page.evaluate(f"({LEAVES})({{{','.join(names)}}})")
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call(url,"job-search/import",import_id="a",as_of=AT,parts=1,counts=dict(postings=1,decisions=0,passes=0,ratings=0,locals=0)); call(url,"job-search/import/part",import_id="a",part=1,records=json.dumps(dict(postings=[POSTING]))); call(url,"job-search/import/finish",import_id="a")
@@ -57,5 +75,21 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     section(page,"Apps","Finance"); there("Calculated balance"); expect(not any(w in whole() for w in OWN),"a new sign-in sees the owner's records")
     # The owner again: both are read anew.
     page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); there("Lamp Tester"); expect(tag().endswith("except Job Search and Finance"),"the line at the top after signing in again: "+tag()); expect(not errors,str(errors))
+# Nothing that was read or typed is left anywhere in the page after signing out, whatever section or app it belongs to.
+with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":"on"}) as url, browser() as b:
+    fill(url); call(url,"ledger/import",records=json.dumps(LEDGER)); call(url,"gig/shifts",id="s",day="2026-12-20",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
+    call(url,"memory",revision=1,project="ZZNOTE",note="zz private note"); call(url,"services",id="zz-service",name="ZZ service",group="Apps",address=None,host="zz-host"); call(url,"services/sample"); call(url,"features/walkthrough",step="start")
+    clean = b.new_page(); clean.set_default_timeout(8000); clean.goto(url); clean.wait_for_load_state("networkidle"); before = leaves(clean); expect(len(before)>300,f"the check sees only {len(before)} things")
+    sign_in(clean,url,to=None); clean.locator(".hero h1").wait_for()
+    for name in clean.evaluate("tabs"):
+        section(clean,name); clean.wait_for_load_state("networkidle")
+        for button in ("History of ZZ service","List identities","View recent events (owner)","View denied requests (owner)"):
+            if clean.get_by_text(button,exact=True).count() and clean.get_by_text(button,exact=True).first.is_visible(): clean.get_by_text(button,exact=True).first.click()
+        clean.evaluate("""()=>{for(const n of document.querySelectorAll('#ws-content details'))if(n.checkVisibility())n.open=true
+         for(const n of document.querySelectorAll('#ws-content input:not([type=checkbox],[type=file]),#ws-content textarea'))if(n.checkVisibility()&&!n.disabled){n.value=n.type==='number'?'77123':n.type==='date'?'2031-03-04':n.type==='datetime-local'?'2031-03-04T05:06':'zz typed';n.dispatchEvent(new Event('input',{bubbles:true}))}}""")
+    for app in clean.evaluate("[...document.querySelectorAll('#apps button')].map(n=>n.textContent)"): section(clean,"Apps",app); clean.wait_for_load_state("networkidle")
+    clean.click("#dock-open"); clean.wait_for_load_state("networkidle"); clean.keyboard.press("Escape"); section(clean,"Agents"); clean.get_by_label("Agent, feature or task").fill("s"); clean.locator(".agent-card button").first.click(); clean.click("#search"); clean.fill("#find-text","zz"); clean.locator("#found .hit").first.wait_for(); clean.click("#find-close")
+    clean.wait_for_load_state("networkidle"); expect("zz private note" in leaves(clean),"the check does not see the records"); clean.wait_for_timeout(600); clean.click("#disconnect"); clean.locator("#token").wait_for(); clean.wait_for_timeout(300); left = [f"{way}: {x[:60]}" for x,way in leaves(clean).items() if x not in before]; left = [x for x in left if not KEPT.fullmatch(x)]
+    expect(not left,f"signing out leaves {len(left)} things in the page: {sorted(left)[:60]}"); clean.close()
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
-print("Job Search, GigCheck and Finance each show the owner's own records, and only to the owner")
+print("Job Search, GigCheck and Finance each show the owner's own records, and only to the owner. Signing out leaves nothing")

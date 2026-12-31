@@ -146,6 +146,7 @@ A task made with `needs_review` waits for an approval from an identity with the 
 
 - Edit the part of your area. Everything is still one script, so a name at the top of one part is known in all of them and may exist only once.
 - For a new area add a file with a free number. No list has to change.
+- An area that holds or shows anything private has a function that forgets it, at the end of its file and in `FORGET` in [290-search.js](page/script/290-search.js). smoke_ownapps.py signs out and looks for what is left on the page and in its memory.
 - Code from another folder, or code with a test of its own, stays in its file and is named in [page/libraries.json](page/libraries.json). Any such file also needs a line in Dockerfile and in .dockerignore.
 - Then run `node test_ui.cjs`, `python -m unittest test_page_parts` and the `smoke_` file of the area.
 

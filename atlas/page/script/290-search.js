@@ -69,6 +69,7 @@ function forgetFound(){
  if(!find.open)return
  asking++;find.loading=false;things=things.filter(x=>!/^(service|change|feature|agent) /.test(x.kind));find.missing='Atlas could not be checked just now, so services, changes, features and agents are not listed.';listFound(true)
 }
+function forgetSearch(){asking++;find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''}
 words.oninput=()=>listFound()
 words.onkeydown=e=>{
  if(e.isComposing)return
@@ -92,19 +93,20 @@ document.addEventListener('keydown',e=>{
  else if(/^[0-9]$/.test(e.key)&&tabs[(+e.key||10)-1]){e.preventDefault();goTo(tabs[(+e.key||10)-1])}
 })
 const practice=['nav','#view','#demo-row','#msg']
+// Each area clears what it holds and shows. smoke_ownapps.py looks for anything that is left, in memory too.
+const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetFeatures,forgetChanges,forgetServices,forgetApps,forgetGig,forgetResale,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
 function signedIn(yes){
  $('#signin').hidden=$('#show-token').hidden=yes;showToken(false)
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
- trail.quiet++;clearChat();find.close?.();if(dock.open)dock.close();document.body.classList.toggle('docked',false);dock.replaceChildren();dockList.replaceChildren();dockTopic.replaceChildren();Object.assign(side,{topic:'',data:null,why:'',said:''});side.asked++;trail.left.clear();trail.app=null;trail.s=0;trail.quiet--;try{hist?.replaceState?.({atlas:{s:0,n:trail.n}},'')}catch{}things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();noticesBox.replaceChildren();statusBox.said=controlBox.said=noticesBox.said='';$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();forgetFeatures();growth.busy=0;featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.model=null;crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();usageForms.replaceChildren();domainBox.replaceChildren();signInBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
+ for(const forget of FORGET)try{forget()}catch(e){setTimeout(()=>{throw e})}      // one that fails must not keep the others from it
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')
 // Copying on a phone can add space around a sign-in. Space inside stays, because an owner's own one may have it.
 $('#connect').onclick=async()=>{const typed=$('#token').value.replace(/[\r\n\t]+/g,'').trim();if(overview&&!typed)return again($('#connect'));if(typed&&typed!==credential){pendingWrites.clear();if(overview){overview=null;signedIn(false)}}const current=++session;ws.replaceChildren();credential=typed||credential;$('#token').value='';try{await refresh(true)}catch(e){if(current!==session)return;wm.textContent=e.message+(typed&&/revoked identity/.test(e.message)?'. You entered '+typed.length+' characters'+(/\s/.test(typed)?', with a space inside':'')+'. A sign-in made by Atlas has 43 and no spaces.':'');overview=null;signedIn(false)}}
-function leave(why){session++;pendingWrites.clear();credential='';endPasskey(passkeys.token);passkeys.token='';devicesBox.replaceChildren();deviceName.value='';deviceSaid.textContent='';forgetPush();overview=null;$('#token').value='';signedIn(false);wm.textContent=why}
+function leave(why){session++;pendingWrites.clear();credential='';endPasskey(passkeys.token);passkeys.token='';overview=null;$('#token').value='';signedIn(false);wm.textContent=why}
 $('#disconnect').onclick=()=>leave('Disconnected')
 // An installed Atlas marks the page it serves (PAGE-01): no demo, and nothing called sample data before anyone signs in.
 if(document.documentElement?.dataset?.bare!==undefined){bare=true;noDemo();plainSignIn();$('.tag').textContent=LIVE_ONLY;document.body.classList.toggle('bare',true)}
