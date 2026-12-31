@@ -16,7 +16,8 @@ None of these is urgent.
 
 | What | Why it matters | Time |
 |---|---|---|
-| Say yes or no to the next update of your desktop. You get one list of its steps in the project chat | [Everything built in the night to 31 December](5-Progress-So-Far.md#built-in-the-night-to-31-december-2026) is on GitHub only until then | About 5 minutes to read |
+| Set your monthly limit on the Budget card in Finance | "Left per day" stays empty without it | 1 minute |
+| Use Job Search and Finance in Atlas for a normal week, and say what is missing | It decides whether they can take over from the older apps | A few minutes a day |
 | Turn on alerts on your iPhone, if you have not yet: [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) | Atlas can then tell you when a backup, the bank or the job search stops | 5 minutes |
 | Shut the desktop down for one night, when it suits you | It shows that everything missed catches up by itself | None of yours |
 | Finish what is still open in steps 6, 7 and 9 of [HOME.md](../HOME.md). An assistant can guide you | No older app is replaced before step 7 has passed | About two hours, in parts |
@@ -24,7 +25,7 @@ None of these is urgent.
 
 ## Ready, and off until you say yes
 
-Each of these is built and does nothing yet. You can take them one at a time, or leave them. They come after the next update, because the desktop does not have them before it.
+Each of these is built and does nothing yet. You can take them one at a time, or leave them.
 
 | What | What it gives you | What it needs from you |
 |---|---|---|
@@ -32,8 +33,7 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 | [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | A new password that only you keep, and a Google connection of your own |
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
-| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | To switch it on as a trial, a step of its own after an update that contains it |
-| [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Your yes to install it, and another to let it run by itself. It comes with the update after the next one, and its first use on Windows is a trial |
+| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Your yes to switch it on as a trial, as a step of its own |
 | [Surplus auctions](2-Using-Atlas.md#apps) | A second income experiment to look at | A free key, typed into its page |
 
 The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.
@@ -54,7 +54,7 @@ There are seven milestones. Each is done only when you can see the result yourse
 | Milestone | On 31 December 2026 |
 |---|---|
 | 1. **Safe to rely on.** You can get everything back, even without this computer | Built and on your desktop. A night off, sleep and wake are still to be tried |
-| 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built. The newest pages come with the next update. Then one normal week decides |
+| 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built and on your desktop. One normal week decides |
 | 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is ready and not set up |
 | 4. **Older apps retired**, one at a time, Job Search first | Not started. It follows milestone 2 |
 | 5. **Agents do real work**, inside limits you set | One trial job ran, started by hand. The first two agents are built and work with the pretend AI only |

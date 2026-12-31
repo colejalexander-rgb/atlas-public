@@ -8,8 +8,8 @@ This page tells you what has been built, how well it has been checked, and what 
 
 - **Built:** Atlas and its companion parts exist and work together on made-up data.
 - **Checked:** the automatic tests pass. That includes the tests that open Atlas in a real web browser.
-- **At home:** Atlas runs on your Windows desktop, in the version of the evening of 30 December 2026. You have signed in from your phone with Face ID.
-- **Not on your desktop yet:** everything built in the night to 31 December. It waits for your yes. [The list is below](#built-in-the-night-to-31-december-2026).
+- **At home:** Atlas runs on your Windows desktop, since 31 December 2026 with everything built in the night before. You have signed in from your phone with Face ID.
+- **New versions:** your desktop now gets them from GitHub, by itself while you are not using Atlas, or when you press the button. One that changes your data, its settings or a program on the computer waits for your press.
 - **Your records:** Finance, Job Search, GigCheck and Burble have pages that can show your own records, once a copy is brought over.
 - **Live data:** Finance can update itself from the bank, and Job Search can fetch new postings, once you switch each on.
 - **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works in Atlas by itself. Claude did one trial job, started by hand.
@@ -111,14 +111,13 @@ All of this is on your desktop. The numbers start again at 1 there.
 
 ### Built in the night to 31 December 2026
 
-**None of this is on your desktop yet.** Nearly all of it was tried on made-up data only.
+This has been on your desktop since 31 December. Nearly all of it was tried on made-up data only, so the first days with your own records are the real test.
 
 | Pull requests | What they add |
 |---|---|
 | 69 and 98 | Job Search picks at most five jobs a day, shows them one at a time and shows where each application stands |
 | 107, 113 and 117 | Your limits changed on the page, one page to get ready to apply, and adding a job you found yourself |
 | 119, 125 and 126 | Interviews and offers, which applications get answers, and jobs that are listed again |
-| 128 | Where Atlas looks: employers and search words changed on the page. It comes with the update after the next one |
 | 74, 96 and 120 | Nine more kinds of employer sites are read, and closed jobs leave the list |
 | 93 | A look-only check that nothing you decided in the older Job Search app is missing |
 | 81, 100 and 105 | Finance shows what is left per day, the run rate, each day's spending and what you kept in each month |
@@ -133,9 +132,26 @@ All of this is on your desktop. The numbers start again at 1 there.
 | 94 | The count of lines of code follows GitHub |
 | 85, 92, 95, 109, 112, 121, 122 and 123 | The code tidied into smaller parts, ten faults of the page fixed, every page checked in the engine of Safari, and Atlas still quick with years of data |
 | 71, 77, 78 and 83 | GitHub proposes newer versions of the outside code, and nothing changes until one is merged |
-| 73, 75, 76, 80, 87, 89, 97, 104 and 129 | Things that are ready and stay off until you say yes: [the list](6-Roadmap.md#ready-and-off-until-you-say-yes) |
+| 73, 75, 76, 80, 87, 89, 97 and 104 | Things that are ready and stay off until you say yes: [the list](6-Roadmap.md#ready-and-off-until-you-say-yes) |
 
-The numbers that are missing in both tables were guides, plans and small fixes.
+### On 31 December 2026
+
+This came with the second update of that day.
+
+| Pull requests | What they add |
+|---|---|
+| 128 and 133 | Where Atlas looks for jobs: employers and search words changed on the page, and employers picked by name from a public list |
+| 134 and 139 | A failed bank update says what went wrong. Atlas waits longer for a slow answer and asks again when the bank service is not ready |
+| 135 | You can count hotels and flights as spending |
+| 137 | Employers on Workday are read more slowly, each about once a day |
+| 132 | A Product Owner for Job Search, an agent that proposes improvements and never decides. It is off |
+| 136 | The program for LinkedIn and Indeed runs in a sealed container of its own. It is off |
+| 129 and 138 | Fixes in the small program that updates Atlas, one of them for a false alarm at your first press |
+| 131 | Small faults found by the second security check, among them one in how old backups are thinned out |
+
+What is merged later arrives by itself, or waits for your press. The first of it is 140: Atlas finds jobs near home by itself, outside your own kind of work, and keeps them on a list of their own.
+
+The numbers that are missing in these tables were guides, plans and small fixes.
 
 ## How well it has been checked
 
@@ -145,7 +161,7 @@ The numbers that are missing in both tables were guides, plans and small fixes.
 
 **On GitHub.** GitHub repeats the tests on every pull request, including the ones that open Atlas in a web browser. It also builds the sealed box that Atlas runs in and starts it with the desktop's own settings.
 
-**A rehearsal of the next update.** On 31 December the next update was practised on a computer in the cloud, with the desktop's own settings and made-up records. Atlas was away for 31 seconds, every record was the same afterwards, and going back to the earlier version worked too. It has not been tried on Windows.
+**The updates of 31 December.** Both were practised first on a computer in the cloud, with the desktop's own settings and made-up records, and going back worked there too. An assistant installed the first one. The second was the first that you started yourself with the button. The checks before and after showed the same records and the same money totals each time.
 
 **A practice move.** On 29 December Atlas was installed on a simulated Linux computer from start to finish, and a backup was restored there. It shows that Atlas can move to another computer if you ever want that.
 

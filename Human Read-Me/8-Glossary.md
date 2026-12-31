@@ -248,7 +248,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Unverified.** Nobody has checked it yet. It may work or it may not.
 
-**Updater.** A small program that installs a newer Atlas at the press of a button, or by itself. It is built but not installed.
+**Updater.** A small program that installs a newer Atlas at the press of a button, or by itself. It keeps the version before, in case the new one does not work.
 
 ## V
 
