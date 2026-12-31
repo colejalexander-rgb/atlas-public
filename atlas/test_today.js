@@ -1,5 +1,5 @@
 // What Today says. ORBIT-01, ORB-4 to ORB-6. Run with node test_today.js
-const assert=require('node:assert/strict'),{today,greeting}=require('./today.js')
+const assert=require('node:assert/strict'),{today,greeting,group}=require('./today.js')
 const now=1e12,s=now/1000
 const task=(id,status,more)=>({id,title:'Task '+id,status,agent:null,...more})
 const state=t=>t.status==='review'?['waits for you',true,'Accept it or cancel it']:t.held?['on hold, needs you',true,t.held]:t.status==='failed'?['last try failed',false,'']:[t.status,false,'']
@@ -56,6 +56,15 @@ const tests={
   const t=run({tasks:[task('x','running')],crew:[agent('a')],pool:{leases:[lease('x')]},attempts:[{task:'x',number:1,outcome:'running',agent:'a',recorded_at:s}]})
   assert.deepEqual(t.agents.map(a=>[a.name,a.state]),[['Agent a','working']])
   const u=run({tasks:[task('x','review')],crew:[agent('a')],attempts:[{task:'x',number:1,outcome:'passed',agent:'a',recorded_at:s}]},{bare:true});assert.deepEqual(u.needs.map(n=>[n.key,n.agent]),[['task:x','a']]);assert.equal(u.agents[0].state,'needs you')},
+ 'ORB-9 each agent says what comes next, what stops it and who can change that'(){
+  const t=run({tasks:[task('x','running',{agent:'a'}),task('y','review',{agent:'b'}),task('z','ready',{agent:'c'}),task('v','ready',{agent:'e',waits:'Held back'})],crew:[agent('a',{topic:'finance'}),agent('b'),agent('c',{may_start:false,why:'claude: 3% left',who:'time',until_epoch:s+9}),agent('d',{enabled:false}),agent('e')],pool:{leases:[lease('x')]},attempts:[{task:'y',number:1,agent:'b',outcome:'passed',recorded_at:s-50,duration_ms:10000}]},{features:[feature('F','in progress',{tasks:['x']})]})
+  const a=id=>t.agents.find(x=>x.id===id)
+  assert.deepEqual([a('a').next,a('a').blocker,a('a').feature,a('a').event.text],['Hand in “Task x”',null,'Feature F','Took “Task x”']);assert.equal(a('b').blocker.who,'decision');assert.deepEqual(a('b').event,{at:s-40,text:'Try 1 of “Task y” passed'})
+  assert.deepEqual(a('c').blocker,{text:'claude: 3% left',who:'time',until:s+9});assert.equal(a('c').next,'Start “Task z” when it may');assert.equal(a('d').blocker.who,'owner');assert.equal(a('e').next,'Go on with “Task v”');assert.equal(a('e').blocker.who,'other')
+  const u=run({tasks:[task('x','running',{agent:'a'})],crew:[agent('a')],pool:{leases:[lease('x')]}},{lost:true}).agents[0];assert.deepEqual([u.state,u.next,u.blocker],['unknown','Unknown',null])},
+ 'ORB-8 every topic has a place, and a name decides nothing'(){
+  const topics=[{id:'finance',name:'Finance'},{id:'recipes',name:'Recipes'}],agents=run({tasks:[task('x','ready',{agent:'b'})],crew:[agent('finance'),agent('b',{topic:'finance'})]}).agents,say=(...f)=>group(agents,topics,...f).map(g=>[g.name,g.configured,g.agents.map(a=>a.id)])
+  assert.deepEqual(say(),[['Finance',true,['b']],['Recipes',false,[]],['Unassigned',true,['finance']]]);assert.deepEqual(say({text:'TASK x'}),[['Finance',true,['b']]]);assert.deepEqual(say({state:'off'}),[]);assert.deepEqual(say({topic:'recipes'}),[['Recipes',false,[]]])},
 }
 for(const [name,run] of Object.entries(tests)){try{run()}catch(e){console.error('FAILED '+name);throw e}}
 console.log(Object.keys(tests).length+' passed')

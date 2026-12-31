@@ -7,8 +7,8 @@ import agents, loop
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
 def talk(page): return page.locator(".talk").inner_text()
-def pick(page,name): page.locator(".who",has=page.get_by_text(name,exact=True)).click()
-def rows(page): return [t.split("\n")[:2] for t in page.locator(".talk .item").all_inner_texts()]
+def pick(page,name): page.locator(".topics").get_by_role("button",name=name,exact=True).click()
+def rows(page): return [t.split("\n")[:2] for t in page.locator(".talk .item:visible").all_inner_texts()]
 
 with tempfile.TemporaryDirectory() as d, browser() as b:
     g = agents.Stage(d)

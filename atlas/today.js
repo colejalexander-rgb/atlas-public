@@ -32,10 +32,20 @@ const AtlasToday=(()=>{
   const agents=(o?.crew||[]).map(a=>{
    const l=leases.find(l=>l.agent===a.id),mine=(o.tasks||[]).filter(t=>agentOf(t.id)===a.id&&!ENDED.includes(t.status)),stuck=mine.find(t=>state(t)[1]),tries=(o.attempts||[]).filter(x=>x.agent===a.id&&x.outcome!=='running'&&x.recorded_at!=null).sort((x,y)=>x.recorded_at-y.recorded_at)
    const s=l&&!seen?'unknown':l?.live?'working':l?'silent':!a.enabled?'off':stuck?'needs you':!a.may_start?'waiting':'idle'
-   return {id:a.id,name:a.name,state:s,job:l?doing(l):null,why:s==='needs you'?stuck.title+': '+state(stuck)[0]:s==='waiting'?a.why:'',last:last(tries)||null,open:mine.length}
+   const say=title=>'“'+title+'”',mineOf=t=>say(byId.get(t)?.title||t),words=t=>state(t),run=t=>['ready','failed'].includes(t.status)&&!words(t)[1]&&!t.waits&&!t.blocked_by?.length
+   const ready=mine.find(run),held=mine.find(t=>t.status==='review'||t.waits||t.blocked_by?.length),first=l||ready
+   // What stops it and who can change that. next is only what Atlas knows will come, never a promise.
+   const blocker=s==='needs you'?{text:stuck.title+': '+(words(stuck)[2]||words(stuck)[0]),who:'decision'}:s==='silent'?{text:'Its worker gave no sign of life in time',who:'atlas'}:s==='off'?{text:'It is switched off',who:'owner'}
+    :s==='waiting'?{text:a.why,who:a.who||'owner',until:a.until_epoch??null}:s==='idle'&&!ready&&held?{text:held.title+': '+words(held)[0],who:held.status==='review'?'reviewer':'other'}:null
+   const next=s==='unknown'?'Unknown':s==='working'?'Hand in '+mineOf(l.task):s==='silent'?'Another worker can take the job over':s==='off'?mine.length?'Its open jobs wait until it is on':'Nothing until it is on'
+    :s==='needs you'?'Go on once that is decided':ready?(s==='waiting'?'Start '+say(ready.title)+' when it may':'Start '+say(ready.title)):held?'Go on with '+say(held.title):'No job waits for it'
+   // The newest thing that happened to its work, with its time.
+   const did=[...tries.map(x=>({at:x.recorded_at+(x.duration_ms||0)/1000,text:'Try '+x.number+' of '+mineOf(x.task)+' '+x.outcome})),...(o.reviews||[]).filter(r=>(o.attempts||[]).some(x=>x.task===r.task&&x.number===r.number&&x.agent===a.id)).map(r=>({at:r.at,text:mineOf(r.task)+(r.verdict==='approved'?' approved by ':' sent back by ')+r.reviewer})),...(l?[{at:l.started_epoch,text:'Took '+mineOf(l.task)}]:[])].filter(x=>x.at!=null).sort((x,y)=>x.at-y.at)
+   const work=(o.tasks||[]).filter(t=>agentOf(t.id)===a.id),about=(fs||[]).filter(f=>f.tasks.some(id=>work.some(t=>t.id===id))),at=first&&featureOf(l?l.task:ready.id)
+   return {id:a.id,name:a.name,topic:a.topic||null,duty:a.duty||'',next,blocker,event:last(did)||null,feature:at?.title||'',words:[a.name,a.id,...work.map(t=>t.title+' '+t.id),...about.map(f=>f.title+' '+f.id)].join('\n').toLowerCase(),state:s,job:l?doing(l):null,why:s==='needs you'?stuck.title+': '+state(stuck)[0]:s==='waiting'?a.why:'',last:last(tries)||null,open:mine.length}
   })
   // A worker without an agent works too, so it is counted, under its own name.
-  for(const l of leases)if(!agents.some(a=>a.id===l.agent))agents.push({id:null,name:l.worker,state:!seen?'unknown':l.live?'working':'silent',job:doing(l),why:'',last:null,open:1})
+  for(const l of leases)if(!agents.some(a=>a.id===l.agent))agents.push({id:null,name:l.worker,topic:null,duty:'',next:'',blocker:null,event:null,feature:'',words:l.worker.toLowerCase(),state:!seen?'unknown':l.live?'working':'silent',job:doing(l),why:'',last:null,open:1})
   const order=['needs you','silent','working','unknown','waiting','idle','off'];agents.sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state))
 
   // What waits for the owner, then what failed. A change that belongs to a listed task or feature is told there.
@@ -78,7 +88,13 @@ const AtlasToday=(()=>{
    blocked:lost||!open?null:open.filter(f=>f.blocked).length,
    waiting:needs.length,sure:!lost&&!!o&&fs!==null&&(!owner||cs!==null&&!unread.length&&due!==null)}
  }
+ // Every topic has a place, also without an agent. An agent without one is Unassigned: its name decides nothing.
+ function group(agents,topics,{text='',state='',topic=''}={}){
+  const said=text.trim().toLowerCase(),fits=a=>(!state||a.state===state)&&said.split(/\s+/).every(w=>a.words.includes(w))
+  const all=[...topics.map(t=>({...t,agents:agents.filter(a=>a.id&&a.topic===t.id)})),{id:'none',name:'Unassigned',agents:agents.filter(a=>a.id&&!topics.some(t=>t.id===a.topic))}].filter(g=>(!topic||g.id===topic)&&(g.id!=='none'||g.agents.length||topic))
+  return all.map(g=>({...g,configured:g.agents.length>0,agents:g.agents.filter(fits)})).filter(g=>g.agents.length||!said&&!state)
+ }
  const greeting=hour=>hour<5||hour>=18?'evening':hour<12?'morning':'afternoon'
- return {today,blocked,greeting}
+ return {today,blocked,greeting,group}
 })()
 if(typeof module!=='undefined')module.exports=AtlasToday

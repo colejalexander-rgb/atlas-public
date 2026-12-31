@@ -1,6 +1,7 @@
 """CREW-01. Each agent has its own switch and provider, and experiments only get what is spare."""
-import unittest
+import os, unittest
 from datetime import datetime, timezone
+from unittest.mock import patch
 from api_case import ApiCase
 
 DAY = 86400
@@ -52,6 +53,23 @@ class Crew(ApiCase):
         a = self.see("builder"); self.assertEqual((a["jobs"],a["enabled"],a["runs_on"]),({"claude":1,"codex":1},True,"codex"))
         self.assertEqual([x["agent"] for x in self.get("phone","overview")["attempts"]],["builder","builder"])
 
+    def test_the_owner_chooses_the_topic(self):
+        """ORB-8: a name never decides, an older page does not take the topic away, and Recipes has a place without an app."""
+        body = self.add("finance"); self.assertIsNone(self.see("finance")["topic"])
+        self.ok("owner","crew/finance/change",revision=2,**body,topic="recipes"); self.assertEqual("recipes",self.see("finance")["topic"])
+        self.ok("owner","crew/finance/change",revision=3,**body); self.assertEqual("recipes",self.see("finance")["topic"],"A change that names no topic")
+        self.ok("owner","crew/finance/change",revision=4,**body,topic=None); self.assertIsNone(self.see("finance")["topic"])
+        self.refused(422,"owner","crew/finance/change",revision=5,**body,topic="cooking")
+        names = lambda who:[t["name"] for t in self.get(who,"crew/map")["topics"]]
+        self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck","Burble","Resale test"],names("owner")); self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck"],names("phone"))
+        with patch.dict(os.environ,{"ATLAS_PRACTICE":"off"}):
+            self.assertNotIn("GigCheck",names("owner")); self.ok("owner","crew/finance/change",revision=5,**body,topic="gigcheck"); self.assertIn("GigCheck",names("owner"))
+    def test_who_can_free_a_waiting_agent(self):
+        """ORB-9: what blocks an agent, who can change that, and when if it is known."""
+        self.add("a"); see = lambda:(lambda a:(a["may_start"],a["who"],a["until_epoch"]))(self.see("a")); self.assertEqual((True,None,None),see())
+        self.gauge(1); free,who,until = see(); self.assertEqual((False,"time"),(free,who)); self.assertLessEqual(until,self.end); self.gauge(90); self.assertEqual((True,None,None),see())
+        self.clock += 7200; self.assertEqual((False,"owner",None),see(),"The reading is old, and only the owner can type a new one")
+        self.ok("robot","providers/claude/pause",reason="quota",detail="Used up",resets_at=self.end); self.assertEqual((False,"owner",self.end),see())
     def test_fallback_expires_then_primary_recovers(self):
         self.add("writer",fallback="codex")
         self.gauge(1)
