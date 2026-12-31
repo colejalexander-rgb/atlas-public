@@ -1,7 +1,7 @@
 """Job Search and Finance together in Chromium: both hold the owner's own made-up records, and neither shows to another sign-in."""
 import json, sys, tempfile, urllib.request
 import job_records
-from browser_case import TOKEN, browser, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, all_jobs, browser, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # There and back, twice: each app shows its own records only, and is never called sample data.
     for turn in range(2):
         for app,own in (("Job Search","Lamp Tester"),("Finance","Paper shop"),("GigCheck","Your own records, kept in Atlas")):
-            section(page,"Apps",app); there(own); seen = whole()
+            section(page,"Apps",app); app=="Job Search" and all_jobs(page); there(own); seen = whole()
             expect("Sample data." not in seen and not any(s in seen for s in SAMPLES.values()),f"{app}, turn {turn}: made-up records under the owner's"); expect(not page.get_by_text("Check sample workflows").is_visible(),f"{app}: the sample button is offered")
             expect(page.locator("#hunt").count()+page.locator("#fin").count()+page.locator("#gig").count()==1,f"{app}: two apps at once")
     expect(tag()=="Sandbox · Sample data, except GigCheck, Job Search and Finance","the line at the top: "+tag())
@@ -40,11 +40,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         section(page,"Apps",app); there(sample); seen = whole(); expect("Sample data. Only the owner’s sign-in shows the real records." in seen and not any(w in seen for w in OWN),f"another sign-in, {app}: {seen[:200]}")
     expect(page.get_by_text("Check sample workflows").is_visible() and tag()=="Sandbox · Sample data","another sign-in: "+tag()); expect(not any(w in u for u in asked for w in ("ledger","job-search","/gig")),f"another sign-in asks for the owner's records: {asked}")
     # Another sign-in put in the place of the owner's, without signing out first, and its answer slow.
-    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); there("Lamp Tester"); held = []; page.route("**/v1/overview",lambda r:held.append(r))
+    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); all_jobs(page); there("Lamp Tester"); held = []; page.route("**/v1/overview",lambda r:held.append(r))
     page.evaluate("t=>{document.querySelector('#token').value=t;document.querySelector('#connect').onclick()}",phone); page.wait_for_timeout(300); left = page.evaluate("[hunt.data,fin.data,gig.data,huntBox.children.length,finBox.children.length]")
     expect(left==[None,None,None,0,0] and not any(w in page.evaluate("document.querySelector('main').textContent") for w in OWN),f"a new sign-in keeps the owner's records: {left}"); [r.continue_() for r in held]; page.unroute("**/v1/overview"); page.locator("body.signed").wait_for()
     section(page,"Apps","Finance"); there("Calculated balance"); expect(not any(w in whole() for w in OWN),"a new sign-in sees the owner's records")
     # The owner again: both are read anew.
-    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); there("Lamp Tester"); expect(tag().endswith("except Job Search and Finance"),"the line at the top after signing in again: "+tag()); expect(not errors,str(errors))
+    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); all_jobs(page); there("Lamp Tester"); expect(tag().endswith("except Job Search and Finance"),"the line at the top after signing in again: "+tag()); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Job Search, GigCheck and Finance each show the owner's own records, and only to the owner")

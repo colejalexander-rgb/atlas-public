@@ -118,6 +118,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [BURBLE-01](process/specs/BURBLE-01.md) | Drop zone weather scores as the older Burble app gives them, and Not known for missing or old weather | None, Cole's request of 30 December |
 | [BURBLE-02](process/specs/BURBLE-02.md) | Burble's private settings and drop zone list in Atlas, and weather fetched from two fixed services, switched off | None, Cole's request of 30 December |
 | [BURBLE-03](process/specs/BURBLE-03.md) | The Burble screen: drop zones with word, score and reasons, and the settings | BURBLE-02 |
+| [BURBLE-04](process/specs/BURBLE-04.md) | Burble's live load boards, one press away as the provider's own page | BURBLE-03 |
 | [GIG-03](process/specs/GIG-03.md) | The GigCheck screen on those records | GIG-02 |
 | [GIG-02](process/specs/GIG-02.md) | Atlas keeps the shift log and takes over the older app's records | None, Cole's request of 30 December |
 | [INCOME-01](process/specs/INCOME-01.md) | A place for income experiments, with stop rules | None, roadmap AG6 |
@@ -136,6 +137,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [CREW-02](process/specs/CREW-02.md) | Add an agent or move it to another AI provider on Atlas's page | None, Cole's principle of 28 December |
 | [CHECK-01](process/specs/CHECK-01.md) | An agent's check is held back and counted like any other job | None, Cole's request of 28 December |
 | [FUEL-02](process/specs/FUEL-02.md) | See on Atlas's page whether the week lasts, and set what is kept | None, Cole's request of 28 December |
+| [FUEL-03](process/specs/FUEL-03.md) | The gauge gets fresh readings from the providers' own programs, sent by one sign-in the owner names. Off until then | FUEL-01, FUEL-02. Cole's yes of 30 December to building and merging it. Setting it up waits for Cole |
 | [GIVE-01](process/specs/GIVE-01.md) | Give an agent a job on Atlas's page and see its open jobs | None, Cole's wish of 28 December for agents that run all day |
 | [READ-01](process/specs/READ-01.md) | Agents read the text of their jobs, from any sign-in allowed to create them | Cole's choice of 29 December |
 | [OWN-01](process/specs/OWN-01.md) | Write a custom agent, try it, put it in use and go back | None, Cole's request of 29 December |
@@ -164,6 +166,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [ALERT-01](process/specs/ALERT-01.md) | A message on the owner's iPhone when something breaks, sent through Apple's push service and readable there alone | SERV-02. Cole's choice of 30 December. Turning it on is the owner's own step |
 | [ALERT-02](process/specs/ALERT-02.md) | An email when the desktop itself is off, through an outside service, that stays quiet over a planned night off | ALERT-01, NET-01. Cole's request of 30 December. The owner's own account, and a yes before its task runs on the desktop |
 | [SERV-05](process/specs/SERV-05.md) | The bank sync, job fetching, the daily copy and the pull request reader on Services, with history and a notice when one stops | SERV-01, SERV-02 |
+| [JOB-10](process/specs/JOB-10.md) | LinkedIn and Indeed searched by words, off until the owner switches it on | JOB-07. Cole's request of 30 December. The owner's yes before it is switched on |
 | [JOB-09](process/specs/JOB-09.md) | A rating with reasons, by the older app's rules, for postings that only Atlas found | JOB-03, JOB-07 |
 | [INCOME-02](process/specs/INCOME-02.md) | The resale test on a page: one item in a few fields, the answer at once, and the verdict after 20 | INCOME-01. Cole's choice of 30 December |
 | [INCOME-03](process/specs/INCOME-03.md) | What every income experiment shares: limits, rules that lock, records and one verdict | INCOME-01. The owner's request of 30 December |
@@ -176,6 +179,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SAFE-02](process/specs/SAFE-02.md) | An encrypted copy in Google Drive that comes back with the saved password alone | SAFE-01. The owner's yes before anything is installed, connected or replaced |
 | [JOB-12](process/specs/JOB-12.md) | At most five jobs a day to decide about, one at a time, what to do next, and where each application stands | JOB-06, JOB-09. The owner's plan of 30 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
+| [UPDATE-01](process/specs/UPDATE-01.md) | The installed Atlas follows main by itself while nobody uses it, or at the press of a button, and takes back a version that does not work | DESKTOP-01. Cole's request of 30 December. The owner's yes before it is installed, and again before it is switched on |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
 | [DEV-01](process/specs/DEV-01.md) | Goals for Atlas as a software development platform: GitHub checks public projects, Atlas checks private ones, and the persistent agents build | Cole's request of 30 December. Each phase has its own approval |
 | [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |
@@ -183,6 +187,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [DEPS-01](process/specs/DEPS-01.md) | GitHub proposes newer versions of the outside code Atlas pins, a few a month, and merges none | Cole's yes of 30 December. The owner's yes for each merge |
 | [TEAM-01](process/specs/TEAM-01.md) | A job names its project, test and details, an agent its model, and the Code Reviewer sees the files around a change | Cole's yes of 30 December. GATE-03. The owner's yes for each first real use |
 | [ADVISE-01](process/specs/ADVISE-01.md) | Agents and the owner ask two costly AIs a few saved questions a week, inside limits the owner sets | Cole's yes of 30 December. TEAM-01, CHAT-01. The owner's sign-in and yes before the first real question |
+| [SAFARI-01](process/specs/SAFARI-01.md) | Every section and app holds in Safari's engine at iPhone size, dark and light, and a check on each pull request keeps it so. It is not a real iPhone | The owner's look on the iPhone |
 
 ## LOC-01 v1
 

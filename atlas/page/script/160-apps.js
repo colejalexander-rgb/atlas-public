@@ -22,7 +22,7 @@ async function loadApps(){
  if(current!==session||appsLoaded)return
  appsLoaded=true
  const owner=overview.identity.scopes.includes('owner'),j=a.jobs,g=a.gigcheck,f=a.finance,r=f.reconciliation,late=(f.bills||[]).filter(b=>['missing','differs'].includes(b.status)),pages={
-  'Job Search':owner?[fetchBox,huntBox]:[facts([['Tracked',j.tracked],['Applied',j.applied],['Overdue on '+j.as_of,j.overdue.length],['Due today',j.due_today.length]]),
+  'Job Search':owner?[jobDay,allJobs]:[facts([['Tracked',j.tracked],['Applied',j.applied],['Overdue on '+j.as_of,j.overdue.length],['Due today',j.due_today.length]]),
    ...j.overdue.map(d=>followUp('Overdue: ',d)),...j.due_today.map(d=>followUp('Due today: ',d)),...(j.due.length?[]:[el('p','No follow-ups are due by '+j.as_of+'.')]),
    ...j.list.map(x=>item(x.title,x.score==null?x.lane:x.lane+' · '+x.score,x.company+' · '+x.stage+' · '+(x.salary_max==null?'pay unknown':usd(x.salary_min*100)+' to '+usd(x.salary_max*100)),x.profiles?.length?'Fits: '+x.profiles.join(', '):'Fits no saved profile',[...x.reasons,...x.warnings].join(', '))),
    ...(j.weeks||[]).map(w=>item('Week of '+w.week_of,w.rate_pct+'% answered',w.answered+' of '+many(w.applications,'application')))],
@@ -39,7 +39,7 @@ async function loadApps(){
  if(owner)pages['Resale test']=[resaleBox]
  const row=el('div',''),page=el('div','')
  row.id='apps';row.className='tabs';row.role='group';row.ariaLabel='Apps'
- const show=name=>{appOpen=name;showFrame();if(dock.open)turnDock();been();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';resale.shown=own==='Resale test';samples.hidden=owner;page.replaceChildren(appHead(name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(resale.shown){drawResale();return loadResale()}if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
+ const show=name=>{appOpen=name;showFrame();if(dock.open)turnDock();been();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';resale.shown=own==='Resale test';samples.hidden=owner;page.replaceChildren(appHead(name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(resale.shown){drawResale();return loadResale()}if(hunt.shown){drawHunt();drawJobs();loadFetch();return Promise.all([loadHunt(),loadJobs()])}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
  // GigCheck joins the row once it holds a shift, and leaves the others where they are.
  offerApps=()=>{
   const names=Object.keys(pages).filter(n=>!overview.apps||overview.apps.includes(n)),had=[...row.children],chosen=had.find(b=>b.ariaCurrent==='true')?.textContent
@@ -81,7 +81,7 @@ function shutDock(){if(!dock.open)return;const y=scrollY,top=[...appsBox.querySe
 dock.onclose=()=>{if(!dock.open&&document.body.classList.contains('docked'))hideDock();been()}
 dock.onclick=e=>{const b=dock.getBoundingClientRect();if(e.target===dock&&!wideDock?.matches&&(e.clientX<b.left||e.clientY<b.top))shutDock()}
 // The same panel changes from beside to over when the window does.
-wideDock?.addEventListener?.('change',()=>{if(!dock.open)return;const held=dock.contains(document.activeElement)&&document.activeElement;trail.quiet++;dock.close();layDock();if(find.open){find.close();find.showModal();words.focus()}else if(held)held.focus({preventScroll:true});trail.quiet--})
+wideDock?.addEventListener?.('change',()=>{if(!dock.open)return;const held=dock.contains(document.activeElement)&&document.activeElement;trail.quiet++;dock.close();layDock();if(find.open){const from=words.selectionStart,to=words.selectionEnd;find.close();find.showModal();words.focus();words.setSelectionRange(from,to)}else if(held)held.focus({preventScroll:true});trail.quiet--})
 function turnDock(){side.topic=topicOf(appOpen);drawDock()}
 async function loadDock(){
  const current=session,mine=++side.asked,old=()=>current!==session||mine!==side.asked||!dock.open
