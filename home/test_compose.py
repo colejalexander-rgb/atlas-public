@@ -73,4 +73,15 @@ class Syntax(unittest.TestCase):
         for some,want in ((files[:3],""),(files,"on")):
             self.assertEqual(want,config(*some,whole=True,ATLAS_OWNER_TOKEN="made-up-"*5,ATLAS_LIVE_STATUS="on")["services"]["atlas"]["environment"]["ATLAS_LIVE_STATUS"])
 
+    def test_the_program_for_linkedin_and_indeed_is_apart_and_only_there_when_named(self):
+        """JOB-10, WORDS-1 and WORDS-8."""
+        atlas = HERE.parent/"atlas"; files = (atlas/"compose.yaml","-f",str(atlas/"compose.desktop.yaml"),"-f",str(atlas/"compose.installed.yaml")); env = dict(whole=True,ATLAS_OWNER_TOKEN="made-up-"*5,ATLAS_JOBSPY="on")
+        off,on = config(*files,**env),config(*files,"-f",str(atlas/"compose.words.yaml"),**env); self.assertNotIn("words",json.dumps(off)); self.assertNotIn("JOBSPY",json.dumps(off))
+        self.assertEqual({"atlas","words"},set(on["services"])); a,w = on["services"]["atlas"],on["services"]["words"]
+        self.assertEqual({**off["services"]["atlas"]["environment"],"ATLAS_JOBSPY":"on"},a["environment"]); self.assertEqual([("state","/state",False),("words","/words",True)],[(v["source"],v["target"],v.get("read_only",False)) for v in a["volumes"]])
+        same = lambda s:{k:v for k,v in s.items() if k not in ("environment","volumes")}; self.assertEqual(same(off["services"]["atlas"]),same(a))
+        self.assertEqual(("none","10003:10003","atlas-atlas","never",True,["ALL"],["no-new-privileges:true"]),tuple(w[k] for k in ("network_mode","user","image","pull_policy","read_only","cap_drop","security_opt")))
+        self.assertEqual([("words","/words")],[(v["source"],v["target"]) for v in w["volumes"]]); self.assertNotIn("made-up-",json.dumps(w))
+        for k in ("environment","env_file","ports","privileged","devices","cap_add","pid","ipc"): self.assertFalse(w.get(k),k)
+
 if __name__=="__main__": unittest.main()

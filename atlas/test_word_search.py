@@ -1,6 +1,6 @@
 """JOB-10: LinkedIn and Indeed through JobSpy. The real JobSpy runs in its own program against pretend sites. Every search,
 posting and employer is made up, and nothing reaches the network."""
-import gzip, hashlib, http.server, json, os, sys, tempfile, threading, time, unittest
+import datetime, gzip, hashlib, http.server, json, os, socket, ssl, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest.mock import patch
 import test_job_fetch as fetching      # first, as it loads the app
@@ -54,13 +54,33 @@ def row(key,title="Seed Packer",city="Exampleton",state="OH",text=PACK,pay=None,
 def ident(site,id): return hashlib.sha1(f"jobspy-{site}:{id}".encode()).hexdigest()[:12]
 def lists(*searches,sites=("linkedin",),**more): return dict(companies=[],remote_boards={},jobspy=dict(sites=list(sites),searches=[dict(term=s) if isinstance(s,str) else s for s in searches],**more))
 
+def alive(pid):
+    try: return Path(f"/proc/{pid}/stat").read_text().rsplit(")",1)[1].split()[0]!="Z"
+    except OSError: return False
+def certificate(folder,name):
+    """A made-up site's own certificate, with its key in the same file."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    key,who,now = ec.generate_private_key(ec.SECP256R1()),x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME,name)]),datetime.datetime.now(datetime.timezone.utc)
+    made = (x509.CertificateBuilder().subject_name(who).issuer_name(who).public_key(key.public_key()).serial_number(1).not_valid_before(now-datetime.timedelta(1)).not_valid_after(now+datetime.timedelta(1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]),False).add_extension(x509.BasicConstraints(True,None),True).sign(key,hashes.SHA256()))
+    file = folder/"site.pem"; pem = serialization.Encoding.PEM
+    file.write_bytes(key.private_bytes(pem,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())+made.public_bytes(pem)); return str(file)
+
 class Words(fetching.Fetching):
     def setUp(self):
         super().setUp()
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); self.folder = Path(folder.name)
         (self.folder/"pretend.py").write_text(PRETEND,encoding="utf-8")
-        self.plan(); child = [sys.executable,"-I","-B",str(self.folder/"pretend.py"),str(self.folder),str(Path(words.__file__).parent)]
-        for p in (patch.object(words,"CHILD",child),patch.object(words,"PAUSE",dict(linkedin=0,indeed=0)),patch.dict(os.environ,{"ATLAS_JOBSPY":"on"})): p.start(); self.addCleanup(p.stop)
+        self.plan(); at = self.serving("pretend",[str(self.folder/"pretend.py"),str(self.folder),str(Path(words.__file__).parent)])
+        for p in (patch.object(words,"SOCKET",at),patch.object(words,"PAUSE",dict(linkedin=0,indeed=0)),patch.dict(os.environ,{"ATLAS_JOBSPY":"on"})): p.start(); self.addCleanup(p.stop)
+    def serving(self,name,program):
+        """Where a program waits for Atlas, as it does in its own container."""
+        at = str(self.folder/(name+".sock")); threading.Thread(target=child.serve,args=(at,[sys.executable,"-I","-B",*program]),daemon=True).start()
+        until = time.monotonic()+10
+        while not os.path.exists(at) and time.monotonic()<until: time.sleep(.01)
+        return at
     def plan(self,linkedin=None,indeed=(),text=PACK,**more):
         linkedin = linkedin if isinstance(linkedin,dict) else {"seed":linkedin or []}
         (self.folder/"plan.json").write_text(json.dumps(dict(linkedin=linkedin,indeed=list(indeed),text=text,**more)),encoding="utf-8")
@@ -220,7 +240,7 @@ class Words(fetching.Fetching):
             with self.subTest(why):
                 self.plan([card(1)],**plan); last = self.fetch(); said = self.said(last); self.assertEqual((False,why),(said["LinkedIn"]["ok"],said["LinkedIn"]["why"])); self.assertTrue(said["Sample Gardens (greenhouse)"]["ok"])
         self.assertEqual({"www.linkedin.com"},{a["url"].split("/")[2] for a in self.out()})
-        with patch.object(words,"CHILD",[str(self.folder/"nothing here")]): self.assertEqual("JobSpy could not be started",self.said(self.fetch())["LinkedIn"]["why"])
+        with patch.object(words,"SOCKET",str(self.folder/"nothing here")): self.assertEqual("the program for LinkedIn and Indeed is not running",self.said(self.fetch())["LinkedIn"]["why"])
         self.assertEqual([],[p for p in self.postings().values() if p["source"]!="greenhouse"])
     def test_one_odd_search_does_not_stop_the_rest(self):
         self.plan({"seed":[],"bulb":[card(2)]},odd="seed"); self.ready(lists("seed","bulb")); said = self.said(self.fetch())["LinkedIn"]
@@ -229,7 +249,46 @@ class Words(fetching.Fetching):
     def test_a_program_that_hangs_is_ended(self):
         """WORDS-4."""
         hang = self.folder/"hang.py"; hang.write_text("import time\ntime.sleep(60)\n",encoding="utf-8"); self.ready(lists("seed"))
-        with patch.object(words,"CHILD",[sys.executable,str(hang)]),patch.object(words,"ANSWER",0.5): self.assertEqual("JobSpy stopped without an answer",self.said(self.fetch())["LinkedIn"]["why"])
+        with patch.object(words,"SOCKET",self.serving("hang",[str(hang)])),patch.object(words,"ANSWER",0.5): self.assertEqual("JobSpy stopped without an answer",self.said(self.fetch())["LinkedIn"]["why"])
+    def test_what_the_program_says_is_not_trusted(self):
+        """WORDS-8. An answer of another shape is refused, one posting of it is left out, and no record changes."""
+        odd = self.folder/"odd.py"; odd.write_text("import sys\nsaid = open(sys.argv[1]).read()\nfor line in sys.stdin: print(said if 'term' in line else '{\"end\":\"ok\"}',flush=True)\n",encoding="utf-8")
+        given = self.folder/"said"; at = self.serving("odd",[str(odd),str(given)]); self.ready(dict(only("greenhouse"),jobspy=lists("seed",sites=("indeed",))["jobspy"]))
+        for said in ('{"end":"ok","asked":-5}','{"end":"ok","asked":900}','{"end":"ok","asked":true}','{"end":"ok","asked":1,"over":["x"]}','{"end":"ok","left":"9"}','{"end":"ok","left":99999999}','{"end":"ok","jobs":{"a":1}}','{"end":["ok"]}',"[]","["*90000,"x",'"'+"x"*(words.LINE+10)+'"'):
+            with self.subTest(said[:40]),patch.object(words,"SOCKET",at):
+                given.write_text(said); last = self.said(self.fetch()); self.assertEqual((False,"JobSpy stopped without an answer"),(last["Indeed"]["ok"],last["Indeed"]["why"])); self.assertTrue(last["Sample Gardens (greenhouse)"]["ok"])
+        with patch.object(words,"SOCKET",at):
+            given.write_text(json.dumps(dict(end="ok",asked=1,jobs=[7,None,[],dict(id="in-../x",title="Seed Packer"),dict(id="in-b1",title=["Seed Packer"]),dict(id="in-b2",title="Seed Packer",company={},job_url="javascript:alert(1)",interval=[])])))
+            last = self.said(self.fetch())["Indeed"]; self.assertEqual((True,0,6),tuple(last[k] for k in ("ok","added","skipped")))
+        self.assertEqual({"greenhouse"},{p["source"] for p in self.postings().values()})
+    def test_a_closed_line_ends_the_program(self):
+        """WORDS-8. Also one that does not listen, with whatever it started."""
+        note = self.folder/"pids"; stay = self.folder/"stay.py"; stay.write_text(f"import os, subprocess, sys, time\nmore = subprocess.Popen(['sleep','60'])\nopen({str(note)!r},'w').write(f'{{os.getpid()}} {{more.pid}}')\nprint('{{\"end\":\"ok\"}}',flush=True)\ntime.sleep(60)\n",encoding="utf-8")
+        with patch.object(words,"SOCKET",self.serving("stay",[str(stay)])): program = words.Program("jobspy-indeed",words.sources.Web(60,set()))
+        pids = [int(n) for n in note.read_text().split()]; self.assertTrue(all(map(alive,pids))); program.close(); until = time.monotonic()+5
+        while any(map(alive,pids)) and time.monotonic()<until: time.sleep(.05)
+        self.assertFalse(any(map(alive,pids)))
+    def test_the_one_way_out(self):
+        """WORDS-8. Atlas opens the connection, to that site alone and so many times, and the bytes stay sealed to the end."""
+        import requests, urllib3.util.connection
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self): self.send_response(200); self.send_header("Content-Length","4"); self.end_headers(); self.wfile.write(b"seed")
+            def log_message(self,*a): pass
+        cert = certificate(self.folder,"www.linkedin.com"); sealed = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); sealed.load_cert_chain(cert)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1",0),Site); server.socket = sealed.wrap_socket(server.socket,server_side=True); threading.Thread(target=server.serve_forever,daemon=True).start(); self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        asked = []
+        def dial(host): asked.append(host); return socket.create_connection(("127.0.0.1",server.server_port),5)
+        def get(url):
+            with requests.Session() as s: s.trust_env = False; return s.get(url,verify=cert,timeout=5,headers={"Connection":"close"}).content
+        with patch.object(words,"dial",dial),patch.object(urllib3.util.connection,"create_connection"):
+            now = words.sources.time.monotonic; way = words.Way("linkedin",3,now()+60); self.addCleanup(way.close); child.through(way.theirs)
+            self.assertEqual([b"seed"]*2,[get("https://www.linkedin.com/jobs") for _ in range(2)])
+            with self.assertRaises(requests.exceptions.SSLError): get("https://elsewhere.example.invalid/")      # it still comes out at LinkedIn, which is not that
+            with self.assertRaises(requests.ConnectionError): get("https://www.linkedin.com/jobs")      # one more than agreed
+            self.assertEqual(["www.linkedin.com"]*3,asked)
+            late = words.Way("indeed",3,now()-1); self.addCleanup(late.close); child.through(late.theirs)
+            with self.assertRaises(requests.ConnectionError): get("https://apis.indeed.com/")
+        self.assertEqual(3,len(asked)); self.assertEqual({"linkedin","indeed"},set(words.HOST)); self.assertEqual(words.HOST,child.HOST)
     def test_a_search_closes_nothing_and_old_ones_go(self):
         """WORDS-5."""
         self.plan([card(1),card(2,"Seed Packer II")]); self.ready(lists("seed")); self.fetch(); self.plan([card(1)]); self.fetch(); active = lambda n:self.postings()[ident("linkedin",f"li-{n}")]["active"]

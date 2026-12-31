@@ -97,7 +97,7 @@ SPECS = {
     'process/specs/ORBIT-01.md': ('4cd93c7a30b6', 'ORBIT-01 v1', {'ORB-1','ORB-2','ORB-3','ORB-4','ORB-5','ORB-6','ORB-7','ORB-8','ORB-9','ORB-10','ORB-11','ORB-12','ORB-13','ORB-14','ORB-15','ORB-16','ORB-17'}),
     'process/specs/PAGE-01.md': ('caba55c1e96b', 'PAGE-01 v1', {'REAL-1','REAL-2','REAL-3','REAL-4','REAL-5','REAL-6','REAL-7','REAL-8'}),
     'process/specs/SAFE-01.md': ('caba55c1e96b', 'SAFE-01 v1', {'SAFE-1','SAFE-2','SAFE-3','SAFE-4','SAFE-5','SAFE-6','SAFE-7','SAFE-8'}),
-    'process/specs/JOB-10.md': ('dddbd553fb6e', 'JOB-10 v1', {'WORDS-1','WORDS-2','WORDS-3','WORDS-4','WORDS-5','WORDS-6','WORDS-7'}),
+    'process/specs/JOB-10.md': ('36dbf625336d', 'JOB-10 v2', {'WORDS-1','WORDS-2','WORDS-3','WORDS-4','WORDS-5','WORDS-6','WORDS-7','WORDS-8'}),
     'process/specs/SAFE-02.md': ('defeff22920c', 'SAFE-02 v1', {'OFF-1','OFF-2','OFF-3','OFF-4','OFF-5','OFF-6','OFF-7','OFF-8'}),
     'process/specs/JOB-12.md': ('9b2eb2b2e556', 'JOB-12 v1', {'DAY-1','DAY-2','DAY-3','DAY-4','DAY-5','DAY-6','DAY-7','DAY-8','DAY-9','DAY-10','DAY-11'}),
     'process/specs/JOB-15.md': ('ec3899071eca', 'JOB-15 v2', {'GONE-1','GONE-2','GONE-3','GONE-4','GONE-5','GONE-6','GONE-7','GONE-8','GONE-9','GONE-10'}),
