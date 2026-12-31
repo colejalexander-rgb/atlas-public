@@ -1674,7 +1674,7 @@ async function loadApps(){
  offerApps=()=>{
   const names=Object.keys(pages).filter(n=>!overview.apps||overview.apps.includes(n)),had=[...row.children],chosen=had.find(b=>b.ariaCurrent==='true')?.textContent
   if(names.join()===had.map(b=>b.textContent).join())return
-  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>show(name);return b}))
+  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>{if(trail.app)trail.app.done=true;show(name)};return b}))
   if(!names.includes(chosen)&&names.length)show(names[0])
  }
  appsBox.replaceChildren(row,page)
@@ -1702,7 +1702,7 @@ function layDock(){
  if(top&&moved&&wideDock?.matches)scrollBy(0,top.getBoundingClientRect().top-was)
 }
 // The Agents section can come or go while an app is open.
-function mendHead(){if(dock.open&&!tabs.includes('Agents'))shutDock();const h=appsBox.querySelector?.('.app-head,.app-name');if(h&&!!h.querySelector('button')!==tabs.includes('Agents'))h.replaceWith(appHead(appOpen))}
+function mendHead(){if(dock.open&&!tabs.includes('Agents'))shutDock();const h=appsBox.querySelector?.('.app-head,.app-name');if(h&&!!h.querySelector('button')!==tabs.includes('Agents')){h.replaceWith(appHead(appOpen));if(tab==='Apps'&&document.activeElement===document.body)focusTab()}}
 function markDock(){const b=$('#dock-open');if(b)b.ariaExpanded=String(!!dock.open)}
 function hideDock(){
  side.asked++;if(dock.open)dock.close();document.body.classList.toggle('docked',false);markDock()
@@ -1734,16 +1734,16 @@ function drawDock(){
  if(held)([...dockList.querySelectorAll('button')].find(n=>n.key===held)||dock.querySelector('h2')).focus({preventScroll:true})
 }
 // Back goes to the last place in Atlas and closes what is on top first (ORB-15). The browser keeps section and app names only, never a record, and the address does not change.
-const trail={s:0,n:0,y:0,quiet:0,left:new Map(),from:null},hist=globalThis.history
+const trail={s:0,n:0,y:0,quiet:0,left:new Map(),app:null},hist=globalThis.history
 // Atlas stopped answering: a state read before is not shown as now.
 function loseDock(why){side.asked++;side.data=null;side.why=why;if(dock.open)drawDock()}
 const layers=()=>[...(dock.open?['dock']:[]),...($('#tabs').className==='tabs open'?['more']:[]),...(find.open?['find']:[])]
 const placeNow=()=>({tab,app:tab==='Apps'?appOpen:'',layers:layers()}),alike=(a,b)=>!!a&&a.tab===b.tab&&a.app===b.app&&String(a.layers)===String(b.layers)
 const spotNow=()=>{const n=document.activeElement;return {y:trail.y,held:n&&n!==document.body&&!n.closest('#tabs,dialog')?n:null}}
-function keepPlace(n){trail.left.set(n,trail.from||spotNow())}
 function been(){
  if(trail.quiet||!overview||!hist?.pushState)return
- const now=placeNow(),at=hist.state?.atlas,put=(kind,more)=>{try{hist[kind+'State']({atlas:{s:trail.s,n:trail.n,...now,...more}},'')}catch{}}
+ const now=placeNow(),p=trail.app;if(p&&!p.done&&now.tab==='Apps'&&now.app!==p.name&&!now.layers.length)return
+ trail.app=null;const at=hist.state?.atlas,put=(kind,more)=>{try{hist[kind+'State']({atlas:{s:trail.s,n:trail.n,...now,...more}},'')}catch{}}
  if(!trail.s){trail.s=Date.now();trail.n=at?.n??trail.n;hist.scrollRestoration='manual';return put('replace')}
  if(!at||at.s!==trail.s)return put('replace')
  if(alike(at,now))return
@@ -1751,13 +1751,13 @@ function been(){
  // Closing something leaves an entry like the one before it. The next place takes it over, and Back passes it.
  if(stays&&now.layers.every(l=>at.layers.includes(l)))return put('replace',{by:at.by,spare:at.spare||!!at.by&&!now.layers.includes(at.by)})
  // The height and the keyboard are kept with the place that is left. A spare entry stands for the one before it.
- keepPlace(at.spare?at.n-1:at.n);if(at.spare)return put('replace',{by:stays?now.layers.at(-1):''})
+ trail.left.set(at.spare?at.n-1:at.n,p?.from||spotNow());if(at.spare)return put('replace',{by:stays?now.layers.at(-1):''})
  trail.n++;put('push',{by:stays?now.layers.at(-1):''})
 }
 globalThis.addEventListener?.('scroll',()=>{trail.y=scrollY},{passive:true})
 globalThis.addEventListener?.('popstate',async e=>{
  const to=e.state?.atlas;if(!to||!overview)return
- const step=to.n<trail.n?-1:1,was=placeNow(),current=session;keepPlace(trail.n);trail.n=to.n
+ const step=to.n<trail.n?-1:1,was=placeNow(),current=session;trail.left.set(trail.n,trail.app?.from||spotNow());trail.app=null;going++;trail.n=to.n
  if(to.s!==trail.s||!tabs.includes(to.tab))return hist.go(step)
  // Back closes one thing, whatever the place before was. It never opens again what was closed here.
  const less=was.layers.slice(0,-1),here=to.tab===was.tab&&to.app===was.app,one=step<0&&was.layers.length&&!(here&&String(to.layers)===String(less)),want=one?less:step<0&&here?to.layers.filter(l=>was.layers.includes(l)):to.layers
@@ -3327,11 +3327,10 @@ todayBox.id='today';hero.className='hero';dayBox.className='day-cards';mesh.setA
 hero.append(mesh,heroSaid,pause);todayBox.append(hero,dayBox)
 const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),sameDay=t=>new Date(t*1000).toDateString()===new Date().toDateString(),when=t=>t==null?'at an unknown time':sameDay(t)?'at '+clock(t):moment(t)
 const lastOf=id=>[...ws.children].find(n=>n.task===id)?.previousElementSibling
-// The app that was open before is passed on the way and is no place the owner went to, so Back does not know it.
+// The app that was open before is passed on the way and is no place the owner went to, so Back does not know it. Going anywhere else ends the wait.
 function goApp(name,then){
- let on=true;const free=()=>{if(!on)return;on=false;trail.quiet--;been();trail.from=null},mine=session
- trail.from=spotNow();trail.quiet++
- goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();if(b)free();return b&&then?then():b}).finally(free)
+ const mine=trail.app={name,from:spotNow()}
+ goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b}).finally(()=>{if(trail.app===mine){mine.done=true;been()}})
 }
 function goFeature(id){opened.add(id);goTo('Development',()=>{const n=[...featuresBox.children].find(n=>n.feature===id);if(n)n.open=true;return n?.firstChild})}
 // Each row leads to the thing itself, where its buttons are. Today decides nothing.
@@ -4107,7 +4106,7 @@ function signedIn(yes){
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
- trail.quiet++;clearChat();find.close?.();if(dock.open)dock.close();document.body.classList.toggle('docked',false);dock.replaceChildren();dockList.replaceChildren();dockTopic.replaceChildren();Object.assign(side,{topic:'',data:null,why:'',said:''});side.asked++;trail.left.clear();trail.from=null;trail.s=0;trail.quiet--;try{hist?.replaceState?.({atlas:{s:0,n:trail.n}},'')}catch{}things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
+ trail.quiet++;clearChat();find.close?.();if(dock.open)dock.close();document.body.classList.toggle('docked',false);dock.replaceChildren();dockList.replaceChildren();dockTopic.replaceChildren();Object.assign(side,{topic:'',data:null,why:'',said:''});side.asked++;trail.left.clear();trail.app=null;trail.s=0;trail.quiet--;try{hist?.replaceState?.({atlas:{s:0,n:trail.n}},'')}catch{}things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
  $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();forgetFeatures();growth.busy=0;featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.model=null;crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
