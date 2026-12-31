@@ -1,5 +1,5 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
 finBox.id='fin'
 const dollars=v=>v==null?'Not known':usd(Math.round(v*100)),dayText=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):'no date'
 const monthText=(m,month='long')=>new Date(+m.slice(0,4),m.slice(5)-1,1).toLocaleDateString('en-US',{year:'numeric',month}),daysOld=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5),oldText=d=>{const n=daysOld(d);return n===0?'today':n<0?'dated in the future':many(n,'day')+' old'}
@@ -20,7 +20,7 @@ async function loadFin(){
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();showTag()
 }
-function forgetFin(){fin.asked++;finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Coming back to it: newer records come in, and what is typed in the search stays.
 function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
@@ -86,7 +86,7 @@ function finCard(title,...nodes){const box=el('div','');box.className='host';box
 // Every control on the cards by its card and its name, so that a redraw can give the keyboard back to the same one. The number of doubts can change.
 function finSpots(){
  const seen={},spots=new Map()
- for(const n of finBox.querySelectorAll?.('.host button,.host summary,.host svg')||[]){
+ for(const n of finBox.querySelectorAll?.('.host button,.host summary,.host svg,.host .extra input')||[]){
   const name=n.closest('.host').querySelector('h3')?.textContent+'|'+n.tagName+'|'+(n.tagName==='SUMMARY'?n.textContent.replace(/\d+ things? could/,'could'):n.tagName==='svg'?'':n.ariaLabel||n.textContent)
   seen[name]=(seen[name]||0)+1;spots.set(n,name+'|'+seen[name])
  }
@@ -98,17 +98,17 @@ function drawFin(){
  const was=fin.keep&&fin.fields,typed=was&&was.map(n=>n.value),held=was?was.indexOf(document.activeElement):-1,at=finSpots().get(document.activeElement)
  fin.keep=false;fin.fields=null;fin.shut=null;fin.openers.clear()
  if(!d.records){const none=el('p','');fin.copy=[none];finCopy();finBox.replaceChildren(none,...(d.settings?[]:[el('p','The private settings are not here either. atlas/ledger_settings.py stores them.')]));return}
- let f,refused=''
+ let f,refused='',work
  try{
   const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date()
   try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;refused=e.message;f=FinanceFigures.figures(files,null,{now})}
-  fin.files=files
+  fin.files=files;work={own:refused?null:own,now}   // the same three for every part, so that what one has read serves the next
  }catch(e){finBox.replaceChildren(fin.note,el('p','The records are here, but the figures could not be worked out. '+e.message));return}
  const data=fin.files['finance-data'],rows=f.transactions,newest=rows.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
  const copy=el('p',''),about=facts([['Brought into Atlas',d.imported?new Date(d.imported).toLocaleString():'not known'],['That app’s last bank update',synced?dayText(synced)+', '+oldText(synced):'not known'],['Newest transaction',newest?dayText(newest):'none']]);top.append(big,copy,about);fin.copy=[copy,about.children[1]?.children[0],true];finCopy()
  if(refused)top.append(el('p','Your private settings are not used, because one cannot be read. '+refused))
- finBox.replaceChildren(fin.note,finTold(),top,...finPace(f,newest),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest),finSubs(newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
+ finBox.replaceChildren(fin.note,finTold(),top,...finPace(f,newest,work),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest,work),...finLoans(newest,work),finSubs(newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
  if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
  if(at)[...finSpots()].find(([,key])=>key===at)?.[0].focus({preventScroll:true})
 }
@@ -287,12 +287,9 @@ function finCopy(){
 }
 // Bills, budget and how long the cash lasts (FIN-04). finance/plan.js works them out here, on the page. Missed payments are listed
 // under Needs attention, so here they are only counted.
-function finPlan(f,newest){
+function finPlan(f,newest,work){
  let p
- try{
-  const own=fin.data.settings?JSON.parse(fin.data.settings):null,now=new Date()
-  try{p=FinancePlan.plan(fin.files,own,{now})}catch(e){if(!own)throw e;p=FinancePlan.plan(fin.files,null,{now})}
- }catch(e){return finCard('Bills, budget and cash',el('p','These could not be worked out. '+e.message))}
+ try{p=work.plan=FinancePlan.plan(fin.files,work.own,{now:work.now})}catch(e){return finCard('Bills, budget and cash',el('p','These could not be worked out. '+e.message))}
  const age=newest?'From records up to '+dayText(newest)+' · '+(newest===p.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.',month=p.today.slice(0,7)
  // As for spending: a month the records do not reach is not a month with its whole limit left.
  const budget=newest.startsWith(month)?p.budget:{value:null,doubts:[],unknown:p.budget.unknown.length?p.budget.unknown:[newest&&newest<month?'The records end before '+monthText(month)+'.':'No posted transaction is in '+monthText(month)+'.']}
@@ -315,10 +312,10 @@ function finPlanCard(title,part,age,show){
  return finCard(title,head,...finPlanWhy(part),el('p',age),...rest)
 }
 function finPlanBig(text){const n=el('strong',text);n.className='big';return n}
-function finPlanWhy(part,where='this card'){
+function finPlanWhy(part,where='this card',lists='this card'){
  const setting=t=>/^(words|profile|plan)\.\w+$/.test(t),names=part.unknown.filter(setting),other=part.unknown.filter(t=>!setting(t))
  // What would make it known. Each reason has its own way out, and the same one is said once.
- const newer='bring newer finance records into Atlas, from the bank or from the older app',limit='set it with Set the limits, on '+where,list='add or change it under Monthly income and commitments, on this card'
+ const newer='bring newer finance records into Atlas, from the bank or from the older app',limit='set it with Set the limits, on '+where,list='add or change it under Monthly income and commitments, on '+lists
  const way=t=>/^The records start/.test(t)?'bring in older finance records, or wait for a whole month':/^(words|profile|plan)\b/.test(t)?'put the private settings right and store them with atlas/ledger_settings.py':/monthly limit/.test(t)?limit:/commitments are entered|more than one merchant/.test(t)?list:newer
  const ways=[...new Set(part.unknown.map(way))]
  return [...(names.length?[finList('Not known: '+many(names.length,'private setting is','private settings are')+' missing',names)]:[]),

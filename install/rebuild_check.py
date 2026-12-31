@@ -30,7 +30,7 @@ def every(get,kind):
         rows += page["rows"]; yours |= set(map(str,page["yours"])); after = page["after"]
     return sorted(json.dumps(r,sort_keys=True) for r in rows),yours
 def job_postings(get): return [every(get,kind) for kind in ("postings","decisions","passes","ratings","locals")]
-def job_settings(get): return get("job-search/settings"),get("job-search/searches")
+def job_settings(get): return get("job-search/settings"),get("job-search/searches"),get("job-search/apply/answers")
 def shifts(get): return get("gig/shifts")
 def burble(get):
     held = get("burble")

@@ -4,6 +4,7 @@ A backstop, not a scanner: it catches the obvious shapes. Raw records and chat d
 Every step reads forward only, or a bounded distance, so long hostile text cannot make it slow.
 """
 import re
+from bisect import bisect_right
 
 SHAPES = tuple(map(re.compile,(r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----",
     r"\b(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|A[KS]IA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,})",
@@ -114,36 +115,83 @@ def keys(lines):
     """The lines of every private key. Its body has no shape of its own, and its first or last line may have been cut away."""
     marks = [(n,seen,x) for n,line in enumerate(lines) if "PRIVATE" in line for x in [min(forms(line)-{line} or {line},key=len)] if (seen := KEY.findall(x))]
     went,ends = set(),[n for n,seen,_ in marks if seen[0]=="END"]
-    look = lambda n: min(forms(lines[n]),key=len)
+    seen_as = {}      # a line is looked at once, however many marks stand near it
+    def look(n):
+        """Whether a line ends in a stretch of a key, whether that has digits, and whether the line may stand in a key at all."""
+        if n not in seen_as:
+            x = min(forms(lines[n]),key=len); body = bool(run(x)); seen_as[n] = body,solid(x),body or bool(BODY.fullmatch(x) or re.search(r"(Proc-Type|DEK-Info|Version|Comment): ",x))
+        return seen_as[n]
     for n,seen,x in marks:
         if len(seen)>1 or seen[0]=="BEGIN" and any(map(solid,x[KEY.search(x).end():].split("\n"))): went.add(n) if any(map(solid,re.split(r"\n|-----",x))) else None; continue
         if n in went: continue
-        if seen[0]=="BEGIN" and (end := next((e for e in ends if n<e<=n+LONGEST),None)):
-            if any(solid(look(k)) for k in range(n+1,end)) and 2*sum(bool(run(look(k))) for k in range(n+1,end))>=end-n-1: went |= set(range(n,end+1)); continue
+        if seen[0]=="BEGIN" and (at := bisect_right(ends,n))<len(ends) and (end := ends[at])<=n+LONGEST:
+            if any(look(k)[1] for k in range(n+1,end)) and 2*sum(look(k)[0] for k in range(n+1,end))>=end-n-1: went |= set(range(n,end+1)); continue
         step,k = (1 if seen[0]=="BEGIN" else -1),n
-        while 0<=k+step<len(lines) and abs(k+step-n)<=LONGEST and (run(x := look(k+step)) or BODY.fullmatch(x) or re.search(r"(Proc-Type|DEK-Info|Version|Comment): ",x)): k += step
+        while 0<=k+step<len(lines) and abs(k+step-n)<=LONGEST and look(k+step)[2]: k += step
         some = range(min(n,k),max(n,k)+1)
-        if any(solid(look(i)) for i in some if i!=n): went |= set(some)
+        if any(look(i)[1] for i in some if i!=n): went |= set(some)
     return went
+LEAKED = "The change adds what looks like a password, token or key, so it cannot pass. The line was left out"
 HIDDEN,MORE = "[Left out: this line looked like it holds a password, token or key]","[Left out]"
 def cover(text,diff=False):
     """Code or output without the lines that look like they hold a secret, and the numbers of those lines. A diff keeps the mark in front of them."""
     lines = text.split("\n"); went = keys(lines)|{n for n,line in enumerate(lines) if leak(line)}
     return "\n".join((line[:1] if diff and line[:1] in ("+","-"," ") else "")+(MORE if n-1 in went else HIDDEN) if n in went else line for n,line in enumerate(lines)),went
 def adds(diff,went):
-    """Whether one of these lines of a diff is new. Only a removed line, one that was there before and the heading of a part are not."""
+    """Whether one of these lines of a diff is new. Only a removed line, one that was there before and the heading of a part are not, nor is the nothing after the last line break."""
     part = False
     for n,line in enumerate(diff.split("\n")):
         if line.startswith("diff "): part = False
         elif line.startswith("@@ "): part = True; continue
-        if n in went and not (part and line.startswith(("-"," "))): return True
+        if n in went and line and not (part and line.startswith(("-"," "))): return True
     return False
 def same(diff,stored):
     """Whether a stored diff is this one, whole or as cover() leaves it. Nothing else may be called left out. If these rules change, a covered diff no longer fits and its job is done again."""
     diff,stored = diff.strip(),stored.strip(); left,went = cover(diff,diff=True)
     return stored==diff or stored==left.strip() and not adds(diff,went)
+# For a file that is about to leave for somebody else. A false alarm costs a question, and a miss cannot be taken back.
+BELOW = re.compile(r"[\"'\]]*+[ \t]*+(?::=|=>|:|=)[ \t]*+[\\(|>+-]{0,3}[ \t]*+\r?\n\s*+[\"'`]?([^\s\"'`,;]{6,300})[\"'`]?[ \t,;)]*+(?:\r?\n|$)")
+BESIDE = re.compile(r"[ \t\"'`*]*+(?::=|=>|=|:)[ \t]*+([^\s\"',;|]{6,300})[ \t]*+(?:\r?\n|$)")
+WORDS = re.compile(r"[\w-]*\w-\w[\w-]*|\S*[@#!&^~?]\S*")      # a plain value that is no name of a variable
+SEAM = re.compile(r"[\"'][ \t]{0,20}\+?[ \t]{0,20}[\"']")
+HEX = re.compile(r"[0-9a-f]{32,}")      # a digest or a commit, which could run on into the next line
+CALLED = re.compile(r"[a-z]+([_-][a-z]+)*[_-]?(password|passwd|token|secret|key)s?",re.I)      # "refresh_token" names one and is none
+GIVES = re.compile(r"[\s\"'\]]*+(?::[ \t]*+[A-Za-z_][\w.\[\]|]{0,60}[ \t]*+)?(?::=|=>|==?|:|=)[\s(\[]*+")
+PIECE = re.compile(r"[bBrRuUfF]{0,2}(?:([\"'])([^\"'\n]{1,200})\1|`([^`\n]{1,200})`)[ \t]*+\+?\s*+")
+def quoted(text,at):
+    """The words in quotes that a name is given, put together when they come in pieces, or None."""
+    if not (got := GIVES.match(text,at)): return None
+    said,at = "",got.end()
+    while len(said)<300 and (got := PIECE.match(text,at)): said += got[2] or got[3]; at = got.end()
+    return said or None
+SETTINGS = (".env",".yaml",".yml",".toml",".ini",".cfg",".conf",".properties",".txt",".md")
+def strict(text,path=""):
+    """The first line of a file that may hold a secret, or None. Beside leak()'s rules it takes any words in quotes given to a password,
+    token or key, a value on the line below, a long random run without a name, and one that is spread over lines or pieces.
+    A plain value without quotes counts in a file of settings or notes, and in code when no variable could be called that.
+    What still passes: plain words without quotes in code, a value handed to a function, and a short or wordy one that nothing names."""
+    first = min(cover(text)[1],default=None); found = [] if first is None else [first]
+    at = lambda place:text.count("\n",0,place)
+    config = path.lower().endswith(SETTINGS) or "." not in path.rsplit("/",1)[-1].lstrip(".")
+    for name in NAME.finditer(text):
+        if not re.search("(?i)pass|pwd|secret|token|key",name[0]) or not named(text,name): continue
+        end = name.end()
+        if (words := quoted(text,end)): bad = len(words)>=6 and not re.search(r"[{<]|%[sd]|\$\(",words) and not CALLED.fullmatch(words)
+        elif (got := BELOW.match(text,end) or BESIDE.match(text,end)): bad = not CODE.search(got[1]) and not CALLED.fullmatch(got[1]) and (config or got.re is BELOW or bool(WORDS.fullmatch(got[1])))
+        else: continue
+        if bad: found.append(at(name.start())); break
+    lines = [SEAM.sub("",line).strip(" \t\r\"'`\\+#/*(),;") for line in text.split("\n")]; joined,starts,n = "".join(lines),[],0
+    for line in lines: starts.append(n); n += len(line)
+    for body,place in ((text,at),(joined,lambda p:bisect_right(starts,p)-1)):
+        found += [place(m.start()) for shape in SHAPES[1:] if (m := shape.search(EXAMPLE.sub(lambda x:"."*len(x[0]),body)))]
+        found += [place(m.start()) for m in LONG.finditer(HEX.sub(lambda x:" "*len(x[0]),LINK.sub(lambda x:" "*len(x[0]),body))) if bare(m[0])][:1]
+    return min(found)+1 if found else None
 def tidy(text):
     """One line without control or invisible characters, as an agent gets it."""
     return " ".join(visible(text).split())
 def visible(text): return "".join(x if x.isprintable() else " " for x in text)
 MESSAGE = "This looks like it holds a password, token or key. Remove it and keep it in the password manager"
+
+if __name__=="__main__":      # isolated.py searches a change this way
+    import json, sys
+    change = sys.stdin.buffer.read().decode(); left,went = cover(change,diff=True); print(json.dumps([left,adds(change,went)]))

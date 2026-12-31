@@ -27,7 +27,7 @@ async function refresh(first){
  if(can('owner'))ws.append(serviceFormBox)
  place('Services')
  const waits=overview.tasks.filter(t=>!['accepted','cancelled'].includes(t.status)&&jobState(t)[1]).length
- ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+many(overview.attempts.length,'simulated attempt')+' · $0 paid provider spend'))
+ ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+many(overview.attempt_count??overview.attempts.length,'simulated attempt')+' · $0 paid provider spend'))
  if(overview.presence?.enabled&&overview.presence.holds)ws.append(el('p','Automatic hold: '+overview.presence.holds+(overview.presence.returns_epoch?'. The first may start after '+moment(overview.presence.returns_epoch):'')))
  const late=(overview.schedules||[]).filter(s=>s.overdue)
  if(late.length)ws.append(el('p',late.map(s=>(s.backup?'Backup late: ':'Late: ')+s.title+', should have passed by '+moment(s.should_have_passed_by_epoch)).join(' · ')))
@@ -35,7 +35,7 @@ async function refresh(first){
  place('Work')
  ws.append(agentsBox)
  if(can('task'))ws.append(giveBox)
- if(can('owner'))ws.append(waysBox,crewFormBox)
+ if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox)
  place('Agents')
  ws.append(updateBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
@@ -75,32 +75,53 @@ async function refresh(first){
  // Before the tasks, or a long list pushes them out of reach on a phone.
  const newest=overview.tasks.filter(t=>t.status!=='cancelled').at(-1)
  if(moving)ws.append(action('Create sample task',()=>api('tasks',{title:'One follow-up per request'})),...(newest?[action('Create task that waits for the last one',()=>api('tasks',{title:'Follow-on work',needs:[newest.id],...(newest.workflow?{workflow:newest.workflow}:{})}))]:[]))
- for(const t of byNeed(overview.tasks)){
+ const drawJob=(to,t,from)=>{
   const waiting=t.blocked_by||[],spent=t.max_attempts!=null&&t.attempts>=t.max_attempts,press=(text,work)=>{const n=action(text,work);n.key=t.id+' '+text;return n}
-  const back=el('div','');back.task=t.id;ws.append(taskRow(t),back)
-  if(t.max_attempts!=null)ws.append(el('p',t.attempts+' of '+t.max_attempts+' attempts used · up to '+many(t.max_seconds,'second')+' each'+(waiting.length?' · Waiting for '+waiting.join(', '):'')))
-  if(t.workflow||t.inputs?.length)ws.append(el('p',[t.workflow&&'Part of '+t.workflow,t.inputs?.length&&'Last try made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', which is out of date')).join(', ')].filter(Boolean).join(' · ')))
-  if(t.needs_review)ws.append(el('p','Independent review: '+({approved:'approved',changes:'changes requested',waiting:'waiting'}[t.review]||'not yet possible')+(t.failures?' · '+many(t.failures,'failure')+' in a row':'')))
-  for(const r of overview.reviews||[])if(r.task===t.id)ws.append(el('p','Attempt '+r.number+' · '+(r.verdict==='approved'?'approved':'changes requested')+' by '+r.reviewer+': '+r.evidence))
-  if(t.ended_reason)ws.append(el('p','Cancelled: '+t.ended_reason))
-  for(const a of overview.attempts)if(a.task===t.id&&a.has_result)ws.append(resultView(a))
+  const back=el('div','');back.task=t.id;to.append(taskRow(t,from),back)
+  if(t.max_attempts!=null)to.append(el('p',t.attempts+' of '+t.max_attempts+' attempts used · up to '+many(t.max_seconds,'second')+' each'+(waiting.length?' · Waiting for '+waiting.join(', '):'')))
+  if(t.workflow||t.inputs?.length)to.append(el('p',[t.workflow&&'Part of '+t.workflow,t.inputs?.length&&'Last try made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', which is out of date')).join(', ')].filter(Boolean).join(' · ')))
+  if(t.needs_review)to.append(el('p','Independent review: '+({approved:'approved',changes:'changes requested',waiting:'waiting'}[t.review]||'not yet possible')+(t.failures?' · '+many(t.failures,'failure')+' in a row':'')))
+  for(const r of from.reviews||[])if(r.task===t.id)to.append(el('p','Attempt '+r.number+' · '+(r.verdict==='approved'?'approved':'changes requested')+' by '+r.reviewer+': '+r.evidence))
+  if(t.ended_reason)to.append(el('p','Cancelled: '+t.ended_reason))
+  for(const a of from.attempts)if(a.task===t.id&&a.has_result)to.append(resultView(a))
   if(moving&&!['accepted','cancelled'].includes(t.status)){
    const stop=press('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
    stop.className=''
-   ws.append(stop)
+   to.append(stop)
   }
   if(can('owner')&&!overview.controls?.stopped&&t.status==='accepted'){
    const box=el('details','');box.append(el('summary','Open '+t.id+' again'),el('p','Takes back your acceptance, so it can be tried again. Jobs that were built on it have to be done again too. Other jobs stay as they are.'),
     press('Take back and open again',()=>api('tasks/'+t.id+'/reopen',{revision:t.revision})))
-   ws.append(box)
+   to.append(box)
   }
-  if(can('owner')&&spent&&['ready','failed'].includes(t.status)&&t.max_attempts<20)ws.append(press('Allow one more attempt',()=>api('tasks/'+t.id+'/limits',{revision:t.revision,max_attempts:t.max_attempts+1})))
+  if(can('owner')&&spent&&['ready','failed'].includes(t.status)&&t.max_attempts<20)to.append(press('Allow one more attempt',()=>api('tasks/'+t.id+'/limits',{revision:t.revision,max_attempts:t.max_attempts+1})))
   if(moving&&['ready','failed'].includes(t.status)&&!waiting.length&&!spent&&!t.held&&!t.waits){
    const attempt=(provider,outcome)=>api('tasks/'+t.id+'/attempt',{revision:t.revision,provider,outcome,evidence:'Scripted '+outcome+' sample',command:'sample button'})
-   ws.append(press('Record sample failure',()=>attempt('codex','failed')),press('Record sample pass',()=>attempt('claude','passed')))
+   to.append(press('Record sample failure',()=>attempt('codex','failed')),press('Record sample pass',()=>attempt('claude','passed')))
   }
-  if(can('owner')&&t.held&&t.status==='failed')ws.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
-  if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))ws.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
+  if(can('owner')&&t.held&&t.status==='failed')to.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
+  if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))to.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
+ }
+ for(const t of byNeed(overview.tasks))drawJob(ws,t,overview)
+ if(overview.older_tasks){
+  // Closed long ago. Each press shows the next 50, so years of them do not hold up everything else.
+  // The answers hold every closed task, also those above. A task that was drawn is passed over, and what was read beyond 50 waits for the next press.
+  const more=el('div',''),n=el('button','Show older closed tasks'),said=el('p',many(overview.older_tasks,'older closed task')+(overview.older_tasks===1?' is':' are')+' not listed.'),shown=new Set(overview.tasks.map(t=>t.id));let before=null,ended=false,held=[]
+  said.setAttribute('role','status');said.tabIndex=-1;more.older=true;more.append(said,n)
+  n.onclick=async()=>{const at=document.activeElement===n;n.disabled=true
+   try{
+    while(held.length<=50&&!ended){
+     const page=await api('tasks'+(before?'?before='+before:''),undefined,false,10);if(old())return
+     for(const t of page.tasks)if(!shown.has(t.id)){shown.add(t.id);held.push([t,page])}
+     before=page.before;ended=!before
+    }
+    const box=el('div','');for(const [t,page] of held.splice(0,50))drawJob(box,t,page)
+    for(const c of [...box.children]){c.section='Work';c.hidden=tab!=='Work';ws.insertBefore(c,more)}
+    if(wm.textContent.includes(' is not listed yet. '))wm.textContent=''      // it asked for this press
+    linkTasks();n.hidden=!held.length;said.textContent=held.length?'More are not listed yet.':'Every closed task is listed.'
+   }catch(e){if(!old())said.textContent='The older tasks could not be read. '+e.message}
+   finally{n.disabled=false;if(at&&!old()&&document.activeElement===document.body)(n.hidden?said:n).focus({preventScroll:true})}}
+  ws.append(more)
  }
  if(overview.schedules?.length)ws.append(...scheduleView(overview.schedules))
  if(overview.modes)ws.append(...modeView(overview.modes,overview.pool,can('owner'),overview.presence))
@@ -118,7 +139,7 @@ async function refresh(first){
   if(p.paused)ws.append(action('Resume '+p.name,()=>api('providers/'+p.name+'/resume',{revision:p.revision})))
  }
  const raw=el('details','')
- raw.append(el('summary','All attempts as data'),el('pre',JSON.stringify(overview.attempts,null,2)))
+ raw.append(el('summary',overview.older_tasks?'The attempts of these tasks as data':'All attempts as data'),el('pre',JSON.stringify(overview.attempts,null,2)))
  ws.append(raw)
  place('Work')
  // Without practice parts the pretend home is left out, and Home holds what is real: the way to the desktop and the radio.

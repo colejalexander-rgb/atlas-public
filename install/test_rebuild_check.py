@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parent.parent
 def answers(**changed):
     row = lambda i:dict(id=i,title="Made-up Secret Title")
     held = {"ledger/records":dict(records=json.dumps(dict(balance="1234.56"))),"ledger/settings":dict(settings='{"words":{}}',at="2026-12-30"),
-        "job-search/settings":dict(revision=1,settings={},problem=None),"job-search/searches":dict(revision=0,searches=None,problem=None),
+        "job-search/settings":dict(revision=1,settings={},problem=None),"job-search/searches":dict(revision=0,searches=None,problem=None),"job-search/apply/answers":dict(revision=0,answers=[],note=""),
         "gig/shifts":dict(shifts=[],removed=[],settings={}),
         "burble":dict(simulated=False,revision=2,settings={},places_revision=1,places=[],fetching=True)}
     for kind in ("postings","decisions","passes","ratings","locals"):
@@ -25,7 +25,7 @@ class Check(unittest.TestCase):
         self.assertEqual([True]*6,list(same.values()),"whether it may ask outside is not part of what it holds")
         for name,path,new in (("finance records","ledger/records",dict(records="{}")),("finance settings","ledger/settings",dict(settings=None,at=None)),
                 ("job postings with decisions","job-search/records/decisions?limit=1000&after=1",dict(rows=[],yours=[],after=None)),
-                ("job settings","job-search/searches",dict(revision=1,searches={},problem=None)),("shifts","gig/shifts",dict(shifts=[{}],removed=[],settings={})),
+                ("job settings","job-search/searches",dict(revision=1,searches={},problem=None)),("job settings","job-search/apply/answers",dict(revision=1,answers=[],note="")),("shifts","gig/shifts",dict(shifts=[{}],removed=[],settings={})),
                 ("Burble settings","burble",dict(answers()("burble"),places=[{}]))):
             got = dict(c.compare(answers(),answers(**{path:new})))
             self.assertEqual({name},{k for k,v in got.items() if not v},name)

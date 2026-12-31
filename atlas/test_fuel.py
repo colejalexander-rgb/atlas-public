@@ -128,7 +128,7 @@ class Fuel(ApiCase):
         self.set(); self.read(90); self.ok("phone","tasks",id="long",title="x"); lease = self.ok("robot","workers/claim",task_id="long",revision=1,adapter="claude")["lease_id"]
         self.clock += 1; self.read(0); self.ok("robot","workers/heartbeat",lease_id=lease)
     def test_a_database_from_before_the_gauge_opens(self):
-        self.get("owner","overview"); self.sql("DROP TABLE fuel"); self.sql("ALTER TABLE cost_readings DROP COLUMN short_left_pct"); self.sql("ALTER TABLE cost_readings DROP COLUMN short_resets_at")
+        self.get("owner","overview"); self.sql("DROP TABLE fuel"); self.sql("DROP INDEX cost_readings_short_left_pct"); self.sql("ALTER TABLE cost_readings DROP COLUMN short_left_pct"); self.sql("ALTER TABLE cost_readings DROP COLUMN short_resets_at")
         import storage; storage._initialized = None; self.assertFalse(self.gauge()["enabled"]); self.set(); self.read(90); self.assertIsNone(self.claim())
 
 if __name__=="__main__": unittest.main()

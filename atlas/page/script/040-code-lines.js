@@ -1,5 +1,5 @@
 const count=v=>v==null?'unknown':v.toLocaleString()
-// Lines of code over time (LOC-01). Counted when Atlas was built, so nothing here reads Git.
+// Lines of code over time (LOC-01). Counted when Atlas was built, or sent by the reader from main. Nothing here reads Git.
 const codeFolds=new Set()
 const codeDay=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})
 const atTime=t=>new Date(t*1000).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})
@@ -26,6 +26,11 @@ function codeChart(trend){
  ends.className='row';ends.append(el('small',codeDay(first)),el('small',codeDay(trend.at(-1)[0])))
  return [frame,ends,read]
 }
+// Where the figures come from: the reader's last count of main, or the one made with this copy.
+function codeFrom(data){
+ if(data.checked!=null)return (Date.now()/1000-data.checked>3600?'GitHub has not been checked since '+atTime(data.checked)+'.':'Follows main on GitHub, last checked '+atTime(data.checked)+'.')+(data.built?' This copy of Atlas runs revision '+data.built+'.':'')
+ return data.recorded?'This copy could not count its own history, so these are the figures recorded on '+codeDay(data.read)+'.':'Counted '+atTime(data.read)+', when this copy of Atlas was built.'
+}
 function codeView(data){
  if(!Array.isArray(data?.trend?.[0])||!Array.isArray(data.rows))return []
  const trend=data.trend,total=trend.at(-1)[1],percent=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
@@ -33,9 +38,9 @@ function codeView(data){
  const utcDay=d=>new Date(d+'T00:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
  const daily=(data.days||[]).map(([d,n],i,all)=>item(utcDay(d),n.toLocaleString(),i?(n<all[i-1][1]?'−':'+')+Math.abs(n-all[i-1][1]).toLocaleString()+' that day':'')).reverse()
  return [el('h2','Lines of code'),big,
-  el('p','Revision '+data.revision+' of '+atTime(data.at)+'. '+(data.recorded?'This copy could not count its own history, so these are the figures recorded on '+codeDay(data.read)+'.':'Counted '+atTime(data.read)+', when this copy of Atlas was built.')),
+  el('p','Revision '+data.revision+' of '+atTime(data.at)+'. '+codeFrom(data)),
   ...codeChart(trend),
-  el('p','Physical lines of Python, JavaScript, HTML, shell and PowerShell, with tests and blank lines.'+(data.joined?' Up to '+codeDay(data.joined)+' the history comes from the private archive.':'')),
+  el('p','Physical lines of Python, JavaScript, HTML, CSS, shell and PowerShell, with tests and blank lines.'+(data.joined?' Up to '+codeDay(data.joined)+' the history comes from the private archive.':'')),
   codeFold('Lines by day (UTC)',...daily),
   codeFold('By model',el('p','Estimates from the credit on each pull request. Removed counts deletions made by that model. Retained is how much of its own work remains.'),
    ...data.rows.map(([name,added,removed,left])=>item(name,percent(left,total),

@@ -4,4 +4,6 @@
 /* Daily spending. The picked day has a lighter ground behind its bar. */
 .bars .row{flex-wrap:wrap}.bars .loc{padding-top:6px}.bars .reading{font-variant-numeric:tabular-nums;font-weight:500;overflow-wrap:anywhere}.bar{fill:var(--accent)}.bar-at{fill:var(--wash);stroke:var(--soft);vector-effect:non-scaling-stroke}.bar-none{fill:var(--line)}.bar-mean{stroke:var(--soft);stroke-width:1.5;stroke-dasharray:5 4}#fin thead td{border:0}
 #fin .wide{overflow-x:auto}#fin .months small{display:block}#fin .months th span{white-space:nowrap}#fin .months :is(th,td){padding-left:6px}#fin .months :is(th,td):first-child{padding-left:0}#fin .months tbody tr:first-child>*{font-weight:400}
+/* Loans. */
+#fin .extra{margin-top:12px;border-top:1px solid var(--line)}#fin .extra .field{max-width:220px;margin-bottom:6px}#fin .extra .item b{white-space:nowrap}
 @media(forced-colors:active){.bar{fill:CanvasText}.bar-at{fill:Canvas;stroke:Highlight}.bar-none{fill:GrayText}.bars .loc-grid,.bar-mean{stroke:CanvasText}}

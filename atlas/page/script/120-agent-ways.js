@@ -136,8 +136,8 @@ function byNeed(tasks){
  const rank=t=>['accepted','cancelled'].includes(t.status)?2:jobState(t)[1]?0:1
  return [...tasks].reverse().sort((a,b)=>rank(a)-rank(b))
 }
-function taskRow(t){
- const [state,,why]=jobState(t),last=overview.attempts.filter(a=>a.task===t.id).at(-1)
+function taskRow(t,from=overview){
+ const [state,,why]=jobState(t),last=from.attempts.filter(a=>a.task===t.id).at(-1)
  return item(t.title,state,why&&why+'.',last?'Last try '+(last.recorded_at?moment(last.recorded_at):'at an unknown time')+': '+last.evidence:'Not tried yet.',t.id+' · revision '+t.revision)
 }
 // What the owner can decide about a job that waits for them. Used where Work is hidden, so the decision is never out of reach.
@@ -152,12 +152,12 @@ function limitOf(name){const g=(asRead().fuel||[]).find(g=>g.provider===name);re
 // Every try of an agent, the newest first: what it was made from, what came out and on which provider it ran.
 function runList(a){
  const at=x=>x.recorded_at??(Date.parse(x.at)/1000||0),mine=[...(asRead().attempts||[]),...asRead().reviews||[]].filter(x=>x.agent===a.id).sort((x,y)=>at(y)-at(x)),box=el('details',''),key='runs '+a.id
- const top=el('summary','Runs, '+mine.length);top.key=key;box.append(top,...mine.slice(0,20).map(x=>{
+ const top=el('summary',(overview.older_tasks?'Newest runs, ':'Runs, ')+mine.length);top.key=key;box.append(top,...mine.slice(0,20).map(x=>{
   const t=crew.tasks.find(t=>t.id===x.task)
   if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,at(x)?moment(at(x)):'at an unknown time')
   const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
   const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
-  if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20?[el('p','And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
+  if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20||overview.older_tasks&&mine.length?[el('p',overview.older_tasks?'Older ones are not listed here.':'And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
  box.open=opened.has(key);box.ontoggle=()=>{if(box.isConnected)box.open?opened.add(key):opened.delete(key)}
  return box
 }
@@ -177,9 +177,9 @@ async function loadTalk(more=0){
  }catch(e){if(old())return;crew.talk={error:e.message}}
  drawTalk()
 }
-function lostAgents(why){crew.data=crew.talk=crew.ways=null;crew.read.clear();crew.drawn='';crew.asked++;crew.listed++;agentsBox.replaceChildren(...(why?[el('h2','Agents'),el('p',why)]:[]))}
+function lostAgents(why){lostAdvisors(why&&'The advisors are not current either.');crew.data=crew.talk=crew.ways=null;crew.read.clear();crew.drawn='';crew.asked++;crew.listed++;agentsBox.replaceChildren(...(why?[el('h2','Agents'),el('p',why)]:[]))}
 async function loadAgents(){
- await askAgents()
+ await Promise.all([askAgents(),loadAdvisors()])
  // A press rebuilds the section. The keyboard goes to the switch, which has another name by now, or to the agent just saved.
  if(!crew.back||!crew.data)return
  const back=crew.back;crew.back=''

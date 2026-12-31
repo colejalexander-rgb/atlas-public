@@ -31,6 +31,9 @@ RESET = dict(
     readings="An old host reading is not its health now",
     service_latest="An old reading of a service is not its state now",
     change_latest="Its last reading of GitHub is not how the changes stand now",
+    advisors="An advisor switched off or signed out since the backup would be on again, and questions asked since are not counted",
+    advisor_questions="A question still waiting or being asked then could be sent a second time",
+    change_public="A project closed since the backup would still count as public",
     updates="An older yes to update by itself would still count",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
@@ -99,6 +102,8 @@ KEEP = dict(
     job_staged="Parts of an unfinished import. Nothing reads them, and the next import clears them",
     job_import="How far the last import came. It takes parts from the owner only",
     job_searches="The owner's own employers and searches. Fetching stays off until the owner switches it on",
+    job_answers="The owner's own answers for application forms and the wording of a follow-up. Atlas sends none of it",
+    job_copies="Postings as they read when the owner applied",
     job_fetch="How the last fetch went, with its times",
     job_fetched="Which postings Atlas fetched itself. It allows nothing",
     job_dropped="IDs of postings the rules dropped, with the date",
@@ -128,7 +133,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_fetch job_fetched job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_fetch job_fetched job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
@@ -174,6 +179,9 @@ def check(src,dst):
                 if "readings" in tables: b.execute("DELETE FROM readings")
                 if "service_latest" in tables: b.execute("DELETE FROM service_latest")
                 if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
+                if "advisors" in tables: b.execute("UPDATE advisors SET enabled=0,agreed=NULL,signed=NULL,restored=?,revision=revision+1",(datetime.now(timezone.utc).timestamp(),))
+                if "advisor_questions" in tables: b.execute("UPDATE advisor_questions SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state IN ('waiting','asking')")
+                if "change_public" in tables: b.execute("UPDATE change_public SET public=0")
                 if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")
                 if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
                 for gone in ("passkey_code","passkey_sessions"):
