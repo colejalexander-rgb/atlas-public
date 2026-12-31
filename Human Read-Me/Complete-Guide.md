@@ -1,6 +1,6 @@
 # The complete Atlas guide
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 All the Human Read-Me pages in one file.
 
@@ -625,7 +625,7 @@ If you are stuck, take a screenshot without the token in it and show it to an as
 
 ## 3. Your apps
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
