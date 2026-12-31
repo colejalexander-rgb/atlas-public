@@ -243,6 +243,32 @@ class Importing(ApiCase):
         self.assertNotRegex(said,"Seed Packer|Sample Gardens|Pack seeds"); self.assertEqual([0]*5,self.held())
         self.assertIn("without --url",self.command(self.copy,"--compare-ratings",private,"--url","http://localhost",code=1))
         s = own(); del s["rating"]; private.write_text(json.dumps(s)); self.assertIn("no rating part",self.command(self.copy,"--compare-ratings",private,code=1))
+    def test_how_rare_each_word_is(self):
+        """JOB-09 RATE-8 and RATE-9. Counted over every active posting of the older app, also those it did not keep, each once."""
+        texts = {1:"Ferns and moss.",2:"Ferns and moss.",3:"Ferns.",4:None,5:"Tulips."}
+        posts = [one(n,description=t,**({2:dict(duplicate_of=f"{1:012x}"),5:dict(active=0)}.get(n,{}))) for n,t in texts.items()]
+        parts = json.dumps(dict(actionable=58,skill_fit=10,compensation=50,trajectory=62,sustainability=64))
+        self.write(dict(postings=posts,ratings=[rated(1,eligible=1,senior=0,family="plants",salary_lane="unknown",loc_weight=0.9,rule_components=parts,rule_verdict="maybe"),rated(3,passed=0),rated(4,passed=0),rated(5)]))
+        private = self.copy.parent/"mine.json"; s = own(); private.write_text(json.dumps(s)); before = self.copy.read_bytes()
+        said = self.command(self.copy,"--rarity",private); self.assertIn("3 postings counted, 2 different words kept",said); self.assertNotRegex(said,"(?i)ferns|moss")
+        made = json.loads(private.read_text(encoding="utf-8")); self.assertEqual(dict(postings=3,other=0,words=dict(ferns=2,moss=1)),made["rating"].pop("rarity")); self.assertEqual(s,made)
+        self.assertEqual(before,self.copy.read_bytes()); self.assertEqual(["copy.db","mine.json"],sorted(os.listdir(self.copy.parent)))
+        with patch.object(imp.rating,"stored",wraps=imp.rating.stored) as used: self.assertIn("by the counts in the settings",self.command(self.copy,"--compare-ratings",private))
+        self.assertEqual((3,2,0),(used.call_args[0][4][0],used.call_args[0][4][1]["ferns"],used.call_args[0][4][1]["tulips"]))
+        self.assertRegex(self.command("--settings",private),"(?s)are complete.*made-up example one","Real counts do not hide that the rest is made up")
+        private.write_text(json.dumps(s)); self.assertIn("by the postings taken",self.command(self.copy,"--compare-ratings",private))
+        for words in (("--url","http://localhost"),("--compare-ratings",private),("--update",),("--replace-settings",),("--replace-searches",)): self.assertIn("with a copy alone",self.command(self.copy,"--rarity",private,*words,code=1))
+        for name in ("--rarity","--compare-ratings"): self.assertIn("without --url" if name[2]=="c" else "with a copy alone",self.command(self.copy,name,"","--url","http://localhost",code=1),"An empty name is not an import")
+        self.assertIn("with a copy alone",self.command("--settings",private,"--rarity",private,code=1))
+        for stop in (patch.object(imp.os,"replace",side_effect=OSError(28,"No space left on device")),patch.object(imp.shutil,"copymode",side_effect=PermissionError(13,"Permission denied"))):
+            with stop: self.assertIn("could not be written",self.command(self.copy,"--rarity",private,code=1))
+            self.assertEqual(json.dumps(s),private.read_text(),"Never half written"); self.assertEqual(["copy.db","mine.json"],sorted(os.listdir(self.copy.parent)))
+        with patch.object(imp.rating,"rarity",side_effect=lambda texts:(list(texts),self.copy.write_bytes(before+b"x"),dict(postings=3,other=0,words=dict(ferns=2)))[2]): self.assertIn("being changed",self.command(self.copy,"--rarity",private,code=1))
+        self.assertEqual(json.dumps(s),private.read_text()); self.copy.write_bytes(before)
+        c = sqlite3.connect(self.copy); c.execute("UPDATE jobs SET description=x'ff00' WHERE active=0"); c.commit(); c.close(); self.command(self.copy,"--rarity",private); private.write_text(json.dumps(s))
+        c = sqlite3.connect(self.copy); c.execute(f"UPDATE jobs SET description=x'ff00' WHERE id='{3:012x}'"); c.commit(); c.close(); self.assertIn("not text",self.command(self.copy,"--rarity",private,code=1)); self.copy.write_bytes(before)
+        broken = json.dumps(dict(s,rating=dict(s["rating"],lens="quick"))); private.write_text(broken); self.assertIn("left as it was",self.command(self.copy,"--rarity",private,code=1)); self.assertEqual(broken,private.read_text())
+        del s["rating"]; private.write_text(json.dumps(s)); self.assertIn("no rating part to put",self.command(self.copy,"--rarity",private,code=1))
     def test_only_a_safe_address(self):
         for url,ok in {"https://atlas.example":1,"http://localhost:8080":1,"http://127.0.0.1:1":1,"http://atlas.example":0,"http://localhost.example":0,"localhost:80":0,"http://localhost:x":0,"":0,"https://":0}.items(): self.assertEqual(bool(ok),imp.safe(url),url)
 

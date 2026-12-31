@@ -187,7 +187,8 @@ def rate_found():
         basis = digest(json.dumps([revision,lessons]))
         every = state(c).get("rated")!=basis
         ids = [id for id, in c.execute("SELECT f.id FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.added=1 AND (? OR r.rank IS NULL)",(every,))]
-    stock = scoring.stock(listed_texts()) if ids and any(settings["rating"].get("resumes",{}).values()) else None
+    stock = None
+    if ids and any(settings["rating"].get("resumes",{}).values()): stock = scoring.kept_stock(settings) or scoring.stock(listed_texts())
     failed = 0
     for start in range(0,len(ids),BATCH):
         with store() as c: jobs = [job for id in ids[start:start+BATCH] if (job := held_job(c,id))]
