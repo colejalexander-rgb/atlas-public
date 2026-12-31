@@ -167,6 +167,8 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from a file.
 2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
 
+Once Atlas runs, the owner can also change the employers and the search words on the page, under **Where Atlas looks** (JOB-20), without a file.
+
 Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
 
 **LinkedIn and Indeed** are a switch of their own, also off by default and only for the owner to turn on. Both sites forbid automated reading in their terms. They see the home's internet address and the search words, never a sign-in. If they object, the likely result is that they refuse this address for a while, also in the owner's own browser. Atlas asks slowly, about once a day, and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).

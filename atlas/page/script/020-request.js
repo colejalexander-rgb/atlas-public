@@ -42,7 +42,7 @@ async function api(path,body,repeatable=false,seconds=0){
    options.body=pendingWrites.get(key)
  }
  // Only a request that keeps nothing may be given up on a timer.
- const keeps=body&&path!=='gig/offer'&&path!=='job-search/find'&&path!=='job-search/limits/try'
+ const keeps=body&&path!=='gig/offer'&&path!=='job-search/find'&&path!=='job-search/limits/try'&&path!=='job-search/places/look'
  if(seconds&&!keeps)options.signal=AbortSignal.timeout(seconds*1000)
  let r,data
  try{r=await fetch('/v1/'+path,options);data=await r.json()}
