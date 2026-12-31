@@ -230,8 +230,8 @@ def advice_for(task:str,authorization:str|None=Header(None)):
     """The newest answer to what this sign-in asked about one job, for that job's next attempt, or none."""
     with store(False) as c:
         actor = authenticate(c,authorization,"worker")
-        for q in c.execute("SELECT * FROM advisor_questions WHERE asker=? AND state='answered' AND instr(cause,?) ORDER BY seq DESC",(actor,f":{task}:")):
-            if q["cause"].split(":",1)[1].rsplit(":",1)[0]==task: return filed(q)
+        for seq,cause in c.execute("SELECT seq,cause FROM advisor_questions WHERE asker=? AND state='answered' AND cause NOT LIKE 'owner:%' ORDER BY seq DESC",(actor,)):
+            if cause.split(":",1)[1].rsplit(":",1)[0]==task: return filed(find(c,seq))
         return dict(name=None,text=None)
 
 @router.post("/ask")
