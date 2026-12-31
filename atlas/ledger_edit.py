@@ -130,7 +130,10 @@ class Loan(Strict):
     op:Literal["loan"]
     id:str|None=Field(default=None,min_length=1,max_length=600)     # None adds one
     item:Owed|None=None                                             # None removes it
-CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan,Field(discriminator="op")])
+class Travel(Strict):
+    op:Literal["travel"]
+    spending:bool=Field(strict=True)            # whether hotels and flights count as spending, not as work travel
+CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan|Travel,Field(discriminator="op")])
 
 def read(files,path):
     node = files
@@ -268,7 +271,11 @@ def loan(files,given):
     if not str(was.get("id") or "").strip(): new["id"] = id       # without one the figures skip it
     if given.id and shape.same({**was,**new},was): return "loan",[]
     return "loan",[(path,[{**was,**new,"updatedAt":stamp()}])]
-OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan)
+def travel(files,given):
+    path = (SETTINGS,"profile"); was = held(files,path,dict)
+    # Where no profile is held the whole of it is new, so that undo leaves none behind.
+    return "travel",[((*path,"autoWorkTravel"),[not given.spending]) if was else (path,[dict(autoWorkTravel=not given.spending)])]
+OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel)
 
 class Undo(Request):
     version:str=Field(min_length=1,max_length=64)     # of what the page showed

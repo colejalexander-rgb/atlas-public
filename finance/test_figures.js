@@ -289,3 +289,24 @@ test("texts that were asked for before are kept until they are forgotten, and gi
   const { forget, normalizeText, merchantKey } = require("./figures.js").parts, ask = () => [normalizeText("  Paper   SHOP "), normalizeText(null), normalizeText(12), merchantKey({ description: "POS Paper Shop 0042" }), merchantKey({})];
   const first = ask(); assert.deepEqual(first, ["paper shop", "", "12", "paper shop", ""]); assert.deepEqual(ask(), first); forget(); assert.deepEqual(ask(), first);
 });
+
+const sumOf = (f) => Math.round(f.transactions.filter((x) => x.kind === "expense" && x.status === "posted").reduce((sum, x) => sum + x.amount * 100, 0)) / 100;
+test("TRAVEL-1 asks about 5,000 rows without cleaning 5,000 marks for each of them", () => {
+  const rows = Array.from({ length: 5000 }, (_, i) => row(`t${i}`, "1.00", i % 2 ? "Harbour Hotel" : "Paper shop")), overrides = Object.fromEntries(rows.map((r) => [`old-${r.id}`, "expense"]));
+  const started = Date.now(), f = work(set({ rows, settings: { profile: { autoWorkTravel: true }, overrides } }));
+  assert.equal(f.travel.rows, 2500); assert.ok(Date.now() - started < 10000);
+});
+test("TRAVEL-1 and TRAVEL-2 what the travel rule leaves out, and what it counts once it is off", () => {
+  const rows = [row("h", "90.00", "Hotel"), row("air", "210.50", "Some Airlines", { date: "2026-11-02" }), row("mine", "40.00", "Hotel", { date: "2026-12-20" }), row("w", "30.00", "Hotel", { date: "2026-12-21" }),
+    row("back", "-15.00", "Hotel"), row("pend", "7.00", "Hotel", { status: "pending" }), row("s", "9.00", "Paper shop"), row("fund", "50.00", "Online transfer Hotel fund"), row("card", "-8.00", "Hotel refund", { accountId: "k" }), row("credit", "-6.00", "Hotel", { accountId: "k" })], accounts = [account("a", "100.00"), card("k", "-10.00")];
+  const ask = (on) => work(set({ rows, accounts, settings: { profile: { autoWorkTravel: on }, overrides: { mine: "expense", w: "reimbursable" } } })), before = ask(true), after = ask(false);
+  const what = { rows: 2, refunds: 1, total: 292.5, stray: 2, strayTotal: 21 };
+  assert.deepEqual(before.travel, { on: true, ...what }); assert.deepEqual(after.travel, { on: false, ...what });
+  assert.deepEqual(["fund", "back", "card", "credit"].map((id) => after.transactions.find((x) => x.id === id).kind), ["transfer", "income", "expense", "unresolved_credit"]);
+  assert.equal(sumOf(after) - sumOf(before), 292.5);
+  const kind = (f, id) => f.transactions.find((x) => x.id === id).kind;
+  assert.deepEqual(["h", "air", "mine", "w", "s"].map((id) => kind(before, id)), ["reimbursable", "reimbursable", "expense", "reimbursable", "expense"]);
+  assert.deepEqual(["h", "air", "mine", "w", "s"].map((id) => kind(after, id)), ["expense", "expense", "expense", "reimbursable", "expense"]);
+  assert.equal(after.lastMonth.value.headline - before.lastMonth.value.headline, 210.5); assert.deepEqual(after.accounts, before.accounts); assert.deepEqual(after.netWorth, before.netWorth);
+  assert.equal(work(set({ rows }), without("profile.autoWorkTravel")).travel, null);
+});
