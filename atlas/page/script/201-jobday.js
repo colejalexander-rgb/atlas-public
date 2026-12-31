@@ -170,16 +170,16 @@ async function doJob(p,change,done,undo){
  try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
  catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
  if(current!==session)return
- jobs.told=told||{text:'Atlas did not answer. '+name+' may be saved or not. This says so once Atlas answers.'};jobs.settle=told?null:press
+ jobs.told=told||{text:'Atlas did not answer. '+(undo?'The undo of '+name+' may have gone through or not':name+' may be saved or not')+'. This says so once Atlas answers.'};jobs.settle=told?null:press
  await loadJobs(true)
  if(current===session)loadHunt()
 }
 // Whether a press was kept is asked and not guessed. A lost press is settled by the next reading that gets through.
 async function settleJob(){
- const s=jobs.settle,current=session,d=await postingOf(s.id).catch(e=>{if(s.sure)return null;throw e})
+ const s=jobs.settle,current=session,d=await postingOf(s.id).catch(e=>{if(s.sure||!e.lost)return null;throw e})
  if(current!==session||jobs.settle!==s)return
  const c=d?.change,now=c?.decision;jobs.settle=null
- if(!s.sure&&!(s.undo?c.version!==s.version:now?.status===s.change.status&&(!s.change.next_action||now.next_action===s.change.next_action))){jobs.told={text:s.name+' was not saved. Press again.',undo:s.undo};return}
+ if(!s.sure&&!(s.undo?c&&c.version!==s.version:now?.status===s.change.status&&(!s.change.next_action||now.next_action===s.change.next_action))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
  jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
