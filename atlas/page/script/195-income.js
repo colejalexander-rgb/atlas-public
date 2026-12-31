@@ -45,9 +45,9 @@ const sheet={now:null,typed:false}
 function sheetForm(button,build,send){
  const f=gigForm('',button,async()=>{
   const current=session,mine=me.turn
-  try{const said=await send(me);if(current!==session||mine!==me.turn)return;shutSheet(me);await loadPlans();if(current!==session)return
+  try{const said=await send(me);if(current!==session||mine!==me.turn)return;shutSheet(me);const shown=await loadPlans();if(current!==session)return
    // What was read before the save says nothing about it. A form opened meanwhile keeps the keyboard.
-   plans.views.told.textContent=plans.lost?'Saved. The list could not be read again yet.':typeof said==='function'?said():said;if(!sheet.now)plans.views.told.focus()}
+   plans.views.told.textContent=plans.lost?'Saved. The list could not be read again yet.':typeof said!=='function'?said:shown?said():'Saved.';if(!sheet.now)plans.views.told.focus()}
   catch(e){if(current===session&&e.lost){me.f.go.textContent='Try again';throw Error(lostText)}throw e}
  }),me={f,n:{},turn:0,button}
  build(me);const close=el('button','Clear and close');close.type='button';close.onclick=()=>{if(f.go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}const back=me.from;shutSheet(me);loadPlans();(back?.isConnected?back:plans.views.told).focus()}
@@ -82,12 +82,13 @@ function planLine(p){
  if(p.stage==='stopped')return p.outcome||''
  return p.own&&p.lacking.length?many(p.lacking.length,'thing')+' missing before it can start':p.next_step||''
 }
+// True when this very answer is what is shown. A newer read may have overtaken it.
 async function loadPlans(){
  const current=session,mine=++plans.asked,old=()=>current!==session||mine!==plans.asked
  try{
-  const d=await api('income?today='+today(),undefined,false,10);if(old())return;if(!d.experiments)throw Error('Atlas sent nothing to show.')
+  const d=await api('income?today='+today(),undefined,false,10);if(old())return false;if(!d.experiments)throw Error('Atlas sent nothing to show.')
   plans.data=d;plans.lost='';plans.read=new Date().toLocaleTimeString()
- }catch(e){if(old())return;plans.lost=e.message}
+ }catch(e){if(old())return false;plans.lost=e.message}
  drawPlans();showTag()
  await Promise.all([...plans.open].filter(id=>!plans.lost||!plans.records.has(id)).map(loadRecords))
 }

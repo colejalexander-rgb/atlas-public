@@ -235,7 +235,7 @@ function burOne(){
   }
   if(!f.edited&&f.known!==d.revision)fill()
  }
- f.pick=k=>{f.release();pick.value=String(k);fill();pick.focus({preventScroll:true});f.form.scrollIntoView?.({block:'nearest'})}
+ f.pick=k=>{if(f.go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}f.release();pick.value=String(k);fill();pick.focus({preventScroll:true});f.form.scrollIntoView?.({block:'nearest'})}
  return f
 }
 function forgetBur(){bur.asked++;burBox.replaceChildren();Object.assign(bur,{shown:false,data:null,weather:null,lost:'',missed:'',asking:false,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set()})}
