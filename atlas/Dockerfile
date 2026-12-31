@@ -13,6 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt && mkdir /state && chown 1000
 COPY atlas/*.py atlas/index.html atlas/today.js atlas/chain.js atlas/history.js atlas/loc-baseline.json ./
 COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
+COPY atlas/page ./page
 COPY bridge/bridge.py bridge/sample-GigCheck-shifts.csv /srv/bridge/
 COPY finance/finance.py finance/bills.py finance/figures.js finance/plan.js /srv/finance/
 COPY gigcheck/core.js /srv/gigcheck/

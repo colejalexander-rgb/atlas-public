@@ -2,7 +2,7 @@
 
 *Last edited 30 December 2026.*
 
-plan.js works out the bills, the budget, the missed payments and how long the cash lasts, which is called the runway. The arithmetic is the older finance app's own, so the answers are equal to the cent and the day. It uses figures.js for everything the two share. In a page load figures.js first. Run `node test_plan.js` for the checks. atlas/index.html draws them under Apps > Finance (FIN-04). The missed payments are listed by figures.js in its attention list, so the page only counts them beside it.
+plan.js works out the bills, the budget, the missed payments and how long the cash lasts, which is called the runway. The arithmetic is the older finance app's own, so the answers are equal to the cent and the day. It uses figures.js for everything the two share. In a page load figures.js first. Run `node test_plan.js` for the checks. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance (FIN-04). The missed payments are listed by figures.js in its attention list, so the page only counts them beside it.
 
 `plan(records, owner, { now })` takes the same three things as `figures` and gives four figures. Each has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 

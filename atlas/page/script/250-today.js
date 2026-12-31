@@ -1,0 +1,197 @@
+const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readings · Controls simulated',LIVE_ONLY='Live data'
+// How a card says that it holds sample data. Only what can be seen counts.
+const MARKED=/· (includes )?sample data/
+const marked=()=>[statusBox,$('#hosts'),...ws.children].some(n=>!n.hidden&&MARKED.test(n.textContent))
+// GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
+function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',(resale.data?.items.length||resale.data?.usual.revision>1)&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showControls(data){
+ // Sample cards say so themselves. The header must not call a real reading sample data.
+ showTag(data.live)
+ const can=scope=>data.identity.scopes.includes(scope),rows=[],s=data.controls
+ if(s&&s.stopped)rows.push(el('h2','All work is stopped'),el('p','Stopped '+ago(s.at)+'. New work and every scoped identity are refused. Status readings still arrive.'))
+ if(s&&can('owner')){
+  // Always a new request. Replaying an old stop would change nothing.
+  const stop=action('Stop all work',()=>api('controls/stop',{},true))
+  stop.className='primary danger'
+  rows.push(s.stopped?action('Resume work',()=>api('controls/resume',{revision:s.revision})):stop)
+ }
+ for(const a of data.approvals||[]){
+  // A restart of the pretend desktop and a pause of the pretend resolver are practice too.
+  if(!['waiting','approved'].includes(a.status)||bare&&['restart','dns-pause'].includes(a.action))continue
+  rows.push(el('p',(a.status==='waiting'?'Waiting for approval: ':'Approved until '+new Date(a.expires_epoch*1000).toLocaleTimeString()+', once: ')+a.action+' '+a.target+', asked by '+a.actor))
+  if(can('owner')&&a.status==='waiting')rows.push(action('Approve for 10 minutes',()=>api('approvals/'+a.id+'/approve',{minutes:10})),action('Deny',()=>api('approvals/'+a.id+'/deny',{})))
+  if(!can('owner')&&a.status==='approved'&&a.action==='restart')rows.push(action('Restart once',()=>api('home',{action:'restart',revision:a.revision,approval:a.id})))
+ }
+ controlBox.replaceChildren(...rows)
+}
+if(globalThis.MutationObserver)new MutationObserver(()=>{if(bare&&overview)showTag()}).observe($('#workspace'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']})
+setInterval(()=>(newDay(),checkStatus()),30000)
+document.addEventListener('visibilitychange',()=>{checkStatus();if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview)loadGig()})
+// After midnight the week may be a new one, so an open page reads it again.
+function newDay(){if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview&&gig.data&&gig.data.today!==today())loadGig()}
+async function sampleReadings(){
+ const t=new Date().toISOString(),old=new Date(Date.now()-5*3600000).toISOString()
+ const base={kind:'host',simulated:true,mode:'active',last_attempt:'success',last_attempt_at:t,last_success_at:t,max_age_minutes:5}
+ await api('status/report',{reading:{...base,id:'sample-computer',payload:{condition:'up',cpu_pct:16,memory_pct:44,disk_pct:72,uptime_s:400000,services:[{name:'atlas',state:'running'}],
+  backup:{result:'success',completed_at:old,target_hours:48,restore_verified:true,restore_at:old}}}})
+}
+// Today (ORBIT-01). today.js works out what is said. This reads the parts, draws them and leads to what is named.
+const todayBox=el('div',''),dayBox=el('div',''),hero=el('section',''),heroSaid=el('div',''),mesh=el('canvas',''),pause=el('button','')
+const daily={data:null,read:'',parts:{},why:{},asked:0,drawn:'',all:false,money:null}
+todayBox.id='today';hero.className='hero';dayBox.className='day-cards';mesh.setAttribute('aria-hidden','true');pause.type='button';pause.className='motion'
+hero.append(mesh,heroSaid,pause);todayBox.append(hero,dayBox)
+const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),sameDay=t=>new Date(t*1000).toDateString()===new Date().toDateString(),when=t=>t==null?'at an unknown time':sameDay(t)?'at '+clock(t):moment(t)
+const lastOf=id=>[...ws.children].find(n=>n.task===id)?.previousElementSibling
+// The app that was open before is passed on the way and is no place the owner went to. Back knows the wanted one from the start, also while it loads.
+function goApp(name,then){
+ const mine=trail.app={name}
+ goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b}).finally(()=>{if(trail.app===mine)trail.app=null,been()})
+}
+function goFeature(id){opened.add(id);goTo('Development',()=>{const n=[...featuresBox.children].find(n=>n.feature===id);if(n)n.open=true;return n?.firstChild})}
+// Each row leads to the thing itself, where its buttons are. Today decides nothing.
+function goNeed(n){
+ if(n.kind==='feature')return goFeature(n.id)
+ if(n.kind==='change')return goChange(n.change)
+ if(n.kind==='task'&&!tabs.includes('Work'))return n.agent&&tabs.includes('Agents')?goAgent(n.agent):null
+ if(n.kind==='task')return goTo('Work',()=>{const r=lastOf(n.id);if(r)r.tabIndex=-1;return r})
+ if(n.kind==='job')return goApp('Job Search',()=>{if(!hunt.parts)return null;openPosting(n.id);return hunt.parts.posting.querySelector('button')})
+ if(n.kind==='approval'){const p=[...controlBox.children].find(p=>p.textContent.includes(n.title.replace(/^Allow /,'')));(p?.nextElementSibling||controlBox.firstChild)?.focus();return}
+ goTo('Work')
+}
+// Not every sign-in has the section a row would lead to. Then the row only says it.
+const leads=n=>!['task','schedule'].includes(n.kind)||tabs.includes('Work')||!!n.agent&&tabs.includes('Agents'),way=n=>leads(n)?()=>goNeed(n):null
+const NEEDICON={approval:'Agents',feature:'Development',change:'Development',task:'Work',job:'Job Search',schedule:'Records'}
+// One row that leads somewhere: a symbol, what it is, one line about it and its state.
+function dayRow({key,symbol,title,line,state,tone='',go,more}){
+ const b=el(go?'button':'div',''),words=el('span',''),s=el('em',state);if(go)b.type='button';b.className='day-row '+tone;b.key=key;b.onclick=go
+ words.append(el('b',title),...[line,more].filter(Boolean).map(t=>el('small',t)))
+ if(symbol){const i=el('i','');i.append(icon(symbol));b.append(i)}
+ b.append(words,s);return b
+}
+function dayCard(title,count,link,...rows){
+ const box=el('div',''),top=el('div',''),h=el('h2',title);box.className='day-card';top.className='row'
+ if(count!=null){h.append(' ');const n=el('span',String(count));n.className='much';h.append(n)}
+ top.append(h);if(link){const b=el('button',link[0]);b.type='button';b.key='all '+title;b.onclick=link[1];top.append(b)}
+ box.append(top,...rows);return box
+}
+const plainRow=t=>{const p=el('p',t);p.className='none';return p}
+const AGENT={working:'Working',silent:'No answer','needs you':'Needs you',waiting:'Waiting',idle:'Idle',off:'Off',unknown:'Unknown'}
+function agentLine(a){
+ if(a.job)return (a.job.title)+(a.state==='working'?a.job.since?' · since '+clock(a.job.since):'':a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
+ return a.why||(a.last?'Last: '+(a.last.outcome==='passed'?'passed ':a.last.outcome+' ')+when(a.last.recorded_at):a.state==='off'?'Switched off':'No job yet')
+}
+// Made-up work says so in its row. Without the practice parts nothing else on the page would.
+const sample=n=>n.simulated||n.kind==='task'&&bare?'Simulated · ':''
+// What Today and Agents both say, from the same reading.
+function dayModel(now=new Date(),agents){
+ const p=daily.parts,o=asRead()
+ return AtlasToday.today({o:agents?{...o,crew:agents}:o,features:p.features??null,changes:p.changes?.changes??null,projects:p.changes?.projects,due:p.due?.due??null,state:jobState,lost:!!failed,now:+now,bare,owner:overview.identity.scopes.includes('owner')})
+}
+function drawToday(){
+ if(!overview)return
+ const owner=overview.identity.scopes.includes('owner'),p=daily.parts,now=new Date(),lost=!!failed
+ // Not read yet and could not be read are both unknown. Only the words differ.
+ const wait=k=>!(k in p)&&!lost
+ const t=dayModel(now)
+ const reading=wait('features')||owner&&(wait('changes')||wait('due')),greet=AtlasToday.greeting(now.getHours())
+ const said=JSON.stringify([t,p.due,p.money,daily.why,lost&&failed,daily.read,daily.all,greet,now.toDateString(),reading,wait('money')])
+ if(said===daily.drawn&&dayBox.children.length)return
+ daily.drawn=said
+ const held=todayBox.contains?.(document.activeElement)&&document.activeElement.key
+ // The briefing: how old this is, what needs a look, and the way to the first of it.
+ const date=el('small',now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+(lost?'last read '+daily.read:'read '+daily.read)),h1=el('h1','Good '),i=el('i',greet+'.'),counts=el('div','');h1.append(i);counts.className='counts'
+ const count=(text,key,go,tone)=>{const b=el('button',text);b.type='button';b.key=key;b.className=tone||'';b.onclick=go;counts.append(b)}
+ const some=t.waiting>4&&!daily.all,list=()=>{daily.all=true;drawToday();const n=dayBox.firstChild?.querySelector?.('.day-row,p');if(n){if(n.tagName!=='BUTTON')n.tabIndex=-1;n.focus({preventScroll:true});n.scrollIntoView({block:'center'})}}
+ count(t.waiting?(t.sure||reading?'':'At least ')+t.waiting+(t.waiting===1?' needs a look':' need a look'):reading?'Reading…':t.sure?'Nothing needs a look':'Unknown what needs a look','count needs',list,t.waiting?'hot':'')
+ count(t.working==null?'Agents unknown':many(t.working,'agent')+' working','count agents',()=>goTo(tabs.includes('Agents')?'Agents':'Development'),t.working?'on':'')
+ count(t.blocked==null?(wait('features')?'Development…':'Development unknown'):t.blocked?many(t.blocked,'feature')+' blocked':'No feature blocked','count blocked',()=>{const n=[...dayBox.querySelectorAll?.('.day-row')||[]].find(n=>n.key==='progress '+t.features?.[0]?.id);t.blocked&&n?(n.focus({preventScroll:true}),n.scrollIntoView({block:'center'})):goTo('Development')},t.blocked?'hot':'')
+ const first=t.needs[0],go=el('button',first?'Start review':'');go.type='button';go.className='solid';go.key='start';go.onclick=()=>goNeed(first)
+ const lead=el('p',lost?'Atlas could not be read again. '+failed:first?first.title+(first.line?'. '+first.line:'')+(/[.?!]$/.test(first.line||'')?'':'.'):reading?'Reading what is new.':!t.sure?'A part is not known, so this may not be all.':t.proven?'Last proven: '+t.proven.title+'. '+t.proven.line+' '+when(t.proven.at)+'.':'Nothing waits for you. No proven outcome is recorded yet.')
+ heroSaid.replaceChildren(date,h1,counts,lead,...(first&&leads(first)?[go]:[]))
+ // What needs a look, the most pressing first.
+ const needs=dayCard('Needs attention',t.waiting||null,null,...t.needs.slice(0,some?3:undefined).map(n=>dayRow({key:n.key,symbol:NEEDICON[n.kind],title:n.title,line:sample(n)+n.line,state:n.state,tone:n.rank===2||n.late?'hot':'',go:way(n)})),
+  ...(some?[Object.assign(el('button','Show all '+t.waiting),{type:'button',key:'all needs',onclick:list})]:[]),
+  ...(t.waiting?[]:[plainRow(reading?'Reading…':t.sure?'Nothing waits for you.':'Unknown.')]),
+  ...(t.sure||reading?[]:[plainRow([lost&&'This is from '+daily.read+'.',...[['features','Features'],['changes','Open changes'],['due','Follow-ups']].map(([k,name])=>daily.why[k]&&name+' could not be read. '+daily.why[k]),t.changes?.unread?.length&&'What is open now is not known for '+t.changes.unread.join(', ')+'.'].filter(Boolean).join(' ')||'A part could not be read.')]))
+ needs.classList?.add('wide')
+ const share=f=>{const box=el('span',''),bar=el('span','');box.className='share';for(let i=0;i<Math.min(f.total,24);i++)bar.append(Object.assign(el('i',''),{className:i<Math.round(f.proven/f.total*Math.min(f.total,24))?'got':''}));bar.setAttribute('aria-hidden','true');box.append(bar,el('small',f.proven+' of '+many(f.total,'check')+' proven'));return box}
+ const featureRow=f=>{const b=dayRow({key:'progress '+f.id,title:f.title,line:(f.blocked?'Blocked: '+f.blocked+'. ':'')+f.next+(f.next.endsWith('.')?'':'.'),state:sentence(f.stage),tone:f.blocked?'hot':'',go:()=>goFeature(f.id),more:[f.simulated&&'Sample',f.agents.length&&f.agents.join(', ')+' at work',f.changed&&'changed '+when(f.changed)].filter(Boolean).join(' · ')});if(f.total)b.children[0].append(share(f));return b}
+ // Every blocked feature is listed, because the count above leads here.
+ const shownF=Math.max(4,t.blocked||0)
+ const c=t.changes,named2=new Set(t.needs.map(n=>n.key)),rest=(c?.list||[]).filter(x=>!named2.has('change:'+x.repo+'#'+x.number))
+ const development=dayCard('Development',null,['All development',()=>goTo('Development')],
+  ...(t.features?t.features.slice(0,shownF).map(featureRow):[plainRow(wait('features')?'Reading the features…':'The features could not be read. '+(daily.why.features||''))]),...(t.features?.length>shownF?[plainRow('And '+many(t.features.length-shownF,'more feature','more features')+'.')]:[]),
+  ...(c?.open?[...(t.features?.length?[]:rest.slice(0,4).map(x=>dayRow({key:'open '+x.repo+x.number,title:x.title,line:sample(x)+x.repo+' #'+x.number,state:changeState(x),go:()=>goChange(x)}))),plainRow(many(c.open,'open change')+': '+[c.failed&&c.failed+' failed',c.ready&&c.ready+' ready for you',(c.open-c.failed-c.ready)&&(c.open-c.failed-c.ready)+' waiting or in draft'].filter(Boolean).join(', ')+'.')]:c&&!c.unread.length&&t.features?.length===0?[plainRow('No feature is under way and no change is open.')]:t.features?.length===0?[plainRow(owner&&!c&&!wait('changes')?'No feature is under way. The open changes could not be read.':'No feature is under way.')]:[]))
+ const crewCard=dayCard('Agents',null,tabs.includes('Agents')?['All agents',()=>goTo('Agents')]:null,...t.agents.slice(0,5).map(a=>dayRow({key:'agent '+(a.id||a.name),title:a.name,line:agentLine(a),state:AGENT[a.state],tone:{working:'on','needs you':'hot',silent:'hot'}[a.state]||'',more:a.job?.feature&&'For '+a.job.feature,go:a.id&&tabs.includes('Agents')?()=>goAgent(a.id):tabs.includes('Work')?()=>goTo('Work'):null})),
+  ...(t.agents.length>5?[plainRow('And '+(t.agents.length-5)+' more.')]:t.agents.length?[]:[plainRow('No agent is added yet.')]),...(lost?[plainRow('Whether one works now is unknown.')]:[]),...(t.agents.length?[plainRow('Simulated: only a pretend AI can run.')]:[]))
+ const cards=[needs,development,crewCard]
+ if(owner){
+  const d=p.due,m=p.money
+  cards.push(dayCard('Coming up',null,['Job Search',()=>goApp('Job Search')],...(!d?[plainRow(wait('due')?'Reading the follow-ups…':'The follow-ups could not be read. '+(daily.why.due||''))]:!d.held?[plainRow('Job Search holds no records yet.')]:t.soon.length?t.soon.slice(0,4).map(x=>dayRow({key:'job:'+x.id,symbol:'Job Search',title:x.next_action||'Follow up',line:x.title+' at '+x.company,state:dayText(x.day).replace(/, \d{4}$/,''),go:()=>goNeed({kind:'job',id:x.id})})):[plainRow('No next step is due in the coming week.')])),
+   dayCard('Cash less cards',null,['Finance',()=>goApp('Finance')],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
+ }
+ cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:sample(x)+x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:way(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
+ cards.at(-1).classList?.add('wide')
+ dayBox.replaceChildren(...cards)
+ if(held){const n=[...todayBox.querySelectorAll('button')].find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}
+ drawMesh()
+}
+// The figures take a moment to work out, so they are kept for ten minutes and for the day.
+async function readMoney(){
+ const kept=daily.money;if(kept&&kept.day===today()&&Date.now()-kept.at<6e5)return kept.said
+ const d=await api('ledger/screen',undefined,false,60);if(!d.records)return {held:false}
+ const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date();let f
+ try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;f=FinanceFigures.figures(files,null,{now})}
+ const newest=f.transactions.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,'')
+ const said={held:true,value:f.accounts.value?.position??null,newest,look:f.attention.items.slice(0,2).map(i=>i.text)}
+ daily.money={said,day:today(),at:Date.now()};return said
+}
+// The overview and when it was read belong together, whichever section is open.
+function daySeen(data){daily.data=data;daily.read=clock(Date.now()/1000)}
+const PARTS={features:async()=>(await api('features',undefined,false,10)).features,changes:()=>api('changes',undefined,false,10),due:()=>api('job-search/due?day='+today(),undefined,false,10),money:readMoney}
+async function readDay(names,draw){
+ const current=session,mine=++daily.asked,old=()=>current!==session||mine!==daily.asked
+ await Promise.all(names.map(async name=>{try{const v=await PARTS[name]();if(old())return;daily.parts[name]=v;delete daily.why[name]}catch(e){if(old())return;daily.parts[name]=null;daily.why[name]=e.message}draw();if(name==='due'||name==='money')showTag()}))
+}
+function loadToday(){
+ drawToday()
+ return readDay(overview.identity.scopes.includes('owner')?Object.keys(PARTS):['features'],drawToday)
+}
+function forgetToday(){daily.asked++;Object.assign(daily,{data:null,read:'',parts:{},why:{},drawn:'',all:false,money:null});heroSaid.replaceChildren();dayBox.replaceChildren()}
+// The drawing is only decoration. It rests out of sight, when paused and when the system asks for less motion, and says nothing about activity.
+const calm=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)'),spin={on:true,seen:false,at:0,last:0,frame:0}
+try{spin.on=localStorage.atlasMotion!=='off'}catch{}
+const moves=()=>spin.on&&spin.seen&&!calm?.matches&&!document.hidden&&tab==='Today'
+function showPause(){pause.hidden=!!calm?.matches;pause.textContent=spin.on?'Pause the drawing':'Move the drawing';pause.title=pause.textContent;const box=icon(spin.on?'Pause':'Play');pause.prepend?.(box)}
+pause.onclick=()=>{spin.on=!spin.on;try{localStorage.atlasMotion=spin.on?'on':'off'}catch{}showPause();turnMesh()}
+function drawMesh(){
+ const w=mesh.clientWidth,h=mesh.clientHeight,g=mesh.getContext?.('2d');if(!w||!g)return
+ const d=Math.min(2,devicePixelRatio||1),t=spin.at,{sin,cos,PI}=Math;let seed=7;const random=()=>(seed=(seed*16807)%2147483647)/2147483647
+ if(mesh.width!==Math.round(w*d)||mesh.height!==Math.round(h*d)){mesh.width=Math.round(w*d);mesh.height=Math.round(h*d)}
+ g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h)
+ const s=Math.min(w*.245,h*.83);g.translate(w*(w<560?.857:.773),h*.5);g.rotate(-.34)
+ for(let i=0;i<190;i++){const x=(random()-.5)*w*1.1,y=(random()-.5)*h*1.6;g.fillStyle='rgba(208,217,255,'+Math.max(0,random()*.5+.12*sin(t+i))+')';g.fillRect(x,y,1.3,1.3)}
+ g.globalCompositeOperation='lighter'
+ for(let j=0;j<80;j++){
+  const v=j/79*PI*2,strong=j%8===0;g.beginPath()
+  for(let i=0;i<=144;i++){const a=i/144*2*PI,k=a*3+v+t*.45,r=.74+.155*cos(k)+.075*sin(a*2+t*.33);g.lineTo(s*(r*cos(a)+.055*sin(k)),s*(.64*r*sin(a)+.21*sin(k)+.12*cos(a*2+t*.4)))}
+  g.strokeStyle='rgba('+Math.round(115+65*cos(v))+','+Math.round(120+92*sin(v))+',244,'+(strong?.61:.24)+')';g.lineWidth=strong?.94:.66;g.stroke()
+ }
+ for(let i=0;i<3;i++){
+  const rx=s*(1.13+i*.14),ry=s*(.38+i*.103),q=t*(.25-.04*i)+[.5,2.76,4.6][i],x=rx*cos(q),y=ry*sin(q)
+  g.save();g.rotate(i*.36-.18);g.beginPath();g.ellipse(0,0,rx,ry,0,0,7);g.lineWidth=.72;g.strokeStyle='#b1cfff59';g.stroke()
+  const glow=g.createRadialGradient(x,y,0,x,y,18);glow.addColorStop(0,'#a6bfffaa');glow.addColorStop(1,'#869aff00');g.fillStyle=glow;g.fillRect(x-18,y-18,36,36)
+  g.beginPath();g.arc(x,y,i?2.7:3.8,0,7);g.fillStyle='#eef9ff';g.fill();g.restore()
+ }
+ g.globalCompositeOperation='source-over'
+}
+function turnMesh(){
+ if(spin.frame||!moves())return
+ spin.last=0
+ const step=now=>{if(!moves()){spin.frame=0;return}if(now-spin.last>32){if(spin.last)spin.at+=Math.min(60,now-spin.last)/1000;spin.last=now;drawMesh()}spin.frame=requestAnimationFrame(step)}
+ spin.frame=requestAnimationFrame(step)
+}
+if(globalThis.IntersectionObserver)new IntersectionObserver(all=>{spin.seen=all.at(-1).isIntersecting;turnMesh()}).observe(hero)
+if(globalThis.ResizeObserver)new ResizeObserver(drawMesh).observe(mesh)
+calm?.addEventListener('change',()=>{showPause();turnMesh()});document.addEventListener('visibilitychange',turnMesh)
+showPause()
