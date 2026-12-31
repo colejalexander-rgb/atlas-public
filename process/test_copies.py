@@ -100,7 +100,7 @@ class Image(unittest.TestCase):
     def test_a_folder_copied_whole_arrives_whole(self):
         """Atlas reads some of these files while it runs, so one that is not named would go missing in the image alone."""
         let = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").splitlines() if l.startswith("!")]
-        held = [p.relative_to(ROOT).as_posix() for p in (ROOT/"atlas/adapters").rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+        held = [p.relative_to(ROOT).as_posix() for folder in ("adapters","page") for p in (ROOT/"atlas"/folder).rglob("*") if p.is_file() and "__pycache__" not in p.parts]
         self.assertIn("atlas/adapters/jobsearch/example_searches.json",held)
         self.assertEqual([],[n for n in held if not any(fnmatch(n,p) and n.count("/")==p.count("/") for p in let)])
 
@@ -117,7 +117,7 @@ class Looks(unittest.TestCase):
     """DESIGN.md: the pages that open on their own use Atlas's colors, both themes and 6px corners."""
     def test_the_standalone_pages_match_atlas(self):
         style = lambda text: "".join(re.findall(r"<style>(.*?)</style>",text,re.S)).lower()
-        atlas = style((ROOT/"atlas/index.html").read_text(encoding="utf8"))
+        atlas = "".join(p.read_text(encoding="utf8") for p in sorted((ROOT/"atlas/page/style").glob("*.css"))).lower()
         known = set(re.findall(r"#[0-9a-f]{3,6}\b",atlas))
         for page in ("gigcheck/template.html","gigcheck/GigCheck-Lab.html","finance/finance-demo.html","monitoring/dashboard.html"):
             css = style((ROOT/page).read_text(encoding="utf8"))

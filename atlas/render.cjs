@@ -1,20 +1,13 @@
 // Draw every section of the page from a real overview, with a stand-in for the browser. Layout is not checked here.
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs')
 const data=JSON.parse(fs.readFileSync(0,'utf8'))
-const html=fs.readFileSync('index.html','utf8')
-const code=html.slice(html.indexOf("let session=0"),html.lastIndexOf('</script>'))
+const {libraries,code}=require('./page_parts.cjs')
 function node(tag){return {tag,style:{},children:[],value:'',textContent:'',setAttribute(k,v){this[k]=v},append(...i){this.children.push(...i)},replaceChildren(...i){this.children=i},focus(){}}}
 const nodes={},$=id=>nodes[id]??=node(id)
 const ctx={$,URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:require('node:crypto'),document:{createElement:node,createElementNS:(ns,tag)=>node(tag),addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{toggle(){}}}},
  fetch:async path=>({ok:true,json:()=>data[path.slice(4)]??data[path.slice(4).split('?')[0]]??{}})}
 vm.createContext(ctx)
-vm.runInContext(fs.readFileSync('../gigcheck/core.js','utf8'),ctx)
-vm.runInContext(fs.readFileSync('../finance/figures.js','utf8'),ctx)
-vm.runInContext(fs.readFileSync('../finance/plan.js','utf8'),ctx)
-vm.runInContext(fs.readFileSync('../burble/weather.js','utf8'),ctx)
-vm.runInContext(fs.readFileSync('today.js','utf8'),ctx)
-vm.runInContext(fs.readFileSync('chain.js','utf8'),ctx)
-vm.runInContext(fs.readFileSync('history.js','utf8'),ctx)
+for(const library of libraries)vm.runInContext(library,ctx)
 vm.runInContext(code,ctx)
 const walk=(n,out)=>{if(typeof n==='string'){out.push(n);return out}
  if(n.tag!=='pre'){if(typeof n.textContent==='string')out.push(n.textContent);for(const c of n.children||[])walk(c,out)}return out}
