@@ -37,9 +37,11 @@ const optRaw=p=>JSON.stringify([Object.values(p.fields||{}).map(f=>f.box.value),
 function settingsMoved(from,to,but){
  for(const s of [lim,opt]){if(s===but)continue;if(s.data?.revision===from)s.data.revision=to;for(const p of s===lim?[lim]:Object.values(opt.parts))if(p.before?.revision===from)p.before.revision=to}
 }
+const optPiece=(k,d)=>k==='towns'?{towns:d.towns,unlisted_is_far:d.unlisted_is_far}:{local:d.local}
+// A page whose last press is not answered yet waits for its own next one.
 // clash: what is typed there stands on something that was changed elsewhere since. The next press on Save says so first.
 function optHeld(d){
- for(const [k,p] of Object.entries(opt.parts)){const o=OPTIONS[k];if(p.before&&p.before.revision!==d.revision)p.before=null;if(p.form&&!d.problem&&o.key(o.held(d))!==o.key(o.held(opt.data)))p.clash=true}
+ for(const [k,p] of Object.entries(opt.parts)){const o=OPTIONS[k];if(p.unsure)continue;if(p.before&&p.before.revision!==d.revision)p.before=null;if(p.form&&!d.problem&&o.key(o.held(d))!==o.key(o.held(opt.data)))p.clash=true}
  opt.data=d
 }
 async function loadOptions(k){
@@ -47,8 +49,17 @@ async function loadOptions(k){
  try{d=await api('job-search/options',undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||mine!==opt.asked||Object.values(opt.parts).some(p=>p.busy))return
  if(!d){if(p.form)optSay(k,'Not read again. '+lost);else optAlone(p,el('p','These settings could not be read. '+lost),jobRowOf(jobButton('Try again',()=>loadOptions(k),'options again')));return}
- const typed=Object.keys(opt.parts).filter(optTyped)
- optHeld(d);for(const k of Object.keys(opt.parts))if(!typed.includes(k))fillOption(k)
+ // A press whose answer was lost shows here as saved. What was typed after it stays.
+ const late=[]
+ for(const [j,q] of Object.entries(opt.parts)){
+  const o=OPTIONS[j];if(!q.unsure||d.problem||o.key(o.held(d))!==q.unsure)continue
+  const t=o.value(q),was=o.held(opt.data),back=q.undoing;if(back||t.value&&o.key(t.value)===q.unsure)late.push([j,!back&&was?{value:was,revision:d.revision}:null])
+  else{q.unsure='';q.undoing=false;opt.data={...opt.data,...optPiece(j,d)};q.before=null;optSay(j,'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too, or Put back to see what Atlas holds.')}
+ }
+ for(const [j,before] of late){const q=opt.parts[j];q.unsure='';q.undoing=false;q.before=before;opt.data={...opt.data,...optPiece(j,d)}}
+ const typed=Object.keys(opt.parts).filter(j=>!late.some(([l])=>l===j)&&optTyped(j))
+ optHeld(d);for(const k of Object.keys(opt.parts)){if(!typed.includes(k))fillOption(k,late.some(([l])=>l===k));else optButtons(k)}
+ for(const [j,before] of late)optSay(j,before?'Your earlier press was saved after all.':'Your earlier press was kept after all.')
 }
 function optAlone(p,...n){const held=p.box.contains(document.activeElement);p.box.replaceChildren(...n);if(held&&document.activeElement===document.body)jobFocus()}
 // Drawn again only when it says something new, so that the keyboard stays where it is.

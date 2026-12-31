@@ -266,7 +266,8 @@ def drive_again():
         with store() as c:
             for id in ids[start:start+BATCH]:
                 if not c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone() or not (held := job_store.held(c,"postings",id)): continue      # a copy took it over
-                place = posting.where(as_job(c,held),settings)
+                try: place = posting.where(as_job(c,held),settings)
+                except Exception as error: print("Job drive failed:",type(error).__name__,file=sys.stderr); continue      # the others still get theirs
                 c.execute("UPDATE job_ratings SET bucket=?,loc_note=?,commute_min=? WHERE id=?",(place.bucket,place.note,place.minutes,id)); c.execute("UPDATE job_locals SET commute_min=? WHERE id=?",(place.minutes,id))
     with store() as c: keep(c,{**state(c),"driven":revision})
 def rate_near():
