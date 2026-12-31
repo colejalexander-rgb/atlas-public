@@ -26,18 +26,9 @@ def samples():
     return dict(simulated=True, shifts=count, replay_added=replay,
                 bank_entries=bank, totals=totals, job=vars(job))
 
-def usage(attempts):
-    groups = {}
-    for row in attempts:
-        if not row["simulated"]:
-            continue
-        group = groups.setdefault(row["provider"], [])
-        group.append(row)
-    def total(rows, key):
-        values = [r[key] for r in rows]
-        return None if None in values else sum(values)
-    return [dict(provider=name, attempts=len(rows),
-                 passed=sum(r["outcome"] == "passed" for r in rows),
-                 **{key: total(rows, key) for key in
-                    ("fresh_tokens","cached_tokens","output_tokens","duration_ms")})
-            for name, rows in sorted(groups.items())]
+def usage(c):
+    """Every simulated attempt, added up by provider. A total with one unknown part is unknown."""
+    keys = ("fresh_tokens","cached_tokens","output_tokens","duration_ms")
+    names = ("provider","attempts","passed",*keys)
+    return [dict(zip(names,r)) for r in c.execute(f"""SELECT provider,count(*),sum(outcome='passed'),{','.join(f"CASE WHEN count({k})=count(*) THEN sum({k}) END" for k in keys)}
+        FROM attempts WHERE simulated=1 GROUP BY provider ORDER BY provider""")]

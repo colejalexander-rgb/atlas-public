@@ -1,6 +1,7 @@
 """The walkthrough in DESIGN.md on stopped tasks, in Chromium: which one needs the owner, why, since when and what to press."""
-import json, sys, tempfile, time, urllib.request
-from browser_case import TOKEN, browser, looks, picture, section, server, sideways, sign_in
+import json, sqlite3, sys, tempfile, time, urllib.request
+from contextlib import closing
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -38,6 +39,21 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     now = {t["id"]:t["status"] for t in send("overview")["tasks"]}; expect((now["first"],now["second"])==("ready","ready"),f"opening again: {now}"); send("tasks/first/cancel",dict(revision=next(t for t in send("overview")["tasks"] if t["id"]=="first")["revision"])); send("tasks/second/cancel",dict(revision=next(t for t in send("overview")["tasks"] if t["id"]=="second")["revision"]))
     phone = b.new_page(); sign_in(phone,url,send("identities",dict(name="phone",scopes=["read"]))["token"]); section(phone,"Work"); text = phone.locator("#ws-content").inner_text()
     expect("1 task needs the owner" in text and "you" not in text and phone.get_by_text("Cancel task").count()==0,"a read-only sign-in is told: "+text[:300])
+    # Years of closed tasks are not all drawn. The rest comes a page at a time, and one of them can still be opened again (SPEED-01).
+    with closing(sqlite3.connect(d+"/test.db")) as c, c:
+        c.executemany("INSERT INTO tasks(id,title,status,accepted_at) VALUES(?,?,'accepted',?)",[(f"old-{i:03}",f"Old task {i}",i) for i in range(170)])
+        c.executemany("INSERT INTO attempts(task,number,provider,outcome,evidence,command) VALUES(?,1,'script','passed',?,'by hand')",[(f"old-{i:03}",f"Result {i}") for i in range(170)])
+    page.set_viewport_size(dict(width=390,height=844)); page.click("#connect"); more = page.get_by_role("button",name="Show older closed tasks"); more.wait_for()
+    old = lambda: page.locator("#ws-content .item:visible",has_text="Old task ").count(); expect(old()==50,f"{old()} old tasks are drawn at first")
+    said,sent = page.locator("#ws-content").inner_text(),send("overview"); expect(sent["older_tasks"]>=120 and f"{sent['older_tasks']} older closed tasks are not listed." in said,"it does not say how many are left out")
+    expect(sent["attempt_count"]>170 and f"{sent['attempt_count']} simulated attempts" in said,"the count of attempts leaves some out")
+    for total in (100,150,170):
+        more.focus(); page.keyboard.press("Enter"); seen = comes(old,total); expect(seen==total,f"{seen} old tasks after a press, not {total}")
+        if total<170: expect(page.evaluate("document.activeElement.textContent")=="Show older closed tasks","the keyboard loses its place")
+    expect(not more.is_visible() and page.get_by_text("Every closed task is listed.").count()==1,"the end of the list is not told"); expect(page.get_by_text("Result 0").count()==1,"an old task has no result")
+    for width,theme in looks(page,(320,1440)): expect(not sideways(page),f"with old tasks {width} {theme} scrolls sideways")
+    page.locator("summary",has_text="Open old-000 again").click(); page.get_by_text("Take back and open again").locator("visible=true").click(); page.get_by_text("Updated").wait_for()
+    expect({t["id"]:t["status"] for t in send("overview")["tasks"]}.get("old-000")=="ready","an old task cannot be opened again")
     expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Every stopped task says who it needs, why, since when and what to press, at 4 widths in 2 themes")
