@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(page.locator(".hit[aria-selected=true]").count()==1 and page.get_attribute("#find-text","aria-activedescendant")=="hit-0","a screen reader is not told which one is chosen")
     # Going to a service opens its row and puts the keyboard on it.
     page.keyboard.type("gigcheck"); expect(hits(page)[0]=="GigCheck","a name that starts with the words is not first"); page.keyboard.press("ArrowDown"); page.keyboard.press("Enter")
-    row = page.locator(".service[open]"); row.wait_for(); page.wait_for_function("document.activeElement.tagName==='SUMMARY'")
+    row = page.locator(".service[open]"); row.wait_for(); page.wait_for_function("()=>document.activeElement.tagName==='SUMMARY'")
     expect(here(page)=="Services" and focus(page).startswith("Sample GigCheck") and not shown(page),f"search did not go to the service: {here(page)} {focus(page)}")
     find(page,"overdue job"); page.keyboard.press("Enter"); page.get_by_text("What blocks completion").wait_for(); expect(here(page)=="Development","search did not open the feature")
     find(page,"finance app"); page.keyboard.press("Enter"); page.get_by_text("No finance records are in Atlas yet.",exact=False).wait_for(); expect(here(page)=="Apps","search did not open the app")
@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.keyboard.press("Escape"); expect(not shown(page) and here(page)=="Apps","Escape")
     # An agent is found by what it does, says its state, and opens with its name under the keyboard.
     find(page,"writes the change",wait=None); row = page.locator(".hit",has_text="Builder"); row.wait_for(); expect("agent · off" in row.inner_text(),f"an agent does not say its state: {row.inner_text()}"); page.keyboard.press("Enter")
-    page.locator(".talk h3",has_text="Builder").wait_for(); page.wait_for_function("document.activeElement.textContent==='Builder'"); expect(here(page)=="Agents" and not shown(page),f"search did not go to the agent: {here(page)}")
+    page.locator(".talk h3",has_text="Builder").wait_for(); page.wait_for_function("()=>document.activeElement.textContent==='Builder'"); expect(here(page)=="Agents" and not shown(page),f"search did not go to the agent: {here(page)}")
     page.route("**/v1/crew/map*",lambda r:r.abort()); find(page,"",wait=None); page.get_by_text("The agents could not be loaded",exact=False).wait_for(); expect("Status" in hits(page) and "Builder" not in hits(page),"what is left when the agents fail"); page.unroute("**/v1/crew/map*"); page.keyboard.press("Escape")
     # It only ever goes to the stop switch. Pressing it stays a separate step.
     find(page,"stop all"); page.keyboard.press("Enter"); expect(focus(page)=="Stop all work","search does not reach the stop switch"); page.wait_for_timeout(300); expect(page.get_by_text("Resume work").count()==0,"search stopped all work")

@@ -27,7 +27,7 @@ class Real(unittest.TestCase):
         if base := os.environ.get("ATLAS_TEST_BASE"):      # where this computer's builds reach no package index: an image that has them
             f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir -r requirements.txt","true"))
         self.commit("A made-up start")
-        git(d,"clone","-q",str(self.main),str(self.here)); (d/"extra.yaml").write_text(EXTRA)
+        git(d,"clone","-q","--no-hardlinks",str(self.main),str(self.here)); (d/"extra.yaml").write_text(EXTRA)
         files = os.pathsep.join(["compose.yaml","compose.desktop.yaml","compose.installed.yaml",(d/"extra.yaml").as_posix()])
         (self.here/"atlas/.env").write_text(f"COMPOSE_FILE={files}\nATLAS_OWNER_TOKEN={OWNER}\n")
         self.addCleanup(self.compose,"down","-v","--rmi","all"); self.compose("up","--build","-d","--wait",wait=600)
