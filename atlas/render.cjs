@@ -14,6 +14,7 @@ vm.runInContext(fs.readFileSync('../finance/plan.js','utf8'),ctx)
 vm.runInContext(fs.readFileSync('../burble/weather.js','utf8'),ctx)
 vm.runInContext(fs.readFileSync('today.js','utf8'),ctx)
 vm.runInContext(fs.readFileSync('chain.js','utf8'),ctx)
+vm.runInContext(fs.readFileSync('history.js','utf8'),ctx)
 vm.runInContext(code,ctx)
 const walk=(n,out)=>{if(typeof n==='string'){out.push(n);return out}
  if(n.tag!=='pre'){if(typeof n.textContent==='string')out.push(n.textContent);for(const c of n.children||[])walk(c,out)}return out}

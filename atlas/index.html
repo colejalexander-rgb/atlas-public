@@ -81,7 +81,7 @@ div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;al
 .zones{display:grid;gap:8px;align-items:start;margin:8px 0}.zones>*{min-width:0}.dz{margin:0;padding:0 14px}.dz[open]{padding-bottom:12px}.dz>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;min-height:44px;padding:10px 0;list-style:none}.dz>summary::-webkit-details-marker{display:none}.dz>summary>*{overflow-wrap:anywhere;min-width:0}.dz>summary>b{white-space:nowrap}.dz small,.dz .why{grid-column:1/-1}.dz small::after{content:' · more'}.dz[open] small::after{content:' · less'}#bur .fields{margin-top:8px}@media(max-width:379px){#bur .picks{grid-template-columns:minmax(0,1fr)}}.dz .why{font-size:14px;color:var(--soft)}.dz button{margin-top:8px}
 @media(min-width:700px){.zones{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.zones.cols1{grid-template-columns:minmax(0,1fr)}.zones.cols2,.zones.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1100px){.zones.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* The week as one bar. The two parts differ in pattern as well as tone. */
-.loc{position:relative;padding-top:18px}.loc svg{display:block;width:100%;height:150px;overflow:visible;touch-action:pan-y}.loc small{position:absolute;left:0;top:0;font-size:12px;pointer-events:none}.loc .half{top:75px}.loc-grid{stroke:var(--line)}.loc-line{fill:none;stroke:var(--accent);stroke-width:2}.loc-wash{fill:var(--accent);opacity:.1}.loc-cursor{stroke:var(--soft)}.loc line,.loc path{vector-effect:non-scaling-stroke}
+.spans{display:flex;gap:4px;margin:0}.spans button{margin:0;min-height:44px;min-width:44px;padding:0 12px;border-color:transparent;background:none;font-size:13px;color:var(--soft);white-space:nowrap}.spans [aria-pressed=true]{background:var(--wash,var(--sheet));border-color:var(--accent);color:var(--ink,inherit)}.balance .row{flex-wrap:wrap}.balance .loc{padding-top:6px}.balance .reading{font-variant-numeric:tabular-nums;font-weight:500}.loc-line.alone{stroke-width:7;stroke-linecap:round}.loc{position:relative;padding-top:18px}.loc svg{display:block;width:100%;height:150px;overflow:visible;touch-action:pan-y}.loc small{position:absolute;left:0;top:0;font-size:12px;pointer-events:none}.loc .half{top:75px}.loc-grid{stroke:var(--line)}.loc-line{fill:none;stroke:var(--accent);stroke-width:2}.loc-wash{fill:var(--accent);opacity:.1}.loc-cursor{stroke:var(--soft)}.loc line,.loc path{vector-effect:non-scaling-stroke}
 .fuel{background:var(--open);border:1px solid var(--line);border-radius:var(--panel);padding:12px 14px;margin:8px 0}.kept{max-width:640px}.fuel .state{color:var(--ink)}.week-bar{display:flex;height:12px;margin:10px 0 4px;background:var(--sheet);border:1px solid var(--edge);border-radius:3px;overflow:hidden}.week-bar i{flex:none;forced-color-adjust:none}.week-bar i.kept{background:var(--soft)}.week-bar .usable{background:repeating-linear-gradient(135deg,var(--ok) 0 5px,transparent 5px 9px)}
 /* The chat. The writer stays in reach at the bottom, on a phone above the bottom bar. */
 .chat{display:grid;gap:12px;margin-top:8px}.chat>*{min-width:0}.names{display:grid;gap:2px}.names button{display:grid;align-content:center;gap:2px;text-align:left;border-color:transparent;width:100%}.names span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.names [aria-current=true]{background:var(--open);border-color:var(--accent)}
@@ -182,6 +182,7 @@ body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-
 /*BURBLE*/
 /*TODAY*/
 /*CHAIN*/
+/*HISTORY*/
 // The system's setting decides until the button is pressed. That choice is kept in this browser.
 // The older relayTheme value was saved without anyone choosing it, so it is not read.
 const systemLight=matchMedia('(prefers-color-scheme:light)')
@@ -2415,7 +2416,7 @@ function huntDecision(d){
 }
 function forgetHunt(){forgetFetch();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false,picked:''})}
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,day_at:null}
 finBox.id='fin'
 const dollars=v=>v==null?'Not known':usd(Math.round(v*100)),dayText=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):'no date'
 const monthText=(m,month='long')=>new Date(+m.slice(0,4),m.slice(5)-1,1).toLocaleDateString('en-US',{year:'numeric',month}),daysOld=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5),oldText=d=>{const n=daysOld(d);return n===0?'today':n<0?'dated in the future':many(n,'day')+' old'}
@@ -2431,12 +2432,12 @@ async function loadFin(){
  if(old())return
  fin.lost='';fin.read=new Date().toLocaleString()
  // The same records again leave the page alone, with what was typed in the search.
- if(fin.data&&fin.day===today()&&['records','settings','imported'].every(k=>fin.data[k]===d[k])&&JSON.stringify(fin.data.edit)===JSON.stringify(d.edit)){if(fin.note)fin.note.textContent='';return}
+ if(fin.data&&fin.day===today()&&['records','settings','imported'].every(k=>fin.data[k]===d[k])&&JSON.stringify([fin.data.edit,fin.data.balances])===JSON.stringify([d.edit,d.balances])){if(fin.note)fin.note.textContent='';return}
  fin.data=d
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();showTag()
 }
-function forgetFin(){fin.asked++;finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,day_at:null});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Ages count from today, so an open page is worked out again on a new day.
 function finDay(){drawBank();if(!document.hidden&&fin.shown&&fin.data?.records&&fin.day&&fin.day!==today())drawFin()}
 setInterval(finDay,60000);document.addEventListener('visibilitychange',finDay)
@@ -2452,6 +2453,43 @@ function finWhy(...parts){
  const unknown=[...new Set(parts.flatMap(p=>p.unknown))],names=unknown.filter(t=>/^(words|profile)\./.test(t)),why=unknown.filter(t=>!names.includes(t)),doubts=[...new Set(parts.flatMap(p=>p.unknown.length?[]:p.doubts))]
  return [...why.map(t=>el('p','Not known: '+flat(t))),...(names.length?[finList('Not known: '+many(names.length,'private setting is','private settings are')+' missing',names)]:[]),
   ...(doubts.length?[finList(many(doubts.length,'thing')+' could make this wrong',doubts)]:unknown.length?[]:[el('p','No gaps were found in the records behind this.')])]
+}
+// Cash less cards, day by day (ORB-13). Only days that Atlas kept are drawn, and a line never crosses a day that is missing.
+const SPAN=[7,30,90]
+function finHistory(){
+ const box=el('div',''),title=el('h3','Cash less cards'),pick=el('div',''),body=el('div','');box.className='host balance';pick.className='spans';pick.role='group';pick.ariaLabel='How many days'
+ const head=el('div','');head.className='row';head.append(title,pick)
+ pick.append(...SPAN.map(n=>{const b=el('button',n+' days');b.type='button';b.onclick=()=>{fin.span=n;fin.day_at=null;draw()};return b}))
+ const draw=()=>{for(const [i,b] of [...pick.children].entries())b.ariaPressed=String(SPAN[i]===fin.span);body.replaceChildren(...finDays(fin.data.balances||[],fin.span,fin.day))}
+ draw();box.append(head,body);return box
+}
+function finDays(kept,span,now){
+ const h=AtlasHistory.over(kept,span,now),of=c=>usd(c),between=g=>g.days===1?dayText(g.from):dayText(g.from)+' to '+dayText(g.to),brought=fin.data.imported?localDay(fin.data.imported):''
+ const source='Atlas keeps one balance a day, when the bank is read. '+(brought?'Balances up to '+dayText(brought)+' may have come with the copy from the older app. ':'')+'Loans are not in it.'
+ if(!h.latest)return [el('p',kept.length?'No balance was kept in these '+span+' days. The last one is from '+dayText(kept.at(-1)[0])+'.':'No daily balance is kept yet. The next bank update keeps the first.'),el('p',source)]
+ const big=el('strong',of(h.latest.cents)),age=daysOld(h.latest.day);big.className='big'
+ const moved=h.change===null?'Only one day is kept in this time, so no change is known.':(h.change<0?'Down ':h.change>0?'Up ':'No change, ')+(h.change?of(Math.abs(h.change))+' ':'')+'from '+dayText(h.opening.day)+' to '+dayText(h.latest.day)
+ const W=600,H=150,lo=h.low.cents,hi=h.high.cents,room=Math.max(100,(hi-lo)*.08),bottom=lo-room,top=hi+room,x=i=>W*i/(span-1),y=c=>H-H*(c-bottom)/(top-bottom),round=n=>n.toFixed(1)
+ const label='Cash less cards on '+span+' days up to '+dayText(now)+'. '+many(h.missing,'day')+' without a balance. Arrow keys read each day.'
+ const plot=SVG('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'slider',tabindex:'0','aria-label':label,'aria-valuemin':1,'aria-valuemax':span}),cursor=SVG('line',{class:'loc-cursor',y1:0,y2:H,x1:0,x2:0})
+ plot.append(...[lo,hi].map(c=>SVG('line',{class:'loc-grid',x1:0,x2:W,y1:round(y(c)),y2:round(y(c))})))
+ for(const run of h.runs){
+  const pts=run.map(i=>round(x(i))+' '+round(y(h.days[i].cents)))
+  if(run.length>1)plot.append(SVG('path',{class:'loc-wash',d:'M'+round(x(run[0]))+' '+H+'L'+pts.join('L')+'L'+round(x(run.at(-1)))+' '+H+'Z'}))
+  // One day between two gaps is a point. A line of no length with round ends draws it at any width.
+  plot.append(SVG('path',{class:'loc-line'+(run.length>1?'':' alone'),d:'M'+pts.join('L')+(run.length>1?'':'h0')}))
+ }
+ plot.append(cursor)
+ const read=el('p','');read.className='reading'
+ const show=i=>{const at=Math.max(0,Math.min(span-1,i)),d=h.days[at],said=dayText(d.day)+' · '+(d.cents===null?'no balance was kept':of(d.cents));fin.day_at=at;read.textContent=said;cursor.setAttribute('x1',round(x(at)));cursor.setAttribute('x2',round(x(at)));plot.setAttribute('aria-valuenow',at+1);plot.setAttribute('aria-valuetext',said)}
+ show(fin.day_at??h.days.findIndex(d=>d.day===h.latest.day));if(fin.day_at===h.days.findIndex(d=>d.day===h.latest.day))fin.day_at=null
+ plot.onpointermove=plot.onpointerdown=e=>{const b=plot.getBoundingClientRect();show(Math.round((span-1)*(e.clientX-b.left)/b.width))}
+ plot.onkeydown=e=>{const at=fin.day_at??h.days.findIndex(d=>d.day===h.latest.day),to={ArrowLeft:at-1,ArrowDown:at-1,ArrowRight:at+1,ArrowUp:at+1,PageDown:at-7,PageUp:at+7,Home:0,End:span-1}[e.key];if(to!==undefined){e.preventDefault();show(to)}}
+ const frame=el('div',''),ends=el('div','');frame.className='loc';frame.append(plot);ends.className='row';ends.append(el('small',dayText(h.days[0].day)),el('small',dayText(now)))
+ const day=d=>of(d.cents)+' on '+dayText(d.day)
+ return [big,el('p',moved+'.'),...(age>1?[el('p','The latest balance is '+many(age,'day')+' old.')]:[]),frame,ends,read,facts([['Opening',day(h.opening)],['Lowest',day(h.low)],['Highest',day(h.high)]]),
+  el('p',h.missing?many(h.missing,'day')+' of '+span+' without a balance: '+(h.gaps.length>3?h.gaps.length+' gaps, listed below':h.gaps.map(between).join(', '))+'.':'Every day has a balance.'),el('p',source),
+  finFold('Balance day by day',...[...h.days].reverse().map(d=>item(dayText(d.day),d.cents===null?'no balance':of(d.cents))))]
 }
 function finCard(title,...nodes){const box=el('div','');box.className='host';box.append(el('h3',title),...nodes);return box}
 function drawFin(){
@@ -2470,7 +2508,7 @@ function drawFin(){
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
  const copy=el('p',''),about=facts([['Brought into Atlas',d.imported?new Date(d.imported).toLocaleString():'not known'],['That app’s last bank update',synced?dayText(synced)+', '+oldText(synced):'not known'],['Newest transaction',newest?dayText(newest):'none']]);top.append(big,copy,about);fin.copy=[copy,about.children[1]?.children[0],true];finCopy()
  if(refused)top.append(el('p','Your private settings are not used, because one cannot be read. '+refused))
- finBox.replaceChildren(fin.note,finTold(),top,finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
+ finBox.replaceChildren(fin.note,finTold(),top,finHistory(),finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
  if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
