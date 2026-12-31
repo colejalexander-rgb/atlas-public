@@ -1,4 +1,4 @@
-> **Historical snapshot from 27 December 2026.** Shift IDs were added later, see [gigcheck/README.md](../gigcheck/README.md#shift-ids). For the current state see [STATUS.md](../process/STATUS.md).
+> **Historical snapshot from 27 December 2026.** Shift IDs were added later, see [gigcheck/README.md](../../gigcheck/README.md#shift-ids). For the current state see [STATUS.md](../../process/STATUS.md).
 
 # Finance ↔ GigCheck actual-shift bridge
 
