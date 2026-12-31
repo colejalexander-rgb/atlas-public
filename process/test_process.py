@@ -363,8 +363,7 @@ class FrozenSpecs(unittest.TestCase):
         files = {'process/specs/'+p.name for p in Path('specs').glob('*.md')}
         self.assertEqual(files,{s for s in SPECS if s.startswith('process/specs/')})
         index = Path('../SPEC.md').read_text(encoding='utf8')
-        for name in files:
-            self.assertIn('('+name+')',index)
+        self.assertEqual(files,set(re.findall(r'\((process/specs/[^)#]+\.md)[)#]',index)))
 
     def test_changed_spec_text_is_noticed(self):
         """Any edit to the agreed text blocks, wherever it is, and so does a checkout without the baseline."""
