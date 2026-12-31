@@ -51,7 +51,7 @@ What Atlas can do. What the owner's own copy holds, and results on the owner's d
 - **Not connected.** No home device, and no real AI does agent work.
 - **Not accepted.** No acceptance of a feature is recorded.
 - **Review.** A large or risky change gets a second reader, so far another Claude session. **That is not an independent review:** the same model wrote and checked the work. ChatGPT's review of the fixes to pull requests 21 to 29 is still open ([history](docs/history/ROADMAP-2026-12-30.md)).
-- **Checks.** GitHub runs every portable, Docker and browser check on each pull request, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic after a change to backups. The browser checks have not run on Windows or a phone.
+- **Checks.** GitHub runs every portable, Docker and browser check on each pull request, divided over several computers. It does not include the encrypted restore rehearsal, so `python verify.py` is still run locally with restic and rclone after a change to backups. The browser checks have not run on Windows or a phone.
 - **History.** Work since 30 December 2026 is in this public repository. Pull request numbers in older notes refer to the private archive.
 
 ## Where Atlas runs
@@ -159,7 +159,7 @@ Marks: **simulated** (simulated pass), **blocked** (on what), **not done** (not 
 | C4, C7 nightly copies and backup age | simulated | 48-hour flag; app folders can be included |
 | C5 restore one real app | blocked: real apps | |
 | C6 nightly copy on another disk | built | install/desktop_backup.py. Not encrypted |
-| C8 copy away from the desktop | step 7 of [HOME.md](HOME.md) | Needed before Atlas replaces an app. [HOST.md](HOST.md) section 7 describes one that is not encrypted. An encrypted one is not built for Windows in this version. Results are kept in the private notes |
+| C8 copy away from the desktop | step 7 of [HOME.md](HOME.md) | Needed before Atlas replaces an app. [HOST.md](HOST.md) section 7 describes one that is not encrypted, and one that is (SAFE-02, install/offsite_backup.py). The encrypted one is tested with made-up data on Linux only, and not set up. Results are kept in the private notes |
 | D1 energy comparison | simulated | linux/energy.py. Watts must be measured. Not needed while the desktop is the host |
 | D2 to D4 another host | not planned | Kept possible: [linux/SETUP.md](linux/SETUP.md), followed once on a simulated computer |
 | D5 48 hours of observation | open | Step 9 of HOME.md, in normal use |
