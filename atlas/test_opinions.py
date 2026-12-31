@@ -3,7 +3,7 @@ import os, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
-import app, checker, checks, fake_provider, isolated, loop, providers
+import storage, checker, checks, fake_provider, isolated, loop, providers
 
 GOOD,BAD = '+"""why"""\n',"+x\n"
 DONE = dict(base="a"*40,commit="b"*40,diff=GOOD,log="l",command="c",exit_code=0)
@@ -116,6 +116,11 @@ class Opinions(ApiCase):
     # OWN-12
     def test_a_version_counts_as_tried_once_it_gave_an_opinion(self):
         self.work("a"); self.write(); self.write("Second."); self.ask(); self.assertIn("Try version 1 first",self.use(1,409)["detail"]); self.begin(); self.use(1,409); self.say(verdict="approved"); v = self.get("phone","crew/checker/versions/1"); self.assertEqual((v["tried"],v["worked"]),(True,False)); self.use(2,409); self.assertEqual(self.use(1)["version"],1)
+    def test_an_opinion_and_a_check_need_the_model_of_their_version(self):
+        self.work("a"); self.work("b",verdict=None); self.ok("owner","crew/checker/versions",revision=self.see()["revision"],instructions="Be strict.",model="gpt-6.3-astra"); self.ask()
+        self.assertIn("did not bring it",self.begin(code=409)["detail"]); self.ok("judge","opinions/1/begin",provider="codex",model="gpt-6.3-astra"); self.say(verdict="approved"); self.use(1)
+        check = lambda **kw:self.post("judge","tasks/b/check",revision=self.rev("b"),number=1,agent="checker",provider="codex",version=1,**kw)
+        self.assertEqual(check().status_code,409); self.assertEqual(check(model="sonnet").status_code,409); r = check(model="gpt-6.3-astra"); self.assertEqual(r.status_code,200,r.text)
     # The loop, with everything that may go wrong on the way
     def server(self):
         case = self
@@ -141,7 +146,7 @@ class Opinions(ApiCase):
     # POOL-01: one checker at a time
     def test_an_opinion_is_given_by_one_checker_at_a_time(self):
         self.work("a"); self.write(); self.ask(); go = lambda what,who="judge",**kw:self.post(who,"opinions/1/"+what,**kw); begin = lambda hold,who="judge":go("begin",who,provider="codex",hold=hold); say = lambda hold:go("say",verdict="approved",evidence="x",hold=hold)
-        self.assertEqual(begin("one").status_code,200); app._initialized = None
+        self.assertEqual(begin("one").status_code,200); storage._initialized = None
         for r in (begin("two"),begin("one","other"),say("two"),go("begin",provider="codex")): self.assertEqual(r.status_code,409); self.assertIn(checks.HELD,r.json()["detail"])
         self.assertEqual(self.sql("SELECT count(*) FROM task_checks"),[(1,)]); self.clock += 4000; self.assertEqual(begin("two").status_code,200); self.assertIn(checks.HELD,say("one").json()["detail"]); self.assertEqual(say("two").status_code,200); self.assertEqual(self.said()[0]["state"],"approved")
     def test_a_begin_without_a_hold_is_stored_as_before(self):

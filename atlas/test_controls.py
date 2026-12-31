@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 import os, unittest
 from api_case import ApiCase
-import app, recovery
+import storage, recovery
 
 class Stop(ApiCase):
     def setUp(self):
@@ -37,7 +37,7 @@ class Stop(ApiCase):
         self.refused(409,"robot","workers/finish",lease_id=lease["lease_id"],outcome="passed",evidence="late")
 
     def test_stop_survives_a_restart_and_works_twice(self):
-        self.stop(); app._initialized = None; self.stop()
+        self.stop(); storage._initialized = None; self.stop()
         self.assertTrue(self.get("owner","overview")["controls"]["stopped"])
 
     def test_only_the_owner_and_only_from_a_current_page(self):

@@ -441,13 +441,13 @@ class Fetching(ApiCase):
         refused(lambda s:s["remote_boards"]["remotive"].update(categories=[]),"remotive")
         refused(lambda s:s.update(other=1),"nothing else"); refused(lambda s:s.update(companies=[],remote_boards={}),"names no employer")
         self.assertIn("seed",json.dumps(job_records.searches(json.dumps(lists()))))
-        self.ready(dict(companies=[dict(name="Sample Gardens",ats="icims",url="https://jobs.example.invalid",tags=["x"]),dict(name="Off",ats="lever",slug="off",enabled=False),dict(name="Demo",ats="lever",slug="demonursery")]))
-        self.assertEqual(dict(employers=1,boards=0,unread=dict(icims=1)),self.get("owner","job-search/fetch")["lists"])
+        self.ready(dict(companies=[dict(name="Sample Gardens",ats="othersite",url="https://jobs.example.invalid",tags=["x"]),dict(name="Off",ats="lever",slug="off",enabled=False),dict(name="Demo",ats="lever",slug="demonursery")]))
+        self.assertEqual(dict(employers=1,boards=0,unread=dict(othersite=1)),self.get("owner","job-search/fetch")["lists"])
         self.fetch(); self.assertEqual({"api.lever.co"},{u.host for u in self.sites.asked})
     def test_the_import_command(self):
         with tempfile.TemporaryDirectory() as d:
             companies,boards = Path(d,"watchlist.json"),Path(d,"boards.json")
-            companies.write_text(json.dumps(dict(companies=lists()["companies"]+[dict(name="Elsewhere",ats="oracle",url="https://x.example.invalid")])),encoding="utf-8")
+            companies.write_text(json.dumps(dict(companies=lists()["companies"]+[dict(name="Elsewhere",ats="othersite",url="https://x.example.invalid")])),encoding="utf-8")
             boards.write_text(json.dumps(dict(remote_boards=lists()["remote_boards"])),encoding="utf-8")
             given = imp.private_searches([companies,boards])
             self.assertEqual((7,4),(len(given["companies"]),len(given["remote_boards"])))
@@ -458,7 +458,7 @@ class Fetching(ApiCase):
             imp.save_settings(other,self.http,OWNER,True,"searches")
             out = io.StringIO()
             with contextlib.redirect_stdout(out): self.assertEqual(0,imp.main(["--searches",str(companies),str(boards)]))
-            self.assertIn("6 employers and 4 remote boards",out.getvalue()); self.assertIn("oracle, which Atlas does not read yet: 1",out.getvalue())
+            self.assertIn("6 employers and 4 remote boards",out.getvalue()); self.assertIn("othersite, which Atlas does not read yet: 1",out.getvalue())
             for private in ("samplegardens","Sample Gardens","nursery"): self.assertNotIn(private,out.getvalue())
             boards.write_text("{",encoding="utf-8")
             with self.assertRaisesRegex(imp.Problem,"not JSON"): imp.private_searches([boards])
@@ -599,7 +599,7 @@ class Fetching(ApiCase):
         same = self.held(since,"samplegardens:1",title="Seed Packer",day=1)
         here = self.held(since,"samplegardens:3",day=2)
         elsewhere = self.held(since,"otherfarm:4",company="Other Farm",day=3)
-        unread = self.held(since,"x:5","icims",day=1.5)
+        unread = self.held(since,"x:5","othersite",day=1.5)
         nearby = self.held(since,"x:6","indeed",day=0.5)
         before = self.held(since,"samplegardens:7",day=-1)
         parks = self.held(since,"sampleville:/job/99","workday",company="Sampleville Parks",day=0.25,url="https://sampleville.wd5.myworkdayjobs.com/External/job/99")
@@ -630,7 +630,7 @@ class Fetching(ApiCase):
         got = self.compare(); self.assertIn("settings are missing",got.pop("problem")); self.assertEqual(empty,got)
         self.ready(); self.assertEqual(dict(empty,problem=None),self.compare())
         self.fetch(); got = self.compare(); self.assertEqual((job_fetch.moment(self.clock+1),None,0,(0,0,0)),(got["since"],got["copy_as_of"],got["days"],self.counts()),"No copy yet")
-        since = got["since"]; self.copied(since,self.held(since,"x:5","icims"),self.held(since,"samplegardens:3"))
+        since = got["since"]; self.copied(since,self.held(since,"x:5","othersite"),self.held(since,"samplegardens:3"))
         self.sql("UPDATE job_searches SET data='{}'")
         got = self.compare(); self.assertIn("no longer fit",got["problem"])
         self.assertEqual((1,1,["site"],dict(site=1,employer=0,local=0,board=0)),(got["only_older"],got["not_read"],[m["why"] for m in got["missed"]],got["why"]),"A board's posting cannot be called missed without the lists")
@@ -702,24 +702,24 @@ class Fetching(ApiCase):
     def test_the_first_run_is_not_counted(self):
         """MATCH-1. What the first run finds was there before Atlas began to look."""
         self.ready(only("greenhouse")); self.fetch(); since = self.compare()["since"]
-        self.copied(since,self.held(since,"x:5","icims")); self.clock += job_fetch.DAY
+        self.copied(since,self.held(since,"x:5","othersite")); self.clock += job_fetch.DAY
         self.assertEqual((0,0,1),self.counts())
         self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]; self.fetch(); self.assertEqual((0,1,1),self.counts())
     def test_an_old_posting_that_no_copy_takes_any_more_hides_nothing(self):
         since = self.looking(only("greenhouse")); key = "sample gardens|seed packer|exampleton"
-        self.copied(since,self.held(since,"x:0","icims",title="Seed Packer",key=key,day=-30,last_seen=job_fetch.moment(datetime.fromisoformat(since).timestamp()-20*job_fetch.DAY)),
-            self.held(since,"x:1","icims",title="Seed Packer",key=key),decisions=[self.said(hashlib.sha1(b"icims:x:0").hexdigest()[:12])])
+        self.copied(since,self.held(since,"x:0","othersite",title="Seed Packer",key=key,day=-30,last_seen=job_fetch.moment(datetime.fromisoformat(since).timestamp()-20*job_fetch.DAY)),
+            self.held(since,"x:1","othersite",title="Seed Packer",key=key),decisions=[self.said(hashlib.sha1(b"othersite:x:0").hexdigest()[:12])])
         self.assertEqual((0,0,1),self.counts())
     def test_an_opening_atlas_saw_before_the_older_app_is_not_its_new_one(self):
         """MATCH-1. Atlas's own posting was gone before the older app saw one with the same employer, title and place."""
         self.ready(only("greenhouse")); self.fetch(); since = self.compare()["since"]
         self.sql("UPDATE job_postings SET active=0,last_seen=?",self.later(-20))
-        self.copied(since,self.held(since,"x:1","icims",title="Seed Packer",key="sample gardens|seed packer|exampleton"))
+        self.copied(since,self.held(since,"x:1","othersite",title="Seed Packer",key="sample gardens|seed packer|exampleton"))
         self.assertEqual((0,0,1),self.counts())
     def test_of_two_reasons_the_one_that_says_most(self):
         """MATCH-2. One job under two IDs, on a site Atlas does not read and on a board it reads."""
         since = self.looking(only("greenhouse")); key = "sample gardens|seed packer|exampleton"
-        self.copied(since,self.held(since,"x:1","icims",title="Seed Packer",key=key,day=0.5),self.held(since,"samplegardens:3",title="Seed Packer",key=key))
+        self.copied(since,self.held(since,"x:1","othersite",title="Seed Packer",key=key,day=0.5),self.held(since,"samplegardens:3",title="Seed Packer",key=key))
         self.sites.has["greenhouse"] = []; self.assertEqual((0,1),(self.compare()["only_older"],self.compare()["not_read"]))
         self.clock += 1.5*job_fetch.DAY; self.fetch(); got = self.compare()
         self.assertEqual((["board"],["greenhouse"]),([m["why"] for m in got["missed"]],[m["source"] for m in got["missed"]]))
@@ -750,10 +750,10 @@ class Fetching(ApiCase):
                 since = self.looking(only("greenhouse")); self.clock += job_fetch.DAY; self.fetch()
                 if decided: self.decide(ident("greenhouse",1),"shortlisted")
                 self.sites.has["greenhouse"] = [dict(n=9,title="Head Seed Packer")]; self.fetch()
-                self.copied(since,self.held(since,"x:1","icims",title="Seed Packer",key="sample gardens|seed packer|exampleton",day=3))
+                self.copied(since,self.held(since,"x:1","othersite",title="Seed Packer",key="sample gardens|seed packer|exampleton",day=3))
                 self.assertEqual((1,0,0),self.counts())
     def test_after_the_last_copy_is_not_counted(self):
-        since = self.looking(only("greenhouse")); self.copied(since,self.held(since,"x:5","icims",last_seen=self.later(1)),days=2)
+        since = self.looking(only("greenhouse")); self.copied(since,self.held(since,"x:5","othersite",last_seen=self.later(1)),days=2)
         self.clock += 3*job_fetch.DAY; self.fetch(); self.assertEqual((0,0,1),self.counts()); self.assertEqual(2.0,self.compare()["days"])
 
 if __name__=="__main__": unittest.main()

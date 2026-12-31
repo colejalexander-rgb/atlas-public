@@ -47,7 +47,8 @@ class Check(Rev):
     provider:Name
     version:int|None=Field(default=None,ge=1)      # of the agent's instructions, or None for the fixed words
     hold:Hold|None=None
-    added:ClassVar=("version","hold")
+    model:str|None=Field(default=None,min_length=1,max_length=80)
+    added:ClassVar=("version","hold","model")
 @router.post("/{id}/check")
 def begin(id:str,req:Check,authorization:str|None=Header(None)):
     def op(c,actor):
@@ -59,7 +60,7 @@ def begin(id:str,req:Check,authorization:str|None=Header(None)):
         if c.execute("SELECT 1 FROM results WHERE task=? AND number=? AND instr(diff,?)>0",(id,req.number,CUT)).fetchone(): fail(409,"The change is too long to be read in one piece, so a person must review it")
         take(c,OF,(id,req.number),(req.agent,actor,req.hold)); n = count(c,OF,(id,req.number))
         if n>=MOST: fail(409,f"{n} checks of this result began and none has given a verdict. Another reviewer can read it, or the owner can cancel the task")
-        crew.may_run(c,req.agent,req.provider); versions.agree(crew.one(c,req.agent)["version"],req.version)
+        crew.may_run(c,req.agent,req.provider); versions.agree(crew.one(c,req.agent)["version"],req.version); versions.same_model(c,req.agent,req.version,req.model)
         if req.version and not opinions.given(c,req.agent,req.version): fail(409,f"Version {req.version} has not given an opinion yet. Ask for one on a checked result first")
         now = core.now(); c.execute("INSERT INTO task_checks(task,number,agent,provider,reviewer,began,expires,version,hold) VALUES(?,?,?,?,?,?,?,?,?)",(id,req.number,req.agent,req.provider,actor,now,now+t["max_seconds"],req.version,req.hold))
         return dict(task=id,number=req.number,agent=req.agent,provider=req.provider,version=req.version,expires_epoch=now+t["max_seconds"],simulated=True)

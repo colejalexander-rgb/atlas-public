@@ -1,6 +1,6 @@
 # The complete Atlas guide
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 All the Human Read-Me pages in one file.
 
@@ -625,7 +625,7 @@ If you are stuck, take a screenshot without the token in it and show it to an as
 
 ## 3. Your apps
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
@@ -769,7 +769,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **Try it.** Open `dashboard.html` in the `monitoring` folder. Change **Scenario** from Mixed state to Known outage and see how the cards change.
 
-**Not yet.** The page never refreshes and watches nothing real. `watch.py` is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, `checkin.py`, lets a free outside service email you when Atlas goes silent. It is made for Linux so far, and it would also write whenever you switch the desktop off.
+**Not yet.** The page never refreshes and watches nothing real. `watch.py` is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, `checkin.py`, lets a free outside service email you when Atlas goes silent. It is made for Linux. The desktop has one of its own: see [When the desktop is off](#when-the-desktop-is-off).
 
 ### Pi-hole home DNS
 
@@ -780,6 +780,8 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 **Try it.** There is no practice version. Read [the guide](../network/PIHOLE.md), and do not run its commands to experiment. They need a computer that is always on.
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
+
+**Instead: NextDNS.** An outside service that does the same job without a computer at home. It sees which names your devices look up. A small program is ready to show its counts in Atlas, and it waits for your yes. [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) has the steps.
 
 ### Resale test
 
@@ -862,6 +864,8 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 - **Bank and job updates**, if you switched them on, run about a minute after the start when one was missed.
 - **The backup** that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from [HOST.md section 6](../HOST.md#6-installed-on-the-desktop). Open **Status** to see how old the newest copy is.
 - **Your phone** cannot reach Atlas while the desktop is off.
+
+**An email when it is off by accident.** Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is ready but not switched on: it needs a free account that only you can make, and one Windows task. [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) has the steps. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.
 
 ### Bring back one app
 
@@ -1440,7 +1444,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Repository.** The project's folder on GitHub, with all its files and their history. Often shortened to repo.
 
-**restic.** The free program that makes the planned encrypted backups. They cannot be opened without the password.
+**restic.** The free program that encrypts the backups that go to Google Drive, once that is set up. They cannot be opened without the password. A second free program, rclone, carries them there.
 
 **Restore.** To get data back from a backup. A restore test does this in a separate place, to prove it works.
 

@@ -1,0 +1,214 @@
+let asks=0,drawn=0
+async function refresh(){
+ const current=session,asked=++asks,data=await api("overview",undefined,false,10)
+ // Two refreshes can overlap. Only the newest one draws, or a list would appear twice.
+ if(current!==session||asked<drawn)return
+ drawn=asked
+ const old=()=>current!==session||drawn!==asked
+ checks++   // a check still waiting is older than this
+ overview=data;crew.tasks=data.tasks||[];readAt=new Date().toLocaleTimeString();failed='';moved=false
+ const can=scope=>overview.identity.scopes.includes(scope)
+ layOut(data);offerApps?.()
+ showStatus(data.status,null,shownDevice(data))
+ showControls(data)
+ ws.replaceChildren()
+ daySeen(data);daily.money=null;ws.append(todayBox)
+ let placed=0
+ // Everything added since the last call belongs to this section.
+ const place=name=>{const all=[...ws.children];for(const n of all.slice(placed)){n.section=name;n.hidden=name!==tab}placed=all.length}
+ place('Today')
+ if(overview.alerts)ws.append(...alertView(overview.alerts,overview.status?.sources||[],can('owner')))
+ if(can('owner')){ws.append(pushBox);showPush()}
+ if(overview.history?.length)ws.append(...historyView(overview.history))
+ if(can('owner')&&!bare)ws.append(action('Send sample readings',sampleReadings))
+ place('Status')
+ ws.append(servicesBox)
+ if(can('owner'))ws.append(serviceFormBox)
+ place('Services')
+ const waits=overview.tasks.filter(t=>!['accepted','cancelled'].includes(t.status)&&jobState(t)[1]).length
+ ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+many(overview.attempts.length,'simulated attempt')+' · $0 paid provider spend'))
+ if(overview.presence?.enabled&&overview.presence.holds)ws.append(el('p','Automatic hold: '+overview.presence.holds+(overview.presence.returns_epoch?'. The first may start after '+moment(overview.presence.returns_epoch):'')))
+ const late=(overview.schedules||[]).filter(s=>s.overdue)
+ if(late.length)ws.append(el('p',late.map(s=>(s.backup?'Backup late: ':'Late: ')+s.title+', should have passed by '+moment(s.should_have_passed_by_epoch)).join(' · ')))
+ if(overview.modes&&(overview.modes.mode!=='normal'||overview.modes.not_free.length))ws.append(el('p',modeLine(overview.modes)),...(can('owner')&&overview.modes.mode!=='normal'?[action('Back to Normal',()=>api('modes',{revision:overview.modes.revision,mode:'normal'}))]:[]))
+ place('Work')
+ ws.append(agentsBox)
+ if(can('task'))ws.append(giveBox)
+ if(can('owner'))ws.append(waysBox,crewFormBox)
+ place('Agents')
+ ws.append(changesBox)
+ if(can('owner'))ws.append(changeFormBox)
+ ws.append(featuresBox,...codeView(overview.usage_log?.code))
+ place('Development')
+ ws.append(el('h2','Simulated AI usage'))
+ const fmt=v=>v==null?'unknown':v.toLocaleString()
+ if(!overview.usage.length)ws.append(el('p','No attempts recorded.'))
+ for(const u of overview.usage){
+  ws.append(el('strong',u.provider+' · '+u.passed+' of '+u.attempts+' passed'),
+   el('p','Input '+fmt(u.fresh_tokens)+' · Cached '+fmt(u.cached_tokens)+' · Output '+fmt(u.output_tokens)+' · Milliseconds '+fmt(u.duration_ms)))
+ }
+ if(overview.fuel){showFuel(overview.fuel,overview.costs||[],can('owner'));ws.append(fuelBox)}
+ if(overview.costs)ws.append(...costView(overview.costs,can('owner')))
+ if(overview.usage_log)ws.append(...usageView(overview.usage_log,can('owner')))
+ if(overview.compare)ws.append(...compareView(overview.compare))
+ place('Usage')
+ const panel=el('section','')
+ const button=el('button','Check sample workflows')
+ button.className='primary'
+ button.onclick=async()=>{
+  button.disabled=true
+  try{
+   const r=await api('samples')
+   panel.replaceChildren(el('h2','GigCheck → Finance'),el('p',many(r.shifts,'sample shift')+' · '+r.replay_added+' added on replay · '+many(r.bank_entries,'bank entry','bank entries')),
+    el('strong',usd(r.totals.spendableCents)+' spendable after reserve'),
+    el('p',usd(r.totals.preTaxCents)+' before reserve · '+usd(r.totals.reserveCents)+' reserved'),
+    el('h2','Job Search · '+r.job.outcome),el('p',r.job.evidence))
+  }catch(e){panel.textContent='Sample check unavailable. '+e.message}
+  finally{button.disabled=false}
+ }
+ samples.replaceChildren(...(bare?[]:[button,panel]));sampleBox.replaceChildren(samples);ws.append(appsBox,sampleBox)
+ place('Apps')
+ // The stop switch refuses these, for the owner too, so they are not offered.
+ const moving=can('task')&&!overview.controls?.stopped
+ if(can('task')&&!moving)ws.append(el('p','Task buttons are hidden while all work is stopped.'))
+ // Before the tasks, or a long list pushes them out of reach on a phone.
+ const newest=overview.tasks.filter(t=>t.status!=='cancelled').at(-1)
+ if(moving)ws.append(action('Create sample task',()=>api('tasks',{title:'One follow-up per request'})),...(newest?[action('Create task that waits for the last one',()=>api('tasks',{title:'Follow-on work',needs:[newest.id],...(newest.workflow?{workflow:newest.workflow}:{})}))]:[]))
+ for(const t of byNeed(overview.tasks)){
+  const waiting=t.blocked_by||[],spent=t.max_attempts!=null&&t.attempts>=t.max_attempts
+  const back=el('div','');back.task=t.id;ws.append(taskRow(t),back)
+  if(t.max_attempts!=null)ws.append(el('p',t.attempts+' of '+t.max_attempts+' attempts used · up to '+many(t.max_seconds,'second')+' each'+(waiting.length?' · Waiting for '+waiting.join(', '):'')))
+  if(t.workflow||t.inputs?.length)ws.append(el('p',[t.workflow&&'Part of '+t.workflow,t.inputs?.length&&'Last try made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', which is out of date')).join(', ')].filter(Boolean).join(' · ')))
+  if(t.needs_review)ws.append(el('p','Independent review: '+({approved:'approved',changes:'changes requested',waiting:'waiting'}[t.review]||'not yet possible')+(t.failures?' · '+many(t.failures,'failure')+' in a row':'')))
+  for(const r of overview.reviews||[])if(r.task===t.id)ws.append(el('p','Attempt '+r.number+' · '+(r.verdict==='approved'?'approved':'changes requested')+' by '+r.reviewer+': '+r.evidence))
+  if(t.ended_reason)ws.append(el('p','Cancelled: '+t.ended_reason))
+  for(const a of overview.attempts)if(a.task===t.id&&a.has_result)ws.append(resultView(a))
+  if(moving&&!['accepted','cancelled'].includes(t.status)){
+   const stop=action('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
+   stop.className=''
+   ws.append(stop)
+  }
+  if(can('owner')&&!overview.controls?.stopped&&t.status==='accepted'){
+   const box=el('details','');box.append(el('summary','Open '+t.id+' again'),el('p','Takes back your acceptance, so it can be tried again. Jobs that were built on it have to be done again too. Other jobs stay as they are.'),
+    action('Take back and open again',()=>api('tasks/'+t.id+'/reopen',{revision:t.revision})))
+   ws.append(box)
+  }
+  if(can('owner')&&spent&&['ready','failed'].includes(t.status)&&t.max_attempts<20)ws.append(action('Allow one more attempt',()=>api('tasks/'+t.id+'/limits',{revision:t.revision,max_attempts:t.max_attempts+1})))
+  if(moving&&['ready','failed'].includes(t.status)&&!waiting.length&&!spent&&!t.held&&!t.waits){
+   const attempt=(provider,outcome)=>api('tasks/'+t.id+'/attempt',{revision:t.revision,provider,outcome,evidence:'Scripted '+outcome+' sample',command:'sample button'})
+   ws.append(action('Record sample failure',()=>attempt('codex','failed')),action('Record sample pass',()=>attempt('claude','passed')))
+  }
+  if(can('owner')&&t.held&&t.status==='failed')ws.append(action('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
+  if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))ws.append(action('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
+ }
+ if(overview.schedules?.length)ws.append(...scheduleView(overview.schedules))
+ if(overview.modes)ws.append(...modeView(overview.modes,overview.pool,can('owner'),overview.presence))
+ const heavy=overview.controls?.heavy
+ if(heavy){
+  ws.append(el('h2','Heavy jobs'))
+  ws.append(el('p',heavy.paused?'Heavy jobs are paused. Light sample jobs still run.':'Heavy jobs may run.'))
+  if(can('owner'))ws.append(action(heavy.paused?'Allow heavy jobs':'Pause heavy jobs',()=>api('controls/heavy',{revision:heavy.revision,paused:!heavy.paused})))
+ }
+ if(overview.providers)ws.append(el('h2','Providers · simulated'),el('p','Only a fake program can run. No real provider is ever called.'))
+ for(const p of overview.providers||[]){
+  ws.append(el('p',p.name+' · '+(p.paused?'Paused: '+p.detail+(p.resets_at_epoch?'. Resets '+new Date(p.resets_at_epoch*1000).toLocaleString():''):p.enabled?'on':'off')))
+  if(!can('owner'))continue
+  ws.append(action((p.enabled?'Switch off ':'Switch on ')+p.name,()=>api('providers/'+p.name+'/switch',{revision:p.revision,enabled:!p.enabled})))
+  if(p.paused)ws.append(action('Resume '+p.name,()=>api('providers/'+p.name+'/resume',{revision:p.revision})))
+ }
+ const raw=el('details','')
+ raw.append(el('summary','All attempts as data'),el('pre',JSON.stringify(overview.attempts,null,2)))
+ ws.append(raw)
+ place('Work')
+ // Without practice parts the pretend home is left out, and Home holds what is real: the way to the desktop and the radio.
+ if(!bare){
+ const d=overview.device
+ ws.append(el('h2','Simulated home'),el('p','Desktop: '+d.state+(d.stale?' (last reading is too old)':'')+' · Light: '+(d.light?'on':'off')+' · No physical command'),
+  el('p',d.observed_at?'Desktop reading from '+new Date(d.observed_at).toLocaleString():'No desktop reading recorded.'))
+ if(d.power)ws.append(el('p','Network: '+reading(d.power.signals.network)+' · Smart plug: '+(d.power.signals.plug.fitted?reading(d.power.signals.plug):'never read')+' · Power action: '+powerLine(d.power)))
+ // The server checks every action again. A button is only drawn where the readings allow it. Otherwise its place says why not.
+ const act=(label,a,more)=>action(label,()=>api('home',{action:a,revision:d.revision,...more})),halted=overview.controls?.stopped,mine=can('home')&&!halted
+ if(can('home')&&halted)ws.append(el('p','Home buttons are hidden while all work is stopped.'))
+ if(mine)ws.append(act(d.light?'Turn the light off':'Turn the light on',d.light?'light-off':'light-on'))
+ if(d.power){
+  const names={start:'Start',restart:'Restart',shutdown:'Shut down',sleep:'Sleep','off-wait-on':'Off, wait, on'},ownerOnly=a=>['shutdown','sleep','off-wait-on'].includes(a)
+  ws.append(el('h2','Desktop power'))
+  if(mine&&can('owner')&&d.power.active)ws.append(act('Stop waiting for '+(names[d.power.active.action]||'it').toLowerCase(),'give-up'))
+  for(const [a,name] of Object.entries(names).sort(([a],[b])=>!!d.power.refused[a]-!!d.power.refused[b])){
+   const why=d.power.refused[a],line=item(name,why?'blocked':'allowed',why?why+'.':!can('owner')&&ownerOnly(a)?'Only the owner can do this.':'')
+   if(!why&&mine){
+    if(can('owner')||a==='start')line.append(act(name+' the desktop',a))
+    else if(a==='restart')line.append(action('Ask to restart',()=>api('approvals',{action:'restart',revision:d.revision},true)))
+   }
+   ws.append(line)
+  }
+ }
+ if(mine&&can('owner')){
+  // Practice only. It stays open while several readings are set one after another.
+  const box=el('details',''),key='practice readings'
+  box.open=opened.has(key);box.ontoggle=()=>{if(!box.isConnected)return;box.open?opened.add(key):opened.delete(key)}
+  box.append(el('summary','Practice: pretend to be the sensors'),el('p','Sets a made-up reading. It counts for two minutes.'))
+  for(const [label,a] of [['Windows is running','observe-running'],['Windows is off','observe-off'],['Windows is asleep','observe-asleep'],['Windows is frozen','observe-frozen'],['No Windows reading','observe-unknown'],
+   ['Network is up','network-up'],['Network is down','network-down'],['Plug is on','plug-on'],['Plug is off','plug-off']])box.append(act(label,a))
+  ws.append(box)
+ }
+ if(d.power){
+  if(d.power.history.length)ws.append(el('h2','Power history'),...d.power.history.map(h=>item(h.action+' · '+h.status.replace('_',' '),new Date(h.started_at).toLocaleString(),'By '+h.actor)))
+  // Kept apart from the routine buttons, and closed until opened.
+  if(can('owner')){
+   const danger=el('details',''),no=d.power.refused['emergency-cycle'],go=no||halted?el('p','Blocked. '+(no||'All work is stopped')+'.'):act('Emergency off and on','emergency-cycle',{confirm:'data-loss'})
+   if(!no&&!halted)go.className='primary danger'
+   danger.append(el('summary','Emergency: frozen desktop'),el('p','Cuts power to a confirmed freeze. Unsaved work is lost. Never use it during updates or firmware work. It runs once and is not retried.'),go)
+   ws.append(danger)
+  }
+ }
+ }
+ const remote=el('a','Open Chrome Remote Desktop')
+ remote.className='away';remote.href='https://remotedesktop.google.com/access';remote.target='_blank';remote.rel='noopener noreferrer'
+ const remoteLine=el('p','');remoteLine.append(remote)
+ ws.append(remoteLine)
+ showLive(data)
+ ws.append(radioBox)
+ place('Home')
+ ws.append(dnsBox)
+ if(overview.dns&&!bare)ws.append(...dnsChanges(overview.dns,can('home'),can('owner'),data.approvals||[]))
+ place('Network')
+ await showTab(tab)
+ if(old())return
+ if(can('worker'))try{
+  const w=await api('workers/status')
+  if(old())return
+  ws.append(el('h2','Scripted worker'),el('p',w.active?many(w.running,'worker')+' running, in '+many(w.slots,'slot')+'.':'No worker is running.'),
+   ...(w.leases||[]).map(l=>item(l.task,l.actor,'Attempt '+l.attempt+' with '+l.adapter+', since '+new Date(l.started_epoch*1000).toLocaleTimeString(),
+    l.expired?'Its lease ran out or its worker lost access. The next claim or the button below ends it.':'')))
+  if(can('owner'))ws.append(action('Recover expired or revoked lease',()=>api('workers/sweep',{},true)))
+ }catch{}
+ if(old())return
+ place('Work')
+ if(overview.projects?.length){
+  ws.append(el('h2','Project index'),...overview.projects.map(p=>item(p.project,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString())))
+ }
+ ws.append(el('h2','Shared notes'),...overview.memory.map(m=>{const n=item(m.project,'revision '+m.revision,m.note);n.classList?.add('note');return n}),...(overview.memory.length?[]:[el('p','No shared note is stored.')]),
+  el('h2','What was done'),el('p',many(overview.audit_count,'recorded event')+(can('owner')?'':'. Only the owner can read them')+'.'))
+ place('Records')
+ if(!can('owner'))return
+ const log=el('div',''),show=(text,kind)=>{const n=el('button',text);n.style.margin='4px 8px 4px 0';n.onclick=async()=>{
+   try{const rows=await api('audit?kind='+kind);if(current===session)log.replaceChildren(...eventList(rows,kind))}
+   catch(e){if(current===session)log.replaceChildren(el('p','The events are unavailable. '+e.message))}
+ };return n}
+ ws.append(show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),log)
+ const people=el('div',''),list=el('button','List identities')
+ list.style.margin='4px 8px 4px 0'
+ list.onclick=async()=>{
+  try{
+   const rows=await api('identities')
+   if(current!==session)return
+   people.replaceChildren(...rows.flatMap(r=>[el('p',r.name+' · '+r.scopes.join(', ')+(r.revoked?' · revoked':'')),
+    ...(r.revoked?[]:[action('Revoke '+r.name,()=>api('identities/'+r.name+'/revoke',{}))])]))
+   if(!rows.length)people.textContent='No identities issued.'
+  }catch(e){if(current===session)wm.textContent=e.message}
+ }
+ ws.append(list,people,...signInForm(),...(passkeys.on?[devicesBox]:[]))
+ if(passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
+ place('Records')
+}

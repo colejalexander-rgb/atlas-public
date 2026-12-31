@@ -4,8 +4,8 @@ import json, os, re, shutil, sqlite3, unittest
 from contextlib import closing
 from pathlib import Path
 from api_case import ApiCase
-import app, handoff, ledger, recovery
-import ledger_shape, test_gig, test_job_search, test_ledger_edit, test_resale      # for their made-up records
+import app, handoff, ledger, recovery, storage
+import ledger_shape, test_gig, test_job_search, test_ledger_edit, test_income, test_resale      # for their made-up records
 
 HERE = Path(__file__).parent
 FAR = 4e9   # long after any clock these tests use
@@ -35,15 +35,15 @@ LIVE = dict(
 NAMES = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
 
 # Kept tables that belong to none of the apps. A new table goes in recovery.APPS, or here when it is not an app's.
-NO_APP = set("""job reminders events request_log audit project_memory project_history project_index task_needs task_inputs task_reviews task_checks opinions
-    agent_versions results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
+NO_APP = set("""job reminders events request_log audit project_memory project_history project_index task_details task_needs task_inputs task_reviews task_checks opinions
+    agent_versions version_models results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
     pause_log api_rates usage_log alerts notices metric_hours radio_events dns_rules dns_days schema_parts features feature_events services change_projects
     service_days service_slots service_changes chats chat_messages inbox""".split())
 
 class Tables(ApiCase):
     def setUp(self):
         super().setUp()
-        with app.db() as c: handoff.ready(c,1)   # the inbox is made only when a note is first staged
+        with storage.db() as c: handoff.ready(c,1)   # the inbox is made only when a note is first staged
     def dump(self,path):
         c = sqlite3.connect(path)
         try: return {t:c.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall() for t, in c.execute(NAMES).fetchall()}
@@ -81,7 +81,7 @@ class Classified(Tables):
 class OneApp(Tables):
     def test_every_kept_table_of_an_app_is_in_that_app(self):
         """ONE-2."""
-        self.assertEqual({"finance","job-search","gigcheck","burble","resale"},set(recovery.APPS))
+        self.assertEqual({"finance","job-search","gigcheck","burble","resale","income"},set(recovery.APPS))
         self.assertEqual(set(recovery.KEEP)-NO_APP,set().union(*recovery.APPS.values()),"Say in recovery.APPS which app this table belongs to, or in NO_APP that it is no app's")
         self.assertEqual(sum(map(len,recovery.APPS.values())),len(set().union(*recovery.APPS.values())),"One table, one app"); self.assertEqual(set(),NO_APP-set(recovery.KEEP))
         for name,mine in recovery.APPS.items():      # one() knows a table of a later version by its first word
@@ -106,6 +106,8 @@ class OneApp(Tables):
         self.ok("owner","burble/import",settings=json.dumps(dict(homeLat=12.3,homeLon=-34.5)),places=json.dumps([dict(name="Example North",dzId=900001)]))
         item = dict(day="2026-12-28",**{**test_resale.USUAL,**test_resale.GOOD})
         self.ok("owner","resale/usual",revision=1,**test_resale.USUAL); self.ok("owner","resale/items",id="made-up",**item)
+        self.ok("owner","income",id="made-up",**test_income.GUESS); self.ok("owner","income/made-up/stage?today=2026-12-28",revision=1,stage="paper")
+        self.ok("owner","income/made-up/records?today=2026-12-28",**dict(test_income.HIT,id="made-up",day="2026-12-28"))
         self.copy,self.live = self.path+".copy",self.path+".live"; shutil.copy(self.path,self.copy)
         edit = self.get("owner","ledger/screen")["edit"]["version"]
         self.ok("owner","ledger/edit/change",version=edit,change=json.dumps(dict(op="row",id="t1",category="dining")))
@@ -115,6 +117,7 @@ class OneApp(Tables):
         self.ok("owner","gig/settings",revision=1,**{**test_gig.COSTS,"goal_cents":60000})
         self.ok("owner","burble/import",settings=json.dumps(dict(homeLat=1,homeLon=2)),places="[]",replace=True)
         self.ok("owner","resale/usual",revision=2,**dict(test_resale.USUAL,travel="")); self.ok("owner","resale/items",id="later",**item)
+        self.ok("owner","income",id="later",**test_income.GUESS); self.ok("owner","income/made-up/records?today=2026-12-28",**dict(test_income.HIT,id="later",day="2026-12-28"))
         self.scoped("phone","read"); self.ok("owner","tasks",id="new",title="Made since the copy")
         shutil.copy(self.path,self.live)
     def ids(self):

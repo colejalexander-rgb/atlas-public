@@ -162,7 +162,7 @@ Atlas asks only while someone looks at the weather. To switch it off, remove the
 
 ### New job postings
 
-Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md).
+Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md) and [JOB-11](process/specs/JOB-11.md). An address that no board can have is refused when the lists are saved. In a list saved before that, the employer is counted as not read. An employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 has lost it, so save the lists again. An employer with its own PeopleSoft job search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 
 1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers and remote boards are taken from a file.
 2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
@@ -213,7 +213,7 @@ These copies are on the same computer and not encrypted. That is enough for samp
 
 ## 7. A copy in Google Drive
 
-One simple way to keep a copy away from the computer. **This copy is not encrypted.** The files hold everything Atlas holds, including any finance, job and shift records brought over. Anyone who gets into that Google account can read them, so keep its two-step sign-in on.
+One simple way to keep a copy away from the computer. **This copy is not encrypted.** [An encrypted one](#an-encrypted-copy-in-google-drive) takes more setting up. The files hold everything Atlas holds, including any finance, job and shift records brought over. Anyone who gets into that Google account can read them, so keep its two-step sign-in on.
 
 1. Open the backup folder's properties and leave only yourself, Administrators and SYSTEM under Security. Then `run` one backup and check that it still works, because the backup also writes its log there.
 2. Install [Google Drive for desktop](https://www.google.com/drive/download/) and sign in. Under **Settings**, **Preferences**, **Folders from your computer**, add `D:\AtlasBackup` with **Sync with Google Drive**.
@@ -223,6 +223,60 @@ One simple way to keep a copy away from the computer. **This copy is not encrypt
 The folder is mirrored, and it can work both ways. Never delete or change anything under **Computers** on the Google Drive website, because that can remove the copy on this computer too. A copy that is removed here also goes to the trash in Google Drive, and a damaged file replaces the good one there. The older nightly copies protect you from a damaged one, but not from somebody who gets into the account. A copy that the account cannot reach, such as one on a disk you unplug, does. The Drive app shows a stopped or full sync only in its own window. With section 9, Status shows whether the Drive app runs, not whether the newest copy arrived.
 
 **When this computer is lost,** the Google sign-in is enough: download the newest pair, then restore it into a new Atlas as section 6 says. The connection to the bank, the sign-in to ChatGPT, limited sign-ins and passkeys are not in the copy or do not survive a restore, so set them up again.
+
+### An encrypted copy in Google Drive
+
+install/offsite_backup.py sends each finished copy from `D:\AtlasBackup` to Google Drive with [restic](https://restic.net), which encrypts it on this computer, and [rclone](https://rclone.org), which carries it. Google sees only scrambled files, their sizes and when they arrive. It was tried on Linux with restic 0.20.0 and rclone 1.76.1, with a local folder in place of Google Drive. Google itself and Windows are checked by the steps below. Set it up only with the owner's yes. The copies in section 6, and the unencrypted folder above, go on unchanged meanwhile.
+
+**The password is the only key.** Nobody can reset it, not Google and not an assistant. Without it the copies are worthless. Keep it in two places that do not depend on this computer: your password manager, and on paper somewhere safe. Never put it in Google Drive, a chat or this repository. This computer also has it in a file only you can read, so that the copy runs by itself.
+
+1. **Password.** In your password manager make an entry "Atlas encrypted backup" with a new password of 6 or more random words, or 30 characters. Use plain letters, digits and signs, no accents. Write it on paper too.
+2. **Programs.** `winget install --id restic.restic -e`, then `winget install --id Rclone.Rclone -e`. Open a new PowerShell window. `restic version` must say 0.17.1 or later.
+3. **Your own Google connection.** rclone's shared one stops working in 2026. In the [Google Cloud console](https://console.cloud.google.com/), signed in to the account that holds the Drive, make a project "Atlas backup" and enable the **Google Drive API**. It costs nothing and needs no card. Set up the consent screen with audience **External**. Under **Audience** press **Publish app**: left in testing, the connection ends every week. Google may want a home page and a privacy page first. Then create an OAuth client of type **Desktop app**, and keep its ID and secret in the password manager. Never make another one for the same copies: Google shows them only to the client that made them. [rclone's guide](https://rclone.org/drive/#making-your-own-client-id) has each screen, but leave out its step that adds scopes, because Atlas needs only the narrow one below.
+4. **Connect.** The last line opens the browser. The page may warn that the app is not verified: it is your own. It must ask only for files that the app itself makes.
+
+        New-Item -ItemType Directory -Force $HOME\AtlasOffsite | Out-Null
+        $id = Read-Host "Client ID"
+        $word = Read-Host "Client secret"
+        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$word" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
+
+5. **First copy.** In `C:\Atlas`. `init` asks for the password twice: copy it from the password manager both times. The first `run` can take a while. `drill` with `--ask` brings the copy back from Google with the password you paste, and must say `"matches": true`.
+
+        python install/offsite_backup.py init
+        python install/offsite_backup.py run D:\AtlasBackup
+        python install/offsite_backup.py drill --ask
+
+6. **As if the computer were gone.** On the Google Drive website, download the folder `AtlasEncrypted`. If it arrives as several zips, unpack them all into one folder. Windows may put a folder of the same name inside another. In the line below name the inner one, which itself holds `config`, `data`, `keys` and `snapshots`. With the password from the paper this time:
+
+        python install/offsite_backup.py fetch $HOME\AtlasRebuild --repository $HOME\Downloads\AtlasEncrypted --ask
+
+   Then go on at step 3 of [the rebuild](#try-the-rebuild-beside-the-running-atlas) below. Its last step also says to delete `AtlasRebuild`, which holds your records unencrypted.
+7. **By itself.** The first task looks every hour whether a new copy is waiting. The second tests a restore about once a week, and again the next day if it failed.
+
+        $can = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\offsite_backup.py" run "D:\AtlasBackup"'
+        Register-ScheduledTask "Atlas encrypted copy" -Action $do -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1)) -Settings $can -Force
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\offsite_backup.py" drill --every 6.5'
+        Register-ScheduledTask "Atlas encrypted copy test" -Action $do -Trigger (New-ScheduledTaskTrigger -Daily -At 1pm) -Settings $can -Force
+
+8. **On Status.** Add `--offsite` to the end of the arguments of the task in section 9 step 4. Status then lists `encrypted-copy`, and it becomes a problem when nothing new has arrived for 48 hours, a restore test failed, or none has passed for two weeks.
+9. **Only after a week without a problem, and with the owner's yes,** end the unencrypted folder in Google Drive. In the Drive app's settings stop syncing `D:\AtlasBackup` first. Check that the copies are still on D:. Then delete the folder under **Computers** on the website, and empty the trash there.
+
+`python install/offsite_backup.py status` lists the copies in Google. `$HOME\AtlasOffsite\log.jsonl` says how each run ended. What is removed after four weeks stays in Google Drive's trash for 30 days and counts towards its space until then. If the log says that Google no longer accepts the connection, run `rclone config reconnect atlas-drive: --config $HOME\AtlasOffsite\rclone.conf`.
+
+**When this computer is lost.** You need the Google sign-in and the password, nothing else from the old computer.
+
+1. On the new one install Git, Python 3.12 or later, Docker Desktop and restic. Install Atlas as in section 6, steps 1 to 3, with a new owner token.
+2. Download and unpack `AtlasEncrypted` and run the `fetch` line in `C:\Atlas`, as in step 6 above. It must say `"matches": true`.
+3. In `C:\Atlas\atlas` enter `docker compose down`. In `C:\Atlas` enter `python install/desktop_backup.py restore $HOME\AtlasRebuild`. Then `docker compose up -d --wait` in `C:\Atlas\atlas`.
+4. Open Atlas, sign in with the new owner token and look through your records. Only then delete `AtlasRebuild` and the zip.
+5. To send copies from the new computer: steps 2 and 4 above with the **same** client ID and secret from the password manager, then `init`. It must say `connected to the copies already there`. If it says that a new place will be made, stop with Ctrl and C. Then do steps 7 and 8 above again, or nothing is sent and Status does not watch it.
+
+If the computer was stolen, the password and the connection on its disk may be in other hands. Then do the next paragraph in place of step 5.
+
+**If somebody may have had your Windows account,** they may have the password too. Change the Google password and remove the app under your Google account's connections. On the Google Drive website rename `AtlasEncrypted` to `AtlasEncrypted-old`. Rename the file `password` in `$HOME\AtlasOffsite` to `password-old`, and `log.jsonl` to `log-old.jsonl`. Make a new password, and connect again with step 4 of the set-up. Then run the three lines of step 5 of the set-up: `init`, which this time rightly says that a new place will be made, `run` and `drill --ask`. Keep the old password until you delete the old folder.
+
+To stop: `Unregister-ScheduledTask "Atlas encrypted copy"`, the same with `"Atlas encrypted copy test"`, and take the option from step 8 out again. The copies in Google stay.
 
 ### Try the rebuild beside the running Atlas
 
@@ -333,4 +387,85 @@ A new problem rings within about a minute of being noticed. What is over, or no 
 
 The keys and the phones are in push.json beside the database, in no backup. Restoring a backup on the same computer leaves them, and the phone goes on ringing. On a new computer turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
 
+## 11. An email when this computer is off
+
+Atlas cannot tell you that its own computer is off, and its iPhone alerts stop with it. [Healthchecks.io](https://healthchecks.io/pricing), free for up to 20 checks, can: a small program, install/desktop_checkin.py, checks in there every five minutes, and the service sends an email when the check-ins stop. One free account and the owner's yes come first.
+
+**A night off stays quiet.** What silence means depends on the hour of the last check-in, by this computer's clock:
+
+| Last check-in | When the email comes |
+|---|---|
+| From 8:00 to 20:00 | About 20 minutes later |
+| From 20:00 to 8:00 | 16 hours and 20 minutes later. Off at 23:00 and on again by 15:00 the next day sends nothing |
+
+So a power cut in the evening or at night is told only the next day. Switching off on purpose during the day sends one email, and another when the computer is back. So does a computer that goes to sleep by itself during the day. To change the hours, add for example `--day 9 18` to both the test and the task.
+
+1. Make a free account at healthchecks.io with the email address you read on the phone. Add one check, or use the one that is already there. Name it Desktop, choose the **Simple** schedule, and set **Period** to 16 hours and **Grace Time** to 20 minutes. Both matter: with other values a night off sends an email, or a daytime failure waits.
+2. Copy the check's address, which begins with https://hc-ping.com/. Treat it like a password, because whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas, enter these one at a time. Paste the address only after the second line has asked for it, because PowerShell keeps a history of what is typed as a command:
+
+        New-Item -ItemType Directory -Force $HOME\AtlasCheckin | Out-Null
+        "server=" + (Read-Host "Paste the check's address").Trim() | Set-Content $HOME\AtlasCheckin\address -Encoding ascii
+        icacls "$HOME\AtlasCheckin\address" /inheritance:d /q
+
+   The last line is explained in section 8.
+3. Try it. The first line sends nothing. The second checks in once, and the check on the website turns green. The program refuses an address file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasCheckin\address` in place of `AtlasReader\token`.
+
+        python C:\Atlas\install\desktop_checkin.py --print
+        python C:\Atlas\install\desktop_checkin.py
+
+4. At each sign-in and every five minutes, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_checkin.py"'
+        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))
+        Register-ScheduledTask "Atlas check-in" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
+        Start-ScheduledTask "Atlas check-in"
+
+   `$HOME\AtlasCheckin\log.txt` has one line for each run.
+5. Test it between 8:00 and 19:30. Enter `Disable-ScheduledTask "Atlas check-in"` and wait 25 minutes for the email. Then enter `Enable-ScheduledTask "Atlas check-in"`, and the one that says it is back follows within about five minutes.
+
+**What the email means.** The computer is off, asleep, stuck or signed out of Windows, or the home's internet is down. The service cannot tell which. It says nothing about Atlas itself: section 10 does, while the computer runs.
+
+**What leaves the house.** Healthchecks.io sees the email address of the account, the home's internet address and when the computer is on. Nothing else is sent.
+
+**To undo it.** `Unregister-ScheduledTask "Atlas check-in"`, delete the check on the website and delete the folder `$HOME\AtlasCheckin`. For a longer absence with the computer off, press **Pause** on the check. The next check-in ends the pause.
+
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
+
+## 12. Show what NextDNS blocked
+
+After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
+
+**Not yet.** The Network page still puts these counts in Pi-hole's words and leaves the month out. Wait for that change ([NET-02](process/specs/NET-02.md), NEXT-6).
+
+**The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the NextDNS account. It stays in one file on this computer. Atlas never gets it. Never paste it into a chat or a command line.
+
+1. As in section 8 step 1: `ATLAS_LIVE_STATUS=on` in `C:\Atlas\atlas\.env`, then `docker compose up -d --wait` in that folder. Skip this if section 8 or 9 is already done.
+2. Make an empty key file and open it. Copy or create a key under **API** on [NextDNS's account page](https://my.nextdns.io/account), paste it into the window, save and close:
+
+        New-Item -ItemType Directory -Force $HOME\AtlasNextDNS | Out-Null
+        New-Item -ItemType File $HOME\AtlasNextDNS\key | Out-Null
+        icacls "$HOME\AtlasNextDNS\key" /inheritance:d /q
+        notepad $HOME\AtlasNextDNS\key
+
+3. Look at what it would send. This sends nothing. If the account has several profiles, add `--profile` and the ID from NextDNS's Setup page, here and in the lines below. The program refuses a key file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasNextDNS\key` in place of `AtlasReader\token`.
+
+        python C:\Atlas\install\nextdns_reporter.py --print
+
+4. Make its own Atlas sign-in, which can only send readings, and send one real reading:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        (Ask identities @{name='nextdns-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasNextDNS\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasNextDNS\token" /inheritance:d /q
+        python C:\Atlas\install\nextdns_reporter.py --live
+
+5. At each sign-in and every hour:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\nextdns_reporter.py" --live'
+        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1))
+        Register-ScheduledTask "Atlas NextDNS" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
+        Start-ScheduledTask "Atlas NextDNS"
+
+`$HOME\AtlasNextDNS\log.txt` has one line for each run. The counts read unknown when the last reading is over three hours old. The day counts are those of the 24 hours before each day's last reading, so they cannot be added up. The month begins on the first, in UTC.
+
+To switch it off: `Unregister-ScheduledTask "Atlas NextDNS"`, delete the key at NextDNS and the folder `$HOME\AtlasNextDNS`, revoke nextdns-reader-1 under **List identities** and press **Forget nextdns** on the Network page, which also removes its days. After a restore it needs a new sign-in with a new name: repeat step 4 with `nextdns-reader-2`.

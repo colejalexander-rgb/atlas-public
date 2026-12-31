@@ -1,6 +1,6 @@
 # Architecture and what to simplify next
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. What is installed on the desktop, and which records it holds, is in the private notes.
 
@@ -19,19 +19,22 @@ Identify the decision the service improves, the existing owner of the data and w
 | Agent loop | atlas/loop.py, by hand. Not installed anywhere | Nothing. It reads what to do next from Atlas each time | Three tokens: read, worker and review. Never the owner's. Atlas checks every claim and review again | Atlas, the repository, Docker, and fake programs only. Programs run in a sandbox (atlas/box.py) and reach none of these. A gateway to one provider exists for a single worker started by hand (atlas/gate.py). Only through it, and only on a computer the owner set up for it, can Claude's own program run. The loop does not use it and starts no real program | Jobs wait. A running lease expires, and the attempt reads interrupted | atlas/test_loop.py |
 | Host reporter, Linux | linux/reporter.py on a systemd timer | Nothing | The report scope only | Atlas | The page reads unknown after a few minutes | linux/test_reporter.py |
 | DNS reporter, Linux | linux/dns_reporter.py on a timer | Nothing | The report scope. The Pi-hole password stays on the server | Pi-hole, Atlas | The page reads stale | linux/test_dns_reporter.py |
+| NextDNS reader, not scheduled yet | install/nextdns_reporter.py, a Windows task every hour once the owner says yes, [HOST.md section 12](HOST.md#12-show-what-nextdns-blocked) | One log file beside its key | The report scope. The NextDNS key stays on that computer and could change that account | NextDNS, Atlas | The counts read unknown after three hours. Nothing rings | install/test_nextdns_reporter.py |
 | Pull request reader, on the desktop since 30 Dec 2026 | linux/changes_reader.py, for a ten-minute timer on Linux or a Windows task, [HOST.md section 8](HOST.md#8-show-your-real-pull-requests) | When it asked GitHub and what it read, in one small file | The report scope. No GitHub key, public projects only, reading only | GitHub, Atlas | The Development list reads old after 30 minutes and its checks unknown | linux/test_changes_reader.py |
 | Service reporter, scheduled on Linux only | linux/service_reporter.py on a timer | Nothing | The report scope. The apps' addresses stay on that computer | The listed apps, Atlas | The Services list reads unknown after five minutes | linux/test_service_reporter.py |
 | Usage counter | linux/usage.py, copied into an app | Two totals in the app's memory | Told only to the service reporter | The app it sits in | Opens and errors read unknown | linux/test_usage.py |
 | Backup on the desktop | install/desktop_backup.py, a Windows scheduled task every night | Plain copies on a second disk, seven daily and four weekly | Runs as the owner. The copies are not encrypted | Docker, the second disk | `status` fails after 48 hours. Nothing sends an alert | install/test_desktop_backup.py |
+| Encrypted copy away from the desktop | install/offsite_backup.py, two Windows scheduled tasks. Built, not set up | The restic copies in Google Drive, and log.jsonl | Runs as the owner. The password and the Google connection are files only the owner can read. Google access is limited to its own files | restic, rclone, Google Drive, the copies on the second disk | The copies on the second disk stay. Status can show one over 48 hours old | install/test_offsite_backup.py |
 | Encrypted backup, Linux | linux/backup.py on two timers | The restic copies and status.json | Runs as root. The password file is private | restic, Docker, a disk or share | The last good date stays and is flagged after 48 hours | linux/test_backup.py, install/rehearse.py |
 | Outside watcher | monitoring/watch.py, on another machine | A small state file | Reads the public health address only | Atlas | Nobody is told that Atlas's computer is silent | monitoring/test_watch.py |
 | Check-in, Linux | linux/checkin.py on a timer | Nothing | Its outside addresses are secret and stay on that computer. Sends nothing else out | Atlas, Pi-hole, an outside service | The outside service sends an email | linux/test_checkin.py |
+| Check-in, desktop, not scheduled yet | install/desktop_checkin.py, for a five-minute Windows task, [HOST.md section 11](HOST.md#11-an-email-when-this-computer-is-off) | A short log | Its outside address is secret and stays on that computer. Sends nothing else out | Healthchecks.io | The service sends an email, by day after about 20 minutes and after a night off the next day | install/test_desktop_checkin.py |
 | Pi-hole, waiting for a computer that is always on | network/compose.yaml, separate project atlas-dns | network/etc-pihole | The home network, for DNS | That computer's address | Set the router's DNS back. See network/PIHOLE.md | network/test_network.py, settings only |
 | Home Assistant, Jellyfin | home/compose.yaml, off unless their profile is named | Their own named volumes | Loopback by default, media read-only | Docker | Their own exports, added to the backup's include list | home/test_compose.py, syntax only |
 
 ## Packages without a service
 
-jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
+jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration, template and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
 
 GigCheck's shift log is the first of four exceptions. atlas/gig.py keeps the owner's own records in atlas.db, and nothing but the owner's sign-in reads them.
 
@@ -43,7 +46,7 @@ The owner's chat is the one part that can reach an AI service, and it is off unt
 
 The owner's Burble settings and drop zone list are the fourth, kept by atlas/burble.py. atlas/burble_weather.py can also ask outside the home. It asks two public weather services and is off unless `ATLAS_BURBLE_WEATHER=on`. atlas/compose.yaml passes that on, empty unless the owner sets it. burble/weather.js scores that weather inside the page, and the page asks for it only when it is opened, when a setting is saved or when the owner presses the button.
 
-atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). It is off unless `ATLAS_JOB_FETCH=on`.
+atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). atlas/job_sites.py adds eight more hiring systems to the first ([JOB-11](process/specs/JOB-11.md)). It is off unless `ATLAS_JOB_FETCH=on`.
 
 ## Installed programs nobody has inspected
 
@@ -86,10 +89,10 @@ Impact is what goes wrong at home. Effort and going back are for the fix.
 | 2 | Six files were copied by hand, five checked and one not | Medium. Two versions of the same rule or guide | High. Two were edited in this queue alone | Small | Easy | **Done.** process/copies.py declares, checks and refreshes them, and finds new ones |
 | 3 | A new Atlas module is named in four places: two imports, the table setup and the router list in atlas/app.py, and often the overview in atlas/core.py | Medium. A forgotten table fails on an old database | Medium | Medium | Medium | **Done.** A module is named once, in MODULES in atlas/app.py, and atlas/test_modules.py fails if one with tables or a router is missing. What the overview shows is still written in atlas/core.py |
 | 4 | ROADMAP-STATUS.md and process/REQUIREMENTS.md both hold a status per item | Medium. A person acts on the older one | High | Medium | Easy | Deferred. The dashboard is merged, but it shows only the features recorded in it, not every roadmap item |
-| 5 | atlas/core.py and atlas/app.py import each other, and core.py imports most modules at its end | Low today. Import order decides whether it starts | Low | High | Hard | Defer. It works and is covered by every test |
+| 5 | atlas/core.py imports most modules at its end, and they import it. atlas/app.py and atlas/core.py also imported each other | Low today. Import order decides whether it starts | Low | High | Hard | **Partly done.** atlas/storage.py opens the database and needs neither. app.py tells it how to make the tables, and opening a database before that is refused. core.py no longer needs app.py. Deferred for core.py and the modules. It works and is covered by every test |
 | 6 | Starting a temporary Atlas is written out in eight test files | Low. A slow start is fixed in one and not the others | Medium | Small | Easy | New browser checks share atlas/browser_case.py. Move the two older ones when they next change |
 | 7 | atlas/recovery.py lists by hand which tables to reset | High. A restored copy could keep a live permission | Low. Table names rarely change | Small | Easy | **Done.** atlas/recovery.py says for every table whether a restored copy resets or keeps it, and why. atlas/test_recovery_tables.py fails for a table in neither list. The check found that a provider stayed switched on in a restored copy. It is now off |
-| 8 | atlas/index.html holds the whole page in one script | Low. Two people editing it collide | High | High | Medium | Defer. One file is what lets the page forbid any other script |
+| 8 | atlas/index.html held the whole page in one script | Low. Two people editing it collided | High | High | Medium | **Done.** atlas/page/ holds the page in parts by area, and atlas/page_parts.py joins them in the order of their names. The browser still gets one script, which is what lets the page forbid any other ([REF-01](process/specs/REF-01.md)) |
 
 ## Separations to keep
 

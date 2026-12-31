@@ -3,7 +3,7 @@ import uuid
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import Field
-import core, controls, crew, fuel, limits, modes, pauses, pool, results, screen, versions, workflow
+import briefs, core, controls, crew, fuel, limits, modes, pauses, pool, results, screen, versions, workflow
 from core import (Strict, Request, Rev, store, acting, authenticate, mutate, fail, match, task, note)
 worker_router=APIRouter(prefix="/workers")
 PROVIDERS=pauses.Name.__args__
@@ -62,7 +62,9 @@ class Claim(Rev):
     agent:str|None=Field(default=None,min_length=1,max_length=64)   # whose job it is, when one of the crew does it
     version:int|None=Field(default=None,ge=1)                     # which version of that agent does it
     can_yield:bool|None=None                                      # whether it can save its state and stop when asked
-    added:ClassVar=("agent","version","can_yield")
+    brief:str|None=Field(default=None,pattern=r'^[0-9a-f]{16}$')    # the mark of the project, test and details that it read
+    model:str|None=Field(default=None,min_length=1,max_length=80)     # the one it starts the program with, where the version names one
+    added:ClassVar=("agent","version","can_yield","brief","model")
 class Usage(Strict):
     model:str|None=Field(default=None,max_length=100)
     fresh_tokens:int|None=Field(default=None,ge=0)
@@ -101,6 +103,7 @@ def claim(req:Claim,authorization:str|None=Header(None)):
         if t["status"] not in ("ready","failed"): fail(409,"Task is not ready")
         limits.may_start(c,req.task_id)
         modes.may_start(c,req.task_id,req.adapter)
+        briefs.claimed(c,req.task_id,req.brief)
         if t["agent"] and req.agent!=t["agent"]: fail(409,f"This job belongs to the agent {t['agent']}")
         if req.version and not req.agent: fail(422,"A version belongs to an agent")
         if req.agent: crew.may_run(c,req.agent,req.adapter)
@@ -112,7 +115,7 @@ def claim(req:Claim,authorization:str|None=Header(None)):
         c.execute("INSERT INTO worker_leases VALUES(?,?,?,?,?,?,?,?,?)",row)
         c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence,simulated,recorder,recorded_at,agent) VALUES(?,?,?,'running','Awaiting simulated adapter result',1,?,?,?)",(req.task_id,attempt,req.adapter if req.adapter in PROVIDERS else "script",actor,created,req.agent))
         workflow.pin(c,req.task_id,attempt); modes.claimed(c,row[0],req.can_yield)
-        if req.agent: versions.claimed(c,req.task_id,attempt,req.agent,req.version)
+        if req.agent: versions.claimed(c,req.task_id,attempt,req.agent,req.version,req.model)
         c.execute("UPDATE tasks SET revision=revision+1,status='running' WHERE id=?",(req.task_id,))
         return public(row)
     try: return mutate(authorization,"worker","claim",req,op)
