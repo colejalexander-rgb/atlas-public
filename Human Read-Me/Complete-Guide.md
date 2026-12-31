@@ -444,7 +444,7 @@ Press a **line**, or the number on it, to read the messages between those two, n
 
 #### Development
 
-**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. It is counted again at every update of Atlas. If an update could not count, it shows the recorded figures and says so.
+**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader of the next paragraph running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so.
 
 **Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
