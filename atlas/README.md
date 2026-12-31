@@ -119,13 +119,13 @@ Rehearsals on Linux with real processes and fake programs: `python agents.py` (r
 
 ## Staging a handoff note
 
-`handoff.py` keeps notes for a reviewer to look at. It never merges or runs one. The note has the five fields of [MEMORY.md](../process/MEMORY.md): Project, Base, ID, Evidence, Next.
+`handoff.py` keeps notes for a reviewer to look at. It never merges or runs one. The note has the four fields of [MEMORY.md](../process/MEMORY.md) and one more that only this inbox asks for: Project, Base, ID, Evidence, Next. Base is a whole number, the revision the note was written against.
 
     python handoff.py stage note.md REVISION
     python handoff.py list REVISION
     python handoff.py merged ID REVISION
 
-REVISION is what the GitHub brief shows now, and for `merged` the one from before that edit. A note is `review` (ready), `stale` (written against another revision), `conflict` (one ID with two texts, so ask for a new ID) or `merged`.
+REVISION is the number that counts now, and for `merged` the one from before that edit. The brief that gave this number ended at 10 on 31 December 2026, so use 10. A note is `review` (ready), `stale` (written against another revision), `conflict` (one ID with two texts, so ask for a new ID) or `merged`.
 
 ## The page
 

@@ -148,7 +148,7 @@ A second disk protects against a broken disk, not against theft, fire or losing 
 - **Do:** the recovery drill in [process/MEMORY.md](process/MEMORY.md).
 - **See:** four right answers with sources and dates, also after closing the app.
 - **Record:** one row per client. A client you do not have stays pending.
-- **Stop if:** an assistant offers to change the project brief.
+- **Stop if:** an assistant offers to change GOALS.md or the roadmap without being asked.
 - **Go back:** ignore or archive the test note. Notes are added, never replaced.
 - **Resume:** with the next client.
 
