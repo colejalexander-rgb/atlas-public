@@ -34,7 +34,7 @@ async function showPush(said){
   n.onclick=async()=>{if(pushBusy)return;pushBusy=true;pushDrawn='';for(const b of pushBox.querySelectorAll('button'))b.disabled=true;let words
    try{words=await work()}catch(e){words=e.name==='NotAllowedError'?'The iPhone did not allow it.':e.message}
    pushBusy=false;if(current!==session)return void(ownerIn()&&showPush())      // signed in again meanwhile
-   pushSaid.textContent=words;await refresh().catch(()=>{})      // the notices above say whether they ring too
+   pushSaid.textContent=pushNew=words;await refresh().catch(()=>{})      // the notices above say whether they ring too
    if(current!==session)return
    await showPush(words);refocus(text)}
   out.push(n)}
