@@ -4,6 +4,7 @@
   python trial.py look            the installed database: whole or not, and how many records each app has
 
 install/updater.py runs both inside the image. They print names of tables and counts, never a record.
+A trial lasts two seconds and has none of the installed settings, so it does not see what only a set-up Atlas does later.
 """
 import asyncio, hashlib, json, os, shutil, sqlite3, sys, tempfile
 from contextlib import closing
@@ -33,9 +34,10 @@ def look(path):
     with closing(sqlite3.connect(Path(path).resolve().as_uri()+"?mode=ro",uri=True)) as c:
         whole = c.execute("PRAGMA integrity_check").fetchone()==("ok",)
         there = {t for t, in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        apps = sorted(set().union(*recovery.APPS.values())-{"job_staged","job_dropped"})
         # Parts of an unfinished import, and postings the rules dropped, come and go by themselves.
-        counts = {t:c.execute(f'SELECT count(*) FROM "{t}"').fetchone()[0] for tables in recovery.APPS.values() for t in sorted(tables&there-{"job_staged","job_dropped"})}
-    return dict(whole=whole and recovery.REQUIRED<=there,counts=counts)
+        counts = {t:c.execute(f'SELECT count(*) FROM "{t}"').fetchone()[0] for t in apps if t in there}
+    return dict(whole=whole and recovery.REQUIRED<=there,counts=counts,apps=apps)
 
 if __name__=="__main__":
     if sys.argv[1:]==["start"]:

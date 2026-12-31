@@ -20,6 +20,7 @@ from changes_reader import alone, note
 LOOK = 10*60            # how often main is looked at. GitHub answers 60 questions an hour, and the pull request reader asks up to 50
 BETWEEN = 3600          # between two updates that nobody asked for, and before a failed one is tried again by itself
 FRESH = 30*60           # after this long the old database is not put back by itself: too much was recorded since
+LOCKED = 5*60           # a lock of Git older than this belongs to no running Git
 TRIES = 10              # at putting old data back, before it is left to a person
 JOBS = ("portable","docker","browser")
 WORKFLOW = ".github/workflows/verify.yml"
@@ -42,7 +43,7 @@ counts={n:b.execute('SELECT count(*) FROM "'+n.replace('"','""')+'"').fetchone()
 b.close(); a.close()
 with open(new,'rb+') as f: os.fsync(f.fileno())
 os.replace(new,keep)
-for old in sorted(glob.glob('/state/before-update-*.db'))[:-5]: os.remove(old)
+for old in sorted((p for p in glob.glob('/state/before-update-*.db') if p!=keep),key=os.path.getmtime)[:-4]: os.remove(old)
 print(json.dumps(counts))
 """
 THAW = """
@@ -87,12 +88,21 @@ class Code:
         found = re.fullmatch(r"https://github\.com/([A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}?)(\.git)?/?",self.git("remote","get-url","origin"))
         if not found: raise RuntimeError("origin is not a project at github.com")
         return found[1]
-    def restore(self,sha):
-        """Back to this commit after a turn that was cut short, maybe while Git wrote files. The files were clean when that turn
-        began. Whatever differs now is put in Git's stash, so that nothing of anybody's is lost."""
-        (self.root/".git/index.lock").unlink(missing_ok=True)
-        if self.changed() or self.git("status","--porcelain"): self.git("-c","user.name=Atlas","-c","user.email=atlas@localhost","stash","push","--quiet","--include-untracked")
-        if self.head()!=sha: self.git("reset","--quiet","--keep",sha)
+    def loose(self): return [x for x in self.git("ls-files","-z","--others","--exclude-standard").split("\0") if x]
+    def restore(self,old,new,loose):
+        """Back to the old commit after a turn that was cut short, maybe while Git wrote files. The files were clean when that
+        turn began. What differs now goes into Git's stash, so that nothing of anybody's is lost, and a file that Git did not
+        know before is left alone. Gives whether something was put there."""
+        lock,stash = self.root/".git/index.lock",["-c","user.name=Atlas","-c","user.email=atlas@localhost","stash","push","--quiet"]
+        half = sorted((set(self.loose())-set(loose))&set(self.files(old,new))); changed = self.changed(); head = self.head()
+        if not half and not changed and head==old: return False
+        if lock.exists():
+            if now()-lock.stat().st_mtime<LOCKED: raise RuntimeError("Git is busy in this folder")
+            lock.unlink()      # its Git is gone, as the computer went off
+        if changed: self.git(*stash)
+        if half: self.git(*stash,"--include-untracked","--",*half)
+        if head!=old: self.git("reset","--quiet","--keep",old)
+        return bool(half or changed)
     def changed(self): return bool(self.git("status","--porcelain","--untracked-files=no"))
     def earlier(self,a,b): return self.git("merge-base",a,b)==a
     def files(self,a,b): return self.git("diff","--name-only","--no-renames",a,b).splitlines()
@@ -148,17 +158,24 @@ class Atlas:
         try:
             with opener.open(self.base+path,timeout=10) as r: return r.status
         except urllib.error.HTTPError as e: e.close(); return e.code
+    def answers(self,tries=6):
+        for left in range(tries,0,-1):      # Docker's own door to the container can open a little later
+            with contextlib.suppress(OSError,http.client.HTTPException):
+                if [self.page(p) for p in ("/v1/health","/","/v1/overview")]==[200,200,401]: return True
+            if left>1: time.sleep(5)
+        return False
+    def runs(self,image):
+        """Whether this very image runs and answers."""
+        with contextlib.suppress(RuntimeError,OSError,subprocess.SubprocessError):
+            return docker("inspect","--format","{{.Image}}",self.compose("ps","-q","atlas"))==image and self.answers(1)
+        return False
     def works(self,sha,before):
         """Why the version that runs now is not good, or None."""
         if docker("inspect","--format",'{{index .Config.Labels "atlas.commit"}}',self.compose("ps","-q","atlas"))!=sha: return "another version runs"
-        for left in range(6,0,-1):      # Docker's own door to the container can open a little later
-            with contextlib.suppress(OSError,http.client.HTTPException):
-                if [self.page(p) for p in ("/v1/health","/","/v1/overview")]==[200,200,401]: break
-            if left==1: return "it does not answer as it should"
-            time.sleep(5)
+        if not self.answers(): return "it does not answer as it should"
         found = self.look()
         if not found["whole"]: return "the database is not whole"
-        lost = [t for t,n in found["counts"].items() if 2*n<before.get(t,0)]
+        lost = [t for t in found["apps"] if 2*found["counts"].get(t,0)<before.get(t,0)]
         return "records are gone: "+", ".join(lost) if lost else None
 
 class State:
@@ -231,6 +248,7 @@ class Turn:
     # ── One turn ──
     def run(self):
         clear = not self.state.journal.exists() or self.mend()
+        if clear is None: return
         self.see(); said = self.tell(); press = said["pull"]
         if not clear:      # a person has to look first. Until then nothing is changed
             if press: self.tell("idle",press["asked"])
@@ -246,6 +264,7 @@ class Turn:
         if self.checks!="passed": return      # a press waits for the checks until it lapses
         accepted = set(press["accept"]) if press and press["commit"]==self.new else set()
         if set(self.holding)-accepted: answer(); return
+        if press and not said["free"]: return      # it waits for what runs. A trial on a copy of unfinished work would say little
         if not press:
             failed = self.state.get("failed") or {}
             if failed.get("commit")==self.new and (failed["final"] or now()-failed["at"]<BETWEEN): return
@@ -284,11 +303,11 @@ class Turn:
         with contextlib.suppress(RuntimeError): had = self.atlas.ident("before")
         docker("tag",old,self.atlas.tag("before"))
         # opened: the new version may have written to the database, so going back needs the copy.
-        self.note = dict(old=self.head,new=self.new,image=old,at=now(),name=f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}",stopped=False,opened=False,back=None,tries=0,counts={}); write(self.state.journal,self.note)
+        self.note = dict(old=self.head,new=self.new,image=old,at=now(),name=f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}",stopped=False,opened=False,back=None,tries=0,counts={},loose=self.code.loose()); write(self.state.journal,self.note)
         self.state.put(began=now()); self.log(f"Replacing {self.head[:12]} by {self.new[:12]}")
         try: self.code.git("merge","--quiet","--ff-only",self.new)
         except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
-            self.code.restore(self.head); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
+            self.put_back(); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
         try:
             self.keep(stopped=True); self.atlas.compose("stop"); self.keep(counts=json.loads(self.atlas.volume_run(FREEZE,self.note["name"])))
             docker("tag",self.atlas.tag("next"),self.atlas.tag("latest")); self.keep(opened=True); self.atlas.up()
@@ -303,25 +322,31 @@ class Turn:
             with contextlib.suppress(RuntimeError): docker("image","rm",had)
     def back(self,why,detail):
         """The old version with the database it had. Anything that fails here is tried again by the next turn."""
-        n = self.note; self.keep(tries=n["tries"]+1,back=why); self.log(f"Going back to {n['old'][:12]}: {detail}")
-        if n["stopped"]: self.atlas.compose("stop")
-        self.code.restore(n["old"]); docker("tag",n["image"],self.atlas.tag("latest"))
-        if n["opened"]: self.atlas.volume_run(THAW,n["name"]); self.keep(opened=False)
-        self.atlas.up()
-        if self.atlas.page("/v1/health")!=200: raise RuntimeError("The version before does not answer")
+        n = self.note; self.keep(tries=n["tries"]+1,tried=now(),back=why)
+        if n["tries"]==1 or detail!=n.get("said"): self.keep(said=detail); self.log(f"Going back to {n['old'][:12]}: {detail}")
+        self.put_back(); docker("tag",n["image"],self.atlas.tag("latest"))
+        if n["stopped"] and (n["opened"] or not self.atlas.runs(n["image"])):
+            self.atlas.compose("stop")
+            if n["opened"]: self.atlas.volume_run(THAW,n["name"]); self.keep(opened=False)
+            self.atlas.up()
+            if not self.atlas.answers(): raise RuntimeError("The version before does not answer")
         self.finish("went-back",n["new"],why,"The version before runs again",final=True); self.state.journal.unlink()
+    def put_back(self):
+        n = self.note
+        if self.code.restore(n["old"],n["new"],n["loose"]): self.log("Half-written files were put aside. In the folder of the code, git stash list names them")
     def by_hand(self):
         """--go-back: a person decided that the database from before the update counts, however long ago that was."""
         try: self.note = json.loads(self.state.journal.read_text(encoding="utf-8")); self.note["old"]
         except (OSError,ValueError,KeyError,TypeError): sys.exit("No update was cut short, or under-way.json cannot be read")
         self.back(self.note["back"] or "cut-short","asked for by hand")
     def mend(self):
-        """An earlier turn was cut short, by a shutdown or because going back failed. Gives whether updates may go on."""
+        """An earlier turn was cut short, by a shutdown or because going back failed. Gives whether updates may go on, or None when it is not yet time to try again."""
         try: self.note = json.loads(self.state.journal.read_text(encoding="utf-8")); n = self.note; age = n.get("left") or now()-n["at"]
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             self.note = dict(new=self.code.head()); return self.stuck("under-way.json cannot be read")
         if n.get("left"): return False
         docker("version")      # when Docker is not up yet this turn ends here and counts for nothing
+        if 0<=now()-n.get("tried",0)<60*min(n["tries"],30)-30: return None      # longer and longer pauses, so that Atlas is not restarted every minute
         if n["opened"] and not n["back"]:
             good = False
             with contextlib.suppress(OSError,ValueError,KeyError,IndexError,RuntimeError,http.client.HTTPException,subprocess.SubprocessError):
@@ -332,10 +357,10 @@ class Turn:
         if n["opened"] and not 0<=age<FRESH: return self.stuck("The new version does not work, and it is too late to put the old data back by itself")
         self.back(n["back"] or "cut-short","an earlier turn was cut short"); return True
     def stuck(self,detail):
-        self.keep(left=True)
+        self.finish("stuck",self.note["new"],"cut-short",detail+". See HOST.md section 13",final=True); self.keep(left=True)
         # Atlas itself carries the news to the page and the phone, so some version should run.
         with contextlib.suppress(OSError,RuntimeError,subprocess.SubprocessError): self.atlas.up()
-        self.finish("stuck",self.note["new"],"cut-short",detail+". See HOST.md section 13",final=True); return False
+        return False
     def finish(self,outcome,commit,why=None,detail="",final=False):
         self.state.put(other=False,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
@@ -364,8 +389,10 @@ def main(argv=None):
             state = State(folder)
             # Every minute the same line would push everything else out of the log.
             if state.get("said")!=said: note(folder/"log.txt","Failed: "+said); state.put(said=said)
+            if a.go_back and sys.stdout: print("Failed: "+said)
             return 1
         state = State(folder)
         if state.get("said"): state.put(said=None)
+        if a.go_back and sys.stdout: print("The version and the database from before the update are back")
     return 0
 if __name__=="__main__": sys.exit(main())

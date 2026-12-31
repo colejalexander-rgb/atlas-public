@@ -387,48 +387,6 @@ A new problem rings within about a minute of being noticed. What is over, or no 
 
 The keys and the phones are in push.json beside the database, in no backup. Restoring a backup on the same computer leaves them, and the phone goes on ringing. On a new computer turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
 
-<<<<<<< HEAD
-## 13. Stay on the newest main
-
-After the owner says yes, the installed Atlas can update itself. A small program, install/updater.py, runs every minute. It installs only a version of main that GitHub's checks passed, makes a backup and tries the new version on a copy first, and puts the old version and its data back if the new one does not work. Atlas is away for about half a minute. GitHub gets no way into the computer, and the program has no GitHub key. The rules are in [UPDATE-01](process/specs/UPDATE-01.md).
-
-It installs nothing until you ask in Atlas, for one update or for all of them. Run these lines in PowerShell as the Windows user who runs Atlas, once section 6 has installed a version that has install/updater.py. They never show a token.
-
-1. Make the updater's own sign-in, which can only send readings. Its name must start with `updater-`. The token goes into a folder of your own, outside the repository and the backups:
-
-        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
-        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
-        New-Item -ItemType Directory -Force $HOME\AtlasUpdater | Out-Null
-        (Ask identities @{name='updater-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasUpdater\token -NoNewline -Encoding ascii
-        icacls "$HOME\AtlasUpdater\token" /inheritance:d /q
-
-   The last line is explained in section 8, and so is what to do when the program says that others can read the token.
-2. See how things stand. This changes nothing and tells Atlas nothing. `installed` must be the version you run, and `trouble` must be null. `changed` means that files in C:\Atlas were changed, `line` that it is not an earlier version of main, `github` that main could not be looked at, and `image` that the code was updated but not built:
-
-        cd C:\Atlas
-        git fetch origin main
-        python install/updater.py --backup D:\AtlasBackup --print
-
-3. Every minute, once:
-
-        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\updater.py" --backup "D:\AtlasBackup"'
-        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
-        Register-ScheduledTask "Atlas updater" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Force
-
-   `$HOME\AtlasUpdater\log.txt` has a line for each step of an update, not for each run.
-4. Ask for one update and watch it. `Ask updates/pull @{}` in the same window asks for the newest version. The answer to `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
-5. Only when that went well, and with the owner's yes, let it update by itself: `Ask updates/auto @{revision=1; auto=$true}`. It then waits until no page of Atlas has been in view for five minutes and nothing runs in it, and updates at most once an hour. `auto=$false`, with the `revision` that `updates` shows, switches it off.
-
-**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. `holds` names them as `data`, `settings` and `programs`. To accept them for that one version: `Ask updates/pull @{commit='THE WHOLE COMMIT'; accept=@('data')}`.
-
-**When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE.db. The databases from before the last five updates stay there as before-update-DATE.db.
-
-**When it says that a person is needed,** an update was cut short, and too much time passed or going back failed. Nothing is changed any more. Look at the last lines of log.txt and at `docker compose ps`. If Atlas works, delete `$HOME\AtlasUpdater\under-way.json`, and updates go on. If it does not, `python install/updater.py --backup D:\AtlasBackup --go-back` in `C:\Atlas` puts back the version and the exact database from before the update, sign-ins included. What was recorded since then is set aside in failed-update-DATE.db and no longer shows. While Atlas itself is down neither the page nor the phone can tell you, so look at log.txt when Atlas does not open.
-
-**Going back later** because of a fault you find yourself: switch the updates off first, or the same version returns. Then go back as section 6 says.
-
-To remove it: `Unregister-ScheduledTask "Atlas updater"`, and revoke updater-1 under **List identities**. After a restore the updates are off, and the updater needs a new sign-in with a new name, such as `updater-2`.
-=======
 ## 11. An email when this computer is off
 
 Atlas cannot tell you that its own computer is off, and its iPhone alerts stop with it. [Healthchecks.io](https://healthchecks.io/pricing), free for up to 20 checks, can: a small program, install/desktop_checkin.py, checks in there every five minutes, and the service sends an email when the check-ins stop. One free account and the owner's yes come first.
@@ -470,6 +428,45 @@ So a power cut in the evening or at night is told only the next day. Switching o
 **What leaves the house.** Healthchecks.io sees the email address of the account, the home's internet address and when the computer is on. Nothing else is sent.
 
 **To undo it.** `Unregister-ScheduledTask "Atlas check-in"`, delete the check on the website and delete the folder `$HOME\AtlasCheckin`. For a longer absence with the computer off, press **Pause** on the check. The next check-in ends the pause.
->>>>>>> origin/main
+## 13. Stay on the newest main
+
+After the owner says yes, the installed Atlas can update itself. A small program, install/updater.py, runs every minute. It installs only a version of main that GitHub's checks passed, makes a backup and tries the new version on a copy first, and puts the old version and its data back if the new one does not work. Atlas is away for about half a minute. GitHub gets no way into the computer, and the program has no GitHub key. The rules are in [UPDATE-01](process/specs/UPDATE-01.md).
+
+It installs nothing until you ask in Atlas, for one update or for all of them. Run these lines in PowerShell as the Windows user who runs Atlas, once section 6 has installed a version that has install/updater.py. They never show a token.
+
+1. Make the updater's own sign-in, which can only send readings. Its name must start with `updater-`. The token goes into a folder of your own, outside the repository and the backups:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        New-Item -ItemType Directory -Force $HOME\AtlasUpdater | Out-Null
+        (Ask identities @{name='updater-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasUpdater\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasUpdater\token" /inheritance:d /q
+
+   The last line is explained in section 8, and so is what to do when the program says that others can read the token.
+2. See how things stand. This changes nothing and tells Atlas nothing. `installed` must be the version you run, and `trouble` must be null. `changed` means that files in C:\Atlas were changed, `line` that it is not an earlier version of main, `github` that main could not be looked at, and `image` that the code was updated but not built:
+
+        cd C:\Atlas
+        git fetch origin main
+        python install/updater.py --backup D:\AtlasBackup --print
+
+3. Every minute, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\updater.py" --backup "D:\AtlasBackup"'
+        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+        Register-ScheduledTask "Atlas updater" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Force
+
+   `$HOME\AtlasUpdater\log.txt` has a line for each step of an update, not for each run.
+4. Ask for one update and watch it. `Ask updates/pull @{}` in the same window asks for the newest version. The answer to `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
+5. Only when that went well, and with the owner's yes, let it update by itself: `Ask updates/auto @{revision=1; auto=$true}`. It then waits until no page of Atlas has been in view for five minutes and nothing runs in it, and updates at most once an hour. `auto=$false`, with the `revision` that `updates` shows, switches it off.
+
+**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. `holds` names them as `data`, `settings` and `programs`. To accept them for that one version: `Ask updates/pull @{commit='THE WHOLE COMMIT'; accept=@('data')}`.
+
+**When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE.db. The databases from before the last five updates stay there as before-update-DATE.db.
+
+**When it says that a person is needed,** an update was cut short, and too much time passed or going back failed. Nothing is changed any more. Look at the last lines of log.txt and at `docker compose ps`. If Atlas works, delete `$HOME\AtlasUpdater\under-way.json`, and updates go on. If it does not, `python install/updater.py --backup D:\AtlasBackup --go-back` in `C:\Atlas` puts back the version and the exact database from before the update, sign-ins included. What was recorded since then is set aside in failed-update-DATE.db and no longer shows. Those files are never removed by themselves. While Atlas itself is down neither the page nor the phone can tell you, so look at log.txt when Atlas does not open.
+
+**Going back later** because of a fault you find yourself: switch the updates off first, or the same version returns. Then go back as section 6 says.
+
+To remove it: `Unregister-ScheduledTask "Atlas updater"`, and revoke updater-1 under **List identities**. After a restore the updates are off, and the updater needs a new sign-in with a new name, such as `updater-2`.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
