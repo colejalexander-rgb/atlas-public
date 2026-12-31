@@ -217,5 +217,6 @@ function recordsView(owner){
    if(!rows.length)people.textContent='No identities issued.'
   }catch(e){if(current===session)wm.textContent=e.message}
  }
- return [...out,list,people,...signInForm(),...(passkeys.on?[devicesBox]:[])]
+ if(!signInBox.children.length)signInBox.append(...signInForm())
+ return [...out,list,people,signInBox,...(passkeys.on?[devicesBox]:[])]
 }

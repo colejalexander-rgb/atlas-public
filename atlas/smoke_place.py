@@ -44,6 +44,18 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     other = b.new_page(); sign_in(other,url); section(other,"Work"); other.get_by_text("Cancel task").click(); other.get_by_text("cancelled",exact=True).wait_for()
     page.evaluate("checkStatus()"); bar.get_by_text("Work has changed since",exact=False).wait_for(); section(page,"Apps"); expect(not bar.is_visible(),"a change in Work is announced elsewhere"); section(page,"Work")
     bar.get_by_text("Refresh",exact=True).click(); page.get_by_text("cancelled",exact=True).wait_for(); expect(not bar.is_visible(),"the change stays announced")
+    # A form that is half filled outlasts Refresh, and is empty once it was sent.
+    unfold = lambda:None if save.is_visible() else page.get_by_text("Add usage from a real session").click()
+    section(page,"Usage"); unfold(); page.get_by_label("Task ID").fill("half"); page.get_by_label("Output tokens").fill("7"); section(page,"Network"); domain = page.get_by_label("Domain",exact=True); domain.fill("half.example")
+    section(page,"Records"); page.get_by_text("Add a limited sign-in").click(); page.get_by_label("Name",exact=True).fill("half-tablet"); page.get_by_label("read: see status and records").check(); page.click("#connect"); page.locator("#ws-message").get_by_text("Updated").wait_for()
+    typed = lambda:page.evaluate("['Task ID','Output tokens','Domain','Name'].map(t=>[...ws.querySelectorAll('label')].find(l=>l.firstChild.data===t)?.querySelector('input').value)")
+    expect(typed()==["half","7","half.example","half-tablet"] and page.get_by_label("Name",exact=True).is_visible() and page.get_by_label("read: see status and records").is_checked(),f"Refresh empties a form: {typed()}")
+    if page.get_by_label("Name",exact=True).is_visible(): page.get_by_text("Create sign-in").click(); page.get_by_text("Credential for half-tablet",exact=False).wait_for(); page.get_by_text("Hide it").click(); page.get_by_text("Credential for half-tablet",exact=False).wait_for(state="detached")
+    section(page,"Network"); domain.fill("half.example"); page.get_by_text("Add to block list").click(); page.get_by_text("half.example",exact=True).wait_for(); page.get_by_text("Take off both lists").click(); page.locator("#ws-message").get_by_text("Not accepted",exact=False).or_(page.locator("#ws-message").get_by_text("domain",exact=False)).first.wait_for(); domain.fill("half.example"); page.get_by_text("Take off both lists").click(); page.locator(".item",has_text="half.example").wait_for(state="detached")
+    section(page,"Usage")
+    for n in range(2):
+        unfold(); page.get_by_label("Task ID").fill("half"); save.click(); comes(lambda:page.evaluate("overview.usage_log.entries.filter(e=>e.task==='half').length"),n+1)
+    expect(page.evaluate("new Set(overview.usage_log.entries.filter(e=>e.task==='half').map(e=>e.observed_at)).size")==2,"a second entry has the time of the first"); expect(typed()[:3]==["","",""] and typed()[3]=="","a form keeps what was sent: "+str(typed())); section(page,"Work")
     page.evaluate("Promise.all([refresh(),refresh(),refresh()])"); page.wait_for_timeout(500); expect(lines(page).count("Scripted worker")==1,"overlapping refreshes draw a list twice")
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); bar.wait_for(); page.click("#disconnect"); expect(not bar.is_visible(),"the bar stays after signing out")
     expect(not errors,str(errors))
