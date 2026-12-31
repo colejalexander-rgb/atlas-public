@@ -22,7 +22,7 @@ The memory stays where it is, as plain files in the owner's private GitHub repos
 | Option | Verdict |
 |---|---|
 | Private GitHub repository, reached from every client | Chosen. Both providers can reach it, it keeps every version, and nothing new has to run |
-| Our own MCP memory server, or an open one such as Basic Memory, mem0 or POBdeck | Not now. OpenAI [offers custom servers](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) only on Business, Enterprise and Edu plans, on the web. It would also have to be hosted |
+| Our own MCP memory server, or an open one such as Basic Memory, mem0 or POBdeck | Not now. OpenAI [offers custom servers](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) for its Business, Enterprise and Edu plans, on the web. Other pages say that Pro can connect one to read only. It would also have to be hosted |
 | Each provider's own memory | Not shared. Claude's import is a one-time copy |
 | Google Drive | Retired by the owner on 29 December 2026 |
 
@@ -37,7 +37,7 @@ What each client can do, from the providers' own pages unless marked. Only a liv
 
 Neither provider promises that a chat looks at a connected app without being asked. Standing instructions ask it to. Whether that is reliable is what the live trial measures.
 
-`python process/recent.py` works out which lines are current, unconfirmed, in conflict, expired or removed, refuses a changed replay and names lines that a chat dropped. It runs on local files and never needs the private address. A guess never replaces what the owner said, a second correction of the same line is reported instead of winning, and a removed line stays removed when an old import is repeated. [Its tests](test_recent.py) use made-up lines.
+`python process/recent.py` works out which lines are current, unconfirmed, in conflict, expired or removed, refuses a changed replay and names lines that a chat dropped. It runs on local files and never needs the private address. A guess never replaces or removes what the owner said, a second correction of the same line is reported instead of winning, a removed line stays removed when an old import is repeated, and a badly written line is named without hiding the others. [Its tests](test_recent.py) use made-up lines.
 
 ## First demonstration
 

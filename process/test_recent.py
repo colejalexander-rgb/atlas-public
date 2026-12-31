@@ -1,5 +1,5 @@
 """Made-up memory lines only. Covers the parts of M3, M5 and M6 in SHARED-MEMORY.md that need no AI client."""
-import contextlib, io, sys, tempfile, unittest, unittest.mock
+import contextlib, io, re, sys, tempfile, unittest, unittest.mock
 from datetime import date
 from pathlib import Path
 
@@ -13,7 +13,13 @@ B = "- 20270102-bbb | 2027-01-02 | projects | Cole via Claude | The label for Pr
 
 
 def states(*lines, today=DAY):
-    return recent.view(*recent.read(HEAD+"\n".join(lines)),today)
+    found,bad = recent.read(HEAD+"\n".join(lines))
+    if bad: raise AssertionError(bad)
+    return recent.view(found,today)
+
+
+def line(key, text, who="Cole via Claude", end=""):
+    return f"- 20270103-{key} | 2027-01-03 | projects | {who} | {text}{end and ' | '+end}"
 
 
 class Recall(unittest.TestCase):
@@ -49,6 +55,43 @@ class Recall(unittest.TestCase):
 
     def test_one_id_with_two_texts(self):
         self.assertEqual(states(A,A.replace("OTTER","LYNX")),{"20270101-aaa":"conflict"})
+        self.assertEqual(states(A,A.replace("OTTER","LYNX"),B),{"20270101-aaa":"replaced","20270102-bbb":"current"})   # a correction settles it
+
+    def test_a_guess_forgets_nothing_and_rejecting_one_keeps_the_fact(self):
+        self.assertEqual(states(A,line("ggg","Gone.","guess by Claude","forget 20270101-aaa"))["20270101-aaa"],"current")
+        guess = line("ggg","It is HERON.","guess by Claude","replaces 20270101-aaa")
+        got = states(A,guess,line("fff","Removed when Cole asked.",end="forget 20270103-ggg"))
+        self.assertEqual([got["20270101-aaa"],got["20270103-ggg"]],["current","removed"])
+        got = states(A,guess,line("ccc","Yes, HERON.",end="replaces 20270103-ggg"))   # confirmed by Cole
+        self.assertEqual(got,{"20270101-aaa":"replaced","20270103-ggg":"replaced","20270103-ccc":"current"})
+
+    def test_forgetting_the_first_line_takes_the_correction_too(self):
+        got = states(A,B,line("fff","Removed when Cole asked.",end="forget 20270101-aaa"))
+        self.assertEqual([got["20270101-aaa"],got["20270102-bbb"]],["removed"]*2)
+
+    def test_half_settled_rivals_stay_a_conflict_and_an_expired_one_does_not_count(self):
+        rival = B.replace("bbb","ccc").replace("HERON","LYNX")
+        got = states(A,B,rival,line("ddd","It is LYNX.",end="replaces 20270102-ccc"))
+        self.assertEqual([got["20270102-bbb"],got["20270103-ddd"]],["conflict"]*2)
+        got = states(A,B,rival+" | until 2027-01-05")
+        self.assertEqual([got["20270102-bbb"],got["20270102-ccc"]],["current","expired"])
+
+    def test_a_circle_is_a_conflict(self):
+        got = states(line("aaa","One.",end="replaces 20270103-bbb"),line("bbb","Two.",end="replaces 20270103-aaa"))
+        self.assertEqual(set(got.values()),{"conflict"})
+
+    def test_a_topic_file_can_be_corrected_or_forgotten(self):
+        got = states(line("aaa","Two cats.",end="replaces topics/household.md"),line("bbb","New car.",end="replaces household.md"),line("ccc","The trailer note.",end="forget household.md"))
+        self.assertEqual(list(got.values()),["current","current","note"])
+
+    def test_a_line_that_cannot_be_read_is_reported_and_hides_nothing(self):
+        for bad in ("- 2027-01-01-aaa | 2027-01-01 | x | Cole via Claude | y","20270101-zz | 2027-01-01 | x | Cole via Claude | y","- just a thought",A.replace("aaa","zzz")+" | until March 2027",A.replace("aaa","zzz").replace("OTTER","A | B")):
+            with self.subTest(bad):
+                found,problems = recent.read(HEAD+bad+"\n"+B)
+                self.assertIn("20270102-bbb",found); self.assertEqual(len(found),1)
+                self.assertEqual(len(problems),1); self.assertTrue(problems[0].startswith("line 5 "))
+        for fine in ("  "+A,A.replace("- ","* ",1),A[2:],A.replace("aaa","AAA"),A.replace("projects","topics/projects.md")):
+            with self.subTest(fine): self.assertEqual(recent.read(HEAD+fine),recent.read(HEAD+A))
 
 
 class Save(unittest.TestCase):
@@ -69,12 +112,16 @@ class Save(unittest.TestCase):
         text = self.add(self.add(HEAD,A)[1],B)[1]
         back = "- 20270103-rrr | 2027-01-03 | projects | Cole via ChatGPT | The label is OTTER again. | replaces 20270102-bbb"
         text = self.add(text,back)[1]
-        self.assertEqual(recent.view(*recent.read(text),DAY)["20270103-rrr"],"current")
+        self.assertEqual(recent.view(recent.read(text)[0],DAY)["20270103-rrr"],"current")
         text = self.add(text,"- 20270104-fff | 2027-01-04 | projects | Cole via Claude | Removed when Cole asked. | forget 20270103-rrr")[1]
-        self.assertNotIn("current",recent.view(*recent.read(text),DAY).values())
-        for old in (A,B,back): self.assertEqual(self.add(text,old),("duplicate",text))
-        # The same after the lines were folded away into an earlier file.
-        for old in (A,B,back): self.assertEqual(self.add(HEAD,old,text),("duplicate",HEAD))
+        self.assertNotIn("current",recent.view(recent.read(text)[0],DAY).values())
+        for old in (A,B,back): self.assertEqual(self.add(text,old),("removed",text))
+        # The same after the lines were folded away into an earlier file without their text.
+        folded = re.sub(r"(Cole via \w+) \| [^|\n]*",r"\1 | (removed) ",text)
+        self.assertNotIn("OTTER",folded)
+        for old in (A,B,back): self.assertEqual(self.add(HEAD,old,folded),("removed",HEAD))
+        only = text.splitlines()[-1]   # and even when only the last line was kept
+        self.assertEqual(self.add(HEAD,back,only),("removed",HEAD))
 
     def test_refused_without_quoting(self):
         bad = {"short":"- 20270101-aaa | 2027-01-01 | x","date":A.replace("2027-01-01","2027-02-30"),"who":A.replace("Cole via ChatGPT","someone"),
@@ -103,6 +150,8 @@ class Save(unittest.TestCase):
             self.assertEqual(run("add","nonsense")[0],2)
             code,text = run("view")
             self.assertEqual(code,0); self.assertIn("current: The label for Project Fernwick is OTTER.",text)
+            path.write_text(HEAD+A.replace("OTTER","résumé →")+"\n- odd",encoding="utf-8")
+            code,text = run("view"); self.assertEqual(code,1); self.assertIn("résumé →",text); self.assertIn("cannot read: line 6",text)
             path.unlink(); self.assertEqual(run("view")[0],2)   # unreadable is never reported as empty
 
 
