@@ -86,7 +86,7 @@ Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the g
 | P2 real pull requests and checks on the Development screen | running on the desktop since 30 Dec 2026 for one public project, [specified](process/specs/DEV-02.md): the Development page, atlas/changes.py for the list and linux/changes_reader.py, every ten minutes by [HOST.md section 8](HOST.md#8-show-your-real-pull-requests). Its first list matched GitHub | The page at iPhone width on real data |
 | P3 Atlas's own checks for private projects | not done | P2, a limited GitHub key, and Cole's yes for the helper |
 | P4 Atlas's agents build real projects | not done. The agents are rehearsed with fake programs under AG | AG3 with its supervised first run through the gateway ([GATE-01](process/specs/GATE-01.md)), and a key that can push branches |
-| P5 a template for new projects | not done | P3 |
+| P5 a template for new projects | built, [specified](process/specs/DEV-03.md): one command, in [template](template/README.md). It did not need P3, so it came first | The first real project, and a yes for its repository |
 | P6 releases with a way back | not done | P4 |
 
 ## Design gaps · from 29 December 2026

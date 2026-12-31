@@ -1,0 +1,23 @@
+name: Checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:   # A newer push to the same pull request stops the run it replaces.
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  verify:   # GitHub can require this name before a merge. Renaming it then blocks every merge.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: {{checkout}}
+        with:
+          persist-credentials: false
+      - uses: {{python}}
+        with:
+          python-version: '3.12'
+      - run: python verify.py
