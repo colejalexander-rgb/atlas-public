@@ -414,5 +414,6 @@
     return [...(holes.length ? [issue("empty_period", `No posted transaction is in ${holes.join(", ")}. The months beside are not counted as whole.`)] : []), ...runRateDoubts(spans.filter((month) => month.why !== "empty"), rows, items, { named, most: 3, open })];
   }
 
-  return { pace, record };
+  // loans.js starts from the same reading of the records.
+  return { pace, record, parts: { prepared } };
 }));
