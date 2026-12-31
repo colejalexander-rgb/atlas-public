@@ -511,7 +511,7 @@ This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** a
 **Job Search** has four views, once it holds postings:
 
 - **Today** picks at most five jobs worth deciding about, and lists what to do next: late steps, open offers, today's steps and applications that went quiet. In the drawing, nearer to you is a better match and larger is better pay. The same jobs are in the list below it.
-- **Decide** shows one pick at a time: its pay beside your lowest, the years it asks beside yours, the skills it names, and the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**, and the next one follows. **Undo** stays at the top. **I applied** also notes a follow-up for a week later. Atlas sends nothing: you apply on the employer's own site. Fixed rules read the posting and can miss what it asks, so read it before you apply.
+- **Decide** shows one pick at a time: its pay beside your lowest, the years it asks beside yours, the skills it names, and the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**, and the next one follows. **Undo** shows at the top right after. Later you find it when you open the job. **I applied** also notes a follow-up for a week later, which then stands under **What to do next**. Atlas sends nothing: you apply on the employer's own site. Fixed rules read the posting and can miss what it asks, so read it before you apply.
 - **Applied** has a line for each application over the last four weeks, with each stage and its day. After seven days without news or a next step it is called quiet. Press one to change it.
 - **All jobs** is the list of every posting. Weak matches are hidden there until you press **Show ... weak matches too**. A search looks through all of them.
 
@@ -567,9 +567,11 @@ The one real item is **Open Chrome Remote Desktop**, an ordinary link to Google'
 
 #### Network
 
-This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because no Pi-hole is connected.
+This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because nothing is connected yet.
 
-Once one is, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.
+**NextDNS**, the outside service chosen instead of a Pi-hole for now, can show its counts here too: lookups and blocked names in the last 24 hours, this month's lookups beside the free 300,000, and one line a day. It waits for your yes.
+
+Once a Pi-hole is connected, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.
 
 You can practise **Pause blocking for 5 minutes**, **Turn blocking back on**, and adding a website to the allow or block list. Atlas writes down what you asked and sends it nowhere.
 
@@ -673,7 +675,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **In Atlas.** Job Search picks at most five jobs a day for you, lets you decide about them one at a time, says what to do next and shows where each application stands. You can also search and read all postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
 
-**Not yet.** It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
+**Not yet.** It does not search the large job sites, send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ### GigCheck
 

@@ -632,7 +632,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Job Search</strong> has four views, once it holds postings:</p>
 <ul>
 <li><strong>Today</strong> picks at most five jobs worth deciding about, and lists what to do next: late steps, open offers, today's steps and applications that went quiet. In the drawing, nearer to you is a better match and larger is better pay. The same jobs are in the list below it.</li>
-<li><strong>Decide</strong> shows one pick at a time: its pay beside your lowest, the years it asks beside yours, the skills it names, and the reasons for and against. Press <strong>Save</strong>, <strong>I applied</strong>, <strong>Not interested</strong> or <strong>Later</strong>, and the next one follows. <strong>Undo</strong> stays at the top. <strong>I applied</strong> also notes a follow-up for a week later. Atlas sends nothing: you apply on the employer's own site. Fixed rules read the posting and can miss what it asks, so read it before you apply.</li>
+<li><strong>Decide</strong> shows one pick at a time: its pay beside your lowest, the years it asks beside yours, the skills it names, and the reasons for and against. Press <strong>Save</strong>, <strong>I applied</strong>, <strong>Not interested</strong> or <strong>Later</strong>, and the next one follows. <strong>Undo</strong> shows at the top right after. Later you find it when you open the job. <strong>I applied</strong> also notes a follow-up for a week later, which then stands under <strong>What to do next</strong>. Atlas sends nothing: you apply on the employer's own site. Fixed rules read the posting and can miss what it asks, so read it before you apply.</li>
 <li><strong>Applied</strong> has a line for each application over the last four weeks, with each stage and its day. After seven days without news or a next step it is called quiet. Press one to change it.</li>
 <li><strong>All jobs</strong> is the list of every posting. Weak matches are hidden there until you press <strong>Show ... weak matches too</strong>. A search looks through all of them.</li>
 </ul>
@@ -672,8 +672,9 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </ul>
 <p>The one real item is <strong>Open Chrome Remote Desktop</strong>, an ordinary link to Google's website. <strong>Radio scanner</strong> is empty, because no receiver is connected.</p>
 <h4 id="network">Network</h4>
-<p>This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because no Pi-hole is connected.</p>
-<p>Once one is, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.</p>
+<p>This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because nothing is connected yet.</p>
+<p><strong>NextDNS</strong>, the outside service chosen instead of a Pi-hole for now, can show its counts here too: lookups and blocked names in the last 24 hours, this month's lookups beside the free 300,000, and one line a day. It waits for your yes.</p>
+<p>Once a Pi-hole is connected, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.</p>
 <p>You can practise <strong>Pause blocking for 5 minutes</strong>, <strong>Turn blocking back on</strong>, and adding a website to the allow or block list. Atlas writes down what you asked and sends it nowhere.</p>
 <h4 id="records">Records</h4>
 <p>This is the paper trail.</p>
@@ -824,7 +825,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </code></pre>
 <p>You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.</p>
 <p><strong>In Atlas.</strong> Job Search picks at most five jobs a day for you, lets you decide about them one at a time, says what to do next and shows where each application stands. You can also search and read all postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.</p>
-<p><strong>Not yet.</strong> It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.</p>
+<p><strong>Not yet.</strong> It does not search the large job sites, send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.</p>
 <h3 id="gigcheck">GigCheck</h3>
 <p><strong>Set aside for now.</strong> Nothing was deleted, and it can be taken up again.</p>
 <p><strong>What it is for.</strong> Checking whether a delivery offer is worth it, and what a finished shift really earned.</p>
@@ -1739,4 +1740,4 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Worker.</strong> A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.</p>
 <p><strong>Worktree.</strong> A second working folder for the same repository, so that a worker's changes stay apart from yours.</p>
 </main><a class="top" href="#contents">Contents</a></body></html>
-<!-- made from 550b6440c8a9f66e117fa3f40a039d06bf1d2b452a20b4d2978024436bb573d8 -->
+<!-- made from 877e86c63abf57d9a838239acc0c48998a95284c25561d4ee417f668e0dbf5e0 -->

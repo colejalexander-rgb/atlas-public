@@ -1,11 +1,12 @@
-"""Eight more hiring systems that employers use, for job_sources.py. JOB-11.
+"""Nine more hiring systems that employers use, for job_sources.py. JOB-11.
 
 Each reader gives what the readers there give: (postings, whether the board was read in full, {posting ID: where its full
 text is}). The IDs are the older app's. Several of these systems answer with a page instead of data. A page is cut up by
 plain searches, and patterns only see short pieces, so that no page can make the reading slow.
 """
-import html, json, re, urllib.parse
+import html, ipaddress, json, re, socket, urllib.parse
 from datetime import datetime
+import httpx
 import job_sources as sources
 from job_sources import SLUG, mode, moment, number, plain, word
 from adapters.jobsearch import posting
@@ -96,7 +97,7 @@ def icims_place(raw):
 def icims_pay(said):
     m = re.search(r"(?i)(\d[\d,]{0,15}(?:\.\d{1,4})?) ?(?:/|per\b|an?\b)? ?(?:(bi-?weekly|semi-?monthly|hour|hourly|hr|day|daily|week|weekly|wk|month|monthly|mo|year|yearly|yr|annual|annually)\b)?",said)
     n = number(m[1].replace(",","")) if m else None
-    return a_year(n,m[2] if m and m[2] else "hour" if n and n<300 else "year")      # under $300 can only be by the hour
+    return a_year(n,m[2] if m and m[2] else "hour" if n and n<300 else "")      # under $300 can only be by the hour
 def icims(e,web):
     host,out,details,pages,at,whole = icims_host(e),[],{},1,0,True
     while at<min(pages,MOST_PAGES):
@@ -328,13 +329,71 @@ def taleo_full(job,at,web):
     text = plain(without(page(web,at),"script","style","header","footer","nav"))
     return rest(job,text[text.index(job.title):])      # a page without the title is not this posting's
 
+# ---- PeopleSoft: https://HOST/NUMBER, the short link of a search page. JOB-11 v2
+# The host is the employer's own, so it comes from the owner's list. The search keeps its place in cookies and in hidden
+# fields of the page, and the short link leads to it by a redirect. All of it stays on that host and ends with the read.
+PLACES = dict(id="HRS_APP_JBSCH_I_HRS_JOB_OPENING_ID",title="SCH_JOB_TITLE",place="LOCATION",part="HRS_BU_DESCR",opened="SCH_OPENED")
+NOT_OUTSIDE = r"(local|localhost|localdomain|internal|intranet|lan|home|corp|private|arpa|test|docker|box|homenet|intra|workgroup|ip|ts\.net|nip\.io|sslip\.io)"
+HOPS = sources.SPARE      # requests for one page, redirects included
+NAT64 = ipaddress.ip_network("64:ff9b::/96")      # an IPv4 address inside an IPv6 one
+def outside(host):
+    """Refuse a public name that leads into the home."""
+    try: found = {ipaddress.ip_address(i[4][0].split("%")[0]) for i in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)}
+    except (OSError,ValueError): raise sources.Trouble("could not be reached") from None
+    found = {ipaddress.IPv4Address(ip.packed[-4:]) if ip in NAT64 else ip for ip in found}
+    if not all(ip.is_global and not ip.is_multicast and not getattr(ip,"is_site_local",False) for ip in found): raise sources.Trouble("is not at a public address")
+class Visit:
+    def __init__(self,host): self.host,self.cookies,self.to,self.url = host,httpx.Cookies(),"",None
+    def page(self,web,url,form=None):
+        outside(self.host)
+        for _ in range(HOPS):
+            if (u := urllib.parse.urlsplit(url)).scheme!="https" or u.netloc not in (self.host,self.host+":443"): raise sources.Moved("sent Atlas to another address")
+            self.url = url
+            try: return web.ask(url,accept=PAGE,visit=self,form=form).decode("utf-8","replace")
+            except sources.Moved: url,form = urllib.parse.urljoin(url,self.to),None
+        raise sources.Moved("sent Atlas to another address")
+def peoplesoft_host(e):
+    u = parts(e["url"],r"(?:[a-z0-9-]{1,63}\.){1,5}[a-z]{2,24}")
+    return u.netloc if u and re.fullmatch(r"/\d{1,9}",u.path) and not re.search(rf"\.{NOT_OUTSIDE}$",u.netloc) else None
+def column(text,name):
+    """{row: text} of one column of the results."""
+    out = {}
+    for part in text.split(f"id='{name}$")[1:]:
+        m = re.match(r"(\d{1,5})'",part)
+        if m: out[int(m[1])] = line(part[:CARD].partition(">")[2].split("</span>",1)[0])
+    return out
+def peoplesoft(e,web):
+    host = peoplesoft_host(e); visit = Visit(host); text = visit.page(web,e["url"]); to = visit.url.split("?")[0]
+    form = {html.unescape(k):html.unescape(v) for k,v in re.findall(r"<input type='hidden' name='([^'<>]{1,200})' id='[^'<>]{0,200}' value='([^']*)'",text)}
+    said = lambda text:[int(re.sub(r"\D","",n)) for n in re.findall(r"(?<![\d,.])(\d{1,3}(?:[,.\s]\d{3}){1,2}|\d{1,7}) rows\b",text)]
+    counts = said(text); rows,step = column(text,PLACES["id"]),int(form.get("ICStateNum") or 1)
+    if not counts or not rows and max(counts): raise ValueError
+    for _ in range(MOST_PAGES):
+        if len(rows)>=max(counts): break
+        form |= dict(ICAction="HRS_AGNT_RSLT_I$hdown$0",ICAJAX="1",ICStateNum=str(step)); more = visit.page(web,to,form); counts += said(more)      # "more", which adds to the list
+        if len(found := column(more,PLACES["id"]))<=len(rows): break
+        text,rows,step = more,found,step+1
+    out,details,held = [],{},{k:column(text,v) for k,v in PLACES.items()}
+    for n,id in web.rows(list(rows.items())):
+        with web.one():
+            if not re.fullmatch(r"\d{1,12}",id): raise ValueError
+            day = held["opened"].get(n)
+            job = sources.known(Job(e["ats"],id,e["name"],held["title"][n],f"https://{host}/{id}",in_state(held["place"].get(n,""),e.get("state")),
+                posted_at=datetime.strptime(day,"%m/%d/%Y").date().isoformat() if day else None))
+            out.append(job); details[job.id] = held["part"].get(n,"")
+    return out,len(rows)>=max(counts),details
+def peoplesoft_full(job,part,web):
+    text = plain(without(Visit(urllib.parse.urlsplit(job.url).netloc).page(web,job.url),"script","style"))
+    text = text[text.index("Introduction"):]
+    return rest(job,f"Department: {part}\n\n{text}" if part else text)
+
 def short(e): return None if re.fullmatch(SLUG,e["slug"] or "") else "slug must be the board's short name"
 def address(find,like): return lambda e:None if find(e) else "url must be like "+like
-sources.COMPANY.update(icims=icims,ultipro=ultipro,oracle=oracle,adp=adp,rippling=rippling,paylocity=paylocity,neogov=neogov,taleo_tbe=taleo)
-sources.FULL.update({k:only_this(f) for k,f in dict(icims=icims_full,ultipro=ultipro_full,oracle=oracle_full,adp=adp_full,rippling=rippling_full,paylocity=paylocity_full,taleo_tbe=taleo_full).items()})
+sources.COMPANY.update(icims=icims,ultipro=ultipro,oracle=oracle,adp=adp,rippling=rippling,paylocity=paylocity,neogov=neogov,taleo_tbe=taleo,peoplesoft=peoplesoft)
+sources.FULL.update({k:only_this(f) for k,f in dict(icims=icims_full,ultipro=ultipro_full,oracle=oracle_full,adp=adp_full,rippling=rippling_full,paylocity=paylocity_full,taleo_tbe=taleo_full,peoplesoft=peoplesoft_full).items()})
 # A Paylocity posting names its employer nowhere but in the name the owner gave, so its scope is that name.
-sources.SCOPE.update(icims=lambda e:("external_id",icims_host(e)+":"),ultipro=lambda e:("url",ultipro_board(e)+"/OpportunityDetail?"),oracle=lambda e:("url",oracle_page(*oracle_board(e))),
+sources.SCOPE.update(peoplesoft=lambda e:("url",f"https://{peoplesoft_host(e)}/"),icims=lambda e:("external_id",icims_host(e)+":"),ultipro=lambda e:("url",ultipro_board(e)+"/OpportunityDetail?"),oracle=lambda e:("url",oracle_page(*oracle_board(e))),
     adp=lambda e:("external_id",adp_ids(e)[0]+":"),paylocity=lambda e:("company",posting.tidy(e["name"],posting.TITLE)),taleo_tbe=lambda e:("external_id",taleo_board(e)[1]+":"))
-sources.CHECK.update(rippling=short,neogov=short,icims=address(icims_host,"https://careers-NAME.icims.com"),ultipro=address(ultipro_board,"https://recruiting.ultipro.com/COMPANY/JobBoard/ID"),
+sources.CHECK.update(peoplesoft=address(peoplesoft_host,"https://HOST/NUMBER, at a public site"),rippling=short,neogov=short,icims=address(icims_host,"https://careers-NAME.icims.com"),ultipro=address(ultipro_board,"https://recruiting.ultipro.com/COMPANY/JobBoard/ID"),
     oracle=address(oracle_board,"https://NAME.fa.REGION.oraclecloud.com/hcmUI/CandidateExperience/en/sites/SITE"),adp=address(adp_ids,ADP+"mdf/recruitment/recruitment.html?cid=ID"),
     paylocity=address(paylocity_id,PAYLOCITY+"All/ID"),taleo_tbe=address(taleo_board,"https://NAME.tbe.taleo.net/SITE/ats/careers/v2/searchResults?org=ORG&cws=NUMBER"))
