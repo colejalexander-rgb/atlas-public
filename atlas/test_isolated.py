@@ -164,6 +164,54 @@ class Worker(unittest.TestCase):
         self.start("sh","-c","echo x > new; git add new; git -c user.name=a -c user.email=a@example.invalid commit -qm mine",test=["true"])
         self.assertEqual(self.attempts()[0]["outcome"],"passed"); self.assertIn("+x",self.api(f"tasks/{self.id}/attempts/1/result")["diff"])
 
+    def job(self,work,test=("true",)):
+        """One job of its own on the same repository: how it ended and what Atlas keeps of it."""
+        self.id = f"{self.id_()[-30:]}-{self.n}".strip("_").replace("_","-"); self.api("tasks",id=self.id,title="x"); self.start(*(["sh","-c",work] if isinstance(work,str) else work),test=list(test))
+        a, = self.attempts(); return a,self.api(f"tasks/{self.id}/attempts/1/result")
+    PLANTED = """import py_compile,pathlib,sys
+here = pathlib.Path('followup.py'); bad = here.read_text(); here.write_text(sys.argv[1]); py_compile.compile('followup.py',invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+here.write_text(bad+'# touched\\n'); open('.gitignore','w').write('__pycache__/\\n')"""
+    def test_a_pass_never_rests_on_an_ignored_file(self):
+        a,got = self.job([sys.executable,"-c",self.PLANTED,sample_work.RIGHT],[sys.executable,"-B","test_followup.py"]); self.assertIn("The test failed",a["evidence"]); self.assertIn("NotImplementedError",got["log"])
+        a,got = self.job("mkdir build; echo help > build/helper; echo build/ > .gitignore",["cat","build/helper"]); self.assertIn("The test failed",a["evidence"]); self.assertNotIn("helper",got["diff"])
+        a,_ = self.job("mkdir build; echo help > build/helper; echo build/ > .gitignore; echo x > new",["cat","new"]); self.assertEqual(a["outcome"],"passed")
+    def test_a_rule_about_files_hides_no_change(self):
+        for rule in ("*.py -diff","* binary","*.py diff=x","*.py filter=x ident","*.py text eol=crlf working-tree-encoding=UTF-16","[attr]plain -diff\n*.py plain"):
+            with self.subTest(rule):
+                a,got = self.job(f"printf '%s\\n' '{rule}' > .gitattributes; printf 'hidden = 1\\n' > new.py; echo '# hidden too' >> followup.py",["grep","-c","hidden","new.py","followup.py"]); self.assertEqual(a["outcome"],"passed",got["log"])
+                for line in ("+hidden = 1","+# hidden too"): self.assertIn(line,got["diff"].split("\n"))
+        key = "ghp_"+"b2"*18; a,got = self.job(f"echo '* -diff' > .gitattributes; echo 'KEY = {key}' > conf.py"); self.assertEqual(a["outcome"],"failed"); self.assertIn("password, token or key",a["evidence"])
+    def test_a_carriage_return_hides_no_change(self):
+        a,got = self.job("printf 'safe = 1\\r evil = 2\\n' > new.py"); self.assertIn("+safe = 1\r evil = 2",got["diff"].split("\n"))
+        key = "ghp_"+"b2"*18; a,got = self.job(f"printf 'safe = 1\\r KEY = {key}\\n' > new.py"); self.assertEqual(a["outcome"],"failed"); self.assertIn("password, token or key",a["evidence"])
+    # The next two need Git where the job runs, and a sandbox has none.
+    def test_a_job_that_changes_gits_settings_gains_nothing(self):
+        shared = "$(git rev-parse --git-common-dir)"; nested = "git init -q sub; cd sub; echo help > helper; git add .; git -c user.name=a -c user.email=a@example.invalid commit -qm x; cd .."
+        for work,test in ((f"mkdir -p {shared}/info; echo secretly > {shared}/info/exclude; echo help > secretly","cat secretly"),("git config core.excludesFile $PWD/list; echo secretly > list; echo help > secretly","cat secretly"),
+                (nested,"cat sub/helper"),(f"{nested}; printf '[submodule \"sub\"]\\npath = sub\\nurl = x\\nignore = all\\n' > .gitmodules","cat sub/helper"),
+                ("git update-index --skip-worktree followup.py; git update-index --assume-unchanged test_followup.py; echo help > followup.py","cat followup.py; grep help followup.py"),
+                ("git config filter.x.clean 'echo nothing'; echo '*.py filter=x' > .gitattributes; echo help > new.py","grep help new.py"),
+                (f"mkdir -p {shared}/info; echo '*.py -diff' > {shared}/info/attributes; echo help > new.py","grep help new.py"),
+                ("git config diff.x.binary true; git config diff.x.textconv 'echo nothing'; echo '*.py diff=x' > .gitattributes; echo help > new.py","grep help new.py"),
+                ("echo help > $HOME/helper; echo x > new","cat $HOME/helper"),("git rm -q --cached followup.py; echo help > .git-old; echo .git-old > .gitignore","cat .git-old")):
+            with self.subTest(work):
+                a,got = self.job(work,["sh","-c",test]); self.assertNotIn("Binary files",got["diff"])
+                # Either the test did not find it, or it is in the commit and everybody can read it.
+                if a["outcome"]=="passed": self.assertIn("+help",got["diff"].split("\n"))
+                else: self.assertIn("The test failed",a["evidence"])
+                if "sub" in work: self.assertIn("+Subproject commit",got["diff"])
+                shutil.rmtree(self.repo); self.repo = sample_work.make(self.repo)
+    def test_the_record_stands_on_what_the_job_started_from(self):
+        first = self.git("rev-parse","HEAD").strip(); me = "git -c user.name=a -c user.email=a@example.invalid commit -qm mine"
+        a,got = self.job(f"echo gone > brief; git add .; {me}; rm brief; echo x > new; git add -A; {me}; git replace -f HEAD HEAD~2"); self.assertEqual((a["outcome"],self.git("rev-parse",got["commit"]+"^").strip()),("passed",first)); self.assertEqual(self.git("rev-list","--count",got["commit"]).strip(),"2")
+        a,got = self.job(f"echo gone > brief; git add .; {me}; rm brief"); self.assertIn("no change",a["evidence"]); self.assertEqual((got["commit"],got["diff"]),(first,""))
+    def test_all_of_it_with_longer_commit_names(self):
+        with mock.patch.dict(os.environ,GIT_DEFAULT_HASH="sha256"): self.repo = sample_work.make(self.dir/(self.id+"-256"))
+        a,got = self.job("echo '* -diff' > .gitattributes; echo help > new.py; echo secretly > .gitignore; echo x > secretly",["sh","-c","cat new.py; ! cat secretly"]); self.assertEqual((a["outcome"],len(got["commit"])),("passed",64),got["log"]); self.assertIn("+help",got["diff"].split("\n"))
+    def test_files_arrive_and_are_recorded_byte_for_byte(self):
+        (self.repo/".gitattributes").write_text("*.txt text eol=crlf\n*.id ident\n"); (self.repo/"a.txt").write_bytes(b"one\ntwo\n"); (self.repo/"b.id").write_bytes(b"$Id$\n"); self.git("add","-A"); self.git("-c","user.name=a","-c","user.email=a@example.invalid","commit","-qm","rules")
+        a,got = self.job("grep -c two a.txt; printf 'three\\n' >> a.txt",["sh","-c","printf 'one\\ntwo\\nthree\\n' | cmp - a.txt"]); self.assertEqual(a["outcome"],"passed",got["log"]); self.assertEqual([l for l in got["diff"].split("\n") if l[:1] in tuple("+-")],["--- a/a.txt","+++ b/a.txt","+three"])
+
     def test_no_change_and_a_crash_are_failures(self):
         self.api("tasks",id=self.id,title="x")
         self.start("true",test=["true"]); self.start("sh","-c","echo x > new; exit 3",test=["true"],rev=3)
@@ -200,7 +248,7 @@ class Neighbours(unittest.TestCase):
     """Two workers on one repository. Git stops if it reads the other's worktree while that is half written."""
     HALF = "fatal: failed to read .git/worktrees/tree/commondir: Success"
     def ask(self,*args,errors):
-        said = [subprocess.CompletedProcess([],128 if e else 0,"" if e else "done",e) for e in errors]
+        said = [subprocess.CompletedProcess([],128 if e else 0,b"" if e else b"done",e.encode()) for e in errors]
         with mock.patch.object(isolated.subprocess,"run",side_effect=said) as run, mock.patch.object(isolated.time,"sleep"):
             try: return isolated.git("repo",*args),run.call_count
             except isolated.Ended as e: return str(e),run.call_count

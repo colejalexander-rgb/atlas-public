@@ -2,7 +2,7 @@
 
 The commands come from whoever starts this program, never from Atlas. It only works on a repository
 marked disposable (git config atlas.disposable true) that has no remotes. With --box the work and its test run in
-a throwaway container (box.py). Without it they run as you, and a worktree is no sandbox, so give it only work you trust.
+a throwaway container (box.py). The test runs on a fresh copy of the recorded commit, never where the work was done. Without --box both run as you, and a worktree is no sandbox, so give it only work you trust.
 With --gate a provider's program in that container also gets a gateway to its provider and nowhere else (gate.py). Its test gets none.
 """
 import argparse, contextlib, ctypes, json, os, posixpath, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
@@ -21,16 +21,31 @@ LOUD = 32<<20    # bytes a program may print before it is ended, so that it cann
 class Ended(Exception): pass
 class Refused(Ended): """Git would not do something."""
 
-def git(repo,*args,check=True,attributes=None):
+def git(repo,*args,check=True,env={}):
     # No hooks and no prompts, whatever the repository's own configuration says.
     for tries in (4,3,2,1):
         r = subprocess.run(["git","-C",str(repo),"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false","-c","core.autocrlf=false","-c","user.name=Atlas worker",
-            "-c","user.email=worker@example.invalid",*args],capture_output=True,text=True,errors="replace",env={**clean("/nonexistent"),"GIT_TERMINAL_PROMPT":"0",**({"GIT_ATTR_SOURCE":attributes} if attributes else {})})
+            "-c","user.email=worker@example.invalid",*args],capture_output=True,env={**clean("/nonexistent"),"GIT_TERMINAL_PROMPT":"0",**env})
+        said = r.stderr.decode(errors="replace")
         # Git reads every worktree's files, and stops if another worker is half way through adding or removing one. It is over in a moment.
-        if not (r.returncode and tries>1 and args[0]=="worktree" and "/commondir" in r.stderr): break
+        if not (r.returncode and tries>1 and args[0]=="worktree" and "/commondir" in said): break
         time.sleep(.1)
-    if check and r.returncode: raise Refused(f"git {args[0]} failed: {r.stderr.strip()[:200]}")
-    return r.stdout
+    if check and r.returncode: raise Refused(f"git {args[0]} failed: {said.strip()[:200]}")
+    return r.stdout.decode(errors="replace")      # as it is: Python would make a new line of a lone carriage return, and hide what follows it
+RULES = "* "+" ".join("!"+a for a in "text crlf eol ident filter working-tree-encoding diff merge whitespace conflict-marker-size".split())+"\n"
+@contextlib.contextmanager
+def plain(repo,folder=None):
+    """Git for the record of a job. It has the repository's contents and none of its settings, because a job can change those.
+    An info/attributes comes before every .gitattributes, so nothing in a commit can say how its files are read or shown."""
+    with tempfile.TemporaryDirectory(prefix="atlas-git-",dir=folder) as d:
+        own = dict(GIT_CONFIG_NOSYSTEM="1",GIT_ATTR_NOSYSTEM="1")
+        git(d,"init","-q","--bare","--template=","--object-format="+git(repo,"rev-parse","--show-object-format").strip(),env=own)
+        (Path(d)/"info").mkdir(exist_ok=True); (Path(d)/"info"/"attributes").write_text(RULES)
+        own.update(GIT_DIR=d,GIT_NO_REPLACE_OBJECTS="1",GIT_OBJECT_DIRECTORY=str((Path(repo)/git(repo,"rev-parse","--git-path","objects").rstrip("\n")).resolve()))
+        yield lambda *args,tree=None: git(tree or d,*args,env={**own,**({"GIT_WORK_TREE":str(tree)} if tree else {})})
+def lay_out(g,commit,tree):
+    """Write the files of a commit byte for byte. g is from plain()."""
+    g("read-tree",commit); g("checkout-index","-a","-f",tree=tree)
 def clean(home,**extra):
     return {**{k:os.environ[k] for k in ("PATH","LANG","LD_LIBRARY_PATH") if k in os.environ},"HOME":str(home),"PYTHONDONTWRITEBYTECODE":"1",**extra}
 def usable(repo):
@@ -195,9 +210,20 @@ def without(text,secrets):
     for secret in secrets: text = text.replace(secret,"[removed]")
     return text
 class Unfit(Exception): pass
-def shown(tree,base,commit):
+DIFF = "diff","--full-index","--no-color","--no-ext-diff","--no-textconv"
+def shown(repo,base,commit):
     """A change as Atlas stores it. The full names of the contents stand for what text cannot show, such as a picture."""
-    return git(tree,"diff","--full-index","--no-color","--no-ext-diff","--no-textconv",base,commit,attributes=commit)
+    with plain(repo) as g: return g(*DIFF,"--ignore-submodules=none",base,commit)
+def shown_before(repo,base,commit):
+    """How a change was shown until 31 December 2026: by the rules in the commit itself, which could leave lines out."""
+    return git(repo,*DIFF,base,commit,env=dict(GIT_ATTR_SOURCE=commit)).replace("\r\n","\n").replace("\r","\n")
+def says(change): return [line.rstrip("\r") for line in change.split("\n") if line.startswith(("+","-"))]
+def accepted(tree,i):
+    """Only Git's own copy of a result is exact. The text in Atlas is what was read and accepted, so the two have to agree."""
+    is_stored = lambda change:any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before))
+    if is_stored(change := shown(tree,i["base"],i["commit"])): return
+    if not is_stored(before := shown_before(tree,i["base"],i["commit"])): raise Unfit(f"The stored change of {i['task']} is not what was accepted")
+    if says(before)!=says(change): raise Unfit(f"The stored change of {i['task']} does not show all it did, so that job has to be done again")
 def there(tree,commit): return git(tree,"rev-parse","-q","--verify",commit+"^{commit}",check=False).strip()==commit
 def merged(tree,inputs):
     """Inputs that the repository already holds, by a merge of their own commit or of something made from them."""
@@ -215,31 +241,43 @@ def build_on(tree,given,folder):
     """Put the accepted results of the same workflow into the worktree first, and return the commit that holds them.
     The worker's own change is then measured from there, so it never claims somebody else's work."""
     if not given["workflow"]: return None
-    done = merged(tree,given["inputs"])
-    for i in given["inputs"]:
-        if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
-        patch = Path(folder)/"input.diff"
-        # Only Git's own copy is exact. The text in Atlas is what was read and accepted, so the two have to agree.
-        if known := there(tree,i["base"]) and there(tree,i["commit"]):
-            change = shown(tree,i["base"],i["commit"])
-            if not any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before)): raise Unfit(f"The stored change of {i['task']} is not what was accepted")
-        if i["task"] in done: continue      # left_out() names it
-        if not known: raise Unfit(f"The change of {i['task']} is not in this repository, so it cannot be handed on")
-        git(tree,"diff","--binary","--no-ext-diff","--no-textconv",f"--output={patch}",i["base"],i["commit"])
-        try: git(tree,"apply","--index","--3way",str(patch))
-        except Ended: raise Unfit(f"The change of {i['task']} does not fit with the others") from None
-    git(tree,"commit","--allow-empty","-qm","Atlas inputs "+", ".join(f"{i['task']} attempt {i['attempt']}" for i in given["inputs"]))
-    return git(tree,"rev-parse","HEAD").strip()
+    done,head = merged(tree,given["inputs"]),git(tree,"rev-parse","HEAD").strip()
+    with plain(tree,folder) as g:
+        g("read-tree",head)
+        for i in given["inputs"]:
+            if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
+            if known := there(tree,i["base"]) and there(tree,i["commit"]): accepted(tree,i)
+            if i["task"] in done: continue      # left_out() names it
+            if not known: raise Unfit(f"The change of {i['task']} is not in this repository, so it cannot be handed on")
+            patch = Path(folder)/"input.diff"
+            g("diff","--binary","--no-ext-diff","--no-textconv","--ignore-submodules=none",f"--output={patch}",i["base"],i["commit"])
+            try: g("apply","--cached","--3way",str(patch))
+            except Refused: raise Unfit(f"The change of {i['task']} does not fit with the others") from None
+        made = g("commit-tree",g("write-tree").strip(),"-p",head,"-m","Atlas inputs "+", ".join(f"{i['task']} attempt {i['attempt']}" for i in given["inputs"])).strip()
+    git(tree,"reset","-q","--hard",made)
+    return made
+def record(repo,tree,base,branch,said,folder):
+    """Commit what a job left in its folder. Returns the commit, the names of the changed files and a new folder that holds the commit and nothing else.
+    It starts from the base with an index of its own, so no mark, setting or commit of the job can hide a change."""
+    with plain(repo,folder) as g:
+        g("read-tree",base); g("add","-A",tree=tree); whole = g("write-tree").strip()
+        changed = g("diff","--name-only","--no-renames","--ignore-submodules=none","-z",base,whole).split("\0")[:-1]
+        commit = g("commit-tree",whole,"-p",base,"-m",said).strip() if changed else base
+        git(repo,"update-ref","refs/heads/"+branch,commit)
+        fresh = Path(tempfile.mkdtemp(prefix="test-",dir=folder)); (fresh/"tree").mkdir(); (fresh/"home").mkdir()
+        lay_out(g,commit,fresh/"tree")
+    return commit,changed,fresh
 def work(a,token,repo,lease,folder):
     tree,attempt = Path(folder)/"tree",lease.claim["attempt"]
     (Path(folder)/"worker").write_text(f"{os.getpid()} {birth(os.getpid())}")
     base = git(repo,"rev-parse","HEAD").strip()
-    git(repo,"worktree","add","-q","-B",f"atlas/{a.task}-{attempt}",str(tree),base)
+    branch = f"atlas/{a.task}-{attempt}"; git(repo,"worktree","add","-q","-B",branch,str(tree),base)
     try:
         try: given = post(a.base,token,f"leases/{lease.claim['lease_id']}/inputs",None,max(0,lease.left()))
         except urllib.error.HTTPError as e: raise Ended("Atlas ended this run" if e.code<500 else f"Atlas is in trouble: {e.code}") from None
         absent = left_out(given,merged(tree,given["inputs"]) if given["workflow"] else ())
         base = build_on(tree,given,folder) or base
+        with plain(repo,folder) as g: lay_out(g,base,tree)      # the files go in as they will be recorded, or converted line endings would look like the worker's change
         home = Path(folder)/"home"; home.mkdir()
         env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
         progress = (Inside if a.box else Progress)(lease,folder,given["checkpoint"]) if a.can_yield else None
@@ -254,17 +292,12 @@ def work(a,token,repo,lease,folder):
         if seen and seen.state in ("quota","billing"):
             return dict(outcome="paused",evidence=seen.detail,pause=dict(reason=seen.state,detail=seen.detail,resets_at=seen.resets_at),**freed)
         if bad: return dict(outcome="failed",evidence=bad[:400],**freed)
-        # Start the index again from the base, so a worker cannot hide a change by marking a file as skipped.
-        try:
-            git(tree,"read-tree",base); git(tree,"add","-A")
-            changed = git(tree,"diff","--cached","--name-only","--no-renames","-z",base).split("\0")[:-1]
-            if changed: git(tree,"commit","--allow-empty","-qm",f"Atlas {a.task} attempt {attempt}")
-            commit,diff = git(tree,"rev-parse","HEAD").strip(),shown(tree,base,"HEAD")
+        try: commit,changed,fresh = record(repo,tree,base,branch,f"Atlas {a.task} attempt {attempt}",folder); diff = shown(repo,base,commit)
         # Without a recorded failure the job would be tried for ever. Git's own words name files, and Atlas would refuse a name that looks like a secret.
         except Refused: return dict(outcome="failed",evidence="The work left files that Git does not take",**freed)
         guarded = [f for f in changed if any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
-        # The test runs even after a bad start, so the log shows what state the work was in.
-        tested,text = boxed(a.box,a.test,tree,env,lease)[:2] if a.box else run(a.test,tree,env,lease)
+        # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
+        tested,text = boxed(a.box,a.test,fresh/"tree",env,lease)[:2] if a.box else run(a.test,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
         if not lease.empty: freed = dict(released="no")
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)

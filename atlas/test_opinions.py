@@ -36,6 +36,10 @@ class Reading(unittest.TestCase):
             self.assertEqual(checker.run([sys.executable,"-c","import sys; print('out'); print('APPROVED: x',file=sys.stderr)"],Path(d),20),("out\n",0))
     def test_a_change_with_a_part_missing_is_not_read(self):
         with patch.object(checker,"run") as run: self.assertRaises(checker.NoVerdict,self.ask,diff=GOOD+isolated.shorten("x"*60000)); run.assert_not_called()
+    def test_a_part_that_is_not_shown_needs_a_person(self):
+        part = "diff --git a/x b/x\nnew file mode 100644\nBinary files /dev/null and b/x differ\n"
+        with patch.object(checker,"run") as run: self.assertRaisesRegex(checker.NoVerdict,"a person",self.ask,diff=GOOD+part); self.assertRaises(checker.NoVerdict,self.ask,diff=part); run.assert_not_called()
+        self.assertEqual(self.ask(diff=GOOD+"+Binary files a and b differ\n")[0],"approved")
     @unittest.skipIf(sys.platform=="win32","needs process groups")
     def test_nothing_is_left_running(self):
         with tempfile.TemporaryDirectory() as d:
