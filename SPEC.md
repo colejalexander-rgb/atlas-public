@@ -100,7 +100,7 @@ Run python verify.py. For an independent audit compare the branch with main, inc
 
 From JOB-02 on, each spec is one file in process/specs, committed alone before its code. process/check.py names that commit as the baseline and compares the text.
 
-The list of them, with the state of each, is [process/STATUS.md](process/STATUS.md).
+The list of them, with the state of each and of the specs on this page, is [process/STATUS.md](process/STATUS.md).
 
 ## LOC-01 v1
 

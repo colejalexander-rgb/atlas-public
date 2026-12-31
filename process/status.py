@@ -23,12 +23,23 @@ STATES = {
 }
 AREAS = {"Job Search":"JOB","Finance":"FIN SUBS","Other apps":"BURBLE GIG INCOME","Status, services and alerts":"SERV ALERT PAGE DASH","Home network":"NET",
          "Backups and updates":"SAFE ONE UPDATE INSTALL HOME DESKTOP","The page and signing in":"ORBIT UI SIGN CHAT",
-         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE TEAM ADVISE OWNER POOL","Development":"DEV DEPS LOC ARCH REF SAFARI SPEED MEM DOCS CONTINUITY"}
+         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE TEAM ADVISE OWNER POOL","Development":"DEV DEPS ARCH REF SAFARI SPEED MEM DOCS"}
+# Agreed text that shares a page with other text has no page of its own to carry the line. Do not add to this list: a new spec gets its own file.
+SHARED = {
+    "JOB-01":("Weekly response rates","../SPEC.md#job-01-v1","practice","an independent audit"),
+    "SYNC-03":("Personal memory shared by ChatGPT and Claude","SHARED-MEMORY.md","installed","a try in the phone apps"),
+    "DESKTOP-01":("Atlas hosted on the Windows desktop","../SPEC.md#desktop-01-v2","installed","steps 6, 7 and 9 of HOME.md"),
+    "CONTINUITY-01":("Atlas takes over the owner's older software","../SPEC.md#continuity-01-v1","planned","the older apps to be retired one at a time"),
+    "LOC-01":("Lines of code over time","../SPEC.md#loc-01-v3","installed",""),
+    "AG5a":("Reports on AI use","../SPEC.md#ag5a-local-reports-v1","installed","a comparison with the providers' own records"),
+    "P0":("The rules for accepting a change","../SPEC.md#p0-v1--28-december-2026","development",""),
+}
 SAYS = re.compile(r"(?m)^\*State: ([a-z]+)\.(?: Waits for (.+)\.)?\*$")
 
 
 def specs(root=ROOT):
-    return sorted((root/"process"/"specs").glob("*.md"),key=lambda p:(p.stem.rpartition("-")[0],int(p.stem.rpartition("-")[2])))
+    order = lambda p: (p.stem.rpartition("-")[0],int(re.sub(r"\D","",p.stem.rpartition("-")[2]) or 0),p.stem)
+    return sorted((root/"process"/"specs").glob("*.md"),key=order)
 
 
 def read(path):
@@ -36,12 +47,13 @@ def read(path):
     text = path.read_text("utf8")
     top = text.partition("\n## ")[0]
     found = SAYS.findall(top)
-    if len(found)!=1 or found[0][0] not in STATES:
+    if len(found)!=1 or len(re.findall(r"(?mi)^\W*State\b",top))!=1 or found[0][0] not in STATES or "|" in found[0][1]:
         raise ValueError(f"process/specs/{path.name} needs one line under its date such as *State: installed.* or *State: off. Waits for the owner's key.* States: {', '.join(STATES)}")
     if not any(path.stem.rpartition("-")[0] in kinds.split() for kinds in AREAS.values()):
         raise ValueError(f"process/specs/{path.name} belongs to no area. Add its first word to AREAS in process/status.py")
-    title = re.search(r"(?m)^# (?:"+re.escape(path.stem)+r" v\d+ · )?(.+)$",top)[1]
-    return title,found[0][0],found[0][1],day(text)
+    title = re.search(r"(?m)^# (?:"+re.escape(path.stem)+r" v\d+ · )?(.+)$",top)
+    if not title: raise ValueError(f"process/specs/{path.name} needs a title")
+    return title[1],found[0][0],found[0][1],day(text)
 
 
 def built(root=ROOT):
@@ -55,6 +67,8 @@ def built(root=ROOT):
         rows = [(k,*v) for k,v in all_.items() if k.rpartition("-")[0] in kinds.split()]
         if rows: out += [f"## {area}","| Spec | What | State | Waits for |\n|---|---|---|---|\n"+"\n".join(
             f"| [{k}](specs/{k}.md) | {title} | {state} | {waits[:1].upper()+waits[1:]} |" for k,title,state,waits,_ in rows)]
+    out += ["## Agreed in a shared page","| Spec | What | State | Waits for |\n|---|---|---|---|\n"+"\n".join(
+        f"| [{k}]({link}) | {title} | {state} | {waits[:1].upper()+waits[1:]} |" for k,(title,link,state,waits) in SHARED.items())]
     return "\n\n".join(out)+"\n"
 
 

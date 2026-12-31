@@ -28,6 +28,8 @@ Then, each with the owner's yes:
 2. The switches that are still off. [STATUS.md](process/STATUS.md) says what each one waits for.
 3. Retiring the older apps one at a time, after step 7 of [HOME.md](HOME.md).
 
+When two are equally ready, take the one that removes a recurring chore, protects income or prevents data loss.
+
 The open checks at home are steps 6, 7 and 9 of [HOME.md](HOME.md).
 
 ## Later

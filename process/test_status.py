@@ -38,9 +38,14 @@ class Status(unittest.TestCase):
         self.assertIn("out of date",status.problems(self.root)[0])
 
     def test_a_missing_unknown_or_second_state_is_refused(self):
-        for line in ("","*State: soon.*","*State: off.*\n\n*State: installed.*","State: off."):
+        for line in ("","*State: soon.*","*State: off.*\n\n*State: installed.*","*State: off.*\n\n*state: installed*","*State: off. Waits for a|b.*","State: off."):
             self.spec(line)
             self.assertIn("JOB-1.md needs one line",status.problems(self.root)[0],line)
+
+    def test_a_spec_without_a_title_or_number_is_refused_in_words(self):
+        path = self.root/"process"/"specs"/"JOB-x.md"
+        path.write_text("*State: off.*\n\n## x v1\n","utf8")
+        self.assertIn("needs a title",status.problems(self.root)[0])
 
     def test_a_spec_of_an_unknown_area_is_refused(self):
         self.spec("*State: off.*","ZEBRA-1")

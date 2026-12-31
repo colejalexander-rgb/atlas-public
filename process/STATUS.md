@@ -25,7 +25,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-07](specs/JOB-07.md) | Atlas fetches new job postings | installed | A look at every source. Workday refuses automated visitors, so the older app still reads it |
 | [JOB-08](specs/JOB-08.md) | Atlas's own job search compared with the older app | installed | A week of both apps side by side on the owner's lists |
 | [JOB-09](specs/JOB-09.md) | A rating by rules for postings Atlas finds itself | installed | The owner's yes to the rating settings, after a trial on a copy of them |
-| [JOB-10](specs/JOB-10.md) | Atlas searches LinkedIn and Indeed | installed | A look at its first real run |
+| [JOB-10](specs/JOB-10.md) | Atlas searches LinkedIn and Indeed | installed | A look at its first real run, then a week beside the older app |
 | [JOB-11](specs/JOB-11.md) | Atlas reads more employers' job sites | installed | A first look at Rippling and iCIMS, which could not be read from the cloud |
 | [JOB-12](specs/JOB-12.md) | A few jobs a day, one at a time, and where each application stands | installed | The owner's own use |
 | [JOB-13](specs/JOB-13.md) | The limits of the job search can be changed on the page | installed | The owner's own use |
@@ -47,14 +47,14 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [FIN-02](specs/FIN-02.md) | What is owed, owned and spent | installed |  |
 | [FIN-03](specs/FIN-03.md) | Bills, budget and runway | installed |  |
 | [FIN-04](specs/FIN-04.md) | Bills, budget and runway on the page | installed |  |
-| [FIN-05](specs/FIN-05.md) | The Finance screen | installed |  |
+| [FIN-05](specs/FIN-05.md) | The Finance screen | installed | The owner's word on closing an old account |
 | [FIN-06](specs/FIN-06.md) | Live bank data | installed |  |
 | [FIN-07](specs/FIN-07.md) | Changing finance records | installed | The owner's own use |
 | [FIN-08](specs/FIN-08.md) | Run rate and daily spending | installed |  |
 | [FIN-09](specs/FIN-09.md) | Run rate and daily spending on the Finance page | installed | The owner's own use |
 | [FIN-10](specs/FIN-10.md) | Month by month, with the savings rate | installed | The owner's own use |
 | [FIN-11](specs/FIN-11.md) | Loans until they are paid off, and the cash with them | installed | The owner's own use |
-| [FIN-12](specs/FIN-12.md) | No missing weeks from a bank | installed | A real break at a real bank |
+| [FIN-12](specs/FIN-12.md) | No missing weeks from a bank | installed | A real break at a real bank. A stuck bank that keeps sending old rows is not noticed yet |
 | [FIN-13](specs/FIN-13.md) | Adding and changing loans | installed | The owner's own use |
 | [FIN-14](specs/FIN-14.md) | Hotels and flights as spending | installed | The owner's own use |
 | [FIN-15](specs/FIN-15.md) | Waiting for SimpleFIN when it is not ready | installed |  |
@@ -83,7 +83,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 
 | Spec | What | State | Waits for |
 |---|---|---|---|
-| [ALERT-01](specs/ALERT-01.md) | A message on the phone when something breaks | off | The owner turning alerts on, then a message on the real phone |
+| [ALERT-01](specs/ALERT-01.md) | A message on the phone when something breaks | off | The owner turning alerts on, then a message on the real phone. If Apple refuses the contact address in atlas/push.py, choose another neutral one |
 | [ALERT-02](specs/ALERT-02.md) | An email when the computer itself is off | installed | A real night off that stays quiet |
 | [DASH-01](specs/DASH-01.md) | Atlas Development dashboard | installed | The first real feature recorded in it |
 | [PAGE-01](specs/PAGE-01.md) | Only real things on the page | installed | A look at the rest of the page on the owner's copy |
@@ -167,3 +167,15 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [REF-01](specs/REF-01.md) | The code made easier to change | development |  |
 | [SAFARI-01](specs/SAFARI-01.md) | The page in Safari's engine | development | A real iPhone: keyboard, date pickers, notch and the Home Screen |
 | [SPEED-01](specs/SPEED-01.md) | Fast with years of data | installed |  |
+
+## Agreed in a shared page
+
+| Spec | What | State | Waits for |
+|---|---|---|---|
+| [JOB-01](../SPEC.md#job-01-v1) | Weekly response rates | practice | An independent audit |
+| [SYNC-03](SHARED-MEMORY.md) | Personal memory shared by ChatGPT and Claude | installed | A try in the phone apps |
+| [DESKTOP-01](../SPEC.md#desktop-01-v2) | Atlas hosted on the Windows desktop | installed | Steps 6, 7 and 9 of HOME.md |
+| [CONTINUITY-01](../SPEC.md#continuity-01-v1) | Atlas takes over the owner's older software | planned | The older apps to be retired one at a time |
+| [LOC-01](../SPEC.md#loc-01-v3) | Lines of code over time | installed |  |
+| [AG5a](../SPEC.md#ag5a-local-reports-v1) | Reports on AI use | installed | A comparison with the providers' own records |
+| [P0](../SPEC.md#p0-v1--28-december-2026) | The rules for accepting a change | development |  |

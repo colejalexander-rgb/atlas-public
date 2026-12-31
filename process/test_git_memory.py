@@ -48,12 +48,16 @@ class GitMemory(unittest.TestCase):
         self.assertEqual(compare(before, before), ['done-20261230'])
         self.assertEqual(compare(before, after), [])
         self.assertEqual(compare(after, after), [])
-        for wrong in ({**snapshot(), ARCHIVE+name: done+' changed'}, {**after, FOLDER+name: done}, snapshot()):
+        for wrong in ({**snapshot(), ARCHIVE+name: done+' changed'}, {**after, FOLDER+name: done}, snapshot(), {**snapshot(), ARCHIVE+'Done-20261230.md': done}):
             with self.assertRaises(ValueError):
                 compare(before, wrong)
-        for wrong in (before, snapshot(), {**after, ARCHIVE+name: 'changed'}):
+        for wrong in (before, snapshot(), {**after, ARCHIVE+name: 'changed'}, {**after, FOLDER+name: done}, {**after, FOLDER+name: done+' again'}):
             with self.assertRaises(ValueError):
                 compare(after, wrong)
+
+    def test_a_new_file_in_the_archive_must_be_a_note(self):
+        with self.assertRaises(ValueError):
+            inspect({**snapshot(), ARCHIVE+'free-text-20261230.md': 'anything'})
 
     def test_parallel_proposals(self):
         old = snapshot()

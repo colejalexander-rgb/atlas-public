@@ -29,7 +29,7 @@ Before staging a technical note, fetch main again. Pipe the five fields to `pyth
 
 Run `python process/git_memory.py HEAD origin/main` on the candidate after incorporating current main. Require the reviewed head SHA and an up-to-date base before merging. If the base moves, refresh and review again. A stale proposal stays pending. Never overwrite conflicting IDs. After merge re-read the merged files before marking the note merged locally. On a lost response inspect the PR and target SHA before retrying. No unattended publication.
 
-When the next step of a note is done, move the note to docs/history/handoffs in the same pull request, unchanged. process/handoffs then holds open work only. The note that BRIEF.md names stays.
+When the next step of a note is done, move the note to docs/history/handoffs in the same pull request, unchanged. A step that the state line of the spec, the roadmap or a setup guide carries counts as done here: put it there first. process/handoffs then holds open work only. The note that BRIEF.md names stays.
 
 ## Recovery drill
 

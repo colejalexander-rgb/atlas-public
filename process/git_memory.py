@@ -37,7 +37,7 @@ def inspect(files):
     checkpoint = field('Checkpoint', '[0-9a-f]{40}(?:[0-9a-f]{24})?')
     notes = {}
     for path, text in files.items():
-        if path == BRIEF or path.startswith(ARCHIVE):
+        if path == BRIEF:
             continue
         fields = {}
         for line in text.strip().splitlines():
@@ -48,10 +48,11 @@ def inspect(files):
         if len(text) > 8192 or set(fields) - {'Choice'} != {'Project','Base','ID','Evidence','Next'}:
             raise ValueError('Invalid handoff schema')
         key = fields['ID']
-        if (not re.fullmatch(ID, key) or path != FOLDER + key + '.md'
+        if (not re.fullmatch(ID, key) or path not in (FOLDER + key + '.md', ARCHIVE + key + '.md')
                 or fields['Project'] not in ('ATLAS', 'RELAY') or not re.fullmatch('[1-9][0-9]{0,8}', fields['Base'])):
             raise ValueError('Invalid note identity or base')
-        notes[key] = int(fields['Base'])
+        if path.startswith(FOLDER):
+            notes[key] = int(fields['Base'])
     if accepted not in notes or notes[accepted] != revision - 1:
         raise ValueError('Missing or stale accepted handoff')
     return revision, accepted, checkpoint, notes
@@ -60,10 +61,13 @@ def inspect(files):
 def compare(before, after):
     revision, accepted, _, notes = inspect(after)
     for path, body in before.items():
-        # A finished note may move to the archive, with the same bytes. It cannot come back or be in both.
+        # A finished note may move to the archive, with the same bytes.
         moved = ARCHIVE + path.removeprefix(FOLDER)
-        if path != BRIEF and [after.get(p) for p in {path, moved} if p in after] != [body]:
+        if path != BRIEF and [after[p] for p in {path, moved} if p in after] != [body]:
             raise ValueError('Preserve the original handoff')
+    ids = [p.rpartition('/')[2].casefold() for p in after if p != BRIEF]
+    if len(ids) != len(set(ids)):
+        raise ValueError('A note is open or archived, never both, and an ID is used once')
     if BRIEF in before:
         old = inspect(before)[0]
         if before[BRIEF] != after[BRIEF] and revision != old + 1:

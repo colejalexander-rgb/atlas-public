@@ -209,7 +209,7 @@ Missing equipment holds up only its own line.
 | Real iPhone and desktop screens | Step 4 | Safari, large text, keyboard | [atlas/README.md](atlas/README.md) |
 | Lights and voice | Step 9 and the devices | One lamp, then back. The wall switch still works with the desktop off | [home/README.md](home/README.md) |
 | Films on Fire TV | Step 9 and a film you own | Plays while the desktop is on, also during a game | [home/README.md](home/README.md) |
-| Radio scanner | The receiver and your choice of public signals | Receive only, no recording | [ROADMAP-STATUS.md](ROADMAP-STATUS.md) |
+| Radio scanner | The receiver and your choice of public signals | Receive only, no recording | No guide yet |
 
 ## Decisions
 
@@ -217,7 +217,7 @@ Nothing here is urgent before the step named. If you do not choose, the default 
 
 | Decision | Default | What follows | Needed for |
 |---|---|---|---|
-| Merge a later pull request | Large or risky: after a second review. Small: once every check passes ([which is which](DEVELOPMENT.md#small-changes-and-large-ones)). Choose **Create a merge commit**, not squash or rebase, because the checker looks up each spec by its commit | [ROADMAP-STATUS.md](ROADMAP-STATUS.md) lists what is merged | Each new pull request |
+| Merge a later pull request | Large or risky: after a second review. Small: once every check passes ([which is which](DEVELOPMENT.md#small-changes-and-large-ones)). Choose **Create a merge commit**, not squash or rebase, because the checker looks up each spec by its commit | [STATUS.md](process/STATUS.md) lists what is built | Each new pull request |
 | Accept that the P0 spec landed with its code | Yes. Later specs came first and are compared | Closes an old gap in the records | Any time |
 | Hosted CI before moving an app | On since 28 December. Also run `python verify.py --browser` on the exact commit | Hosted CI runs the browser checks since 29 December, but not the restore rehearsal | Step 8 |
 | A disk you have doubts about | Put nothing new on it until its health is checked | Copies go to another disk | Steps 1, 5 and 7 |

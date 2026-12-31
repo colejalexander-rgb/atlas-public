@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: installed. Waits for a look at its first real run.*
+*State: installed. Waits for a look at its first real run, then a week beside the older app.*
 
 ## JOB-10 v1
 

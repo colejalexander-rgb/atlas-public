@@ -29,11 +29,9 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 
 | What | What it gives you | What it needs from you |
 |---|---|---|
-| [An email when the desktop is off](../HOST.md#11-an-email-when-this-computer-is-off) | You hear of it by day after about 20 minutes. A night off stays quiet | A free account at Healthchecks.io |
-| [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | A new password that only you keep, and a Google connection of your own |
+| [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | Set aside for now. Later a new password that only you keep, and a Google connection of your own |
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
-| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Your yes to switch it on as a trial, as a step of its own |
 | [Surplus auctions](2-Using-Atlas.md#apps) | A second income experiment to look at | A free key, typed into its page |
 
 The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.
@@ -55,7 +53,7 @@ There are seven milestones. Each is done only when you can see the result yourse
 |---|---|
 | 1. **Safe to rely on.** You can get everything back, even without this computer | Built and on your desktop. A night off, sleep and wake are still to be tried |
 | 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built and on your desktop. One normal week decides |
-| 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is ready and not set up |
+| 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is set up |
 | 4. **Older apps retired**, one at a time, Job Search first | Not started. It follows milestone 2 |
 | 5. **Agents do real work**, inside limits you set | One trial job ran, started by hand. The first two agents are built and work with the pretend AI only |
 | 6. **Home and network.** One lamp, and ad blocking | Nothing is connected. NextDNS is chosen for ad blocking |

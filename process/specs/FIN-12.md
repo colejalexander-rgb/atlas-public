@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: installed. Waits for a real break at a real bank.*
+*State: installed. Waits for a real break at a real bank. A stuck bank that keeps sending old rows is not noticed yet.*
 
 ## FIN-12 v1
 

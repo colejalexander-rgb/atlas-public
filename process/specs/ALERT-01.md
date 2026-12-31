@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: off. Waits for the owner turning alerts on, then a message on the real phone.*
+*State: off. Waits for the owner turning alerts on, then a message on the real phone. If Apple refuses the contact address in atlas/push.py, choose another neutral one.*
 
 ## ALERT-01 v1
 
