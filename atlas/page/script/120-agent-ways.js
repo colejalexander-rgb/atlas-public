@@ -41,7 +41,7 @@ function wayState(a,v){
 }
 function opinion(o){
  const said={approved:'It would approve it',changes:'It would ask for changes'},stands=o.stands==='approved'?'to approve it':'to ask for changes'
- return 'Second opinion on "'+o.title+'"'+(said[o.state]?o.real?' by a real AI':' by the pretend AI':'')+': '+(said[o.state]?said[o.state]+'. '+(o.state===o.stands?'The verdict that stands is the same.':'The verdict that stands is '+stands+'.')+' Reason: '+o.evidence:o.state==='waiting'?'asked, no answer yet.':'no answer after three starts.')
+ return 'Second opinion on "'+o.title+'"'+(said[o.state]?o.real?' by a real AI':' by the pretend AI':'')+': '+(said[o.state]?said[o.state]+'. '+(o.state===o.stands?'The verdict that stands is the same.':'The verdict that stands is '+stands+'.')+' Reason: '+o.evidence:o.state==='waiting'?'asked, no answer yet.'+(o.stuck?' Nobody has begun it for a while. Asking again takes another result.':''):'no answer came.')
 }
 function waysList(a){
  const own=overview.identity.scopes.includes('owner'),press=(text,key,run)=>{const b=el('button',text);b.key=key;b.onclick=run;b.style.margin='4px 8px 4px 0';return b}
@@ -58,7 +58,7 @@ function waysList(a){
   if(own){
    if(!isChecker(a)&&!v.worked)row.append(press('Try version '+n,'try '+n,()=>giveBox.children[0].open_for(a,n)))
    row.append(press('New from '+n,'from '+n,()=>waysBox.children[0].open_for(a,v)))
-   if(isChecker(a)&&v.opinions[v.opinions.length-1]?.state!=='waiting')row.append(...send(n,'ask '+n,'Ask version '+n+(v.opinions.length?' again':' for a second opinion'),'versions/'+n+'/opinion',{}))
+   if(isChecker(a)&&(o=>o?.state!=='waiting'||o.stuck)(v.opinions[v.opinions.length-1]))row.append(...send(n,'ask '+n,'Ask version '+n+(v.opinions.length?' again':' for a second opinion'),'versions/'+n+'/opinion',{}))
    if(proven(a,v)&&!v.in_use)row.append(...send(n,'use '+n,'Use version '+n))
   }
   out.push(row)

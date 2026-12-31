@@ -141,7 +141,7 @@ class Surroundings(unittest.TestCase):
     def test_a_name_that_no_disk_keeps_stands_apart(self):
         at = os.fsencode(self.repo)+b"/"+b"\xff"*200
         with open(at,"w") as f: f.write("x")
-        a = self.around(self.commit(**{"followup.py":sample_work.RIGHT})); name, = [n for n in a.files if n.startswith("apart/")]; self.assertEqual(a.files[name],b"x"); self.assertIn(name+"  is  ",a.note)
+        a = self.around(self.commit(**{"followup.py":sample_work.RIGHT})); name, = [n for n in a.files if n.startswith("apart/")]; self.assertEqual(a.files[name],b"x"); self.assertIn(name+"  is  ",a.note); self.assertIn("Read them like any other",a.note); self.assertNotIn("not meant for you",a.note)
     def test_only_the_change_that_was_stored(self):
         c = self.commit(**{"followup.py":sample_work.RIGHT})
         with self.assertRaisesRegex(reading.Gone,"not the one"): self.around(c,diff="something else")

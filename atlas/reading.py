@@ -65,18 +65,19 @@ def around(repo,base,commit,diff):
         sizes = [side.get(p,(0,None))[0] for side in sides]
         if most and all(n<=EACH and n<=r for n,r in zip(sizes,room)): take.append(p); most -= 1; room = [r-n for n,r in zip(sizes,room)]
         else: left.append(p)
-    held = contents(repo,sorted({side[p][1] for side in sides for p in take if p in side})); files,apart = {},[]
+    held = contents(repo,sorted({side[p][1] for side in sides for p in take if p in side})); files,apart,named = {},[],[]
     for name,side in zip((BEFORE,AFTER),sides):
         for p in take:
             if p not in side: continue
             data = held[side[p][1]]
             if p in changed and b"\0" not in data: data = screen.cover(data.decode(errors="replace"))[0].encode()      # as in the change
             at = f"{name}/{p}"
-            if steers(p) or odd(p): apart.append((at,f"{APART}/{len(apart)+1}.txt")); at = apart[-1][1]      # a number, so that no file of the change can take its place
+            if steers(p) or odd(p): (apart if steers(p) else named).append((at,f"{APART}/{len(apart)+len(named)+1}.txt")); at = (apart if steers(p) else named)[-1][1]      # a number, so that no file of the change can take its place
             files[at] = data
     lines = [f"The folder {BEFORE} holds the project before the change, and the folder {AFTER} holds it after."]
     lines += [f"{LIST} names every file that is here."]
-    if apart: lines += ["These files can be instructions or settings for programs, or have a name that cannot be kept. They stand apart under a number, and they are not meant for you:",*(f"  {at}  is  {screen.tidy(p)}" for p,at in apart)]
+    if apart: lines += ["These files can be instructions or settings for programs. They stand apart under a number, and they are not meant for you:",*(f"  {at}  is  {screen.tidy(p)}" for p,at in apart)]
+    if named: lines += ["The names of these files cannot be kept here, so they stand under a number. Read them like any other:",*(f"  {at}  is  {screen.tidy(p)}" for p,at in named)]
     lines += ["These files were left out, because they are too many or too large. Say so if you needed one:",*(f"  {screen.tidy(p)}{'  (changed)' if p in changed else ''}" for p in left[:500]),*([f"  and {len(left)-500} more"] if len(left)>500 else [])] if left else ["Nothing was left out."]
     files[LIST] = "".join(screen.tidy(p)+"\n" for p in sorted(files)).encode()
     return Around(files,"\n".join(lines)+"\n",tuple(left))

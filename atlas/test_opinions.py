@@ -95,12 +95,16 @@ class Opinions(ApiCase):
         self.write(); self.assertIn("no checked result",self.ask(code=409)["detail"]); self.work("a","changes"); self.work("b"); self.work("c",None); self.work("mine",agent="checker")
         for who in ("phone","robot","judge"): self.ask(who=who,code=403)
         self.ask(9,404); self.assertEqual(self.ask()["task"],"b"); self.assertIn("already",self.ask(code=409)["detail"]); self.begin(); self.say(); self.assertEqual(self.ask()["task"],"a"); self.begin(2); self.say(2); self.ask(code=409); self.write(); self.assertEqual(self.ask(2)["task"],"b")
+    def test_one_that_nobody_can_begin_makes_room_for_another(self):
+        self.work("a"); self.write(); self.ask(); self.clock += 1000; self.assertTrue(self.said()[0]["stuck"]); self.assertIn("no checked result",self.ask(code=409)["detail"]); self.assertEqual(self.said()[0]["state"],"waiting","It goes only for another")
+        self.begin(); self.assertFalse(self.said()[0]["stuck"]); self.work("b"); self.assertIn("already",self.ask(code=409)["detail"]); self.clock += 4000
+        self.assertEqual(self.ask()["task"],"b"); self.assertEqual([o["state"] for o in self.said()],["given up","waiting"]); self.assertEqual([o["task"] for o in self.get("phone","overview")["opinions"]],["b"]); self.assertIn("in place",self.begin(code=409)["detail"]); self.begin(2); self.say(2)
     def test_an_opinion_changes_no_work_and_is_counted(self):
         self.work("a"); self.work("t",None); self.write(); keep = lambda:{k:self.get("phone","overview")[k] for k in ("tasks","attempts","reviews")}; was = keep(); self.ask()
         self.say(code=409); self.begin(who="owner",code=403); self.begin(who="robot",code=403); self.begin(provider="claude",code=409); self.assertEqual(self.see()["jobs"],{})
         self.begin(); self.assertEqual(self.see()["jobs"],{"codex":1}); self.say(who="other",code=409); self.say(evidence="ghp_"+"a"*36,code=422)
         self.refused(409,"judge","tasks/t/review",revision=self.rev("t"),number=1,commit="b"*40,verdict="approved",evidence="x",agent="checker")      # an opinion is no announced check
-        self.say(); self.say(code=409); self.begin(code=409); self.assertEqual(keep(),was); self.assertEqual(self.said(),[dict(task="a",title="Job a",number=1,state="changes",evidence="Too long",stands="approved",real=0)])
+        self.say(); self.say(code=409); self.begin(code=409); self.assertEqual(keep(),was); self.assertEqual(self.said(),[dict(task="a",title="Job a",number=1,state="changes",evidence="Too long",stands="approved",real=0,stuck=False)])
     def test_what_holds_a_check_holds_an_opinion_and_three_starts_end_it(self):
         self.work("a"); self.write(); self.ask(); self.ok("owner","crew/checker/switch",revision=self.see()["revision"],enabled=False); self.assertIn("switched off",self.begin(code=409)["detail"]); self.ok("owner","crew/checker/switch",revision=self.see()["revision"],enabled=True)
         self.ok("owner","controls/stop"); self.begin(code=403); self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"])
