@@ -8,7 +8,8 @@ a stranger: its text is kept as text. The service gives no final price, only the
 import asyncio, json, logging, os, re, secrets, sys, threading
 from collections import Counter
 from datetime import date, datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -66,6 +67,8 @@ def save(given):
                 json.dump(dict(key=given),f); f.flush(); os.fsync(f.fileno())
             os.replace(new,file())
         finally: new.unlink(missing_ok=True)
+def remove():
+    with _io: file().unlink(missing_ok=True)
 
 # ─── The one request ─────────────────────────────────────────────────────────
 async def ask(held):
@@ -78,13 +81,18 @@ async def ask(held):
                     got += part
                     if len(got)>MOST: raise Trouble("The answer is too large")
             return r.status_code,r.headers.get("retry-after",""),bytes(got)
+def named(text):
+    """The seconds a Retry-After asks for: a number or a moment. 0 when it cannot be read."""
+    if re.fullmatch(r"[0-9]{1,9}",text): return int(text)
+    try: return int(parsedate_to_datetime(text).timestamp()-core.now())+1
+    except BAD: return 0
 def fetch(held):
     """Every lot as the service gives it. Only for a thread: it waits."""
     try: code,later,body = asyncio.run(asyncio.wait_for(ask(held),LONGEST))
     except TimeoutError: raise Trouble("The service took too long to answer") from None
     except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("The service could not be reached") from None
     if code in (401,403): raise Trouble("The service refused the key. Type it again or ask for a new one")
-    if code==429: raise Trouble("The service asked Atlas to slow down",max(SLOWER,min(DAY,int(later) if re.fullmatch(r"[0-9]{1,9}",later) else 0)))
+    if code==429: raise Trouble("The service asked Atlas to slow down",max(SLOWER,min(DAY,named(later))))
     if code!=200: raise Trouble(f"The service did not give the auctions ({code})")
     try: data = json.loads(body)
     except (ValueError,RecursionError): raise Trouble("The answer could not be read") from None
@@ -99,6 +107,10 @@ def words(value,most):
     if value is None: return ""
     if not isinstance(value,(str,int)) or isinstance(value,bool): raise ValueError
     return " ".join("".join(x if x.isprintable() else " " for x in str(value)).split())[:most]
+def plain(value,most):
+    """A text without the email addresses and telephone numbers a listing may hold. A name in it cannot be told apart."""
+    text = re.sub(r"\S*@\S*","",words(value,1000))
+    return " ".join(re.sub(r"(?<![\w-])(?:\+?1[ .-]?)?(?:\([0-9]{3}\) ?|[0-9]{3}[ .-])[0-9]{3}[ .-][0-9]{4}(?![\w-])","",text).split())[:most]
 def cents(value):
     """Dollars as cents, or None when none is given."""
     if value is None or value=="": return None
@@ -123,23 +135,32 @@ def link(value):
     if "@" in url.netloc or port not in (None,80,443) or not any(host==s or host.endswith("."+s) for s in SITES): return None
     return f"https://{host}{url.path}"+(f"?{url.query}" if url.query else "")
 FIELDS = ("id","name","city","state","status","starts","ends","bid","bidders","reserve","step","url")
+def mark(row):
+    """The ID of a lot: its sale and its number there."""
+    row = lower(row); sale,number = words(row["saleno"],40),words(row["lotno"],10)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,30}",sale) or not re.fullmatch(r"[0-9]{1,6}",number): raise ValueError
+    return f"{sale}-{int(number)}"
 def lot(row):
-    """What Atlas keeps of one lot. The officials' names, addresses, telephone numbers and email addresses are never read."""
-    row = lower(row)
-    sale,number,state,status = words(row["saleno"],40),words(row["lotno"],10),words(row["propertystate"],40).upper(),words(row.get("auctionstatus"),20).upper()
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,30}",sale) or not re.fullmatch(r"[0-9]{1,6}",number) or not re.fullmatch(r"[A-Z]{2}",state) or status not in STATUS: raise ValueError
+    """What Atlas keeps of one lot. The officials' own fields are never read. A lot without the field for its status, end
+    or highest bid cannot be read: an empty one is an answer, a missing one means that the form changed."""
+    id,row = mark(row),lower(row)
+    state,status = words(row["propertystate"],40).upper(),words(row["auctionstatus"],20).upper()
+    if not re.fullmatch(r"[A-Z]{2}",state) or status not in STATUS: raise ValueError
     bidders = words(row.get("bidderscount"),10) or "0"
-    if not re.fullmatch(r"[0-9]{1,7}",bidders) or not (name := words(row["itemname"],120)): raise ValueError
-    return dict(id=f"{sale}-{int(number)}",name=name,city=words(row.get("propertycity"),40),state=state,status=STATUS[status],starts=day(row.get("aucstartdt")),
-        ends=day(row.get("aucenddt")),bid=cents(row.get("highbidamount")),bidders=int(bidders),reserve=cents(row.get("reserve")),step=cents(row.get("aucincrement")),url=link(row.get("itemdescurl")))
+    if not re.fullmatch(r"[0-9]{1,7}",bidders) or not (name := plain(row["itemname"],120)): raise ValueError
+    return dict(id=id,name=name,city=plain(row.get("propertycity"),40),state=state,status=STATUS[status],starts=day(row.get("aucstartdt")),
+        ends=day(row["aucenddt"]),bid=cents(row["highbidamount"]),bidders=int(bidders),reserve=cents(row.get("reserve")),step=cents(row.get("aucincrement")),url=link(row.get("itemdescurl")))
 def read(rows):
-    """({id: lot}, how many could not be read). A lot that comes twice is one lot."""
-    out,bad = {},0
+    """({id: lot}, the ID of each that could not be read, or None for it). A lot that comes twice is one lot."""
+    out,bad = {},[]
     for row in rows:
         try: one = lot(row); json.dumps(one,ensure_ascii=False).encode()
-        except BAD: bad += 1; continue
+        except BAD:
+            try: bad.append(mark(row))
+            except BAD: bad.append(None)
+            continue
         out[one["id"]] = one
-    if bad*2>len(rows): raise Trouble("Most of the auctions could not be read. The service may have changed its form")
+    if len(bad)*2>len(rows): raise Trouble("Most of the auctions could not be read. The service may have changed its form")
     return out,bad
 
 # ─── One read ────────────────────────────────────────────────────────────────
@@ -154,7 +175,7 @@ def times(data): return [t for t in data.get("times",()) if core.now()-DAY<t<=co
 def wait(data):
     """The time from which another read may begin."""
     done = times(data)
-    return max(done[-1]+PAUSE if done else 0, done[-A_DAY]+DAY if len(done)>=A_DAY else 0, data.get("later",0))
+    return max(done[-1]+PAUSE if done else 0, done[-A_DAY]+DAY if len(done)>=A_DAY else 0, later if (later := data.get("later",0))<=core.now()+DAY else 0)      # one further off comes from a clock that was wrong
 def apply(c,lots,bad,at):
     """Store what one good answer gave. Only lots in the owner's states are kept."""
     mine,added = [l for l in lots.values() if l["state"] in rules(c)["states"]],0
@@ -162,19 +183,24 @@ def apply(c,lots,bad,at):
     for l in mine:
         added += not c.execute("SELECT 1 FROM income_lots WHERE id=?",(l["id"],)).fetchone()
         c.execute(f"INSERT INTO income_lots({','.join(FIELDS)},first_seen,last_seen) VALUES({','.join('?'*len(FIELDS))},?,?) ON CONFLICT(id) DO UPDATE SET "
-                  +",".join(f"{f}=coalesce(excluded.{f},{f})" if f=="bid" else f"{f}=excluded.{f}" for f in FIELDS[1:])+",last_seen=excluded.last_seen",[*[l[f] for f in FIELDS],at,at])
-    # Only for the states read now: of another one this answer says nothing here.
-    c.executemany("UPDATE income_lots SET listed=(last_seen=?) WHERE state=?",[(at,s) for s in rules(c)["states"]])
+                  +",".join(f"{f}=coalesce(excluded.{f},{f})" if f=="bid" else f"{f}=excluded.{f}" for f in FIELDS[1:])+",last_seen=excluded.last_seen,listed=1",[*[l[f] for f in FIELDS],at,at])
+    # Gone is only what this answer truly leaves out: not a lot that could not be read, and nothing of a state not read now.
+    if None not in bad:
+        states,spared = rules(c)["states"],{*lots,*bad}
+        for id,where in c.execute("SELECT id,state FROM income_lots WHERE listed=1").fetchall():
+            if where in states and id not in spared: c.execute("UPDATE income_lots SET listed=0 WHERE id=?",(id,))
     c.execute("DELETE FROM income_lots WHERE last_seen<?",(at-KEPT,))
     c.execute("DELETE FROM income_lots WHERE id NOT IN (SELECT id FROM income_lots ORDER BY last_seen DESC,ends,id LIMIT ?)",(MOST_LOTS,))
     by_state = Counter(l["state"] for l in lots.values() if l["status"]=="open")
-    return dict(listed=len(lots),kept=len(mine),added=added,unread=bad,by_state=dict(sorted(by_state.items())))
+    return dict(listed=len(lots),kept=len(mine),added=added,unread=len(bad),by_state=dict(sorted(by_state.items())))
 def run(held):
     at,why,rest,found = core.now(),None,0,None
     try: found = read(fetch(held))      # the database is not held while the service is asked
     except Trouble as error: why,rest = str(error),error.wait
     except Exception as error: why = "The read failed"; print("Auction read failed:",type(error).__name__,file=sys.stderr)
     with _lock:
+        if rest:      # first and in any case: it holds nothing private, and another key must wait too
+            with store() as c: keep(c,{**state(c),"later":core.now()+rest})
         if key()!=held: return      # forgotten or changed meanwhile: nothing of it is stored
         done = {}
         if found:
@@ -183,7 +209,7 @@ def run(held):
                     done = dict(good=dict(at=at,**apply(c,*found,at)))
                     keep(c,{**state(c),**done}); note(c,"owner","auctions:read",{k:v for k,v in done["good"].items() if k not in ("by_state","at")})
             except Exception as error: why = "Atlas could not store the auctions"; print("Auction read failed:",type(error).__name__,file=sys.stderr)
-        with store() as c: keep(c,{**state(c),"last":dict(at=at,ok=why is None,why=why and why+". No record was changed"),"later":core.now()+rest if rest else 0})
+        with store() as c: keep(c,{**state(c),"last":dict(at=at,ok=why is None,why=why and why+". No record was changed")})
 def work(held):
     global _running
     try: run(held)
@@ -199,16 +225,17 @@ def start():
         with store() as c:
             data = state(c)
             if wait(data)>core.now(): fail(429,f"Atlas read the auctions a short time ago, {A_DAY} times today, or was asked to wait. Try again later")
-            keep(c,{**data,"times":[*times(data),core.now()]})
+            keep(c,{**data,"times":[*times(data),core.now()],"new":False})
         _running = True
         _thread = threading.Thread(target=work,args=(held,),daemon=True)
-        _thread.start()
+        try: _thread.start()
+        except BaseException: _running,_thread = False,None; raise
 def tick():
-    """Read if the last try was long enough ago. Without a key, nothing."""
+    """Read if the last try was long enough ago, or as soon as it may with a new key. Without a key, nothing."""
     if _running or not key(): return
     with store(False) as c: data = state(c)
     done = times(data)
-    if core.now()>=max(done[-1]+EVERY if done else 0,wait(data)): start()
+    if core.now()>=max(done[-1]+EVERY if done and not data.get("new") else 0,wait(data)): start()
 async def forever():
     while True:
         await asyncio.sleep(LOOK)
@@ -258,9 +285,12 @@ def connect(req:Key,authorization:str|None=Header(None)):
     if not re.fullmatch(r"[A-Za-z0-9]{20,100}",given := req.key.strip()): fail(422,"That does not look like a key from api.data.gov")
     with _lock:
         if key(): fail(409,"There is a key already. Forget it first")
-        try: save(given)
-        except OSError: fail(503,"Atlas cannot store the key on this computer")
-        with store() as c: note(c,"owner","auctions:key",{}); free = wait(state(c))<=core.now()
+        try:
+            with store() as c:      # both or neither
+                keep(c,{**state(c),"new":True,"last":None}); note(c,"owner","auctions:key",{}); free = wait(state(c))<=core.now()
+                save(given)
+        except OSError: remove(); fail(503,"Atlas cannot store the key on this computer")
+        except BaseException: remove(); raise
         if free and not _running: start()
     with store(False) as c: return status(c)
 @router.post("/forget")
@@ -268,7 +298,7 @@ def forget(req:Nothing,authorization:str|None=Header(None)):
     """Forget the key. The lots and rules stay."""
     owner(authorization)
     with _lock:
-        file().unlink(missing_ok=True)
+        remove()
         with store() as c: note(c,"owner","auctions:forget",{}); return status(c)
 @router.post("/read")
 def press(req:Nothing,authorization:str|None=Header(None)):

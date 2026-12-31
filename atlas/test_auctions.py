@@ -1,7 +1,8 @@
 """INCOME-05: the government's surplus auctions, against a pretend service. Every lot, person and key here is made up."""
 import asyncio, io, json, logging, os, stat, unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import format_datetime
 from pathlib import Path
 from unittest.mock import patch
 import httpx
@@ -89,11 +90,33 @@ class Reading(Case):
         self.begin(); self.clock -= 40*auctions.DAY; auctions.tick(); self.done(); self.assertEqual(2,len(self.asked))
     def test_slowing_down(self):
         """AUCTION-3."""
-        for said,seconds in (("",3600),("5",3600),("7200",7200),("999999999",86400),("Wed, 30 Dec",3600)):
+        for said,seconds in (("",3600),("5",3600),("7200",7200),("999999999",86400),("Wed, 30 Dec",3600),("date",5*3600+1)):
             with self.subTest(said):
-                self.act("forget"); self.clock += 2*auctions.DAY; self.reply = lambda r:httpx.Response(429,headers={"Retry-After":said}); self.act("key",key=KEY)
+                self.act("forget"); self.clock += 2*auctions.DAY; self.reply = lambda r:httpx.Response(429,headers={"Retry-After":format_datetime(datetime.fromtimestamp(self.clock+5*3600,timezone.utc),usegmt=True) if said=="date" else said}); self.act("key",key=KEY)
                 now = self.view(); self.assertIn("slow down",now["last"]["why"]); self.assertEqual(auctions.moment(self.clock+seconds),now["read_from"])
                 self.clock += seconds-1; self.act("read",429); self.clock += 1; self.reply = None; self.act("read"); self.assertTrue(self.view()["last"]["ok"])
+    def test_a_wait_outlasts_the_key_but_not_a_wrong_clock(self):
+        """AUCTION-3."""
+        def late(r): auctions.remove(); return httpx.Response(429,headers={"Retry-After":"7200"})
+        self.reply = late; self.begin(); self.reply = None; self.clock += 3600; self.act("key",key=KEY); self.assertEqual(1,len(self.asked))
+        self.clock += 3600; auctions.tick(); self.done(); self.assertEqual(2,len(self.asked))
+        self.clock += 400*auctions.DAY; self.reply = lambda r:httpx.Response(429); self.read(); self.reply = None
+        self.on(TODAY); self.clock += 3*auctions.DAY; auctions.tick(); self.done(); self.assertEqual(4,len(self.asked)); self.assertTrue(self.view()["last"]["ok"])
+    def test_a_new_key_is_tried_as_soon_as_it_may(self):
+        """AUCTION-1."""
+        self.reply = lambda r:httpx.Response(403); self.begin(); self.act("forget"); self.reply = None; self.clock += 120; now = self.act("key",key=KEY[::-1])
+        self.assertIsNone(now["last"]); auctions.tick(); self.done(); self.assertEqual(1,len(self.asked))
+        self.clock += auctions.PAUSE; auctions.tick(); self.done(); self.assertTrue(self.view()["last"]["ok"]); self.assertEqual(KEY[::-1],self.asked[1].headers["x-api-key"])
+        self.clock += auctions.PAUSE; auctions.tick(); self.done(); self.assertEqual(2,len(self.asked))
+    def test_a_thread_that_cannot_start(self):
+        self.begin(); self.clock += auctions.EVERY
+        with patch.object(auctions.threading.Thread,"start",side_effect=RuntimeError("made up")): self.assertRaises(RuntimeError,auctions.tick)
+        self.assertFalse(self.view()["running"]); self.assertTrue(self.read()["last"]["ok"])
+    def test_a_key_is_stored_with_its_note_or_not_at_all(self):
+        with patch.object(auctions,"note",side_effect=RuntimeError("made up")): self.assertRaises(RuntimeError,self.post,"owner","auctions/key",key=KEY)
+        self.assertIsNone(auctions.key())
+        with patch.object(auctions.os,"replace",side_effect=PermissionError("made up")): self.act("key",503,key=KEY)
+        self.assertIsNone(auctions.key()); self.assertEqual([],self.sql("SELECT * FROM audit WHERE action='auctions:key'")); self.assertEqual([],self.asked)
     def test_no_redirect_is_followed(self):
         """AUCTION-2."""
         self.reply = lambda r:httpx.Response(302,headers={"Location":"https://evil.example/"}); now = self.begin()
@@ -128,9 +151,23 @@ class Reading(Case):
     def test_a_lot_that_cannot_be_read_is_left_out(self):
         """AUCTION-5."""
         bad = [made(9,**c) for c in (dict(SaleNo="a b"),dict(LotNo=None),dict(ItemName=" "),dict(PropertyState="ZZZ"),dict(AuctionStatus="Q"),dict(AucEndDt="soon"),dict(AucEndDt="2026-02-30"),
-            dict(HighBidAmount="NaN"),dict(HighBidAmount=-1),dict(HighBidAmount="1e99"),dict(HighBidAmount=[]),dict(BiddersCount="many"),dict(ItemName="\ud800"),dict(ItemName=True))]
+            dict(HighBidAmount="NaN"),dict(HighBidAmount=-1),dict(HighBidAmount="1e99"),dict(HighBidAmount=[]),dict(BiddersCount="many"),dict(ItemName="\ud800"),dict(ItemName=True))]+[{k:v for k,v in made(9).items() if k!=gone} for gone in ("AuctionStatus","AucEndDt","HighBidAmount")]
         for b in bad: self.assertRaises(auctions.BAD,lambda b=b:json.dumps(auctions.lot(b),ensure_ascii=False).encode())
-        now = self.begin(*(made(n) for n in range(1,20)),*bad); self.assertEqual((14,19),(now["good"]["unread"],now["good"]["kept"]))
+        now = self.begin(*(made(n) for n in range(1,20)),*bad); self.assertEqual((17,19),(now["good"]["unread"],now["good"]["kept"]))
+    def test_a_field_that_is_gone_is_no_answer(self):
+        """AUCTION-5. A bid that is not there must not pass for no bid."""
+        for gone in ("AuctionStatus","AucEndDt","HighBidAmount"):
+            with self.subTest(gone): self.rows = [{k:v for k,v in made(n).items() if k!=gone} for n in (1,2)]; self.assertRaises(auctions.Trouble,auctions.read,self.rows)
+    def test_a_lot_that_cannot_be_read_once_is_not_over(self):
+        """AUCTION-5 and AUCTION-6."""
+        self.begin(*(made(n) for n in range(1,6))); self.rows = [made(1,AucEndDt="TBD"),made(2),made(3)]; now = self.read()
+        self.assertEqual({"Made-up bench 4","Made-up bench 5"},{l["name"] for l in now["over"]}); self.assertEqual(3,now["counts"]["shortlist"])
+        self.rows = [made(2),made(None),made(3)]; self.assertEqual(3,self.read()["counts"]["shortlist"])      # which lot it is cannot be told, so none is over
+        self.rows = [made(n) for n in range(1,6)]; self.assertEqual((5,0),tuple(self.read()["counts"][k] for k in ("shortlist","over")))
+    def test_contact_details_in_a_text(self):
+        """AUCTION-4."""
+        for text,want in (("Truck, call 555-010-0199 or x.y@agency.example now","Truck, call or now"),("Bench (555) 010-0199","Bench"),("Pump 1-555.010.0199","Pump"),("Lot 2027-123-4567 of 10, 6130-01-541-9930","Lot 2027-123-4567 of 10, 6130-01-541-9930")):
+            self.assertEqual(want,auctions.lot(made(1,ItemName=text,PropertyCity=text))["name"]); self.assertEqual(want[:40].strip(),auctions.lot(made(1,PropertyCity=text))["city"])
     def test_other_ways_to_write_it(self):
         one = auctions.lot({**made(1,AucEndDt="01/05/2027 17:00",HighBidAmount="$1,250.00",AuctionStatus=" ",BiddersCount=None,LotNo="001",PropertyState="zz")})
         self.assertEqual((ONE,"2027-01-05",125000,"scheduled",0,"ZZ"),tuple(one[k] for k in ("id","ends","bid","status","bidders","state")))
