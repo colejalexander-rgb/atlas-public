@@ -11,13 +11,14 @@ from pydantic import BaseModel, Field
 from typing import Literal
 from contextlib import asynccontextmanager
 from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 import base64, hashlib, re
 
 # To add a module, name it here and nowhere else in this file. Its tables(c) then runs on every database, old or new,
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. Give a new area a line of its own, so that branches do not collide. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = tuple("""
-    worker_api briefs pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics
+    worker_api briefs work_list pool workflow modes presence schedules monitor controls limits results reviews pauses costs fuel allowance alerts power metrics
     appviews usage radio compare projects resolver
     features feature_steps walkthrough voice services changes
     crew crewmap checks versions opinions
@@ -122,6 +123,10 @@ class Guard:
         try: await self.app(scope,counted,noted)
         except TooLong:
             if not answered: await no(413,"That is too long")      # otherwise the framework caught it and noted() has answered
+
+# Long answers go out packed: the page in a third of its size and its data in a tenth, which a phone away from home notices. Packing
+# cannot be used to guess what is in them, because another website's requests carry no sign-in and so get no private answer.
+app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # before protect, so that it knows how long an answer is
 
 @app.middleware("http")
 async def protect(request,call_next):

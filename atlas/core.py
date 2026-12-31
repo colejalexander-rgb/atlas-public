@@ -342,11 +342,7 @@ def sample_report(authorization:str|None=Header(None)):
 def overview(authorization:str|None=Header(None)):
     with store(False) as c:
         actor=authenticate(c,authorization,"read")
-        tasks=[task(c,x[0]) for x in c.execute("SELECT id FROM tasks ORDER BY rowid").fetchall()]
-        cols=["task","number","provider","model","outcome","evidence","fresh_tokens","cached_tokens","output_tokens","duration_ms","simulated","effort","agent","version","recorded_at","commit_id","command","recorder"]
-        attempts=[dict(zip([*cols[:-3],"commit",*cols[-2:]],r)) for r in c.execute(f"SELECT {','.join(cols)} FROM attempts ORDER BY task,number")]
-        shown,cut=results.known(c),results.cut(c)
-        for a in attempts: a["has_result"],a["cut"]=(a["task"],a["number"]) in shown,(a["task"],a["number"]) in cut
+        sent=work_list.current(c); work=work_list.jobs(c,sent)      # with the reviews, and without what was closed long ago
         notes=[dict(project=x[0],revision=x[1],note=x[2]) for x in c.execute("SELECT * FROM project_memory")]
         shown_device=device(c)
         shown_device["power"]=power.view(c,shown_device["state"])
@@ -356,8 +352,9 @@ def overview(authorization:str|None=Header(None)):
         # Without practice parts a host that only ever sent sample readings is left out of the history too.
         history=[h for h in metrics.view(c) if not (real and h["simulated"] and h["source"] not in hosts)]
         told=sections.notices(c,alerts.view(c)) if real else alerts.view(c)
-        return dict(practice=not real,sections=sections.sections(c,actor),apps=sections.apps(c,actor),identity=identity(c,actor),usage_log=usage_log.view(c,attempts),history=history,radio=radio.view(c),compare=compare.view(c),projects=projects.view(c),dns=resolver.view(c,actor=="owner"),status=status,live=monitor.live(c),real_changes=actor=="owner" and changes.real(c),controls=controls.controls(c),providers=pauses.listing(c),pool=pool.view(c),modes=modes.view(c),schedules=schedules.view(c),presence=presence.view(c),costs=costs.view(c),fuel=fuel.view(c),crew=crew.view(c),opinions=opinions.waiting(c),alerts=told,approvals=controls.listing(c,actor),tasks=tasks,reviews=reviews.listing(c),usage=usage(attempts),attempts=attempts,accepted=sum(t["status"]=="accepted" for t in tasks),actual_paid_spend=0,mode="simulation",device=shown_device,memory=notes,audit_count=c.execute("SELECT count(*) FROM audit").fetchone()[0])
+        return dict(practice=not real,sections=sections.sections(c,actor),apps=sections.apps(c,actor),identity=identity(c,actor),usage_log=usage_log.view(c,work["attempts"]),history=history,radio=radio.view(c),compare=compare.view(c),projects=projects.view(c),dns=resolver.view(c,actor=="owner"),status=status,live=monitor.live(c),real_changes=actor=="owner" and changes.real(c),controls=controls.controls(c),providers=pauses.listing(c),pool=pool.view(c),modes=modes.view(c),schedules=schedules.view(c),presence=presence.view(c),costs=costs.view(c),fuel=fuel.view(c),crew=crew.view(c),opinions=opinions.waiting(c),alerts=told,approvals=controls.listing(c,actor),**work,**work_list.counts(c,sent),usage=usage(c),actual_paid_spend=0,mode="simulation",device=shown_device,memory=notes,audit_count=c.execute("SELECT count(*) FROM audit").fetchone()[0])
 
 # Imported only after the existing router and helpers are defined.
+import work_list
 from worker_api import worker_router
 router.include_router(worker_router)
