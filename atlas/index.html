@@ -104,7 +104,7 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 .day-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-weight:400}.day-card>.row+.day-row{border-top:0}.day-row>span{flex:1;min-width:0;display:grid;gap:2px}.day-row :is(b,small){overflow-wrap:anywhere}.day-row em{flex:none;max-width:38%;text-align:right;font-style:normal;font-size:13px;color:var(--soft)}.day-row.hot em{color:var(--warn)}.day-row.on em{color:var(--ok)}.day-row:hover b{text-decoration:underline}
 .day-row>i{flex:none;display:grid;place-items:center;width:37px;height:37px;border-radius:11px;background:var(--wash);color:var(--accent)}.day-row.hot>i{color:var(--warn)}
 .share{display:flex;align-items:center;gap:10px;margin-top:4px}.share>span{display:flex;gap:2px;flex:0 1 160px}.share i{flex:1;height:5px;border-radius:2px;background:var(--edge);opacity:.45;forced-color-adjust:none}.share .got{background:var(--ok);opacity:1}
-@media(max-width:699px){.hero{min-height:0;margin:4px 0 12px;padding:14px 5%;border-radius:15px}.hero>div{max-width:100%}.hero h1{font-size:clamp(25px,7.4vw,34px);margin:6px 0 2px;max-width:60%}.hero h1 i{display:block}.hero canvas{bottom:auto;height:132px;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}.hero p{display:none}.counts{gap:0 14px}.hero .solid{margin-top:4px}.day-card{padding:8px 14px}.motion{bottom:4px;right:4px}}
+@media(max-width:699px){.hero{min-height:0;margin:4px 0 12px;padding:14px 5%;border-radius:15px}.hero>div{max-width:100%}.hero h1{font-size:clamp(25px,7.4vw,34px);margin:6px 0 2px;max-width:60%}.hero h1 i{display:block}.hero canvas{top:28px;bottom:auto;height:84px;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}.hero p{display:none}.counts{gap:0 14px}.hero .solid{margin-top:4px}.day-card{padding:8px 14px}.motion{bottom:4px;right:4px}}
 @media(min-width:1000px){.day-cards{grid-template-columns:minmax(0,1.36fr) minmax(0,1fr)}.day-card.wide{grid-column:1/-1}}
 /* What is on the page is old: said where the eye is, above the bottom bar on a phone. */
 #old{position:fixed;z-index:1;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--open);border:1px solid var(--warn);border-radius:var(--radius)}#old[hidden]{display:none}#old p{margin:0;font-size:14px;color:var(--ink)}#old button{flex:none}
@@ -398,7 +398,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday(data);if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text.
@@ -830,7 +830,7 @@ function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
  const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs',at=name===tab?$('#tabs').scrollTop:-1
  if(tab==='Agents'&&name!==tab)lostAgents()
- if(name==='Today'&&name!==tab)daily.all=false
+ const back=name==='Today'&&name!==tab;if(back)daily.all=false
  // Work and Development share one list. Coming from elsewhere, what is left of it is old.
  if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
  tab=name
@@ -844,7 +844,7 @@ function showTab(name){
  for(const n of ws.children)n.hidden=n.section!==tab
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
- return tab==='Today'?loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 // Where the owner is, above the page, and the side folded while an app is open.
 let appOpen='',inApp=false,appMenu=false
@@ -2371,7 +2371,7 @@ async function finSend(path,body,done,key,said){
  try{
   const r=await api('ledger/edit/'+path,{version:fin.data.edit?.version,...body})
   if(current!==session)return
-  fin.form=fin.shut=null;fin.said=r.changed===0?'Nothing was changed. Atlas already holds this.':done
+  daily.money=null;fin.form=fin.shut=null;fin.said=r.changed===0?'Nothing was changed. Atlas already holds this.':done
   await finAgain(key)
  }catch(e){
   if(current!==session)return
@@ -3028,6 +3028,7 @@ function goFeature(id){opened.add(id);goTo('Development',()=>[...featuresBox.chi
 function goNeed(n){
  if(n.kind==='feature')return goFeature(n.id)
  if(n.kind==='change')return goChange(n.change)
+ if(n.kind==='task'&&!tabs.includes('Work'))return n.agent&&tabs.includes('Agents')?goAgent(n.agent):null
  if(n.kind==='task')return goTo('Work',()=>{const r=lastOf(n.id);if(r)r.tabIndex=-1;return r})
  if(n.kind==='job')return goApp('Job Search',()=>{if(!hunt.parts)return null;openPosting(n.id);return hunt.parts.posting.querySelector('button')})
  if(n.kind==='approval'){const p=[...controlBox.children].find(p=>p.textContent.includes(n.title.replace(/^Allow /,'')));(p?.nextElementSibling||controlBox.firstChild)?.focus();return}
@@ -3053,12 +3054,14 @@ function agentLine(a){
  if(a.job)return (a.job.title)+(a.state==='working'?' · since '+clock(a.job.since):a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
  return a.why||(a.last?'Last: '+(a.last.outcome==='passed'?'passed ':a.last.outcome+' ')+when(a.last.recorded_at):a.state==='off'?'Switched off':'No job yet')
 }
+// Made-up work says so in its row. Without the practice parts nothing else on the page would.
+const sample=n=>n.simulated||n.kind==='task'&&bare?'Simulated · ':''
 function drawToday(){
  if(!overview)return
  const owner=overview.identity.scopes.includes('owner'),p=daily.parts,now=new Date(),lost=!!failed
  // Not read yet and could not be read are both unknown. Only the words differ.
  const wait=k=>!(k in p)&&!lost
- const t=AtlasToday.today({o:daily.data||overview,features:p.features??null,changes:p.changes?.changes??null,due:p.due?.due??null,state:jobState,lost,now:+now,bare,owner})
+ const t=AtlasToday.today({o:daily.data||overview,features:p.features??null,changes:p.changes?.changes??null,projects:p.changes?.projects,due:p.due?.due??null,state:jobState,lost,now:+now,bare,owner})
  const reading=wait('features')||owner&&(wait('changes')||wait('due')),greet=AtlasToday.greeting(now.getHours())
  const said=JSON.stringify([t,p.due,p.money,daily.why,lost&&failed,daily.read,daily.all,greet,now.toDateString(),reading,wait('money')])
  if(said===daily.drawn&&dayBox.children.length)return
@@ -3070,31 +3073,33 @@ function drawToday(){
  const some=t.waiting>4&&!daily.all,list=()=>{daily.all=true;drawToday();const n=dayBox.firstChild?.querySelector?.('.day-row,p');if(n){if(n.tagName==='P')n.tabIndex=-1;n.focus({preventScroll:true});n.scrollIntoView({block:'center'})}}
  count(t.waiting?(t.sure||reading?'':'At least ')+t.waiting+(t.waiting===1?' needs a look':' need a look'):reading?'Reading…':t.sure?'Nothing needs a look':'Unknown what needs a look','count needs',list,t.waiting?'hot':'')
  count(t.working==null?'Agents unknown':many(t.working,'agent')+' working','count agents',()=>goTo(tabs.includes('Agents')?'Agents':'Development'),t.working?'on':'')
- count(t.blocked==null?(wait('features')?'Development…':'Development unknown'):t.blocked?many(t.blocked,'feature')+' blocked':'No feature blocked','count blocked',()=>{const f=t.features?.find(f=>f.blocked);f?goFeature(f.id):goTo('Development')},t.blocked?'hot':'')
+ count(t.blocked==null?(wait('features')?'Development…':'Development unknown'):t.blocked?many(t.blocked,'feature')+' blocked':'No feature blocked','count blocked',()=>{const n=[...dayBox.querySelectorAll?.('.day-row')||[]].find(n=>n.key==='progress '+t.features?.[0]?.id);t.blocked&&n?(n.focus({preventScroll:true}),n.scrollIntoView({block:'center'})):goTo('Development')},t.blocked?'hot':'')
  const first=t.needs[0],go=el('button',first?'Start review':'');go.type='button';go.className='solid';go.key='start';go.onclick=()=>goNeed(first)
- const lead=el('p',lost?'Atlas could not be read again. '+failed:first?first.title+(first.line?'. '+first.line:'')+(/[.?!]$/.test(first.line||'')?'':'.'):reading?'Reading what is new.':!t.sure?'A part could not be read, so this may not be all.':t.proven?'Last proven: '+t.proven.title+'. '+t.proven.line+' '+when(t.proven.at)+'.':'Nothing waits for you. No proven outcome is recorded yet.')
+ const lead=el('p',lost?'Atlas could not be read again. '+failed:first?first.title+(first.line?'. '+first.line:'')+(/[.?!]$/.test(first.line||'')?'':'.'):reading?'Reading what is new.':!t.sure?'A part is not known, so this may not be all.':t.proven?'Last proven: '+t.proven.title+'. '+t.proven.line+' '+when(t.proven.at)+'.':'Nothing waits for you. No proven outcome is recorded yet.')
  heroSaid.replaceChildren(date,h1,counts,lead,...(first?[go]:[]))
  // What needs a look, the most pressing first.
- const needs=dayCard('Needs attention',t.waiting||null,null,...t.needs.slice(0,some?3:undefined).map(n=>dayRow({key:n.key,symbol:NEEDICON[n.kind],title:n.title,line:n.line,state:n.state,tone:n.rank===2||n.late?'hot':'',go:()=>goNeed(n)})),
+ const needs=dayCard('Needs attention',t.waiting||null,null,...t.needs.slice(0,some?3:undefined).map(n=>dayRow({key:n.key,symbol:NEEDICON[n.kind],title:n.title,line:sample(n)+n.line,state:n.state,tone:n.rank===2||n.late?'hot':'',go:()=>goNeed(n)})),
   ...(some?[Object.assign(el('button','Show all '+t.waiting),{type:'button',key:'all needs',onclick:list})]:[]),
   ...(t.waiting?[]:[plainRow(reading?'Reading…':t.sure?'Nothing waits for you.':'Unknown.')]),
-  ...(t.sure||reading?[]:[plainRow([lost&&'This is from '+daily.read+'.',...[['features','Features'],['changes','Open changes'],['due','Follow-ups']].map(([k,name])=>daily.why[k]&&name+' could not be read. '+daily.why[k])].filter(Boolean).join(' ')||'A part could not be read.')]))
+  ...(t.sure||reading?[]:[plainRow([lost&&'This is from '+daily.read+'.',...[['features','Features'],['changes','Open changes'],['due','Follow-ups']].map(([k,name])=>daily.why[k]&&name+' could not be read. '+daily.why[k]),t.changes?.unread?.length&&'What is open now is not known for '+t.changes.unread.join(', ')+'.'].filter(Boolean).join(' ')||'A part could not be read.')]))
  needs.classList?.add('wide')
  const share=f=>{const box=el('span',''),bar=el('span','');box.className='share';for(let i=0;i<Math.min(f.total,24);i++)bar.append(Object.assign(el('i',''),{className:i<Math.round(f.proven/f.total*Math.min(f.total,24))?'got':''}));bar.setAttribute('aria-hidden','true');box.append(bar,el('small',f.proven+' of '+many(f.total,'check')+' proven'));return box}
- const featureRow=f=>{const b=dayRow({key:'progress '+f.id,title:f.title,line:(f.blocked?'Blocked: '+f.blocked+'. ':'')+f.next+(f.next.endsWith('.')?'':'.'),state:sentence(f.stage),tone:f.blocked?'hot':'',go:()=>goFeature(f.id),more:[f.agents.length&&f.agents.join(', ')+' at work',f.changed&&'changed '+when(f.changed)].filter(Boolean).join(' · ')});if(f.total)b.children[0].append(share(f));return b}
+ const featureRow=f=>{const b=dayRow({key:'progress '+f.id,title:f.title,line:(f.blocked?'Blocked: '+f.blocked+'. ':'')+f.next+(f.next.endsWith('.')?'':'.'),state:sentence(f.stage),tone:f.blocked?'hot':'',go:()=>goFeature(f.id),more:[f.simulated&&'Sample',f.agents.length&&f.agents.join(', ')+' at work',f.changed&&'changed '+when(f.changed)].filter(Boolean).join(' · ')});if(f.total)b.children[0].append(share(f));return b}
+ // Every blocked feature is listed, because the count above leads here.
+ const shownF=Math.max(4,t.blocked||0)
  const c=t.changes,named2=new Set(t.needs.map(n=>n.key)),rest=(c?.list||[]).filter(x=>!named2.has('change:'+x.repo+'#'+x.number))
  const development=dayCard('Development',null,['All development',()=>goTo('Development')],
-  ...(t.features?t.features.slice(0,4).map(featureRow):[plainRow(wait('features')?'Reading the features…':'The features could not be read. '+(daily.why.features||''))]),...(t.features?.length>4?[plainRow('And '+many(t.features.length-4,'more feature','more features')+'.')]:[]),
-  ...(c?.open?[...(t.features?.length?[]:rest.slice(0,4).map(x=>dayRow({key:'open '+x.repo+x.number,title:x.title,line:x.repo+' #'+x.number,state:changeState(x),go:()=>goChange(x)}))),plainRow(many(c.open,'open change')+': '+[c.failed&&c.failed+' failed',c.ready&&c.ready+' ready for you',(c.open-c.failed-c.ready)&&(c.open-c.failed-c.ready)+' waiting or in draft'].filter(Boolean).join(', ')+'.')]:c&&t.features?.length===0?[plainRow('No feature is under way and no change is open.')]:t.features?.length===0?[plainRow(owner&&!wait('changes')?'No feature is under way. The open changes could not be read.':'No feature is under way.')]:[]))
+  ...(t.features?t.features.slice(0,shownF).map(featureRow):[plainRow(wait('features')?'Reading the features…':'The features could not be read. '+(daily.why.features||''))]),...(t.features?.length>shownF?[plainRow('And '+many(t.features.length-shownF,'more feature','more features')+'.')]:[]),
+  ...(c?.open?[...(t.features?.length?[]:rest.slice(0,4).map(x=>dayRow({key:'open '+x.repo+x.number,title:x.title,line:sample(x)+x.repo+' #'+x.number,state:changeState(x),go:()=>goChange(x)}))),plainRow(many(c.open,'open change')+': '+[c.failed&&c.failed+' failed',c.ready&&c.ready+' ready for you',(c.open-c.failed-c.ready)&&(c.open-c.failed-c.ready)+' waiting or in draft'].filter(Boolean).join(', ')+'.')]:c&&!c.unread.length&&t.features?.length===0?[plainRow('No feature is under way and no change is open.')]:t.features?.length===0?[plainRow(owner&&!c&&!wait('changes')?'No feature is under way. The open changes could not be read.':'No feature is under way.')]:[]))
  const crewCard=dayCard('Agents',null,tabs.includes('Agents')?['All agents',()=>goTo('Agents')]:null,...t.agents.slice(0,5).map(a=>dayRow({key:'agent '+(a.id||a.name),title:a.name,line:agentLine(a),state:AGENT[a.state],tone:{working:'on','needs you':'hot',silent:'hot'}[a.state]||'',more:a.job?.feature&&'For '+a.job.feature,go:()=>a.id&&tabs.includes('Agents')?goAgent(a.id):goTo(tabs.includes('Work')?'Work':'Development')})),
-  ...(t.agents.length>5?[plainRow('And '+(t.agents.length-5)+' more.')]:t.agents.length?[]:[plainRow('No agent is added yet.')]),...(lost?[plainRow('Whether one works now is unknown.')]:[]))
+  ...(t.agents.length>5?[plainRow('And '+(t.agents.length-5)+' more.')]:t.agents.length?[]:[plainRow('No agent is added yet.')]),...(lost?[plainRow('Whether one works now is unknown.')]:[]),...(t.agents.length?[plainRow('Simulated: only a pretend AI can run.')]:[]))
  const cards=[needs,development,crewCard]
  if(owner){
   const d=p.due,m=p.money
   cards.push(dayCard('Coming up',null,['Job Search',()=>goApp('Job Search')],...(!d?[plainRow(wait('due')?'Reading the follow-ups…':'The follow-ups could not be read. '+(daily.why.due||''))]:!d.held?[plainRow('Job Search holds no records yet.')]:t.soon.length?t.soon.slice(0,4).map(x=>dayRow({key:'job:'+x.id,symbol:'Job Search',title:x.next_action||'Follow up',line:x.title+' at '+x.company,state:dayText(x.day).replace(/, \d{4}$/,''),go:()=>goNeed({kind:'job',id:x.id})})):[plainRow('No next step is due in the coming week.')])),
    dayCard('Cash less cards',null,['Finance',()=>goApp('Finance')],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
  }
- cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:()=>goNeed(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
+ cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:sample(x)+x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:()=>goNeed(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
  cards.at(-1).classList?.add('wide')
  dayBox.replaceChildren(...cards)
  if(held){const n=[...todayBox.querySelectorAll('button')].find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}
@@ -3110,9 +3115,10 @@ async function readMoney(){
  const said={held:true,value:f.accounts.value?.position??null,newest,look:f.attention.items.slice(0,2).map(i=>i.text)}
  daily.money={said,day:today(),at:Date.now()};return said
 }
-async function loadToday(d){
+// The overview and when it was read belong together, whichever section is open.
+function daySeen(data){daily.data=data;daily.read=clock(Date.now()/1000)}
+async function loadToday(){
  const current=session,mine=++daily.asked,old=()=>current!==session||mine!==daily.asked
- if(d){daily.data=d;daily.read=clock(Date.now()/1000)}else if(!daily.data&&!failed)daily.read=clock(Date.now()/1000)
  drawToday()
  const ask=async(name,read)=>{try{const v=await read();if(old())return;daily.parts[name]=v;delete daily.why[name]}catch(e){if(old())return;daily.parts[name]=null;daily.why[name]=e.message}drawToday();if(name==='due'||name==='money')showTag()}
  await Promise.all([ask('features',async()=>(await api('features',undefined,false,10)).features),...(overview.identity.scopes.includes('owner')?[ask('changes',()=>api('changes',undefined,false,10)),ask('due',()=>api('job-search/due?day='+today(),undefined,false,10)),ask('money',readMoney)]:[])])
@@ -3169,7 +3175,7 @@ async function refresh(){
  showStatus(data.status,null,shownDevice(data))
  showControls(data)
  ws.replaceChildren()
- daily.data=null;daily.money=null;ws.append(todayBox)
+ daySeen(data);daily.money=null;ws.append(todayBox)
  let placed=0
  // Everything added since the last call belongs to this section.
  const place=name=>{const all=[...ws.children];for(const n of all.slice(placed)){n.section=name;n.hidden=name!==tab}placed=all.length}
@@ -3782,7 +3788,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
+ $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')

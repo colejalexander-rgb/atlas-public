@@ -31,9 +31,9 @@ const tests={
   const t=run({pool:null},{features:null,changes:null,due:null});assert.equal(t.working,null);assert.equal(t.blocked,null);assert.equal(t.features,null);assert.equal(t.changes,null);assert.equal(t.soon,null);assert.equal(t.sure,false)
   assert.equal(run({},{changes:null}).sure,false);assert.equal(run({},{changes:null,due:null,owner:false}).sure,true)},
  'ORB-4 a feature is blocked by a failure or by someone it waits for, not by work still to do'(){
-  const failed=[{id:'A',counts:false,result:{status:'failed'}}]
-  const t=run({},{features:[feature('P','in progress'),feature('Q','in progress',{criteria:failed}),feature('R','waiting for review'),feature('S','complete'),feature('T','in progress',{review:{by:'r',approved:false,commit:'c1'}}),feature('U','in progress',{review:{by:'r',approved:false,commit:'c0'}})]})
-  assert.equal(t.blocked,3);assert.deepEqual(t.features.map(f=>f.id).sort(),['P','Q','R','T','U']);assert.equal(t.features.find(f=>f.id==='Q').blocked,'A failed')
+  const failed=[{id:'A',counts:false,result:{status:'failed',commit:'c1'}}]
+  const t=run({},{features:[feature('V','in progress',{criteria:[{id:'A',counts:false,result:{status:'failed',commit:'c0'}}]}),feature('P','in progress'),feature('Q','in progress',{criteria:failed}),feature('R','waiting for review'),feature('S','complete'),feature('T','in progress',{review:{by:'r',approved:false,commit:'c1'}}),feature('U','in progress',{review:{by:'r',approved:false,commit:'c0'}})]})
+  assert.equal(t.blocked,3);assert.deepEqual(t.features.map(f=>f.id).sort(),['P','Q','R','T','U','V']);assert.equal(t.features.find(f=>f.id==='Q').blocked,'A failed')
   assert.deepEqual(t.needs.map(n=>n.id),['Q','T']);assert.deepEqual([t.features.find(f=>f.id==='P').proven,t.features.find(f=>f.id==='P').total],[1,2])},
  'ORB-5 when nothing waits, the last proven outcome has a time, and a mere pass is not proof'(){
   const o={tasks:[task('x','accepted'),task('y','ready')],attempts:[{task:'x',number:1,outcome:'passed',recorded_at:s-90},{task:'y',number:1,outcome:'passed',recorded_at:s-10}],reviews:[{task:'x',number:1,reviewer:'ann',verdict:'approved',at:s-80}]}
@@ -45,6 +45,16 @@ const tests={
  'PAGE-01 an installed Atlas leaves practice work and samples out'(){
   const t=run({tasks:[task('x','review')],schedules:[{id:1,title:'Nightly',overdue:true}],approvals:[{id:1,status:'waiting',action:'restart',target:'desktop',actor:'phone'}],attempts:[{task:'x',number:1,outcome:'passed',recorded_at:s}]},{bare:true,features:[feature('F','waiting for the owner',{simulated:true})],changes:[change(1,'ready',{simulated:true}),change(2,'ready')]})
   assert.deepEqual(t.needs.map(n=>n.key),['change:a/b#2']);assert.deepEqual(t.features,[]);assert.deepEqual(t.outcomes,[])},
+ 'PAGE-01 an agent of an installed Atlas still brings its work to the owner'(){
+  const t=run({tasks:[task('x','review',{agent:'a'}),task('y','accepted',{agent:'a'}),task('z','review')],crew:[agent('a')],attempts:['y','z'].map(id=>({task:id,number:1,outcome:'passed',recorded_at:s}))},{bare:true})
+  assert.deepEqual(t.needs.map(n=>[n.key,n.agent]),[['task:x','a']]);assert.equal(t.agents[0].state,'needs you');assert.deepEqual(t.outcomes.map(x=>x.key),['task:y'])},
+ 'ORB-6 a project that was not read lately leaves the count open'(){
+  const p=more=>({repo:'a/b',open:0,stale:false,more:false,simulated:false,...more}),sure=(...projects)=>run({},{projects}).sure
+  assert.equal(sure(p()),true);for(const more of [{open:null},{stale:true},{more:true}])assert.equal(sure(p(),p(more)),false)
+  assert.deepEqual(run({},{projects:[p({open:null})]}).changes.unread,['a/b']);assert.equal(run({},{bare:true,projects:[p({open:null,simulated:true})]}).sure,true)},
+ 'ORB-4 an agent named only when the job was taken is the one at work'(){
+  const t=run({tasks:[task('x','running')],crew:[agent('a')],pool:{leases:[lease('x')]},attempts:[{task:'x',number:1,outcome:'running',agent:'a',recorded_at:s}]})
+  assert.deepEqual(t.agents.map(a=>[a.name,a.state]),[['Agent a','working']])},
 }
 for(const [name,run] of Object.entries(tests)){try{run()}catch(e){console.error('FAILED '+name);throw e}}
 console.log(Object.keys(tests).length+' passed')

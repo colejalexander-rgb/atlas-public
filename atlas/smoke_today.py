@@ -66,6 +66,15 @@ if __name__=="__main__":
         page.click("#home"); ask(url,"workers/finish",keys["ben"],lease_id=leases[1],outcome="passed",evidence="Sample",result=dict(base="a"*40,commit="b"*40,diff="d",log="l",command="c",exit_code=0)); page.evaluate("checkStatus()")
         expect(comes(lambda:counts()[:2],["5 need a look","1 agent working"])==["5 need a look","1 agent working"],f"after a finished job: {counts()}")
         expect(len(titles())==3,f"a long list is not cut: {titles()}"); page.get_by_text("Show all 5").click(); expect(len(titles())==5 and page.evaluate("document.activeElement.key")=="task:recipes",f"the whole list: {titles()}")
+        # Coming back shows the time of what is shown, then reads again.
+        section(page,"Status"); page.route("**/v1/overview",lambda r:None); page.evaluate("daily.read='11:11'"); page.click("#home"); expect("11:11" in page.locator(".hero small").inner_text(),"an old reading gets a new time"); page.unroute("**/v1/overview"); page.evaluate("checkStatus()"); expect(comes(lambda:"11:11" in page.locator(".hero small").inner_text(),False) is False,"coming back does not read again")
+        # A project that was never read is not a project without changes.
+        ask(url,"changes/projects",repo="maker/unread"); page.evaluate("checkStatus()"); expect(comes(lambda:counts()[0],"At least 5 need a look")=="At least 5 need a look" and "not known for maker/unread" in text(),f"an unread project: {counts()}")
+        def failing(route):
+            answer = route.fetch(); said = answer.json(); f = said["features"][0]; f["criteria"][0]["result"] = dict(status="failed",commit=f["commit"]); route.fulfill(response=answer,json=said)
+        page.route("**/v1/features",failing); page.evaluate("checkStatus()"); expect(comes(lambda:counts()[2],"1 feature blocked")=="1 feature blocked",f"a failed check: {counts()}")
+        page.locator(".counts button").nth(2).click(); expect(page.evaluate("tab")=="Today" and page.evaluate("document.activeElement.key||''").startswith("progress "),"the blocked count does not lead to its list")
+        expect("Sample" in page.locator(".share").first.locator("xpath=..").inner_text() and "only a pretend AI" in text(),"made-up work is not marked"); page.unroute("**/v1/features"); page.evaluate("checkStatus()"); comes(lambda:counts()[2],"No feature blocked"); page.evaluate("()=>{daily.all=false}")
         # ORB-7: the drawing moves, pauses, and rests out of sight and with less motion.
         moving = lambda:(lambda a:(page.wait_for_timeout(260),page.evaluate("spin.at"))[1]!=a)(page.evaluate("spin.at"))
         page.mouse.wheel(0,-9999); expect(comes(moving,True) is True,"the drawing does not move"); page.click(".motion"); expect(not moving(),"the drawing cannot be paused"); page.reload(); sign_in(page,url,to=None); expect(not moving(),"the pause is forgotten"); page.click(".motion"); expect(comes(moving,True) is True,"the drawing cannot be started again")
@@ -89,6 +98,7 @@ if __name__=="__main__":
         page.locator(".day-row",has_text="Scout").focus(); ask(url,"tasks",id="more",title="One more"); page.evaluate("()=>{daily.drawn='';drawToday()}"); expect(page.evaluate("document.activeElement.key")=="agent:scout" or page.evaluate("document.activeElement.key")=="agent scout","a check takes the keyboard")
         # ORB-16: nothing stays after signing out.
         page.click("#disconnect"); expect(page.evaluate("todayBox.textContent.replace(/(Pause|Move) the drawing/,'')")=="" and not page.locator("#today").count() and page.evaluate("Object.keys(daily.parts).length")==0,"Today stays after signing out")
+        page.fill("#token",TOKEN); page.click("#connect"); page.locator(".hero h1").wait_for(); expect(page.evaluate("tab")=="Today","signing in again does not open Today"); page.click("#disconnect")
         # Another sign-in sees no follow-ups, finances or changes.
         reader = ask(url,"identities",name="guest",scopes=["read"])["token"]; asked = []; page.on("request",lambda r:asked.append(r.url)); sign_in(page,url,reader,to=None); page.locator(".day-row",has_text="Scout").wait_for()
         expect("Coming up" not in text() and "Cash less cards" not in text() and not any(w in u for u in asked for w in ("job-search","ledger","changes")),"another sign-in asks for the owner's records")

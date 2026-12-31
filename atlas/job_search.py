@@ -135,7 +135,7 @@ def due(day:date,authorization:str|None=Header(None)):
             try: left = (date.fromisoformat(at)-day).days
             except ValueError: continue
             if left<=7: found.append(dict(id=id,title=title,company=company,next_action=step,day=at,days=left))
-        return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,total=len(found),due=found[:20])
+        return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,due=found)
 
 @router.get("/postings/{id}")
 def one(id:str,authorization:str|None=Header(None)):

@@ -42,10 +42,10 @@ class Kept(ApiCase):
 
     def test_what_is_due_for_today(self):
         """ORB-5: late and coming steps by the owner's own date. No ended application, no date that is none, and nobody else's."""
-        self.assertEqual(dict(held=False,total=0,due=[]),self.get("owner","job-search/due?day=2027-01-04"))
+        self.assertEqual(dict(held=False,due=[]),self.get("owner","job-search/due?day=2027-01-04"))
         step = lambda n,day,**more: decided(n,next_action="Call",next_action_at=day,**more)
         self.send(dict(postings=[one(n) for n in range(1,9)],decisions=[step(1,"2027-01-02"),step(2,"2027-01-04"),step(3,"2027-01-11T09:00:00"),step(4,"2027-01-12"),step(5,"soon"),step(6,"2027-01-04",status="rejected"),step(7,"2027-01-04",status="passed"),step(8,"")])); self.finish()
-        d = self.get("owner","job-search/due?day=2027-01-04"); self.assertEqual((True,3,[(1,-2),(2,0),(3,7)]),(d["held"],d["total"],[(int(x["id"],16),x["days"]) for x in d["due"]]))
+        d = self.get("owner","job-search/due?day=2027-01-04"); self.assertEqual((True,[(1,-2),(2,0),(3,7)]),(d["held"],[(int(x["id"],16),x["days"]) for x in d["due"]]))
         self.scoped("phone","read"); self.get("phone","job-search/due?day=2027-01-04",403)
     def test_held_as_given(self):
         """STORE-2. A space at the end stays, and an empty text and a missing one stay two things."""
