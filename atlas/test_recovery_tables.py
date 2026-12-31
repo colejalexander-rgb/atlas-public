@@ -24,6 +24,7 @@ LIVE = dict(
     approvals=f"INSERT INTO approvals VALUES('a','phone','restart','desktop',1,'approved',1,{FAR})",
     providers="UPDATE providers SET enabled=1 WHERE name='claude'",
     crew="INSERT INTO crew VALUES('a',1,'A','x','staff','claude',NULL,10,1,NULL,NULL)",
+    allowance_readers="UPDATE allowance_readers SET reader='phone' WHERE provider='claude'",
     planned=f"INSERT INTO planned VALUES('box',{FAR})",
     planned_log=f"INSERT INTO planned_log VALUES('box',1,{FAR},'owner')",
     readings="INSERT INTO readings VALUES('box','w','r',1,'{}')",

@@ -1,4 +1,4 @@
-/* Resale test: the answer and the form, with the items beside them where there is room. */
+/* Retail arbitrage: the answer and the form, with the items beside them where there is room. */
 #resale .field{min-width:0;min-height:44px}#resale .wide{grid-column:1/-1}#resale .check{width:100%}#resale [type=submit]{margin-right:8px}
 #resale .look{display:flex;align-items:center;justify-content:center;min-height:44px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--accent);border-radius:var(--radius);text-decoration:none;cursor:pointer}#resale .look[aria-disabled=true]{border-color:var(--edge);color:var(--soft)}
 #resale .item b{white-space:normal}#resale .item span,#resale .item p,#resale h3,#resale .big{min-width:0;overflow-wrap:anywhere}#resale .verdict{color:var(--ink)}#resale .acts{display:flex;flex-wrap:wrap;gap:8px}

@@ -2,6 +2,7 @@
   "../gigcheck/core.js",
   "../finance/figures.js",
   "../finance/plan.js",
+  "../finance/pace.js",
   "../burble/weather.js",
   "today.js",
   "chain.js",
