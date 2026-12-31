@@ -1,0 +1,34 @@
+# The loop that gives small jobs to the real Claude Code program (TEAM-03). Only with the owner's yes: install/connect_agents.py
+# names this file last in COMPOSE_FILE and `--off` takes it out again. Without it nothing here exists.
+# This container holds Docker's control, as it starts the sandboxes. Whoever has that can do anything with Docker on this
+# computer. So it runs only Atlas's own code, and no agent's program or test ever runs in it.
+services:
+  agents:
+    image: ${COMPOSE_PROJECT_NAME}-agents   # built by install/connect_agents.py, so an update of Atlas never waits for it
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    healthcheck: {disable: true}   # it says what it lacks in Atlas's place (agents_home.py --look), and never makes an update fail
+    stop_grace_period: 60s   # to end the sandbox that runs
+    environment:
+      ATLAS_AGENTS_PROJECT: ${COMPOSE_PROJECT_NAME}
+      ATLAS_GATE_KEYS: /keys
+      ATLAS_PROJECTS: /work/projects.json
+      HOME: /work/home
+      TMPDIR: /work/tmp
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - agents-work:/work
+      - agents-keys:/keys:ro   # Claude's sign-in. Nothing else mounts it
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 256
+    logging: {driver: json-file, options: {max-size: 1m, max-file: "3"}}
+volumes:
+  agents-work: {}
+  agents-keys: {}

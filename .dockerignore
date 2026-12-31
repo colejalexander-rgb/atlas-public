@@ -3,6 +3,10 @@
 # would send it the private files beside the code, such as atlas/.env.
 !atlas/*.py
 !atlas/requirements.txt
+!atlas/box.Dockerfile
+!atlas/gate.Dockerfile
+!atlas/box-claude.Dockerfile
+!atlas/box-atlas.Dockerfile
 !atlas/index.html
 !atlas/today.js
 !atlas/chain.js
