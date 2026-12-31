@@ -5,11 +5,12 @@ This is a port of syncAll() and what it calls, so amounts and signs are that app
 rules are its rules. It differs on purpose in these ways. What a bank connection says about itself is not stored. A
 damaged answer is refused instead of rounded or partly skipped. An account that would lose most of its rows keeps them, and
 an answer that numbers known accounts or rows anew is refused. A problem of one connection does not hold up
-another, and a posted row older than USUAL days is never removed (FIN-09).
+another, and a posted row older than USUAL days is never removed, nor added when it is held under another number
+(FIN-09).
 """
 import copy, math, re
-from collections import Counter
-from datetime import datetime, timedelta, timezone
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import ledger_shape as shape
 from ledger_shape import Problem
@@ -20,6 +21,7 @@ EMPTY = dict(accounts={},transactions={},institutions={},unsupportedAccounts={},
     delayedCardReconciliations={},expectedReimbursements={},manualLoans={},historyImports=[],manualSpendingEstimate=None,historicalBackfill=None,
     lastSync=None,lastSyncAttempt=None)
 USUAL = 44       # days back from today in which a posted row that the bank no longer gives goes away
+NEAR = 3         # days between two dates of one purchase, as an export and the feed may give it
 RENUMBERED = "The bank feed gave known accounts new numbers, so nothing was stored"
 TYPES = ("checking","savings","credit_card","ignore")
 # JavaScript's \s, which is not Python's.
@@ -127,8 +129,8 @@ def answer(result):
         accounts.append((id,account,rows))
     return accounts
 
-def check_history(data,accounts,types,zone):
-    """Refuses an answer that could count imported checking history a second time."""
+def check_history(data,accounts,types,zone,recent):
+    """Refuses an answer that could count imported checking history a second time. twins() sees to rows from before recent."""
     imported = [r for r in data["transactions"].values() if r.get("source")=="history-csv"]
     history = {(r.get("accountId"),r.get("date"),rounded(r.get("amount"))) for r in imported}
     covered = {r.get("accountId") for r in imported}
@@ -139,6 +141,7 @@ def check_history(data,accounts,types,zone):
             if truthy(row.get("pending")): continue
             key = f"{id}:{row['id']}"
             date = day(row.get("posted"),zone,day(row.get("transacted_at"),zone))
+            if date and date<recent: continue
             amount = -cents(row.get("amount"),"a transaction amount")
             prior = data["transactions"].get(key)
             # Only an unchanged row that was already posted is known not to be the imported one.
@@ -160,6 +163,26 @@ def rows_renumbered(held,sent):
     first,last = max(min(a)[0],min(b)[0]),min(max(a)[0],max(b)[0])
     a,b = ([x for x in rows if first<=x[0]<=last] for rows in (a,b))
     return min(len(a),len(b))>=5 and sum((Counter(a)&Counter(b)).values())*2>min(len(a),len(b))
+
+def asked(row,start_day):
+    """Whether a posted row lies in the time asked for. The owner's day can begin before or after the day of the request."""
+    at = row.get("postedAt")
+    return (at if isinstance(at,str) else row["date"])>=start_day
+def twins(held,new):
+    """Which of the new rows are held already under another ID: the same amount within NEAR days. Both are {ID: row}. One held
+    row stands for one new row. The distance in days that explains the most rows goes first, because an export is off by the
+    same number of days throughout."""
+    def sorted_in(rows):
+        out = defaultdict(list)
+        for k,r in rows.items(): out[rounded(r.get("amount")),date.fromisoformat(r["date"]).toordinal()].append(k)
+        return out
+    held,new,found = sorted_in(held),sorted_in(new),set()
+    common = lambda far:sum(min(len(keys),len(held.get((n,d+far),()))) for (n,d),keys in new.items())
+    for far in sorted(range(-NEAR,NEAR+1),key=lambda far:(-common(far),abs(far),far)):
+        for (n,d),keys in new.items():
+            there = held.get((n,d+far),[])
+            while keys and there: found.add(keys.pop()); there.pop()
+    return found
 
 def reported(result):
     """The problems the answer reports, each with the bank's own words."""
@@ -186,7 +209,8 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
         errors.append(e)
         said = LINK.sub("(link removed)",words)
         warnings.append("The bank reports a problem, not shown here" if shape.shaped(said) else said)
-    check_history(data,accounts,types,zone)
+    recent = max(start_day,(now.astimezone(timezone.utc).date()-timedelta(days=USUAL)).isoformat())
+    check_history(data,accounts,types,zone,recent)
     data["providerErrors"] = errors
 
     institutions = {}
@@ -199,7 +223,6 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
             connectionName=clean(c.get("name"),"Financial institution"),source="simplefin")
     data["institutions"] = institutions
 
-    recent = max(start_day,(now.astimezone(timezone.utc).date()-timedelta(days=USUAL)).isoformat())
     returned,unsupported = set(),{}
     before = dict(data["transactions"])
     held_accounts = dict(data["accounts"])
@@ -241,16 +264,22 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
 
         if id in held_accounts and rows_renumbered({k:r for k,r in before.items() if r.get("source")=="simplefin" and r.get("accountId")==id},sent):
             raise Problem(RENUMBERED)
-        if failing(errors,connection,remote): continue
         # A bank may no longer give old rows when it is asked further back, so only a pending one goes away there.
-        inside = lambda r:r.get("source")=="simplefin" and r.get("accountId")==id and r.get("date")>=(start_day if r.get("status")=="pending" else recent)
-        gone = [k for k,r in data["transactions"].items() if inside(r) and k not in sent]
+        inside = lambda r:r.get("source")=="simplefin" and r.get("accountId")==id and (r["date"]>=start_day if r.get("status")=="pending" else r["date"]>=recent and asked(r,start_day))
+        gone = [] if failing(errors,connection,remote) else [k for k,r in data["transactions"].items() if inside(r) and k not in sent]
         held = sum(map(inside,before.values()))
         if gone and (not sent or held>=10 and len(gone)*2>held):
             why = "no transactions" if not sent else "too few transactions"
             warnings.append(f"The bank sent {why} for {name[:80]}, so {len(gone)} already here were kept")
-            continue
+            gone = []
         for k in gone: del data["transactions"][k]
+        # An older row that is new here may be held under another ID: imported from a file, or numbered anew by the bank.
+        old = {k:r for k,r in sent.items() if r["status"]=="posted" and r["date"]<recent and (k not in before or before[k].get("status")=="pending")}
+        others = {k:r for k,r in data["transactions"].items() if r.get("accountId")==id and k not in sent and r.get("status")!="pending"
+            and (r.get("source")!="simplefin" or asked(r,start_day))} if old else {}
+        again = twins(others,old)
+        for k in again: del data["transactions"][k]
+        if again: warnings.append(f"{name[:80]}: {len(again)} older transaction{'s were' if len(again)>1 else ' was'} already here under another number, so nothing was added twice")
     data["unsupportedAccounts"] = unsupported
     # An account the bank left out may only be gone for now. Its history stays and its balance is marked as old.
     for id,account in data["accounts"].items():

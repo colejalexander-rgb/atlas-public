@@ -59,6 +59,9 @@ def times(data):
     """When the syncs of the last day began."""
     given = data.get("times")
     return [t for t in given if lately(t)] if isinstance(given,list) else []
+def counted(data):
+    """What of the day stays when the owner disconnects: how often Atlas asked."""
+    return dict(times=times(data),**(dict(wide=data["wide"]) if lately(data.get("wide")) else {}))
 def wait(data,first=False):
     """The time from which another sync may begin. first leaves out the pause between two."""
     done = times(data)
@@ -132,12 +135,14 @@ def clean(text,hide=()):
 def day(at): return datetime.fromtimestamp(at,timezone.utc).date()
 def about(c): return c.execute("SELECT synced,reads FROM ledger_about").fetchone()
 def since(at):
-    """The first day to ask for."""
-    with store(False,patient=True) as c: synced = about(c)[0]
-    return bank_reads.back(day(at),bank_reads.USUAL if synced else bank_reads.FARTHEST)
+    """The first day to ask for. All that can be had, if there is nothing yet that it has to join on to."""
+    with store(False,patient=True) as c: held = about(c)[0] or c.execute("SELECT 1 FROM ledger_transactions WHERE source IN ('simplefin','history-csv') LIMIT 1").fetchone()
+    return bank_reads.back(day(at),bank_reads.USUAL if held else bank_reads.FARTHEST)
+def held(at):
+    with store(False,patient=True) as c: return ledger.held(c),bank_reads.load(about(c)[1],day(at))
 def further(result,start_day,at):
     """The day to ask from a second time, for an account that answers again after a break, or None."""
-    with store(False,patient=True) as c: files,reads = ledger.held(c),bank_reads.load(about(c)[1],day(at))
+    files,reads = held(at)
     try: answered = bank_reads.full(files,result,start_day,day(at),reads)
     except shape.Problem: return None      # apply() says what is wrong with the answer
     return bank_reads.further(answered,start_day,day(at),reads)
@@ -152,9 +157,9 @@ def look_back(given,start_day,at,mine):
     except Trouble as e: return None,str(e)
     except Exception as e: print("Bank sync failed:",type(e).__name__,file=sys.stderr); return None,"Something went wrong"
 
-def apply(result,start_day,at,zone,hide,general=True,short=None):
-    """Merge the answer into the records, all of it or nothing. The summary, with its texts cleaned. general is for
-    bank_reads.full(), and short says why Atlas could not ask further back."""
+def apply(result,start_day,at,zone,hide,second=False,short=None):
+    """Merge the answer into the records, all of it or nothing. The summary, with its texts cleaned. second is for one
+    that brings a notice which the first did not, and short says why Atlas could not ask further back."""
     with store() as c:
         # From nothing, the smallest set of files that ledger_shape takes.
         files = ledger.held(c) or {shape.RECORDS:dict(accounts={},transactions={})}
@@ -162,8 +167,8 @@ def apply(result,start_day,at,zone,hide,general=True,short=None):
         rows,kept = shape.lay(new)
         if lost := shape.emptied(files,new)[0]: raise shape.Problem(f"The bank's answer would empty what Atlas holds: {', '.join(lost)}")
         reads = bank_reads.load(about(c)[1],day(at))
-        answered = bank_reads.full(files,result,start_day,day(at),reads,general)
-        reads,said = bank_reads.settle(files,new,result,answered,start_day,day(at),reads)
+        answered = bank_reads.full(files,result,start_day,day(at),reads,not second)
+        reads,said = bank_reads.settle(files,new,result,answered,start_day,day(at),reads,bank_reads.reach(result,start_day) if second else start_day)
         if short: said.append(f"Asking the bank further back did not work. {short}")
         ledger.keep(c,rows,kept)
         if shape.differences(new,ledger.held(c)): raise shape.Problem("Atlas cannot give these records back unchanged")
@@ -191,8 +196,10 @@ def sync(mine):
         if why is None:
             try:
                 if wider:
-                    general = any(e["code"].startswith("gen") for e,_ in bank_merge.reported(result))
-                    try: summary = apply(wider,far,at,zone,hide,general)
+                    files,reads = held(at)
+                    try:
+                        if bank_reads.weaker(files,result,start_day,wider,far,day(at),reads): short = "The second answer lacked something that the first one had"
+                        else: summary = apply(wider,far,at,zone,hide,not bank_reads.general(result))
                     except shape.Problem as e: short = clean(e,hide)
                 summary = summary or apply(result,start_day,at,zone,hide,short=short)
             except shape.Problem as e: why = clean(e,hide)
@@ -265,7 +272,7 @@ def connect(req:Connect,authorization:str|None=Header(None)):
         except Trouble as e: fail(422,str(e))
         with _lock:
             if mine!=_ends: fail(409,"You disconnected meanwhile. Nothing was kept")
-            save(dict(access=given,zone=req.zone,since=iso(core.now()),times=times(load())))
+            save(dict(access=given,zone=req.zone,since=iso(core.now()),**counted(load())))
             start(first=True)
         noted("bank:connect")      # after the access is safe, as the token is used up by now
     finally: _connecting.release()
@@ -282,6 +289,6 @@ def disconnect(req:Nothing,authorization:str|None=Header(None)):
     owner(authorization)
     with _lock:
         _ends += 1
-        save(dict(times=times(load())))      # the day's count stays
+        save(counted(load()))
     noted("bank:disconnect")
     return status()

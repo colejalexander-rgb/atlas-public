@@ -271,9 +271,9 @@ class Gaps(BankCase):
         return dict(accounts=[self.account(*k,start) for k in known if k[0] not in self.out and k[1] not in self.out],
             connections=[dict(conn_id=c,name=c) for c in ("c1","c2")],
             errlist=[*self.errors,*(dict(code="con.auth",conn_id=c,msg="Sign in again") for c in self.broken)])
-    def after(self,days,sync=True):
-        """That many days with one sync in each."""
-        for _ in range(days): self.clock += bank.DAY; self.act("sync")
+    def after(self,days):
+        """That many days, with a sync every fourth day and on the last."""
+        while days: step = min(4,days); days -= step; self.clock += step*bank.DAY; self.act("sync")
     def leap(self,days): self.clock += (days-1)*bank.DAY; self.after(1)
     def days(self):
         """How many days back each request of the last sync asked."""
@@ -313,7 +313,7 @@ class Gaps(BankCase):
         self.connect(); since = self.clock; self.out = {"c2"}; self.leap(80); self.assertEqual([],self.warnings()); self.leap(20)
         [away] = self.warnings(); self.assertIn("Second checking: not read in full since Dec 28, 2026. Atlas can ask for 89 days only",away)
         self.out = set(); self.assertEqual([44,89],self.last()); [gap] = self.warnings()
-        self.assertEqual("Second checking: transactions from Dec 28, 2026 to Jan 8, 2027 may be missing. The bank did not answer for longer than Atlas can ask for",gap)
+        self.assertEqual("Second checking: transactions from Dec 28, 2026 to Jan 8, 2027 may be missing. Atlas can no longer get them from the bank",gap)
         self.assertEqual([44],self.last()); self.assertEqual([gap],self.warnings())       # still said after the next sync
         self.after(29); self.assertEqual([gap],self.warnings()); self.after(1); self.assertEqual([],self.warnings())
         self.assertNotIn("Second checking",str(self.sql("SELECT * FROM audit")))          # GAP-9
@@ -362,6 +362,67 @@ class Gaps(BankCase):
             ask,why = self.warnings(); self.assertIn("Second checking: transactions from before",ask); self.assertIn("once a day",ask); self.assertIn("further back did not work",why); self.assertIn(words,why)
             self.assertEqual([44],self.last()); self.assertEqual([ask],self.warnings())       # not again on the same day, and still said
         self.short = None; self.clock += bank.DAY; self.assertEqual(2,len(self.last())); self.assertEqual((0,[]),(self.lost(B),self.warnings()))
+    def older_app(self,off,synced=False):
+        """What the older app had: rows of the feed until 3 days ago, and before them an export, off by some days."""
+        self.first = self.clock-120*bank.DAY; one = self.account("a1","c1","First checking",0)
+        account = dict(id=A,remoteAccountId="a1",connectionId="c1",institution="c1",name="First checking",type="depository",subtype="checking",currency="USD",ledger="100.00",source="simplefin",updatedAt=self.day(8)+"T00:00:00.000Z")
+        rows = {}
+        for n,t in enumerate(one["transactions"][:-3]):
+            fed = n>=74; id = f"{A}:{t['id']}" if fed else f"csv-{n}"
+            rows[id] = dict(id=id,accountId=A,amount="1",date=datetime.fromtimestamp(t["posted"]+(0 if fed else off*bank.DAY),timezone.utc).date().isoformat(),description="Made up shop",status="posted",source="simplefin" if fed else "history-csv")
+        self.ok("owner","ledger/import",records=json.dumps({shape.RECORDS:dict(accounts={A:account},transactions=rows)})); self.out = {"c2"}
+        if synced: self.sql("UPDATE ledger_about SET synced=?",bank.iso(self.clock))
+        return len(rows)
+    def test_the_first_connection_over_older_records(self):
+        """GAP-2 and 6: 44 days first, then the longer look, and no purchase twice."""
+        for off in (0,-1,1):
+            for synced in (False,True):
+                with self.subTest(off=off,synced=synced):
+                    had = self.older_app(off,synced); self.asked.clear(); self.connect()
+                    self.assertEqual((True,[44,89]),(self.bank()["last_try"]["ok"],self.days())); self.assertEqual(had+3,len(self.held_rows(A))); self.assertIn("nothing was added twice",self.warnings()[0])
+                    self.clock += bank.DAY; self.assertEqual([44],self.last()); self.assertEqual([],self.warnings()); self.assertEqual(had+4,len(self.held_rows(A)))
+                self.act("disconnect"); self.clock += 2*bank.DAY
+                for table in ("ledger_accounts","ledger_transactions","ledger_kept"): self.sql(f"DELETE FROM {table}")
+                self.sql("UPDATE ledger_about SET synced=NULL,reads=NULL")
+    def held_rows(self,id): return [r for r in self.records()[shape.RECORDS]["transactions"].values() if r["accountId"]==id]
+    def test_history_without_rows_of_the_feed_asks_44_days_first(self):
+        self.older_app(0); self.sql("DELETE FROM ledger_transactions WHERE source='simplefin'"); self.assertEqual(self.day(44),bank.since(self.clock))
+    def test_a_second_answer_that_gives_less_is_not_used(self):
+        """GAP-4."""
+        self.connect(); self.out = {"c2"}; self.after(56); self.out = set()
+        def cut(change):
+            def give(start): r = self.said(start); change(r); return httpx.Response(200,json=r)
+            return give
+        for change in (lambda r:r["accounts"].pop(0),lambda r:r["errlist"].append(dict(code="con.auth",conn_id="c1",msg="Made up")),lambda r:r["accounts"][0].update(transactions=[]),lambda r:r["accounts"][1]["transactions"].pop(),
+                lambda r:r["errlist"].append(dict(code="act.failed",account_id="b1",msg="Made up"))):
+            self.short = cut(change); self.clock += bank.DAY; self.assertEqual(2,len(self.last())); self.assertEqual(0,self.bank()["summary"]["missing"])
+            self.assertEqual((0,self.day()),(self.lost(A),self.reads()[A]["read"])); self.assertIn("lacked something",self.warnings()[1]); self.assertGreater(self.lost(B),0)
+        self.short = None; self.clock += bank.DAY; self.last(); self.assertEqual(0,self.lost(B))
+    def test_an_old_row_of_another_account_does_not_hold_up_the_second_answer(self):
+        """GAP-4: a quiet account whose bank gives only 50 days."""
+        self.extra = [("q1","c1","Quiet savings")]; self.quiet = {"q1":self.clock}; self.connect(); self.out = {"c2"}; self.after(56); self.out = {"q1x"}
+        def give(start):
+            r = self.said(start); q = r["accounts"][2]; q["transactions"] = [t for t in q["transactions"] if t["posted"]>self.clock-50*bank.DAY]; return httpx.Response(200,json=r)
+        self.short = give; self.assertEqual(2,len(self.last())); self.assertEqual((0,[]),(self.lost(B),self.warnings())); self.assertIn("q1-"+str(int(self.first)//bank.DAY),str(self.records()))
+    def test_a_dropped_hold_on_a_quiet_card(self):
+        """GAP-1: only a pending row is held, and it goes without a purchase."""
+        self.quiet = {"b1":0}; hold = [dict(id="h",amount="-9.00",transacted_at=int(self.clock),pending=True,description="Made up hold")]; real = self.said
+        self.said = lambda start:(lambda r:(r["accounts"][1].update(transactions=hold),r)[1])(real(start))
+        self.connect(); hold.clear()
+        for _ in range(43): self.after(1); self.assertEqual(self.day(),self.reads()[B]["read"])
+        self.assertEqual([44],self.last())
+    def test_a_shortened_answer_is_not_a_full_one(self):
+        """GAP-1: the bank says that it capped the longer request, at 60 days."""
+        self.connect(); self.out = {"c2"}; since = self.day(); self.after(81); self.out = set()
+        def capped(start): return httpx.Response(200,json={**self.said(int(self.clock-60*bank.DAY)),"errlist":[dict(code="gen.api",msg="The range was capped")]})
+        self.short = capped; self.assertEqual([44,88],self.last()); self.assertEqual((since,self.day()),(self.reads()[B]["read"],self.reads()[A]["read"])); self.assertIn("Second checking: transactions from before",self.warnings()[0])
+        self.assertGreater(self.lost(B),0); self.assertIn(self.day(59),self.held(B))
+        self.after(9); self.assertEqual(self.day(),self.reads()[B]["read"]); self.assertIn("Second checking: transactions from Dec 28, 2026 to",self.warnings()[0]); self.assertEqual([44],self.last())      # it can bring no more, so Atlas stops
+    def test_a_new_connection_does_not_ask_far_again_the_same_day(self):
+        """GAP-2."""
+        self.connect(); self.out = {"c2"}; self.after(56); self.out = set(); self.short = httpx.Response(500); self.assertEqual(2,len(self.last()))
+        self.act("disconnect"); self.assertEqual({"times","wide"},set(json.loads(bank.file().read_text()))); self.asked.clear(); self.clock += bank.PAUSE; self.connect(); self.assertEqual([44],self.days())
+        self.act("disconnect"); self.clock += bank.DAY; self.short = None; self.asked.clear(); self.connect(); self.assertEqual(2,len(self.days())); self.assertEqual(0,self.lost(B))
     def test_a_notice_about_the_length_does_not_ask_for_ever(self):
         """GAP-1: a problem of the whole answer counts, unless only the longer request brings it."""
         notice = dict(code="gen.api",msg="A long range")
