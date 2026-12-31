@@ -6,8 +6,8 @@ from browser_case import TOKEN, all_jobs, browser, comes, job_settings, looks, p
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
-PARTS = ("Your limits","Employers","Searches","Fetching","Answers for applying","Product Owner")
-SMALL = "[...document.querySelectorAll('#jobday button,#jobday summary,#jobday a,#jobday input,#jobday select,#hunt button,#hunt summary')].filter(n=>n.checkVisibility()&&n.getBoundingClientRect().height<43.5).map(n=>n.textContent||n.key)"
+PARTS = ("Your limits","Employers","Searches","Fetching","Answers for applying","Drafting","Product Owner")
+SMALL = "[...document.querySelectorAll('#jobday button,#jobday summary,#jobday a,#jobday input:not([type=checkbox]),#jobday .tick,#jobday select,#hunt button,#hunt summary')].filter(n=>n.checkVisibility()&&n.getBoundingClientRect().height<43.5).map(n=>n.textContent||n.key)"
 CUT = "[...document.querySelectorAll('#jobday *,#hunt *')].filter(n=>n.checkVisibility()&&!n.closest('.jobline')&&n.scrollWidth>n.clientWidth+1&&!['inline','list-item'].includes(getComputedStyle(n).display)&&!['INPUT','SELECT','svg'].includes(n.tagName)).map(n=>n.className||n.tagName)"
 NAMELESS = "[...document.querySelectorAll('#jobday :is(input,select,textarea,button)')].filter(n=>n.checkVisibility()&&!n.labels?.length&&!n.ariaLabel&&!n.textContent.trim()).map(n=>n.key||n.tagName)"
 at = lambda days:(datetime.now(timezone.utc)-timedelta(days=days)).isoformat(timespec="seconds"); id = lambda n:f"{n:012x}"
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     all_jobs(page); hunt = page.locator("#hunt"); hunt.locator(".post").first.wait_for(); expect("A copy of your records" not in hunt.inner_text(),"VIEW-6 the list begins with an explanation"); hunt.get_by_text("About this list").click(); expect("A copy of your records" in hunt.inner_text(),"VIEW-6 where the list comes from"); every("all")
     page.route("**/job-search/find",lambda r:r.abort()); page.evaluate("loadHunt()"); hunt.get_by_text("Not updated.",exact=False).wait_for(); page.unroute("**/job-search/find"); hunt.get_by_role("button",name="Try again").click()
     # VIEW-7. The parts, on a phone one after another and on a desktop beside each other.
-    tab("Settings").click(); nav = box.locator(".jobsetnav button"); expect([n.split("\n")[0] for n in nav.all_inner_texts()][:6]==list(PARTS) and active()=="settings" and not box.locator(".jobsetpane").is_visible(),"VIEW-7 the parts on a phone: "+active()); every("list")
+    tab("Settings").click(); nav = box.locator(".jobsetnav button"); expect([n.split("\n")[0] for n in nav.all_inner_texts()][:7]==list(PARTS) and active()=="settings" and not box.locator(".jobsetpane").is_visible(),"VIEW-7 the parts on a phone: "+active()); every("list")
     for part in PARTS: job_settings(page,part); expect(head()==part and active()=="title" and not nav.first.is_visible(),f"VIEW-7 {part}: {head()} {active()}"); page.wait_for_timeout(300); every(part.split()[-1].lower())
     press("All settings").click(); expect(nav.first.is_visible() and active()=="settings","VIEW-7 the way back: "+active())
     page.set_viewport_size(dict(width=1440,height=900)); expect(nav.first.is_visible() and head()=="Your limits","VIEW-7 a desktop shows an empty page")

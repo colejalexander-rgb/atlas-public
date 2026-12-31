@@ -6,7 +6,7 @@ for(const kind of ['focusin','pointerdown'])document.addEventListener?.(kind,e=>
 ownerBox.id='jobowner';ownerBox.className='host'
 const RUNWORDS={asking:'Reading',done:'Done',failed:'Failed',unclear:'Unclear'}
 const byWhom=r=>r.simulated?'the pretend AI':r.answered_by||'a real AI'
-const runLine=r=>(r.kind==='week'?'Weekly look':'Daily look')+' on '+dayOf(r.day+'T12:00')+' by '+byWhom(r)
+const runLine=r=>(r.kind==='career'?'Look at your direction':r.kind==='week'?'Weekly look':'Daily look')+' on '+dayOf(r.day+'T12:00')+' by '+byWhom(r)
 async function loadOwner(){
  if(!overview?.identity.scopes.includes('owner'))return
  const current=session,mine=++owning.asked,old=()=>current!==session||mine!==owning.asked
@@ -63,21 +63,23 @@ function ticketRow(t){
  }
  return row
 }
-function ownerSends(o){
+// career: the list and the yes of the weekly look at the direction, which has its own (JOB-25).
+function ownerSends(o,career){
+ const s=career?o.career:o
  const list=el('div','');list.className='sends'
- for(const p of o.sends){const ul=el('ul','');ul.append(...p.fields.map(f=>el('li',f)));list.append(el('h4',p.part),ul)}
- const shown=owning.preview,show=[['day','the exact text'],['week','the weekly text']].map(([kind,name])=>{const on=shown?.kind===kind;return ownerPress((on?'Hide ':'Show ')+name,'preview '+kind,async()=>{const d=on?null:await api('owners/'+o.agent+'/preview?kind='+kind+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,10);if(d)d.read=new Date().toLocaleTimeString();owning.preview=d},true)})
- const say=agree=>ownerDo('agree',{agree,mark:o.mark,zone:Intl.DateTimeFormat().resolvedOptions().timeZone},o)
- return [el('p',o.agreed_epoch?'You said yes to this list '+moment(o.agreed_epoch)+'.':'You have not said yes to this list, so nothing is sent.'),el('p','While you say yes, this goes to Claude, at most once a day. Your resume itself, your reasons and the pay you want are not in it. The fields are fixed. A new one needs a new yes.'),
-  list,...show,...(shown?[el('p',(o.agreed_epoch?'This would have been sent at ':'With your yes this would have been sent at ')+shown.read+'. Showing it sends nothing.'),...ownerExact('Instructions',shown.about,'about now'),...ownerExact('Text',shown.text,'text now')]:[]),
-  o.agreed_epoch?ownerPress('Take back my yes','agree',()=>say(false),true):ownerPress('Yes, send this to Claude','agree',()=>say(true))]
+ for(const p of s.sends){const ul=el('ul','');ul.append(...p.fields.map(f=>el('li',f)));list.append(el('h4',p.part),ul)}
+ const kinds=career?[['career','the exact text']]:[['day','the exact text'],['week','the weekly text']],shown=kinds.some(([k])=>k===owning.preview?.kind)&&owning.preview,show=kinds.map(([kind,name])=>{const on=shown?.kind===kind;return ownerPress((on?'Hide ':'Show ')+name,'preview '+kind,async()=>{const d=on?null:await api('owners/'+o.agent+'/preview?kind='+kind+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,10);if(d)d.read=new Date().toLocaleTimeString();owning.preview=d},true)})
+ const say=agree=>ownerDo('agree',{agree,mark:s.mark,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,...(career&&{what:'career'})},o)
+ return [...(career?[el('p','Once a week it reads how your applications went and suggests what to try or drop. It changes nothing. '+dotted(s.why||s.not_due||'It may run now'))]:[]),el('p',s.agreed_epoch?'You said yes to this list '+moment(s.agreed_epoch)+'.':'You have not said yes to this list, so nothing is sent.'),el('p','While you say yes, this goes to Claude, at most once a '+(career?'week':'day')+'. Your resume itself, your reasons and the pay you want are not in it. The fields are fixed. A new one needs a new yes.'),
+  list,...show,...(shown?[el('p',(s.agreed_epoch?'This would have been sent at ':'With your yes this would have been sent at ')+shown.read+'. Showing it sends nothing.'),...ownerExact('Instructions',shown.about,'about now'),...ownerExact('Text',shown.text,'text now')]:[]),
+  s.agreed_epoch?ownerPress('Take back my yes',career?'agree career':'agree',()=>say(false),true):ownerPress('Yes, send this to Claude',career?'agree career':'agree',()=>say(true))]
 }
 function ownerRuns(o){
  const all=owning.runs;if(!all)return [el('p','Loading…')]
  return all.length?all.map(r=>{
   const n=r.run,held=owning.sent.get(n),row=item(runLine(r),RUNWORDS[r.state]||r.state,moment(r.began_epoch),r.why&&dotted(r.why))
   row.append(ownerPress((held?'Hide':'Read')+' run '+n,'run '+n,async()=>{held?owning.sent.delete(n):owning.sent.set(n,await api('owners/runs/'+n,undefined,false,10))},true))
-  if(held)row.append(...(held.note?[el('h4','Its note'),ownerText(held.note)]:[]),...ownerExact(r.state==='done'?'What was sent: instructions':'The full text: instructions',held.about,'about '+n),...ownerExact(r.state==='done'?'What was sent: text':'The full text: text',held.text,'text '+n))
+  if(held)row.append(...(held.note||held.review?[el('h4','Its note'),ownerText(held.note||held.review.note)]:[]),...ownerExact(r.state==='done'?'What was sent: instructions':'The full text: instructions',held.about,'about '+n),...ownerExact(r.state==='done'?'What was sent: text':'The full text: text',held.text,'text '+n))
   return row
  }):[el('p','It has not run yet.')]
 }
@@ -114,7 +116,7 @@ function drawOwner(fresh){
   body.push(el('h3','Tickets'),...(!t?[el('p','Loading…')]:t.waiting.length?t.waiting.map(ticketRow):[el('p','No ticket waits for you. It proposes at most two a week.')]))
   if(t?.decided.length)body.push(ownerPart('decided','Decided tickets ('+t.decided.length+')',...t.decided.map(x=>{const r=ticketRow(x);r.append(el('p',(x.state==='approved'?'You approved it '+moment(x.decided_epoch)+'. The job is '+x.task+'.':'You turned it down '+moment(x.decided_epoch)+'.'+(x.why?' '+x.why:''))));return r})))
   if(t){const live=new Set(t.waiting.map(x=>x.ticket+' '+x.revision));for(const k of owning.forms.keys())if(!live.has(k))owning.forms.delete(k)}
-  body.push(ownerPart('sends','What it sends',...ownerSends(o)),ownerPart('notes','Its own notes',...ownerNotes(o)),ownerPart('runs','Its runs',...ownerRuns(o)),ownerPart('settings','Settings',...ownerSettings(o)),
+  body.push(ownerPart('sends','What it sends',...ownerSends(o)),ownerPart('career','The weekly look at your direction',...ownerSends(o,true)),ownerPart('notes','Its own notes',...ownerNotes(o)),ownerPart('runs','Its runs',...ownerRuns(o)),ownerPart('settings','Settings',...ownerSettings(o)),
    ownerPress(o.enabled?'Switch off the Product Owner':'Switch on the Product Owner','switch',()=>api('crew/'+o.agent+'/switch',{revision:o.crew_revision,enabled:!o.enabled}),o.enabled))
  }
  p.body.replaceChildren(...body)

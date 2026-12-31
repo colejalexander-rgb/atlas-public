@@ -7,6 +7,7 @@ const SETPARTS={
  searches:['Searches','Words for LinkedIn, Indeed and remote boards',()=>placesOf('searches'),()=>loadPlaces()],
  fetching:['Fetching','When Atlas looked, and what failed',()=>fetchBox,()=>loadFetch()],
  answers:['Answers for applying','What forms ask, and the follow-up note',()=>answerBox(),()=>loadAnswers()],
+ drafting:['Drafting','What Claude may write drafts from',()=>draftSettings(),()=>loadDraftSettings()],
  owner:['Product Owner','Its notes and the tickets that wait for you',()=>{ownerBox.open=true;return ownerBox},()=>loadOwner()]}
 function placesOf(part){const b=placeBox();b.dataset.show=part;return b}
 // part: open it there. Without one, a narrow page shows the list of parts and a wide one the first part beside it.

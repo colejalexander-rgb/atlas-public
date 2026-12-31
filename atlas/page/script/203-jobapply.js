@@ -72,6 +72,7 @@ function applySteps(d){
  const went=jobButton('I sent it',async()=>{
   const n=chosen(),day=inWeek();await doJob(d,{status:'applied',resume_variant:n,next_action:'Follow up',next_action_at:day},'“'+clipped(d.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(day+'T12:00')+'.')},'sent');went.className='solid'
  return [applyPart('1. The resume',label,free,why,el('p','Atlas compares only the words of each resume. Read the posting before you choose.')),
+  draftBox(),
   applyPart('2. Send it yourself',el('p','Atlas never applies for you. The answers to copy are on this page.'),original(d.url),jobRowOf(went,jobButton('Open everything about it',()=>showJob(d.id))))]
 }
 function applySent(d){
@@ -96,7 +97,7 @@ function applyAnswers(d){
 }
 function applyForm(d){
  const list=el('div',''),said=el('p',''),note=el('textarea',''),label=el('label','Wording of the follow-up'),area=(l,t,v,most)=>{const b=el('label',l),n=el(t,'');n.className='field';n.maxLength=most;n.value=v;n.autocomplete='off';if(t==='textarea')n.rows=3;b.append(n);return [b,n]}
- const add=a=>{const r=el('div',''),[q,qn]=area('Question','input',a.question,200),[w,wn]=area('Answer','textarea',a.answer,4000),out=jobButton('Take it out',()=>{if(applying.busy)return;const next=r.nextSibling||r.previousSibling;r.remove();(next?.querySelector('input')||more).focus()});out.ariaLabel='Take out: '+(a.question||'the new question');r.className='applyedit';r.read=()=>({question:qn.value,answer:wn.value,share:!!a.share});r.append(q,w,out);list.append(r);return qn}
+ const add=a=>{const r=el('div',''),[q,qn]=area('Question','input',a.question,200),[w,wn]=area('Answer','textarea',a.answer,4000),out=jobButton('Take it out',()=>{if(applying.busy)return;const next=r.nextSibling||r.previousSibling;r.remove();(next?.querySelector('input')||more).focus()});out.ariaLabel='Take out: '+(a.question||'the new question');r.className='applyedit';const share=draftTick('Drafts may use this answer',!!a.share,'share');r.read=()=>({question:qn.value,answer:wn.value,share:share.tick.checked});r.append(q,w,share,out);list.append(r);return qn}
  const more=jobButton('Add a question',()=>{if(applying.busy)return;if(list.children.length>=40){said.textContent='40 questions are the most.';return}add({question:'',answer:''}).focus()}),save=jobButton('Save',saveAnswers),off=jobButton('Leave as it was',()=>{if(applying.busy)return;applying.form=null;if(jobs.view==='settings'){openAnswers();return}drawApply();[...applying.box.querySelectorAll('button')].find(b=>b.key==='change')?.focus()})
  d.answers.forEach(add);note.className='field';note.rows=9;note.maxLength=4000;note.value=d.note;label.append(note);save.className='solid';said.role='status'
  applying.form={revision:d.revision,said,save,box:applyPart('Your answers and wording',list,jobRowOf(more),label,el('p','{title}, {company} and {day} are filled in for each job. Never put a password or an account number here.'),said,jobRowOf(save,off)),

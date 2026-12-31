@@ -29,7 +29,7 @@ async function loadJobs(own){
   jobs.data=d;jobs.lost='';jobs.read=new Date().toLocaleTimeString()}
  catch(e){if(old())return;jobs.lost=e.message}
  if(own)jobs.busy=false
- drawJobs();if(jobs.view==='apply')loadApply();if(jobs.view==='applied')loadResults()
+ drawJobs();if(jobs.view==='apply'){loadApply();loadDraft()}if(jobs.view==='applied')loadResults()
  if(jobs.moved){jobs.moved=false;if(pickSeen()&&hunt.shown&&tab==='Apps')jobNext()}
 }
 // Drawn again only when it says something new, so that the keyboard and an open text stay where they are.
@@ -39,7 +39,7 @@ function drawJobs(fresh){
  allJobs.hidden=jobs.view!=='all'
  if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p)jobShows(p.id)}
  if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
- const now=JSON.stringify([d,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.all,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting]);if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
+ const now=JSON.stringify([d,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.all,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career]);if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
  const held=jobDay.contains?.(document.activeElement)&&document.activeElement,key=held&&held.key
  // These parts stay, so that a screen reader hears what is said in the second.
  if(!jobDay.children.length){const q=jobs.parts={row:el('div',''),tolds:el('div',''),told:el('div',''),said:el('p',''),undo:el('span',''),body:el('div','')};q.row.className='jobviews apptabs';q.row.role='group';q.row.ariaLabel='Job Search';q.said.role='status';q.told.append(q.said,q.undo);q.body.className='jobbody';q.tolds.className='jobtolds';q.tolds.append(q.told);jobDay.append(q.row,q.tolds,q.body)}
@@ -231,11 +231,11 @@ function jobApplied(d){
  card.append(title,el('p',d.applications.length?'Each line runs from the day you applied to today, over the last four weeks. Open one to change its stage or next step.':'When you apply, press I applied. Then its line starts here.'))
  if(open.length){const ends=el('div','');ends.className='jobends';ends.setAttribute('aria-hidden','true');ends.append(el('span','4 weeks ago'),el('span','2 weeks'),el('span','today'));card.append(ends,...open.map(jobRow))}
  if(over.length){const box=el('details',''),s=el('summary',many(over.length,'application')+' ended');s.key='ended';box.open=!!jobs.ended;box.ontoggle=()=>{jobs.ended=box.open};box.append(s,...over.map(jobRow));card.append(box)}
- const two=el('div','');two.className='jobtwo';two.append(card,resultBox());return [jobStrip(d),two]
+ const two=el('div','');two.className='jobtwo';const side=el('div',''),way=careerBox();side.className='jobresulted';side.append(...(way?[way]:[]),resultBox());two.append(card,side);return [jobStrip(d),two]
 }
 document.addEventListener('keydown',e=>{
  if(!hunt.shown||tab!=='Apps'||!['today','decide'].includes(jobs.view)||!pickSeen()||jobs.busy||!single||find.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest?.('input,select,textarea,[contenteditable],dialog,.jobline-pick:not([aria-current=true])'))return      // on the row of another pick a letter would decide about the open one
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
