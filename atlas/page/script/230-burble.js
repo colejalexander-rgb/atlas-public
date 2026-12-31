@@ -109,7 +109,7 @@ function burBoards(){
 function burPick(id){bur.view='Settings';drawBur();bur.parts.one.pick(id)}
 function burParts(){
  const q={tabs:el('div',''),zones:el('div',''),title:el('strong',''),told:el('div',''),top:el('div',''),bar:el('div',''),shared:el('p',''),list:el('div',''),aside:el('div',''),ask:el('button','Ask again')}
- q.tabs.className='tabs';q.tabs.role='group';q.tabs.ariaLabel='Burble'
+ q.tabs.className='tabs apptabs';q.tabs.role='group';q.tabs.ariaLabel='Burble'
  q.tabs.append(...['Drop zones','Load boards','Settings'].map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>{bur.view=name;drawBur()};return b}))
  q.title.className='big';q.title.role='status';q.top.className='host';q.top.append(q.title,q.told,el('p',Burble.NOTICE));q.bar.className='fields picks';q.ask.type='button';q.ask.className='primary';q.ask.onclick=()=>{if(q.ask.ariaDisabled!=='true')bur.data.settings.homeLat===null||bur.lost?loadBur():burAsk()}
  const put=(label,...options)=>{const l=el('label',label),n=el('select','');n.className='field';l.append(n);q.bar.append(l);n.fill=list=>n.replaceChildren(...list.map(([v,t])=>option(v,t)));n.fill(options);return n}
@@ -123,11 +123,11 @@ function burParts(){
 function drawBur(){
  const d=bur.data
  if(!d){burBox.replaceChildren(el('p',bur.lost?'Your Burble settings could not be read. '+bur.lost:'Loading your drop zones…'),...(bur.lost?[action('Try again',loadBur)]:[]));return}
- if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','To type the settings in here yourself, run atlas/burble_import.py on the desktop with only a copy of the older app’s dropzones.json.'),el('p','To bring the settings too: in that app choose Manage dropzones, then Export settings. Then run it with that file as well. process/specs/BURBLE-02.md has the steps.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
+ if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','To type the settings in here yourself, run atlas/burble_import.py on the desktop with only a copy of the older app’s dropzones.json.'),el('p','To bring the settings too: in that app choose Manage dropzones, then Export settings. Then run it with that file as well. process/specs/BURBLE-02.md has the steps.'),atlasSettingsLink('Burble','Burble has no settings until its drop zones are here.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
  const first=!bur.parts,q=bur.parts||=burParts()
  if(first){q.body=el('div','');burBox.replaceChildren(q.tabs,q.body)}
  for(const b of q.tabs.children)b.ariaCurrent=String(b.textContent===bur.view)
- if(bur.view==='Settings'&&!q.settings){q.settings=el('div','');q.home=burHome();q.one=burOne();q.settings.append(q.home.box,q.one.box)}
+ if(bur.view==='Settings'&&!q.settings){q.settings=el('div','');q.home=burHome();q.one=burOne();q.settings.append(atlasSettingsLink('Burble'),q.home.box,q.one.box)}
  if(bur.view==='Load boards')q.boards||=burBoards()
  q.home?.draw(d);q.one?.draw(d);q.boards?.draw(d)
  const view=bur.view==='Settings'?q.settings:bur.view==='Load boards'?q.boards.box:q.zones;if(q.body.children[0]!==view)q.body.replaceChildren(view)

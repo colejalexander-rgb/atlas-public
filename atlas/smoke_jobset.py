@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in
+from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in, sign_out
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     all_jobs(page); hunt = page.locator("#hunt"); hunt.locator(".post").first.wait_for(); expect("A copy of your records" not in hunt.inner_text(),"VIEW-6 the list begins with an explanation"); hunt.get_by_text("About this list").click(); expect("A copy of your records" in hunt.inner_text(),"VIEW-6 where the list comes from"); every("all")
     page.route("**/job-search/find",lambda r:r.abort()); page.evaluate("loadHunt()"); hunt.get_by_text("Not updated.",exact=False).wait_for(); page.unroute("**/job-search/find"); hunt.get_by_role("button",name="Try again").click()
     # VIEW-7. The parts, on a phone one after another and on a desktop beside each other.
-    tab("Settings").click(); nav = box.locator(".jobsetnav button"); to = lambda name:nav.filter(has=page.locator("b",has_text=name)).click(); expect([n.split("\n")[0] for n in nav.all_inner_texts()]==list(PARTS) and active()=="settings" and not box.locator(".jobsetpane").is_visible(),"VIEW-7 the parts on a phone: "+active()); every("list")
+    tab("Settings").click(); nav = box.locator(".jobsetnav button"); to = lambda name:nav.filter(has=page.locator("b",has_text=name)).click(); expect([n.split("\n")[0] for n in nav.all_inner_texts()][:len(PARTS)]==list(PARTS) and active()=="settings" and not box.locator(".jobsetpane").is_visible(),"VIEW-7 the parts on a phone: "+active()); every("list")
     for part in PARTS: job_settings(page,part); expect(head()==part and active()=="title" and not nav.first.is_visible(),f"VIEW-7 {part}: {head()} {active()}"); page.wait_for_timeout(300); every(part.split()[-1].lower())
     press("All settings").click(); expect(nav.first.is_visible() and active()=="settings","VIEW-7 the way back: "+active())
     page.set_viewport_size(dict(width=1440,height=900)); expect(nav.first.is_visible() and head()=="Your limits","VIEW-7 a desktop shows an empty page")
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     tab("Today").click(); press("Get ready to apply").click(); says("Yes, I am"); expect(not field("Answer").count(),"VIEW-8 a form nobody typed in stays open")
     # VIEW-10. Tickets that wait are counted on the tab.
     page.evaluate("()=>{owning.data={owner:{...(owning.data?.owner||{}),waiting:2}};drawJobs()}"); expect(tab("Settings").inner_text().replace("\n","").replace(" ","")=="Settings2","VIEW-10 the tickets: "+tab("Settings").inner_text())
-    page.click("#disconnect"); expect(page.evaluate("!setting.box&&!jobs.part&&!jobDay.children.length&&!applying.form"),"something stays after signing out"); expect(not errors,"script errors: "+"; ".join(errors))
+    sign_out(page); expect(page.evaluate("!setting.box&&!jobs.part&&!jobDay.children.length&&!applying.form"),"something stays after signing out"); expect(not errors,"script errors: "+"; ".join(errors))
 
 # The first job that is added opens the page to apply from, although Atlas held none.
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:

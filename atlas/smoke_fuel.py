@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect("retained" in page.locator("body").inner_text(),"LOC-01 missing credit breakdown")
     expect(not sideways(page),"LOC-01 the chart scrolls sideways")
     for width,theme in looks(page,(390,1440)): expect(not sideways(page),f"LOC-01 sideways at {width} {theme}"); picture(page,f"lines-{width}-{theme}")
-    page.set_viewport_size(dict(width=1440,height=900)); page.click("#theme") if page.locator("body.light").count() else None
+    page.set_viewport_size(dict(width=1440,height=900)); page.evaluate("does.theme()") if page.locator("body.light").count() else None
     section(page,"Usage")
     page.get_by_text("Compare local CLI usage", exact=True).click()
     report = dict(session=[dict(agent="codex",period="hidden-id",inputTokens=42,cacheReadTokens=9,outputTokens=0)])

@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # A form that is half filled outlasts Refresh, and is empty once it was sent.
     unfold = lambda:None if save.is_visible() else page.get_by_text("Add usage from a real session").click()
     section(page,"Usage"); unfold(); page.get_by_label("Task ID").fill("half"); page.get_by_label("Output tokens").fill("7"); section(page,"Network"); domain = page.get_by_label("Domain",exact=True); domain.fill("half.example")
-    section(page,"Records"); page.get_by_text("Add a limited sign-in").click(); page.get_by_label("Name",exact=True).fill("half-tablet"); page.get_by_label("read: see status and records").check(); page.click("#connect"); page.locator("#ws-message").get_by_text("Updated").wait_for()
+    section(page,"Settings"); page.get_by_text("Add a limited sign-in").click(); page.get_by_label("Name",exact=True).fill("half-tablet"); page.get_by_label("read: see status and records").check(); page.click("#connect"); page.locator("#ws-message").get_by_text("Updated").wait_for()
     typed = lambda:page.evaluate("['Task ID','Output tokens','Domain','Name'].map(t=>[...ws.querySelectorAll('label')].find(l=>l.firstChild.data===t)?.querySelector('input').value)")
     expect(typed()==["half","7","half.example","half-tablet"] and page.get_by_label("Name",exact=True).is_visible() and page.get_by_label("read: see status and records").is_checked(),f"Refresh empties a form: {typed()}")
     if page.get_by_label("Name",exact=True).is_visible(): page.get_by_text("Create sign-in").click(); page.get_by_text("Credential for half-tablet",exact=False).wait_for(); page.get_by_text("Hide it").click(); page.get_by_text("Credential for half-tablet",exact=False).wait_for(state="detached")
