@@ -64,7 +64,7 @@ def only_fetched(c):
     staged = {}
     for id,data in c.execute("SELECT id,data FROM job_staged WHERE kind='postings'"):
         row = json.loads(data)
-        if not row["duplicate_of"] and row["dedupe_key"]: staged.setdefault(row["dedupe_key"],id)
+        if not row["duplicate_of"] and row["dedupe_key"] and not row["dedupe_key"].startswith("|"): staged.setdefault(row["dedupe_key"],id)
     here = {id for id, in c.execute("SELECT id FROM job_staged WHERE kind='postings'")}
     said = {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
     added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first

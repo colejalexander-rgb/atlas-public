@@ -72,6 +72,12 @@ class Again(ApiCase):
         """AGAIN-2. Refused once, then applied to under another posting: the third says applied, and a stage set there goes to that one."""
         key = dict(dedupe_key="garden 1|seed packer|exampleton"); self.hold(old(1,**key),[dict(one(3,company="Garden 1"),active=0,first_seen=at(3),last_seen=at(9),**key)],new(4,1,**key),decisions=[decided(1,status="passed",applied_at=None,updated_at=at(20)),decided(3,applied_at=at(5),updated_at=at(5))])
         self.assertEqual(("applied",id(3)),(self.row(4)["status"],self.row(4)["decided_on"])); self.decide(4,status="interview"); self.assertEqual([(id(3),"interview")],[(a["id"],a["status"]) for a in self.day()["applications"]])
+    def test_a_line_opens_its_own_decision(self):
+        """AGAIN-6. 1 has an interview and 3, listed when the owner applied, its own no. 5 was saved and 6 applied to."""
+        k = lambda n:dict(dedupe_key=f"garden {n}|seed packer|exampleton"); step = dict(next_action="Call",next_action_at="2026-12-29")
+        self.hold(old(1,**k(1)),[dict(one(3,company="Garden 1"),first_seen=at(3),last_seen=at(27),**k(1))],old(5,**k(5)),[dict(one(6,company="Garden 5"),first_seen=at(3),last_seen=at(27),**k(5))],
+            decisions=[decided(1,status="interview",applied_at=at(5),**step),decided(3,status="passed",applied_at=None),decided(5,status="shortlisted",applied_at=None,**step),decided(6,applied_at=at(6))])
+        d = self.day(); self.assertEqual({(id(1),"interview"),(id(6),"applied")},{(a["id"],a["status"]) for a in d["applications"]}); self.assertEqual([id(1),id(5)],sorted(s["id"] for s in d["steps"] if s["next_action"]=="Call")); self.assertEqual([id(1),id(5)],sorted(s["id"] for s in self.get("owner","job-search/due?day=2026-12-28")["due"]))
     def test_due_leads_there_too(self):
         """AGAIN-6, for the card on Today."""
         self.hold(old(1),new(2,1),decisions=[decided(1,status="shortlisted",applied_at=None,next_action="Call",next_action_at="2026-12-29")]); self.assertEqual([(id(2),None)],[(d["id"],d["gone"]) for d in self.get("owner","job-search/due?day=2026-12-28")["due"]])

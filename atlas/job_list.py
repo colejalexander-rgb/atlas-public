@@ -48,7 +48,7 @@ def shown(c):
     # A decision about one copy of a posting is about the same job, also when the job is listed again (JOB-17). That on the copy
     # shown for the others goes first, when both were listed at the same time. Then one that was sent, and then the last.
     decided,by_id = {},{p["id"]:p for p in found}
-    for p in sorted(found,key=lambda p:(p["status"] in SENT,p["updated_at"] or "",not p["duplicate_of"],p["id"]),reverse=True):
+    for p in sorted(found,key=lambda p:(p["status"] in SENT and p["status"]!="closed",p["updated_at"] or "",not p["duplicate_of"],p["id"]),reverse=True):
         if p["status"]: decided.setdefault(p["job"],p)
     def about_it(p):
         first = by_id.get(p["duplicate_of"])
@@ -82,7 +82,8 @@ def lines(c,every):
         if not (p := by_id.get(id)): continue
         family = [q for q in jobs[p["job"]] if q["id"] in held and q is not p and (q["duplicate_of"] or q["id"])==(p["duplicate_of"] or id)]
         if any(together(p,q) and (bool(q["duplicate_of"]),q["id"])<(bool(p["duplicate_of"]),id) for q in family): continue
-        out.append((row,led_to(row,jobs[p["job"]])))
+        q = led_to(row,jobs[p["job"]])
+        out.append((row,q if (q["decided_on"] or q["id"])==id else p))      # never to one that shows another decision when it is opened
     return out
 def led_to(row,same):
     """The posting a decision is about. One that had closed before the owner applied gives way to the one that was listed then (JOB-17)."""
