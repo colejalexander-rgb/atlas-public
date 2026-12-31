@@ -170,10 +170,10 @@ class Opinions(ApiCase):
             self.assertEqual(read,[]); self.assertEqual(one.turn()[0],"opinion"); self.assertEqual(len(read),1); self.assertEqual(two.turn()[0],"wait")
     def test_a_loop_drops_a_verdict_that_another_took_over(self):
         self.work("t",None); self.sql("UPDATE tasks SET agent='builder'"); one,two = [loop.Loop(self.server(),".","work","read") for _ in range(2)]
-        def slow(*a): self.clock += 4000; self.ok("judge","tasks/t/check",revision=self.rev("t"),number=1,agent="checker",provider="codex",hold=two.hold); return "approved","Fine"
+        def slow(*a,**k): self.clock += 4000; self.ok("judge","tasks/t/check",revision=self.rev("t"),number=1,agent="checker",provider="codex",hold=two.hold); return "approved","Fine"
         with patch.object(checker,"ask",slow),patch.object(loop.time,"time",lambda:self.clock),self.assertRaisesRegex(RuntimeError,"refused, 409: "+checks.HELD): one.turn()
         self.assertEqual((one.kept,self.get("phone","overview")["tasks"][0]["review"]),({},"waiting"))
-        with patch.object(checker,"ask",lambda *a:("approved","Fine")),patch.object(loop.time,"time",lambda:self.clock): self.assertEqual(two.turn()[0],"review")
+        with patch.object(checker,"ask",lambda *a,**k:("approved","Fine")),patch.object(loop.time,"time",lambda:self.clock): self.assertEqual(two.turn()[0],"review")
     def test_a_loop_told_not_to_check_asks_for_none(self):
         self.work("old"); self.write(); self.ask(); self.work("t",None); self.sql("UPDATE tasks SET agent='builder'"); made = []; env = {f"ATLAS_{k}_TOKEN":v for k,v in (("LOOP","look"),("WORKER","work"),("REVIEWER","read"))}
         for more in ([],["--no-checks"]):
