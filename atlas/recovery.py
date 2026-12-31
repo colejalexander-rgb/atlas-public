@@ -118,7 +118,10 @@ KEEP = dict(
     resale_about="The owner's usual costs for the resale test. They allow nothing",
     resale_items="The owner's looked-up items and their dates. They allow nothing",
     income_plans="The owner's own income experiments and their limits. They allow nothing",
-    income_records="Dated results the owner typed in for those")
+    income_records="Dated results the owner typed in for those",
+    income_lots="Public surplus auctions with their last bid seen. The key for the service is in no copy",
+    income_lot_rules="The states, highest bid and skipped words the owner chose for those",
+    income_lot_reads="How the last read of the auctions went, with its times")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
 # job, without anything after it, is the practice step and belongs to no app.
@@ -128,7 +131,7 @@ APPS = {
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
-    "income":{"income_plans","income_records"}}
+    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads"}}
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)
