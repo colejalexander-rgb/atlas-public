@@ -17,6 +17,7 @@ def made_up():
         rows |= row("room"+month,f"2026-{month}-05","300.00","Paper room")|row("club"+month,f"2026-{month}-12","25.00","Kite club with a rather long name in the Harbour Arcade")
     rows |= row("long","2026-09-01","1.00","Kite "*40)
     rows |= row("shop","2026-12-29","18.05","Paper shop")|row("shop2","2026-12-28","9.00","Paper shop")
+    rows |= row("hotel","2026-12-27","90.00","Harbour Hotel")|row("air","2026-11-20","40.00","Made Up Airlines")|row("back","2026-11-24","-12.00","Harbour Hotel")
     return {"finance-data":dict(accounts=account("a","Everyday","3120.55")|account("old","Old statement account","950.00"),transactions=rows,lastSync="2026-12-30T12:00:00.000Z",
             unsupportedAccounts=dict(u=dict(id="u",name="Lantern fund",institution="Example Bank"))),
         "analysis-settings":dict(runway=dict(monthlyIncome=0,items=[]),transferPairs=[dict(outId="long",inId="shop2",decision="confirmed")]),"budget-settings":dict()}
@@ -65,6 +66,14 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     fin.get_by_role("button",name="Change Paper shop, Dec 28, 2026",exact=True).click(); pick("Counts as","Spending"); save(); says("so it stays a transfer"); expect(not held("analysis-settings").get("overrides"),"saved for a paired row"); press("Cancel")
     fin.get_by_role("button",name="Change "+"Kite "*40+", Sep 1, 2026",exact=True).click(); form.get_by_label("Also every row with this text").check()
     expect(0<len(form.get_by_label("Text to match",exact=True).input_value())<=120,"the rule text is too long"); press("Cancel")
+    # Hotels and flights, by keyboard: out of spending as the older app has it, then in it, and back. The owner's own mark on a trip stays (FIN-14).
+    spent = lambda:fin.locator(".host",has=page.get_by_role("heading",name="Spending",exact=True)).inner_text(); says("In these records that is 2 payments, $130.00 in all."); says("1 refund, $12.00, would not come off spending by itself then"); expect("$130" not in spent().split("Card and loan")[0],"travel is in spending at first")
+    count = fin.get_by_role("button",name="Count hotels and flights as spending",exact=True); near("travel-before",count); count.focus(); page.keyboard.press("Enter"); says("Hotels and flights count as spending now, in past months too.")
+    expect(held("analysis-settings")["profile"]==dict(autoWorkTravel=False),"the setting: "+str(held("analysis-settings").get("profile"))); leave = "Leave hotels and flights out as work travel"
+    expect(comes(lambda:page.evaluate("document.activeElement.textContent"),leave)==leave,"focus after the travel switch"); says("If one was for work, press Change beside it"); says("1 refund, $12.00, is not taken off spending"); near("travel-after",fin.get_by_role("button",name=leave,exact=True))
+    press("Change Harbour Hotel, Dec 27, 2026"); pick("Counts as","Work expense, not spending"); save(); says("was changed."); press("Undo the last change, to a transaction"); says("Undone.")
+    press("Change Harbour Hotel, Nov 24, 2026"); pick("Counts as","Spending"); save(); says("was changed."); expect(comes(lambda:"is not taken off spending" in fin.inner_text(),False)==False,"a refund that is marked is still named"); press("Undo the last change, to a transaction"); says("Undone.")
+    press("Undo the last change, to how hotels and flights count"); says("In these records that is 2 payments"); press("Count hotels and flights as spending"); press(leave); says("count as work travel now"); expect(held("analysis-settings")["profile"]==dict(autoWorkTravel=True),"back on")
     # The budget.
     press("Set the limits"); fill("Monthly limit, $","1,500"); fill("Dining, $","12.345"); save(); says("enter an amount such as 12.50"); fill("Dining, $","80.50"); shot("budget-form"); save(); says("The limits were changed.")
     expect(held("budget-settings")==dict(monthlySpendLimit=1500,categoryBudgets=dict(dining=80.5)),"the budget: "+str(held("budget-settings")))
