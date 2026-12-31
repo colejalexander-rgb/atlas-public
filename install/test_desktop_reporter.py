@@ -60,6 +60,12 @@ class Reader(Machine,unittest.TestCase):
         self.assertEqual(("desktop","host",15,True,"up"),(got["id"],got["kind"],got["max_age_minutes"],got["simulated"],p["condition"]))
         self.assertFalse(self.reading(None,"--live")["simulated"]); self.assertNotIn("temp_c",p)
         self.assertEqual(64,ctypes.sizeof(r.Memory),"the size Windows expects")
+    def test_the_encrypted_copy_is_told_only_when_asked_for(self):
+        self.assertNotIn("encrypted-copy",[s["name"] for s in self.reading()["payload"]["services"]])
+        state = lambda *more: [s["state"] for s in self.reading(*more or (None,),"--offsite",str(self.folder))["payload"]["services"] if s["name"]=="encrypted-copy"]
+        self.assertEqual(["unhealthy"],state()); self.assertEqual([],state(60),"right after a start it may still be on its way")
+        (self.folder/"log.jsonl").write_text(json.dumps(dict(at="x",action="run",ok=True,made=self.ago(hours=40).isoformat()))+"\n"); self.assertEqual(["running"],state())
+        self.time += 9*3600; self.assertEqual(["unhealthy"],state())
     def test_what_cannot_be_read_is_missing_and_never_zero(self):
         def no(*a): raise OSError("no")
         with patch.object(r,"system_times",no), patch.object(r,"memory_status",no), patch.object(r,"tick_count",no):
