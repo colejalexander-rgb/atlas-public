@@ -76,7 +76,7 @@ async function refresh(first){
  const newest=overview.tasks.filter(t=>t.status!=='cancelled').at(-1)
  if(moving)ws.append(action('Create sample task',()=>api('tasks',{title:'One follow-up per request'})),...(newest?[action('Create task that waits for the last one',()=>api('tasks',{title:'Follow-on work',needs:[newest.id],...(newest.workflow?{workflow:newest.workflow}:{})}))]:[]))
  for(const t of byNeed(overview.tasks)){
-  const waiting=t.blocked_by||[],spent=t.max_attempts!=null&&t.attempts>=t.max_attempts
+  const waiting=t.blocked_by||[],spent=t.max_attempts!=null&&t.attempts>=t.max_attempts,press=(text,work)=>{const n=action(text,work);n.key=t.id+' '+text;return n}
   const back=el('div','');back.task=t.id;ws.append(taskRow(t),back)
   if(t.max_attempts!=null)ws.append(el('p',t.attempts+' of '+t.max_attempts+' attempts used · up to '+many(t.max_seconds,'second')+' each'+(waiting.length?' · Waiting for '+waiting.join(', '):'')))
   if(t.workflow||t.inputs?.length)ws.append(el('p',[t.workflow&&'Part of '+t.workflow,t.inputs?.length&&'Last try made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', which is out of date')).join(', ')].filter(Boolean).join(' · ')))
@@ -85,22 +85,22 @@ async function refresh(first){
   if(t.ended_reason)ws.append(el('p','Cancelled: '+t.ended_reason))
   for(const a of overview.attempts)if(a.task===t.id&&a.has_result)ws.append(resultView(a))
   if(moving&&!['accepted','cancelled'].includes(t.status)){
-   const stop=action('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
+   const stop=press('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
    stop.className=''
    ws.append(stop)
   }
   if(can('owner')&&!overview.controls?.stopped&&t.status==='accepted'){
    const box=el('details','');box.append(el('summary','Open '+t.id+' again'),el('p','Takes back your acceptance, so it can be tried again. Jobs that were built on it have to be done again too. Other jobs stay as they are.'),
-    action('Take back and open again',()=>api('tasks/'+t.id+'/reopen',{revision:t.revision})))
+    press('Take back and open again',()=>api('tasks/'+t.id+'/reopen',{revision:t.revision})))
    ws.append(box)
   }
-  if(can('owner')&&spent&&['ready','failed'].includes(t.status)&&t.max_attempts<20)ws.append(action('Allow one more attempt',()=>api('tasks/'+t.id+'/limits',{revision:t.revision,max_attempts:t.max_attempts+1})))
+  if(can('owner')&&spent&&['ready','failed'].includes(t.status)&&t.max_attempts<20)ws.append(press('Allow one more attempt',()=>api('tasks/'+t.id+'/limits',{revision:t.revision,max_attempts:t.max_attempts+1})))
   if(moving&&['ready','failed'].includes(t.status)&&!waiting.length&&!spent&&!t.held&&!t.waits){
    const attempt=(provider,outcome)=>api('tasks/'+t.id+'/attempt',{revision:t.revision,provider,outcome,evidence:'Scripted '+outcome+' sample',command:'sample button'})
-   ws.append(action('Record sample failure',()=>attempt('codex','failed')),action('Record sample pass',()=>attempt('claude','passed')))
+   ws.append(press('Record sample failure',()=>attempt('codex','failed')),press('Record sample pass',()=>attempt('claude','passed')))
   }
-  if(can('owner')&&t.held&&t.status==='failed')ws.append(action('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
-  if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))ws.append(action('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
+  if(can('owner')&&t.held&&t.status==='failed')ws.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
+  if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))ws.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
  }
  if(overview.schedules?.length)ws.append(...scheduleView(overview.schedules))
  if(overview.modes)ws.append(...modeView(overview.modes,overview.pool,can('owner'),overview.presence))

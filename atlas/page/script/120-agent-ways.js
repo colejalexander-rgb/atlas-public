@@ -143,9 +143,9 @@ function taskRow(t){
 // What the owner can decide about a job that waits for them. Used where Work is hidden, so the decision is never out of reach.
 function deciding(t){
  if(!overview.identity.scopes.includes('owner')||overview.controls?.stopped||!jobState(t)[1])return []
- const post=(path,more)=>()=>api('tasks/'+t.id+'/'+path,{revision:t.revision,...more}),stop=action('Cancel task',post('cancel'));stop.className=''
- return [...(t.status==='review'?[action('Accept reviewed result',post('accept'))]:[]),...(t.held&&t.status==='failed'?[action('Let it continue',post('continue'))]:[]),
-  ...(['ready','failed'].includes(t.status)&&t.max_attempts!=null&&t.attempts>=t.max_attempts&&t.max_attempts<20?[action('Allow one more attempt',post('limits',{max_attempts:t.max_attempts+1}))]:[]),stop]
+ const post=(path,more)=>()=>api('tasks/'+t.id+'/'+path,{revision:t.revision,...more}),press=(text,work)=>{const n=action(text,work);n.key=t.id+' '+text;return n},stop=press('Cancel task',post('cancel'));stop.className=''
+ return [...(t.status==='review'?[press('Accept reviewed result',post('accept'))]:[]),...(t.held&&t.status==='failed'?[press('Let it continue',post('continue'))]:[]),
+  ...(['ready','failed'].includes(t.status)&&t.max_attempts!=null&&t.attempts>=t.max_attempts&&t.max_attempts<20?[press('Allow one more attempt',post('limits',{max_attempts:t.max_attempts+1}))]:[]),stop]
 }
 // What is known of a provider's limit. Without a reading it stays unknown.
 function limitOf(name){const g=(asRead().fuel||[]).find(g=>g.provider===name);return !g||!g.enabled?'not watched':g.usable_pct==null?'unknown':(+g.usable_pct.toFixed(1))+'% may be used'+(g.resets_at_epoch?', resets '+when(g.resets_at_epoch):'')}

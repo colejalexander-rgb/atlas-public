@@ -66,13 +66,14 @@ function action(text,work){
   const current=session,held=document.activeElement===n;n.disabled=true;n.wrong?.remove();let done=false
   try{await work();if(current!==session)return;done=true;await refresh();if(current===session)wm.textContent='Updated'}
   catch(e){if(current===session){const said=done?'That went through. Only the page could not be refreshed. '+e.message:e.message;sayWrong(n,said);if(done||e.lost||e.status===409){failed=said;drawOld(true)}}}
-  finally{n.disabled=false;if(held&&current===session){const shut=n.closest('details:not([open])'),to=shut?shut.querySelector('summary'):n;if(to.isConnected&&to.offsetParent&&(!document.activeElement||document.activeElement===document.body))to.focus({preventScroll:true});refocus(text)}}
+  finally{n.disabled=false;if(held&&current===session){const shut=n.closest('details:not([open])'),to=shut?shut.querySelector('summary'):n;if(to.isConnected&&to.offsetParent&&(!document.activeElement||document.activeElement===document.body))to.focus({preventScroll:true});refocus(text,n.key)}}
  }
  return n
 }
 // A refresh rebuilds the buttons. Put keyboard focus back on the same one, or on the current section.
-function refocus(text){
+// A button with a key belongs to one request, task or feature. The same words on another one's button are not it, and a second Enter there would decide that too.
+function refocus(text,key){
  if(document.activeElement&&document.activeElement!==document.body)return
- const all=[...document.querySelectorAll('#ws-content button,#ws-content summary,#controls button')].filter(b=>b.textContent===text&&!b.closest('[hidden]'))
+ const all=[...document.querySelectorAll('#ws-content button,#ws-content summary,#controls button')].filter(b=>b.textContent===text&&(key===undefined||b.key===key)&&!b.closest('[hidden]'))
  if(all[0])all[0].focus({preventScroll:true});else focusTab()
 }

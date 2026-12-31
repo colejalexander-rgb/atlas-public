@@ -79,6 +79,19 @@ def checks(b,url,api):
     other.evaluate("api('approvals',{action:'restart',revision:overview.device.revision},true)"); other.wait_for_timeout(300); other.close()
     stop.focus(); check(); page.get_by_text("Deny",exact=True).wait_for(); expect(focus(page)=="BUTTON Stop all work","a new request takes the keyboard from Stop all work: "+focus(page))
     page.get_by_text("Deny",exact=True).focus(); check(); expect(focus(page)=="BUTTON Deny","a check takes the keyboard from Deny: "+focus(page)); page.keyboard.press("Enter"); page.get_by_text("Deny",exact=True).wait_for(state="detached")
+    # Two requests wait, or two tasks. After an answer to one the keyboard never lands on the same button of the other, where a second Enter would answer that too.
+    askers = [api.post("identities",name=f"sample-asker-{n}",scopes=["read","home"])["token"] for n in (1,2)]
+    settled = lambda:(page.wait_for_timeout(50),page.evaluate("document.activeElement!==document.body"))[1]
+    for word in ("Deny","Approve for 10 minutes"):
+        for token in askers: other = b.new_page(); sign_in(other,url,token); other.evaluate("api('approvals',{action:'restart',revision:overview.device.revision},true)"); other.close()
+        mine = page.locator("#controls").get_by_text(word,exact=True); denies = page.locator("#controls").get_by_text("Deny",exact=True); check(); expect(comes(denies.count,2)==2,"two requests do not both wait")
+        mine.first.focus(); page.keyboard.press("Enter"); comes(denies.count,1); comes(settled,True); page.wait_for_timeout(200)
+        expect(focus(page)!="BUTTON "+word,f"after one answer the keyboard is on {word} of the other request"); page.keyboard.press("Enter"); page.wait_for_timeout(400); expect(denies.count()==1,f"a second Enter after {word} answers the other request too")
+        if denies.count(): denies.first.click(); comes(denies.count,0)
+    for n in (1,2): api.post("tasks",id=f"job-two-{n}",title=f"Two of a kind {n}")
+    page.evaluate("refresh()"); section(page,"Work"); stops = page.locator("#ws-content").get_by_text("Cancel task",exact=True); page.get_by_text("Two of a kind 2").first.wait_for(); many = stops.count()
+    stops.first.focus(); page.keyboard.press("Enter"); expect(comes(stops.count,many-1)==many-1,"a task is not cancelled"); comes(settled,True); page.wait_for_timeout(200)
+    expect(many>1 and focus(page)!="BUTTON Cancel task","after one task is cancelled the keyboard is on Cancel task of another"); section(page,"Status")
     # A notice that comes in between shows at the next check, not at the next refresh.
     page.get_by_text("No notices yet.").wait_for(); more["notices"] = [dict(at=ago(0),kind="problem",lines=["sample-late: web is stopped"],phones=0)]
     plan = page.get_by_text("Plan 8 hours off for sample-late"); check(); plan.wait_for(); more["notices"] = [dict(more["notices"][0],lines=["sample-late: disk is full"])]; plan.focus(); check()
