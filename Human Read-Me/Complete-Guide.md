@@ -769,7 +769,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **Try it.** Open `dashboard.html` in the `monitoring` folder. Change **Scenario** from Mixed state to Known outage and see how the cards change.
 
-**Not yet.** The page never refreshes and watches nothing real. `watch.py` is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, `checkin.py`, lets a free outside service email you when Atlas goes silent. It is made for Linux so far, and it would also write whenever you switch the desktop off.
+**Not yet.** The page never refreshes and watches nothing real. `watch.py` is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, `checkin.py`, lets a free outside service email you when Atlas goes silent. It is made for Linux. The desktop has one of its own: see [When the desktop is off](#when-the-desktop-is-off).
 
 ### Pi-hole home DNS
 
@@ -862,6 +862,8 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 - **Bank and job updates**, if you switched them on, run about a minute after the start when one was missed.
 - **The backup** that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from [HOST.md section 6](../HOST.md#6-installed-on-the-desktop). Open **Status** to see how old the newest copy is.
 - **Your phone** cannot reach Atlas while the desktop is off.
+
+**An email when it is off by accident.** Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is ready but not switched on: it needs a free account that only you can make, and one Windows task. [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) has the steps. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.
 
 ### Bring back one app
 

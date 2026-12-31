@@ -1,6 +1,6 @@
 # Roadmap v11 priorities and status
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## Milestones
 
@@ -172,7 +172,7 @@ Marks: **simulated** (simulated pass), **blocked** (on what), **not done** (not 
 | E2 power actions | simulated | One at a time, time limits, no retries |
 | E3 identities and stop switch | simulated | A request over 2 MB, or 20 MB for the three imports, is refused before it is read, and so is a change sent from another website |
 | E4 private access over Tailscale | seen on the desktop and phone | Results are kept in the private notes |
-| E5 alerts and outside monitor | simulated | Notices are shown, and can be sent to an iPhone once turned on (ALERT-01), not yet proven on one. monitoring/watch.py is not scheduled anywhere. linux/checkin.py lets an outside service send the email; needs an account, and is made for Linux |
+| E5 alerts and outside monitor | simulated | Notices are shown, and can be sent to an iPhone once turned on (ALERT-01), not yet proven on one. monitoring/watch.py is not scheduled anywhere. linux/checkin.py lets an outside service send the email; needs an account, and is made for Linux. install/desktop_checkin.py does it for the desktop and allows for a night off (ALERT-02); it waits for the owner's account and yes |
 | E6 pause heavy jobs | simulated | Gaming benchmark blocked: desktop |
 | E7 voice and agent permissions | simulated | Typed stand-ins for speech |
 | Desktop side-by-side layout | simulated | On wide screens, the ten sections are a menu at the left that can be hidden, status and the stop switch stay above the open section, and a change sits beside its test log. Phones have the menu along the bottom. Search and keyboard shortcuts reach every section. Checked in Chromium from 320 to 1440 pixels, not on a real desktop or phone |

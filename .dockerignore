@@ -30,6 +30,7 @@
 !sdr/sdr.py
 !media/media.py
 !experiments/lab.py
+!experiments/shared.py
 !experiments/register.json
 
 !atlas/loc-baseline.json
