@@ -94,7 +94,7 @@ class Kept(ApiCase):
         later = dict(postings=[one(1,last_seen=T3,active=0),one(4)],decisions=[decided(1,status="interview",updated_at=T3)])
         self.send(later); said = self.finish(409)
         self.assertIn("1 postings, 1 decisions",said); self.assertIn(f"{1:012x}",said); self.assertEqual("applied",self.page("decisions")[0]["status"])
-        self.send(later); self.assertEqual(dict(added=1,changed=2,already=0,only_here=2),self.finish(update=True))
+        self.send(later); self.assertEqual(dict(added=1,changed=2,already=0,only_here=2,left=2),self.finish(update=True))
         self.assertEqual(("interview",[4,1,1,2,1]),(self.page("decisions")[0]["status"],self.counts()),"What the copy lacks stays")
     def test_an_older_copy_never_replaces(self):
         self.send(dict(postings=[one(1)],passes=[refusal(1,active=0)])); self.finish()

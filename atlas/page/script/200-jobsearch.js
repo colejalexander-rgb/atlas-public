@@ -11,7 +11,7 @@ const ratedBy=p=>({ai:'the older app’s AI',rules:'the older app’s rules',loc
 const ratingOf=p=>p.dropped?'Dropped by the older app':p.rank==null?'Not rated yet':Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.local?', local jobs':'')+(p.by==='atlas'?', rated by Atlas with the older app’s rules':'')
 const reasonOf=p=>p.dropped?p.flags[0]||'No reason was saved':p.summary||(p.verdict==='skip'?[...p.why_not,...p.gaps]:[...p.why,...p.why_not])[0]||p.flags[0]||'No reason was saved'
 const gone=p=>['closed','broken'].includes(p.link_status)
-const listing=p=>gone(p)?'The older app found its link '+p.link_status+'. It is probably gone.':p.yours?'You added this on '+dayOf(p.yours)+'.'+(p.active?' Atlas cannot see whether it is still listed.':' It is no longer listed.'):(p.active?'Last seen listed on ':'No longer listed. Last seen on ')+dayOf(p.last_seen)+(p.active?'. It may be gone by now.':'.')
+const listing=p=>gone(p)?'The older app found its link '+p.link_status+'. It is probably gone.':p.yours?'You added this on '+dayOf(p.yours)+'.'+(p.active?' Atlas cannot see whether it is still listed.':' It is no longer listed.'):(p.active?'Last seen listed on ':'No longer listed. Last seen on ')+dayOf(p.last_seen)+(p.active?'. It may be gone by now.':'.')+(p.absent?' The older app no longer lists it since its copy of '+dayOf(p.absent)+': it closed or was screened out there.':'')
 // Only a plain http or https address becomes a link. It opens apart from Atlas and is not told where the visit came from.
 function original(where){
  let u=null;try{u=new URL(where)}catch{}
@@ -49,7 +49,7 @@ function huntParts(){
 }
 function postRow(p){
  const b=el('button','');b.type='button';b.className='post';b.posting=p.id;b.ariaCurrent=String(p.id===hunt.open)
- const money=el('span',payOf(p)+' · '+ratingOf(p)),state=el('small',stage(p)+' · found '+dayOf(p.first_seen)+(p.active?'':' · no longer listed')+(gone(p)?' · its link was '+p.link_status:''));money.className='money';state.className='stage'
+ const money=el('span',payOf(p)+' · '+ratingOf(p)),state=el('small',stage(p)+' · found '+dayOf(p.first_seen)+(p.active?'':' · no longer listed')+(gone(p)?' · its link was '+p.link_status:'')+(p.absent?' · left the older app’s copy':''));money.className='money';state.className='stage'
  b.append(el('b',p.title),el('span',p.company+' · '+(p.location||'place unknown')),money,el('small',reasonOf(p)),state)
  b.onclick=()=>openPosting(p.id)
  const row=el('div','');row.className='job-row';row.post=b;row.append(b);const go=quickBar(p,()=>openPosting(p.id,true));if(go)row.append(go);return row
@@ -61,9 +61,9 @@ function drawHunt(){
  if(!d.held){hunt.parts=null;huntBox.replaceChildren(el('p',hunt.lost||'Atlas holds no Job Search records yet. They are brought over from a copy of the older app with atlas/job_search_import.py.'));return}
  const q=hunt.parts||=huntParts()
  if(!q.sift.parentNode)huntBox.replaceChildren(q.note,q.sift,q.count,q.told,q.panes)
- q.note.replaceChildren(el('p',(d.as_of?'A copy of your records from '+dayOf(d.as_of)+'. '+(seek.data?.on&&!seek.data.problem?'Atlas also fetches new postings itself.':'It does not update by itself.'):'Atlas fetched these postings itself, or you added them.')+' The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'),...(d.differs?[el('p','The older app says something else about '+many(d.differs,'posting')+'. Atlas kept what you decided here. The filter “Differs from the older app” shows '+(d.differs===1?'it.':'them.'))]:[]),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
+ q.note.replaceChildren(el('p',(d.as_of?'A copy of your records from '+dayOf(d.as_of)+'. '+(seek.data?.on&&!seek.data.problem?'Atlas also fetches new postings itself.':'It does not update by itself.'):'Atlas fetched these postings itself, or you added them.')+' The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'),...(d.differs?[el('p','The older app says something else about '+many(d.differs,'posting')+'. Atlas kept what you decided here. The filter “Differs from the older app” shows '+(d.differs===1?'it.':'them.'))]:[]),...(d.missing?[el('p','The older app’s newest copy lacks '+many(d.missing,'posting')+' that earlier ones had. That is unusually many, so the copy may be incomplete and '+(d.missing===1?'it stays':'they stay')+' in the list.')]:[]),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
  const chosen=q.status.value||''
- q.status.replaceChildren(...[['','Any status ('+d.held+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[])].map(([value,name])=>{const o=el('option',name);o.value=value;return o}))
+ q.status.replaceChildren(...[['','Any status ('+(d.held-(d.left||0))+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[]),...(d.left||chosen==='left'?[['left','Left the older app’s copy ('+(d.left||0)+')']]:[])].map(([value,name])=>{const o=el('option',name);o.value=value;return o}))
  q.status.value=chosen
  const last=d.start+d.rows.length
  q.count.textContent=d.found?(d.found>d.size?(d.start+1)+' to '+last+' of ':'')+many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
