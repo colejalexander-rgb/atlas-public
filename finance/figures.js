@@ -110,9 +110,21 @@
       : Infinity;
   }
 
-  function normalizeText(value) {
-    return String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
+  // The same few thousand texts and days are asked for many times over. Their answers are kept until forget() is called, or
+  // until there are too many of them.
+  const MOST_KEPT = 50000, kept = [];
+  function remembered(work) {
+    const answers = new Map(); kept.push(answers);
+    return (text) => {
+      let answer = answers.get(text);
+      if (answer === undefined) { if (answers.size >= MOST_KEPT) answers.clear(); answers.set(text, answer = work(text)); }
+      return answer;
+    };
   }
+  const forget = () => kept.forEach((answers) => answers.clear());
+
+  const plainText = remembered((text) => text.replace(/\s+/g, " ").trim().toLowerCase());
+  const normalizeText = (value) => plainText(String(value || ""));
 
   function transactionText(transaction) {
     return normalizeText([
@@ -123,14 +135,15 @@
   }
 
   function merchantKey(transaction) {
-    return normalizeText(transaction?.counterparty || transaction?.description)
+    return merchantName(normalizeText(transaction?.counterparty || transaction?.description));
+  }
+  const merchantName = remembered((text) => text
       .replace(/\b(?:purchase|debit|credit|card|pos|visa|mastercard|payment|pending|online)\b/g, " ")
       .replace(/\b\d{2,}\b/g, " ")
       .replace(/[^a-z0-9]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 120);
-  }
+      .slice(0, 120));
 
   function sanitizeRules(rawRules, validValues, prefix) {
     return Array.isArray(rawRules)
@@ -1501,6 +1514,7 @@
     };
   }
 
-  return { figures, parts: { RECORDS_OLD_DAYS, prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
-    isIsoDate, isRealDay, isAmount, isRecord, isTooGeneral, EVERYDAY, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, merchantKey, creditCardDebt, DEFAULT_EXPENSE_CATEGORY_DEFINITIONS } };
+  return { figures, parts: { forget, RECORDS_OLD_DAYS, prepare, figure, issue, spendingDoubts, accountBalance, summarizeAccountTotals, sanitizeSettings, moneySetting, monthRange, localIsoDate, isoDate, shiftIsoDate, addMonthsIso, daysBetween,
+    isIsoDate, isRealDay, isAmount, isRecord, isTooGeneral, EVERYDAY, toNumber, roundCents, sumCents, moneyText, normalizeText, transactionText, merchantKey, creditCardDebt, DEFAULT_EXPENSE_CATEGORY_DEFINITIONS,
+    sanitizeManualLoans, loanMatchTerms, applyPaymentsToLoan, loanDoubts } };
 }));
