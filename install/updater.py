@@ -27,7 +27,7 @@ WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
 # What runs on the computer itself, outside the container: all of install/ and linux/, and these. test_updater.py fails when a
 # program there uses a file that is not here.
-PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
+PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
 SETTINGS = re.compile(r"(atlas/)?((docker-)?compose[^/]*\.ya?ml|\.env)|atlas/Dockerfile",re.I)
 def program(path):
