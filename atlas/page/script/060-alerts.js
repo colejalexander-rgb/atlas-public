@@ -49,7 +49,7 @@ async function showPush(said){
  const test=async()=>{const r=await api('push/test',{id},true);return r.sent?'Apple has the test alert. It should arrive in a few seconds.':'The test alert was not sent.'}
  if(!apple())out.push(el('p',data.devices.length?'Atlas rings when something breaks. To change more than this, open Atlas on the phone.':'Atlas can ring on an iPhone. Open it there to turn that on. No phone gets alerts yet.'))
  else if(!atHome()){
-  const steps=el('ol','');steps.append(el('li','In Safari press Share, then Add to Home Screen. Share may be behind the three dots. If it shows Open as Web App, leave that on.'),el('li','Open Atlas from its new icon and sign in there. That sign-in is separate from Safari\'s.'),el('li','Come back to Status and press Turn on alerts.'))
+  const steps=el('ol','');steps.append(el('li','In Safari press Share, then Add to Home Screen. Share may be behind the three dots. If it shows Open as Web App, leave that on.'),el('li','Open Atlas from its new icon and sign in there. That sign-in is separate from Safari\'s.'),el('li','Come back to Settings and press Turn on alerts.'))
   state('off','Not possible yet: Atlas is not opened from the Home Screen');out.push(steps)
  }
  else if(!phone){state('unknown','This iPhone is too old for alerts');out.push(el('p','Alerts need iOS 18.4 or later. Look under Settings, General, Software Update.'))}

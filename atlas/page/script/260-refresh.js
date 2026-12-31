@@ -19,7 +19,6 @@ async function refresh(first){
  const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)&&n.className!=='wrong'){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
  showNotices(data);ws.append(noticesBox)
- if(can('owner')){ws.append(pushBox);showPush()}
  if(overview.history?.length)ws.append(...historyView(overview.history))
  if(can('owner')&&!bare)ws.append(action('Send sample readings',sampleReadings))
  place('Status')
@@ -196,6 +195,8 @@ async function refresh(first){
  place('Network')
  ws.append(...recordsView(can('owner')))
  place('Records')
+ if(can('owner')){ws.append(settingsBox);showPush()}
+ place('Settings')
  // The page is whole, so the sign-in goes now. A section can wait up to a minute for an answer of its own.
  const ready=showTab(tab)
  signedIn(true);if(first)wm.textContent='Signed in to Atlas'
@@ -226,17 +227,5 @@ function recordsView(owner){
    catch(e){if(current===session)log.replaceChildren(el('p','The events are unavailable. '+e.message))}
  };return n}
  out.push(show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),log)
- const people=el('div',''),list=el('button','List identities')
- list.style.margin='4px 8px 4px 0'
- list.onclick=async()=>{
-  try{
-   const rows=await api('identities')
-   if(current!==session)return
-   people.replaceChildren(...rows.flatMap(r=>[el('p',r.name+' · '+r.scopes.join(', ')+(r.revoked?' · revoked':'')),
-    ...(r.revoked?[]:[action('Revoke '+r.name,()=>api('identities/'+r.name+'/revoke',{}))])]))
-   if(!rows.length)people.textContent='No identities issued.'
-  }catch(e){if(current===session)wm.textContent=e.message}
- }
- if(!signInBox.children.length)signInBox.append(...signInForm())
- return [...out,list,people,signInBox,...(passkeys.on?[devicesBox]:[])]
+ return out
 }

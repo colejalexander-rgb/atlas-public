@@ -29,7 +29,7 @@ async function loadApps(){
   'GigCheck':owner?[gigBox]:[facts([['Spendable',usd(g.totals.spendableCents)],['Before reserve',usd(g.totals.preTaxCents)],['Reserved',usd(g.totals.reserveCents)],['Per hour, before reserve',usd(g.totals.hourlyCents)],['Shifts below '+usd(GOAL)+' an hour',g.shifts.filter(s=>shortOf(s)>0).length+' of '+g.shifts.length]]),
    el('h3','Finished shifts'),...g.shifts.map(shiftRow),forecastForm()],
   // What needs a look comes first: a bill with a problem, then whether the cash lasts. The entries behind it come last.
-  'Finance':owner?[bankBox,finBox]:[...(r.difference?[el('p','The bank reports '+usd(r.reported_ending)+', which is '+usd(Math.abs(r.difference))+(r.difference>0?' less':' more')+' than the entries add up to.')]:[]),...(f.bills?.length?[el('h3','Bills on '+f.as_of),el('p',late.length?many(late.length,'bill needs','bills need')+' a look: '+late.map(b=>b.name).join(', ')+'.':'No bill needs a look.'),
+  'Finance':owner?[finTabs,bankLine,finBox,finSet]:[...(r.difference?[el('p','The bank reports '+usd(r.reported_ending)+', which is '+usd(Math.abs(r.difference))+(r.difference>0?' less':' more')+' than the entries add up to.')]:[]),...(f.bills?.length?[el('h3','Bills on '+f.as_of),el('p',late.length?many(late.length,'bill needs','bills need')+' a look: '+late.map(b=>b.name).join(', ')+'.':'No bill needs a look.'),
     ...[...f.bills].sort((a,b)=>BILLS.indexOf(a.status)-BILLS.indexOf(b.status)).map(b=>item(b.name+' · due '+b.due,b.status,usd(b.cents)+(b.paid_cents!=null?' · paid '+usd(b.paid_cents)+' on '+b.paid_on:b.status==='missing'?' · no payment found in the bank entries':'')))]:[]),
    ...(f.runway?[el('h3','Will the cash last'),item('Cash runway',f.runway.runway_days==null?'over '+f.runway.horizon_days+' days':many(f.runway.runway_days,'day'),'Lowest balance '+usd(f.runway.lowest_cents)+(f.runway.first_shortfall?' · short on '+f.runway.first_shortfall.date+' for '+f.runway.first_shortfall.bill:'')),
     item('Gig profit against the monthly target',f.gig.pct+'%',usd(f.gig.actual_cents)+' of '+usd(f.gig.target_cents))]:[]),
@@ -39,12 +39,12 @@ async function loadApps(){
  if(owner)pages['Income experiments']=[incomeBox]
  const row=el('div',''),page=el('div','')
  row.id='apps';row.className='tabs';row.role='group';row.ariaLabel='Apps'
- const show=name=>{appOpen=name;showFrame();if(dock.open)turnDock();been();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';income.shown=own==='Income experiments';samples.hidden=owner;page.replaceChildren(appHead(name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(income.shown){drawIncome();return loadIncome()}if(hunt.shown){drawHunt();drawJobs();drawOwner();loadFetch();return Promise.all([loadHunt(),loadJobs(),loadOwner()])}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
+ const show=name=>{appOpen=name;showFrame();if(dock.open)turnDock();been();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';income.shown=own==='Income experiments';samples.hidden=owner;page.replaceChildren(appHead(name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){drawFinTabs();loadBank();return loadFin()}if(bur.shown)return loadBur();if(income.shown){drawIncome();return loadIncome()}if(hunt.shown){drawHunt();drawJobs();drawOwner();loadFetch();return Promise.all([loadHunt(),loadJobs(),loadOwner()])}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
  // GigCheck joins the row once it holds a shift, and leaves the others where they are.
  offerApps=()=>{
   const names=Object.keys(pages).filter(n=>!overview.apps||overview.apps.includes(n)),had=[...row.children],chosen=had.find(b=>b.ariaCurrent==='true')?.textContent
   if(names.join()===had.map(b=>b.textContent).join())return
-  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>{trail.app=null;show(name)};return b}))
+  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>{const held=row.contains?.(document.activeElement);trail.app=null;showFlap('');show(name);if(held)$('#apps-open').focus({preventScroll:true})};return b}))
   if(!names.includes(chosen)&&names.length)show(names[0])
  }
  appsBox.replaceChildren(row,page)
@@ -53,13 +53,12 @@ async function loadApps(){
 // The agents of the open app, in place (ORB-14). The app under or beside them is not drawn again, so it keeps its place and what is typed.
 const dock=$('#dock'),wideDock=globalThis.matchMedia?.('(min-width:1150px)'),side={topic:'',data:null,why:'',said:'',asked:0},dockList=el('div',''),dockTopic=el('select',''),dockNote=el('p','')
 dockNote.role='status'
-function appHead(name){
- const h=el('h2',name);h.className='app-name';if(!tabs.includes('Agents'))return h
- const box=el('div',''),b=withIcon(el('button','Agents'));box.className='row app-head';b.type='button';b.id='dock-open';b.ariaLabel='Agents for '+name;b.ariaExpanded=String(!!dock.open);b.setAttribute('aria-controls','dock');b.onclick=()=>dock.open?shutDock():openDock();box.append(h,b);return box
-}
+// The bar names the app. The page keeps a heading for a screen reader.
+function appHead(name){const h=el('h2',name);h.className='app-name';return h}
 const topicOf=name=>side.data?.topics?.find(t=>t.name===name)?.id??''
 function openDock(){
  if(dock.open||tab!=='Apps'||!tabs.includes('Agents'))return
+ showFlap('')
  const h=el('h2','Agents'),x=el('button','Close'),head=el('div',''),l=el('label','Topic'),all=el('button','Open all agents');h.id='dock-title';h.tabIndex=-1;head.className='row';x.type=all.type='button';x.onclick=shutDock;all.onclick=()=>goTo('Agents')
  head.append(h,x);dockTopic.className='field';dockTopic.onchange=()=>{side.topic=dockTopic.value;drawDock()};l.append(dockTopic)
  dock.replaceChildren(head,l,dockNote,dockList,all);side.topic=null;side.said='';dockList.replaceChildren(el('p','Loading agents…'))
@@ -72,8 +71,8 @@ function layDock(){
  if(top&&moved&&wideDock?.matches)scrollBy(0,top.getBoundingClientRect().top-was)
 }
 // The Agents section can come or go while an app is open.
-function mendHead(){if(dock.open&&!tabs.includes('Agents'))shutDock();const h=appsBox.querySelector?.('.app-head,.app-name');if(h&&!!h.querySelector('button')!==tabs.includes('Agents')){h.replaceWith(appHead(appOpen));if(tab==='Apps'&&document.activeElement===document.body)focusTab()}}
-function markDock(){const b=$('#dock-open');if(b)b.ariaExpanded=String(!!dock.open)}
+function mendHead(){if(dock.open&&!tabs.includes('Agents'))shutDock();showFrame();if(tab==='Apps'&&document.activeElement===document.body)focusTab()}
+function markDock(){$('#dock-open').ariaExpanded=String(!!dock.open)}
 function hideDock(){
  side.asked++;if(dock.open)dock.close();document.body.classList.toggle('docked',false);markDock()
 }

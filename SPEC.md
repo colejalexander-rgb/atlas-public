@@ -198,6 +198,9 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [JOB-21](process/specs/JOB-21.md) | Employers picked by name from a public list, which Atlas gets when the owner asks for it | JOB-20. The owner's plan of 30 December |
 | [JOB-22](process/specs/JOB-22.md) | A second list, of jobs near home, made by Atlas with an hourly floor and a drive of its own | JOB-07, JOB-09, JOB-12. The owner's plan of 30 December |
 | [JOB-23](process/specs/JOB-23.md) | Job Search with the open pick beside the list, and a Settings tab with everything about it that can be changed on a page | JOB-12 to JOB-22, OWNER-01. The owner's request of 31 December |
+| [JOB-26](process/specs/JOB-26.md) | The drive to each town, what counts as a local job and the hidden employers, changed on pages under Settings | JOB-06, JOB-13, JOB-22, JOB-23. The owner's yes of 31 December |
+| [JOB-24](process/specs/JOB-24.md) | Drafts for an application the owner picks, made from the owner's own facts, with every unsupported claim marked. Off, and the owner sends every application | JOB-09, JOB-14, OWNER-01. The owner's plan of 31 December |
+| [JOB-25](process/specs/JOB-25.md) | A weekly look at the direction of the job hunt, beside the Product Owner's daily one, with a yes of its own. Off | JOB-19, JOB-20, OWNER-01. The owner's plan of 31 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
 | [UPDATE-01](process/specs/UPDATE-01.md) | The installed Atlas follows main by itself while nobody uses it, or at the press of a button, and takes back a version that does not work | DESKTOP-01. Cole's request of 30 December. The owner's yes before it is installed, and again before it is switched on |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
@@ -213,6 +216,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [TEAM-03](process/specs/TEAM-03.md) | On a computer its owner has set up, the loop gives small jobs on Atlas to the real Claude, inside the plan's limits. Everywhere else nothing real starts | Cole's words of 31 December, "full steam ahead". PROOF-01, FUEL-03. The owner's own sign-in and last yes at the computer |
 | [LINE-01](process/specs/LINE-01.md) | When a job is sent back by its test or by the Code Reviewer, the next try is told why and sees what was made before | Cole's request of 30 December for connected agents. TEAM-01, AGENT-01 |
 | [SAFARI-01](process/specs/SAFARI-01.md) | Every section and app holds in Safari's engine at iPhone size, dark and light, and a check on each pull request keeps it so. It is not a real iPhone | The owner's look on the iPhone |
+| [FRAME-01](process/specs/FRAME-01.md) | An open app has nearly the whole window, with Atlas one press away, and Atlas and each app have their own settings that lead to each other | ORBIT-01. Cole's request of 31 December. The owner's look at it in use |
 | [SPEED-01](process/specs/SPEED-01.md) | Atlas opens and saves as quickly after years of use as in its first month: the page gets every open job and only the newest closed ones, and the rest at a press | The owner's agreement of 30 December |
 
 ## LOC-01 v1

@@ -45,10 +45,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
 
     # Nothing yet, and no usual cost is assumed.
     test_page(page); said("No items yet")
-    expect("0 of 20 items, 0 passed, 0 of 300 minutes" in text() and "Keep going" in text() and "6 not set yet" in text(),"RESALE-6 an empty test: "+text())
+    expect("0 of 20 items, 0 passed, 0 of 300 minutes" in text() and "Keep going" in text(),"RESALE-6 an empty test: "+text())
     expect(tag()=="Sandbox · Sample data","nothing of the owner's is here yet: "+tag()); every("empty")
-    fill(**USUAL); press("Save usual costs"); said("Usual costs saved."); expect("not set yet" not in text(),"RESALE-2 the usual costs stay unset")
-    box.locator("summary",has_text=re.compile("^Usual costs")).click()
+    # The usual costs stand with this app's other choices, under Settings.
+    view = lambda name:page.locator("#income>.tabs").get_by_text(name,exact=True).click(); view("Settings"); here = page.locator("#income"); costs = lambda name:here.get_by_label(name.replace("_"," "),exact=False).locator("visible=true").first
+    here.get_by_text("Usual costs: 6 not set yet",exact=True).wait_for()
+    [costs(k).fill(v) for k,v in USUAL.items()]; here.get_by_role("button",name="Save usual costs",exact=True).click(); here.get_by_text("Usual costs saved.").wait_for(); every("settings"); view("Retail arbitrage"); expect(page.evaluate("RESALE_COSTS.every(([k])=>resale.data.usual[k])"),"RESALE-2 the usual costs stay unset")
 
     # RESALE-3. The button opens the sold items for the typed words, and only the owner's press does.
     press("Check an item"); look = box.locator(".look")
@@ -127,8 +129,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Signing out clears it, and no other sign-in is offered it or asks for it.
     page.click("#disconnect"); expect(page.evaluate("[resale.data,resaleBox.children.length]")==[None,0] and "Made-up" not in page.evaluate("document.querySelector('main').textContent"),"signing out leaves records")
     phone = call(url,"identities",request_id="p",name="phone",scopes=["read"])["token"]
-    asked.clear(); sign_in(page,url,phone); section(page,"Apps"); page.locator("#apps").wait_for()
-    expect("Income experiments" not in page.locator("#apps").inner_text() and not any("/v1/resale" in u for u in asked),"another sign-in is offered the experiments")
+    asked.clear(); sign_in(page,url,phone); section(page,"Apps"); page.locator("#apps").wait_for(state="attached")
+    expect("Income experiments" not in page.locator("#apps").text_content() and not any("/v1/resale" in u for u in asked),"another sign-in is offered the experiments")
     expect(not errors,str(errors))
 
 # RESALE-7. An iPhone may reload Atlas while the lookup is open. The press on the link keeps the item.

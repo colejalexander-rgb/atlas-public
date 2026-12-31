@@ -16,7 +16,9 @@ Cole chose this look on 30 December 2026 ([ORBIT-01](process/specs/ORBIT-01.md))
 
 - Colors: near-black charcoal, one lavender for what is selected or in focus, mint, amber and red only for a state. Each has a light counterpart. The values stand once, at the top of `atlas/page/style/010-base.css`, and the pages that open on their own use the same ones.
 - Type: Segoe UI or the system's own, tabular figures, small Consolas for technical details. Corners are 9px on controls and 15px on panels.
-- The sections stand at the left with a symbol and a name, and fold to the symbols in an app. On a phone they are along the bottom.
+- The sections stand at the left with a symbol and a name. On a phone they are along the bottom.
+- An open app has the window ([FRAME-01](process/specs/FRAME-01.md)). Atlas keeps one bar of 52 pixels above it, with the app's own tabs in it where there is room. What else Atlas has opens over the app at a press and does not move it. No app draws its own title or a second bar.
+- An app has its settings under its last tab, named Settings, with the link to Atlas's Settings first. A setting has one place.
 - Today alone may have a large heading, a serif accent and one moving drawing. The drawing is decoration: it can be paused, and it rests when the system asks for less motion.
 
 ## Cole's directive
