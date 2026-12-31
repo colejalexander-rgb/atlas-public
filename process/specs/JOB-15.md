@@ -31,3 +31,20 @@
 **Checks.** Tests with made-up records for each criterion, written to fail on the starting point. A second reader before the merge, because it changes stored data.
 
 **Rollback target.** Revert the implementation commit. Every posting then shows as before, and the new table can stay unused.
+
+## JOB-15 v2
+
+31 December 2026. After an independent reader compared version 1 with the code and tried it. Outcome, affected files, data, checks and rollback target are those of version 1, and so are the exclusions but for one: a posting known to be closed stays in the list and says so only until the older app's copy lacks it too. Then neither app has it, so without a decision it leaves the list like the others. Owner acceptance is pending.
+
+1. GONE-1. As version 1.
+2. GONE-2. As version 1.
+3. GONE-3. As version 1.
+4. GONE-4. As version 1. It holds for closed postings too, and the opened posting says both.
+5. GONE-5. As version 1.
+6. GONE-6. A half-empty copy hides nothing. Only open postings without a decision are counted, because only they can be hidden by mistake. When at least five of them would be marked and they are more than a third of those marked and brought together, or the copy brings none of them, nothing is marked. A copy without any posting never marks anything. The command and the page say how many are missing. If the copy is right, the same command with `--accept-missing` marks them. Example: 40 decided postings and 20 open ones, and a copy that lacks all 20. They stay.
+7. GONE-7. As version 1, and the last time either app saw the job counts, whichever is later. The date that a copy brings never makes a posting look longer unseen than Atlas's own fetch knows. The 30 days of the remote boards, LinkedIn and Indeed are counted from the same time. Example: a fetch saw a job yesterday, and the copy says that the older app saw it last five days ago. One reading without it closes nothing.
+8. GONE-8. As version 1.
+9. GONE-9. As version 1. The comparison after an import and `--check` count a posting that Atlas keeps closed by GONE-10 as the same.
+10. GONE-10. Closed stays closed. When a fetch has closed a posting and a copy still calls it active, Atlas keeps it closed, with and without `--update`, unless the older app saw it later than the readings that closed it: after the one that proved it closed, or within the 30 days that were counted. Everything else of the row is taken as before. A fetch that finds it again opens it.
+
+**Known limits.** Those of version 1, but the first no longer holds for a posting that a fetch has closed. A posting that Atlas closed before this version is opened once more by the next copy and closed by the next fetch. A sighting noted while the clock was wrong and ahead counts until that time has passed or the job is found again.
