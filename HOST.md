@@ -387,6 +387,7 @@ A new problem rings within about a minute of being noticed. What is over, or no 
 
 The keys and the phones are in push.json beside the database, in no backup. Restoring a backup on the same computer leaves them, and the phone goes on ringing. On a new computer turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
 
+<<<<<<< HEAD
 ## 13. Stay on the newest main
 
 After the owner says yes, the installed Atlas can update itself. A small program, install/updater.py, runs every minute. It installs only a version of main that GitHub's checks passed, makes a backup and tries the new version on a copy first, and puts the old version and its data back if the new one does not work. Atlas is away for about half a minute. GitHub gets no way into the computer, and the program has no GitHub key. The rules are in [UPDATE-01](process/specs/UPDATE-01.md).
@@ -427,5 +428,48 @@ It installs nothing until you ask in Atlas, for one update or for all of them. R
 **Going back later** because of a fault you find yourself: switch the updates off first, or the same version returns. Then go back as section 6 says.
 
 To remove it: `Unregister-ScheduledTask "Atlas updater"`, and revoke updater-1 under **List identities**. After a restore the updates are off, and the updater needs a new sign-in with a new name, such as `updater-2`.
+=======
+## 11. An email when this computer is off
+
+Atlas cannot tell you that its own computer is off, and its iPhone alerts stop with it. [Healthchecks.io](https://healthchecks.io/pricing), free for up to 20 checks, can: a small program, install/desktop_checkin.py, checks in there every five minutes, and the service sends an email when the check-ins stop. One free account and the owner's yes come first.
+
+**A night off stays quiet.** What silence means depends on the hour of the last check-in, by this computer's clock:
+
+| Last check-in | When the email comes |
+|---|---|
+| From 8:00 to 20:00 | About 20 minutes later |
+| From 20:00 to 8:00 | 16 hours and 20 minutes later. Off at 23:00 and on again by 15:00 the next day sends nothing |
+
+So a power cut in the evening or at night is told only the next day. Switching off on purpose during the day sends one email, and another when the computer is back. So does a computer that goes to sleep by itself during the day. To change the hours, add for example `--day 9 18` to both the test and the task.
+
+1. Make a free account at healthchecks.io with the email address you read on the phone. Add one check, or use the one that is already there. Name it Desktop, choose the **Simple** schedule, and set **Period** to 16 hours and **Grace Time** to 20 minutes. Both matter: with other values a night off sends an email, or a daytime failure waits.
+2. Copy the check's address, which begins with https://hc-ping.com/. Treat it as a password: whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas, enter these one at a time. Paste the address only after the second line has asked for it, because PowerShell keeps a history of what is typed as a command:
+
+        New-Item -ItemType Directory -Force $HOME\AtlasCheckin | Out-Null
+        "server=" + (Read-Host "Paste the check's address").Trim() | Set-Content $HOME\AtlasCheckin\address -Encoding ascii
+        icacls "$HOME\AtlasCheckin\address" /inheritance:d /q
+
+   The last line is explained in section 8.
+3. Try it. The first line sends nothing. The second checks in once, and the check on the website turns green. The program refuses an address file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasCheckin\address` in place of `AtlasReader\token`.
+
+        python C:\Atlas\install\desktop_checkin.py --print
+        python C:\Atlas\install\desktop_checkin.py
+
+4. At each sign-in and every five minutes, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\desktop_checkin.py"'
+        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))
+        Register-ScheduledTask "Atlas check-in" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
+        Start-ScheduledTask "Atlas check-in"
+
+   `$HOME\AtlasCheckin\log.txt` has one line for each run.
+5. Test it between 8:00 and 19:30. Enter `Disable-ScheduledTask "Atlas check-in"` and wait 25 minutes for the email. Then enter `Enable-ScheduledTask "Atlas check-in"`, and the one that says it is back follows within about five minutes.
+
+**What the email means.** The computer is off, asleep, stuck or signed out of Windows, or the home's internet is down. The service cannot tell which. It says nothing about Atlas itself: section 10 does, while the computer runs.
+
+**What leaves the house.** Healthchecks.io sees the email address of the account, the home's internet address and when the computer is on. Nothing else is sent.
+
+**To undo it.** `Unregister-ScheduledTask "Atlas check-in"`, delete the check on the website and delete the folder `$HOME\AtlasCheckin`. For a longer absence with the computer off, press **Pause** on the check. The next check-in ends the pause.
+>>>>>>> origin/main
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
