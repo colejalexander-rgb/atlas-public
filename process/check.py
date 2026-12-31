@@ -73,6 +73,7 @@ SPECS = {
     'process/specs/FIN-08.md': ('df4a2a3a749e', 'FIN-08 v2', {'PACE-1','PACE-2','PACE-3','PACE-4','PACE-5','PACE-6','PACE-7'}),
     'process/specs/FIN-09.md': ('73c79275828f', 'FIN-09 v1', {'PACEVIEW-1','PACEVIEW-2','PACEVIEW-3','PACEVIEW-4','PACEVIEW-5','PACEVIEW-6'}),
     'process/specs/FIN-10.md': ('1026215f367b', 'FIN-10 v1', {'RECORD-1','RECORD-2','RECORD-3','RECORD-4','RECORD-5','RECORD-6'}),
+    'process/specs/FIN-13.md': ('7026443348d3', 'FIN-13 v1', {'LOANEDIT-1','LOANEDIT-2','LOANEDIT-3','LOANEDIT-4','LOANEDIT-5','LOANEDIT-6'}),
     'process/specs/FIN-11.md': ('78b333b19e56', 'FIN-11 v2', {'LOAN-1','LOAN-2','LOAN-3','LOAN-4','LOAN-5','LOAN-6','LOAN-7','LOAN-8'}),
     'process/specs/SUBS-01.md': ('90c26f90de82', 'SUBS-01 v2', {'SUBS-1','SUBS-2','SUBS-3','SUBS-4','SUBS-5','SUBS-6','SUBS-7'}),
     'process/specs/SUBS-02.md': ('e84a4f2e9130', 'SUBS-02 v1', {'SUBSVIEW-1','SUBSVIEW-2','SUBSVIEW-3','SUBSVIEW-4','SUBSVIEW-5','SUBSVIEW-6','SUBSVIEW-7'}),
