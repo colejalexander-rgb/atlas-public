@@ -132,7 +132,7 @@ All of this is on your desktop. The numbers start again at 1 there.
 | 94 | The count of lines of code follows GitHub |
 | 85, 92, 95, 109, 112, 121, 122 and 123 | The code tidied into smaller parts, ten faults of the page fixed, every page checked in the engine of Safari, and Atlas still quick with years of data |
 | 71, 77, 78 and 83 | GitHub proposes newer versions of the outside code, and nothing changes until one is merged |
-| 73, 75, 76, 80, 87, 89, 97 and 104 | Things that are ready and stay off until you say yes: [the list](6-Roadmap.md#ready-and-off-until-you-say-yes) |
+| 73, 75, 76, 80, 87, 89, 97, 104 and 129 | Things that are ready and stay off until you say yes: [the list](6-Roadmap.md#ready-and-off-until-you-say-yes) |
 
 The numbers that are missing in both tables were guides, plans and small fixes.
 

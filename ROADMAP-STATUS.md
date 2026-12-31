@@ -39,7 +39,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | NextDNS counts | [NET-02](process/specs/NET-02.md) | A key and one task |
 | LinkedIn and Indeed | [JOB-10](process/specs/JOB-10.md) | JobSpy running as a user of its own first |
 | Surplus auctions | [INCOME-05](process/specs/INCOME-05.md) | The owner's key |
-| The updater | [UPDATE-01](process/specs/UPDATE-01.md) | Fixes to what it holds for a yes and to how it goes back, then a trial on Windows |
+| The updater | [UPDATE-01](process/specs/UPDATE-01.md) | A version of the desktop that has the fixes of pull request 129, then a trial on Windows |
 
 Open beside this:
 
