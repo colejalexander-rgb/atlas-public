@@ -87,8 +87,8 @@ def stand_in(said):
 
 class Gate:
     """with Gate(image, route, sign_in, stand_in) as g: Box(image, g). It lasts as long as its worker holds its input open.
-    Without a stand-in it leads to the provider itself, where the provider's row allows that."""
-    def __init__(self,image,route,sign_in,pretend=None):
+    Without a stand-in it leads to the provider itself, where the provider's row allows that. models is a pattern for the only model that may be asked for (providers.asked)."""
+    def __init__(self,image,route,sign_in,pretend=None,models=None):
         if not re.fullmatch(r"[a-z0-9][A-Za-z0-9._/:@-]{0,199}",image or ""): raise Off("That is not the name of a gateway image")
         if not isinstance(route,Route): raise Off("There is no route to that provider")
         # The switch, beside the one in providers.py: a row that names no network and no kind of sign-in leads only to a stand-in.
@@ -100,6 +100,8 @@ class Gate:
         elif not re.fullmatch(route.signs,str(sign_in)):      # an ordinary paid key would be billed for every request, and the program inside could not tell
             raise Off("The sign-in in the gateway's file is not the kind a subscription gives, so nothing starts. An ordinary paid key is never used. See ACTIVATION.md")
         if held := [k for k,v in route.inside.items() if v==PLACEHOLDER and os.getenv(k)]: raise Off(f"{held[0]} is set where the worker runs. Remove it: a sign-in belongs in its file and nowhere else")
+        if models is not None and not (route.reads and models): raise Off("Nothing reads which model this provider is asked for, so one cannot be enforced")
+        self.models = models
         self.image,self.route,self.sign_in,self.pretend = image,route,sign_in,stand_in(pretend) if pretend is not None else None
         self.name,self.gone,self.said,self.p,self.ended,self.closing,self.ear = "atlas-gate-"+uuid.uuid4().hex,None,[],None,None,False,None
         self.ready = threading.Event()
@@ -119,7 +121,7 @@ class Gate:
             self.p = subprocess.Popen(["docker","run","-i","--rm","--pull","never","--log-driver","none","--name",self.name,"--label",label(),*LIMITS,
                 "--network",self.pretend["network"] if self.pretend is not None else self.route.out,"-v",f"{self.name}:{FOLDER}",self.image],env=quiet(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
             first = dict(hosts=list(self.route.hosts),allow=[list(a) for a in self.route.allow],most=self.route.most,key=self.sign_in,**(dict(parent=self.pretend["proxy"],authority=self.pretend["authority"]) if self.pretend is not None else dict(signs=self.route.signs)),
-                         **({"reads":self.route.reads} if self.route.reads else {}),**({"drops":self.route.drops} if self.route.drops else {}))
+                         **({"reads":self.route.reads} if self.route.reads else {}),**({"drops":self.route.drops} if self.route.drops else {}),**({"models":self.models} if self.models is not None else {}))
             self.ear = threading.Thread(target=self.listen,daemon=True); self.ear.start()
             self.p.stdin.write(json.dumps(first).encode()+b"\n"); self.p.stdin.flush()
             if not self.ready.wait(STARTING) or self.ended: raise Off("The gateway did not start, so nothing runs"+(f": {self.ended}" if self.ended else ""))

@@ -493,6 +493,11 @@
       ...some(inside.filter((row) => isRealDay(row.date) && row.date > range.end), "future", "transaction(s) are dated in the future, and count for the bills.")];
   }
 
+  function limitGaps(limit) {
+    return blank(limit) || toNumber(limit) === 0 && isAmount(limit) ? ["No monthly limit is set."]
+      : !isAmount(limit) || toNumber(limit) < 0 || toNumber(limit) > 10000000 || !moneySetting(limit) ? ["The monthly limit cannot be read."] : [];
+  }
+
   function budgetDoubts(raw, settings) {
     const found = [], wrong = (value) => !blank(value) && !(isAmount(value) && toNumber(value) >= 0 && toNumber(value) <= 10000000);
     if (wrong(raw.safetyBuffer)) found.push(issue("unread_plan", "The safety buffer cannot be right and is not used as written."));
@@ -563,8 +568,7 @@
       .map((bill) => issue("late_bill", `${bill.name} was expected on ${bill.nextDate} and has not come.`));
     const undated = manual.filter((bill) => !bill.dueDay).map((bill) => issue("undated_bill", `${bill.name} has no due day, so it is never listed as due.`));
 
-    const limit = rawBudget.monthlySpendLimit, noLimit = blank(limit) || toNumber(limit) === 0 && isAmount(limit) ? ["No monthly limit is set."]
-      : !isAmount(limit) || toNumber(limit) < 0 || toNumber(limit) > 10000000 || !moneySetting(limit) ? ["The monthly limit cannot be read."] : [];
+    const noLimit = limitGaps(rawBudget.monthlySpendLimit);
 
     const missed = unknownSpending.length ? null : older.detectMissedPayments(transactions, settings, today);
 
@@ -591,5 +595,6 @@
     };
   }
 
-  return { plan };
+  // What pace.js uses of this file.
+  return { plan, parts: { EARLY_DAYS, SAME_SHARE, SAME_AMOUNT, limitGaps, budgetDoubts, sanitizeRunway, sanitizeManualBills, lostRows, commitmentMatches, commitmentDueDates, lastDueDate, severalMerchants, delayedCardCharges, firstRows, monthEnd } };
 }));
