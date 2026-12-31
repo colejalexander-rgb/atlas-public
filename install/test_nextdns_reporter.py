@@ -34,7 +34,7 @@ class Reader(unittest.TestCase):
         for name,words in (("key",KEY),("token","made-up-token")): (self.dir/name).write_text(words+"\n"); os.chmod(self.dir/name,0o600)
         s = self.web = ThreadingHTTPServer(("127.0.0.1",0),Pretend)
         s.asked,s.told,s.code,s.atlas,s.raw = [],[],200,200,None
-        s.profiles,s.day,s.month = [dict(id="abc123",name="Home")],rows(default=800,blocked=150,allowed=40,relayed=10),rows(default=9000,blocked=1000)
+        s.profiles,s.day,s.month = [dict(id="zyx123",name="Home")],rows(default=800,blocked=150,allowed=40,relayed=10),rows(default=9000,blocked=1000)
         threading.Thread(target=s.serve_forever,daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown)
         self.base = "http://127.0.0.1:%d"%s.server_port
         for target,name,new in ((r,"API",self.base),(r,"now",lambda:datetime(2027,2,14,9,tzinfo=timezone.utc)),(dns_reporter,"WINDOWS",False)):
@@ -52,8 +52,8 @@ class Reader(unittest.TestCase):
         (path,who,said), = self.web.told; said.pop("request_id")
         self.assertEqual(("/v1/dns/report","Bearer made-up-token"),(path,who))
         self.assertEqual(dict(resolver="nextdns",kind="nextdns",simulated=False,answering=True,api_ok=True,queries_total=1000,queries_blocked=150,queries_month=10000),said)
-        self.assertEqual([("/profiles",{},KEY),("/profiles/abc123/analytics/status",{"from":"-1d"},KEY),
-            ("/profiles/abc123/analytics/status",{"from":"2027-02-01T00:00:00Z"},KEY)],self.web.asked)
+        self.assertEqual([("/profiles",{},KEY),("/profiles/zyx123/analytics/status",{"from":"-1d"},KEY),
+            ("/profiles/zyx123/analytics/status",{"from":"2027-02-01T00:00:00Z"},KEY)],self.web.asked)
         self.assertIn("Told Atlas the counts",self.log())
     def test_print_sends_nothing_and_a_reading_is_a_sample_unless_live(self):
         end,out = self.run_it("--print"); said = json.loads(out)
@@ -84,7 +84,7 @@ class Reader(unittest.TestCase):
         for code in (200,403,500):
             self.web.code = code
             for more in ((),("--print",)): seen += str(self.run_it(*more))
-        self.assertNotIn(KEY,seen+self.log()+json.dumps(self.web.told)); self.assertNotIn("abc123",json.dumps(self.web.told))
+        self.assertNotIn(KEY,seen+self.log()+json.dumps(self.web.told)); self.assertNotIn("zyx123",json.dumps(self.web.told))
     def test_the_real_address_is_https_and_a_proxy_is_not_used(self):
         self.assertIn('API = "https://api.nextdns.io"',Path(r.__file__).read_text(encoding="utf-8"))
         with patch.dict(os.environ,{"http_proxy":"http://127.0.0.1:1","https_proxy":"http://127.0.0.1:1"}): self.assertIsNone(self.run_it()[0])
@@ -92,6 +92,11 @@ class Reader(unittest.TestCase):
         os.chmod(self.dir/"key",0o644); self.assertIn("Other users can read the key",self.run_it()[0]); os.chmod(self.dir/"key",0o600)
         for odd in ("","two words here","short"): (self.dir/"key").write_text(odd); self.assertIn("does not hold one key",self.run_it()[0])
         (self.dir/"key").unlink(); self.assertIn("Cannot read the key file",self.run_it()[0]); self.assertEqual([],self.web.asked+self.web.told)
+    def test_a_key_given_in_place_of_a_file_is_not_repeated(self):
+        for wrong in ("--key","--key-file"):
+            with patch.object(r,"note") as noted: end,out = self.run_it(wrong,KEY)
+            self.assertNotIn(KEY,str(end)+str(noted.mock_calls))
+        self.assertEqual(2,self.run_it("--key",KEY)[0],"--key is no short form of --key-file")
     def test_a_refusal_by_atlas_says_what_to_do(self):
         for code,why in ((401,"no longer accepts"),(403,"switched off")):
             self.web.atlas = code; self.assertIn(why,self.run_it()[0]); self.assertIn(why,self.log())

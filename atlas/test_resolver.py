@@ -171,6 +171,9 @@ class NextDns(Dns):
             self.count(**changes)
             for _ in range(5): self.clock += 3600; alerts.tick()
         self.assertEqual(([],0),(self.alerts(),self.notices())); self.assertIsNone(self.one()["queries_month"])
+    def test_a_reading_without_counts_does_not_erase_the_day(self):
+        self.count(); self.clock += 60; self.count(queries_total=None,queries_blocked=None); r = self.one()
+        self.assertEqual((None,1000,150),(r["queries_total"],r["days"][0]["queries_total"],r["days"][0]["queries_blocked"]))
     def test_a_pihole_beside_it_still_rings(self):
         self.count(); self.report(answering=False)
         self.assertEqual(["dns:sample-pihole"],[a["source"] for a in self.alerts()])

@@ -2,7 +2,7 @@
 
 *Last edited 30 December 2026.*
 
-Seven tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Four look after an installed Atlas:
+Eight tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Five look after an installed Atlas:
 
 | Program | What it does | Exact lines |
 |---|---|---|

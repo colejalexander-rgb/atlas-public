@@ -339,6 +339,8 @@ Reference https://tailscale.com/docs/reference/tailscale-cli/serve
 
 After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
 
+**Not yet.** The Network page still puts these counts in Pi-hole's words and leaves the month out. Wait for that change ([NET-02](process/specs/NET-02.md), NEXT-6).
+
 **The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the NextDNS account. It stays in one file on this computer. Atlas never gets it. Never paste it into a chat or a command line.
 
 1. As in section 8 step 1: `ATLAS_LIVE_STATUS=on` in `C:\Atlas\atlas\.env`, then `docker compose up -d --wait` in that folder. Skip this if section 8 or 9 is already done.
@@ -349,7 +351,7 @@ After the owner says yes, the **Network** page can show how many lookups NextDNS
         icacls "$HOME\AtlasNextDNS\key" /inheritance:d /q
         notepad $HOME\AtlasNextDNS\key
 
-3. Look at what it would send. This sends nothing. If the account has several profiles, add `--profile` and the ID from NextDNS's Setup page, here and in the lines below. The program refuses a key file that other people on the computer can read. Section 8 step 3 says how to take them off, with AtlasNextDNS in place of AtlasReader.
+3. Look at what it would send. This sends nothing. If the account has several profiles, add `--profile` and the ID from NextDNS's Setup page, here and in the lines below. The program refuses a key file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasNextDNS\key` in place of `AtlasReader\token`.
 
         python C:\Atlas\install\nextdns_reporter.py --print
 

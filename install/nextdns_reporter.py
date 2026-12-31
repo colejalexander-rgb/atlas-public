@@ -69,7 +69,7 @@ REFUSED = {"401":"Atlas no longer accepts this sign-in. A restore signs every li
            "403":"Atlas refused the reading. Either live readings are switched off, or this sign-in may not send readings under this name"}
 def options(argv):
     home = Path.home()/"AtlasNextDNS"
-    p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter,allow_abbrev=False)
     p.add_argument("--id",default="nextdns",help="the name shown in Atlas")
     p.add_argument("--profile",help="the NextDNS profile's ID. Needed only when the account has several")
     p.add_argument("--key-file",default=str(home/"key"),help="a NextDNS API key")
@@ -82,7 +82,10 @@ def options(argv):
     return a
 def secret(path,label):
     try: return dns_reporter.secret(path,label)
-    except SystemExit as e: sys.exit(str(e.code).replace("AtlasReader","AtlasNextDNS"))      # it names another reader's folder
+    except SystemExit as e:
+        said = str(e.code).replace("AtlasReader","AtlasNextDNS")      # it names another reader's folder
+        # A key given by mistake in place of the file's name must not reach the screen or the log.
+        sys.exit(f"Cannot read the {label} file" if said.startswith("Cannot read") else said)
 def work(a):
     """One run. Gives the line for the log."""
     key = secret(a.key_file,"key")

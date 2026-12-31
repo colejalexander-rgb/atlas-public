@@ -53,11 +53,11 @@ class Report(Request):
 
 def share(part,whole): return round(100*part/whole,1) if whole and part is not None and part<=whole else None
 def record(c,req):
-    """Add one check to its UTC day. Pi-hole counts the 24 hours before a reading, so the day keeps the last counts and never a sum."""
+    """Add one check to its UTC day. Pi-hole counts the 24 hours before a reading, so the day keeps the last known counts, both of one reading, and never a sum."""
     day = int(core.now()//86400)
     c.execute("""INSERT INTO dns_days VALUES(:r,:d,:s,1,:up,:total,:blocked,:clients) ON CONFLICT(resolver,day,simulated) DO UPDATE SET
         checks=checks+1,answered=answered+:up,
-        queries_total=CASE WHEN :ok THEN :total ELSE queries_total END,queries_blocked=CASE WHEN :ok THEN :blocked ELSE queries_blocked END,
+        queries_total=CASE WHEN :total IS NULL THEN queries_total ELSE :total END,queries_blocked=CASE WHEN :total IS NULL THEN queries_blocked ELSE :blocked END,
         clients_active=CASE WHEN :ok THEN :clients ELSE clients_active END""",
         dict(r=req.resolver,d=day,s=req.simulated,up=req.answering,ok=req.api_ok,**{k:v if req.api_ok else None for k,v in
              dict(total=req.queries_total,blocked=req.queries_blocked,clients=req.clients_active).items()}))
