@@ -92,7 +92,7 @@ Impact is what goes wrong at home. Effort and going back are for the fix.
 | 5 | atlas/core.py and atlas/app.py import each other, and core.py imports most modules at its end | Low today. Import order decides whether it starts | Low | High | Hard | Defer. It works and is covered by every test |
 | 6 | Starting a temporary Atlas is written out in eight test files | Low. A slow start is fixed in one and not the others | Medium | Small | Easy | New browser checks share atlas/browser_case.py. Move the two older ones when they next change |
 | 7 | atlas/recovery.py lists by hand which tables to reset | High. A restored copy could keep a live permission | Low. Table names rarely change | Small | Easy | **Done.** atlas/recovery.py says for every table whether a restored copy resets or keeps it, and why. atlas/test_recovery_tables.py fails for a table in neither list. The check found that a provider stayed switched on in a restored copy. It is now off |
-| 8 | atlas/index.html holds the whole page in one script | Low. Two people editing it collide | High | High | Medium | Defer. One file is what lets the page forbid any other script |
+| 8 | atlas/index.html held the whole page in one script | Low. Two people editing it collided | High | High | Medium | **Done.** atlas/page/ holds the page in parts by area, and atlas/page_parts.py joins them in the order of their names. The browser still gets one script, which is what lets the page forbid any other ([REF-01](process/specs/REF-01.md)) |
 
 ## Separations to keep
 
