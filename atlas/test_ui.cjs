@@ -1,8 +1,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm')
-const html=require('node:fs').readFileSync('index.html','utf8')
+const {html,libraries,code}=require('./page_parts.cjs')
 for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1])
 assert.doesNotMatch(html,/\son[a-z]+=/i,'Inline handlers would need a weaker content policy')
-const code=html.slice(html.indexOf("let session=0"),html.lastIndexOf('</script>'))
 function node(){return {style:{},children:[],focus(){},setAttribute(k,v){this[k]=v},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}}}
 const nodes={}, $=id=>nodes[id]??=node()
 const data={overview:{identity:{name:'owner',scopes:['read','task','memory','home','worker','owner']},usage:[{provider:'script',passed:1,attempts:1}],tasks:[],attempts:[],accepted:0,device:{state:'unknown'},memory:[]},
@@ -12,7 +11,7 @@ let tick
 const limits=[]   // Each time limit set on a request. fire() stands in for the seconds passing.
 const timeLimit={timeout(ms){const s={ms,aborted:false,stop(){},fire(){s.aborted=true;s.stop()}};limits.push(s);return s}}
 const ctx={$,AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
-vm.runInNewContext(require('node:fs').readFileSync('today.js','utf8')+'\n'+require('node:fs').readFileSync('chain.js','utf8')+'\n'+require('node:fs').readFileSync('history.js','utf8')+'\n'+code,ctx)
+vm.runInNewContext(libraries.join('\n')+'\n'+code,ctx)
 async function test(){
  // With Gaming on by hand, the automatic hold must not say that heavy jobs may start.
  const allClear=JSON.stringify(ctx.modeView({mode:'gaming',held:[],draining:[],not_free:[]},{leases:[]},false,{enabled:true,holds:null,seen:'clear',returns_epoch:null,sensors:[{name:'desk',seen:'clear',last_report_epoch:1798459200,signed_out:false}]}))
@@ -342,6 +341,11 @@ assert.match(sampleCredits,/−4 that day/)
 assert.match(sampleCredits,/when this copy of Atlas was built/)
 assert.match(sampleCredits,/M0\.0 /)
 assert.doesNotMatch(sampleCredits,/NaN|private archive|recorded on/)
+const followed=(checked,built)=>JSON.stringify(credits({revision:'sample',at:172800,read:172800,checked,built,trend:[[0,10],[172800,12]],days:[],rows:[]}))
+const now=Math.floor(Date.now()/1000)
+assert.match(followed(now,'abc'),/Follows main on GitHub, last checked .+ This copy of Atlas runs revision abc\./)
+assert.doesNotMatch(followed(now,null),/when this copy of Atlas was built|runs revision|has not been checked/)
+assert.match(followed(now-3601,'abc'),/GitHub has not been checked since /)
 const recorded=JSON.stringify(credits(require('./loc-baseline.json')))
 assert.match(recorded,/Initial imports/)
 assert.match(recorded,/recorded on/)
