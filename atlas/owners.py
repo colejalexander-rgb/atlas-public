@@ -227,7 +227,7 @@ def weighed(text,r):
     tidy = lambda x:briefs.lines(advisors.clean(x)); note = tidy(a.note); given = claims.amounts(r["text"]); listed = re.findall(r"^word: (.+)$",r["text"],re.M)
     if not note: raise Bad("The note has no visible text")
     judged = re.search(r"^old_enough: (\d+)$",r["text"],re.M); few = not judged or int(judged[1])<job_results.FEW
-    kept = [s for s in a.suggestions if (any(claims.has(s.say,w) for w in listed) if s.kind=="skill" else not few)]; out = len(a.suggestions)-len(kept)
+    kept = [s for s in a.suggestions if (any({*map(claims.stem,claims.words(w))}<={*map(claims.stem,claims.words(s.say))} for w in listed) if s.kind=="skill" else not few)]; out = len(a.suggestions)-len(kept)
     strange = lambda text:sorted({n for n in claims.amounts(text) if n not in given}|{w for w,n in claims.spelled(text) if n not in given})
     return dict(note=note,strange=strange(note),suggestions=[dict(kind=s.kind,say=tidy(s.say),because=tidy(s.because),strange=strange(f"{s.say} {s.because}")) for s in kept]),\
         f"{out} suggestion{'s' if out>1 else ''} left out. "+(f"Fewer than {job_results.FEW} applications are old enough to judge, so only a skill on the list is suggested" if few else "A skill that is not on the list is not suggested") if out else None

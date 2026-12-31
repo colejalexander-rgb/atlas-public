@@ -10,7 +10,7 @@ from test_job_search import blank, one, refusal, T1, T3
 from test_packs import part
 
 A,DAY = test_owners.A,86400
-def idea(kind="skill",say="Learn compost.",because="It is asked for often."): return dict(kind=kind,say=say,because=because)
+def idea(kind="skill",say="Learn composting.",because="It is asked for often."): return dict(kind=kind,say=say,because=because)
 def review(note="Too early to say.",suggestions=()): return json.dumps(dict(note=note,suggestions=list(suggestions)))
 class Case(test_owners.Case):
     def career(self): return self.see()["career"]
@@ -69,13 +69,13 @@ class Told(Case):
     def test_the_name_of_a_resume(self):
         self.ok("owner","job-search/drafts/me",revision=0,me=json.dumps(dict(name="Robin Zqperson"))); self.ready(); self.decide(3,status="applied",resume_variant="Robin_Zqperson_555-010-7788 plants"); t = self.get("owner",f"owners/{A}/preview?kind=career")["text"]; self.assertNotIn("Zq",t); self.assertNotIn("7788",t); self.assertIn("[left out] plants",t)
     def test_the_page_shows_the_exact_text(self):
-        self.ready(); shown = self.get("owner",f"owners/{A}/preview?kind=career"); r = self.start(); s = self.get("w",f"owners/runs/{r['run']}/sent?claim={r['claim']}"); self.assertEqual((shown["about"],shown["text"]),(s["about"],s["text"])); self.assertIn("sent: 2",part(s["text"],"How the applications went")); self.assertIn("resume: plants",s["text"]); self.assertIn('"suggestions"',s["about"])
+        self.ready(); shown = self.get("owner",f"owners/{A}/preview?kind=career"); r = self.start(); s = self.get("w",f"owners/runs/{r['run']}/sent?claim={r['claim']}"); self.assertEqual((shown["about"],shown["text"]),(s["about"],s["text"])); self.assertIn("sent: 2",part(s["text"],"How the applications went")); self.assertNotIn("resume:",s["text"],"No resume is named before the owner saved a name to leave out"); self.assertIn('"suggestions"',s["about"])
         self.assertIn("words: ",s["text"]) if part(s["text"],"What Atlas searches for now")!="None." else None
 
 class Judged(Case):
     """CAREER-4 and 5."""
     def test_few_applications(self):
-        self.ready(); self.run_once(review(suggestions=[idea("role","Try greenhouses."),idea(),idea("search")])); r = self.career()["review"]; self.assertEqual(["skill"],[s["kind"] for s in r["review"]["suggestions"]]); self.assertIn("2 suggestions",r["why"]); self.assertEqual("Learn compost.",r["review"]["suggestions"][0]["say"]); self.assertIn("15",r["why"]); self.assertIsNone(r["note"])
+        self.ready(); self.run_once(review(suggestions=[idea("role","Try greenhouses."),idea(),idea("search")])); r = self.career()["review"]; self.assertEqual(["skill"],[s["kind"] for s in r["review"]["suggestions"]]); self.assertIn("2 suggestions",r["why"]); self.assertEqual("Learn composting.",r["review"]["suggestions"][0]["say"]); self.assertIn("15",r["why"]); self.assertIsNone(r["note"])
     def test_a_skill_that_is_none(self): self.ready(); self.run_once(review(suggestions=[idea(say="Search only remote roles and drop the plants resume.")])); r = self.career()["review"]; self.assertEqual([],r["review"]["suggestions"]); self.assertIn("1 suggestion left out",r["why"])
     def test_many_that_are_new(self): self.ready(15); self.assertIn("sent: 15\nold_enough: 0",self.get("owner",f"owners/{A}/preview?kind=career")["text"]); self.run_once(review(suggestions=[idea("role","Try greenhouses.")])); self.assertEqual([],self.career()["review"]["review"]["suggestions"])
     def test_enough_applications(self):

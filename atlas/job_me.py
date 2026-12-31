@@ -1,5 +1,6 @@
 """The owner's own facts for applications, and the contact details taken out of whatever is sent to an AI (JOB-24)."""
 import json, re
+from claims import PLAIN
 
 LEFT = "[left out]"   # stands where a contact detail was
 NOBODY = dict(name="",contact=[],resumes=[],facts="")
@@ -9,10 +10,10 @@ def me(c):
 
 GAP = r"[^\S\n]{0,3}[-.‐-―−/]?[^\S\n]{0,3}"
 EXTRA = r"(?:[^\S\n]?(?:x|ext\.?|#)[^\S\n]?\d{1,6})?(?![^\W_])"
-PHONE = re.compile(rf"(?<![^\W_])(?<!\$)(?:\+?\d{{1,3}}{GAP})?(?:\(\d{{3}}\)|\d{{3}}){GAP}\d{{3}}{GAP}\d{{4}}{EXTRA}|(?<![^\W_])\+\d(?:{GAP}\(?\d\)?){{7,14}}{EXTRA}",re.I)
+PHONE = re.compile(rf"(?<![^\W_])(?<!\$)(?:\+?\d{{1,3}}{GAP})?(?:\(\d{{3}}\)|\d{{3}}){GAP}\d{{3}}{GAP}\d{{4}}{EXTRA}|(?<![^\W_])\+\d(?:{GAP}\(?\d\)?){{8,14}}{EXTRA}",re.I)
 MAIL = re.compile(r"[^\s@<>()\[\],;:]{1,64}\s?(?:@|\[at\]|\(at\))\s?[^\s@<>()\[\],;:]{1,255}",re.I)
-LINK = re.compile(r"(?:https?://|www\.)\S+|\b(?:[\w-]{1,63}\.){1,4}(?:(?:com|org|net|io|dev|me|edu|info|ai|app|co|us|tech|site|online|xyz|design|page|link|cv|blog|gg|ly|pro|name|work|studio|cloud)(?:/\S*)?|[a-z]{2,24}/\S+)(?!\w)",re.I)
-TOOL = re.compile(r"(?:(?:asp|ado|vb)\.net|(?:socket|draw)\.io|[\w-]+\.(?:js|ts|py))(?![\w.])",re.I)      # written like an address, and none
+LINK = re.compile(r"(?:https?://|www\.)\S+|\b(?:[\w-]{1,63}\.){1,4}(?:(?:com|org|net|io|dev|me|edu|info|ai|app|co|us|tech|site|online|xyz|design|cv|blog|gg|ly|studio)(?:/\S*)?|[a-z]{2,24}/\S+)(?!\w)",re.I)
+TOOL = re.compile(r"(?:(?:asp|ado|vb)\.net|(?:socket|draw)\.io|(?:amazon|booking|monday)\.com|python\.org|power\.bi|[\w-]+\.html?|[\w-]+\.(?:js|ts|py))(?![\w.])",re.I)      # written like an address, and none
 LETTER = r"[^\W\d_]"
 def without(text,m):
     """A text of the owner's without the contact details they listed, and without anything that looks like one."""
@@ -22,7 +23,8 @@ def without(text,m):
         between = r"(?:[\W_]{1,20}[a-z]\.?(?=[\W_]))?[\W_]{0,20}" if listed==m["name"] else r"[\W_]{0,20}"
         if parts := re.findall(r"[^\W_]+",listed): text = re.sub(rf"(?<!{LETTER})"+between.join(map(re.escape,parts))+rf"(?!{LETTER})",gone,text,flags=re.I)
     # The parts of a name stand alone too, such as in a file name or a heading.
-    for part in re.findall(rf"{LETTER}{{2,}}",m["name"]): text = re.sub(rf"(?<!{LETTER})(?:{re.escape(part)}|{re.escape(part.capitalize())}|{re.escape(part.upper())})(?!{LETTER})",LEFT,text)
+    for part in re.findall(rf"{LETTER}{{2,}}",m["name"]):
+        if part.casefold() not in PLAIN: text = re.sub(rf"(?<!{LETTER})(?:{re.escape(part)}|{re.escape(part.capitalize())}|{re.escape(part.upper())})(?!{LETTER})",LEFT,text)
     text = MAIL.sub(LEFT,text); text = LINK.sub(lambda x:x[0] if TOOL.match(x[0]) else LEFT,text); text = PHONE.sub(LEFT,text)
     left = re.escape(LEFT); text = re.sub(rf"{left}[^\S\n]{{1,9}}[A-Z]\.?[^\S\n]{{1,9}}{left}",LEFT,text)
     return re.sub(rf"(?:{left}[ \t,|·•/_-]{{0,9}})+{left}",LEFT,text)

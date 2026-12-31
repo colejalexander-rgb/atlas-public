@@ -84,7 +84,7 @@ def career(c,zone,known,since):
     lists = job_places.held(c)[1] or dict(companies=[],remote_boards={})
     own = job_me.me(c); waits = [(r,job_results.waited(r)) for r in sent]
     parts = dict(numbers=[dict(sent=len(sent),old_enough=sum(not r["new"] for r in sent),answered=sum(r["answered"] for r in sent),interviews=sum(r["interview"] for r in sent))] if sent else [],
-        applications=[dict(title=titles[r["id"]]["title"],company=titles[r["id"]]["company"],stage=r["events"][-1]["status"].replace("_"," "),waited=None if d is None else round(d),resume=job_me.without(r["resume"],own)) for r,d in waits],
+        applications=[dict(title=titles[r["id"]]["title"],company=titles[r["id"]]["company"],stage=r["events"][-1]["status"].replace("_"," "),waited=None if d is None else round(d),resume=job_me.without(r["resume"],own) if own["name"] else "") for r,d in waits],
         skills=[dict(word=w,jobs=n,compared=compared) for w,n in lacks],searches=[dict(words=w) for w in dict.fromkeys([*(s["term"] for s in job_places.rows(lists,"searches")),*job_places.rows(lists,"words")])])
     stand = [bool(sent) and parts["numbers"][0]["old_enough"]>=job_results.FEW,parts["applications"],parts["skills"],parts["searches"]]
     return parts,[],hashlib.sha256(core.stringify(stand).encode()).hexdigest()[:16] if sent or lacks else ""

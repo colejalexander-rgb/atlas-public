@@ -65,7 +65,7 @@ class Sent(Case):
         for given in ("555‑010‑7788","555–010–7788","(555) 010 – 7788","+44 20 7946 0958","555-010-7788x12","robin.design/work","robin.xyz","bit.ly/abc","ROBIN J. ZQPERSON","robin q zqperson","robin_zqperson","+1 555.010.7788","5550107788","555-010-7788","robin zqperson","ZQPERSON, Robin","https://x.example/a?b=c","linkedin.com/in/robin","a.b@example.com","a [at] b.com"):
             with self.subTest(given): self.assertEqual("Call [left out] now",job_me.without(f"Call {given} now",me(contact=["linkedin.com/in/robin","ZQPERSON, Robin"])))
         self.assertEqual("In 2019 to 2023 I sold 1,500,000 seeds",job_me.without("In 2019 to 2023 I sold 1,500,000 seeds",me()))
-        for text in ("ASP.NET, VB.NET/C#, Node.js/React and Socket.io","Grown 2019-2023 in 3 places","The robin sang"): self.assertEqual(text,job_me.without(text,me()))
+        for text in ("ASP.NET, VB.NET/C#, Node.js/React and Socket.io","Grown 2019-2023 in 3 places","Sold on Amazon.com, Power.BI/Excel and index.html/css","Sales of +10 000 000 a year","The robin sang"): self.assertEqual(text,job_me.without(text,me()))
         self.assertEqual("[left out]_resume and [left out]",job_me.without("Bo_Li_resume and Bo Q. Li",me(name="Bo Li")))
         self.answers(("Who knows Robin Zqperson?","Mail robin.zqperson@example.com",True)); t = self.preview(questions="May we call you Robin Zqperson at (555) 010-7788?")["text"]; self.assertFalse([w for w in ("Robin","Zq","zq","010") if w in t],t); self.assertIn("A1: ",t); self.assertIn("Q1: ",t)
     def test_a_line_that_looks_like_a_secret_stops_it(self):
@@ -74,7 +74,7 @@ class Sent(Case):
         for q,a in (("What are you currently earning?","61000"),("Anything else?","I need H-1B sponsorship"),("Anything else?","I make $61,000"),("Anything else?","About 30 dollars an hour")): self.assertIn("never sent",self.refused(422,"owner","job-search/apply/answers",revision=0,answers=json.dumps(dict(answers=[dict(question=q,answer=a,share=True)],note=""))))
     def test_only_what_the_list_names(self):
         """Every other thing Atlas knows of the job holds a word of its own."""
-        self.ready(); self.decide(1,status="shortlisted",note="zqnote",next_action="zqnext"); self.answers(("Tools?","Zyshared",True),("Hobby?","zqunshared",False)); t = self.preview()["text"]; self.assertNotIn("zq",t); self.assertIn("A1: Tools? Zyshared",t); self.assertNotIn(id(1),t)
+        self.ready(); self.decide(1,status="shortlisted",note="zqnote",next_action="zqnext"); self.answers(("Tools?","Zyshared",True),("Hobby?","zqunshared",False),("Learned?","I earned a certificate and taught children",True)); t = self.preview()["text"]; self.assertNotIn("zq",t); self.assertIn("A1: Tools? Zyshared",t); self.assertNotIn(id(1),t)
         self.assertEqual(["The job","The person's resume","Further facts","Answers the person saved","Questions of the form","What to write"],[l.strip("= ") for l in t.split("\n") if l.startswith("=== ")])
     def test_what_is_sent_is_what_was_shown_and_kept(self):
         self.ready(); p = self.preview(); seq = self.ask(); self.assertEqual((p["about"],p["text"]),(self.one(seq)["about"],self.one(seq)["text"])); s = self.text(self.begin_(seq)); self.assertEqual((p["about"],p["text"]),(s["about"],s["text"])); self.assertEqual(1,len(self.sql("SELECT * FROM draft_runs")))

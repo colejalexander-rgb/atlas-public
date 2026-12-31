@@ -26,9 +26,9 @@ class Questions(unittest.TestCase):
     """DRAFT-3."""
     def test_the_owners_alone(self):
         for q in ("What are your salary expectations?","Desired pay","Are you legally authorized to work in the United States?","Will you now or in the future require visa sponsorship?","Do you have a disability?","Veteran status","Race/Ethnicity","Gender","What are your pronouns?","Have you ever been convicted of a felony?","Are you willing to undergo a background check?","Are you at least 18 years of age?","Date of birth","Are you bound by a non-compete?","WERE YOU EVER FIRED?","Do you hold a driver’s license?","What is your ideal pay?","Are you on OPT?","Are you a protected vet?","Base pay","What are you currently earning?","Are you a U.S. person?","Are you authorized for employment in the US?","Employment eligibility","What is your country of origin?",
-            "Do you have any physical limitations?","Have you served in the U.S. Army?","DOB","Races","Are you Black or African American?","Have you ever pled guilty to an offense?","How much do you want to make?"):
+            "Do you have any physical limitations?","Have you served in the U.S. Army?","DOB","Races","Are you Black or African American?","Have you ever pled guilty to an offense?","How much do you want to make?","Can you work in the United States?","What are your expectations on total comp?","Which country are you from?","Are you a member of a union?","Do you have the right to work here?"):
             with self.subTest(q): self.assertTrue(claims.sensitive(q))
-        for q in ("Why do you want to work here?","Tell us about a hard problem you solved","How many years of SQL do you have?","When can you start?","Do you know Excel?","What is your background?","How much experience do you have with SQL?","Have you worked in health care?","Have you handled medical devices?","Have you worked with restricted data?","How do you pay attention to detail?"):
+        for q in ("Why do you want to work here?","Tell us about a hard problem you solved","How many years of SQL do you have?","When can you start?","Do you know Excel?","What is your background?","How much experience do you have with SQL?","Have you worked in health care?","Have you handled medical devices?","Have you worked with restricted data?","How do you pay attention to detail?","Have you run paid search campaigns?","What roles have you served in?","Why is this the right place to work?"):
             with self.subTest(q): self.assertFalse(claims.sensitive(q))
     def test_more_of_the_same(self):
         line = "Helped with 30 tickets a week in the greenhouse"
@@ -36,7 +36,8 @@ class Questions(unittest.TestCase):
             with self.subTest(text): self.assertIn(mark,claims.unsupported(text,line))
         for text in ("I helped with every ticket, always happy, over the years.","I supported 30 tickets a week, on Monday too.","I helped with 30 tickets each week."):
             with self.subTest(text): self.assertEqual([],claims.unsupported(text,line))
-        self.assertEqual([],claims.unsupported("I kept stock lists.","Kept stock lists\n"+line),"A line that nothing is taken from does not count")
+        for text in ("I closed 30 tickets a week, and I would love to help your team.","I closed 30 tickets a week. I helped with the rest."): self.assertEqual([("soft","Helped")],claims.unsupported(text,line))
+        self.assertEqual([],claims.unsupported("I kept stock lists every week. Best regards","Kept stock lists every week\n"+line)); self.assertEqual([],claims.unsupported("I kept stock lists.","Kept stock lists\n"+line),"A line that nothing is taken from does not count")
     def test_one_question_in_two_spellings(self): self.assertEqual(claims.alike("When can you  start?"),claims.alike("WHEN can you start")); self.assertNotEqual(claims.alike("When can you start?"),claims.alike("Can you start now?"))
     def test_a_name_of_the_posting_counts_first_in_a_sentence_too(self): self.assertEqual([("name","Kubernetes")],claims.unsupported("Kubernetes is what I use.","I use Docker.",theirs={"Kubernetes"})); self.assertEqual([],claims.unsupported("Docker is what I use.","I use Docker.",theirs={"Docker"}))
 
