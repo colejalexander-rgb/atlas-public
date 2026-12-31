@@ -60,9 +60,9 @@ class Real(unittest.TestCase):
         # It cannot start, which the trial finds. The container was not touched.
         was = self.runs(); self.add("atlas/gig.py",'\nraise RuntimeError("made up")\n'); self.commit("Cannot start")
         said = self.press(); self.assertEqual(("failed","trial"),(said["last"]["outcome"],said["last"]["why"])); self.assertEqual(was,self.runs())
-        # It starts, and loses the shifts. The version before comes back with them, and with its sign-ins.
+        # It loses the shifts, but only where an owner is set, so the trial cannot see it. The version before comes back with them, and with its sign-ins.
         (self.main/"atlas/gig.py").write_text(git(self.main,"show",first+":atlas/gig.py")+"\n",encoding="utf-8")
-        text = (self.main/"atlas/app.py").read_text(encoding="utf-8"); (self.main/"atlas/app.py").write_text(text.replace("    chat.sweep()\n",'    chat.sweep()\n    with db() as c: c.execute("DELETE FROM gig_shifts")\n'),encoding="utf-8"); self.commit("Loses records")
+        text = (self.main/"atlas/app.py").read_text(encoding="utf-8"); (self.main/"atlas/app.py").write_text(text.replace("    chat.sweep()\n",'    chat.sweep()\n    if setting("OWNER_TOKEN"):\n        with db() as c: c.execute("DELETE FROM gig_shifts")\n'),encoding="utf-8"); self.commit("Loses records")
         said = self.press(); self.assertEqual(("went-back","check",first),(said["last"]["outcome"],said["last"]["why"],said["installed"]),self.log)
         self.assertEqual((first,1),(self.runs()[1],self.shifts())); self.assertIn("gig_shifts",self.log)
         # It adds a table, so it waits for a yes that says so.
