@@ -4,13 +4,15 @@ It reads nothing, stores nothing, and never goes online, buys, posts or sends an
 experiment and its records, both plain dictionaries. Money is in cents, except hourly_dollars, as in register.json.
 """
 import hashlib, json, re
+from collections import Counter
 from datetime import date, datetime
 import lab
 
 LIMITS = ("records","passes","minutes","end_date")      # hourly_dollars is the only one that may be left out
-RULES = ("question","limits","budget_dollars","continue_if","stop_if")
+RULES = ("round","question","limits","budget_dollars","continue_if","stop_if")
 COUNTED = ("owner","atlas")      # who may enter a record that counts. Atlas means a program that read an approved source
 WHO = (*COUNTED,"agent")
+ROOM = {True:1,False:2}      # how many may be on paper at once: those that need the owner's time, and those that do not (INCOME-04)
 ONLY_YOU = "every rule is met. Only the owner decides what follows"
 
 
@@ -25,8 +27,13 @@ def day(value):
 
 
 def check(experiments):
-    """What is wrong with a list of experiments, in words. The register's own rules hold too: one on paper, no budget."""
-    out = lab.check(experiments)
+    """What is wrong with a list of experiments, in words. The register's own rules hold for each of them too."""
+    out = [text for e in experiments for text in lab.check([e])]
+    ids = [e.get("id") for e in experiments]
+    out += [f"{i}: the id is used twice" for i in sorted({str(i) for i in ids if i and ids.count(i)>1})]
+    for yours,most in ROOM.items():
+        if sum(e.get("stage")=="paper" and e.get("needs_owner",True)==yours for e in experiments)>most:
+            out.append(f"Only {most} that {'needs' if yours else 'do not need'} the owner's time can be on paper at once")
     for e in experiments:
         name,limits = e.get("id") or "An experiment without an id",e.get("limits")
         if not isinstance(limits,dict): out.append(f"{name}: it has no limits"); continue
@@ -41,7 +48,7 @@ def check(experiments):
 
 
 def mark(experiment):
-    """A short mark of the rules. It changes when a rule does, and not with the name, the stage or the next step."""
+    """A short mark of the rules and the round. It changes when one of them does, and not with the name, the stage or the next step."""
     rules = {k:experiment.get(k) for k in RULES}
     return hashlib.sha256(json.dumps(rules,sort_keys=True).encode()).hexdigest()[:12]
 
@@ -70,8 +77,7 @@ def verdict(experiment,records,today):
     if bad := check([experiment]): raise ValueError(". ".join(bad))
     records = list(records)
     if isinstance(today,datetime): today = today.date()
-    ids = [called(r) for r in records if called(r)]
-    if twice := sorted({i for i in ids if ids.count(i)>1}): raise ValueError(f"The same record is there twice: {', '.join(twice)}")
+    if twice := sorted(i for i,n in Counter(map(called,records)).items() if i and n>1): raise ValueError(f"The same record is there twice: {', '.join(twice)}")
     limits,now = experiment["limits"],mark(experiment)
     need,enough,target = limits["records"],limits["passes"],limits.get("hourly_dollars")
     mine = [r for r in records if r.get("rules")==now]
