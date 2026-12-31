@@ -62,9 +62,9 @@ def lessons(c,known):
 
 def worth(p): return p["status"]=="none" and not p["duplicate_of"] and p["active"] and p["link_status"] not in ("closed","broken") and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
 def decided_since(c,since):
-    """Jobs that had no decision before today and have one now."""
+    """Jobs that had no decision before today and have one now. Adding a job is not deciding about one (JOB-16)."""
     first = {}
-    for job,what in c.execute("SELECT job_id,what FROM job_changes WHERE undone IS NULL AND at>=? ORDER BY id",(since,)):
+    for job,what in c.execute("SELECT job_id,what FROM job_changes WHERE undone IS NULL AND at>=? AND NOT EXISTS(SELECT 1 FROM job_own o WHERE o.id=job_id AND o.at=job_changes.at) ORDER BY id",(since,)):
         before,after,*_ = json.loads(what)
         if after and not before: first.setdefault(lead(c,job),after)
     return len(first)

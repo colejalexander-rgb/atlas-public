@@ -1,25 +1,25 @@
-"""The owner's accounts and transactions from SimpleFIN Bridge, which only reads. FIN-06.
+"""The owner's accounts and transactions from SimpleFIN Bridge, which only reads. FIN-06 and FIN-12.
 
 The access address holds a user and a password. It lives in bank.json beside the database, as the ChatGPT sign-in does,
 so no backup, log or answer carries it. Nothing here repeats an exception's own words, which could hold an address.
 """
 import asyncio, base64, json, logging, os, re, secrets, sys, threading
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from zoneinfo import ZoneInfo
 import httpx
 from fastapi import APIRouter, Header
 from pydantic import Field
-import bank_merge, core, ledger
+import bank_merge, bank_reads, core, ledger
 import ledger_shape as shape
 from core import Strict, authenticate, fail, note, store
 from settings import database
 
 router = APIRouter(prefix="/v1/bank")
 HOSTS = ("bridge.simplefin.org","beta-bridge.simplefin.org")
-EVERY,PAUSE,DAY,A_DAY = 6*3600,300,86400,20      # seconds between syncs by itself and by hand, and the most in a day
-DAYS,FARTHEST = 44,89            # how far back a sync asks: usually, and at most after a long break. SimpleFIN allows 45 and 90 with today
+EVERY,PAUSE,DAY,A_DAY = 6*3600,300,86400,20      # seconds between syncs by itself and by hand, and the most in a day. One of them may ask twice
+AHEAD = 60                       # seconds a time may lie in the future. A later one is from a clock that ran ahead
 MOST = 25<<20                    # bytes in one answer
 LONGEST = 60                     # seconds one call may take in all
 LOOK = 60                        # seconds between two looks at the clock
@@ -54,10 +54,14 @@ def save(data):
         finally: new.unlink(missing_ok=True)
 
 def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
+def lately(t): return isinstance(t,(int,float)) and core.now()-DAY<t<=core.now()+AHEAD
 def times(data):
     """When the syncs of the last day began."""
     given = data.get("times")
-    return [t for t in given if isinstance(t,(int,float)) and t>core.now()-DAY] if isinstance(given,list) else []
+    return [t for t in given if lately(t)] if isinstance(given,list) else []
+def counted(data):
+    """What of the day stays when the owner disconnects: how often Atlas asked."""
+    return dict(times=times(data),**(dict(wide=data["wide"]) if lately(data.get("wide")) else {}))
 def wait(data,first=False):
     """The time from which another sync may begin. first leaves out the pause between two."""
     done = times(data)
@@ -128,46 +132,77 @@ def clean(text,hide=()):
     text = re.sub(r"\S*(?:://|www\.|@)\S*|\b[\w-]+(?:\.[\w-]+)+(?::\d+)?/\S*|\b[\w-]+\.(?:com|org|net|io|us|bank|gov|edu|co)\b","(address)",text)
     return " ".join("".join(x if x.isprintable() else " " for x in text).split())[:200]
 
+def day(at): return datetime.fromtimestamp(at,timezone.utc).date()
+def about(c): return c.execute("SELECT synced,reads FROM ledger_about").fetchone()
 def since(at):
-    """The first day to ask for: far enough back to join on to the newest row, with a week to spare."""
-    today = datetime.fromtimestamp(at,timezone.utc).date()
-    with store(False,patient=True) as c: newest = c.execute("SELECT max(day) FROM ledger_transactions WHERE source='simplefin'").fetchone()[0]
-    try: gap = (today-datetime.fromisoformat(newest).date()).days+7
-    except (TypeError,ValueError): gap = FARTHEST
-    return (today-timedelta(days=min(FARTHEST,max(DAYS,gap)))).isoformat()
+    """The first day to ask for. All that can be had, if there is nothing yet that it has to join on to."""
+    with store(False,patient=True) as c: held = about(c)[0] or c.execute("SELECT 1 FROM ledger_transactions WHERE source IN ('simplefin','history-csv') LIMIT 1").fetchone()
+    return bank_reads.back(day(at),bank_reads.USUAL if held else bank_reads.FARTHEST)
+def held(at):
+    with store(False,patient=True) as c: return ledger.held(c),bank_reads.load(about(c)[1],day(at))
+def further(result,start_day,at):
+    """The day to ask from a second time, for an account that answers again after a break, or None."""
+    files,reads = held(at)
+    try: answered = bank_reads.full(files,result,start_day,day(at),reads)
+    except shape.Problem: return None      # apply() says what is wrong with the answer
+    return bank_reads.further(answered,start_day,day(at),reads)
+def look_back(given,start_day,at,mine):
+    """The second answer and None, or None and why there is none. Nothing at all if the owner disconnected or a day has not passed."""
+    try:
+        with _lock:
+            data = load()
+            if mine!=_ends or lately(data.get("wide")): return None,None
+            save({**data,"wide":at})      # before asking, so that an answer that breaks something is not asked for again at once
+        return fetch(given,start_day),None
+    except Trouble as e: return None,str(e)
+    except Exception as e: print("Bank sync failed:",type(e).__name__,file=sys.stderr); return None,"Something went wrong"
 
-def apply(result,start_day,at,zone,hide):
-    """Merge the answer into the records, all of it or nothing. The summary, with its texts cleaned."""
+def apply(result,start_day,at,zone,hide,second=False,short=None):
+    """Merge the answer into the records, all of it or nothing. The summary, with its texts cleaned. second is for one
+    that brings a notice which the first did not, and short says why Atlas could not ask further back."""
     with store() as c:
         # From nothing, the smallest set of files that ledger_shape takes.
         files = ledger.held(c) or {shape.RECORDS:dict(accounts={},transactions={})}
         new,summary = bank_merge.merge(files,result,start_day,datetime.fromtimestamp(at,timezone.utc),zone)
         rows,kept = shape.lay(new)
         if lost := shape.emptied(files,new)[0]: raise shape.Problem(f"The bank's answer would empty what Atlas holds: {', '.join(lost)}")
+        reads = bank_reads.load(about(c)[1],day(at))
+        answered = bank_reads.full(files,result,start_day,day(at),reads,not second)
+        reads,said,left = bank_reads.settle(files,new,result,answered,start_day,day(at),reads,bank_reads.reach(result,start_day) if second else start_day,
+            summary.pop("left",()),summary.pop("double",()))
+        if short: said.append(f"Asking the bank further back did not work. {short}")
         ledger.keep(c,rows,kept)
         if shape.differences(new,ledger.held(c)): raise shape.Problem("Atlas cannot give these records back unchanged")
-        c.execute("UPDATE ledger_about SET imported=?,synced=?",(iso(at),iso(at)))
-        summary = {**summary,"warnings":[clean(w,hide) for w in summary["warnings"][:10]]}
-        note(c,"owner","bank:sync",{k:v for k,v in summary.items() if k!="warnings"})
+        c.execute("UPDATE ledger_about SET imported=?,synced=?,reads=?",(iso(at),iso(at),json.dumps(reads)))
+        summary = {**summary,"left":[dict(say=clean(x["say"],hide),rows=x["rows"]) for x in left],"warnings":[clean(w,hide) for w in [*said,*summary["warnings"][:10]]]}
+        note(c,"owner","bank:sync",{k:v for k,v in summary.items() if k not in ("warnings","left")})
     return summary
 
 def sync(mine):
     with _lock:
         if mine!=_ends: return
         data = load()
-    given,hide,why,summary = data.get("access"),(),None,None
+    given,hide,why,summary,wider,short = data.get("access"),(),None,None,None,None
     at = core.now()
     try:
         hide = access(given)[1]
         zone = ZoneInfo(data["zone"])
         start_day = since(at)
         result = fetch(given,start_day)      # the database is not held while SimpleFIN is asked
+        if far := further(result,start_day,at): wider,short = look_back(given,far,at,mine)
     except Trouble as e: why = str(e)
     except Exception as e: why = "The sync failed"; print("Bank sync failed:",type(e).__name__,file=sys.stderr)
     with _lock:
         if mine!=_ends: return
         if why is None:
-            try: summary = apply(result,start_day,at,zone,hide)
+            try:
+                if wider:
+                    files,reads = held(at)
+                    try:
+                        if bank_reads.weaker(files,result,start_day,wider,far,day(at),reads): short = "The second answer lacked something that the first one had"
+                        else: summary = apply(wider,far,at,zone,hide,not bank_reads.general(result))
+                    except shape.Problem as e: short = clean(e,hide)
+                summary = summary or apply(result,start_day,at,zone,hide,short=short)
             except shape.Problem as e: why = clean(e,hide)
             except Exception as e: why = "Atlas could not store the bank's answer"; print("Bank sync failed:",type(e).__name__,file=sys.stderr)
         done = dict(last_try=dict(at=iso(at),ok=why is None,why=why and why+". No record was changed"))
@@ -238,7 +273,7 @@ def connect(req:Connect,authorization:str|None=Header(None)):
         except Trouble as e: fail(422,str(e))
         with _lock:
             if mine!=_ends: fail(409,"You disconnected meanwhile. Nothing was kept")
-            save(dict(access=given,zone=req.zone,since=iso(core.now()),times=times(load())))
+            save(dict(access=given,zone=req.zone,since=iso(core.now()),**counted(load())))
             start(first=True)
         noted("bank:connect")      # after the access is safe, as the token is used up by now
     finally: _connecting.release()
@@ -255,6 +290,6 @@ def disconnect(req:Nothing,authorization:str|None=Header(None)):
     owner(authorization)
     with _lock:
         _ends += 1
-        save(dict(times=times(load())))      # the day's count stays
+        save(counted(load()))
     noted("bank:disconnect")
     return status()

@@ -155,6 +155,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-03](process/specs/FIN-03.md) | Bills, budget, missed payments and how long the cash lasts, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
 | [FIN-06](process/specs/FIN-06.md) | Live bank data through SimpleFIN Bridge, connected by the owner | FIN-01, FIN-05 |
 | [FIN-07](process/specs/FIN-07.md) | The owner changes transactions, limits, commitments, bills and accounts, with undo | FIN-04, FIN-05, FIN-06 |
+| [FIN-12](process/specs/FIN-12.md) | The weeks a bank missed come in when it answers again, and the page says which days cannot | FIN-06 |
 | [FIN-08](process/specs/FIN-08.md) | What a month costs and brings in and where that is heading, what each day cost and how much is left per day. The arithmetic | FIN-02, FIN-03, FIN-07 |
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
 | [FIN-10](process/specs/FIN-10.md) | What came in, went out and was kept in each month, with the savings rate | FIN-08, FIN-09 |
@@ -186,6 +187,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [JOB-12](process/specs/JOB-12.md) | At most five jobs a day to decide about, one at a time, what to do next, and where each application stands | JOB-06, JOB-09. The owner's plan of 30 December |
 | [JOB-13](process/specs/JOB-13.md) | The limits of the job search, changed on the page and tried before they are saved: pay, drive, years and titles | JOB-09, JOB-12. The owner's plan of 30 December |
 | [JOB-14](process/specs/JOB-14.md) | One page to apply from: which resume and why, answers to copy, the posting as it read, and a follow-up note. Atlas sends nothing | JOB-06, JOB-09, JOB-12. The owner's plan of 30 December |
+| [JOB-16](process/specs/JOB-16.md) | A job the owner found, added by its link or by typing it, rated at once and ready to apply for | JOB-07, JOB-09, JOB-12, JOB-14. The owner's plan of 30 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
 | [UPDATE-01](process/specs/UPDATE-01.md) | The installed Atlas follows main by itself while nobody uses it, or at the press of a button, and takes back a version that does not work | DESKTOP-01. Cole's request of 30 December. The owner's yes before it is installed, and again before it is switched on |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |

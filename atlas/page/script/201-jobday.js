@@ -47,13 +47,14 @@ function drawJobs(fresh){
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
- const own={limits:limitBox,apply:applyBox}[jobs.view]      // these keep their fields while the rest is drawn again
+ const own={limits:limitBox,apply:applyBox,add:addBox}[jobs.view]      // these keep their fields while the rest is drawn again
  if(own)body.push(own())
  else if(jobs.view!=='all'){
   if(jobs.lost)body.push(el('p',(d?'Not updated. This was read at '+jobs.read+'. ':'Your jobs for today could not be read. ')+jobs.lost),jobButton('Try again',()=>loadJobs()))
   if(d)body.push(...jobAge(d),...{today:jobToday,decide:jobDecide,applied:jobApplied}[jobs.view](d))
   else if(!jobs.lost)body.push(el('p','Looking for today’s jobs…'))
  }
+ else if(d)body.push(jobRowOf(jobButton('Add a job',openAdd,'add')))
  row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(!own||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
  if(held&&document.activeElement!==held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobDay.querySelector('.jobtitle');to?.focus({preventScroll:true})}
 }
@@ -113,7 +114,7 @@ const jobMore=()=>{jobs.goal=jobs.data.decided+5;jobs.told={};jobs.view='decide'
 function jobToday(d){
  const n=d.picks.length,top=el('div',''),words=el('div',''),title=el('h3',n?many(n,'job')+' worth your time today':d.decided?'Done for today':'No new job is worth your time today');top.className='jobtop';words.className='jobwords';title.className='jobtitle';title.tabIndex=-1;title.key='title'
  words.append(title,el('p',n?'Nearer to you is a better match, larger is better pay, hollow is pay unknown and green was found today.':d.decided?'You decided about '+many(d.decided,'job')+'. '+(d.waiting?many(d.waiting,'more is','more are')+' worth a look.':'Nothing else is worth a look right now.'):jobNone(d)))
- const go=n?jobButton(d.decided?'Go on deciding':'Start deciding',()=>{turnJobs('decide');jobFocus()},'start'):d.waiting?jobButton('Show five more',jobMore,'more'):null;if(go)go.className='solid';words.append(jobRowOf(...(go?[go]:[]),jobButton('Your limits',openLimits,'limits')))
+ const go=n?jobButton(d.decided?'Go on deciding':'Start deciding',()=>{turnJobs('decide');jobFocus()},'start'):d.waiting?jobButton('Show five more',jobMore,'more'):null;if(go)go.className='solid';words.append(jobRowOf(...(go?[go]:[]),jobButton('Add a job',openAdd,'add'),jobButton('Your limits',openLimits,'limits')))
  top.append(words);if(n)top.append(jobMap(d.picks))
  const way=el('dl','');way.className='jobway'
  for(const [k,name] of [['found','held'],['worth','worth a look'],['applied','applied'],['answered','answered'],['offers',d.way.offers===1?'offer':'offers']]){const x=el('div',''),v=el('dd',d.way[k].toLocaleString('en-US'));x.append(el('dt',name),v);way.append(x)}
@@ -221,4 +222,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetAdd();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
