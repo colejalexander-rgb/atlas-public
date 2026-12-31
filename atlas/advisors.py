@@ -297,7 +297,7 @@ def brief(c,q):
 def listing(authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        return dict(advisors=[show(c,n) for n in LABELS],agreement=AGREEMENT,questions=[brief(c,q) for q in rows(c,"1 ORDER BY seq DESC LIMIT 50")])
+        return dict(advisors=[show(c,n) for n in LABELS],agreement=AGREEMENT,questions=[dict(brief(c,q),opening=screen.tidy(q["text"][:200])[:90]) for q in rows(c,"1 ORDER BY seq DESC LIMIT 50")])
 @router.get("/next")
 def upcoming(authorization:str|None=Header(None)):
     """For the worker that asks Fable: the question it may begin now, and else why none."""

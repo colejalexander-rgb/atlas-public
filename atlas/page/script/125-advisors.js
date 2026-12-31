@@ -91,7 +91,7 @@ function advisorParts(){
 function exact(title,text,key){const pre=el('pre',text);pre.tabIndex=0;pre.key=key;pre.role='region';pre.ariaLabel=title;return [el('h4',title),pre]}
 function questionRow(q){
  const n=q.question,label=q.advisor==='fable'?'Fable':'Astra',held=advisors.open.get(n),d=held?.data
- const row=item('Question '+n+' to '+label,ASKED[q.state]||q.state,causeWords(q)+' · '+moment(q.asked_epoch),q.why&&dotted(q.why),q.state==='answered'&&'Answered by '+q.answered_by+', '+moment(q.ended_epoch))
+ const row=item('Question '+n+' to '+label,ASKED[q.state]||q.state,q.opening,causeWords(q)+' · '+moment(q.asked_epoch),q.why&&dotted(q.why),q.state==='answered'&&'Answered by '+q.answered_by+', '+moment(q.ended_epoch))
  row.className='item is-'+q.state
  const press=(text,key,run)=>{const b=el('button',text);b.key=key;b.onclick=run;b.style.margin='4px 8px 4px 0';return b}
  const read=press((held?'Hide':'Read')+' question '+n,'read '+n,()=>{held?advisors.open.delete(n):advisors.open.set(n,{});drawAdvisors();readOpen()});read.ariaExpanded=String(!!held)
