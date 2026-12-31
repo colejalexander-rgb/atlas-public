@@ -534,6 +534,15 @@ class Gaps(BankCase):
         self.short = lambda start:httpx.Response(200,json=self.said(int(self.clock-60*bank.DAY)))
         self.assertEqual([44,88],self.last()); self.assertEqual(since,self.reads()[B]["read"]); self.assertIn("Second checking: transactions from before",self.warnings()[0])
         self.short = None; self.after(1); self.assertEqual((self.day(),0,[]),(self.reads()[B]["read"],self.lost(B),self.warnings()))      # the next day brings the rest
+    def test_an_account_of_an_unknown_kind_does_not_decide(self):
+        """GAP-1: neither an impossible date nor a very old row there hides that the others were shortened."""
+        self.connect(); self.out = {"c2"}; since = self.day(); self.after(81); self.out = set()
+        for posted in (10**15,int(self.clock-88*bank.DAY)):
+            with self.subTest(posted):
+                other = dict(id="z1",conn_id="c1",name="Made up fund",balance="1.00",transactions=[dict(id="z",amount="1.00",posted=posted,description="Made up")])
+                def short(start): said = self.said(int(self.clock-60*bank.DAY)); said["accounts"].append(other); return httpx.Response(200,json=said)
+                self.short = short; bank.save({**bank.load(),"wide":0}); self.assertEqual([44,88],self.last())
+                self.assertEqual(since,self.reads()[B]["read"]); self.assertEqual(1,len(self.warnings())); self.assertIn("Second checking: transactions from before",self.warnings()[0])
     def late(self,days,quiet=()):
         """A longer answer in which the second bank gives this many days only, after a break of 70. quiet: days back without a row."""
         self.connect(); self.out = {"c2"}; self.after(70); self.out = set(); real = self.account

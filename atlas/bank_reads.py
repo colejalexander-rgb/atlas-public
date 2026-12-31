@@ -57,14 +57,14 @@ def weaker(files,first,start,second,far,today,reads):
     given = lambda result:{id:{r["id"] for r in rows if not bank_merge.truthy(r.get("pending"))} for id,_,rows in bank_merge.answer(result)}
     one,two = given(first),given(second)
     return any(id not in two or rows-two[id] for id,rows in one.items())
-def reach(files,result,start):
+def reach(files,result,start,answered):
     """The day the longer answer goes back to. The bank may have shortened it. It says so in a notice about the whole of it, or
-    rows from before its oldest one are held here and it lacks them all."""
-    given = bank_merge.answer(result)
-    oldest = min((d for _,_,rows in given for r in rows if (d := bank_merge.day(r.get("posted"),timezone.utc))),default=start)
+    rows from before its oldest one are held here and it lacks them all. Only the accounts in answered count: Atlas does not
+    check the rows of one that is left out or of an unknown kind."""
+    oldest = min((d for id,_,rows in bank_merge.answer(result) if id in answered for r in rows if (d := bank_merge.day(r.get("posted"),timezone.utc))),default=start)
     if oldest<=back(date.fromisoformat(start),-SPARE): return start
-    ids,held = {id for id,_,_ in given},((files.get(RECORDS) or {}).get("transactions") or {}).values()
-    lacks = any(r.get("source")=="simplefin" and r.get("status")!="pending" and r.get("accountId") in ids and start<=(real(r.get("postedAt")) or r["date"])<oldest for r in held)
+    held = ((files.get(RECORDS) or {}).get("transactions") or {}).values()
+    lacks = any(r.get("source")=="simplefin" and r.get("status")!="pending" and r.get("accountId") in answered and start<=(real(r.get("postedAt")) or r["date"])<oldest for r in held)
     return oldest if general(result) or lacks else start
 def hole(rows):
     """The days between one account's oldest row in the longer answer and the row Atlas holds before it, as (from, to). None if
