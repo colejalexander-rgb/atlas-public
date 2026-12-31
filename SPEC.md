@@ -17,7 +17,7 @@ Scope follows development roadmap v9. Record the commit, environment and evidenc
 | The owner can stop everything | One switch ends running work, refuses new work, refuses every scoped identity and cancels approvals. Status readings still arrive. It survives a restart and works from an old page. Resuming needs the current page. |
 | Approvals are narrow | An approval covers one identity, one action and one device state, once, for at most an hour. An expired, used, denied or mismatched approval is refused. Replaying the request returns the first result without acting again. |
 | Work is isolated and reviewable | atlas/isolated.py runs a scripted worker in its own Git worktree of a disposable repository without remotes. Atlas shows the diff, the test's exit code and the log. A pass needs a change, a passing test and untouched protected files. A failure followed by a passing retry counts as one accepted feature. Cancelling kills the work. |
-| Providers stay off | The owner's chat (CHAT-01) is the one exception: switched on, it sends the owner's own messages to ChatGPT. For agents, Codex and Claude Code share one adapter interface, tested with fake_provider.py only. No setting can start a real program. Each provider is off until the owner switches it on. Used-up allowance, an API key, extra paid usage, or output that does not prove the subscription covered the work pauses it. Only the owner resumes, even after the reset time. A pause does not use up an attempt. |
+| Providers stay off | The owner's chat (CHAT-01) is the one exception: switched on, it sends the owner's own messages to ChatGPT. An advisor (ADVISE-01) may use its sign-in for a few counted questions a week, once the owner has agreed to that. For agents, Codex and Claude Code share one adapter interface, tested with fake_provider.py only. No setting can start a real program. Each provider is off until the owner switches it on. Used-up allowance, an API key, extra paid usage, or output that does not prove the subscription covered the work pauses it. Only the owner resumes, even after the reset time. A pause does not use up an attempt. |
 | Bad input is refused, not fatal | Malformed text, numbers too large to store and dates outside 2000 to 2100 get a 422 that does not repeat the input. Nothing is stored and the overview keeps working. |
 | Alerts are few and honest | A problem is told once, however often it repeats. Recovery is told after ten clear minutes. A service that vanishes from the readings stays open and unknown: it ends when seen running for ten minutes, after 24 hours missing (told as no longer checked, never as recovered) or when the owner removes the host. Problems found together share one notice. A planned shutdown holds only the host's silence, and status still reads unknown. Notices are stored and shown, never sent. |
 | Home and media services stay off | Home Assistant and Jellyfin start only when their Compose profile is named. They answer on their own computer only by default, have memory limits, and media is read-only. Syntax checked; never started. |
@@ -157,6 +157,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-08](process/specs/FIN-08.md) | What a month costs and brings in and where that is heading, what each day cost and how much is left per day. The arithmetic | FIN-02, FIN-03, FIN-07 |
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
 | [FIN-10](process/specs/FIN-10.md) | What came in, went out and was kept in each month, with the savings rate | FIN-08, FIN-09 |
+| [FIN-11](process/specs/FIN-11.md) | When each loan is paid off, what a larger payment changes, and the cash over 24 months with every loan in it until it is paid | FIN-02, FIN-03 |
 | [SUBS-01](process/specs/SUBS-01.md) | Which charges come again and again, which cost more than a year ago and which are easy to have forgotten, with the reason. The arithmetic | FIN-02, FIN-03, FIN-08 |
 | [SUBS-02](process/specs/SUBS-02.md) | Subscriptions, price rises and charges worth a look on the Finance page | FIN-09, SUBS-01 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |
@@ -211,6 +212,23 @@ The first build stage installs Git into the same pinned Python image Atlas runs 
 The chart never stops a build. When Git cannot be fetched from the mirror in time, or the copy has no full history, the build goes on. Under Development it then shows the recorded figures, with their revision and date, and says that this copy could not count its own history. The next build of a changed copy tries again. After a failed first try, each such build downloads Git again until the build cache is cleared. A mirror that never answers holds a build for four minutes at most. The build is handed only the files .dockerignore names, never a whole folder apart from Git's history, so atlas/.env and other private files stay out of it.
 
 Check with process/test_loc.py, process/test_copies.py, atlas/test_ui.cjs, atlas/smoke_fuel.py and the image job at GitHub, which checks that the image holds a count of the commit it built.
+
+## LOC-01 v3
+
+31 December 2026. Refines v2. Requested by the owner on 31 December 2026: the chart follows commits at GitHub and does not wait for an update of Atlas.
+
+**Outcome.** Within about ten minutes of a merge to main, Development shows the new count, when GitHub was last checked and which revision the running copy was built from.
+
+- The pull request reader of DEV-02 does the work in its ten-minute run. It fetches main of colejalexander-rgb/atlas-public over https, without a key, into a bare copy beside its state file, and counts it with the installed process/loc.py. What it fetches is only read by Git. Nothing in it is run or checked out.
+- It does this only while that project is on the owner's list in Atlas. Taking it off the list, or disabling the task, stops it.
+- It sends numbers alone to POST /v1/usage/code with its sign-in that can only report. Atlas refuses them unless live readings are on, and checks their shape and size. Atlas still calls no outside service and holds no history.
+- Atlas keeps the last count in memory only. Of that and the built count, the one whose revision is newer is shown. After a restart the built count shows until the next run.
+- A fetch or count that fails leaves the pull request list as it is, adds its reason to the reader's log and leaves the last count with its time. After an hour without one the page says since when GitHub has not been checked.
+- The first fetch is about 15 MB, later ones only what is new. It counts again only when main moved, which takes a few seconds of processor time.
+
+Not included: a webhook, a token, a change to a workflow or to GitHub's settings, or a new scheduled task. To undo, revert the change. No data moves.
+
+Check with linux/test_changes_reader.py, atlas/test_usage.py and atlas/test_ui.cjs.
 
 ## AG5a local reports v1
 
