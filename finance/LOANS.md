@@ -30,8 +30,8 @@ It is the runway as it is, with a planned cancellation still counted. Only the l
 | Its end is known | Its own payments, until the last. One that is due today and was not seen is taken off at once |
 | It is paid off | Nothing, also when a commitment pays it. If clearly more was paid than was left, the commitment stays, with a doubt |
 | It is never paid off, or later than in 24 months | Its payment for all 24 months |
-| Its end is not known | The commitment that pays it, or else its payment, for all 24 months, with a doubt |
-| Its payment or due day is not known either, and no commitment pays it | Nothing, with a doubt and a line on the card |
+| Its end is not known | Its payment for all 24 months, with a doubt. On the 1st if its due day is not known |
+| Its payment is not known either | Nothing, with a doubt and a line on the card |
 
 In `goingOn` no loan stops. The commitment of a loan that is paid off is still in it.
 
@@ -39,13 +39,13 @@ In `goingOn` no loan stops. The commitment of a loan that is paid off is still i
 
 A commitment has to point to the loan and have its amount. A rent, an insurance or a second contract can name the same lender, and taking one of those for the loan would make the cash look better than it is.
 
-It points to a loan by its text, if that is in one of the loan's own texts or its lender, or the other way around, in whole words, or by a charge that the records matched to the loan. An everyday bank word does not count. A commitment of the kind loan that does neither can still point to one by the same name or amount, with a doubt.
+It points to a loan by its text, if that is in one of the loan's own texts or its lender, or the other way around, in whole words, or by a charge that the records matched to the loan. An everyday bank word does not count. A commitment of the kind loan that does neither, and was never seen in the records, can still point to one by the same name or amount, with a doubt. One that was seen without a match is another loan.
 
 | The commitment's amount for a month | Then |
 |---|---|
-| Kind loan, within 5 percent or 25.00 of the loan's payment | It pays the loan |
+| Kind loan, within 5 percent of the loan's payment, 25.00 at most, or within 1.00 | It pays the loan. A difference of more than 1 percent and 1.00 is a doubt |
 | Two or more of the kind loan that come to it together | They pay the loan |
-| Kind loan, up to a quarter off, and it names the loan | It pays the loan, with a doubt. The loan's own amount is used |
+| Kind loan, up to a quarter off, and it names a loan that is not paid off | It pays the loan, with a doubt. The loan's own amount is used |
 | Another kind, within 1 percent or 1.00 | It pays the loan, with a doubt |
 | Anything else | It stays, the loan is counted too, and a doubt says that this may be too much |
 

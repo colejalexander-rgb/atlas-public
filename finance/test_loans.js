@@ -141,7 +141,10 @@ test("LOAN-4 a payment due today, a paid loan and one whose commitment is cancel
 test("LOAN-4 other amounts than the loan's", () => {
   const cash = (more) => work({ items: [item(), pays(more)] }).cash, f = cash({ amount: 350 });
   assert.equal(f.value.withEnds.left, 1600); says(f, /^Boat payment comes to \$350\.00 a month, but Boat is paid with \$300\.00\. The cash uses the second amount\.$/);
-  quiet(cash({ amount: 320 }), /comes to/);
+  quiet(cash({ amount: 303 }), /comes to/); says(cash({ amount: 320 }), /comes to \$320\.00/);
+  // 55.00 is within 25.00 of 30.00 and still not that payment, and 44.00 is not the 20.00 of a loan that is over.
+  const small = work({ list: [loan({ monthlyPayment: 30, startingBalance: 300 })], items: [pays({ amount: 55 })] }).cash; assert.deepEqual([small.value.withEnds.left, small.value.loans[0].by], [5000 - 300 - 24 * 55, null]);
+  assert.equal(work({ list: [loan({ monthlyPayment: 20, startingBalance: 0 })], items: [pays({ amount: 24 })] }).cash.value.withEnds.left, 5000 - 24 * 24);
   // Too far off to be sure: both are counted.
   for (const amount of [200, 400]) { const both = cash({ amount, dueDay: 9 }); says(both, /^Boat payment could be a payment of Boat, but comes to \$\d00\.00 a month/); assert.equal(both.value.loans[0].by, null); assert.equal(both.value.withEnds.runsOutOn < "2028-12-29" || both.value.withEnds.left < 1600, true); }
 });
@@ -158,7 +161,7 @@ test("LOAN-5 two loans of one lender are told apart by the amount", () => {
   const barn = pays({ id: "q", name: "Barn payment", amount: 200, dueDay: 20 });
   assert.deepEqual(by(TWO, pays(), barn), [all, [["Barn", "Barn payment"], ["Boat", "Boat payment"]]]); assert.deepEqual(by(TWO, barn, pays()), by(TWO, pays(), barn));
   // The same amount twice: it does not matter which one it is, both loans are in it once. A second commitment does not hide the only loan.
-  assert.equal(by([loan(), loan({ id: "m", name: "Barn" })], pays())[0], 5000 - 2400 - 2000);
+  assert.deepEqual(by([loan(), loan({ id: "m", name: "Barn" })], pays()), [5000 - 2400 - 2000, [["Barn", "Boat payment"], ["Boat", null]]]);
   const twice = work({ items: [item(), pays(), pays({ id: "q", name: "Other loan" })], ledger: "20000.00" }).cash; assert.equal(twice.value.withEnds.left, 20000 - 2400 - 1000 - 24 * 300); says(twice, /^Other loan is entered as a loan, but fits no loan here that is still without its commitment/);
 });
 test("LOAN-5 a rent, an insurance or a part of a word is no loan payment", () => {
@@ -187,10 +190,29 @@ test("LOAN-5 a text that is only in the lender, or a charge without any text", (
   assert.equal(work({ list: [loan({ matchText: "", lender: "Broomfield" })] }).cash.value.loans[0].by, null);   // "room" is no word of it
 });
 test("LOAN-5 a commitment called a loan that fits none by its text", () => {
-  const alike = work({ items: [item(), pays({ match: "" })] }).cash; says(alike, /^Boat payment is taken for the payment of Boat by its name or amount only\.$/); assert.equal(alike.value.withEnds.left, 1600);
+  const alike = work({ items: [item(), pays({ match: "" })] }).cash; says(alike, /^Boat payment is taken for the payment of Boat by its name or amount only\./); assert.equal(alike.value.withEnds.left, 1600);
   says(work({ items: [item(), pays({ match: "", name: "Boat", amount: 350 })] }).cash, /^Boat could be a payment of Boat, but comes to/);
   const other = work({ items: [item(), pays({ amount: 40, match: "kite boat" })] }).cash;
   says(other, /is entered as a loan, but fits no loan here/); assert.deepEqual([other.value.loans[0].by, other.value.withEnds.left], [null, 5000 - 2400 - 1000 - 960]);
+});
+test("LOAN-5 a loan with about the same amount is not this one", () => {
+  // The other loan is seen every month under a name of its own, so it stays, also when the loan here is over.
+  const rows = MONTHS.map((month) => row(`k${month}`, "310.00", "Kite auto", `2026-${month}-09`)), car = pays({ name: "Car loan", amount: 310, dueDay: 9, match: "kite auto" });
+  const live = work({ ledger: "20000.00", rows, items: [item(), car] }).cash; assert.deepEqual([live.value.withEnds.left, live.value.loans[0].by], [20000 - 2400 - 1000 - 24 * 310, null]); says(live, /^Car loan is entered as a loan, but fits no loan here/);
+  for (const more of [{}, { match: "" }]) assert.equal(work({ ledger: "20000.00", rows, list: [loan({ startingBalance: 0 })], items: [item(), { ...car, ...more }] }).cash.value.withEnds.left, 20000 - 2400 - 24 * 310);
+  says(work({ items: [pays({ match: "" })] }).cash, /If it is another loan, it is missing in the cash\.$/);
+});
+test("LOAN-5 which of several commitments it is", () => {
+  const by = (items, more = {}) => work({ items, ...more }).cash.value.loans[0].by;
+  assert.equal(by([item({ amount: 300, match: "example lender" }), pays()]), "Boat payment");   // the kind loan comes first
+  assert.equal(by([pays({ id: "q", name: "Other", amount: 310 }), pays()]), "Boat payment");     // then the closest amount
+  const rows = [row("p", "300.00", "Kite boat", "2026-12-22", { loanId: "l" })];
+  assert.equal(by([pays({ id: "q", name: "Other" }), pays({ amount: 305, match: "kite boat" })], { rows }), "Boat payment");   // but a charge is worth more
+  assert.equal(by([item({ amount: 306, match: "example lender" })]), null);                       // another kind has to be closer
+  assert.equal(by([pays({ name: "Boat", amount: 150, match: "" }), pays({ id: "q", name: "Boat", amount: 150, match: "" })]), null);   // two halves have to name it
+});
+test("LOAN-6 two entries with one ID", () => {
+  const f = work({ data: { manualLoans: { x: loan(), y: loan({ apr: "", startingBalance: 500 }) } } }).loans; assert.equal(f.value.rows.length, 1); assert.equal(f.value.rows[0].value.balance, 1000); says(f, /1 loan\(s\) could not be read/);
 });
 test("LOAN-5 a text that fits while its charges never did", () => {
   const rows = MONTHS.map((month) => row(`q${month}`, "300.00", "Example Lender", `2026-${month}-05`)), f = work({ list: [loan({ accountId: "b" })], rows, items: [item(), pays()] });
@@ -205,17 +227,20 @@ test("LOAN-6 a loan that lacks something is Not known by itself", () => {
   for (const apr of ["", undefined, "some", -1, 101]) assert.deepEqual(why({ apr }), ["Boat has no interest rate that can be right.", "Boat open"]);
   assert.deepEqual(why({ monthlyPayment: "" }), ["Boat has no monthly payment, and no payment was seen.", "Boat out"]);
   assert.deepEqual(why({ monthlyPayment: -300 }), ["Boat has no monthly payment that can be right, and no payment was seen.", "Boat out"]);
-  assert.deepEqual(why({ dueDay: "" }), ["Boat has no due day, and no payment was seen to take it from.", "Boat out"]);
+  assert.deepEqual(why({ dueDay: "" }), ["Boat has no due day, and no payment was seen to take it from.", "Boat open"]);
 });
 test("LOAN-6 a commitment of a loan whose end is not known goes on", () => {
   const f = work({ list: [loan({ apr: "" })], items: [item(), pays()] }).cash;
-  assert.equal(f.value.withEnds.runsOutOn, "2028-01-05"); says(f, /^When Boat is paid off is not known, so Boat payment is counted for all 24 months, which may be too long\.$/);
+  assert.equal(f.value.withEnds.runsOutOn, "2028-01-05"); says(f, /^When Boat is paid off is not known, so its \$300\.00 a month is counted for all 24 months, which may be too long\.$/);
+  // The larger amount of the two, and today's payment too.
+  const less = work({ list: [loan({ apr: "", dueDay: 30 })], items: [pays({ amount: 230, dueDay: 30 })], ledger: "9000.00" }).cash; assert.deepEqual([less.value.dueToday, less.value.withEnds.left], [300, 9000 - 24 * 300]); says(less, /comes to \$230\.00 a month, but Boat is paid with \$300\.00/);
 });
 test("LOAN-6 a loan whose end is not known is not dropped from the cash", () => {
   const f = work({ list: [loan({ apr: "" })] }).cash;
   assert.deepEqual([f.value.withEnds, f.value.goingOn.runsOutOn, f.value.loans[0].unknown], [f.value.goingOn, "2028-01-05", true]); says(f, /^When Boat is paid off is not known, so its \$300\.00 a month is counted for all 24 months, which may be too long\.$/);
   assert.equal(work({ list: [loan({ apr: "", dueDay: 30 })] }).cash.value.dueToday, 300);
-  says(work({ list: [loan({ dueDay: "" })] }).cash, /^Boat is not counted in the cash, because its payments are not known\.$/);
+  says(work({ list: [loan({ monthlyPayment: "" })] }).cash, /^Boat is not counted in the cash, because its payments are not known\.$/);
+  const day = work({ list: [loan({ dueDay: "" })] }).cash; says(day, /Its day is not known either, so the 1st is used\.$/); assert.equal(day.value.withEnds.runsOutOn, "2028-01-01");
   assert.deepEqual(work({ list: [loan({ startingBalance: 0, balanceAsOf: "" })] }).cash.value.leftOut, []);   // nothing was owed
 });
 test("LOAN-6 more paid than was left is no quiet end", () => {

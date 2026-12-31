@@ -17,6 +17,8 @@
   const MOST_EXTRA = 10000000;
   const WARNINGS = ["charged_after_cancel", "payment_not_seen", "card_gap"];   // of the runway, as things that could make it wrong
 
+  // Whether a commitment has a loan's amount. Closer than for a last payment, because it decides what is left out of the cash.
+  const alike = (amount, payment) => Math.abs(amount - payment) <= Math.min(SAME_AMOUNT, Math.max(1, payment * SAME_SHARE));
   const near = (left, right) => roundCents(Math.abs(left - right)) <= roundCents(Math.max(SAME_AMOUNT, right * SAME_SHARE));
   const plain = (text) => normalizeText(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const within = (text, part) => part !== "" && ` ${text} `.includes(` ${part} `);
@@ -68,7 +70,7 @@
     const { today } = base, unknown = [], found = loanDoubts({ [loan.id]: raw }, [loan], new Map([[loan.id, payments]]), [], today);
     const say = (text) => found.push(issue("loan_schedule", text)), lack = (text) => unknown.push(`${loan.name} ${text}`);
     const shared = ambiguous.filter((entry) => entry.loanIds.includes(loan.id)).length;
-    if (shared) say(`${shared} payment(s) fit more than one loan and were taken off none.`);
+    if (shared) say(`${shared} payment(s) fit ${loan.name} and another loan, and were taken off neither.`);
     const balanceKnown = isAmount(raw.startingBalance) && toNumber(raw.startingBalance) >= 0;
     if (!balanceKnown) lack("has no balance that can be read.");
     if (!isRealDay(loan.balanceAsOf)) lack("has no date for its balance.");
@@ -86,8 +88,8 @@
     }
     if (unknown.length) {
       // What the cash can still count: a payment on a day, without an end.
-      const month = today.slice(0, 7), first = dueDay && dueIn(dueIn(month, dueDay) < today ? addMonthsIso(month, 1) : month, dueDay);
-      return { unknown, doubts: found, value: null, nothing, open: !nothing && payment && dueDay ? { payment, dueDay, first } : null };
+      const month = today.slice(0, 7), day = dueDay || 1, first = dueIn(dueIn(month, day) < today ? addMonthsIso(month, 1) : month, day);
+      return { unknown, doubts: found, value: null, nothing, open: !nothing && payment ? { payment, dueDay: day, first, dayKnown: Boolean(dueDay) } : null };
     }
     const start = { name: loan.name, balance, asOf: loan.balanceAsOf, lastPaid: lastPaymentDate || null, apr: loan.apr };
     if (!(balance > 0)) {
@@ -109,7 +111,7 @@
   // entered as a loan, by its name or amount. Only one with about the loan's amount pays it, because a rent or an insurance
   // can name the same lender. Since every loan is counted with its own payments, it does not matter which of two loans with
   // the same amount a commitment stands for.
-  function payers(items, loans, matches, ambiguous, paymentOf) {
+  function payers(items, loans, matches, ambiguous, paymentOf, isOver) {
     const about = loans.map((loan) => ({ loan, texts: [...loanMatchTerms(loan), loan.lender].map(plain).filter(Boolean) })), each = (item) => item.amount / item.everyMonths;
     const charges = [...[...matches].flatMap(([id, rows]) => rows.map((row) => ({ row, ids: [id] }))), ...ambiguous.map(({ transaction: row, loanIds }) => ({ row, ids: loanIds }))]
       .map(({ row, ids }) => ({ ids, amount: toNumber(row.amount), text: transactionText(row) }));
@@ -121,17 +123,18 @@
       const by = ({ loan, texts }) => sure.has(loan.id) ? 3 : maybe.has(loan.id) || said && texts.some((text) => within(text, said) || within(said, text)) ? 2 : 0;
       const told = about.map((one) => ({ item, loan: one.loan, by: by(one) })).filter((link) => link.by);
       if (told.length) links.push(...told);
-      else if (item.kind === "loan") for (const loan of loans) if (plain(loan.name) === plain(item.name) || near(each(item), paymentOf(loan))) links.push({ item, loan, by: 1 });
+      // One whose charges are here and belong to none of the loans is another loan.
+      else if (item.kind === "loan" && !item.lastCharge) for (const loan of loans) if (!isOver(loan) && (plain(loan.name) === plain(item.name) || alike(each(item), paymentOf(loan)))) links.push({ item, loan, by: 1 });
     }
     for (const link of links) Object.assign(link, { own: link.item.kind === "loan", off: Math.abs(each(link.item) - paymentOf(link.loan)) });
     links.sort((left, right) => right.own - left.own || right.by - left.by || left.off - right.off);
     const pays = new Map(), taken = new Set(), free = (link) => !pays.has(link.item) && !taken.has(link.loan), take = (link) => { pays.set(link.item, link); taken.add(link.loan); };
-    for (const link of links) if (free(link) && paymentOf(link.loan) && (link.own ? near(each(link.item), paymentOf(link.loan)) : link.off <= Math.max(1, paymentOf(link.loan) * OTHER_SHARE))) take(link);
+    for (const link of links) if (free(link) && paymentOf(link.loan) && (link.own ? alike(each(link.item), paymentOf(link.loan)) : link.off <= Math.max(1, paymentOf(link.loan) * OTHER_SHARE))) take(link);
     for (const loan of loans) {
       const parts = links.filter((link) => link.loan === loan && link.own && link.by > 1 && free(link));
-      if (parts.length > 1 && near(sumCents(parts.map((link) => each(link.item))), paymentOf(loan))) parts.forEach(take);
+      if (parts.length > 1 && alike(sumCents(parts.map((link) => each(link.item))), paymentOf(loan))) parts.forEach(take);
     }
-    for (const link of links) if (free(link) && link.own && link.by > 1 && link.off <= paymentOf(link.loan) * LOAN_SHARE) take(link);
+    for (const link of links) if (free(link) && link.own && link.by > 1 && !isOver(link.loan) && link.off <= paymentOf(link.loan) * LOAN_SHARE) take(link);
     return { pays, charged, left: links.filter(free) };
   }
 
@@ -140,7 +143,7 @@
 
   function buildCash(runway, loans, read, matches, ambiguous, today, say) {
     const active = runway.items.filter((item) => item.decision !== "cancelled"), paymentOf = (loan) => { const { value, open } = read.get(loan.id); return value?.payment || open?.payment || loan.monthlyPayment || 0; };
-    const { pays, charged, left } = payers(active, loans, matches, ambiguous, paymentOf), withEnds = [], goingOn = [], stops = [], openEnds = [], leftOut = [];
+    const { pays, charged, left } = payers(active, loans, matches, ambiguous, paymentOf, (loan) => read.get(loan.id).value?.paidOff), withEnds = [], goingOn = [], stops = [], openEnds = [], leftOut = [];
     let dueToday = 0;
     for (const item of active) if (!pays.has(item)) {
       withEnds.push(item); goingOn.push(item);
@@ -153,15 +156,18 @@
       const note = (more) => stops.push({ name: loan.name, by: names || null, payment: paymentOf(loan), last: null, paidOff: false, ...more });
       for (const { item, by, own } of links) {
         if (!own) say(`${item.name} is not entered as a loan, but is taken for the payment of ${loan.name}, because it names it and has its amount.`);
-        else if (by === 1) say(`${item.name} is taken for the payment of ${loan.name} by its name or amount only.`);
+        else if (by === 1) say(`${item.name} is taken for the payment of ${loan.name} by its name or amount only. If it is another loan, it is missing in the cash.`);
         else if (item.lastCharge && !charged.has(item)) say(`${item.name} is taken for the payment of ${loan.name} by its text, but the records matched none of its charges to that loan.`);
-        if (value && !value.paidOff && item.everyMonths > 1) say(`${item.name} comes every ${item.everyMonths} months, but ${loan.name} is counted each month.`);
+        if (!value?.paidOff && (value || open) && item.everyMonths > 1) say(`${item.name} comes every ${item.everyMonths} months, but ${loan.name} is counted each month.`);
       }
+      const counted = value && !value.paidOff ? value.payment : value ? 0 : open?.payment, total = sumCents(items.map((item) => item.amount / item.everyMonths));
+      if (items.length && counted && Math.abs(total - counted) > Math.max(1, counted * OTHER_SHARE)) say(`${names} comes to ${moneyText(total)} a month, but ${loan.name} is paid with ${moneyText(counted)}. The cash uses the second amount.`);
       if (!value) {
-        if (items.length) { withEnds.push(...items); goingOn.push(...items); say(`When ${loan.name} is paid off is not known, so ${names} is counted for all 24 months, which may be too long.`); }
-        else if (open) { const all = { amount: open.payment, everyMonths: 1, dueDay: open.dueDay, nextDate: open.first }; withEnds.push(all); goingOn.push(all); if (open.first === today) dueToday = roundCents(dueToday + open.payment); say(`When ${loan.name} is paid off is not known, so its ${moneyText(open.payment)} a month is counted for all 24 months, which may be too long.`); }
-        else if (nothing) continue;
-        else { leftOut.push(loan.name); say(`${loan.name} is not counted in the cash, because its payments are not known.`); continue; }
+        if (nothing) { withEnds.push(...items); goingOn.push(...items); continue; }
+        if (!open) { leftOut.push(loan.name); say(`${loan.name} is not counted in the cash, because its payments are not known.`); continue; }
+        const all = { amount: open.payment, everyMonths: 1, dueDay: open.dueDay, nextDate: open.first }; withEnds.push(all); goingOn.push(all);
+        if (open.first === today) dueToday = roundCents(dueToday + open.payment);
+        say(`When ${loan.name} is paid off is not known, so its ${moneyText(open.payment)} a month is counted for all 24 months, which may be too long.${open.dayKnown ? "" : " Its day is not known either, so the 1st is used."}`);
         openEnds.push(loan.name); note({ unknown: true }); continue;
       }
       if (value.paidOff) {
@@ -170,8 +176,6 @@
         note({ payment: 0, paidOff: true, still: Boolean(over && items.length) }); continue;
       }
       note({ last: value.last });
-      const total = sumCents(items.map((item) => item.amount / item.everyMonths));
-      if (items.length && !near(total, value.payment)) say(`${names} comes to ${moneyText(total)} a month, but ${loan.name} is paid with ${moneyText(value.payment)}. The cash uses the second amount.`);
       const forever = { amount: value.payment, everyMonths: 1, dueDay: value.dueDay, nextDate: value.first };
       goingOn.push(forever);
       if (value.first === today) dueToday = roundCents(dueToday + (rows ? rows[0].amount : value.payment));
