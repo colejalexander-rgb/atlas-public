@@ -58,7 +58,9 @@ class Hostile(ApiCase):
             ("r","radio/report",dict(receiver="a",decoder="ok",headers=["ZCZC-WXR-TOR-039001+0045-3630000-KABC/NWS-"])),("owner","radio/clear",{}),("owner","projects",dict(revision=1,project="p",source="s",verified="v",blocker="b",next="n")),
             ("owner","services",dict(id="web",name="Web",group="Apps",address="http://box:8090/",host="box")),("owner","services/zz/change",dict(revision=1,name="Web",address="http://box/",host="h")),("owner","services/zz/retire",dict(revision=1,retired=True)),
             ("r","services/report",dict(service="sample-new",observed_at=now,state="running",reason="x",opens_total=1,errors_total=1,memory_mb=1,storage_mb=1)),
-            ("owner","memory/rollback",dict(revision=1,project="P",to=2)),("owner","compare/rate",dict(provider="claude",observed_at=now,fresh_cents=1,cached_cents=1,output_cents=1)),("owner","controls/heavy",dict(revision=1,paused=True)),("owner","home",dict(revision=1,action="emergency-cycle",confirm="data-loss"))]
+            ("owner","memory/rollback",dict(revision=1,project="P",to=2)),("owner","compare/rate",dict(provider="claude",observed_at=now,fresh_cents=1,cached_cents=1,output_cents=1)),("owner","controls/heavy",dict(revision=1,paused=True)),("owner","home",dict(revision=1,action="emergency-cycle",confirm="data-loss")),
+            ("owner","advisors/fable/switch",dict(revision=1,enabled=True,zone="UTC",agree=True)),("owner","advisors/astra/settings",dict(revision=1,per_week=1,model="m",stand_in="wait")),("w","advisors/1/begin",{}),("owner","advisors/1/withdraw",{}),
+            ("w","advisors/ask",dict(advisor="fable",kind="line",task="a",question="x",lean="y",project="a/b",commit="a"*40,files=[dict(path="a.py",text="x")])),("w","advisors/1/give",dict(claim="a"*16,outcome="answered",text="x",model="m",resets_at=5))]
         for who,path,body in cases: self.assertGreater(self.variants(who,path,{**base,**body}),10,path)
     def test_finishing_work(self):
         good = dict(request_id="x",lease_id="L",outcome="failed",evidence="x",result=dict(base="a"*40,commit="b"*40,diff="d",log="l",command="c",exit_code=1),

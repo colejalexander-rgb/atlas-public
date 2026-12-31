@@ -29,6 +29,8 @@ LIVE = dict(
     readings="INSERT INTO readings VALUES('box','w','r',1,'{}')",
     service_latest=f"INSERT INTO service_latest VALUES('web','w','r','{{}}',{FAR},'running',1,0,NULL)",
     change_latest=f"INSERT INTO change_latest VALUES('a/b','w','r','x',{FAR},NULL,{FAR},'{{}}',0)",
+    advisors="UPDATE advisors SET enabled=1,agreed=1,signed=1 WHERE name='astra'",
+    advisor_questions="INSERT INTO advisor_questions(advisor,asker,cause,files,about,text,asked,state) VALUES('astra','owner','owner:x','[]','a','x',1,'waiting')",
     passkeys="INSERT INTO passkeys VALUES('p','Phone','k',0,1,NULL,0)",
     passkey_code=f"INSERT INTO passkey_code VALUES(1,'x',{FAR},0)",
     passkey_sessions=f"INSERT INTO passkey_sessions VALUES('x','p',{FAR})")
