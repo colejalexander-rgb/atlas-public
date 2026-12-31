@@ -595,7 +595,9 @@ class Fetching(ApiCase):
 
     def test_compared(self):
         """MATCH-1 and MATCH-2."""
-        since = self.looking(); self.assertEqual((job_fetch.moment(self.clock+1),0),(since,self.compare()["days"]))
+        plain = {k:v for k,v in kept.own().items() if k!="local"}      # Atlas makes no local list of its own yet (JOB-22)
+        with patch.object(kept,"own",lambda:plain): since = self.looking()
+        self.assertEqual((job_fetch.moment(self.clock+1),0),(since,self.compare()["days"]))
         same = self.held(since,"samplegardens:1",title="Seed Packer",day=1)
         here = self.held(since,"samplegardens:3",day=2)
         elsewhere = self.held(since,"otherfarm:4",company="Other Farm",day=3)
@@ -615,6 +617,7 @@ class Fetching(ApiCase):
         self.assertEqual(job_fetch.moment(datetime.fromisoformat(since).timestamp()+4*job_fetch.DAY),got["copy_as_of"])
         with patch.object(job_fetch,"MISSED",2): short = self.compare()
         self.assertEqual((2,got["why"],6),(len(short["missed"]),short["why"],short["only_older"]))
+        self.ready(); self.assertEqual(dict(got["why"],site=2,local=0),self.compare()["why"],"With a list of its own it is a site that Atlas does not read")
         # MATCH-5. Reading changes nothing, and it asks nothing outside.
         asked = len(self.sites.asked)
         everything = lambda:[self.sql("SELECT * FROM "+t) for t, in self.sql("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
