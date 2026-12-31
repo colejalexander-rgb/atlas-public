@@ -51,7 +51,7 @@
 
   // ---- Which rows ----
 
-  const merchantOf = (row) => merchantKey({ counterparty: normalizeText(row.counterparty), description: row.description });
+  const merchantOf = (row) => merchantKey({ counterparty: normalizeText(row.counterparty), description: row.description }).trim();
 
   function readCharges({ older, settings, transactions, today }, items, loans, dismissed, never) {
     const learned = older.buildLearnedCategoryRules(transactions, settings), groups = new Map(), refunds = [];
@@ -65,7 +65,7 @@
       const entered = cents > 0 && kind === "transfer" && items.some((item) => commitmentMatches(item, normalizeText(item.match), cents / 100, text));   // such as a rent
       if (cents > 0 && (kind !== "expense" && !entered || isLoan(cents, text))) continue;
       if (!merchant) { if (cents > 0) nameless++; continue; }
-      if (dismissed.has(merchant) || NEVER.test(merchant) || never?.test(merchant)) continue;
+      if (NEVER.test(merchant) || never?.test(merchant)) continue;
       // What the owner entered finds its charges also under another name of the merchant.
       const found = texts.find((one) => text.includes(one)), key = found ? `=${found}` : merchant;
       if (cents < 0) { refunds.push({ key, cents: -cents, date: row.date }); continue; }
@@ -76,6 +76,8 @@
     for (const group of groups.values()) group.sort((a, b) => a.day - b.day || String(a.id).localeCompare(String(b.id)));
     takeRefunded(groups, refunds);
     joinRenamed(groups, items);
+    // One charge can have had several names. The owner leaves it out by any of them.
+    for (const [key, group] of groups) if (!group.length || group.some((charge) => dismissed.has(charge.merchant))) groups.delete(key);
     return { groups, nameless };
   }
 
@@ -279,7 +281,7 @@
       perYear: dollars(cents * pace.times), perMonth: dollars(Math.round(cents * pace.times / 12)),
       changes: changes.map((change) => ({ date: change.date, from: dollars(change.from), to: dollars(change.to) })),
       rise: rose ? { from: dollars(before.cents), to: dollars(last.cents), since: up?.date || last.date, percent: percent(before.cents, last.cents), perYear: dollars((last.cents - before.cents) * pace.times) } : null,
-      entered: item ? { name: item.name, amount: item.amount, decision: item.decision } : bill ? { name: bill.name, amount: bill.amount, decision: "keep" } : null,
+      entered: item ? { name: item.name, amount: item.amount, everyMonths: item.everyMonths, decision: item.decision } : bill ? { name: bill.name, amount: bill.amount, everyMonths: 1, decision: "keep" } : null,
       ids: charges.map((charge) => charge.id), reasons: [] } };
   }
 
