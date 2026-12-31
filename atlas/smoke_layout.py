@@ -2,7 +2,7 @@
 import os, sys, tempfile
 from playwright.sync_api import TimeoutError, sync_playwright
 import acceptance
-from browser_case import CHECK, LISTS, tab
+from browser_case import CHECK, LISTS, PATIENCE, tab
 
 TOKEN = "test-layout-owner-secret-"*2
 DNS = """()=>showLive({identity:{scopes:['read']},dns:{resolvers:[{name:'sample',fresh:true,state:'answering',blocking:'enabled',heard_at:0,
@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory() as d:
             browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox"])
             page = browser.new_page(viewport={"width":390,"height":844},color_scheme="dark",reduced_motion="reduce")
             errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
-            page.set_default_timeout(8000); page.goto(url)
+            page.set_default_timeout(PATIENCE*1000); page.goto(url)
             for theme in ("dark","light"):
                 note(f"{theme} signed out",page.evaluate(CHECK,True)); page.click("#theme")
             # Sign in and move around without a mouse.
