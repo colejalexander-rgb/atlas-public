@@ -19,11 +19,11 @@ def pretend_check(told,mode):
     good = '"""' in Path("change.diff").read_text()
     return told+"\n"+("I am not sure." if mode=="unclear" else "APPROVED: The change explains the rule and the test covers a repeat" if good else "CHANGES: Say in the function why a repeated request is ignored")
 ASKS = {"claude":("https://api.anthropic.com/v1/messages","CLAUDE_CODE_OAUTH_TOKEN")}
-def call(name):
+def call(name,model):
     """Whether the provider answered one request that carried what this program holds in place of a sign-in."""
     if name not in ASKS: return False
     url,held = ASKS[name]
-    ask = urllib.request.Request(url,data=b'{"model": "pretend", "max_tokens": 1, "messages": []}',headers={"authorization":"Bearer "+os.environ.get(held,""),"content-type":"application/json"})
+    ask = urllib.request.Request(url,data=json.dumps(dict(model=f"claude-{model}-5" if model and model.isalpha() else model or "pretend",max_tokens=1,messages=[])).encode(),headers={"authorization":"Bearer "+os.environ.get(held,""),"content-type":"application/json"})
     try:
         with urllib.request.urlopen(ask,timeout=20) as answer: return json.loads(answer.read()).get("said")=="pong"
     except (OSError,ValueError): return False
@@ -31,7 +31,7 @@ def main():
     name,mode,args = sys.argv[1],sys.argv[2],sys.argv[3:]
     if mode.startswith("call-"):
         mode = mode[5:]
-        if args[:2] not in (["auth","status"],["login","status"]) and not call(name):      # as a real program says it: an error, and nothing about money
+        if args[:2] not in (["auth","status"],["login","status"]) and not call(name,args[args.index("--model")+1] if "--model" in args else None):      # as a real program says it: an error, and nothing about money
             if name=="claude": say(dict(type="system",subtype="init",model="fake-model",apiKeySource="none"),dict(type="result",subtype="error_during_execution",is_error=True,result="The provider did not answer"))
             else: say(dict(type="error",message="The provider did not answer"))
             return 1
