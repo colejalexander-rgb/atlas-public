@@ -140,6 +140,7 @@ def settings(text):
 Term = Annotated[str,Field(min_length=1,max_length=100)]
 Terms = Annotated[list[Term],Field(max_length=30)]
 Category = Annotated[str,Field(pattern=r'^[a-z0-9&-]{1,80}$')]
+Sites = list[Literal["linkedin","indeed"]]
 class Listed(BaseModel): model_config = ConfigDict(extra="ignore",strict=True)     # the older app has more settings than Atlas reads
 class Employer(Listed):
     name:Annotated[str,Field(min_length=1,max_length=200)]
@@ -149,12 +150,28 @@ class Employer(Listed):
     search:Terms=[]
     max_pages:int=Field(default=5,ge=1,le=10)
     region:str|None=None
+    system:Literal["peoplesoft"]|None=None      # the reader, when `ats` is a name of the owner's own (JOB-11 v2)
     state:Annotated[str,Field(pattern=r'^[A-Z]{2}$')]|None=None      # where the towns are, for a site that names only the town
     place:Annotated[str,Field(max_length=100)]|None=None
     enabled:bool=True
 class Himalayas(Listed): enabled:bool=True; searches:Terms=[]; pages:int=Field(default=2,ge=1,le=3)
 class Jobicy(Listed): enabled:bool=True; industries:Annotated[list[Category],Field(max_length=10)]=[]
 class Categories(Listed): enabled:bool=True; categories:Annotated[list[Category],Field(max_length=10)]=[]
+class WordSearch(Listed):
+    term:Term
+    remote:bool=False
+    location:Annotated[str,Field(max_length=100)]|None=None
+    distance:int=Field(default=40,ge=0,le=200)               # miles
+    sites:Sites=[]                                           # those of the group when empty, as with the next two
+    results_wanted:int|None=Field(default=None,ge=1,le=1000)
+    hours_old:int|None=Field(default=None,ge=1,le=720)
+class WordSearches(Listed):
+    """What LinkedIn and Indeed are asked through JobSpy (JOB-10)."""
+    enabled:bool=True
+    sites:Annotated[Sites,Field(min_length=1)]=["linkedin","indeed"]
+    results_wanted:int=Field(default=30,ge=1,le=1000)
+    hours_old:int=Field(default=72,ge=1,le=720)
+    searches:Annotated[list[WordSearch],Field(max_length=100)]=[]
 BOARDS = dict(himalayas=(Himalayas,"searches"),jobicy=(Jobicy,None),remotive=(Categories,"categories"),weworkremotely=(Categories,"categories"))
 EXAMPLE_SEARCHES = Path(__file__).parent/"adapters/jobsearch/example_searches.json"
 
@@ -163,30 +180,43 @@ def part(model,given,where):
     except ValidationError as error:
         first = error.errors()[0]
         raise ValueError(f"{'.'.join([where,*(str(p)[:40] for p in first['loc'])])}: {first['msg'][:200]}") from None
+GROUPS,ONLY = {"companies","remote_boards","jobspy"},"Give companies, remote_boards and jobspy, and nothing else"
 def searches(text,saved=False):
     """The employers and searches, checked. A board is read only when it is named here. In a list saved by an earlier
     version an address on a site it did not read may be wrong. That employer is not read, and the others are."""
     given = loaded(text)
-    if not isinstance(given,dict) or set(given)-{"companies","remote_boards"}: raise ValueError("Give companies and remote_boards, and nothing else")
+    if not isinstance(given,dict) or set(given)-GROUPS: raise ValueError(ONLY)
     companies,boards = given.get("companies") or [],given.get("remote_boards") or {}
     if not isinstance(companies,list) or not isinstance(boards,dict) or len(companies)>300: raise ValueError("companies is a list of at most 300, and remote_boards a group")
     out = dict(companies=[],remote_boards={})
     for n,entry in enumerate(companies,1):
         e = part(Employer,entry,f"companies.{n}")
         bad = lambda what:ValueError(f"companies.{n}.{what}")
+        if e["system"] and (e["ats"] in sources.COMPANY or e["ats"] in BOARDS) and e["ats"]!=e["system"]: raise bad("system cannot go with a site that has its own reader")
         if e["ats"]=="workday":
             if not e["url"] or not sources.workday_board(e["url"]): raise bad("url must be a careers address at myworkdayjobs.com, with the site's name after it")
-        elif e["ats"] in sources.CHECK:
-            if not saved and (wrong := sources.CHECK[e["ats"]](e)): raise bad(wrong)
+        elif sources.kind(e) in sources.CHECK:
+            if not saved and (wrong := sources.CHECK[sources.kind(e)](e)): raise bad(wrong)
         elif e["ats"] in sources.COMPANY and not re.fullmatch(sources.SLUG,e["slug"] or ""): raise bad("slug must be the board's short name")
         out["companies"].append(e)
+    own = {}
+    for n,e in enumerate(out["companies"],1):
+        if sources.kind(e)!="peoplesoft" or own.setdefault(e["ats"],e["url"])==e["url"]: continue
+        if saved: e["url"] = None      # not read, and the others are
+        else: raise ValueError(f"companies.{n}.ats is the name of another site. Its postings could not be told apart")
     for name,(model,needs) in BOARDS.items():
         if name not in boards: continue
         cfg = part(model,boards[name] or {},f"remote_boards.{name}")
         if not cfg.pop("enabled") or boards.get("enabled") is False: continue
         if needs and not cfg[needs]: raise ValueError(f"remote_boards.{name}.{needs} needs at least one entry")
         out["remote_boards"][name] = cfg
-    if not out["companies"] and not out["remote_boards"]: raise ValueError("The file names no employer and no board")
+    if given.get("jobspy") is not None:      # left out unless it is given, so that a list saved before stays as it was
+        # One that is switched off is not looked at: the older app knows sites that Atlas does not.
+        if not (isinstance(given["jobspy"],dict) and given["jobspy"].get("enabled") is False):
+            cfg = part(WordSearches,given["jobspy"],"jobspy"); del cfg["enabled"]
+            if not cfg["searches"]: raise ValueError("jobspy.searches needs at least one entry")
+            out["jobspy"] = cfg
+    if not any(out.values()): raise ValueError("The file names no employer and no board")
     if out==example_searches(): raise ValueError("These are the made-up example searches. Give your own")
     return out
 def example_searches():

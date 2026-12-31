@@ -48,6 +48,7 @@ atlas/job_search.py keeps them and atlas/job_search_import.py brings them over, 
 ```
 python job_search_import.py COPY.db                  check every row and say what would be taken and left out
 python job_search_import.py COPY.db --url ADDRESS    import, with the owner's sign-in in ATLAS_OWNER_TOKEN
+python job_search_import.py COPY.db --check --url ADDRESS   only compare: is everything you decided in Atlas?
 python job_search_import.py --settings FILE.json --url ADDRESS
 ```
 
@@ -57,6 +58,7 @@ Taken are the postings the older app kept that are active and repeat no other, t
 - Run it again at any time. The same copy adds nothing. A later copy that differs is refused until --update is given, and an older one always.
 - Decisions and answers are taken only for postings the owner has not touched in Atlas, with and without --update. The command counts and names those it kept ([JOB-06](../process/specs/JOB-06.md)). If the older app changed it too, the page shows both. Undoing the changes in Atlas takes the older app's.
 - A posting that a later copy no longer takes, because it closed, stays in Atlas as it was.
+- Before the older app is switched off: stop deciding in it, make a last copy, back Atlas up, import with --update, then run --check with the same copy. It changes nothing. It ends well only when every decision and answer is in Atlas, and names what is not. Keep that copy, because the postings Atlas leaves out are only there. The way back is Atlas's backup and the older app, which stays as it was. Drafts, resumes and contact details are not looked at.
 - Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.
 
 ## When Workday says to slow down
@@ -81,6 +83,22 @@ While Atlas fetches, a card under New postings says what each app found, agreed 
 - Atlas keeps the first and last time of each day that it read a board. A posting listed for only part of a day can move from missed back to not read.
 - Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it.
 - Under three days of cover it is too early to tell.
+
+## Searches for LinkedIn and Indeed
+
+LinkedIn and Indeed are searched by words, once the owner switches that on ([JOB-10](../process/specs/JOB-10.md)). The lists then have a third part, with the older app's own names. This one is made up:
+
+```json
+"jobspy": {
+  "sites": ["linkedin", "indeed"], "hours_old": 72, "results_wanted": 30,
+  "searches": [
+    {"term": "seed packer", "remote": true},
+    {"term": "plant care", "location": "Exampleton, OH", "distance": 25, "sites": ["indeed"]}
+  ]
+}
+```
+
+A search gives at most 50 postings from LinkedIn and 100 from Indeed, whatever the list says. A search for remote jobs placed in the home state marks what it finds as likely open to that state, unless another search found the same posting first.
 
 ## A rating for what Atlas finds
 

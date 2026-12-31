@@ -20,6 +20,9 @@ chatgpt*.json
 chatgpt*.new
 bank.json
 bank.*.new
+# The key for the government's auctions
+auctions.json
+auctions.*.new
 # The keys and phones for alerts
 push.json
 push.*.new
