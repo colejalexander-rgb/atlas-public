@@ -50,8 +50,8 @@ function applySteps(d){
  const own=applyOwn(),names=[...new Set([...d.resumes.map(r=>r.name),...d.used])],pick=el('select',''),label=el('label','Resume to send'),why=el('div',''),free=el('label','Its name'),name=el('input',''),chosen=()=>pick.value===UNNAMED?name.value.trim():pick.value
  pick.className=name.className='field';pick.key='resume';name.key='resume name';name.maxLength=200;name.autocomplete='off';name.value=own.other||''
  // Without a comparison nothing is chosen for the owner.
- if(!d.resumes.length){const o=el('option','Not chosen');o.value='';pick.append(o)}
- pick.append(...names.map(n=>{const o=el('option',resumeName(n));o.value=n;return o}),(()=>{const o=el('option','Another one');o.value=UNNAMED;return o})())
+ if(!d.resumes.length)pick.append(option('','Not chosen'))
+ pick.append(...names.map(n=>option(n,resumeName(n))),(()=>option(UNNAMED,'Another one'))())
  pick.value=own.resume??d.decision?.resume_variant??d.resumes[0]?.name??''
  label.append(pick);free.append(name)
  const tell=()=>{

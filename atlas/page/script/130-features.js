@@ -31,16 +31,15 @@ function stageView(f,s,n){
  li.append(box);return li
 }
 // The same as a drawing, for a wide screen. Lines are measured from the boxes, so they follow any width and text size.
-const SVG=(tag,set)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in set)n.setAttribute(k,set[k]);return n}
 function chainDrawing(f,c){
- const box=el('div',''),lines=SVG('svg',{'aria-hidden':'true'}),at=new Map();box.className='chain';box.style.gridTemplateColumns='repeat('+c.columns.length+',minmax(96px,1fr))'
+ const box=el('div',''),lines=drawing('svg',{'aria-hidden':'true'}),at=new Map();box.className='chain';box.style.gridTemplateColumns='repeat('+c.columns.length+',minmax(96px,1fr))'
  box.append(lines,...c.columns.map(list=>{const col=el('div','');col.append(...list.map(s=>{const b=el('button','');b.type='button';b.className='node '+(s.outdated?'hot':s.tone);b.key=stageKey(f,s.id)+' node';b.append(el('b',s.title),el('small',s.outdated?'outdated':s.state));b.ariaLabel=s.title+', '+s.state+(s.outdated?', made from an outdated result':'')+'. Show it in the list';b.onclick=()=>showStage(f,s.id);at.set(s.id,b);return b}));return col}))
  const draw=()=>{
   if(!box.offsetWidth)return
   const o=box.getBoundingClientRect(),spot=id=>{const r=at.get(id).getBoundingClientRect(),dx=box.scrollLeft-o.left,dy=box.scrollTop-o.top;return {l:r.left+dx,r:r.right+dx,m:(r.top+r.bottom)/2+dy,b:r.bottom+dy,x:(r.left+r.right)/2+dx}},out=[]
   lines.setAttribute('width',box.scrollWidth);lines.setAttribute('height',box.scrollHeight)
-  for(const s of c.stages)for(const x of s.from){const a=spot(x.id),b=spot(s.id),w=Math.max(12,(b.l-a.r)/2),old=x.current===false||s.outdated&&c.outdated.includes(x.id);out.push(SVG('path',{d:`M${a.r} ${a.m}C${a.r+w} ${a.m} ${b.l-w} ${b.m} ${b.l} ${b.m}M${b.l-6} ${b.m-4}L${b.l} ${b.m}L${b.l-6} ${b.m+4}`,class:old?'old':''}))}
-  for(const x of c.returns){const a=spot(x.from),b=spot(x.to),y=Math.max(a.b,b.b)+22;out.push(SVG('path',{d:`M${a.x} ${a.b}C${a.x} ${y} ${b.x} ${y} ${b.x} ${b.b}M${b.x-4} ${b.b+6}L${b.x} ${b.b}L${b.x+4} ${b.b+6}`,class:'back'}))}
+  for(const s of c.stages)for(const x of s.from){const a=spot(x.id),b=spot(s.id),w=Math.max(12,(b.l-a.r)/2),old=x.current===false||s.outdated&&c.outdated.includes(x.id);out.push(drawing('path',{d:`M${a.r} ${a.m}C${a.r+w} ${a.m} ${b.l-w} ${b.m} ${b.l} ${b.m}M${b.l-6} ${b.m-4}L${b.l} ${b.m}L${b.l-6} ${b.m+4}`,class:old?'old':''}))}
+  for(const x of c.returns){const a=spot(x.from),b=spot(x.to),y=Math.max(a.b,b.b)+22;out.push(drawing('path',{d:`M${a.x} ${a.b}C${a.x} ${y} ${b.x} ${y} ${b.x} ${b.b}M${b.x-4} ${b.b+6}L${b.x} ${b.b}L${b.x+4} ${b.b+6}`,class:'back'}))}
   lines.replaceChildren(...out)
  }
  if(typeof ResizeObserver==='function')new ResizeObserver(draw).observe(box)
@@ -48,7 +47,7 @@ function chainDrawing(f,c){
 }
 const chainOf=f=>{const o=asRead(),mine=f.jobs||{tasks:[],attempts:[]},here=new Set((o.tasks||[]).map(t=>t.id));return AtlasChain.chain(f,{tasks:[...o.tasks||[],...mine.tasks.filter(t=>!here.has(t.id))],attempts:[...o.attempts||[],...mine.attempts.filter(a=>!here.has(a.task))],leases:o.pool?.leases||[],state:jobState,name:id=>(o.crew||[]).find(a=>a.id===id)?.name||id,lost:!!failed,now:Date.now()})}
 function featureView(f,owner,c){
- const box=el('details',''),top=el('summary',''),state=el('span',f.stage),more=el('details',''),v=f.review,o=f.owner,u=f.usage,n=x=>x==null?'unknown':x.toLocaleString(),good=f.criteria.filter(x=>x.counts).length,stuck=AtlasToday.blocked(f),news=AtlasChain.changed(f)
+ const box=el('details',''),top=el('summary',''),state=el('span',f.stage),more=el('details',''),v=f.review,o=f.owner,u=f.usage,n=count,good=f.criteria.filter(x=>x.counts).length,stuck=AtlasToday.blocked(f),news=AtlasChain.changed(f)
  box.className='host service feature';box.feature=f.id;box.open=opened.has(f.id);box.ontoggle=()=>{if(!box.isConnected)return;box.open?opened.add(f.id):opened.delete(f.id)}
  state.className='state'+(stuck?' stopped':'');top.key=f.id;const line=t=>{const s=el('span',t);s.className='week';return s},dot=t=>t+(t.endsWith('.')?'':'.')
  top.append(el('h3',f.id+' · '+f.title),state,line([f.outdated.length?'0 of '+many(f.criteria.length,'criterion','criteria')+' proven now, '+good+' before a job behind it changed':good+' of '+many(f.criteria.length,'criterion','criteria')+' proven',c.working.length?c.working.join(', ')+' working now':failed||c.unknown?'who works on it now is unknown':'nobody is working on it now',news&&news.text+' '+when(news.at),f.simulated&&'sample data'].filter(Boolean).join(' · ')),line(dot((stuck?'Blocked: '+stuck+'. ':'')+'Next: '+f.next)))

@@ -12,11 +12,11 @@ function jobForm(){
  box.renew=all=>{
   const id=who.value
   if(JSON.stringify(all.map(a=>[a.id,a.name]))===JSON.stringify(known))return
-  known=all.map(a=>[a.id,a.name]);who.replaceChildren(...known.map(([id,name])=>{const o=el('option',name+' ('+id+')');o.value=id;return o}));if(known.some(k=>k[0]===id))who.value=id
+  known=all.map(a=>[a.id,a.name]);who.replaceChildren(...known.map(([id,name])=>option(id,name+' ('+id+')')));if(known.some(k=>k[0]===id))who.value=id
  }
  box.open_for=(a,trial)=>{
   box.open=true;who.value=a.id;note.textContent='';usual()
-  if(trial){byLabel.hidden=false;by.replaceChildren(...[[trial,'Version '+trial+', as a trial'],['','What the agent works by now']].map(([v,t])=>{const o=el('option',t);o.value=v;return o}))}
+  if(trial){byLabel.hidden=false;by.replaceChildren(...[[trial,'Version '+trial+', as a trial'],['','What the agent works by now']].map(([v,t])=>option(v,t)))}
   what.focus();box.scrollIntoView({block:'center'})}
  box.append(action('Give this job',async()=>{
   const title=String(what.value).trim().replace(/\s+/g,' '),id=who.value,trial=+by.value||null;note.textContent=''

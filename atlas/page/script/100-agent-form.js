@@ -5,8 +5,8 @@ function agentForm(){
  let known=[],typed=false,before=''
  box.className='settings';note.role='status'
  box.append(el('summary','Add or change an agent'),el('p','A new agent is off until you switch it on.'))
- const field=(key,label,n)=>{const l=el('label',label);n.className='field';l.append(n);box.append(l);return fields[key]=n}
- const options=(n,all)=>n.replaceChildren(...all.map(([v,t])=>{const o=el('option',t);o.value=v;return o}))
+ const field=fieldsIn(box,fields)
+ const options=(n,all)=>n.replaceChildren(...all.map(([v,t])=>option(v,t)))
  field('who','Which agent',el('select',''));field('name','Agent name',el('input','')).type='text';fields.name.maxLength=80
  field('duty','What it does',el('textarea','')).rows=3;fields.duty.maxLength=400;field('topic','What it works on',el('select',''))
  field('provider','AI provider',el('select',''));field('fallback','Second choice, when the first cannot be used',el('select',''));field('part','Agent group',el('select',''))

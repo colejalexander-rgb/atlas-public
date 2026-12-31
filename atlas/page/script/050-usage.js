@@ -53,10 +53,9 @@ function fileUsage(){
    if(chosen.size>5*1024*1024)throw Error()
    const ledger=/\.jsonl$/i.test(chosen.name),rows=usagePreview(await chosen.text(),ledger)
    if(current!==version)return
-   const show=n=>n==null?'unknown':n.toLocaleString()
    result.append(el('p',(ledger?'Harness':'ccusage')+' · entire file · token counts only'),
     ...rows.map(([name,[n,input,read,write,output]])=>item(name,many(n,ledger?'turn':'session'),
-     'Input '+show(input)+' · Cache reads '+show(read)+' · Cache writes '+show(write)+' · Output '+show(output))),clear)
+     'Input '+count(input)+' · Cache reads '+count(read)+' · Cache writes '+count(write)+' · Output '+count(output))),clear)
   }catch{
    if(current===version)result.append(el('p','Cannot read this report. Use a complete session JSON or ledger.jsonl under 5 MiB.'),clear)
   }finally{if(current===version)file.value=''}
@@ -133,7 +132,7 @@ function compareView(x){
 // The box is redrawn at every check, so which older days are open is remembered here.
 const dnsOpen=new Set(),nextdns=r=>r.kind==='nextdns'
 function dnsHistory(r){
- const n=v=>v==null?'unknown':v.toLocaleString(),older=el('details','')
+ const n=count,older=el('details','')
  // NextDNS's reader only counts. It does not know whether DNS answered or how many devices asked.
  const line=x=>item(x.date,x.checks?nextdns(r)?many(x.checks,'reading'):'answered '+x.answered_pct+'% of '+many(x.checks,'check'):'no reading',...(x.checks?[(nextdns(r)?'Lookups ':'Queries ')+n(x.queries_total)+' · blocked '+n(x.queries_blocked)+(x.blocked_pct==null?'':' ('+x.blocked_pct+'%)')+(nextdns(r)?'':' · devices '+n(x.clients_active))]:[]))
  const out=[el('h3',r.name+', day by day (UTC)'),el('p','Counts cover the 24 hours before the last reading of each day, so they cannot be added up.'),...r.days.slice(0,7).map(line)]
@@ -147,7 +146,7 @@ function dnsReadings(d,owner){
  const kinds=[d.resolvers.some(r=>!nextdns(r))&&'Pi-hole',d.resolvers.some(nextdns)&&'NextDNS'].filter(Boolean)
  const out=[el('h2',['Home DNS',kinds.join(' and ')].filter(Boolean).join(' · ')),
   el('p',(kinds.join()==='NextDNS'?'How much was looked up and blocked.':'Whether it answers, and what it blocked.')+(bare?'':' Changes here are simulated: nothing is sent to a Pi-hole.'))]
- const n=v=>v==null?'unknown':v.toLocaleString()
+ const n=count
  for(const r of d.resolvers)out.push(nextdns(r)?item(r.name+(r.simulated?' · sample data':''),!r.fresh?'unknown (stale)':r.api==='ok'?'counts are current':'counts could not be read',
   ...(r.days?['Last 24 hours: '+n(r.queries_total)+' lookups · blocked '+n(r.queries_blocked)+(r.blocked_pct==null?'':' ('+r.blocked_pct+'%)'),
    'This month: '+n(r.queries_month)+' lookups in this profile. The free plan covers 300,000 a month for the whole account, then stops blocking']:['Totals are shown only to the owner']),

@@ -97,8 +97,8 @@ function jobLeft(d){
 }
 // Nearer to the middle is a better rating. The list beside it says the same, so the drawing is for the eye and the mouse only.
 function jobMap(picks){
- const map=el('div',''),NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),me=el('span','You');map.className='jobmap';map.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 100 100')
- for(const r of [18,31,44]){const c=document.createElementNS(NS,'ellipse');for(const [k,v] of [['cx',50],['cy',47],['rx',r],['ry',r]])c.setAttribute(k,v);svg.append(c)}
+ const map=el('div',''),svg=drawing('svg',{viewBox:'0 0 100 100'}),me=el('span','You');map.className='jobmap';map.setAttribute('aria-hidden','true')
+ for(const r of [18,31,44])svg.append(drawing('ellipse',{cx:50,cy:47,rx:r,ry:r}))
  me.className='me';map.append(svg,me)
  const best=Math.max(...picks.map(p=>p.rank)),worst=Math.min(...picks.map(p=>p.rank)),pays=picks.map(p=>p.yearly).filter(Boolean),most=Math.max(...pays),least=Math.min(...pays)
  picks.forEach((p,i)=>{

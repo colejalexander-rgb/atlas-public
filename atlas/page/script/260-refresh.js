@@ -42,11 +42,10 @@ async function refresh(first){
  ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
  ws.append(el('h2','Simulated AI usage'))
- const fmt=v=>v==null?'unknown':v.toLocaleString()
  if(!overview.usage.length)ws.append(el('p','No attempts recorded.'))
  for(const u of overview.usage){
   ws.append(el('strong',u.provider+' · '+u.passed+' of '+u.attempts+' passed'),
-   el('p','Input '+fmt(u.fresh_tokens)+' · Cached '+fmt(u.cached_tokens)+' · Output '+fmt(u.output_tokens)+' · Milliseconds '+fmt(u.duration_ms)))
+   el('p','Input '+count(u.fresh_tokens)+' · Cached '+count(u.cached_tokens)+' · Output '+count(u.output_tokens)+' · Milliseconds '+count(u.duration_ms)))
  }
  if(overview.fuel){showFuel(overview.fuel,overview.costs||[],can('owner'));ws.append(fuelBox)}
  if(overview.costs)ws.append(...costView(overview.costs,can('owner')))

@@ -112,7 +112,7 @@ function burParts(){
  q.tabs.className='tabs';q.tabs.role='group';q.tabs.ariaLabel='Burble'
  q.tabs.append(...['Drop zones','Load boards','Settings'].map(name=>{const b=el('button',name);b.type='button';b.onclick=()=>{bur.view=name;drawBur()};return b}))
  q.title.className='big';q.title.role='status';q.top.className='host';q.top.append(q.title,q.told,el('p',Burble.NOTICE));q.bar.className='fields picks';q.ask.type='button';q.ask.className='primary';q.ask.onclick=()=>{if(q.ask.ariaDisabled!=='true')bur.data.settings.homeLat===null||bur.lost?loadBur():burAsk()}
- const put=(label,...options)=>{const l=el('label',label),n=el('select','');n.className='field';l.append(n);q.bar.append(l);n.fill=list=>n.replaceChildren(...list.map(([v,t])=>{const o=el('option',t);o.value=v;return o}));n.fill(options);return n}
+ const put=(label,...options)=>{const l=el('label',label),n=el('select','');n.className='field';l.append(n);q.bar.append(l);n.fill=list=>n.replaceChildren(...list.map(([v,t])=>option(v,t)));n.fill(options);return n}
  q.day=put('Day');q.order=put('Start with',['first','Exceptions'],['near','The nearest'],['best','The best score']);q.order.value=bur.order
  q.day.onchange=()=>{bur.day=q.day.value;drawBur()};q.order.onchange=()=>{bur.order=q.order.value;drawBur()}
  const limits=el('details',''),rules=el('ul','');limits.className='host'
@@ -198,7 +198,7 @@ function burHome(){
  const f=gigForm('Home and wishes','Save',()=>send());f.known=null
  const lat=burText(f,'Home latitude',20),lon=burText(f,'Home longitude',20),keys={maxDistanceMi:['Farthest distance, miles',25,1000],minimumCeilingFt:['Ceiling at least, ft',3000,14000],maximumWindKt:['Wind up to, kt',8,27],maximumPrecipChance:['Rain chance up to, %',5,95],minimumVisibilitySm:['Visibility at least, miles',4,10]},boxes={}
  for(const k in keys){boxes[k]=burText(f,keys[k][0],20);boxes[k].inputMode='decimal'}
- const l=el('label','Columns on a wide screen'),columns=el('select','');columns.className='field';for(const [v,t] of [['','As many as fit'],['1','1'],['2','2'],['3','3']]){const o=el('option',t);o.value=v;columns.append(o)}l.append(columns);f.fields.append(l)
+ const l=el('label','Columns on a wide screen'),columns=el('select','');columns.className='field';for(const [v,t] of [['','As many as fit'],['1','1'],['2','2'],['3','3']])columns.append(option(v,t));l.append(columns);f.fields.append(l)
  f.box.append(el('p','Your home position stays in Atlas. It is never sent to a weather service. Empty both boxes to take it out.'));f.end()
  burUnits(f,[
   {label:'Home position',inputs:[lat,lon],show:s=>{lat.value=s.homeLat??'';lon.value=s.homeLon??''},put:()=>{
@@ -248,7 +248,7 @@ function burOne(){
   const key=d.revision+' '+d.places_revision
   if(f.key!==key){
    f.key=key;const ids=[...new Set([...d.places.map(p=>p.dzId),...d.settings.boards.map(b=>b.dzId),...d.settings.hiddenDzIds,...Object.keys(d.settings.dzOverrides).map(Number),...(f.edited&&id()?[id()]:[])])].map(k=>[String(k),burName(d,k)]).sort((a,b)=>a[1].localeCompare(b[1])),now=f.next!==undefined?String(f.next):pick.value
-   f.next=undefined;pick.replaceChildren(...[...ids,['new','One that is not on the list…']].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));pick.value=ids.some(x=>x[0]===now)||now==='new'?now:ids[0][0];mineList(d)
+   f.next=undefined;pick.replaceChildren(...[...ids,['new','One that is not on the list…']].map(([v,t])=>option(v,t)));pick.value=ids.some(x=>x[0]===now)||now==='new'?now:ids[0][0];mineList(d)
   }
   if(!f.edited&&f.known!==d.revision)fill()
  }
