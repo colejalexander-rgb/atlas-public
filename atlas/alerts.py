@@ -65,13 +65,13 @@ def check(c):
         hold[name] = functools.partial(monitor.unread,s); absent[name] = functools.partial(monitor.missing,s); fixed[name] = functools.partial(monitor.over,s)
     # A home DNS resolver is watched the same way, but has no planned shutdown: the house depends on it.
     # So are the listed services, which are quiet while their host is off.
-    import resolver, services
+    import follow, resolver, services
     if starting:
         heard.update(("dns:"+n,at) for n,at in c.execute("SELECT name,at FROM resolvers"))
         heard.update(("service:"+i,at) for i,at in c.execute("SELECT service,at FROM service_latest"))
-    for name,feed,problems,unread in resolver.alerting(c)+services.alerting(c):
+    for name,feed,problems,unread in resolver.alerting(c)+services.alerting(c)+follow.alerting(c):
         found.append((name,feed,False,False,problems)); hold[name] = unread.__contains__
-        kind,_,own = name.partition(":"); fixed[name] = functools.partial((resolver if kind=="dns" else services).over,c,own)
+        kind,_,own = name.partition(":"); fixed[name] = functools.partial(dict(dns=resolver,updates=follow).get(kind,services).over,c,own)
     for name,feed,planned,away,problems in found:
         readable[name] = feed,planned
         for a in problems:

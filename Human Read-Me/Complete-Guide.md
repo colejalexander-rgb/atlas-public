@@ -293,6 +293,7 @@ On a keyboard:
 | Ctrl K, or / | Open search |
 | Up, Down, Enter | Choose a result and go there |
 | 1 to 9, then 0 | Open a section, in the order of the menu |
+| S, A, X, L | In Job Search under Decide: save, I applied, not interested, later |
 | ? | Show the shortcuts, with a box to switch the single keys off |
 | Esc | Close search |
 
@@ -507,11 +508,20 @@ This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** a
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
+**Job Search** has four views, once it holds postings:
+
+- **Today** picks at most five jobs worth deciding about, and lists what to do next: late steps, open offers, today's steps and applications that went quiet. In the drawing, nearer to you is a better match and larger is better pay. The same jobs are in the list below it.
+- **Decide** shows one pick at a time: its pay beside your lowest, the years it asks beside yours, the skills it names, and the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**, and the next one follows. **Undo** shows at the top right after. Later you find it when you open the job. **I applied** also notes a follow-up for a week later, which then stands under **What to do next**. Atlas sends nothing: you apply on the employer's own site. Fixed rules read the posting and can miss what it asks, so read it before you apply.
+- **Applied** has a line for each application over the last four weeks, with each stage and its day. After seven days without news or a next step it is called quiet. Press one to change it.
+- **All jobs** is the list of every posting. Weak matches are hidden there until you press **Show ... weak matches too**. A search looks through all of them.
+
+Your answers teach the picks. For 90 days after **Pay too low**, jobs that pay no more than that one are left out. **Too senior for me** leaves out jobs marked senior, a refused place leaves out that place, and three times **Not the kind of work I want** leaves out that kind. Today says how many were left out and why, and Undo brings them back.
+
+**All jobs** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
 **Resale test** (Apps, then **Resale test**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
-**Compared with your older app.** While Atlas fetches, Job Search shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
+**Compared with your older app.** While Atlas fetches, **All jobs** shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
 
  Search looks in title, employer and place, and a filter shows one status, such as Applied. Press a posting to read its text, the reasons for and against, and what you decided.
 
@@ -535,7 +545,7 @@ What is left of your weekly goal always comes first.
 
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
-**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, subscriptions and other repeating charges with those that went up or are worth a look, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync** reads them now.
+**Finance** shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync** reads them now.
 
 **Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
 
@@ -557,9 +567,11 @@ The one real item is **Open Chrome Remote Desktop**, an ordinary link to Google'
 
 #### Network
 
-This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because no Pi-hole is connected.
+This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because nothing is connected yet.
 
-Once one is, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.
+**NextDNS**, the outside service chosen instead of a Pi-hole for now, can show its counts here too: lookups and blocked names in the last 24 hours, this month's lookups beside the free 300,000, and one line a day. It waits for your yes.
+
+Once a Pi-hole is connected, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.
 
 You can practise **Pause blocking for 5 minutes**, **Turn blocking back on**, and adding a website to the allow or block list. Atlas writes down what you asked and sends it nowhere.
 
@@ -661,9 +673,11 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
+**In Atlas.** Job Search picks at most five jobs a day for you, lets you decide about them one at a time, says what to do next and shows where each application stands. You can also search and read all postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
 
-**Not yet.** It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
+**LinkedIn and Indeed.** Atlas can search these by words too, but this is off until you switch it on, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. Until you switch it on, your older app is still the one that looks there.
+
+**Not yet.** It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ### GigCheck
 
@@ -698,7 +712,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **Try it.** Open `finance-demo.html` in the `finance` folder. The calculated balance should be $2,150.00, with a difference of $0.00. The figures are fixed examples, so there is nothing to type.
 
-**In Atlas.** First comes what is left to spend per day, what a month costs and brings in and which way that is heading, and a bar for each day of spending. What is left per day needs a monthly limit, which you set on the Budget card. You can also read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. Subscriptions and repeating charges says what they cost a month, which went up in the last year and which are easy to have forgotten. It finds them by itself, so it can be wrong: **Not a repeating charge** leaves one out. Cash less cards shows how your balance moved over 7, 30 or 90 days, with the opening, lowest and highest. A day without a kept balance stays an empty gap. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours.
+**In Atlas.** You can read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. Cash less cards shows how your balance moved over 7, 30 or 90 days, with the opening, lowest and highest. A day without a kept balance stays an empty gap. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours.
 
 **Changing things.** Press the button beside what you want to change. On a transaction you can set its category, or say that it is not spending, for that one or for every row with the same text. You can set the budget limits, add, change or remove commitments, bills and monthly income, say that something is not a bill, and set an account's type or leave it out. A message says what happened, and Undo takes back the newest change. A pending purchase can come back as a new row when the bank posts it, and then it loses what you changed. A commitment has no last day: mark it cancelled with a date when it ends.
 
@@ -797,11 +811,13 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
 
+**Load boards.** Under **Load boards** stand the drop zones you marked **Always list it**. **Open load board** opens Burble's own live page in a new tab. The same link is in each drop zone when you open its row. Some drop zones don't show their board to the public.
+
 **Try it.** In the `burble` folder, with Node, a free program that runs this kind of code:
 
     node test.js
 
-**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not in Atlas.
+**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not shown inside Atlas, because Burble's terms don't let another program copy them without written consent.
 
 ### Parked projects
 

@@ -8,7 +8,7 @@ from browser_case import TOKEN, browser, comes, looks, picture, section, server,
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
-SMALL = "[...document.querySelectorAll('#bur button,#bur input,#bur select,#bur summary')].filter(n=>n.offsetParent&&(n.type==='checkbox'?n.parentElement:n).getBoundingClientRect().height<44).map(n=>n.textContent||n.type)"
+SMALL = "[...document.querySelectorAll('#bur button,#bur input,#bur select,#bur summary,#bur a')].filter(n=>n.offsetParent&&(n.type==='checkbox'?n.parentElement:n).getBoundingClientRect().height<44).map(n=>n.textContent||n.type)"
 NAMELESS = "[...document.querySelectorAll('#bur input,#bur select')].filter(n=>!n.labels.length||!n.labels[0].textContent.trim()).length"
 # The text of a choice against the room its box has. The arrow takes about 20 pixels.
 CUT = "[...document.querySelectorAll('#bur select')].filter(n=>n.offsetParent).filter(n=>{const s=getComputedStyle(n),c=document.createElement('canvas').getContext('2d');c.font=s.font;return c.measureText(n.selectedOptions[0].text).width+20>n.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)}).map(n=>n.selectedOptions[0].text)"
@@ -97,6 +97,25 @@ with browser() as b:
         expect(not page.get_by_role("button",name="Ask again").is_visible() and [l[0] for l in lines(page)][:2]==["Example Calm","Example Rain"] and line(page,"Example Breeze")[2]=="56 miles · always listed","DZVIEW-1 off, nearest first: "+str(lines(page)))
         expect(all(f"Not listed: {t} (1)" in seen for t in ("farther than 175 miles","hidden by you","position not trusted","position not known")),"DZVIEW-1 what is left out: "+seen)
         row(page,"Example Calm").locator("summary").click(); expect("Weather fetching is switched off." in row(page,"Example Calm").inner_text(),"DZVIEW-3 a row says why"); page.get_by_text("No-Go limits",exact=True).click(); expect(all(w in text(page) for w in ("Ceiling at or below 2,500 ft","Visibility below 3 SM","Gusts count at 85 percent")),"DZVIEW-2 the limits"); every(page,"off")
+
+        # The load boards are the provider's own pages (BURBLE-04). They are never visited here: a link is pressed only after its address is swapped for Atlas's own.
+        asked = []; page.context.on("request",lambda r:asked.append(r.url)); BOARD = "https://dzm.burblesoft.com/jmp?dz_id="
+        def opened(link):
+            where = link.get_attribute("href"); link.evaluate("(a,to)=>a.href=to",url+"/?opened")
+            with page.context.expect_page() as new: link.click()
+            n = new.value; n.wait_for_load_state(); alone = n.evaluate("window.opener===null&&document.referrer===''"); n.close(); link.evaluate("(a,to)=>a.href=to",where); return where,alone
+        tab = lambda name:page.locator("#bur .tabs").get_by_text(name,exact=True).click(); links = lambda:page.locator("#bur .board a").evaluate_all("a=>a.map(n=>[n.ariaLabel,n.href])")
+        row(page,"Example Calm").locator("summary").click(); calm = row(page,"Example Calm").get_by_role("link",name="Open load board of Example Calm"); expect(opened(calm)==(BOARD+"900001",True),"BOARD-5 the link in a row"); row(page,"Example Calm").locator("summary").click(); expect(row(page,"Example Breeze").locator("a").get_attribute("href")==BOARD+"900003","BOARD-5 the link of a board")
+        s = call(url,"burble"); call(url,"burble/settings",revision=s["revision"],settings=json.dumps(dict(s["settings"],boards=[dict(dzId=900009,name="Example Hidden"),dict(dzId=900003,name="Example Breeze"),dict(dzId=900077,name="&dz_id=1#<b>")])))
+        section(page,"Apps","Finance"); section(page,"Apps","Burble"); comes(lambda:page.evaluate("bur.data.settings.boards.length"),3); tab("Load boards"); seen = text(page)
+        expect(links()==[["Open load board of Example Hidden",BOARD+"900009"],["Open load board of Example Breeze",BOARD+"900003"],["Open load board of &dz_id=1#<b>",BOARD+"900077"]] and not page.locator("#bur .board b").count(),f"BOARD-1 and BOARD-2 the boards: {links()}")
+        expect("Burble’s own page" in seen and "outside Atlas" in seen and "Not every drop zone" in seen,"BOARD-4 what is said: "+seen); every(page,"boards")
+        expect(opened(page.locator("#bur .board a").nth(1))==(BOARD+"900003",True),"BOARD-3 a tab of its own"); expect(not any("burblesoft" in a for a in asked),f"BOARD-3 asked without a press: {asked}")
+        page.locator("#bur .board a").nth(1).focus(); s = call(url,"burble"); call(url,"burble/settings",revision=s["revision"],settings=json.dumps(dict(s["settings"],homeLat=None,homeLon=None,columns=2))); page.evaluate("loadBur()"); comes(lambda:page.evaluate("bur.data.settings.columns"),2)
+        expect(len(links())==3 and page.evaluate("document.activeElement.href")==BOARD+"900003",f"BOARD-4 without a home position, and the keyboard keeps its place: {links()}")
+        page.route("**/v1/burble",lambda r:r.abort()); page.evaluate("loadBur()"); page.locator("#bur").get_by_text("The settings could not be read again",exact=False).locator("visible=true").wait_for(); expect(len(links())==3,"BOARD-4 Atlas not answering empties the boards"); page.unroute("**/v1/burble")
+        s = call(url,"burble"); call(url,"burble/settings",revision=s["revision"],settings=json.dumps(dict(s["settings"],boards=[]))); section(page,"Apps","Finance"); section(page,"Apps","Burble"); page.get_by_text("No boards yet",exact=False).wait_for(); expect(not links(),"BOARD-4 without boards"); every(page,"no-boards")
+        s = call(url,"burble"); call(url,"burble/settings",revision=s["revision"],settings=json.dumps(OWN)); section(page,"Apps","Finance"); section(page,"Apps","Burble"); comes(lambda:page.evaluate("bur.data.settings.boards.length"),1)
 
         # The settings, on a phone.
         page.locator("#bur .tabs").get_by_text("Settings").click(); field = lambda name:page.locator("#bur").get_by_label(name,exact=True); home = page.locator("#bur form").nth(0); one = page.locator("#bur form").nth(1); said = lambda f:f.locator("[role=status]").inner_text(); save = lambda f:f.get_by_role("button",name="Save").click(); kept = lambda:call(url,"burble")["settings"]
