@@ -183,7 +183,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 ## 2. Using Atlas
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.
 
@@ -535,7 +535,7 @@ What is left of your weekly goal always comes first.
 
 <img src="images/atlas-apps-gigcheck.png" width="320" alt="The GigCheck page in the Apps section with made-up shifts. The weekly goal comes first, then the parts Offer, Shifts, Plan and Settings, with the offer form filled in and answered.">
 
-**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync** reads them now.
+**Finance** starts with what is left to spend per day, the run rate, which is what a month costs and brings in, and what each day cost. Touch a bar to read that day. It also shows what you own and owe, each account with the date of its balance, this month's and last month's spending, how long the cash lasts, bills, budget, subscriptions and other repeating charges with those that went up or are worth a look, what needs attention, and every transaction with a search. **Not known** means that the records do not say. It does not mean zero. You can change categories, limits, commitments, bills, income and account types, and **Undo** takes back the newest change. If you connect your banks through SimpleFIN Bridge on this page, Atlas reads them every 6 hours, and **Sync** reads them now.
 
 **Burble** shows only with your own sign-in. It lists your drop zones with a word, a score and the reasons, and starts with the ones that need a look. Weather comes only where you switched it on. Without it they all say **Not known**. Under **Settings** you can change your home position, distance, wishes and single drop zones. It is weather arithmetic and not a safety decision.
 
@@ -698,7 +698,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **Try it.** Open `finance-demo.html` in the `finance` folder. The calculated balance should be $2,150.00, with a difference of $0.00. The figures are fixed examples, so there is nothing to type.
 
-**In Atlas.** First comes what is left to spend per day, what a month costs and brings in and which way that is heading, and a bar for each day of spending. What is left per day needs a monthly limit, which you set on the Budget card. You can also read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. Cash less cards shows how your balance moved over 7, 30 or 90 days, with the opening, lowest and highest. A day without a kept balance stays an empty gap. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours.
+**In Atlas.** First comes what is left to spend per day, what a month costs and brings in and which way that is heading, and a bar for each day of spending. What is left per day needs a monthly limit, which you set on the Budget card. You can also read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. Subscriptions and repeating charges says what they cost a month, which went up in the last year and which are easy to have forgotten. It finds them by itself, so it can be wrong: **Not a repeating charge** leaves one out. Cash less cards shows how your balance moved over 7, 30 or 90 days, with the opening, lowest and highest. A day without a kept balance stays an empty gap. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours.
 
 **Changing things.** Press the button beside what you want to change. On a transaction you can set its category, or say that it is not spending, for that one or for every row with the same text. You can set the budget limits, add, change or remove commitments, bills and monthly income, say that something is not a bill, and set an account's type or leave it out. A message says what happened, and Undo takes back the newest change. A pending purchase can come back as a new row when the bank posts it, and then it loses what you changed. A commitment has no last day: mark it cancelled with a date when it ends.
 
