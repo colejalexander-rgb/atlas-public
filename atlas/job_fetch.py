@@ -4,7 +4,7 @@ The lists of employers and searches are the owner's own, kept in the database an
 a time, in a thread of its own. One source after another: everything of a source is asked for and judged first, and
 then stored in one step or not at all. A posting has the ID that the older app gives it, so a copy from that app and
 a fetch bring the same posting, with one decision. The rules of JOB-03 keep or drop, and at the end of a run those of
-JOB-09 rate what Atlas found: no AI.
+JOB-09 rate what Atlas found: no AI. What they drop can be kept as a local job, on a list of its own (JOB-22).
 """
 import asyncio, json, os, sys, threading
 from datetime import datetime, timezone
@@ -12,7 +12,7 @@ from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
 import core, job_records, job_sources as sources, job_store, word_search as words
-from adapters.jobsearch import gate, posting
+from adapters.jobsearch import gate, local, posting
 from adapters.jobsearch import rating as scoring
 from core import Request, Strict, authenticate, digest, fail, mutate, note, store
 
@@ -71,25 +71,33 @@ def unread(searches):
 
 # ─── One source ──────────────────────────────────────────────────────────────
 def read(site,cfg,web,settings,known,dropped):
-    """(IDs listed, whether a posting missing from them has closed, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
+    """(IDs listed, whether a posting missing from them has closed, [(posting, decision, place, what the local list says or None)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
     IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
     proves,details = False,{}      # what is asked by words, and a remote board's newest, never show what has closed
     if site in words.SITES: found = words.Found(site,cfg,web,settings["home"]["state"],details)
     elif site in sources.REMOTE_BOARDS: found = sources.REMOTE_BOARDS[site](cfg,web)
     else: found,proves,details = sources.COMPANY[sources.kind(cfg)](cfg,web)
-    listed = set()
+    listed,near_ones = set(),[]
     def judge(job):
-        place = posting.where(job,settings)
-        return gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place
+        place,now = posting.where(job,settings),datetime.fromtimestamp(core.now(),timezone.utc)
+        g = gate.gate(job,settings,place,now)
+        return g,place,None if g.passed or not lists else local.judge(job,place,settings,now)
+    lists = not local.problem(settings)      # without the part judge() gives None
+    def ordered():
+        """What the site listed. The local jobs whose full text it did not give come after all the others (NEAR-4)."""
+        yield from ((job,False) for job in found)
+        yield from ((job,True) for job in near_ones)
     new,out,same,asked,tried,left,bad,done,cut = [],[],[],0,0,0,0,set(),None
-    for job in found:
+    for given,again in ordered():
+        job = given
         listed.add(job.id)
-        if job.id in done or job.id in known or job.id in dropped: continue
+        if job.id in done and not again or job.id in known or job.id in dropped: continue
         done.add(job.id)
         try:
             job = sources.placed(job,cfg.get("place"))
-            g,place = judge(job)
-            if job.id in details and (g.passed or g.read_posting):
+            g,place,near = judge(job)
+            if near and job.id in details and not g.read_posting and not again: near_ones.append(given); continue
+            if job.id in details and (g.passed or g.read_posting or near):
                 if other := repeat(job,settings): same.append(other); continue
                 # A word search has a limit of its own.
                 if site not in words.SITES and (asked==DETAILS or tried==2*DETAILS or sources.kind(cfg) in sources.FULL and web.source>sources.MOST_SOURCE-sources.SPARE) or cut: left += 1; continue
@@ -100,8 +108,8 @@ def read(site,cfg,web,settings,known,dropped):
                     # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, WORDS-6).
                     if site!="workday" and site not in words.SITES: raise
                     cut = str(error); left += 1; continue
-                asked += 1; g,place = judge(job)
-            if g.passed: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False)); new.append((job,g,place))
+                asked += 1; g,place,near = judge(job)
+            if g.passed or near: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False,near)); new.append((job,g,place,near))
             else: out.append(job.id)
         except sources.BAD: bad += 1
     if site in words.SITES: cut = cut or found.cut
@@ -114,10 +122,12 @@ def repeat(job,settings):
     """The ID under which this job is listed already, or None."""
     with store() as c: found = job_store.postings_of(c,posting.job_key(job,settings))      # waits its turn, as a run is in no hurry
     return found and found[1]
-def rows(job,g,place,key,of,now,listed_at_source):
+def rows(job,g,place,key,of,now,listed_at_source,near=None):
+    """(the posting, its rating or what the local list says of it), ready to be stored."""
     row = dict(dict.fromkeys(job_records.Posting.model_fields),id=job.id,source=job.source,external_id=job.external_id,company=job.company,title=job.title,url=job.url,location=job.location,
         description=job.description,posted_at=job.posted_at if isinstance(job.posted_at,str) else None,work_mode_hint=job.work_mode_hint,salary_min=job.salary_min,salary_max=job.salary_max,
         salary_text=job.salary_text and job.salary_text[:sources.SALARY],dedupe_key=key,duplicate_of=of,first_seen=now,last_seen=now,active=1,link_status="live_in_feed" if listed_at_source else None)
+    if near: return job_records.checked("postings",row),job_records.checked("locals",dict(near,id=job.id,scored_at=now))
     rating = dict(dict.fromkeys(job_records.Rating.model_fields),id=job.id,passed=1,eligible=1,senior=int(g.senior),reasons=json.dumps(g.reasons),work_mode=place.mode,bucket=place.bucket,
         loc_weight=place.weight,loc_note=place.note,commute_min=place.minutes,home=place.home,home_why=place.home_why,mobility=place.move,mobility_evidence=place.move_why,
         conflict=g.conflict,conflict_why=g.conflict_why,yoe=g.years,family=g.family,sal_min=g.low,sal_max=g.high,sal_source=g.pay_from,salary_lane=g.lane,scored_at=now)
@@ -151,14 +161,14 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
         if c.execute("UPDATE job_postings SET active=1,last_seen=? WHERE id=? AND coalesce(link_status,'') NOT IN ('closed','broken')",(now,id)).rowcount: saw(c,id)
         else: found(c,id)
     for id in same: found(c,id)
-    for job,g,place in new:
+    for job,g,place,near in new:
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
         key = posting.job_key(job,settings); first = job_store.postings_of(c,key)
         if first and first[1]: found(c,first[1]); continue      # the same job is listed already
-        row,rating = rows(job,g,place,key,first and first[0],now,not gap(site))
+        row,rating = rows(job,g,place,key,first and first[0],now,not gap(site),near)
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
-        add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); add(c,"ratings",rating); wrote(job.id,1); there(c,job.id)
+        add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); c.execute("DELETE FROM job_locals WHERE id=?",(job.id,)); add(c,"locals" if near else "ratings",rating); wrote(job.id,1); there(c,job.id)
         added += 1      # one whose earlier posting closed is listed again (JOB-17)
     gone = []
     if listed and (proves or long_ago):      # a board that answers with nothing may be broken, so it closes nothing
@@ -220,6 +230,23 @@ def rate_found(only=None):
                 c.execute(f"UPDATE job_ratings SET {','.join(n+'=?' for n in values)},scored_at=? WHERE id=? AND id IN (SELECT id FROM job_fetched WHERE added=1)",(*values.values(),moment(),id))
     if not failed and only is None:
         with store() as c: keep(c,{**state(c),"rated":basis})
+def rate_near():
+    """Judge the local jobs that Atlas's fetch added and no copy holds again, once after the settings changed (JOB-22). One that would now be dropped
+    keeps its last rating, and one that the main rules now keep goes to the main list."""
+    with store() as c:
+        revision,settings,_ = job_store.saved(c)
+        if not settings or "local" not in settings or local.problem(settings) or state(c).get("rated_near")==revision: return
+        ids = [id for id, in c.execute("SELECT l.id FROM job_locals l JOIN job_fetched f ON f.id=l.id WHERE f.added=1")]
+    for start in range(0,len(ids),BATCH):
+        with store() as c:
+            for id in ids[start:start+BATCH]:
+                if not c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone() or not (held := job_store.held(c,"postings",id)): continue      # a copy took it over
+                text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
+                job = posting.Job(*(held[k] or "" for k in ("source","external_id","company","title","url","location")),description=text[0] if text else "",work_mode_hint=held["work_mode_hint"],**{k:held[k] for k in ("salary_min","salary_max","salary_text")})      # without its age: it was young enough when it was found
+                place,now = posting.where(job,settings),datetime.fromtimestamp(core.now(),timezone.utc); g = gate.gate(job,settings,place,now)
+                if g.passed: job_store.put(c,"locals",id,None); job_store.put(c,"ratings",id,rows(job,g,place,None,None,moment(),False)[1])      # rate_found rates it next
+                elif near := local.judge(job,place,settings,now): job_store.put(c,"locals",id,job_records.checked("locals",dict(near,id=id,scored_at=moment())))
+    with store() as c: keep(c,{**state(c),"rated_near":revision})
 
 # ─── One run ─────────────────────────────────────────────────────────────────
 def in_turn(sources_planned,turns):
@@ -303,8 +330,9 @@ def run():
         try:
             with store() as c: remember(c,data)
         except Exception as error: print("Job fetch notes not stored:",type(error).__name__,file=sys.stderr)      # the next source stores them too, or the end
-    try: rate_found()
-    except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
+    for rate in (rate_near,rate_found):
+        try: rate()
+        except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
     with store() as c:
         remember(c,data); data = state(c)
         # since: the second after the first run finished, so that nothing of that run counts in the comparison (JOB-08).
@@ -353,10 +381,10 @@ HELD = """SELECT p.id,p.title,p.company,p.source,p.external_id,p.url,p.first_see
  f.added,coalesce(r.passed,0) kept,coalesce(l.passed,0) near FROM job_postings p LEFT JOIN job_postings o ON o.id=coalesce(p.duplicate_of,p.id)
  LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id
  WHERE p.id NOT IN (SELECT id FROM job_own WHERE seen=0)"""      # what the owner added counts once a fetch found it too
-def why(p,searches,read):
+def why(p,searches,read,makes_near=False):
     """Why only the older app found this posting. "unread": Atlas has not read its board while that app listed it, as
     when a site refused Atlas, or cannot tell, without the lists. That is no miss."""
-    if p["near"] and not p["kept"]: return "local"      # only its list of local jobs, which Atlas does not rebuild
+    if p["near"] and not p["kept"] and not makes_near: return "local"      # only its list of local jobs, which Atlas makes when its settings have a part for it (JOB-22)
     site,keys = p["source"],[]
     if site not in sources.COMPANY and not gap(site) and not any(ats==site for _,ats,_ in planned(searches or dict(companies=[],remote_boards={}))): return "site"
     if not searches: return "unread"
@@ -377,6 +405,7 @@ def compare(c):
     data,copy = state(c),c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
     since,read = data.get("since"),data.get("read",{})
     until,searches = copy and copy[0],held_searches(c)[1]
+    settings = job_store.saved(c)[1]; makes_near = bool(settings and "local" in settings and not local.problem(settings))
     jobs,counted,missed,reasons = {},dict(both=0,only_atlas=0,only_older=0,not_read=0),[],dict(site=0,employer=0,local=0,board=0)
     if since and until:
         cursor = c.execute(HELD); names = [n for n,*_ in cursor.description]
@@ -389,7 +418,7 @@ def compare(c):
         if not since<=first<=until: continue
         atlas,older = any(p["added"] in (0,1,3) for p in copies),[p for p in copies if p["added"]!=1]
         if atlas: counted["both" if older else "only_atlas"] += 1; continue
-        reason,p = min(((why(p,searches,read),p) for p in older),key=lambda m:(TELLS.index(m[0]),m[1]["first_seen"],m[1]["id"]))
+        reason,p = min(((why(p,searches,read,makes_near),p) for p in older),key=lambda m:(TELLS.index(m[0]),m[1]["first_seen"],m[1]["id"]))
         if reason=="unread": counted["not_read"] += 1; continue
         counted["only_older"] += 1; reasons[reason] += 1
         missed.append((first,p["id"],dict(id=p["id"],title=p["title"],company=p["company"],source=p["source"],why=reason)))
@@ -401,7 +430,7 @@ def compare(c):
 def status(c):
     data,(_,searches,wrong),(_,settings,broken) = state(c),held_searches(c),job_store.saved(c)
     at = wait(data)
-    return dict(on=allowed(),problem=broken or wrong,unrated=settings and scoring.problem(settings),running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
+    return dict(on=allowed(),problem=broken or wrong,unrated=settings and scoring.problem(settings),no_local=settings and local.problem(settings),running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
         lists=searches and dict(employers=sum(not gap(n) for _,n,_ in planned(searches)),boards=sum(gap(n)>0 for _,n,_ in planned(searches)),unread=unread(searches)))
 @router.get("/fetch")
 def view(authorization:str|None=Header(None)):

@@ -1,0 +1,84 @@
+"""JOB-22: Atlas makes the list of local jobs itself. Every employer, posting and word is made up."""
+import json, os, sys, tempfile, types, unittest
+from pathlib import Path
+from unittest.mock import patch
+import job_fetch, job_records, job_search_import as imp
+from adapters.jobsearch import local, posting
+import test_job_fetch as jobs, test_job_rating as rating, test_job_search as kept, test_job_search_import as older
+
+STALL,TEXT = jobs.ident("greenhouse",1),"Sell flowers. $18.00 - $19.50 per hour. Weekly pay."
+def stall(n=1,**more): return dict(dict(n=n,title="Market Stall Helper",text=TEXT),**more)
+def without(s): s.pop("local")
+class Local(rating.Rating):
+    # The tests of the base class run in their own file.
+    locals().update({n:None for n in dir(rating.Rating) if n.startswith("test_")})
+    def begin(self,*rows,settings=None): self.sites.has["greenhouse"] = list(rows or [stall()]); return super().begin(settings)
+    def older_app(self,**more):
+        """A copy that holds the same posting."""
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.open,self.copy = None,Path(d.name)/"copy.db"
+        older.Importing.write(self,dict(postings=[self.old(STALL)],ratings=[kept.rated(1,passed=0)|dict(id=STALL)],**more),end=kept.T3); self.bring()
+    def near(self,id=STALL): return self.opened(id)["local"]
+    def found(self): return {r["title"] for r in self.ok("owner","job-search/find")["rows"]}
+    def test_found_and_shown(self):
+        """NEAR-3 and NEAR-5."""
+        self.assertEqual(2,self.begin(stall(),dict(n=2),stall(3,where="Farsample, OH"),stall(4,text="$9.00 - $10.00 per hour"),stall(5,title="Lion Tamer"),stall(6,where="Remote, US"))["added"]); r = self.listed(); d = self.opened()
+        self.assertEqual((True,"atlas",None,"$18 to $19.50 an hour"),(r["local"],r["by"],r["verdict"],r["pay"])); self.assertEqual(d["local"]["score"],r["rank"]); self.assertEqual((["weekly pay"],"stall",20,None,False),(r["why"],d["local"]["kind"],d["local"]["commute_min"],d["rating"],d["fetched"]))
+        got = self.ok("owner","job-search/find",status="local"); self.assertEqual(([STALL],1),([r["id"] for r in got["rows"]],got["local"])); self.assertFalse(self.listed(jobs.ident("greenhouse",2))["local"])
+    def test_without_the_part(self):
+        """NEAR-2."""
+        self.assertEqual(1,self.begin(stall(),dict(n=2),settings=rating.with_settings(without))["added"]); self.assertIsNone(self.get("owner","job-search/fetch")["no_local"])
+        self.save(kept.own()); self.assertEqual(1,self.fetch()["added"],"With the part everything is judged afresh"); self.assertEqual("stall",self.near()["kind"])
+    def test_a_part_that_does_not_fit(self):
+        """NEAR-2."""
+        self.begin(dict(n=2)); broken = rating.with_settings(lambda s:s["local"].update(off=["zoo"])); self.assertIn("unknown kind: zoo",self.save(broken,422)["detail"])
+        self.sql("UPDATE job_settings SET data=?,revision=revision+1",json.dumps(broken)); self.sites.has["greenhouse"] = [stall(),dict(n=2),dict(n=3,title="Bulb Packer")]; self.assertEqual(1,self.fetch()["added"]); self.assertIn("unknown kind: zoo",self.get("owner","job-search/fetch")["no_local"]); self.assertIsNotNone(self.stored(jobs.ident("greenhouse",3))["rank"])
+    def test_the_main_list_is_read_first(self):
+        """NEAR-4. Of a site that gives the text only when asked, with room for two."""
+        self.sites.has["smartrecruiters"] = [stall(1),stall(2,title="Flower Stall Clerk"),dict(n=3),stall(4,title="Lion Tamer")]; self.ready(jobs.only("smartrecruiters"))
+        with patch.object(job_fetch,"DETAILS",2): last = self.fetch()
+        at = [u.path.rsplit("/",1)[1] for u in self.sites.asked if "/postings/" in u.path]; self.assertEqual(["S3","S1"],at); self.assertEqual((2,1),(last["added"],last["sources"][0]["waiting"]))
+        self.assertEqual(1,self.fetch()["added"]); self.assertEqual({"Market Stall Helper","Flower Stall Clerk","Seed Packer"},self.found()); self.assertIn("Pack seeds",self.opened(jobs.ident("smartrecruiters",1))["posting"]["text"])
+    def test_last_among_the_picks(self):
+        """NEAR-4."""
+        self.sites.has.update(greenhouse=[stall(text="$26.00 - $30.00 per hour. Now hiring, weekly pay.")],lever=[dict(n=2,text="Pay $51,000 a year. On-call.")]); self.ready(jobs.only("greenhouse","lever")); self.fetch(); main = jobs.ident("lever",2); self.assertGreater(self.listed()["rank"],self.listed(main)["rank"])
+        from datetime import datetime, timezone
+        day = datetime.fromtimestamp(self.clock,timezone.utc).date().isoformat(); picks = self.get("owner",f"job-search/day?day={day}&since={day}T00:00:00%2B00:00")["picks"]
+        self.assertEqual([main,STALL],[p["id"] for p in picks])
+    def test_rated_again(self):
+        """NEAR-6."""
+        self.begin(stall(),stall(2,title="Flower Stall Clerk",text="Pay $30 per hour")); before = self.near(); self.fetch(); self.assertEqual(before,self.near(),"Nothing changed")
+        self.save(rating.with_settings(lambda s:s["local"].update(hourly_floor=20,hourly_good=29))); self.fetch(); self.assertEqual(before,self.near(),"One that would now be dropped keeps its rating"); self.assertNotEqual(before["scored_at"],self.near(jobs.ident("greenhouse",2))["scored_at"])
+        self.save(rating.with_settings(lambda s:(s["titles"]["families"]["plants"].append("market stall"),s["pay"].update(floor=30000)))); self.fetch(); r = self.listed(); self.assertEqual((False,"atlas"),(r["local"],r["by"])); self.assertIsNotNone(r["rank"]); self.assertIsNone(self.near(),"The main rules keep it now")
+    def test_the_copy_wins(self):
+        """NEAR-7."""
+        self.begin(stall()); made = self.near(); self.older_app(locals=[kept.nearby(1,score=12.5)|dict(id=STALL)]); self.assertEqual((12.5,"local"),(self.near()["score"],self.listed()["by"])); self.assertNotEqual(made["score"],12.5)
+        self.save(rating.with_settings(lambda s:s["local"].update(hourly_good=16))); self.fetch(); self.assertEqual(12.5,self.near()["score"])
+    def test_a_copy_that_does_not_call_it_local(self):
+        """NEAR-7. The older app sends such a posting only when the owner decided about it there."""
+        self.begin(stall()); self.assertIsNotNone(self.near()); self.older_app(decisions=[self.said(STALL)]); self.assertIsNone(self.near()); self.assertFalse(self.listed()["local"]); self.fetch(); self.assertIsNone(self.near())
+    def test_the_comparison(self):
+        """NEAR-8."""
+        p = dict(near=1,kept=0,source="greenhouse",external_id="samplegardens:9",first_seen="2026-01-01",last_seen="2026-01-03"); args = p,job_records.searches(json.dumps(jobs.only("greenhouse"))),{}
+        self.assertEqual("local",job_fetch.why(*args)); self.assertEqual("unread",job_fetch.why(*args,True)); self.assertEqual("local",job_fetch.why(*args,False))
+
+class Taken(unittest.TestCase):
+    """NEAR-9. The files are JSON here, which is YAML too, because the tests have no YAML reader."""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); self.at = Path(folder.name); p = patch.dict(sys.modules,yaml=types.SimpleNamespace(safe_load=json.loads,YAMLError=json.JSONDecodeError)); p.start(); self.addCleanup(p.stop)
+        self.file = self.write("settings.json",{k:v for k,v in kept.own().items() if k!="local"})
+        self.base = dict(enabled=True,hourly_floor=15,hourly_good=18,commute_max_min=25,part_time=True,weights=dict(pay=40,commute=20,schedule=15,stability=15,fast=10),kinds=["stall","gate"],kind_titles=dict(stall=["market stall"],gate=["ticket booth"],ferry=["ferry steward"]),exclude=[r"\bchief\b"],exclude_in_posting=[],exclude_companies=["Sample Bargains"],staffing_agencies=["Demo","Demo"],searches=[dict(term="secretword")])
+    def write(self,name,what): (self.at/name).write_text(json.dumps(what)); return self.at/name
+    def run_it(self,*profiles):
+        said = []
+        with patch("builtins.print",lambda *a,**k:said.append(" ".join(map(str,a)))): code = imp.main(["--settings",str(self.file),"--local",*(str(self.write(f"p{n}.yaml",p)) for n,p in enumerate(profiles))])
+        return code,"\n".join(said)
+    def test_taken(self):
+        code,said = self.run_it(dict(bridge=self.base,other=1),dict(bridge=dict(kinds=["gate"],hourly_floor=16.5,weights=dict(pay=30)))); self.assertEqual(0,code,said); s = json.loads(self.file.read_text()); part = s["local"]; local.check(part)
+        self.assertEqual((16.5,18,25,["stall","ferry"],30,20,["Demo"]),(part["hourly_floor"],part["hourly_good"],part["commute_max"],part["off"],part["weights"]["pay"],part["weights"]["commute"],part["staffing_agencies"])); self.assertIn("1 of 3 kinds",said); self.assertNotIn("secretword",self.file.read_text()+said); self.assertNotIn("ticket",said)
+        self.assertEqual({k:v for k,v in kept.own().items() if k!="local"},{k:v for k,v in s.items() if k!="local"}); posting.settings(s)
+    def test_what_changes_nothing(self):
+        before = self.file.read_bytes()
+        for profiles,says in ((({},),"no kinds"),((dict(bridge=[]),),"another shape"),((dict(bridge=self.base|dict(enabled=False)),),"switched off"),((dict(bridge=self.base|dict(exclude=["("])),),"cannot be read"),((dict(bridge=self.base|dict(kinds=3)),),"another shape"),(([],),"holds no settings")):
+            with self.subTest(says): code,said = self.run_it(*profiles); self.assertEqual(1,code); self.assertIn(says,said); self.assertEqual(before,self.file.read_bytes())
+        self.assertEqual(["p0.yaml","settings.json"],sorted(os.listdir(self.at)))
+if __name__=="__main__": unittest.main()

@@ -14,6 +14,11 @@
                                                        A kind not named keeps its counts. Make them again after changing
                                                        the lists of skills. With the counts of --rarity in FILE it also
                                                        notes how much of each resume was left out, as one number (JOB-09)
+  python job_search_import.py --settings FILE.json --local PROFILE.yaml...
+                                                       first take the older app's settings for its list of local jobs from
+                                                       its profile files into FILE, a later one over an earlier one. Give
+                                                       its config/profile.example.yaml first and then the owner's
+                                                       profile/profile.yaml. That needs PyYAML (JOB-22)
   python job_search_import.py COPY.db --rarity FILE.json
                                                        put into FILE's rating part in how many of the older app's postings
                                                        each word stands, so that Atlas weighs words as that app does. Sends
@@ -42,7 +47,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import httpx
 import job_records, job_sources as sources, screen
-from adapters.jobsearch import posting, rating
+from adapters.jobsearch import local, posting, rating
 from job_records import KINDS
 
 LIVE = ("app.json","refresh.lock","logs")   # what a running app has beside its jobs.db, and its own backup leaves out
@@ -279,28 +284,32 @@ def reach(url):
 def private_settings(path):
     try:
         given = job_records.settings(Path(path).read_text(encoding="utf-8-sig"))
+        if "local" in given: local.check(given["local"])
         if "rating" in given: rating.check(given["rating"])
         return given
     except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
     except (ValueError,RecursionError) as error: raise Problem(f"The settings cannot be used. {error}") from None
 
 # ---- The rating of postings (JOB-09)
-def opened(path):
-    """(the settings file, what it holds, its rating part), to put something into that part."""
+def opened(path,needs_rating=True):
+    """(the settings file, what it holds, its rating part), to put something into them."""
     try:
         path = Path(path).resolve()      # a link stays a link, and the file it points to is written
         settings = job_records.loaded(path.read_text(encoding="utf-8-sig"))
     except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
     except ValueError as error: raise Problem(f"The settings cannot be used. {error}") from None
     part = isinstance(settings,dict) and settings.get("rating")
-    if not isinstance(part,dict) or not isinstance(part.get("families"),dict): raise Problem("The settings have no rating part to put the word counts in")
+    if not isinstance(settings,dict): raise Problem("The settings cannot be used. The file must be a group of settings")
+    if needs_rating and (not isinstance(part,dict) or not isinstance(part.get("families"),dict)): raise Problem("The settings have no rating part to put the word counts in")
     return path,settings,part
 def written(path,settings):
     """Write the settings file only when it can be used, and in one step, so that it is never half written."""
     new = None
     try:
         text = json.dumps(settings,indent=1,ensure_ascii=False)
-        job_records.settings(text); rating.check(settings["rating"])
+        job_records.settings(text)
+        if "rating" in settings: rating.check(settings["rating"])
+        if "local" in settings: local.check(settings["local"])
         with tempfile.NamedTemporaryFile("w",encoding="utf-8",dir=path.parent,prefix=path.name+".",delete=False) as f: new = Path(f.name); f.write(text)
         shutil.copymode(path,new); os.replace(new,path); new = None
     except OSError as error: raise Problem(f"The settings could not be written: {error.strerror or type(error).__name__}") from None
@@ -308,6 +317,30 @@ def written(path,settings):
     except (ValueError,RecursionError) as error: raise Problem(f"The settings cannot be used, so the file was left as it was. {error}") from None
     finally:
         if new: new.unlink(missing_ok=True)
+def of_yaml(path,what):
+    """A group of settings from one of the older app's YAML files."""
+    try: import yaml
+    except ImportError: raise Problem("Reading the older app's files needs PyYAML: python -m pip install pyyaml") from None
+    try: given = yaml.safe_load(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError,UnicodeDecodeError) as error: raise Problem(f"{what} cannot be read: {getattr(error,'strerror',None) or type(error).__name__}") from None
+    except (yaml.YAMLError,RecursionError): raise Problem(f"{what} is not YAML") from None
+    if not isinstance(given,dict): raise Problem(f"{what} holds no settings")
+    return given
+def local_part(path,profiles):
+    """Put the older app's settings for its list of local jobs into the settings file (JOB-22)."""
+    path,settings,_ = opened(path,False); held = {}
+    for given in (of_yaml(p,"The profile").get("bridge") for p in profiles):
+        if given is not None and not isinstance(given,dict): raise Problem("The profile's part for local jobs has another shape")
+        held.update({k:{**held[k],**v} if isinstance(v,dict) and isinstance(held.get(k),dict) else v for k,v in (given or {}).items()})
+    if held.get("enabled") is False: raise Problem("The older app's list of local jobs is switched off, so nothing was changed")
+    if not held.get("kind_titles"): raise Problem("The profiles name no kinds of local jobs. Give the older app's example profile first, and then the owner's")
+    try:
+        kinds = held["kind_titles"]; floor = held.get("hourly_floor") or 0; once = lambda name:list(dict.fromkeys(held.get(name) or []))
+        part = dict(hourly_floor=floor,hourly_good=max(floor,held.get("hourly_good") or floor+2),commute_max=int(held.get("commute_max_min") or 25),part_time=held.get("part_time",True) is not False,weights={**local.MOST,**(held.get("weights") or {})},
+            kinds={k:v for k,v in kinds.items() if v},off=[k for k,v in kinds.items() if v and held.get("kinds") is not None and k not in held["kinds"]],**{n:once(n) for n in ("exclude","exclude_in_posting","exclude_companies","staffing_agencies")})
+    except (TypeError,ValueError,AttributeError): raise Problem("The profile's part for local jobs has another shape") from None
+    written(path,{**settings,"local":part})
+    print(f"Local jobs: {len(part['kinds'])-len(part['off'])} of {len(part['kinds'])} kinds switched on, {sum(map(len,part['kinds'].values()))} titles, {len(part['exclude'])+len(part['exclude_in_posting'])} patterns that rule a job out")
 def rarity_counts(copy,path):
     """Put into the settings file how rare each word is among the postings the older app rates by: active, each once."""
     path,settings,part = opened(path)
@@ -375,6 +408,7 @@ def compare(copy,given):
     if unread: print(f"{unread} could not be compared")
 def run(chosen):
     if (chosen.resume or chosen.leave_out) and not (chosen.settings and chosen.resume): raise Problem("--resume and --leave-out go with --settings, and --leave-out with --resume")
+    if chosen.local and not chosen.settings: raise Problem("--local goes with --settings")
     if chosen.resume and not chosen.leave_out: raise Problem("Name the words that must not be counted, such as your name and town, with --leave-out")
     if chosen.compare_ratings is not None and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
     if chosen.rarity is not None and (not chosen.copy or chosen.url or chosen.compare_ratings is not None or chosen.update or chosen.replace_settings or chosen.replace_searches): raise Problem("--rarity goes with a copy alone. Save the file afterwards with --settings and --url")
@@ -392,10 +426,12 @@ def run(chosen):
         with client as http: print(save_settings(given,http,token,chosen.replace_searches,"searches"))
         return
     if chosen.settings:
+        if chosen.local: local_part(chosen.settings,chosen.local)
         if chosen.resume: resume_counts(chosen.settings,chosen.resume,chosen.leave_out or ())
         given = private_settings(chosen.settings); print("The settings are complete")
         if "rating" not in given: print("They have no rating part, so no posting will be rated")
         elif {k:v for k,v in given["rating"].items() if k not in ("resumes","rarity","left_out")}=={k:v for k,v in posting.EXAMPLE["rating"].items() if k!="resumes"}: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
+        if given.get("local")==posting.EXAMPLE["local"]: print("Their part for local jobs is the made-up example one, so no real job would fit it")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return
         client,token = reach(chosen.url)
         with client as http: print(save_settings(given,http,token,chosen.replace_settings))
@@ -425,6 +461,7 @@ def main(argv=None):
     what = p.add_mutually_exclusive_group(required=True)
     what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE"); what.add_argument("--searches",metavar="FILE",nargs="+")
     p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--check",action="store_true"); p.add_argument("--accept-missing",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
+    p.add_argument("--local",metavar="PROFILE",nargs="+")
     p.add_argument("--resume",metavar="KIND=FILE",nargs="+"); p.add_argument("--leave-out",metavar="WORD",nargs="+"); p.add_argument("--compare-ratings",metavar="SETTINGS"); p.add_argument("--rarity",metavar="SETTINGS")
     try:
         if run(p.parse_args(argv)) is False: return 1

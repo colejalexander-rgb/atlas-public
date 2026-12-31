@@ -154,7 +154,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                     if news and differ: c.execute("INSERT INTO job_theirs VALUES(?,?,?,?)",(kind,id,data,as_of))
                 elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
-                    taken = kind in ("postings","ratings") and fetched.get(id)==1      # the copy takes over what the fetch added
+                    taken = kind in ("postings","ratings","locals") and fetched.get(id)==1      # the copy takes over what the fetch added
                     looked = kind=="postings" and fetched.get(id) in (0,1,2) and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
                     if looked and not news:      # an older copy may not close what is still listed
                         was = dict(zip(names,here)); looked = new["active"]>=was["active"] and (new["link_status"] not in ("closed","broken") or new["link_status"]==was["link_status"])
@@ -169,6 +169,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         # What Atlas rated is the older app's from here on. Where the copy rates none, Atlas's rating goes, so that it is not taken for that app's.
         c.execute("""UPDATE job_ratings SET kw_score=NULL,kw_hits=NULL,kw_missing=NULL,rule_components=NULL,rule_verdict=NULL,rule_why=NULL,rule_why_not=NULL,rule_gaps=NULL,rank=NULL
             WHERE id IN (SELECT id FROM job_fetched WHERE added=1) AND id IN (SELECT id FROM job_staged WHERE kind='postings') AND id NOT IN (SELECT id FROM job_staged WHERE kind='ratings')""")
+        c.execute("""DELETE FROM job_locals WHERE id IN (SELECT id FROM job_fetched WHERE added=1) AND id IN (SELECT id FROM job_staged WHERE kind='postings') AND id NOT IN (SELECT id FROM job_staged WHERE kind='locals')""")
         c.execute("UPDATE job_fetched SET added=0 WHERE added=1 AND id IN (SELECT id FROM job_staged WHERE kind='postings')")
         left,back,missing = left_the_copy(c,as_of,req.accept_missing) if news else (0,0,json.loads(latest[1]).get("missing",0))
         forget_parts(c)
