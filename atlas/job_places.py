@@ -168,7 +168,7 @@ def look(req:Look,authorization:str|None=Header(None)):
         if web.asked:
             with store() as c:
                 data = job_fetch.state(c); data.setdefault("later",{}).update({k:core.now()+s for k,s in web.asked.items()}); job_fetch.keep(c,data)
-    finally: job_fetch.looking.release()
+    finally: web.close(); job_fetch.looking.release()
     return out
 @router.post("")
 def change(req:Change,authorization:str|None=Header(None)):

@@ -169,7 +169,7 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 
 Once Atlas runs, the owner can also change the employers and the search words on the page, under **Where Atlas looks** (JOB-20), without a file.
 
-Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
+Atlas then fetches every 12 hours. An employer on Workday is asked about once a day. To switch it off, remove the line and use the same `up` line. What was fetched stays.
 
 **LinkedIn and Indeed** are a switch of their own, also off by default and only for the owner to turn on. Both sites forbid automated reading in their terms. They see the home's internet address and the search words, never a sign-in. If they object, the likely result is that they refuse this address for a while, also in the owner's own browser. Atlas asks slowly, about once a day, and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)). Wait with this switch until the program that reads them runs as a user of its own. Today it is kept apart but shares Atlas's user ([ARCHITECTURE.md](ARCHITECTURE.md#packages-without-a-service)).
 

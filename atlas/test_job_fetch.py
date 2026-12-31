@@ -1,5 +1,5 @@
 """JOB-07: Atlas fetches new postings. The job boards are pretend and every employer, posting and search is made up."""
-import contextlib, hashlib, io, json, os, sqlite3, tempfile, threading, time, unittest
+import contextlib, hashlib, http.server, io, json, os, sqlite3, tempfile, threading, time, unittest
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -86,7 +86,7 @@ class Fetching(ApiCase):
         self.ok("owner","job-search/searches",revision=self.get("owner","job-search/searches")["revision"],searches=json.dumps(searches or lists()))
     def ended(self):
         if job_fetch._thread: job_fetch._thread.join(30); self.assertFalse(job_fetch._thread.is_alive())
-    def fetch(self,later=job_fetch.BOARD_GAP):
+    def fetch(self,later=job_fetch.ONCE):
         """Fetch now, after enough time that nothing holds it back."""
         self.clock += later
         self.ok("owner","job-search/fetch"); self.ended()
@@ -244,40 +244,72 @@ class Fetching(ApiCase):
         # Without a time, a 503 is an ordinary failure and is not asked again.
         self.refusing("alder",how=(503,{})); before = len(self.sites.asked)
         said = self.said_of(self.fetch())["alder"]; self.assertEqual((False,"refused with status 503"),(said["ok"],said["why"])); self.assertEqual(1,len(self.asked_of("alder",before)))
-    def test_workday_gives_up_one_employer_at_a_time(self):
-        """FETCH-9. The next employer is asked after the same kind of wait."""
-        self.ready(self.parks("alder","birch")); self.refusing("alder")
+    def test_workday_is_left_alone_after_it_goes_on_refusing(self):
+        """FETCH-9 and FETCH-14. Nothing more is asked in that run, nor for six hours, and what was not asked has not failed."""
+        names = ("alder","birch","cedar"); self.ready(self.parks(*names)); self.refusing("alder")
         last = self.fetch(); said = self.said_of(last)
         self.assertEqual((False,"the site asked Atlas to slow down",5,None),tuple(said["alder"][k] for k in ("ok","why","requests","wait")))
-        self.assertEqual(5,len(self.asked_of("alder"))); self.assertEqual([5,10,20,30,30,3],self.pace.slept)
-        self.assertEqual((True,1),(said["birch"]["ok"],said["birch"]["added"]))
-        self.refusing("alder",how=(429,{"Retry-After":"45"}))
-        self.assertEqual(45,self.said_of(self.fetch())["alder"]["wait"])
-    def test_workday_is_left_after_three_employers_in_a_row(self):
-        """FETCH-9 and FETCH-11."""
-        names = ("alder","birch","cedar","damson","elm"); self.ready(self.parks(*names)); self.refusing("alder","birch","cedar")
-        last = self.fetch(); said = self.said_of(last)
-        self.assertEqual([5,5,5,0,0],[len(self.asked_of(n)) for n in names]); self.assertTrue(last["sources"][-1]["ok"],"The other sources are still read")
-        self.assertEqual({"the site asked Atlas to slow down"},{r["why"] for r in said.values()}); self.assertNotIn("requests",said["damson"])
-        # The next run: those not reached first, then those refused. The ones at the end of the list are not starved.
-        before = len(self.sites.asked); last = self.fetch()
-        self.assertEqual(["damson","elm","alder","birch","cedar"],list(dict.fromkeys(u.host.split(".")[0] for u in self.sites.asked[before:] if "workday" in u.host)))
-        self.assertEqual(["damson","elm","alder","birch","cedar","greenhouse"],[r["name"].split()[0].lower() if "(workday)" in r["name"] else "greenhouse" for r in last["sources"]])
-        self.assertEqual([True,True],[self.said_of(last)[n]["ok"] for n in ("damson","elm")])
-    def test_workday_refusals_apart_do_not_count_as_in_a_row(self):
-        names = ("alder","birch","cedar","damson","elm","fir"); self.ready(self.parks(*names)); self.refusing("alder","birch","damson","elm")
-        said = self.said_of(self.fetch()); self.assertEqual([5,5,1,5,5,1],[min(len(self.asked_of(n)),5) if n in ("alder","birch","damson","elm") else 1 for n in names])
-        self.assertEqual([True,True],[said[n]["ok"] for n in ("cedar","fir")])
-    def test_workday_wait_over_a_minute_is_kept_for_later_runs(self):
-        """FETCH-9 and FETCH-7."""
-        self.ready(self.parks("alder","birch")); self.refusing("alder",how=(429,{"Retry-After":"3600"}))
-        said = self.said_of(self.fetch()); self.assertEqual((1,3600),(said["alder"]["requests"],said["alder"]["wait"]))
-        self.assertEqual((1,0),(len(self.asked_of("alder")),len(self.asked_of("birch")))); self.assertNotIn(3600,self.pace.slept)
+        self.assertEqual([5,0,0],[len(self.asked_of(n)) for n in names]); self.assertEqual([5,10,20,30],self.pace.slept)
+        for n in ("birch","cedar"): self.assertEqual(dict(name=said[n]["name"],ok=True,why="Workday asked Atlas to slow down",added=0,asked=False),said[n])
+        self.assertNotIn("asked",said["alder"]); self.assertTrue(last["sources"][-1]["ok"],"The other sources are still read")
         self.sites.says = lambda url:None; before = len(self.sites.asked)
-        said = self.said_of(self.fetch(job_fetch.PAUSE)); self.assertEqual([False,False],[r["ok"] for r in said.values()])
-        self.assertEqual((0,0),(len(self.asked_of("alder",before)),len(self.asked_of("birch",before))))
-        before = len(self.sites.asked); said = self.said_of(self.fetch(3600)); self.assertEqual([True,True],[r["ok"] for r in said.values()])
-        self.assertEqual("birch",self.sites.asked[before].host.split(".")[0],"The one not reached goes first")
+        self.fetch(job_fetch.PAUSE); self.fetch(sources.REST-job_fetch.PAUSE-1); self.assertEqual([0,0,0],[len(self.asked_of(n,before)) for n in names])
+        said = self.said_of(self.fetch(job_fetch.PAUSE)); self.assertEqual([0,2,2],[len(self.asked_of(n,before)) for n in names])
+        self.assertEqual((True,False,"asked in the last day"),tuple(said["alder"][k] for k in ("ok","asked","why")))
+    def test_workday_employers_take_turns(self):
+        """FETCH-11. About once a day each, some in one run, the one asked longest ago first, however it went then."""
+        names = ("alder","birch","cedar","damson","elm"); self.ready(self.parks(*names)); run = lambda later:(before := len(self.sites.asked),self.fetch(later),self.first_asked(before))[1:]
+        with patch.object(job_fetch,"AT_ONCE",2):
+            last,asked = run(job_fetch.EVERY); self.assertEqual(["alder","birch"],asked); said = self.said_of(last)
+            self.assertEqual([None,None]+["left for a later fetch"]*3,[said[n]["why"] for n in names]); self.assertTrue(all(r["ok"] for r in said.values()))
+            self.refusing("cedar",how=(500,{})); self.assertEqual(["cedar","damson"],run(job_fetch.EVERY)[1],"Twelve hours later")
+            last,asked = run(job_fetch.EVERY); self.assertEqual(["elm","alder"],asked); self.assertEqual("asked in the last day",self.said_of(last)["damson"]["why"])
+            self.assertEqual(["birch","cedar"],run(job_fetch.EVERY)[1],"One that failed waits for its turn as well")
+        for _ in range(2): self.assertEqual([],run(job_fetch.PAUSE)[1][2:],"Fetch now asks nobody twice in a day")
+        self.assertEqual((13,20*3600),(job_fetch.AT_ONCE,job_fetch.ONCE)); self.assertGreaterEqual(job_fetch.AT_ONCE*2,26)
+    def test_two_entries_of_one_board_each_have_a_turn(self):
+        """FETCH-11."""
+        s = self.parks("alder"); s["companies"].insert(1,dict(s["companies"][0],name="Alder Nights",search=["night"])); self.ready(s)
+        self.fetch(); self.assertEqual(3,len(self.asked_of("alder")),"Two lists and one posting")
+    def test_one_connection_to_workday(self):
+        """FETCH-13. One client and one connection for a run, without a cookie, and an honest name. It ends with the run."""
+        made,ended,sent = [],[],[]; real = httpx.AsyncClient
+        class Counted(real):
+            def __init__(self,**how): made.append(how); super().__init__(**how)
+            async def aclose(self): ended.append(1); await super().aclose()
+        def answer(r): sent.append(r); out = self.sites(r); out.headers["Set-Cookie"] = "seen=1; Path=/"; return out
+        self.ready(self.parks("alder","birch",boards=()))
+        with patch.object(sources.httpx,"AsyncClient",Counted),patch.object(sources,"TRANSPORT",httpx.MockTransport(answer)): self.assertTrue(all(r["ok"] for r in self.fetch()["sources"]))
+        self.assertEqual((1,1,4),(len(made),len(ended),len(sent))); self.assertEqual((1,1,sources.KEPT),tuple(getattr(made[0]["limits"],k) for k in ("max_connections","max_keepalive_connections","keepalive_expiry")))
+        self.assertGreater(sources.KEPT,sources.MOST_WAIT)
+        self.assertEqual({(sources.CLIENT,None,sources.JSON,"identity")},{tuple(r.headers.get(k) for k in ("user-agent","cookie","accept","accept-encoding")) for r in sent})
+        for name in ("Chrome","Firefox","Safari","Windows"): self.assertNotIn(name,sources.CLIENT)
+    def test_the_connection_is_really_kept(self):
+        """FETCH-13. A small server on this computer counts its connections, also over a refusal."""
+        opened,codes = [],[200,429,200,503,200]
+        class Board(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            def setup(self): opened.append(1); super().setup()
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"])); body = b'{"jobPostings":[]}'
+                self.send_response(codes[len(got)]); self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
+            def log_message(self,*a): pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1",0),Board); server.daemon_threads = True; threading.Thread(target=server.serve_forever,daemon=True).start(); self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        got,url,web = [],f"http://127.0.0.1:{server.server_port}/",sources.Web(60)
+        with patch.object(sources,"TRANSPORT",None):
+            for _ in codes: got.append(web.kept(url,None,{},sources.JSON)[:2])
+            self.assertEqual([(c,b'{"jobPostings":[]}' if c==200 else b"") for c in codes],got); self.assertEqual(1,len(opened)); web.close(); web.close()
+            codes.append(200); got.append(web.kept(url,None,{},sources.JSON)[:2]); self.assertEqual(2,len(opened)); web.close()
+    def test_workday_wait_over_a_minute_is_kept_for_later_runs(self):
+        """FETCH-9 and FETCH-7. It is not sat out. A time longer than the rest is kept, and a shorter one does not cut the rest short."""
+        for named,rest in ((3600,sources.REST),(50000,50000)):
+            with self.subTest(named=named):
+                self.ready(self.parks("alder","birch")); self.sql("DELETE FROM job_fetch"); self.refusing("alder",how=(429,{"Retry-After":str(named)})); before = len(self.sites.asked)
+                said = self.said_of(self.fetch()); self.assertEqual((1,named),(said["alder"]["requests"],said["alder"]["wait"]))
+                self.assertEqual((1,0),(len(self.asked_of("alder",before)),len(self.asked_of("birch",before)))); self.assertNotIn(named,self.pace.slept)
+                self.sites.says = lambda url:None; before = len(self.sites.asked)
+                self.fetch(rest-1); self.assertEqual([],self.first_asked(before))
+                self.fetch(job_fetch.PAUSE); self.assertEqual(["birch"],self.first_asked(before))
     def test_workday_keeps_what_was_read(self):
         """FETCH-10. A refused full posting leaves the rest for the next run, and closes nothing."""
         self.ready(self.parks("alder")); self.sites.has["workday"] = [dict(n=9,title="Seed Packer, nights")]; self.fetch()
@@ -293,7 +325,7 @@ class Fetching(ApiCase):
         """FETCH-9. It stops at its share of requests or time, and the sources after it are still read."""
         self.ready(self.parks("alder","birch","cedar"))
         with patch.object(sources,"WORKDAY_MOST",3): last = self.fetch()
-        said = self.said_of(last); self.assertEqual((True,True,False),tuple(said[n]["ok"] for n in ("alder","birch","cedar")))
+        said = self.said_of(last); self.assertEqual((None,None,False),tuple(said[n].get("asked") for n in ("alder","birch","cedar")))
         self.assertEqual((0,1),(said["birch"]["added"],said["birch"]["waiting"]),"Its list was the third request")
         self.assertEqual("Workday employers had used their share of this run",said["cedar"]["why"]); self.assertTrue(last["sources"][-1]["ok"])
         before = len(self.sites.asked); self.fetch(); self.assertEqual("cedar",self.sites.asked[before].host.split(".")[0])
@@ -310,23 +342,26 @@ class Fetching(ApiCase):
         self.assertEqual({"needs more requests than one run allows"},{r["why"] for r in said.values()}); self.assertFalse([r for n,r in said.items() if "smartrecruiters" in n][0]["ok"])
     def stored(self): return json.loads(self.sql("SELECT data FROM job_fetch")[0][0])
     def first_asked(self,since): return list(dict.fromkeys(u.host.split(".")[0] for u in self.sites.asked[since:] if "workday" in u.host))
-    def test_a_refused_employer_goes_first_wherever_it_stands(self):
-        """FETCH-11. The other sources keep their places."""
-        s = self.parks("alder","birch"); s["companies"].insert(0,only("greenhouse")["companies"][0]); s["companies"].pop()
-        self.ready(s); self.refusing("birch"); names = lambda last:[r["name"].split()[0] for r in last["sources"]]
-        self.assertEqual(["Sample","Alder","Birch"],names(self.fetch()))
-        self.sites.says = lambda url:None; before = len(self.sites.asked)
-        self.assertEqual(["Sample","Birch","Alder"],names(self.fetch())); self.assertEqual(["birch","alder"],self.first_asked(before))
-        self.assertEqual({"unreached":[],"refused":[]},self.stored()["turns"])
-    def test_a_turn_is_kept_until_the_employer_is_read(self):
-        """FETCH-11. A run without a network, or one that stops half way, loses nobody's turn."""
-        names = ("alder","birch","cedar","damson","elm"); self.ready(self.parks(*names)); self.refusing("alder","birch","cedar"); self.fetch()
-        turns = self.stored()["turns"]; self.assertEqual((2,3),(len(turns["unreached"]),len(turns["refused"])))
-        self.refusing(*names,how=(500,{})); self.assertEqual([False]*5,[r["ok"] for r in self.said_of(self.fetch()).values()])
-        self.assertEqual(turns,self.stored()["turns"])
-        self.sites.says = lambda url:None
-        with patch.object(job_fetch,"note",side_effect=OSError): self.fetch()      # the last step is lost
-        self.assertEqual({"unreached":[],"refused":[]},self.stored()["turns"])
+    def test_the_other_sources_keep_their_places(self):
+        """FETCH-11."""
+        s = self.parks("alder","birch"); s["companies"].insert(1,only("greenhouse")["companies"][0]); s["companies"].pop()
+        self.ready(s); names = lambda last:[r["name"].split()[0] for r in last["sources"]]
+        with patch.object(job_fetch,"AT_ONCE",1): self.assertEqual(["Alder","Sample","Birch"],names(self.fetch()))
+        before = len(self.sites.asked); self.assertEqual(["Birch","Sample","Alder"],names(self.fetch())); self.assertEqual(["birch","alder"],self.first_asked(before))
+    def test_a_run_that_stops_half_way_keeps_the_turns(self):
+        """FETCH-11. So does a list that is saved again, and one taken off the list leaves nothing behind."""
+        names = ("alder","birch","cedar"); self.ready(self.parks(*names))
+        with patch.object(job_fetch,"note",side_effect=OSError),patch.object(job_fetch,"AT_ONCE",2): self.fetch()      # the last step is lost
+        key = lambda n:f"workday https://{n}.wd5.myworkdayjobs.com/External/ {n.title()} Parks (workday)"
+        self.assertEqual({key("alder"),key("birch")},set(self.stored()["workday"]))
+        with job_fetch.store() as c: job_fetch.keep(c,{**job_fetch.state(c),"turns":dict(unreached=["x"],refused=[])})      # what version 3 left
+        self.ready(self.parks("cedar","damson","birch")); before = len(self.sites.asked); self.fetch(job_fetch.PAUSE)
+        self.assertEqual(["cedar","damson"],self.first_asked(before)); self.assertEqual({key(n) for n in ("cedar","damson","birch")},set(self.stored()["workday"])); self.assertNotIn("turns",self.stored())
+    def test_a_clock_that_was_wrong_holds_nobody_back(self):
+        """FETCH-11."""
+        self.ready(self.parks("alder")); self.fetch()
+        with job_fetch.store() as c: d = job_fetch.state(c); job_fetch.keep(c,{**d,"workday":{k:t+30*job_fetch.DAY for k,t in d["workday"].items()}})
+        before = len(self.sites.asked); self.fetch(job_fetch.PAUSE); self.assertEqual(["alder"],self.first_asked(before))
     def test_a_partly_read_board_does_not_count_as_read(self):
         """FETCH-10 and MATCH-2."""
         self.ready(self.parks("alder")); self.sites.says = lambda url:(429,{}) if "/job/" in url.path else None
@@ -339,8 +374,7 @@ class Fetching(ApiCase):
         self.ready(self.parks("alder","birch")); self.refusing("alder",how=(429,{"Retry-After":"60"}))
         with patch.object(sources,"WORKDAY_TIME",100): said = self.said_of(self.fetch())
         self.assertEqual((2,60),(said["alder"]["requests"],said["alder"]["wait"])); self.assertNotIn("requests",said["birch"])
-        self.assertEqual((["workday https://alder.wd5.myworkdayjobs.com/External/"],["workday https://birch.wd5.myworkdayjobs.com/External/"]),
-            (self.stored()["turns"]["refused"],self.stored()["turns"]["unreached"]))
+        self.assertEqual((None,False),(said["alder"].get("asked"),said["birch"].get("asked"))); self.assertEqual(1,len(self.stored()["workday"]))
     def test_the_limits_of_a_run_hold_waits_and_repeats(self):
         """FETCH-9. Nothing is slept that would pass a limit, and what was not reached goes first."""
         self.ready(self.parks("alder","birch")); self.refusing("alder",how=(429,{"Retry-After":"60"}))
@@ -350,8 +384,8 @@ class Fetching(ApiCase):
                 self.assertEqual([60],self.pace.slept,"The second wait would pass the limit"); self.assertEqual(why,said["alder"]["why"])
         with patch.object(sources,"MOST_RUN",3): said = self.said_of(self.fetch())
         self.assertEqual({"needs more requests than one run allows"},{r["why"] for r in said.values()})
-        self.assertEqual(1,len(self.stored()["turns"]["unreached"]))
-        self.assertEqual((600,900,60),(sources.WORKDAY_MOST,sources.WORKDAY_TIME,sources.MOST_WAIT))
+        self.assertEqual((None,False),(said["alder"].get("asked"),said["birch"].get("asked")))
+        self.assertEqual((600,900,60),(sources.WORKDAY_MOST,sources.WORKDAY_TIME,sources.MOST_WAIT)); self.assertEqual(6*3600,sources.REST)
     def test_a_named_wait_is_remembered_and_holds_only_workday(self):
         """FETCH-9."""
         self.ready(self.parks("alder")); times = iter([1])
@@ -606,7 +640,7 @@ class Fetching(ApiCase):
         board = self.held(since,"888","jobicy",company="Far Nursery",day=0.1)
         self.copied(since,same,here,elsewhere,unread,before,parks,board,local=[nearby])
         self.sites.has = {site:[] for site in EXTERNAL}; self.sites.has["greenhouse"] = [1,dict(n=2,title="Seed Packer II")]
-        self.clock += 3.5*job_fetch.DAY; self.fetch(); got = self.compare()
+        self.clock += 3.5*job_fetch.DAY; self.fetch(job_fetch.BOARD_GAP); got = self.compare()
         self.assertEqual((1,1,6,0),(got["both"],got["only_atlas"],got["only_older"],got["not_read"]))
         self.assertEqual(dict(site=1,employer=1,local=1,board=3),got["why"])
         self.assertEqual([(elsewhere["id"],"employer"),(here["id"],"board"),(unread["id"],"site"),(nearby["id"],"local"),(parks["id"],"board"),(board["id"],"board")],[(m["id"],m["why"]) for m in got["missed"]],"Newest first")

@@ -22,6 +22,7 @@ BOARD_GAP = 6*3600                # a remote board is read at most four times a 
 UNSEEN = 30*DAY                   # a posting from a remote board that is not seen this long is no longer listed
 ABSENT = 30                       # nor is one that a company board, not read whole, did not show on this many days it was read (JOB-15)
 AHEAD = 60                        # seconds a noted time may lie ahead. One further on is left from a clock that was wrong
+ONCE,AT_ONCE = 20*3600,13        # seconds before a Workday employer is asked again, and how many of them one run asks (JOB-07 v4)
 AGAIN = 7*DAY                     # a dropped posting is judged again after this
 DETAILS = 40                      # full postings asked for, for one source in one run. The rest come next time
 RUN,LOOK = 1800,60                # seconds for a whole run, and between two looks at the clock
@@ -222,22 +223,29 @@ def rate_found(only=None):
         with store() as c: keep(c,{**state(c),"rated":basis})
 
 # ─── One run ─────────────────────────────────────────────────────────────────
-def in_turn(sources_planned,turns):
-    """The sources of one run. Among the Workday employers, those not reached in the last run come first, then those it
-    refused (FETCH-11). The other sources keep their places."""
-    before = [*turns.get("unreached",()),*turns.get("refused",())]
-    rank = lambda s:before.index(k) if (k := board(s[1],s[2])) in before else len(before)
-    workday = iter(sorted((s for s in sources_planned if s[1]=="workday"),key=rank))
+def turn(name,cfg): return f"{board('workday',cfg)} {name}"      # two entries can read one board with other words
+def in_turn(sources_planned,asked):
+    """The sources of one run. The Workday employers stand in the order of their turns, the one asked longest ago first
+    (FETCH-11). The other sources keep their places."""
+    workday = iter(sorted((s for s in sources_planned if s[1]=="workday"),key=lambda s:asked.get(turn(s[0],s[2]),0)))
     return [next(workday) if s[1]=="workday" else s for s in sources_planned]
+def not_now(at,tried):
+    """Why a Workday employer that was asked at this time is not asked in this run, or None."""
+    if 0<=core.now()-at<ONCE: return "asked in the last day"
+    return "left for a later fetch" if tried>=AT_ONCE else None
 def days_read(old,asked):
     """The time of the first reading of each of the last days on which a board was read but not whole, with this one."""
     old = [t for t in old if t<=moment(core.now()+AHEAD)]
     return [*old,*([asked] if asked[:10] not in {t[:10] for t in old} else [])][-ABSENT:]
-NOTES = ("boards","days","later","read","turns","words")
+NOTES = ("boards","days","later","read","workday","words")
 def remember(c,data):
     """Store the run's notes. rate_found and start write to the same row, so only these."""
     keep(c,{**state(c),**{k:data[k] for k in NOTES if k in data}})
 def run():
+    web = sources.Web(RUN)
+    try: ask_all(web)
+    finally: web.close()
+def ask_all(web):
     with store() as c:
         rules,searches = job_store.saved(c),held_searches(c)
         data = state(c)
@@ -248,12 +256,16 @@ def run():
             keep(c,data)
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
-    web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+DAY+AHEAD}),[],0
-    before,turns,done = data.get("turns",{}),dict(unreached=[],refused=[]),set()
-    for name,site,cfg in in_turn(planned(searches),before):
+    web.slow = {k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+DAY+AHEAD}; results,added = [],0
+    turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
+    those = in_turn(planned(searches),turns); held_now = {turn(name,cfg) for name,site,cfg in those if site=="workday"}
+    data["workday"] = turns = {k:t for k,t in turns.items() if k in held_now and t<=core.now()+AHEAD}
+    for name,site,cfg in those:
         boards = data.get("boards",{})
         if 0<=core.now()-boards.get(site,0)<gap(site):
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
+        if site=="workday" and (why_not := not_now(turns.get(turn(name,cfg),0),tried)):
+            results.append(dict(name=name,ok=True,why=why_not,added=0,asked=False)); continue
         result,stopped = dict(name=name,ok=False,why=None,added=0),False
         if site in words.SITES:      # when each search was last tried, and last answered with nothing left unread
             before_words = data.get("words",{}).get(site,{})
@@ -287,11 +299,9 @@ def run():
         except Exception as error:
             result["why"] = "Atlas could not store what it gave"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
         if web.gave_up: result.update(requests=web.source,wait=web.named)
-        if site=="workday":      # whose turn comes first next time (FETCH-11). It is kept until the employer is read
-            key = board(site,cfg); done.add(key)
-            turn = "refused" if web.gave_up else "unreached" if stopped else None if result["ok"] else next((t for t in turns if key in before.get(t,())),None)
-            if turn: turns[turn].append(key)
-            data["turns"] = {t:[*(k for k in before.get(t,()) if k not in done),*turns[t]] for t in turns}      # also right if the run stops half way
+        if site=="workday":
+            if web.source: turns[turn(name,cfg)] = core.now(); tried += 1      # also when it gave nothing, so that none holds up the others
+            elif stopped: result.update(ok=True,asked=False)      # not asked is not failed (FETCH-14)
         # A failed request counts too: it was asked. So does how long a site wants to be left alone.
         if site in words.SITES:
             now_in = {words.key(s) for s in cfg["searches"]}; kept = dict(tried=cfg["tried"],whole=cfg["whole"] if result["ok"] else before_words.get("whole",{}))
@@ -306,9 +316,9 @@ def run():
     try: rate_found()
     except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
     with store() as c:
-        remember(c,data); data = state(c)
+        remember(c,data); data = state(c); data.pop("turns",None)      # what JOB-07 v3 kept in place of "workday"
         # since: the second after the first run finished, so that nothing of that run counts in the comparison (JOB-08).
-        keep(c,{**data,"turns":turns,"since":data.get("since") or moment(core.now()+1),"last":dict(at=moment(),added=added,sources=results)})
+        keep(c,{**data,"since":data.get("since") or moment(core.now()+1),"last":dict(at=moment(),added=added,sources=results)})
         note(c,"owner","job-search:fetch",dict(sources=len(results),failed=sum(not r["ok"] for r in results),added=added))
 def work():
     global _running

@@ -3,7 +3,7 @@
 The hosts are fixed here. An address is never taken from an answer, and no redirect is followed. One request goes out
 at a time, with a pause between. Nothing here touches the database, and no problem repeats the address asked.
 """
-import contextlib, html, json, math, re, time, urllib.parse
+import asyncio, contextlib, html, json, math, re, time, urllib.parse
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import httpx
@@ -20,13 +20,15 @@ LONGEST = 45                      # seconds for one request in all
 MOST_SOURCE,MOST_RUN = 150,1000   # requests
 SPARE = 6                         # requests that one full posting of job_sites.py may take
 GAP,SLOW_GAP = 1.0,2.0            # seconds between two requests. Jobicy limits quick ones
-# Workday (JOB-07 v3). Every employer there is behind one front door, so all of this is shared between them
+# Workday (JOB-07 v4). Every employer there is behind one front door, so all of this is shared between them
 WAITS = (5,10,20,30)              # seconds before the same thing is asked again when Workday names none
-MOST_WAIT = 60                    # a longer named wait is not waited out: the run asks Workday nothing more
+MOST_WAIT = 60                    # a longer named wait is not waited out
+REST = 6*3600                     # seconds that Workday is left alone after it went on refusing, or longer when it names more
 WARNED_GAP = 3.0                  # seconds between two Workday requests after it first said to slow down
-IN_A_ROW = 3                      # employers refused one after another before Workday is left for the run
+KEPT = 90                         # seconds an unused connection to it is kept, which is longer than any wait
 WORKDAY_MOST,WORKDAY_TIME = 600,900      # requests and seconds Workday may take of one run, waits included
 SLOWED = "the site asked Atlas to slow down"
+RESTS = "Workday asked Atlas to slow down"      # said of the employers that were not asked because of it
 HTML = 400_000                    # characters of a description that are read
 WORKDAY = r"[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com"
 SLUG = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}"
@@ -55,13 +57,12 @@ class Web:
     def __init__(self,seconds,slow=()):
         self.until,self.run,self.source,self.bad,self.last = time.monotonic()+seconds,0,0,0,0.0
         self.slow,self.asked = set(slow),{}      # who asked to be left alone, and for how many seconds
-        self.warned,self.row = False,0           # has Workday said to slow down, and how many employers in a row it then refused
+        self.warned,self.line = False,None       # has Workday said to slow down, and the connection to it that is kept
         self.share,self.spent,self.resume = 0,0.0,0.0      # Workday's requests and seconds, and when it may be asked again
-        self.workday,self.gave_up,self.named = False,False,None      # of the source in hand
+        self.gave_up,self.named = False,None      # of the source in hand
     def next_source(self):
-        if self.workday and not self.gave_up: self.row = 0
         self.source = self.bad = 0
-        self.workday,self.gave_up,self.named = False,False,None
+        self.gave_up,self.named = False,None
     @contextlib.contextmanager
     def one(self):
         """One posting. One of another shape is left out and counted."""
@@ -73,7 +74,7 @@ class Web:
     def ask(self,url,params=None,body=None,accept=JSON,**more):
         host = urllib.parse.urlsplit(url).hostname
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
-        if limit in self.slow or limit=="workday" and self.row>=IN_A_ROW: raise Stopped(SLOWED)
+        if limit in self.slow: raise Stopped(RESTS if limit=="workday" else SLOWED)
         for again in range(len(WAITS)+1):
             try: code,data,retry = self.send(url,params,body,host,limit=="workday",accept,**more)
             except Trouble:
@@ -85,13 +86,10 @@ class Web:
                 if wanted: self.asked[limit] = wanted
                 self.slow.add(limit); raise Trouble(SLOWED)
             self.warned,self.named = True,wanted or self.named
-            if wanted>MOST_WAIT:
-                self.asked[limit] = wanted; self.slow.add(limit); self.gave_up = True
+            if wanted>MOST_WAIT or again==len(WAITS):
+                self.asked[limit] = max(wanted,REST); self.slow.add(limit); self.gave_up = True
                 raise Refused(SLOWED)
-            self.resume = time.monotonic()+(wanted or WAITS[min(again,len(WAITS)-1)])      # also before the next employer
-        else:
-            self.gave_up = True; self.row += 1
-            raise Refused(SLOWED)
+            self.resume = time.monotonic()+(wanted or WAITS[again])
         if code in (404,410): raise Gone("there is no such board at this site")
         if 300<=code<400: raise Moved("sent Atlas to another address")
         if code!=200: raise Trouble(f"refused with status {code}")
@@ -108,31 +106,49 @@ class Web:
         if workday and (self.share>=WORKDAY_MOST or self.spent+wait>=WORKDAY_TIME): raise Stopped("Workday employers had used their share of this run")
         time.sleep(wait)
         self.source += 1; self.run += 1
-        if workday: self.share += 1; self.workday = True
-        try: return outside.wait(fetch(url,params,body,accept,**more),LONGEST)
+        if workday: self.share += 1
+        try: return self.kept(url,params,body,accept) if workday else outside.wait(fetch(url,params,body,accept,**more),LONGEST)
         except TimeoutError: raise Trouble("no answer in time") from None
         except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
         finally:
             self.last = time.monotonic()
             if workday: self.spent += self.last-now
+    def kept(self,*asked):
+        """One request over the connection that is kept for Workday, so that it does not meet a new one each time (FETCH-13)."""
+        if not self.line: self.line = asyncio.new_event_loop(),client(limits=httpx.Limits(max_connections=1,max_keepalive_connections=1,keepalive_expiry=KEPT))
+        loop,http = self.line; http.cookies.clear()
+        return outside.wait(answer(http,*asked),LONGEST,loop)
+    def close(self):
+        """The run is over, and so is its connection."""
+        if not self.line: return
+        (loop,http),self.line = self.line,None
+        try:
+            with contextlib.suppress(Exception): outside.wait(http.aclose(),LONGEST,loop)
+        finally: outside.end(loop)
     def json(self,url,params=None,body=None):
         try: return json.loads(self.ask(url,params,body))
         except (ValueError,RecursionError): raise Trouble("answer not readable") from None
 
+def client(cookies=None,limits=httpx.Limits()):
+    """What asks. It says honestly what it is, takes no proxy from the environment and follows no redirect."""
+    return httpx.AsyncClient(headers={"User-Agent":CLIENT,"Accept-Encoding":"identity"},follow_redirects=False,trust_env=False,cookies=cookies,timeout=httpx.Timeout(30,connect=10),limits=limits,transport=TRANSPORT)
 async def fetch(url,params,body,accept,visit=None,form=None):
-    """(status, bytes of a good answer, Retry-After). No proxy from the environment and no redirect. Cookies are kept only
-    in the visit that a reader gives, and that is over with its board."""
-    headers = {"User-Agent":CLIENT,"Accept":accept,"Accept-Encoding":"identity"}
+    """answer() over a connection of its own. Cookies are kept only in the visit that a reader gives, and that is over
+    with its board."""
+    async with client(visit and visit.cookies) as http: return await answer(http,url,params,body,accept,visit,form)
+async def answer(http,url,params,body,accept,visit=None,form=None):
+    """(status, bytes of a good answer, Retry-After)."""
     got = bytearray()
-    async with httpx.AsyncClient(headers=headers,follow_redirects=False,trust_env=False,cookies=visit and visit.cookies,timeout=httpx.Timeout(30,connect=10),transport=TRANSPORT) as http:
-        async with http.stream("GET" if body is None and form is None else "POST",url,params=params,json=body,data=form) as r:
-            if visit: visit.cookies = httpx.Cookies(http.cookies); visit.to = r.headers.get("location","")
-            if r.status_code==200:
-                if r.headers.get("content-encoding","identity")!="identity": raise Trouble("answer not readable")   # a small packed answer can unpack to a huge one
-                async for part in r.aiter_raw():
-                    got += part
-                    if len(got)>LARGEST: raise Trouble("answer too large")
-    return r.status_code,bytes(got),r.headers.get("retry-after","")
+    async with http.stream("GET" if body is None and form is None else "POST",url,params=params,json=body,data=form,headers={"Accept":accept}) as r:
+        if visit: visit.cookies = httpx.Cookies(http.cookies); visit.to = r.headers.get("location","")
+        good = r.status_code==200
+        if good and r.headers.get("content-encoding","identity")!="identity": raise Trouble("answer not readable")   # a small packed answer can unpack to a huge one
+        async for part in r.aiter_raw():      # a refusal too, as only a connection that is read to the end can be used again
+            got += part
+            if len(got)>LARGEST:
+                if good: raise Trouble("answer too large")
+                break
+    return r.status_code,bytes(got) if good else b"",r.headers.get("retry-after","")
 
 # ---- Text and numbers from strangers
 def word(v): return v if isinstance(v,str) else ""
