@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     section(page,"Work"); lost = []
     def drop(r): r.fetch(); lost.append(1); r.abort()
     page.route("**/v1/tasks",drop); page.get_by_text("Create sample task").click(); bar.get_by_text("cannot count twice",exact=False).wait_for(); page.unroute("**/v1/tasks")
-    page.get_by_text("Create sample task").click(); bar.wait_for(state="hidden"); expect(lost==[1] and tasks()==1,f"a retry made {tasks()} tasks")
+    page.get_by_text("Create sample task").click(); bar.wait_for(state="hidden"); expect(lost==[1] and tasks()==1,f"a retry made {tasks()} tasks"); expect(page.evaluate("overview.tasks[0].id").startswith("job-"),"a real job is called a demo")
     # The action was done and only the refresh failed. That is not a failed action.
     page.route("**/v1/overview",lambda r:r.abort()); page.get_by_text("Record sample failure").click(); bar.get_by_text("That went through.",exact=False).wait_for(); page.unroute("**/v1/overview")
     bar.get_by_text("Refresh",exact=True).click(); page.get_by_text("1 of 5 attempts used",exact=False).wait_for(); expect(not bar.is_visible(),"the bar stays after a refresh")

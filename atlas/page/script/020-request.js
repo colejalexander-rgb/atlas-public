@@ -28,7 +28,7 @@ async function api(path,body,repeatable=false,seconds=0){
  if(body){
    if(repeatable || !pendingWrites.has(key)){
      const payload={...body,request_id:crypto.randomUUID()}
-     if(path==='tasks')payload.id='demo-'+payload.request_id.slice(0,12)
+     if(path==='tasks')payload.id='job-'+payload.request_id.slice(0,12)
      pendingWrites.set(key,JSON.stringify(payload))
    }
    options.method='POST'

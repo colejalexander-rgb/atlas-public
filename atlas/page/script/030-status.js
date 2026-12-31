@@ -100,7 +100,9 @@ async function checkStatus(){
  try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
  catch(e){if(!old())notCurrent(e)}
 }
-// A worker's diff and log are untrusted, so they are only ever shown as text.
+// A worker's diff and log are untrusted, so they are only ever shown as text. A character that cannot be seen, or that turns the
+// reading direction, is written out as its number. Otherwise the reviewer would read something else than what runs.
+const seenAs=t=>String(t).replace(/(?![\n\t]|\r\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/gu,c=>'⟨U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')+'⟩')
 function resultView(a){
  const box=el('div',''),button=el('button','Show attempt '+a.number+': '+a.outcome)
  button.style.margin='4px 8px 4px 0'
@@ -110,8 +112,9 @@ function resultView(a){
    const r=await api('tasks/'+a.task+'/attempts/'+a.number+'/result')
    if(current!==session)return
    const pair=el('div',''),change=el('div',''),test=el('div','');pair.className='pair'
-   change.append(el('small','Change'),el('pre',r.diff||'No change'));test.append(el('small','Test exit '+r.exit_code+' · '+r.command),el('pre',r.log));pair.append(change,test)
-   box.replaceChildren(el('h3','Attempt '+a.number+' · '+a.outcome),el('p',a.evidence),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
+   const [diff,log,command,evidence]=[r.diff,r.log,r.command,a.evidence].map(t=>seenAs(t??'')),hid=diff+log+command+evidence!==[r.diff,r.log,r.command,a.evidence].join('')
+   change.append(el('small','Change'),el('pre',diff||'No change'));test.append(el('small','Test exit '+r.exit_code+' · '+command),el('pre',log));pair.append(change,test)
+   box.replaceChildren(el('h3','Attempt '+a.number+' · '+a.outcome),el('p',evidence),...(hid?[el('p','Characters that cannot be seen or that turn the text around are shown by their number, such as ⟨U+202E⟩.')]:[]),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
   }catch(e){if(current===session)wm.textContent=e.message}
  }
  box.append(button)
