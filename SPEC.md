@@ -1,6 +1,6 @@
 # Portable integration acceptance
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Scope follows development roadmap v9. Record the commit, environment and evidence for each release. Use live pass, simulated pass, failed or blocked per check.
 
@@ -184,6 +184,23 @@ The first build stage installs Git into the same pinned Python image Atlas runs 
 The chart never stops a build. When Git cannot be fetched from the mirror in time, or the copy has no full history, the build goes on. Under Development it then shows the recorded figures, with their revision and date, and says that this copy could not count its own history. The next build of a changed copy tries again. After a failed first try, each such build downloads Git again until the build cache is cleared. A mirror that never answers holds a build for four minutes at most. The build is handed only the files .dockerignore names, never a whole folder apart from Git's history, so atlas/.env and other private files stay out of it.
 
 Check with process/test_loc.py, process/test_copies.py, atlas/test_ui.cjs, atlas/smoke_fuel.py and the image job at GitHub, which checks that the image holds a count of the commit it built.
+
+## LOC-01 v3
+
+31 December 2026. Refines v2. Requested by the owner on 31 December 2026: the chart follows commits at GitHub and does not wait for an update of Atlas.
+
+**Outcome.** Within about ten minutes of a merge to main, Development shows the new count, when GitHub was last checked and which revision the running copy was built from.
+
+- The pull request reader of DEV-02 does the work in its ten-minute run. It fetches main of colejalexander-rgb/atlas-public over https, without a key, into a bare copy beside its state file, and counts it with the installed process/loc.py. What it fetches is only read by Git. Nothing in it is run or checked out.
+- It does this only while that project is on the owner's list in Atlas. Taking it off the list, or disabling the task, stops it.
+- It sends numbers alone to POST /v1/usage/code with its sign-in that can only report. Atlas refuses them unless live readings are on, and checks their shape and size. Atlas still calls no outside service and holds no history.
+- Atlas keeps the last count in memory only. Of that and the built count, the one whose revision is newer is shown. After a restart the built count shows until the next run.
+- A fetch or count that fails leaves the pull request list as it is, adds its reason to the reader's log and leaves the last count with its time. After an hour without one the page says since when GitHub has not been checked.
+- The first fetch is about 6 MB, later ones only what is new. Counting takes a few seconds of processor time each run.
+
+Not included: a webhook, a token, a change to a workflow or to GitHub's settings, or a new scheduled task. To undo, revert the change. No data moves.
+
+Check with linux/test_changes_reader.py, atlas/test_usage.py, atlas/test_ui.cjs and process/test_loc.py.
 
 ## AG5a local reports v1
 
