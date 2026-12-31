@@ -42,6 +42,7 @@ function lostUpdates(why){
  const said=!updateDue?why:Date.now()-updateLost<3e5?'Atlas does not answer. It is probably restarting with a new version, which takes a minute or two.':'Atlas has been away for longer than an update takes. On the computer, log.txt in the AtlasUpdater folder says what happened, and HOST.md, section 13, says what to do.'
  drawUpdates('lost '+said,()=>[el('p',said)])
 }
+function forgetUpdates(){updateAsked++;updateFirst=updateSeen=updateShown=updateNext='';updateDue=false;updateLost=0;updateBox.replaceChildren()}
 // Drawn only when something else is to be said, so that a check every half minute leaves the keyboard and the reader alone.
 function drawUpdates(key,make){
  if(key===updateShown)return

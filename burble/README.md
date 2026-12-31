@@ -34,6 +34,10 @@ These are kept and tested. On 30 December 2026 the owner decided to change no sc
 | A position marked low confidence | Is left out, unless the drop zone is on a board. Then it is scored for the wrong place. `shown` says Not known. |
 | A station whose report gives no position | Is left out, because nobody can say which drop zone it is near. A low cloud there goes unseen. Atlas gives their number as `stations_left_out`, and a screen has to show it. |
 
+## Load boards
+
+The page links to the provider's own board and builds the address from the drop zone's number alone. Atlas asks the provider nothing. Why there is no frame and no proxy stands in [BURBLE-04](../process/specs/BURBLE-04.md).
+
 ## Private settings
 
 The home position, boards, hidden drop zones, corrected positions and wishes are the owner's. None is in Git, and the home position has no default. The default wishes are the older app's general ones.
