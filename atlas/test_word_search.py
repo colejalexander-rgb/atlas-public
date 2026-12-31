@@ -292,9 +292,9 @@ class Words(fetching.Fetching):
         """WORDS-8. Also one that does not listen, with whatever it started."""
         note = self.folder/"pids"; stay = self.folder/"stay.py"; stay.write_text(f"import os, subprocess, sys, time\nmore = subprocess.Popen(['sleep','60'])\nopen({str(note)!r},'w').write(f'{{os.getpid()}} {{more.pid}}')\nprint('{{\"end\":\"ok\"}}',flush=True)\ntime.sleep(60)\n",encoding="utf-8")
         with patch.object(words,"SOCKET",self.serving("stay",[str(stay)])): program = words.Program("jobspy-indeed",words.sources.Web(60,set()))
-        pids = [int(n) for n in note.read_text().split()]; self.assertTrue(all(map(alive,pids))); program.close(); until = time.monotonic()+5
+        pids = [int(n) for n in note.read_text().split()]; self.assertTrue(all(map(alive,pids))); program.close(); until = time.monotonic()+20      # GitHub's computers can stand still for over 8 seconds
         while any(map(alive,pids)) and time.monotonic()<until: time.sleep(.05)
-        self.assertFalse(any(map(alive,pids)))
+        self.assertEqual([],[name for name,pid in zip(("the program","what it started"),pids) if alive(pid)])
     def test_the_one_way_out(self):
         """WORDS-8. Atlas opens the connection, to that site alone and so many times, and the bytes stay sealed to the end."""
         import requests, urllib3.util.connection

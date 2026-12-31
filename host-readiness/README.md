@@ -1,8 +1,8 @@
 # Atlas host-readiness bridge — Roadmap v5 B/C/D
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
-**Status: offline preparation only.** No live machine, Docker, drive, network, credentials, or home devices were accessed. The collector is Windows PowerShell 5.1-compatible by design; real Windows execution still needs verification. It does not install anything, start/stop services, write to applications, change BIOS, connect to a remote computer, or authorize a future action.
+**Status:** the collector has run on the owner's desktop. The results are private. It works in Windows PowerShell 5.1. It does not install anything, start/stop services, write to applications, change BIOS, connect to a remote computer, or authorize a future action.
 
 ## 1. Collect the baseline on a trusted machine
 
@@ -80,6 +80,6 @@ For backup restoration and migration, retain independent rollback source until t
 
 ## Verification status in this archive
 
-See [VALIDATION.md](VALIDATION.md). The script has been parsed and run with PowerShell 7 on Linux against a pretend desktop only. No Windows, Docker daemon, hardware, Git checkout or actual backup has been exercised here. A report of unknown checks must not be treated as successful live verification.
+See [VALIDATION.md](VALIDATION.md). That page describes the first tests, with PowerShell 7 on Linux against a pretend desktop. A report of unknown checks must not be treated as successful live verification.
 
 **Use the result to choose the next safe step.** Distinguish an absent tool from a check that could not run. Keep inventory output private. Share only the failed check, a sanitized reason and the next action. Follow [HOME](../HOME.md) for sequencing.

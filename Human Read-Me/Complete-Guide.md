@@ -166,7 +166,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 ### What Atlas does not do
 
-- It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
+- It does not control a real light, plug, TV or computer. In the Atlas on your desktop, the buttons change your real records there. In a practice copy they only change made-up ones.
 - Its agents do not run Claude, ChatGPT or any paid service by themselves. A pretend program stands in for them. Your own chat with ChatGPT, and two advisors you can ask a hard question, are built and off until you switch them on.
 - It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
 - It can ring on your iPhone when something breaks, once you turn that on. It sends no email itself. An outside service can send you one when the desktop is off, [once that is set up](#when-the-desktop-is-off).
@@ -191,7 +191,7 @@ This page shows you how to open Atlas on sample data, what every section means, 
 
 **In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, these are real: your own records under **Apps**, such as a shift you log or remove, the open changes under **Development**, and any connection you switched on.
 
-The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.
+The pictures were taken on 30 December 2026 in a practice copy, so newer boxes may be missing from them, and some show screens that your installed Atlas hides.
 
 - [Open Atlas](#open-atlas)
 - [Words you will see everywhere](#words-you-will-see-everywhere)
@@ -236,7 +236,7 @@ If you start Atlas later from a new window, run the first line again. Otherwise 
 
 <img src="images/atlas-sign-in.png" width="320" alt="The Atlas page before signing in. It has a tag saying Sandbox, Sample data, a Sandbox credential box, and the buttons Connect / refresh and Disconnect.">
 
-The page forgets the token when you reload or close it, so you sign in again each time. With Face ID or Windows Hello that is one press. Atlas starts in dark or light to match your device. The button at the top right switches, and this browser remembers your choice. These pictures use light.
+The page forgets the token when you reload or close it, so you sign in again each time. With Face ID or Windows Hello that is one press. Atlas starts in dark or light to match your device. The button at the top right switches, and this browser remembers your choice. These pictures use dark.
 
 Before you sign in there is also a small practice demo with **Overview**, **Task**, **Usage** and **Home** along the top. It needs no password and walks through one scripted task. **Reset demo** starts it over. It disappears once you sign in.
 
@@ -320,7 +320,7 @@ On sample data the machines are one pretend computer and the pretend desktop. If
 
 This part describes a practice copy, which has all twelve.
 
-**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Today**, **Apps**, **Development**, **Agents**, **Status**, **Records** and **Settings** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, and **Home** once a radio receiver has. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps or Agents. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
+**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Today**, **Apps**, **Development**, **Agents**, **Status**, **Records** and **Settings** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, **Home** once a radio receiver has, and **Usage** once a real AI has done a job. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps, Agents or Settings. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
 
 #### Today
 
@@ -906,7 +906,8 @@ These may still run on your Windows desktop. Each keeps its own data.
 | Job Search | Its postings, ratings and decisions can be copied over, with pages from the daily picks to an offer. A look-only check says whether anything you decided there is missing |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
-| Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
+| Host Metrics | None of its code or records. Atlas keeps its own history of the computer |
+| Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
 | Harness | Nothing. You decided not to bring it over |
 
 **Atlas does not replace any of them yet.** Keep using them. Do not delete, move or copy over them because something here has the same name. [Home setup](#4-home-setup-explained) explains how each is saved and checked first.
@@ -948,7 +949,7 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 
 ### Getting a newer version
 
-A small program on your desktop brings what is merged on GitHub, once all of GitHub's tests have passed. It does so by itself while nobody uses Atlas, or when you press **Pull from main** on the Development page.
+A small program on your desktop brings what is merged on GitHub, once all of GitHub's tests have passed. While automatic updates are switched on, it does so by itself when nobody uses Atlas. You can also press **Pull from main** on the Development page, which is where the switch is.
 
 1. A backup is made just before, and the new version is tried on a copy of your data.
 2. Atlas is away for about half a minute. Your records stay as they are.
@@ -965,7 +966,7 @@ The steps by hand and the switch are in [HOST.md section 13](../HOST.md#13-stay-
 If the records of one app are damaged, that app alone can go back to a backup. The other apps keep everything, and you stay signed in. It had not been tried on Windows on 30 December 2026.
 
 1. In `C:\Atlas\atlas`: `docker compose down`, never with `-v`.
-2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run` says how many rows would go and come. It changes nothing. The other names are `job-search`, `gigcheck`, `burble` and `resale`.
+2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run` says how many rows would go and come. It changes nothing. The other names are `job-search`, `gigcheck`, `burble`, `resale` and `income`.
 3. In `C:\Atlas`: the same without `--dry-run` does it. It takes the newest copy. For an older one add `--copy` and the name of the file.
 4. Back in `C:\Atlas\atlas`: `docker compose up -d --wait`. In `C:\Atlas` the same words would start another, empty Atlas. Then reload pages that were open.
 
@@ -1192,7 +1193,7 @@ The numbers that are missing in these tables were guides, plans and small fixes.
 
 **On your desktop and phone.** Since 29 December Atlas has run on your Windows desktop. Your phone opened it privately, a cancelled sign-in was refused, and Face ID and Windows Hello both worked. Your older apps kept running.
 
-**Automatic tests.** On 31 December all 56 groups of tests passed on GitHub's computers, with made-up data, and so did the 49 that open Atlas in a real web browser. One more opens every page at iPhone size in the engine that Safari uses. That is close to an iPhone, but it is not one. None of the browser tests has run on Windows or a phone.
+**Automatic tests.** GitHub's computers run every test on each change, with made-up data, and nothing is merged until all pass. About 50 groups open Atlas in a real web browser. One more opens every page at iPhone size in the engine that Safari uses. That is close to an iPhone, but it is not one. None of the browser tests has run on Windows or a phone.
 
 **On GitHub.** GitHub repeats the tests on every pull request, including the ones that open Atlas in a web browser. It also builds the sealed box that Atlas runs in and starts it with the desktop's own settings.
 
@@ -1303,7 +1304,7 @@ The technical status is in [ROADMAP-STATUS.md](../ROADMAP-STATUS.md). Use the Gi
 
 ## 7. How to contribute without coding
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page shows how to turn an idea or a problem into a finished change, what your part is, and how to stay safe on GitHub.
 
@@ -1384,7 +1385,7 @@ Not sure? Leave it open. Waiting does no harm.
 
 **To merge,** click the small arrow beside the green button and choose **Create a merge commit**. Then click the button and confirm. Never choose squash or rebase. They rewrite the saved steps, and Atlas looks up each agreed spec by its original step.
 
-Merging changes the code on GitHub. It does not change the Atlas on your desktop. That is updated separately, after a backup.
+Merging changes the code on GitHub, and it can reach the Atlas on your desktop within minutes. While automatic updates are on, your desktop installs it by itself when nobody uses Atlas, after a backup. Otherwise it waits for you to press **Pull from main**. A version that changes your data, Atlas's settings or a program on the computer always waits for that press.
 
 ### Edit one of these documents yourself
 
@@ -1396,7 +1397,7 @@ You can fix words in the `Human Read-Me` folder directly:
 4. Choose **Create a new branch** and start a pull request. Do not commit directly to `main`.
 5. Click **Propose changes**, then **Create pull request**. Read it once more, and merge it as above.
 
-Edit the numbered pages, not the two `Complete-Guide` files. Those are built from the pages, so ask an assistant to build them again after your edit.
+Edit the numbered pages, not the two `Complete-Guide` files. Those are built from the pages, and GitHub's checks fail until they are built again. Ask an assistant to do that before you merge your edit.
 
 For files outside this folder, ask an assistant. Some are checked word for word, and some have copies that must match.
 
@@ -1461,7 +1462,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **API.** The set of requests a program answers, so that other programs can use it. Atlas's own page gets everything it shows through Atlas's API.
 
-**Assistant.** Claude or ChatGPT, helping you write, review or explain. In some documents "agent" means the same thing.
+**Assistant.** Claude or ChatGPT, helping you write, review or explain. An **agent** is something else: a helper inside Atlas with one job, listed on the Agents page. Some older documents mix the two.
 
 **Atlas.** The whole project, its GitHub repository and the private web page that shows apps, work and home status in one place.
 

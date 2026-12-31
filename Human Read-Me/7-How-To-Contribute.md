@@ -1,6 +1,6 @@
 # How to contribute without coding
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page shows how to turn an idea or a problem into a finished change, what your part is, and how to stay safe on GitHub.
 
@@ -81,7 +81,7 @@ Not sure? Leave it open. Waiting does no harm.
 
 **To merge,** click the small arrow beside the green button and choose **Create a merge commit**. Then click the button and confirm. Never choose squash or rebase. They rewrite the saved steps, and Atlas looks up each agreed spec by its original step.
 
-Merging changes the code on GitHub. It does not change the Atlas on your desktop. That is updated separately, after a backup.
+Merging changes the code on GitHub, and it can reach the Atlas on your desktop within minutes. While automatic updates are on, your desktop installs it by itself when nobody uses Atlas, after a backup. Otherwise it waits for you to press **Pull from main**. A version that changes your data, Atlas's settings or a program on the computer always waits for that press.
 
 ## Edit one of these documents yourself
 
@@ -93,7 +93,7 @@ You can fix words in the `Human Read-Me` folder directly:
 4. Choose **Create a new branch** and start a pull request. Do not commit directly to `main`.
 5. Click **Propose changes**, then **Create pull request**. Read it once more, and merge it as above.
 
-Edit the numbered pages, not the two `Complete-Guide` files. Those are built from the pages, so ask an assistant to build them again after your edit.
+Edit the numbered pages, not the two `Complete-Guide` files. Those are built from the pages, and GitHub's checks fail until they are built again. Ask an assistant to do that before you merge your edit.
 
 For files outside this folder, ask an assistant. Some are checked word for word, and some have copies that must match.
 

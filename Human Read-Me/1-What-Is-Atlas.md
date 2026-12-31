@@ -109,7 +109,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 ## What Atlas does not do
 
-- It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
+- It does not control a real light, plug, TV or computer. In the Atlas on your desktop, the buttons change your real records there. In a practice copy they only change made-up ones.
 - Its agents do not run Claude, ChatGPT or any paid service by themselves. A pretend program stands in for them. Your own chat with ChatGPT, and two advisors you can ask a hard question, are built and off until you switch them on.
 - It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
 - It can ring on your iPhone when something breaks, once you turn that on. It sends no email itself. An outside service can send you one when the desktop is off, [once that is set up](4-Home-Setup.md#when-the-desktop-is-off).

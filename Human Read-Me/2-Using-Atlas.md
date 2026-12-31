@@ -6,7 +6,7 @@ This page shows you how to open Atlas on sample data, what every section means, 
 
 **In a practice copy you cannot break anything.** Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, these are real: your own records under **Apps**, such as a shift you log or remove, the open changes under **Development**, and any connection you switched on.
 
-The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.
+The pictures were taken on 30 December 2026 in a practice copy, so newer boxes may be missing from them, and some show screens that your installed Atlas hides.
 
 - [Open Atlas](#open-atlas)
 - [Words you will see everywhere](#words-you-will-see-everywhere)
@@ -51,7 +51,7 @@ If you start Atlas later from a new window, run the first line again. Otherwise 
 
 <img src="images/atlas-sign-in.png" width="320" alt="The Atlas page before signing in. It has a tag saying Sandbox, Sample data, a Sandbox credential box, and the buttons Connect / refresh and Disconnect.">
 
-The page forgets the token when you reload or close it, so you sign in again each time. With Face ID or Windows Hello that is one press. Atlas starts in dark or light to match your device. The button at the top right switches, and this browser remembers your choice. These pictures use light.
+The page forgets the token when you reload or close it, so you sign in again each time. With Face ID or Windows Hello that is one press. Atlas starts in dark or light to match your device. The button at the top right switches, and this browser remembers your choice. These pictures use dark.
 
 Before you sign in there is also a small practice demo with **Overview**, **Task**, **Usage** and **Home** along the top. It needs no password and walks through one scripted task. **Reset demo** starts it over. It disappears once you sign in.
 
@@ -135,7 +135,7 @@ On sample data the machines are one pretend computer and the pretend desktop. If
 
 This part describes a practice copy, which has all twelve.
 
-**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Today**, **Apps**, **Development**, **Agents**, **Status**, **Records** and **Settings** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, and **Home** once a radio receiver has. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps or Agents. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
+**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Today**, **Apps**, **Development**, **Agents**, **Status**, **Records** and **Settings** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, **Home** once a radio receiver has, and **Usage** once a real AI has done a job. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps, Agents or Settings. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
 
 ### Today
 

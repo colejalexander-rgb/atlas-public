@@ -33,7 +33,7 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 
 ## Getting a newer version
 
-A small program on your desktop brings what is merged on GitHub, once all of GitHub's tests have passed. It does so by itself while nobody uses Atlas, or when you press **Pull from main** on the Development page.
+A small program on your desktop brings what is merged on GitHub, once all of GitHub's tests have passed. While automatic updates are switched on, it does so by itself when nobody uses Atlas. You can also press **Pull from main** on the Development page, which is where the switch is.
 
 1. A backup is made just before, and the new version is tried on a copy of your data.
 2. Atlas is away for about half a minute. Your records stay as they are.
@@ -50,7 +50,7 @@ The steps by hand and the switch are in [HOST.md section 13](../HOST.md#13-stay-
 If the records of one app are damaged, that app alone can go back to a backup. The other apps keep everything, and you stay signed in. It had not been tried on Windows on 30 December 2026.
 
 1. In `C:\Atlas\atlas`: `docker compose down`, never with `-v`.
-2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run` says how many rows would go and come. It changes nothing. The other names are `job-search`, `gigcheck`, `burble` and `resale`.
+2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run` says how many rows would go and come. It changes nothing. The other names are `job-search`, `gigcheck`, `burble`, `resale` and `income`.
 3. In `C:\Atlas`: the same without `--dry-run` does it. It takes the newest copy. For an older one add `--copy` and the name of the file.
 4. Back in `C:\Atlas\atlas`: `docker compose up -d --wait`. In `C:\Atlas` the same words would start another, empty Atlas. Then reload pages that were open.
 

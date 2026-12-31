@@ -1,10 +1,10 @@
 # GigCheck and AI-income portable lab
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 December 27, 2026 — offline prototype, not a live integration.
 
-Open GigCheck-Lab.html directly in a modern browser or serve it privately as a static page. No network calls, authentication, scraping, purchases, orders or external communications. Input data is only in memory; export CSV before closing or reloading. Do not use when driving. The separate sample PNG is a fictional example, not an offer, and was rendered from the same deterministic card grid. The phone generator makes its own PNG locally.
+Open GigCheck-Lab.html directly in a modern browser or serve it privately as a static page. No network calls, authentication, scraping, purchases, orders or external communications. Input data is only in memory; export CSV before closing or reloading. Do not use when driving. The phone generator makes its own PNG locally.
 
 ## What shipped
 - Manual offer input: all miles, minutes, quoted payout, tolls, editable $0.35/mile and $25/hr before-tax targets. Minimum pay rounded UP to the cent; threshold grade uses the unrounded amount. No speculative bonus. 
@@ -22,11 +22,11 @@ core.js is the lab's own, with tolls and a tax reserve, for typed estimates. atl
 Each recorded shift gets a random ID, exported as `shift_id`. The importer uses it to accept a reordered export, a larger later export, and two equal shifts on one day without duplicates. A shift whose numbers changed is refused rather than guessed at. Exports without IDs still import, but only for dates nothing else covers. Shifts live in the page's memory, so a reload starts a new session: export first. The older GigCheck app keeps an ID for each shift too, and atlas/gig_import.py relies on it.
 
 ## Verification
-Run `node test.js` (18 passing assertions: sample/zero/full return, tolls, rounding, validation, card grid, shift/incentive/spendable math, weekly target, partial and overpaid packing). Both scripts in generated HTML passed Node syntax validation. `node browser-test.js` attempts local Chromium smoke test, but executable path /usr/lib/chromium/chromium is missing and Playwright Chromium is not installed; browser or iPhone rendering/download behavior is NOT verified. Test requires Playwright and working Chromium. Browser test is provided for later; use only local files. Python-rendered example card is separately generated and visually checked.
+Run `node test.js` (sample/zero/full return, tolls, rounding, validation, card grid, shift/incentive/spendable math, weekly target, partial and overpaid packing). Both scripts in generated HTML passed Node syntax validation. `node browser-test.js` attempts local Chromium smoke test, but executable path /usr/lib/chromium/chromium is missing and Playwright Chromium is not installed; browser or iPhone rendering/download behavior is NOT verified. Test requires Playwright and working Chromium. Browser test is provided for later; use only local files. Python-rendered example card is separately generated and visually checked.
  
 ## Next steps (owner approval required for outreach only)
 1. Open HTML on iPhone, confirm mobile legibility and 6-row card save; test CSV export and compare one hand-calculated result. No real app access.
-2. Inspect existing GigCheck and Gig Gateway caller/API contract, restore-test backup, then integrate the deterministic core rather than replacing applications. Add durable opt-in storage after confirming schema and backup. Connect finance by explicit export/import; prevent overlapping or duplicate shifts.
+2. Atlas has the older app's rules and keeps its records (atlas/gig.py). Gig Gateway's callers are still unread. Connect finance by explicit export/import; prevent overlapping or duplicate shifts.
 3. Run one four-hour validation week with 10 qualified exposures via permitted communities; do not treat views as buyers. Three paid buyers out of 20 merits repeat test; zero means pause. Keep no new costs and no paid API. Keep pricing, outreach, publication, refunds and payments owner-controlled.
 4. Test packer payout interest before selling a $15 spreadsheet. No outreach or purchase occurred.
 

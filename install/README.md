@@ -17,7 +17,7 @@ Twelve tools. One reads the Windows desktop and says what is ready. One rehearse
 | connect_agents.py, Connect-Agents.cmd | Connects the loop to the real Claude in one sitting, asks before anything is switched on, and takes it back | [HOST.md section 15](../HOST.md#15-let-agents-work-with-claude) |
 | updater.py | Installs a newer version of main after a backup and a trial on a copy, and goes back if it does not work. At a press, or by itself once the owner allows it | [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) |
 
-None installs anything on a real computer.
+Only updater.py installs anything, and only a newer version of Atlas. The plan, the rehearsal and the trial reader change nothing on a real computer.
 
 ## Plan, on Windows
 

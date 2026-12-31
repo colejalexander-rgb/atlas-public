@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-This is an isolated practice task. The private phone demo uses browser storage. This copy uses FastAPI and SQLite and keeps its own history. Neither uses live models, Drive, job applications or home devices. Keep the service on loopback. The original sample is public on loopback. The Workspace panel requires a bearer token. Use made-up data in a practice copy. The owner's own records belong only in the installed copy, see [HOME](../HOME.md).
+The portal: FastAPI and SQLite, with a page and a history of its own. Every connection to the outside, such as the chat, weather, job boards and the bank, is off until the owner switches it on. Keep the service on loopback. The practice screen is open to anyone on that computer, unless `ATLAS_PRACTICE` is off or a private address is set. Everything else needs a sign-in. Use made-up data in a practice copy. The owner's own records belong only in the installed copy, see [HOME](../HOME.md).
 
 ## Start at home
 
@@ -70,10 +70,10 @@ Before any manual merge, run `python handoff.py list REVISION` with the revision
 After verifying that the merged GitHub brief accepted the note, run `python handoff.py merged ID REVISION` with the revision from before that edit. Exact replays are ignored. No live sync, execution or auto-merge.
 
 ## Portable sandbox 0.3
-The original sample remains available. See HANDOFF.md for the new authenticated integration API, one-time scoped identity issuance/revocation, task attempt and acceptance ledger, shared revision snapshots, simulated device controls and non-destructive backup check. Set a private random ATLAS_OWNER_TOKEN (32+ characters) to enable the new API, then sign in under Workspace. No token is bundled. Keep both APIs on loopback; the old sample is intentionally unauthenticated and no live devices or providers are connected.
+The original sample remains available. It has an authenticated integration API, one-time scoped identity issuance/revocation, task attempt and acceptance ledger, shared revision snapshots, simulated device controls and non-destructive backup check. Set a private random ATLAS_OWNER_TOKEN (32+ characters) to enable the new API, then sign in under Workspace. No token is bundled. Keep both APIs on loopback; the old sample is intentionally unauthenticated and nothing on it reaches a device or a provider.
 
 ## 0.4 worker
-Run python smoke_worker.py for a disposable real HTTP/CLI process-restart test. Set ATLAS_WORKER_TOKEN privately for an independently issued worker identity. The fixed adapters (job-followup and job-search) are synthetic only. See HANDOFF.md for the command sequence, scope restrictions and recovery, and the next section for leases. Worker status is available in the authenticated sandbox workspace, not public health. No ongoing worker daemon or live app integration.
+Run python smoke_worker.py for a disposable real HTTP/CLI process-restart test. Set ATLAS_WORKER_TOKEN privately for an independently issued worker identity. The fixed adapters (job-followup and job-search) are synthetic only. The next section describes leases. Worker status is available in the authenticated sandbox workspace, not public health. No ongoing worker daemon or live app integration.
 
 ## Several workers at once
 

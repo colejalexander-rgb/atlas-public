@@ -1,8 +1,8 @@
 # Atlas unified monitoring dashboard lab
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
-Open `dashboard.html` directly as a local file in a browser (no server, ports, scheduler, internet, or install needed). All readings and labels are synthetic. Select the example scenarios; light/dark theme is available. This is an isolated presentation prototype to merge into the actual unified portal after reviewing existing data contracts. It does **not** replace, configure, or duplicate any of the existing watches.
+Open `dashboard.html` directly as a local file in a browser (no server, ports, scheduler, internet, or install needed). All readings and labels are synthetic. Select the example scenarios; light/dark theme is available. This was the prototype. The portal's own version is described under [In Atlas](#in-atlas). It does **not** replace, configure, or duplicate any of the existing watches.
 
 ## Presentation contract
 

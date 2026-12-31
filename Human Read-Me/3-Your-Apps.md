@@ -214,7 +214,8 @@ These may still run on your Windows desktop. Each keeps its own data.
 | Job Search | Its postings, ratings and decisions can be copied over, with pages from the daily picks to an offer. A look-only check says whether anything you decided there is missing |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
-| Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
+| Host Metrics | None of its code or records. Atlas keeps its own history of the computer |
+| Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
 | Harness | Nothing. You decided not to bring it over |
 
 **Atlas does not replace any of them yet.** Keep using them. Do not delete, move or copy over them because something here has the same name. [Home setup](4-Home-Setup.md) explains how each is saved and checked first.
