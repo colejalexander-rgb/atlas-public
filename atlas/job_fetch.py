@@ -123,13 +123,14 @@ def rows(job,g,place,key,of,now,listed_at_source):
 def add(c,kind,row):
     names = job_store.FIELDS[kind]
     c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
+def too(c,id): c.execute("UPDATE job_own SET seen=1 WHERE id=?",(id,))      # a job the owner added, which a fetch found too (JOB-16)
 def saw(c,id):
     """Note that a fetch has seen this posting listed and marked it as seen."""
-    c.execute("INSERT INTO job_fetched SELECT id,0 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added IN (2,3)",(id,))
+    c.execute("INSERT INTO job_fetched SELECT id,0 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added IN (2,3)",(id,)); too(c,id)
 def found(c,id):
     """Note that a fetch found this job and wrote nothing on this posting: it is listed under another ID, or the older
     app found its link closed. It is not a posting that Atlas follows."""
-    c.execute("INSERT INTO job_fetched SELECT id,3 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,))
+    c.execute("INSERT INTO job_fetched SELECT id,3 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,)); too(c,id)
 def apply(c,site,cfg,settings,listed,whole,new,out,same):
     """Store what one source gave. Nothing of the owner's is written: no decision, answer or change."""
     now,added,closed = moment(),0,0
@@ -324,7 +325,7 @@ MISSED = 50      # listed by name. The reasons are counted for all
 HELD = """SELECT p.id,p.title,p.company,p.source,p.external_id,p.url,p.first_seen,p.last_seen,p.active,coalesce(nullif(o.dedupe_key,''),o.id,p.id) job,
  f.added,coalesce(r.passed,0) kept,coalesce(l.passed,0) near FROM job_postings p LEFT JOIN job_postings o ON o.id=coalesce(p.duplicate_of,p.id)
  LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id
- WHERE p.id NOT IN (SELECT id FROM job_own)"""      # what the owner added, neither app found
+ WHERE p.id NOT IN (SELECT id FROM job_own WHERE seen=0)"""      # what the owner added counts once a fetch found it too
 def why(p,searches,read):
     """Why only the older app found this posting. "unread": Atlas has not read its board while that app listed it, as
     when a site refused Atlas, or cannot tell, without the lists. That is no miss."""

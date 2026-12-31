@@ -29,9 +29,29 @@ class Add(Adding):
     def test_held_already(self):
         """ADD-3."""
         self.ready(); self.send(dict(postings=[one(1,url="https://www.example.invalid/jobs/9/?gh_src=a&id=4"),one(2,duplicate_of="0"*11+"1",url="https://b.example.invalid/2"),one(3,title="Old",active=0,dedupe_key="fern|old|"),one(4,url="https://c.example.invalid/?jk=1",title="Other")])); self.finish()
-        for url in ("https://example.invalid/jobs/9?id=4","https://b.example.invalid/2"): self.assertEqual(dict(added=0,id="0"*11+"1"),self.add(url=url),url)
+        for url in ("https://example.invalid/jobs/9?id=4","https://b.example.invalid/2"): self.assertEqual(dict(added=0,id="0"*11+"1"),self.add(url=url,company="Sample Gardens"),url)
         self.assertEqual(1,self.add(url="https://c.example.invalid/?jk=2")["added"],"Another posting of the same site"); before = len(self.postings())
         self.assertEqual(0,self.add(title="FERN keeper",company="Fern & Co, Inc.")["added"]); self.assertEqual(before,len(self.postings())); self.assertIsNone(self.whole("0"*11+"1")["decision"])
+    def test_one_address_for_several_jobs(self):
+        """ADD-3. What tells two jobs apart is no trace of a visitor, and one page can list several."""
+        self.ready(); u = "https://jobs.example.invalid"
+        for n,(a,b) in enumerate(((u+"/job?ref=101",u+"/job?ref=102"),(u+"/careers#/job/1",u+"/careers#/job/2"),(u+"/page",u+"/page"))): self.assertEqual([1,1],[self.add(url=link,title=f"{word} keeper {n}",company=f"{word} House {n}")["added"] for link,word in ((a,"Moss"),(b,"Ivy"))],a)
+        self.assertEqual(0,self.add(url=u+"/page?ref=mail",title="Moss keeper 2",company="Spelled otherwise")["added"])
+    def test_pay_and_mode(self):
+        """ADD-1 and 2. A lone amount counts, and so does what the site says about the place of work."""
+        for said,want in (("$60,000",60000),("60k",60000),("$30 an hour",62400),("$25",52000),("$45,000-$52,000",52000),("Good",None),("",None),("$5",None),("401",None)): self.assertEqual(want,job_add.paid(said)[1],said)
+        self.ready(); self.assertEqual("remote",self.whole(self.add(location="San Francisco, CA",mode="remote")["id"])["rating"]["work_mode"]); self.add(422,mode="moon")
+        self.sites.has["lever"] = []; job = sources.Job("greenhouse","samplegardens:1","Sample Gardens","T","https://a.example.invalid","X","t",work_mode_hint="remote",salary_min=60000,salary_max=60000)
+        with patch.dict(sources.COMPANY,greenhouse=lambda e,w:([job],True,{})): d = self.look("https://boards.greenhouse.io/embed/job_app?for=SampleGardens&token=1")["job"]
+        self.assertEqual(("remote","$60,000"),(d["mode"],d["pay"]))
+    def test_not_a_decision_of_the_day(self):
+        """ADD-4."""
+        import job_day; self.ready(); id = self.add()["id"]; day = lambda:self.sql("SELECT 1") and self.count(job_day); self.assertEqual(0,day())
+    def count(self,job_day):
+        with job_add.store(False) as c: return job_day.decided_since(c,"2020-01-01T00:00:00+00:00")
+    def test_either_case(self):
+        """ADD-5."""
+        self.ready(); self.send(dict(postings=[one(5,source="lever",external_id="Fern-Co:"+A,title="Else",company="Else")])); self.finish(); self.assertEqual(0,self.add(url=f"https://jobs.lever.co/fern-co/{A.upper()}")["added"])
     def test_by_its_link(self):
         """ADD-1 and 5. The posting gets the ID that a fetch gives it."""
         self.ready(); self.sites.has["greenhouse"] = [1,2]; asked = self.look("https://boards.greenhouse.io/samplegardens/jobs/1?gh_src=mail"); self.assertIsNone(asked["why"]); self.assertEqual(1,len(self.sites.asked)); self.assertEqual("boards-api.greenhouse.io",self.sites.asked[0].host)
@@ -72,6 +92,10 @@ class Add(Adding):
         """ADD-7."""
         self.ready(jobs.only("greenhouse")); self.fetch(); self.clock += 60; self.add(); self.clock += 60; self.send(dict(postings=[one(9,title="Else")]),as_of=job_add.job_store.moment()); self.finish()
         self.assertEqual(0,(d := self.get("owner","job-search/compare"))["only_atlas"],d); self.sql("DELETE FROM job_own"); self.assertEqual(1,self.get("owner","job-search/compare")["only_atlas"],"It would count")
+    def test_found_by_the_older_app_alone(self):
+        """ADD-7. The copy brings it under another ID, and no fetch found it."""
+        self.ready(jobs.only("greenhouse")); self.fetch(); self.clock += 60; id = self.add()["id"]; at = job_add.job_store.moment(); key = self.postings()[id]["dedupe_key"]; self.clock += 60; self.send(dict(postings=[one(9,title="Fern Keeper",company="Fern & Co",dedupe_key=key,first_seen=at,last_seen=at)]),as_of=job_add.job_store.moment()); self.finish()
+        d = self.get("owner","job-search/compare"); self.assertEqual((0,0),(d["both"],d["only_atlas"]),d); self.assertEqual(1,d["only_older"]+d["not_read"],d)
     def test_a_rating_that_fails(self):
         self.ready()
         with patch.object(job_add.job_fetch,"rate_found",side_effect=RuntimeError): id = self.add()["id"]
