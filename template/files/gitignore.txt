@@ -1,0 +1,11 @@
+.env*
+*.db*
+*.sqlite*
+*.log
+*.pem
+*.key
+__pycache__/
+.venv/
+node_modules/
+# Real data and private notes stay on this computer
+/private/
