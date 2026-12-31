@@ -152,6 +152,18 @@ def searched(change,lease=None):
                 spent = time.monotonic()-began
                 if spent>SEARCH or lease and spent>1 and lease.left()<2: return None      # so that there is time to say so
         finally: p.kill()
+PROVER = [sys.executable,"-I","-B",str(Path(__file__).resolve().with_name("proof.py"))]
+def shown_to_run(output,said,lease):
+    """What proof.missing says about a test's output. The pattern is the person's own and can be slow, so it gets a program and a limit of its own."""
+    me,until,given = os.getpid(),time.monotonic()+min(SEARCH,max(1,lease.left()-2)),json.dumps(dict(output=output[-2*proof.TAIL:],said=said)).encode()
+    with subprocess.Popen(PROVER,env=clean("/nonexistent"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,preexec_fn=lambda:tied(me)) as p:
+        try:
+            while time.monotonic()<until:
+                try: said,_ = p.communicate(given,timeout=.1); return json.loads(said) if p.returncode==0 else "The proof of the test could not be read, so it is no pass"
+                except subprocess.TimeoutExpired: given = None
+                lease.check()
+            return "The pattern of the proof took too long, so it is no pass. Make it simpler"
+        finally: p.kill()
 LARGE,SLOW = "The change is too large to be searched for passwords and keys, so it cannot pass","The change could not be searched for passwords and keys in time, so it cannot pass"
 def kept(change,lease=None):
     """A change as it goes to Atlas, and why it cannot pass, if so. All of it is searched for secrets before anything is cut."""
@@ -373,6 +385,7 @@ def work(a,token,repo,lease,folder):
         set_aside(folder,fresh)
         guarded = [f for f in changed if any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
         # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
+        env = {**env,"PYTHONUNBUFFERED":"1"}      # or what a test printed could stand after its ending
         tested,text = boxed(a.box,a.test,fresh/"tree",env,lease)[:2] if a.box else run(a.test,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
         if not lease.empty: freed = dict(released="no")
         # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
@@ -381,7 +394,7 @@ def work(a,token,repo,lease,folder):
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
         if not problem and a.proof is not None:
             with plain(repo,folder) as g: added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
-            problem = f"The worker added {odd[:200]}, which Python would take for a part of its own, so the test says nothing" if (odd := proof.stand_in(added)) else proof.missing(text,a.proof)
+            problem = f"The worker added {odd[:200]}, which Python would take for a part of its own, so the test says nothing" if (odd := proof.stand_in(added,lambda f:(fresh/"tree"/f).is_symlink())) else shown_to_run(text,a.proof,lease)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
         log = without(log,a.secrets)

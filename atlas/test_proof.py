@@ -12,17 +12,20 @@ class Words(unittest.TestCase):
             Path(d,"t.py").write_text("import os, unittest\nclass T(unittest.TestCase):\n"+body+"\nif __name__=='__main__': unittest.main()\n"); r = subprocess.run([sys.executable,"-B","t.py"],cwd=d,capture_output=True,text=True); return r.returncode,r.stdout+r.stderr
     def test_the_real_program(self):
         for body,least,why in (("    def test_a(self): pass",1,None),("    def test_a(self): pass\n    def test_b(self): pass",3,"Only 2 of at least 3 tests ran"),("    def test_a(self): os._exit(0)",1,"without saying"),
-                ("    def test_a(self): self.skipTest('no')",1,"Only 0 of at least 1 test ran"),("    def test_a(self): self.skipTest('no')\n    def test_b(self): pass",1,None),("    def test_a(self): self.skipTest('no')\n    @unittest.expectedFailure\n    def test_b(self): self.fail()",1,None)):
+                ("    def test_a(self): pass\nclass B(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest('no')\n    def test_b(self): pass",1,None),
+                ("    def test_a(self): pass\n    def test_b(self): pass\n    def test_c(self):\n        for i in range(4):\n            with self.subTest(i): self.skipTest('x')",2,None),("    def test_a(self): self.skipTest('no')",1,"Only 0 of at least 1 test ran"),("    def test_a(self): self.skipTest('no')\n    def test_b(self): pass",1,None),("    def test_a(self): self.skipTest('no')\n    @unittest.expectedFailure\n    def test_b(self): self.fail()",1,None)):
             with self.subTest(body):
                 code,said = self.ran(body); self.assertEqual(0,code,said); got = proof.missing(said,dict(least=least)); self.assertIsNone(got) if why is None else self.assertIn(why,got)
     def test_what_other_programs_print(self):
         for said in ("===== 3 passed in 0.12s =====\n","3 passed, 1 warning in 0.12s\n","==== 3 passed, 2 skipped in 61.20s (0:01:01) ====\r\n"): self.assertIsNone(proof.missing(said,dict(least=3)),said); self.assertIn("Only 3",proof.missing(said,dict(least=4)))
         for said in ("","ok\n","Ran 3 tests in 0.1s\n\nFAILED (failures=1)\n","===== no tests ran in 0.01s =====\n","1 failed, 3 passed in 0.1s\n","Ran 3 tests in 0.1s\n\nOK\n"+"x"*proof.TAIL): self.assertIn("without saying",proof.missing(said,{}),said[:60])
+        self.assertIn("ended before its last",proof.missing("!!!!!! _pytest.outcomes.Exit: done !!!!!!\n===== 1 passed in 0.02s =====\n",{}))
+        self.assertIsNone(proof.missing("\x1b[32m===== \x1b[32m\x1b[1m3 passed\x1b[0m\x1b[32m in 0.12s\x1b[0m\x1b[32m =====\x1b[0m\n",dict(least=3)))
         own = proof.asked(dict(says="^([0-9]+) checks passed$",least=2)); self.assertIsNone(proof.missing("2 checks passed\n",own)); self.assertIn("Only 1",proof.missing("9 checks passed\n1 checks passed\n",own),"The last word counts"); self.assertIn("without",proof.missing("Ran 9 tests in 1s\n\nOK\n",own))
         self.assertIn("how many",proof.missing("many passed\n",proof.asked(dict(says="^(.+) passed$"))))
     def test_a_stand_in(self):
         for path in ("unittest.py","unittest/__init__.py","json.cpython-312-x86_64-linux-gnu.so","pytest.pyc","sitecustomize.py"): self.assertEqual(path,proof.stand_in(["a.py",path]))
-        self.assertIsNone(proof.stand_in(["a.py","test/__init__.py","src/unittest.py","calendar.md","json/data.txt","platform/linux/x.py","token.txt",".github/x.py"]))
+        self.assertIsNone(proof.stand_in(["a.py","test/__init__.py","src/unittest.py","calendar.md","json/data.txt","platform/linux/x.py","token.txt",".github/x.py"])); self.assertEqual("unittest",proof.stand_in(["unittest"],lambda f:True)); self.assertIsNone(proof.stand_in(["unittest"]))
 def worker():
     spec = importlib.util.spec_from_file_location("test_isolated_for_proof",HERE/"test_isolated.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m.Worker
 if sys.platform=="linux":
@@ -37,6 +40,9 @@ if sys.platform=="linux":
         def test_a_test_that_was_ended_early_is_no_pass(self): self.assertEqual("failed",(got := self.job("printf 'import os\\nos._exit(0)\\n' > followup.py"))[0]); self.assertIn("without saying that its tests ran",got[1])
         def test_a_stand_in_is_no_pass(self): self.assertEqual("failed",(got := self.job("printf 'TestCase = object\\nmain = lambda: print(chr(10).join((\"Ran 1 test in 0s\",\"\",\"OK\")))\\n' > unittest.py"))[0]); self.assertIn("The worker added unittest.py",got[1])
         def test_a_real_ending_passes_and_too_few_do_not(self): self.assertEqual("passed",self.job(self.GOOD)[0])
+        def test_much_that_a_test_prints(self): self.assertEqual("passed",self.job(self.GOOD+" && echo 'for i in range(3000): print(\"x\"*70)' >> followup.py")[0])
+        def test_a_pattern_that_never_ends(self):
+            with patch.object(isolated,"SEARCH",1): self.assertIn("took too long",isolated.shown_to_run("a"*200+"\n",dict(says=r"^(?:\w+\s*)+: (\d+) passed$"),type("L",(),dict(left=lambda s:99,check=lambda s:None))()))
         def test_too_few(self): self.assertEqual(("failed","Only 1 of at least 2 tests ran, so it is no pass"),self.job(self.GOOD,'{"least":2}'))
     class Always(unittest.TestCase):
         def test_a_real_ai_needs_it(self):

@@ -1,10 +1,13 @@
 """Whether a test really ran to its end (PROOF-01). Exit code 0 alone does not say so: the job's own code runs inside the test and can end it early.
 
-It reads what the test program prints when it is done. Code that prints a false ending on purpose passes here, so whoever reviews still reads the change.
+It reads what the test program prints when it is done. Code that prints a false ending on purpose passes here, and so does an early end after
+another whole run in the same output, so whoever reviews still reads the change. isolated.py runs this file as a program of its own, as a pattern can be slow.
 """
-import re, sys
+import json, re, sys
 
-TAIL = 4000      # characters at the end of the output that are looked at, so that a slow pattern stays cheap
+TAIL = 200_000      # characters at the end of the output that are looked at
+COLOUR = re.compile(r"\x1b\[[0-9;]*m"); BROKEN = re.compile(r"^!{3,} .+ !{3,}$",re.M)      # how pytest says that it was ended before its last test
+DOTS,LINES = re.compile(r"^[.sxu]+$",re.M),re.compile(r"\.\.\. (?:ok|expected failure)$",re.M)      # unittest's own signs of tests that ran
 KNOWN = (re.compile(r"^Ran (\d+) tests? in \S+s\n+OK(?: \((?:.*\b)?skipped=(\d+).*\)| \(.*\))?$",re.M),      # unittest
          re.compile(r"^(?:=+ )?(\d+) passed(?:, .*)? in \S+s.*$",re.M))      # pytest
 # What Python or a test program would load in place of its own part, from the folder that the test runs in. A project may well have a folder named test.
@@ -26,15 +29,22 @@ def asked(said):
     return said
 def missing(output,said):
     """Why this output does not show that enough tests ran, or None."""
-    end,least = output.replace("\r\n","\n")[-TAIL:],said.get("least",1)
+    end,least = COLOUR.sub("",output.replace("\r\n","\n"))[-TAIL:],said.get("least",1)
     seen = [m for p in ([re.compile(said["says"],re.M)] if said.get("says") else KNOWN) for m in p.finditer(end)]
     if not seen: return "The test ended without saying that its tests ran, so it is no pass"
     last = max(seen,key=lambda m:m.end())
-    try: ran = int(last[1])-int((last[2] if last.re.groups>1 else None) or 0)
+    if last.re is KNOWN[1] and BROKEN.search(end): return "The test program was ended before its last test, so it is no pass"
+    try:
+        ran = int(last[1])
+        # A skipped class or a skipped part of a test is counted as skipped and not as run, so the signs of single tests can show more.
+        if last.re is KNOWN[0] and last[2]: ran = min(ran,max(ran-int(last[2]),sum(x.count(".")+x.count("x") for x in DOTS.findall(end[:last.start()])),len(LINES.findall(end[:last.start()]))))
     except (TypeError,ValueError): return "The test did not say how many tests ran, so it is no pass"
     return None if ran>=least else f"Only {ran} of at least {least} test{'s'[:least>1]} ran, so it is no pass"
-def stand_in(added):
-    """The first added file that Python would take for a part of itself or of the test program, or None."""
+def stand_in(added,link=lambda path:False):
+    """The first added file that Python would take for a part of itself or of the test program, or None. link says whether a path is one, as that can lead to a whole folder."""
     for path in added:
         first,_,rest = path.partition("/"); name = first.split(".")[0]
-        if name in PARTS and (first.endswith(LOADED) if not rest else rest.split(".")[0]=="__init__" and rest.endswith(LOADED)): return path
+        if name in PARTS and (not rest and link(path) or first.endswith(LOADED) if not rest else rest.split(".")[0]=="__init__" and rest.endswith(LOADED)): return path
+
+if __name__=="__main__":
+    given = json.load(sys.stdin); print(json.dumps(missing(given["output"],given["said"])))
