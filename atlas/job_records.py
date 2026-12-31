@@ -175,16 +175,18 @@ def searches(text,saved=False):
     for n,entry in enumerate(companies,1):
         e = part(Employer,entry,f"companies.{n}")
         bad = lambda what:ValueError(f"companies.{n}.{what}")
+        if e["system"] and (e["ats"] in sources.COMPANY or e["ats"] in BOARDS) and e["ats"]!=e["system"]: raise bad("system cannot go with a site that has its own reader")
         if e["ats"]=="workday":
             if not e["url"] or not sources.workday_board(e["url"]): raise bad("url must be a careers address at myworkdayjobs.com, with the site's name after it")
         elif sources.kind(e) in sources.CHECK:
-            if e["system"] and (e["ats"] in sources.COMPANY or e["ats"] in BOARDS): raise bad("system cannot go with a site that has its own reader")
             if not saved and (wrong := sources.CHECK[sources.kind(e)](e)): raise bad(wrong)
         elif e["ats"] in sources.COMPANY and not re.fullmatch(sources.SLUG,e["slug"] or ""): raise bad("slug must be the board's short name")
         out["companies"].append(e)
     own = {}
     for n,e in enumerate(out["companies"],1):
-        if sources.kind(e)=="peoplesoft" and own.setdefault(e["ats"],e["url"])!=e["url"]: raise ValueError(f"companies.{n}.ats is the name of another site. Its postings could not be told apart")
+        if sources.kind(e)!="peoplesoft" or own.setdefault(e["ats"],e["url"])==e["url"]: continue
+        if saved: e["url"] = None      # not read, and the others are
+        else: raise ValueError(f"companies.{n}.ats is the name of another site. Its postings could not be told apart")
     for name,(model,needs) in BOARDS.items():
         if name not in boards: continue
         cfg = part(model,boards[name] or {},f"remote_boards.{name}")

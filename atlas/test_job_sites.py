@@ -289,6 +289,7 @@ class OwnHost(Reading):
         self.assertEqual({"jobs.sampletown.gov"},{r.url.host for r in self.at.asked}); self.assertEqual([None]*5,[r.headers.get("cookie") for r in self.at.asked if r.url.path[1:].startswith("90")],"Cookies end with the list")
         self.town(4); self.assertEqual(1,self.fetch()["sources"][0]["closed"])
         self.assertEqual({},self.get("owner","job-search/fetch")["lists"]["unread"])
+        self.assertEqual(1,self.get("owner","job-search/fetch")["lists"]["employers"])
     def test_it_never_leaves_its_host(self):
         """SITE-7."""
         self.ready(self.lists())
@@ -301,23 +302,25 @@ class OwnHost(Reading):
         found,whole,_ = sources.COMPANY["peoplesoft"](e,sources.Web(1e6)); self.assertEqual((2,False),(len(found),whole))
     def test_the_largest_count(self):
         """SITE-4."""
-        for says in ("Showing 2 rows of ","1,002 rows "):
-            self.at.shown = lambda upto,real=Slips.shown:says+real(self.at,2); e = job_records.searches(json.dumps(self.lists()))["companies"][0]
-            self.assertFalse(sources.COMPANY["peoplesoft"](e,sources.Web(1e6))[1])
+        self.town(2); s = self.lists()
+        for says,whole in (("Showing 1 rows of ",True),("1,002 rows ",False),("1.002 rows ",False),("1 002 rows ",False),("1\u00a0002 rows ",False)):
+            self.at.shown = lambda upto,real=Slips.shown:says+real(self.at,2); e = job_records.searches(json.dumps(s))["companies"][0]
+            self.assertEqual(whole,sources.COMPANY["peoplesoft"](e,sources.Web(1e6))[1],says)
     def test_a_name_that_leads_home(self):
         """SITE-7."""
         self.ready(self.lists())
-        for self.ip in ("192.0.2.7","127.0.0.1","::1","fe80::1%eth0"): self.assertEqual("is not at a public address",self.fetch()["sources"][0]["why"])
+        for self.ip in ("192.0.2.7","127.0.0.1","::1","fe80::1%eth0","fec0::1","64:ff9b::c0a8:101","224.0.0.1"): self.assertEqual("is not at a public address",self.fetch()["sources"][0]["why"])
         self.assertEqual([],self.at.asked)
     def test_one_name_for_two_sites(self):
         """SITE-8."""
         s = self.lists(); s["companies"].append(dict(self.ENTRY,name="Othertown",url="https://jobs.othertown.gov/77"))
         with self.assertRaisesRegex(ValueError,r"^companies\.2\.ats"): job_records.searches(json.dumps(s))
+        self.assertEqual([True,False],[sources.readable(e) for e in job_records.searches(json.dumps(s),saved=True)["companies"]])
     def test_only_a_public_host(self):
         """SITE-7."""
         for url in ("http://jobs.sampletown.gov/77","https://localhost/77","https://atlas.internal/77","https://box.tail1.ts"+".net/77","https://nas.fritz.box/77","https://127.0.0.1.nip.io/77","https://192.0.2.7/77","https://jobs.sampletown.gov:444/77","https://jobs.sampletown.gov/x?77","https://nas.local/77",None):
             with self.assertRaisesRegex(ValueError,r"^companies\.1\.url"): job_records.searches(json.dumps(self.lists(url=url)))
-        for change in (dict(ats="greenhouse"),dict(system="other")):
+        for change in (dict(ats="greenhouse"),dict(ats="workday",url="https://x.wd1.myworkdayjobs.com/Jobs"),dict(system="other")):
             with self.assertRaisesRegex(ValueError,r"^companies\.1\.system"): job_records.searches(json.dumps(self.lists(**change)))
 for name in dir(Reading):
     if name.startswith("test_") and name not in vars(OwnHost): setattr(OwnHost,name,None)      # they run once, above

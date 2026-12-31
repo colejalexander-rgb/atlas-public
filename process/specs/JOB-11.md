@@ -29,7 +29,7 @@
 
 ## JOB-11 v2
 
-31 December 2026. **Waits for the owner's yes before it is merged**, because it loosens FETCH-3 of [JOB-07](JOB-07.md) for one kind of site. SITE-1 to SITE-6 and everything else in version 1 stay as they are.
+31 December 2026. **The owner said yes to it on 30 December 2026**, asked because it loosens FETCH-3 of [JOB-07](JOB-07.md) for one kind of site. SITE-1 to SITE-6 and everything else in version 1 stay as they are.
 
 **Outcome.** An employer that runs its own PeopleSoft job search is read too. The owner names its address and the name its postings are kept under. Neither is in this repository.
 

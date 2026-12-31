@@ -356,7 +356,7 @@ def status(c):
     data,(_,searches,wrong),(_,settings,broken) = state(c),held_searches(c),job_search.saved(c)
     at = wait(data)
     return dict(on=allowed(),problem=broken or wrong,unrated=settings and scoring.problem(settings),running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
-        lists=searches and dict(employers=sum(n in sources.COMPANY for _,n,_ in planned(searches)),boards=len(searches["remote_boards"]),unread=unread(searches)))
+        lists=searches and dict(employers=sum(n not in sources.REMOTE_BOARDS for _,n,_ in planned(searches)),boards=len(searches["remote_boards"]),unread=unread(searches)))
 @router.get("/fetch")
 def view(authorization:str|None=Header(None)):
     with store(False) as c:

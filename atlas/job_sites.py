@@ -335,11 +335,13 @@ def taleo_full(job,at,web):
 PLACES = dict(id="HRS_APP_JBSCH_I_HRS_JOB_OPENING_ID",title="SCH_JOB_TITLE",place="LOCATION",part="HRS_BU_DESCR",opened="SCH_OPENED")
 NOT_OUTSIDE = r"(local|localhost|localdomain|internal|intranet|lan|home|corp|private|arpa|test|docker|box|homenet|intra|workgroup|ip|ts\.net|nip\.io|sslip\.io)"
 HOPS = sources.SPARE      # requests for one page, redirects included
+NAT64 = ipaddress.ip_network("64:ff9b::/96")      # an IPv4 address inside an IPv6 one
 def outside(host):
     """Refuse a public name that leads into the home."""
     try: found = {ipaddress.ip_address(i[4][0].split("%")[0]) for i in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)}
     except (OSError,ValueError): raise sources.Trouble("could not be reached") from None
-    if not all(ip.is_global for ip in found): raise sources.Trouble("is not at a public address")
+    found = {ipaddress.IPv4Address(ip.packed[-4:]) if ip in NAT64 else ip for ip in found}
+    if not all(ip.is_global and not ip.is_multicast and not getattr(ip,"is_site_local",False) for ip in found): raise sources.Trouble("is not at a public address")
 class Visit:
     def __init__(self,host): self.host,self.cookies,self.to,self.url = host,httpx.Cookies(),"",None
     def page(self,web,url,form=None):
@@ -363,7 +365,7 @@ def column(text,name):
 def peoplesoft(e,web):
     host = peoplesoft_host(e); visit = Visit(host); text = visit.page(web,e["url"]); to = visit.url.split("?")[0]
     form = {html.unescape(k):html.unescape(v) for k,v in re.findall(r"<input type='hidden' name='([^'<>]{1,200})' id='[^'<>]{0,200}' value='([^']*)'",text)}
-    said = lambda text:[int(n.replace(",","")) for n in re.findall(r"(?<![\d,])(\d[\d,]{0,8}) rows\b",text)]
+    said = lambda text:[int(re.sub(r"\D","",n)) for n in re.findall(r"(?<![\d,.])(\d{1,3}(?:[,.\s]\d{3}){1,2}|\d{1,7}) rows\b",text)]
     counts = said(text); rows,step = column(text,PLACES["id"]),int(form.get("ICStateNum") or 1)
     if not counts or not rows and max(counts): raise ValueError
     for _ in range(MOST_PAGES):
