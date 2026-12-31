@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from adapters.jobsearch import posting
 import job_sources as sources
+import job_sites      # adds its sites to the sources
 
 # The older app's stages. Shortlisted is saved, and passed is hidden: the owner decided not to apply.
 STATUSES = ("shortlisted","ready_to_apply","applied","recruiter_screen","interview","offer","rejected","withdrawn","closed","passed")
@@ -148,6 +149,8 @@ class Employer(Listed):
     search:Terms=[]
     max_pages:int=Field(default=5,ge=1,le=10)
     region:str|None=None
+    system:Literal["peoplesoft"]|None=None      # the reader, when `ats` is a name of the owner's own (JOB-11 v2)
+    state:Annotated[str,Field(pattern=r'^[A-Z]{2}$')]|None=None      # where the towns are, for a site that names only the town
     place:Annotated[str,Field(max_length=100)]|None=None
     enabled:bool=True
 class Himalayas(Listed): enabled:bool=True; searches:Terms=[]; pages:int=Field(default=2,ge=1,le=3)
@@ -161,8 +164,9 @@ def part(model,given,where):
     except ValidationError as error:
         first = error.errors()[0]
         raise ValueError(f"{'.'.join([where,*(str(p)[:40] for p in first['loc'])])}: {first['msg'][:200]}") from None
-def searches(text):
-    """The employers and searches, checked. A board is read only when it is named here."""
+def searches(text,saved=False):
+    """The employers and searches, checked. A board is read only when it is named here. In a list saved by an earlier
+    version an address on a site it did not read may be wrong. That employer is not read, and the others are."""
     given = loaded(text)
     if not isinstance(given,dict) or set(given)-{"companies","remote_boards"}: raise ValueError("Give companies and remote_boards, and nothing else")
     companies,boards = given.get("companies") or [],given.get("remote_boards") or {}
@@ -171,10 +175,18 @@ def searches(text):
     for n,entry in enumerate(companies,1):
         e = part(Employer,entry,f"companies.{n}")
         bad = lambda what:ValueError(f"companies.{n}.{what}")
+        if e["system"] and (e["ats"] in sources.COMPANY or e["ats"] in BOARDS) and e["ats"]!=e["system"]: raise bad("system cannot go with a site that has its own reader")
         if e["ats"]=="workday":
             if not e["url"] or not sources.workday_board(e["url"]): raise bad("url must be a careers address at myworkdayjobs.com, with the site's name after it")
+        elif sources.kind(e) in sources.CHECK:
+            if not saved and (wrong := sources.CHECK[sources.kind(e)](e)): raise bad(wrong)
         elif e["ats"] in sources.COMPANY and not re.fullmatch(sources.SLUG,e["slug"] or ""): raise bad("slug must be the board's short name")
         out["companies"].append(e)
+    own = {}
+    for n,e in enumerate(out["companies"],1):
+        if sources.kind(e)!="peoplesoft" or own.setdefault(e["ats"],e["url"])==e["url"]: continue
+        if saved: e["url"] = None      # not read, and the others are
+        else: raise ValueError(f"companies.{n}.ats is the name of another site. Its postings could not be told apart")
     for name,(model,needs) in BOARDS.items():
         if name not in boards: continue
         cfg = part(model,boards[name] or {},f"remote_boards.{name}")

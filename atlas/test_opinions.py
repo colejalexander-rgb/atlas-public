@@ -112,6 +112,11 @@ class Opinions(ApiCase):
     # OWN-12
     def test_a_version_counts_as_tried_once_it_gave_an_opinion(self):
         self.work("a"); self.write(); self.write("Second."); self.ask(); self.assertIn("Try version 1 first",self.use(1,409)["detail"]); self.begin(); self.use(1,409); self.say(verdict="approved"); v = self.get("phone","crew/checker/versions/1"); self.assertEqual((v["tried"],v["worked"]),(True,False)); self.use(2,409); self.assertEqual(self.use(1)["version"],1)
+    def test_an_opinion_and_a_check_need_the_model_of_their_version(self):
+        self.work("a"); self.work("b",verdict=None); self.ok("owner","crew/checker/versions",revision=self.see()["revision"],instructions="Be strict.",model="gpt-6.3-astra"); self.ask()
+        self.assertIn("did not bring it",self.begin(code=409)["detail"]); self.ok("judge","opinions/1/begin",provider="codex",model="gpt-6.3-astra"); self.say(verdict="approved"); self.use(1)
+        check = lambda **kw:self.post("judge","tasks/b/check",revision=self.rev("b"),number=1,agent="checker",provider="codex",version=1,**kw)
+        self.assertEqual(check().status_code,409); self.assertEqual(check(model="sonnet").status_code,409); r = check(model="gpt-6.3-astra"); self.assertEqual(r.status_code,200,r.text)
     # The loop, with everything that may go wrong on the way
     def server(self):
         case = self
