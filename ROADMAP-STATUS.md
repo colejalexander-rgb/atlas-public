@@ -14,7 +14,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | 4. Older apps retired | Every older app is marked moved, replaced or dropped. Job Search goes through the whole change first, with a rehearsed way back. Burble's load boards and job scores are in Atlas, or the owner does not need them. Nothing in use runs from a disk that has not passed its health check |
 | 5. Agents do real work | One job by a real AI ends in a change the owner would accept. Then a week of daily jobs stays inside the share that was set, and the stop button is tested. Then the share grows until little of the week goes unused |
 | 6. Home and network | One lamp works from Atlas, and from its wall switch when the computer is off. Ad blocking runs on one device, then the rest, and the internet never depends on the desktop |
-| 7. Income experiment | A retail resale test on paper ends in keep going or stop. Others come after it, on paper first. The budget stays at zero until the owner changes it |
+| 7. Income experiment | The first income experiment, retail arbitrage on paper, ends in keep going or stop. Others come after it, on paper first. The budget stays at zero until the owner changes it |
 
 ## What is next
 

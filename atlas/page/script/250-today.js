@@ -3,7 +3,7 @@ const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readi
 const MARKED=/· (includes )?sample data/
 const marked=()=>[statusBox,$('#hosts'),...ws.children].some(n=>!n.hidden&&MARKED.test(n.textContent))
 // GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
-function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',(resale.data?.items.length||resale.data?.usual.revision>1)&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',incomeHolds()&&'Income experiments',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)
