@@ -16,6 +16,7 @@ QUIET = 5*60         # seconds without a page before Atlas counts as unused. A v
 SENDING = 2*60       # an import sends its parts one after the other
 ASKED = 3600         # how long a press counts
 SILENT = 10*60       # the updater asks every minute
+LONG = 45*60         # but says nothing while it makes a backup, builds and tries, which may take this long
 Commit = Annotated[str,Field(pattern="^[0-9a-f]{40}$")]
 Hold = Literal["data","settings","programs"]
 Outcome = Literal["updated","went-back","failed","stuck"]
@@ -37,12 +38,13 @@ def lately(at,span): return at is not None and 0<=core.now()-at<span
 
 def working(c):
     """What runs now and would be cut off."""
-    import bank, job_fetch
+    import auctions, bank, job_fetch
     out = []
     if c.execute("SELECT 1 FROM worker_leases WHERE status='active' AND expires>?",(core.now(),)).fetchone() or modes.checking(c) or modes.ending(c): out.append("agent")
     if c.execute("SELECT 1 FROM chat_messages WHERE state='writing'").fetchone(): out.append("chat")
     if bank.status()["running"]: out.append("bank")
     if job_fetch._running: out.append("jobs")
+    if auctions._running: out.append("auctions")
     if lately(_sent,SENDING): out.append("import")
     return out
 def wanted(c):
@@ -58,9 +60,10 @@ def row(c):
     revision,auto,asked,pull,at,report = c.execute("SELECT revision,auto,asked,pull,heard,report FROM updates WHERE id=1").fetchone()
     pull = json.loads(pull) if pull and lately(asked,ASKED) else None
     return dict(revision=revision,auto=bool(auto),pull=pull and dict(pull,asked=asked),heard=at,report=json.loads(report) if report else None)
+def listening(r): return lately(r["heard"],LONG if r["report"] and r["report"]["step"]=="preparing" else SILENT)
 def view(c):
     r = row(c)
-    return dict(revision=r["revision"],auto=r["auto"],pull=r["pull"],heard_epoch=r["heard"],listening=lately(r["heard"],SILENT),report=r["report"],
+    return dict(revision=r["revision"],auto=r["auto"],pull=r["pull"],heard_epoch=r["heard"],listening=listening(r),report=r["report"],
         waits=[*working(c),*wanted(c)])
 
 def alerting(c):
@@ -69,7 +72,7 @@ def alerting(c):
     if not r: return []
     bad = r["last"] and WORDS.get(r["last"]["outcome"])
     return [("updates","healthy",[dict(source="updates",key="update",level="problem",text=bad)] if bad else [],[])]
-def over(c,name,key): return "Atlas updated itself again"
+def over(c,name,key): return "The problem with the update is settled"
 
 class Last(Strict):
     outcome:Outcome
@@ -123,7 +126,7 @@ def pull(req:Pull,authorization:str|None=Header(None)):
     """The button. Without a commit it takes the newest version that needs no yes. With one, what it accepts counts for that one."""
     def op(c,actor):
         r = row(c)
-        if not lately(r["heard"],SILENT): fail(409,"The updater on the computer is not running")
+        if not listening(r): fail(409,"The updater on the computer is not running")
         if req.accept and (not req.commit or req.commit!=r["report"]["newest"]): fail(409,"There is a newer version now. Look again")
         c.execute("UPDATE updates SET asked=?,pull=? WHERE id=1",(core.now(),json.dumps(dict(commit=req.commit,accept=sorted(set(req.accept)))))); return view(c)
     return mutate(authorization,"owner","updates:pull",req,op)
