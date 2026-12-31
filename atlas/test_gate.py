@@ -1,6 +1,6 @@
 """GATE-01. A program in the sandbox reaches one provider through the gateway and nothing else, and never holds the sign-in.
 The first class needs nothing. The others need Docker and the images from box.Dockerfile and gate.Dockerfile. A stand-in plays the provider."""
-import base64, importlib.util, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
+import base64, contextlib, importlib.util, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
 from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
@@ -205,7 +205,7 @@ class Standing(unittest.TestCase):
         super().setUpClass()
         cls.net,cls.up = f"atlas-gate-test-{os.getpid()}",f"atlas-standin-{os.getpid()}"; cls.addClassCleanup(lambda:(d("rm","-f",cls.up),d("network","rm",cls.net)))
         assert d("network","create","--internal",cls.net).returncode==0
-        assert d("run","-d","--name",cls.up,"--network",cls.net,"--cap-drop","ALL","-e","ATLAS_FAKE_KEY="+SIGN_IN,*cls.plays,"--entrypoint","python3",GATE,"-B","/opt/gate/fake_upstream.py","api.anthropic.com").returncode==0
+        assert d("run","-d","--name",cls.up,"--network",cls.net,"--cap-drop","ALL","-e","ATLAS_FAKE_KEY="+SIGN_IN,"-e","ATLAS_FAKE_NEVER="+gate.PLACEHOLDER,*cls.plays,"--entrypoint","python3",GATE,"-B","/opt/gate/fake_upstream.py","api.anthropic.com").returncode==0
         for _ in range(150):
             said = d("logs",cls.up).stdout
             if '"ready"' in said: break
@@ -337,14 +337,17 @@ class Rehearsing(Standing):
         claude = providers.PROVIDERS["claude"]; before = len(self.came())
         with self.way() as g, box.Box(CLAUDE,g) as b:
             code,out,err = self.run_in(b,claude.command("Write the file",effort="medium")); wrote = self.run_in(b,["cat","/job/hello.txt"])[1]
-            look = self.run_in(b,claude.command("Say what the file holds",look=True)); there = self.run_in(b,["ls","/job"])[1].split()
+            self.assertEqual(self.run_in(b,["rm","/job/hello.txt"])[0],0)
+            look = self.run_in(b,claude.command("Say what the file holds",look=True)); there = self.run_in(b,["ls","-A","/job"])[1].split()
         seen = claude.read(code,out); self.assertEqual(seen.state,"ok",(seen,out[-1500:],err[-500:])); self.assertTrue(seen.model); self.assertEqual(wrote,"hello from the pretend model\n")
         words = claude.said(out); self.assertTrue(words.startswith("Done. 0 1 2 ") and words.endswith(" 29998 29999") and len(words)>150_000,(len(words),words[:80]))      # a long answer, whole
-        self.assertEqual((claude.read(look[0],look[1]).state,there),("ok",["hello.txt"]),look[1][-1500:])      # the checker's way of asking: it may read, and it wrote nothing
+        self.assertEqual((claude.read(look[0],look[1]).state,there),("ok",[]),look[1][-1500:])      # the checker's way of asking: it may read, and it wrote nothing
+        tools = lambda o:[set(e["tools"]) for e in map(json.loads,filter(None,o.split("\n"))) if e.get("subtype")=="init"]
+        self.assertIn("Write",tools(out)[0]); self.assertEqual(tools(look[1]),[{"Read"}])
         came = self.came(before); asks = [c for c in came if "request" in c]
-        self.assertEqual([c["played"] for c in came if "played" in c][:2],["tool","words"]); self.assertGreaterEqual(len(asks),3)
+        self.assertEqual([c["played"] for c in came if "played" in c],["tool","words","words"]); self.assertGreaterEqual(len(asks),3)      # the second command was not offered the tool that writes
         self.assertEqual({(c["request"],c["path"].split("?")[0],c["sign_in"]) for c in asks},{("POST","/v1/messages","real")}); self.assertFalse([c for c in asks if set(c["others"])-{"anthropic-beta","anthropic-version","anthropic-dangerous-direct-browser-access"}])
-        self.assertNotIn(gate.PLACEHOLDER,json.dumps(came)); self.assertNotIn(SIGN_IN,out+err+look[1]+look[2])
+        self.assertEqual({c["never"] for c in asks},{False}); self.assertNotIn(SIGN_IN,out+err+look[1]+look[2])      # the placeholder was in no header, path or body that arrived
         # The reader let every one of its model requests out. What it refused is the program asking Anthropic for settings, which a job does not need.
         self.assertFalse([l for l in g.said if l["path"].startswith("/v1/messages") and not l["allowed"]],g.summary()); self.assertTrue(all(l["method"]=="GET" and l["path"].startswith("/api/") for l in g.said if not l["allowed"]),g.summary())
         self.assertTrue(g.gone and b.gone)
@@ -369,12 +372,23 @@ class Jobs(Standing,Worker):
         r = self.result(); log = r["log"]; work,test = log.split("$ test")
         self.assertEqual(self.attempts()[-1]["outcome"],"passed"); self.assertIn("Ran in a sandbox with a gateway to its provider",work); self.assertIn("Gateway: 1 request to api.anthropic.com:443 allowed, 53 bytes read, for pretend",work)
         self.assertIn("No such file",test); self.assertNotIn("PROXY",test.upper()); self.assertNotIn("OAUTH",test); self.assertNotIn("eth0",test)
-        self.assertEqual([c["sign_in"] for c in self.came(before) if "request" in c],["real"]); self.assertNotIn(SIGN_IN,json.dumps(r)+json.dumps(self.api("overview")))
+        self.assertEqual([(c["sign_in"],c["never"]) for c in self.came(before) if "request" in c],[("real",False)]); self.assertNotIn(SIGN_IN,json.dumps(r)+json.dumps(self.api("overview")))
     def test_without_a_gateway_the_same_program_reaches_nobody(self):
         self.api("tasks",id=self.id,title="x")
         r = subprocess.run([sys.executable,str(HERE/"isolated.py"),self.id,"1","--base",self.base,"--repo",str(self.repo),"--box",BOX,"--test",json.dumps(["true"]),"--provider","claude",
             "--fake",json.dumps([sys.executable,str(HERE/"fake_provider.py"),"claude","call-ok"])],env={**os.environ,"ATLAS_WORKER_TOKEN":self.token},capture_output=True,text=True,timeout=120)
         self.assertEqual(self.attempts()[-1]["outcome"],"failed",r.stdout+r.stderr); self.assertIn("The provider did not answer",self.result()["log"])
+    def test_signed_in_by_a_token_counts_only_behind_a_gateway(self):
+        # GATE-7 through the worker and the checker. Behind a gateway the pretend program says "by a token", as the real one does, so every other job of this class needs that accepted too.
+        self.api("tasks",id=self.id,title="x"); fake = lambda mode:[sys.executable,str(HERE/"fake_provider.py"),"claude",mode]
+        self.assertEqual(checker.ask("claude",fake("call-check"),"Tidy",'+"""why"""\n',image=BOX,way=self.way)[0],"approved")
+        self.assertRaisesRegex(checker.Paused,"not signed in with a subscription",checker.ask,"claude",fake("token"),"Tidy",'+"""why"""\n',image=BOX)
+        self.assertRaisesRegex(checker.Paused,"not signed in with a subscription",checker.ask,"claude",fake("token"),"Tidy",'+"""why"""\n',image=BOX,way=contextlib.nullcontext)      # a way that gives no gateway is none
+        self.start("call-ok"); self.assertEqual(self.attempts()[-1]["outcome"],"passed")
+        r = subprocess.run([sys.executable,str(HERE/"isolated.py"),self.id,"3","--base",self.base,"--repo",str(self.repo),"--box",BOX,"--test",json.dumps(["true"]),"--provider","claude","--fake",json.dumps(fake("token"))],
+            env={**os.environ,"ATLAS_WORKER_TOKEN":self.token},capture_output=True,text=True,timeout=120)
+        try: self.assertNotEqual(r.returncode,0); self.assertIn("claude is not signed in with a subscription",r.stdout+r.stderr); self.assertEqual(len(self.attempts()),1)
+        finally: self.api("providers/claude/resume",revision=next(p for p in self.api("overview")["providers"] if p["name"]=="claude")["revision"])      # for the other jobs of this class
     def test_nothing_is_claimed_without_a_working_gateway_or_a_sign_in(self):
         self.api("tasks",id=self.id,title="x")
         with tempfile.TemporaryDirectory() as empty:

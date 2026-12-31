@@ -28,7 +28,8 @@ class Provider(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("content-length") or 0))
         sent = self.headers.get_all("authorization") or []
         real = sent==["Bearer "+os.environ["ATLAS_FAKE_KEY"]]
-        say(request=self.command,host=self.headers.get("host"),path=self.path,sign_in="real" if real else "other" if sent else "none",size=len(body),
+        never = os.environ.get("ATLAS_FAKE_NEVER")      # words that must not arrive, such as the placeholder a program holds: were they anywhere in the request?
+        say(request=self.command,host=self.headers.get("host"),path=self.path,sign_in="real" if real else "other" if sent else "none",size=len(body),**(dict(never=never.encode() in body or any(never in k+v for k,v in self.headers.items()) or never in self.path) if never else {}),
             others=sorted(h.lower() for h in self.headers if h.lower() in ("x-api-key","cookie","proxy-authorization") or h.lower().startswith("anthropic")))
         if real and os.environ.get("ATLAS_FAKE_PLAYS")=="anthropic" and self.command=="POST" and self.path.split("?")[0]=="/v1/messages": return self.play(body)
         out = json.dumps(dict(said="pong") if real else dict(error="This sign-in is not known")).encode()

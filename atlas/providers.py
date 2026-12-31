@@ -51,7 +51,8 @@ class Claude:
     keys = ("ANTHROPIC_API_KEY","ANTHROPIC_AUTH_TOKEN","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_VERTEX","CLAUDE_CODE_USE_FOUNDRY")
     def included(self,code,text,gated=False):
         """Whether the program is signed in the way a subscription is. Behind a gateway it holds a placeholder, and all it can say is that
-        it has a token (Claude Code 2.1.358). What the real one belongs to is then the gateway's file, and read() still refuses a key."""
+        it has a token (Claude Code 2.1.358). What the real sign-in is, a subscription's or a paid key, the program cannot know there: that
+        is for whoever fills the gateway's file, and the account's usage page shows it. read() only tells what the program itself holds."""
         try: return code==0 and json.loads(text).get("authMethod") in (("claude.ai","oauth_token") if gated else ("claude.ai",))
         except (ValueError,AttributeError): return False
     def command(self,prompt,effort=None,look=False):
