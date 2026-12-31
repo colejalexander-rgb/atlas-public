@@ -11,7 +11,7 @@ Before a switch, save the tested commit and next failed check. Resume the same t
 
 **Everything here is about agents.** The owner's own chat is separate: see [CHAT-01](../process/specs/CHAT-01.md). It gives agents no way to use an AI. A pause for ChatGPT holds both back.
 
-**Almost everything is off.** Codex's own program cannot run. Atlas's loop and pages start only fake_provider.py. Claude's own program can run in one way ([GATE-03](../process/specs/GATE-03.md)): a worker started by hand, in the sandbox, through the gateway, on a computer where the owner has put a subscription's sign-in into the gateway's folder and made the Docker network `atlas-gate-out`. Without those two, which only the owner does, nothing real starts. Turning on another provider, or the loop, is a reviewed code change plus Cole's written yes, one at a time. No setting does it. Do this only after the process trial and the home installation are accepted.
+**Almost everything is off.** Codex's own program cannot run. Atlas's loop and pages start only fake_provider.py. Claude's own program can run in one way ([GATE-03](../process/specs/GATE-03.md)): a worker started by hand, in the sandbox, through the gateway, on a computer where the owner has put a subscription's sign-in into the gateway's folder and made the Docker network `atlas-gate-out`. Without those two, which only the owner does, nothing real starts. Turning on another provider, or the loop (`LOOP` in atlas/ways.py), is a reviewed code change plus Cole's written yes, one at a time. No setting does it. Do this only after the process trial and the home installation are accepted.
 
 Provider facts below were read on 28 December 2026 from the linked pages. They change often. Read the pages again on the day.
 

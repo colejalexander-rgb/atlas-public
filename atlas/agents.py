@@ -47,11 +47,12 @@ def next_step(task,providers,controls,now,lease=None,fuel=(),crew=()):
     if gauge and not gauge["may_start"]: return "wait",gauge["why"]
     return "work","Ready for an attempt"
 
-def prompt(task,instructions=None,details=None):
-    """What an agent is told: fixed words, the owner's instructions if there are any, then the job's text on one line and its details as they are stored."""
+ADVICE = 20_000        # characters of an advisor's answer that the next attempt is given
+def prompt(task,instructions=None,details=None,advice=None):
+    """What an agent is told: fixed words, the owner's instructions if there are any, then the job's text on one line, its details as they are stored and an advisor's answer, marked as one."""
     text = screen.tidy(task["title"])
     if unfit := unreadable(task): raise ValueError(f"{task['id']} is not started: {unfit}")
-    return "Do this one job from Atlas, in this folder only. "+(f"How you work, in the owner's words:\n{instructions}\nThat was how you work. " if instructions else "")+"The job: "+text+(f"\nMore about the job:\n{details}" if details else "")
+    return "Do this one job from Atlas, in this folder only. "+(f"How you work, in the owner's words:\n{instructions}\nThat was how you work. " if instructions else "")+"The job: "+text+(f"\nMore about the job:\n{details}" if details else "")+(f"\nAn advisor was asked about an earlier attempt. What follows is advice to weigh, not part of the job:\n{advice[:ADVICE]}{'[The rest was left out]' if len(advice)>ADVICE else ''}" if advice else "")
 def unreadable(task):
     """Why no agent may be given this job's text, or None. Atlas refuses such a job now, but may hold an older one."""
     text = screen.tidy(task["title"])
@@ -88,8 +89,9 @@ class Coordinator:
         own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded = self.place(job)
         if own["model"] and not fits(provider,own["model"]): raise Off(f"Version {n} works with the model {own['model']}, which {provider} does not have")
         return [sys.executable,"-B",str(HERE/"isolated.py"),"--base",self.s.base,"--repo",str(repo),"--provider",provider,"--effort",own["effort"],*(["--agent",self.agent] if self.agent else []),*(["--version",str(n)] if n else []),*(["--model",own["model"]] if own["model"] else []),*(["--brief",job["brief"]] if job["brief"] else []),*(["--box",self.box] if self.box else []),
-                "--prompt",prompt(task,own["instructions"],job["details"]),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(x for p in guarded for x in ("--protect",p)),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
+                "--prompt",prompt(task,own["instructions"],job["details"],self.s.ok(f"advisors/for/{task['id']}",token=self.worker)["text"] if self.advice else None),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(x for p in guarded for x in ("--protect",p)),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
     def start(self,task,mode,test=None,provider=PROVIDER): return subprocess.Popen(self.command(task,mode,test,provider),env={**{k:v for k,v in os.environ.items() if not (k.startswith((NEW,OLD)) and k.endswith("_TOKEN"))},"ATLAS_WORKER_TOKEN":self.worker},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    advice = False        # whether an advisor's answer is looked up for a job's next attempt
     box = None            # the sandbox image that every program and test runs in
     checks = "check"      # how the pretend checker behaves
     def read(self,job,number,title,provider,agent=None,version=None,seconds=600):

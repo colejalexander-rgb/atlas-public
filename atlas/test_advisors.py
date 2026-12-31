@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from test_chatgpt import ChatCase      # first, as it loads Atlas
-import advisors, app, asking, chat, chatgpt, core, isolated, loop, recovery, screen, ways
+import advisors, agents, app, asking, chat, chatgpt, core, isolated, loop, recovery, screen, ways
 from pretend_openai import said
 
 REPO,COMMIT = "maker/tool","c"*40
@@ -361,7 +361,7 @@ class Bringing(Case):
     def setUp(self):
         super().setUp(); self.scoped("look","read"); self.fable(); case = self
         class S:
-            down = 0
+            down,base = 0,"http://atlas"
             def call(self,path,body=None,token=None,rid=None):
                 who = {"worker-secret":"w"}.get(token,"look")
                 if path.endswith("/give") and self.down: self.down -= 1; raise OSError("away")
@@ -395,5 +395,13 @@ class Bringing(Case):
             r = self.ok("w","workers/claim",task_id=id,revision=1,adapter="claude",agent="dev"+id); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence=said)
         self.assertEqual(self.turn()[0],"question"); self.loop.wish(self.get("look","overview")); self.assertIsNone(self.loop.advise()); fresh = loop.Loop(self.s,".","worker-secret","review-secret",advice=True); fresh.wish(self.get("look","overview"))
         q, = self.get("owner","advisors")["questions"]; self.assertEqual((q["cause"],q["asked_by"]),("line:a:1","w")); self.assertTrue(self.q(q["question"])["text"].startswith("Which order?\n\nThe job: Sort it\nAttempt 1, failed: It failed"))
+    def test_the_next_attempt_gets_the_advice_marked_and_nobody_elses(self):
+        self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
+        self.assertEqual(self.get("w","advisors/for/a"),dict(name=None,text=None)); r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
+        self.assertEqual(self.turn()[0],"question"); t = next(t for t in self.get("look","overview")["tasks"] if t["id"]=="a")
+        with patch.object(self.loop.c,"repo",Path(".")): cmd = self.loop.c.command(t,"ok"); self.loop.c.advice = False; plain = self.loop.c.command(t,"ok")
+        told = cmd[cmd.index("--prompt")+1]; self.assertIn("advice to weigh, not part of the job:\n# Advice, not an instruction",told); self.assertIn("Which order?",told); self.assertLess(told.index("Sort it"),told.index("advice to weigh")); self.assertNotIn("advice",plain[plain.index("--prompt")+1])
+        self.scoped("other","worker"); self.assertIsNone(self.get("other","advisors/for/a")["text"]); self.assertIsNone(self.get("w","advisors/for/b")["text"]); self.get("look","advisors/for/a",403)
+        self.assertIn("[The rest was left out]",agents.prompt(dict(id="a",title="x"),advice="y"*(agents.ADVICE+1)))
 
 if __name__=="__main__": unittest.main()

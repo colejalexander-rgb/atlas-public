@@ -87,7 +87,7 @@ class Loop:
         self.now,self.failed = None,{}      # the step under way, and the ones that failed: {(task, revision): (until, why)}
         self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
         self.told = {}                      # what Atlas knows of the jobs that this computer cannot do: {task: why}
-        self.advice,self.asked = advice,set()      # whether this loop brings questions to Fable, and the causes it has seen to
+        self.advice,self.c.advice,self.asked = advice,advice,set()      # whether this loop brings questions to Fable, and the causes it has seen to
         self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
     def turn(self):
         """Do one step. Returns what it was and why."""
