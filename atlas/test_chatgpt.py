@@ -19,10 +19,10 @@ class ChatCase(ApiCase):
         with chatgpt._renewing: pass      # Stop ends an answer, not a key renewal under way, which still saves its file
     def leave(self):
         """Sign out while OpenAI is still answering something else. It waits for that, so it needs a thread of its own."""
-        self.ai.during = lambda:None; self.left = []
+        self.ai.during = lambda:None; self.left = []; before = chatgpt._outs
         self.leaving = threading.Thread(target=lambda:self.left.append(self.ok("owner","chat/chatgpt/sign-out"))); self.leaving.start()
         end = time.time()+5
-        while (chatgpt.load().get("refresh") or not chatgpt._outs) and time.time()<end: time.sleep(.01)
+        while (chatgpt.load().get("refresh") or chatgpt._outs==before) and time.time()<end: time.sleep(.01)
         time.sleep(.05)
     def begin(self,**body): return self.ok("owner","chat/chatgpt/sign-in",**body)["address"]
     def back(self,status=200,/,**params):
