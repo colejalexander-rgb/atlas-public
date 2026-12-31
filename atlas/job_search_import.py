@@ -378,7 +378,7 @@ def run(chosen):
         given = private_searches(chosen.searches)
         unread = {}
         for e in given["companies"]:
-            if e["ats"] not in sources.COMPANY: unread[e["ats"]] = unread.get(e["ats"],0)+1
+            if not sources.readable(e): unread[e["ats"]] = unread.get(e["ats"],0)+1
         print(f"The searches can be used: {len(given['companies'])-sum(unread.values())} employers and {len(given['remote_boards'])} remote boards")
         for site,n in unread.items(): print(f"  Employers on {site}, which Atlas does not read yet: {n}")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return

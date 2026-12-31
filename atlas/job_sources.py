@@ -17,6 +17,7 @@ MOST_POSTINGS = 3000              # postings read from one answer
 URL,EXTERNAL,SALARY = 1000,600,500      # characters of a link, of a site's own ID and of pay in words
 LONGEST = 45                      # seconds for one request in all
 MOST_SOURCE,MOST_RUN = 150,1000   # requests
+SPARE = 6                         # requests that one full posting of job_sites.py may take
 GAP,SLOW_GAP = 1.0,2.0            # seconds between two requests. Jobicy limits quick ones
 # Workday (JOB-07 v3). Every employer there is behind one front door, so all of this is shared between them
 WAITS = (5,10,20,30)              # seconds before the same thing is asked again when Workday names none
@@ -68,12 +69,12 @@ class Web:
     def rows(self,found):
         self.bad += max(0,len(found)-MOST_POSTINGS)
         return found[:MOST_POSTINGS]
-    def ask(self,url,params=None,body=None,accept=JSON):
+    def ask(self,url,params=None,body=None,accept=JSON,**more):
         host = urllib.parse.urlsplit(url).hostname
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
         if limit in self.slow or limit=="workday" and self.row>=IN_A_ROW: raise Stopped(SLOWED)
         for again in range(len(WAITS)+1):
-            try: code,data,retry = self.send(url,params,body,host,limit=="workday",accept)
+            try: code,data,retry = self.send(url,params,body,host,limit=="workday",accept,**more)
             except Trouble:
                 if again: self.gave_up = True      # refused, and no later answer cleared it
                 raise
@@ -94,7 +95,7 @@ class Web:
         if 300<=code<400: raise Moved("sent Atlas to another address")
         if code!=200: raise Trouble(f"refused with status {code}")
         return data
-    def send(self,url,params,body,host,workday,accept):
+    def send(self,url,params,body,host,workday,accept,**more):
         """One request, when its turn comes and if the run's limits allow it."""
         now = time.monotonic()
         if now>self.until: raise Stopped("the run took too long")
@@ -107,7 +108,7 @@ class Web:
         time.sleep(wait)
         self.source += 1; self.run += 1
         if workday: self.share += 1; self.workday = True
-        try: return asyncio.run(asyncio.wait_for(fetch(url,params,body,accept),LONGEST))
+        try: return asyncio.run(asyncio.wait_for(fetch(url,params,body,accept,**more),LONGEST))
         except TimeoutError: raise Trouble("no answer in time") from None
         except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
         finally:
@@ -117,12 +118,14 @@ class Web:
         try: return json.loads(self.ask(url,params,body))
         except (ValueError,RecursionError): raise Trouble("answer not readable") from None
 
-async def fetch(url,params,body,accept):
-    """(status, bytes of a good answer, Retry-After). No proxy from the environment, no cookie kept and no redirect."""
+async def fetch(url,params,body,accept,visit=None,form=None):
+    """(status, bytes of a good answer, Retry-After). No proxy from the environment and no redirect. Cookies are kept only
+    in the visit that a reader gives, and that is over with its board."""
     headers = {"User-Agent":CLIENT,"Accept":accept,"Accept-Encoding":"identity"}
     got = bytearray()
-    async with httpx.AsyncClient(headers=headers,follow_redirects=False,trust_env=False,timeout=httpx.Timeout(30,connect=10),transport=TRANSPORT) as http:
-        async with http.stream("GET" if body is None else "POST",url,params=params,json=body) as r:
+    async with httpx.AsyncClient(headers=headers,follow_redirects=False,trust_env=False,cookies=visit and visit.cookies,timeout=httpx.Timeout(30,connect=10),transport=TRANSPORT) as http:
+        async with http.stream("GET" if body is None and form is None else "POST",url,params=params,json=body,data=form) as r:
+            if visit: visit.cookies = httpx.Cookies(http.cookies); visit.to = r.headers.get("location","")
             if r.status_code==200:
                 if r.headers.get("content-encoding","identity")!="identity": raise Trouble("answer not readable")   # a small packed answer can unpack to a huge one
                 async for part in r.aiter_raw():
@@ -256,9 +259,12 @@ def workday(e,web):
     # Words leave postings out, and fewer than the board counts is half a board. Neither shows what has gone.
     return out,not any(t.strip() for t in terms) and type(total) is int and len(seen)>=total,details
 
-def full(job,at,web):
+def kind(e):
+    """Which reader an employer needs. Its `ats` is the name its postings are kept under, which can be the owner's own."""
+    return e.get("system") or e["ats"]
+def full(job,at,web,by=None):
     """The posting with its full text, read where the list said it is."""
-    return FULL[job.source](job,at,web) if job.source in FULL else filled(job,web.json(at))
+    return FULL[by or job.source](job,at,web) if (by or job.source) in FULL else filled(job,web.json(at))
 def filled(job,data):
     """The posting with what its full page says."""
     more = dict(vars(job)); more.pop("cut")
@@ -355,12 +361,12 @@ LABELS = dict(himalayas="Himalayas",jobicy="Jobicy",remotive="Remotive",weworkre
 FULL,SCOPE,CHECK = {},{},{}      # what job_sites.py adds: how a full posting is read, scope() and the check of an address
 def readable(e):
     """A list saved before Atlas read this site can hold an address that no board there has."""
-    try: return e["ats"] in COMPANY and not (e["ats"] in CHECK and CHECK[e["ats"]](e))
+    try: return kind(e) in COMPANY and not (kind(e) in CHECK and CHECK[kind(e)](e))
     except ValueError: return False
 def alone(e,companies):
     """Whether the scope of this employer holds no other employer's postings. Otherwise a full read of one shows nothing
     about the other's."""
-    if e["ats"] not in CHECK: return True
+    if kind(e) not in CHECK: return True
     start,others = scope(e)[1],[]
     for o in companies:
         if o["ats"]==e["ats"]:
@@ -368,7 +374,7 @@ def alone(e,companies):
     return sum(o.startswith(start) or start.startswith(o) for o in others)<2
 def scope(e):
     """(column, the start of its values) of the postings one company board gave."""
-    if e["ats"] in SCOPE: return SCOPE[e["ats"]](e)
+    if kind(e) in SCOPE: return SCOPE[kind(e)](e)
     if e["ats"]!="workday": return "external_id",e["slug"]+":"
     host,_,site = workday_board(e["url"])
     return "url",f"https://{host}/{site}/"
