@@ -15,7 +15,7 @@ class Limits(ApiCase):
     def saved(self): return json.loads(self.sql("SELECT data FROM job_settings")[0][0])
     def with_(self,**change): return json.dumps({**self.now()["limits"],**change})
     def save(self,**change): return self.ok("owner","job-search/limits",revision=self.now()["revision"],limits=self.with_(**change))
-    def no(self,words,**change): self.assertIn(words,self.refused(422,"owner","job-search/limits",revision=1,limits=self.with_(**change)))
+    def no(self,words,**change): self.assertIn(words,self.refused(422,"owner","job-search/limits",revision=self.now()["revision"],limits=self.with_(**change)))
     def day(self): return self.get("owner",TODAY)
     def test_what_is_shown(self):
         """LIM-1. The numbers and words of the example, with the other pay the owner hopes for."""
@@ -30,6 +30,13 @@ class Limits(ApiCase):
         want = own(); want["pay"]["floor"] = 55000; want["commute"]["max"] = 45; want["years"]["max"] = 4; want["rating"]["experience_years"] = 3
         t = want["titles"]; t["exclude"] = [p for p in t["exclude"] if "night" not in p]+[r"\bpart-time\b",r"\bshift lead\b"]; t["exclude_unless_in_lane"] = []; t["families"]["shop"] = ["shop staff","cashier"]
         self.assertEqual(json.dumps(want),json.dumps(self.saved())); self.assertEqual(3,self.now()["revision"]); self.assertIn("part-time",self.now()["limits"]["leave_out"])
+    def test_taken_back(self):
+        """LIM-7. Patterns, their order and the exceptions come back too, to the letter."""
+        before = self.now(); self.save(pay_floor=1,leave_out=["senior","zoo"]); self.assertEqual([],self.saved()["titles"]["exclude_unless_in_lane"])
+        self.save(**before["limits"],title_rules=before["title_rules"]); self.assertEqual(json.dumps(own()),json.dumps(self.saved()))
+        self.no("matches any title",title_rules=dict(exclude=[".*"],exclude_unless_in_lane=[])); self.no("is not in titles.exclude",title_rules=dict(exclude=[],exclude_unless_in_lane=["x"]))
+    def test_long_titles_stay(self):
+        s = own(); s["titles"]["families"]["shop"].append("till "*30+"staff"); self.ok("owner","job-search/settings",revision=1,settings=json.dumps(s)); self.save(pay_floor=1); self.assertEqual(s["titles"],self.saved()["titles"])
     def test_words_and_patterns(self):
         for pattern,word in ((r"\bhead\b","head"),(r"\bpart\-time\b","part-time"),(r"\bshift\ lead\b","shift lead"),(r"\bsr\.?\b",None),(r"\bcook|chef\b",None),(r"\bhead",None),(r"\ba.b\b",None),(r"\bniño\b","niño")): self.assertEqual(word,job_limits.word_of(pattern),pattern)
     def test_without_a_rating_part(self):
@@ -43,10 +50,14 @@ class Limits(ApiCase):
             fit(8,83,commute_min=40),fit(9,82,commute_min=90,work_mode="remote"),fit(13,81),fit(14,80,yoe=2),fit(15,79)],locals=[nearby(10,score=70,commute_min=41,hourly_min=None,hourly_max=None),nearby(11,score=69,commute_min=5,hourly_min=24,hourly_max=None)])
         d = self.day(); self.assertEqual(dict(limit_pay=3,limit_years=1,limit_drive=2,limit_title=2),d["left_out"]); self.assertEqual((6,14),(d["waiting"],d["way"]["worth"]))
         self.assertEqual({2,3,6,8,9},{int(p["id"],16) for p in d["picks"]}); self.assertEqual(15,self.ok("owner","job-search/find")["found"],"They stay in the list")
-        e = self.now()["effect"]; self.assertEqual(dict(stay=6,left=d["left_out"]),e)
-        self.assertEqual(dict(stay=10,left=dict(limit_drive=2,limit_title=2)),self.ok("owner","job-search/limits/try",limits=self.with_(pay_floor=0,years_max=4)),"Three of pay and one of years are back")
+        e = self.now()["effect"]; self.assertEqual(dict(stay=6,left=d["left_out"],answers=0),e)
+        self.assertEqual(dict(stay=10,left=dict(limit_drive=2,limit_title=2),answers=0),self.ok("owner","job-search/limits/try",limits=self.with_(pay_floor=0,years_max=4)),"Three of pay and one of years are back")
         self.assertEqual(1,self.now()["revision"],"Trying saves nothing"); self.save(commute_max=41); self.assertNotIn("limit_drive",self.day()["left_out"])
-        self.decide(2,status="passed",reasons=["pay"]); self.assertEqual(3,self.day()["left_out"]["limit_pay"],"A limit is named before an answer")
+        self.decide(2,status="passed",reasons=["pay"]); self.assertEqual(3,self.day()["left_out"]["limit_pay"],"A limit is named before an answer"); e = self.now()["effect"]; self.assertEqual((13,0),(e["stay"]+sum(e["left"].values())+e["answers"],e["answers"]),"One is decided")
+        self.save(pay_floor=0); self.assertEqual(3,self.now()["effect"]["answers"],"1, 4 and 11 pay no more than what was refused")
+    def test_senior_and_adjacent(self):
+        """LIM-3. As at a fetch, senior is let through only in the owner's own kinds of work."""
+        self.hold(postings=many(1,2,title="Senior helper",salary_min=None),ratings=[fit(1,90,yoe=2,family="adjacent"),fit(2,89,yoe=2,family="shop")]); self.assertEqual([2],[int(p["id"],16) for p in self.day()["picks"]])
     def test_refused(self):
         """LIM-6."""
         before = self.saved()

@@ -76,9 +76,9 @@ def beyond(p,r,s):
     if most and most<s["pay"]["floor"]: return "limit_pay"
     if r["yoe"] is not None and r["yoe"]>s["years"]["max"]: return "limit_years"
     if r["work_mode"]!="remote" and drive is not None and drive>s["commute"]["max"]: return "limit_drive"
-    # As at a fetch: "senior" is let through only where the posting is known to ask for few years.
+    # As at a fetch: "senior" is let through only in the owner's own kinds of work, where the posting is known to ask for few years.
     out,senior = gate.title_exclusion(p["title"],s)
-    if out or senior and (r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"
+    if out or senior and (r["family"]=="adjacent" or r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"
 def candidates(c,every,known,own):
     against,left,found = lessons(c,known),{},[]
     for p in every:

@@ -3,5 +3,8 @@
 .limitrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px 12px;margin-top:10px;align-items:end}.joblimits label{display:block;min-width:0}.joblimits .field{margin-bottom:0}.jobgo{display:flex;flex-wrap:wrap;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips:empty{display:none}.chips button{max-width:100%;padding:8px 12px;border-color:var(--line);background:var(--open);font-weight:400;overflow-wrap:anywhere;text-align:left}.chips span{margin-left:8px;color:var(--soft)}.limitadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;max-width:420px}
 .limitbar{position:sticky;bottom:12px;z-index:2;display:grid;gap:8px;width:100%;padding:12px 16px;background:var(--open);border:1px solid var(--edge);border-radius:var(--panel)}.limitbar p:empty{display:none}.limitbar>div{display:flex;gap:8px}.limitbar .warn{color:var(--warn)}.limitbar [aria-disabled=true]{opacity:.55}
+/* A field that is reached by the keyboard comes to rest above the bar. */
+.limitgroups :is(button,input,summary){scroll-margin-block:72px 210px}
 @media(max-width:699px){.limitbar{bottom:calc(64px + var(--under));padding:10px 12px}}
 @media(min-width:1100px){.limitgroups{grid-template-columns:repeat(3,minmax(0,1fr))}.limitgroups fieldset:nth-child(n+4){grid-column:1/-1}.limitbar{grid-template-columns:minmax(0,1fr) auto;align-items:center}.limitbar>div{grid-area:1/2/span 2}}
+@media(max-height:620px){.limitbar{position:static}}

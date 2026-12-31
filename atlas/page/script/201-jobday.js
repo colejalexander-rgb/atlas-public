@@ -54,7 +54,7 @@ function drawJobs(fresh){
   else if(!jobs.lost)body.push(el('p','Looking for today’s jobs…'))
  }
  row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(jobs.view!=='limits'||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
- if(held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobDay.querySelector('.jobtitle');to?.focus({preventScroll:true})}
+ if(held&&document.activeElement!==held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobDay.querySelector('.jobtitle');to?.focus({preventScroll:true})}
 }
 // back is the posting that was open, when this is the way back from it.
 function turnJobs(view,back){
