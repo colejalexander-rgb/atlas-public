@@ -24,6 +24,16 @@
   const dollars = (n) => n / 100;
   const total = (list, of) => list.reduce((sum, entry) => sum + of(entry), 0);
 
+  // The page asks for both figures with the same three things. Held only as long as the records are.
+  const ready = new WeakMap();
+  function prepared(records, owner, now) {
+    const last = isRecord(records) ? ready.get(records) : null;
+    if (last && now && last.owner === owner && last.now === now) return last.base;
+    const base = prepare(records, owner, { now });
+    if (isRecord(records)) ready.set(records, { owner, now, base });
+    return base;
+  }
+
   // ---- Every row once ----
 
   const near = (n, item) => Math.abs(n - item.amount * 100) <= Math.max(SAME_AMOUNT * 100, item.amount * SAME_SHARE * 100);
@@ -46,11 +56,12 @@
     const just = (item, start) => paid.get(item).length > 0 && paid.get(item)[paid.get(item).length - 1].date >= start;
     const cameBack = (item, n, start) => { const list = paid.get(item); for (let i = list.length - 1; i >= 0 && list[i].date >= start; i--) if (list[i].cents === -n) return true; return false; };
     // A charge pays one commitment: first one not paid in these days, then one with about this amount, then the nearest day and amount.
+    const kindOf = (row) => { const { classification: kind, source } = older.classifyTransaction(row, settings); return { kind, guessed: source === "automatic" }; };
     const lent = [];   // the loan payments so far
     const best = (fits, n, date, start = shiftIsoDate(date, -EARLY_DAYS)) => fits.length < 2 ? fits[0] || null : fits.map((item) => ({ item, order: [just(item, start) ? 1 : 0, near(n, item) ? 0 : 1, daysFromDue(item, date), Math.abs(n - item.amount * 100)] }))
       .sort((a, b) => { const i = a.order.findIndex((value, at) => value !== b.order[at]); return i < 0 ? 0 : a.order[i] - b.order[i]; })[0].item;
     return transactions.filter((row) => (row.status === "posted" || row.status === "pending") && isRealDay(row.date) && row.date >= from && row.date <= today)
-      .map((row) => ({ row, id: row.id, date: row.date, text: transactionText(row), posted: row.status === "posted", cents: cents(row.amount), kind: older.classifyTransaction(row, settings).classification,
+      .map((row) => ({ row, id: row.id, date: row.date, text: transactionText(row), posted: row.status === "posted", cents: cents(row.amount), ...kindOf(row),
         far: cents(row.amount) < 0 && accounts.some((account) => account.id === row.accountId) && !cash.has(row.accountId) && row.accountSubtype !== "credit_card" }))
       .sort((a, b) => a.date.localeCompare(b.date) || b.cents - a.cents).map((entry) => {
         const { row, text, date, cents: n, kind } = entry;
@@ -59,8 +70,9 @@
         const returned = n < 0 && ["income", "transfer", "debt_payment"].includes(kind) && cash.has(row.accountId)
           ? sought.find((one) => text.includes(one.match) && cameBack(one.item, n, shiftIsoDate(date, -31)))?.item || null : null;
         let where = place({ ...entry, item: item || returned }, words);
+        // What the owner or the employer's name says about a row stands.
         // Borrowed money is neither income nor a payment that came back. Only the amount of a payment from the 31 days before is one.
-        if (n < 0 && !returned && (where === "loans" && !lent.some((one) => one.cents === -n && one.date >= shiftIsoDate(date, -31)) || where === "in" && BORROWED_WORDS.test(text))) where = "borrowed";
+        if (n < 0 && !returned && (where === "loans" && !lent.some((one) => one.cents === -n && one.date >= shiftIsoDate(date, -31)) || where === "in" && entry.guessed && BORROWED_WORDS.test(text))) where = "borrowed";
         if (where === "loans" && n > 0) lent.push({ date, cents: n });
         if (where === "card") item = null;
         if (item) paid.get(item).push({ date, cents: n });
@@ -109,9 +121,10 @@
 
   // What came in and went out from one day to another, both with it.
   function sumOf(rows, from, to) {
-    const sums = { everyday: 0, bills: 0, loans: 0, in: 0, work: 0, repaid: 0, unplaced: 0, card: 0, away: 0, credits: 0, borrowed: 0 };
-    for (const { posted, date, where, away, kind, cents: n } of rows) {
+    const sums = { everyday: 0, bills: 0, loans: 0, in: 0, work: 0, repaid: 0, unplaced: 0, card: 0, away: 0, credits: 0, borrowed: 0, lending: 0 };
+    for (const { posted, date, where, away, kind, guessed, text, cents: n } of rows) {
       if (!posted || date < from || date > to) continue;
+      if (where === "in" && guessed && /\bloan\b/.test(text)) sums.lending += Math.abs(n);
       if (where) sums[where] += ["in", "repaid", "unplaced", "borrowed"].includes(where) ? Math.abs(n) : n;
       if (away) sums.away += Math.abs(n);
       if (kind === "unresolved_credit") sums.credits += Math.abs(n);
@@ -152,7 +165,8 @@
       if (month.work || month.repaid) say("work_expenses", "Work expenses are left out", month, `${money("work")} paid and ${money("repaid")} repaid`);
       if (month.unplaced) say("unplaced_payment", "Debt payments that could be for a loan or for a card are not counted", month, money("unplaced"));
       if (month.away) say("card_payment", "Payments to a card that is not here are not counted, and nor are its purchases", month, money("away"));
-      if (month.borrowed) say("borrowed", "Money that came from a loan is not counted as money in", month, money("borrowed"));
+      if (month.borrowed) say("borrowed", "Money that came in from a lender, borrowed or paid back, is not counted", month, money("borrowed"));
+      if (month.lending) say("borrowed", "Money in with the word loan in its text is counted as income", month, money("lending"));
       if (month.credits) say("unresolved_credit", "Card credits are unclassified and not counted", month, money("credits"));
       const inside = rows.filter((entry) => entry.posted && entry.date >= from && entry.date <= to);
       for (const { returned, cents: n } of inside) if (returned) say("returned_payment", `${returned.name} seems to have come back, and that is counted as money in`, month, moneyText(dollars(-n)));
@@ -278,7 +292,7 @@
    * Each figure has the same form as there. Never show a value without its doubts.
    */
   function pace(records, owner, { now } = {}) {
-    const base = prepare(records, owner, { now });
+    const base = prepared(records, owner, now);
     const { today, transactions, accounts, old, tooMany, accountGaps, unknownSpending } = base;
     const settings = isRecord(records["analysis-settings"]) ? records["analysis-settings"] : {}, rawRunway = isRecord(settings.runway) ? settings.runway : {}, budget = isRecord(records["budget-settings"]) ? records["budget-settings"] : {};
     const runway = sanitizeRunway(rawRunway), { items } = runway, bills = sanitizeManualBills(settings.manualBills);
@@ -320,26 +334,36 @@
   const shareKept = (into, net) => into > 0 ? Math.sign(net) * Math.round(Math.abs(net) / into * 1000) / 10 : null;
 
   // Why a month cannot be judged, or "" for a whole one. In a month without one row the records have a hole, and nobody
-  // knows where in the months beside it the hole starts and ends. Before the account that brings the money in, none can be seen.
-  function gapsOf(months, rows, paidInto) {
-    const filled = (one) => rows.some((entry) => entry.posted && entry.date >= one.from && entry.date <= one.to), empty = months.map((one) => !filled(one));
+  // knows where in the months beside it the hole starts and ends. An account can have rows only from later on: then its pay
+  // or its purchases are missing before that, and what the other accounts show is weighed to tell.
+  function gapsOf(months, rows, started, cards, newest) {
+    const posted = rows.filter((entry) => entry.posted), empty = months.map((one) => !posted.some((entry) => entry.date >= one.from && entry.date <= one.to));
+    const brought = new Map(), sum = (list, of) => total(list, (entry) => Math.abs(of(entry)));
+    for (const { where, row, cents: n } of posted) if (where === "in") brought.set(row.accountId, (brought.get(row.accountId) || 0) + Math.abs(n));
+    const all = total([...brought.values()], (n) => n);
+    // What an account that brings a tenth or more of the money in brings in a month.
+    const payers = [...brought].filter(([, n]) => n * 10 >= all).map(([id, n]) => ({ id, day: started.get(id), monthly: n / Math.max(1, daysBetween(started.get(id), newest) / 30.4) }));
     return months.map((one, i) => {
       if (empty[i]) return "empty";
       if (empty[i - 1] || empty[i + 1]) return "beside";
-      const late = [...paidInto].filter(([, day]) => day > one.from).map(([id]) => id);
-      return late.length && !rows.some((entry) => entry.where === "in" && entry.posted && entry.date >= one.from && entry.date <= one.to && !late.includes(entry.row.accountId)) ? "unpaid" : "";
+      const inside = posted.filter((entry) => entry.date >= one.from && entry.date <= one.to), late = payers.filter(({ day }) => day > one.from);
+      const others = sum(inside.filter((entry) => entry.where === "in" && !late.some(({ id }) => id === entry.row.accountId)), (entry) => entry.cents);
+      if (late.some(({ monthly }) => others * 2 < monthly)) return "unpaid";
+      // Payments to cards that are much more than the cards here bought, while a card has rows only from later on.
+      const paid = sum(inside.filter((entry) => entry.where === "card" && !entry.away && entry.cents > 0), (entry) => entry.cents), bought = sum(inside.filter((entry) => cards.has(entry.row.accountId) && entry.kind === "expense" && entry.cents > 0), (entry) => entry.cents);
+      return [...cards].some((id) => started.get(id) > one.from) && bought * 2 < paid ? "unbought" : "";
     });
   }
 
-  function buildRecord(rows, first, newest, today, paidInto) {
+  function buildRecord(rows, first, newest, today, started, cards) {
     const months = [], startsAt = first.slice(8) === "01" ? first.slice(0, 7) : addMonthsIso(first.slice(0, 7), 1);
     const over = newest === monthEnd(newest.slice(0, 7)) && newest < today;   // a day that is not over can still bring something
     let month = over ? newest.slice(0, 7) : addMonthsIso(newest.slice(0, 7), -1);
     for (; months.length <= RECORD_MONTHS && month >= startsAt; month = addMonthsIso(month, -1)) months.push(sumOf(rows, `${month}-01`, monthEnd(month)));
     // One month more is looked at than is shown, for a hole beside the oldest.
-    const why = gapsOf(months, rows, paidInto), cut = months.length > RECORD_MONTHS, held = months.map((one, i) => ({ ...one, why: why[i] })).slice(0, RECORD_MONTHS);
+    const why = gapsOf(months, rows, started, cards, newest), cut = months.length > RECORD_MONTHS, held = months.map((one, i) => ({ ...one, why: why[i] })).slice(0, RECORD_MONTHS);
     const last = held.filter((one) => !one.why).slice(0, RATE_MONTHS), into = total(last, (one) => one.in), out = total(last, (one) => one.out);
-    const shown = ({ from, to, in: came, out: went, net, why: gap }) => ({ month: from.slice(0, 7), from, to, in: gap === "empty" || gap === "unpaid" ? null : dollars(came), out: gap === "empty" ? null : dollars(went), kept: gap === "empty" || gap === "unpaid" ? null : dollars(net) });
+    const shown = ({ from, to, in: came, out: went, net, why: gap }) => ({ month: from.slice(0, 7), from, to, in: gap === "empty" || gap === "unpaid" ? null : dollars(came), out: gap === "empty" || gap === "unbought" ? null : dollars(went), kept: ["empty", "unpaid", "unbought"].includes(gap) ? null : dollars(net) });
     const open = over ? null : sumOf(rows, [`${newest.slice(0, 7)}-01`, first].sort()[1], newest);
     return { spans: held, open, value: { starts: first, cut, together: { months: last.length, from: last.length ? last[last.length - 1].from : null, in: dollars(into), out: dollars(out), kept: dollars(into - out), rate: shareKept(into, into - out) },
       soFar: open && open.from.slice(8) === "01" ? shown(open) : null,
@@ -351,14 +375,14 @@
     const found = [];
     for (let i = 1; i < days.length; i++) {
       const from = shiftIsoDate(days[i - 1], 1), to = shiftIsoDate(days[i], -1);
-      if (daysBetween(days[i - 1], days[i]) > SILENT_DAYS && months.some((one) => one.why !== "empty" && from <= one.to && to >= one.from)) found.push(`from ${from} to ${to}`);
+      if (daysBetween(days[i - 1], days[i]) > SILENT_DAYS && months.some((one) => from <= one.to && to >= one.from) && !months.some((one) => one.why === "empty" && from <= one.to && to >= one.from)) found.push(`from ${from} to ${to}`);
     }
-    return found.length ? [issue("silent_days", `No posted transaction is here ${found.slice(-3).reverse().join(", ")}${found.length > 3 ? ` and in ${found.length - 3} more times` : ""}.`)] : [];
+    return found.length ? [issue("silent_days", `No posted transaction is here ${found.slice(-3).reverse().join(", ")}${found.length > 3 ? ` and ${found.length - 3} more times` : ""}.`)] : [];
   }
 
   /** The record by month. The same three things as pace(), and one figure of the same form. */
   function record(records, owner, { now } = {}) {
-    const base = prepare(records, owner, { now });
+    const base = prepared(records, owner, now);
     const { today, transactions, accounts, old, tooMany, accountGaps, unknownSpending } = base;
     const settings = isRecord(records["analysis-settings"]) ? records["analysis-settings"] : {}, rawItems = isRecord(settings.runway) ? settings.runway.items : undefined;
     const { items } = sanitizeRunway(isRecord(settings.runway) ? settings.runway : {});
@@ -366,9 +390,9 @@
     const first = dates[0], newest = dates[dates.length - 1], unknown = [...unknownSpending, ...(unknownSpending.length || newest ? [] : ["No posted transaction is here."])];
     let value = null, doubts = [];
     if (!unknown.length) {
-      const rows = readRows(base, items, first), started = firstRows(posted), paid = new Set(rows.filter((entry) => entry.posted && entry.where === "in").map((entry) => entry.row.accountId));
-      const paidInto = new Map([...started].filter(([id]) => paid.has(id))), built = buildRecord(rows, first, newest, today, paidInto);
-      if (!built.value.together.months) unknown.push(`The records start on ${first} and hold no whole month yet.`);
+      const rows = readRows(base, items, first), started = firstRows(posted), cards = new Set(accounts.filter((account) => account.subtype === "credit_card" && started.has(account.id)).map((account) => account.id));
+      const built = buildRecord(rows, first, newest, today, started, cards);
+      if (!built.value.together.months) unknown.push(built.spans.some((one) => one.why !== "empty") ? `The records start on ${first}, and in every month since then a part can be missing.` : `The records start on ${first} and hold no whole month yet.`);
       else {
         value = built.value;
         const start = built.spans[built.spans.length - 1].from, spans = [...(value.soFar ? [built.open] : []), ...built.spans];

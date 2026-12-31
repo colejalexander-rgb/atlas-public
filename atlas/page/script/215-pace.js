@@ -53,13 +53,13 @@ function finRate(v,first){
 function finByMonth(own,now,age){
  try{return finPaceCard('Month by month',FinancePace.record(fin.files,own,{now}).record,age,finRecord)}catch(e){return finCard('Month by month',el('p','This could not be worked out. '+e.message))}
 }
-const NOT_WHOLE={empty:'no records',beside:'may be incomplete',unpaid:'income may be missing'}
+const NOT_WHOLE={empty:'no records',beside:'may be incomplete',unpaid:'income may be missing',unbought:'purchases may be missing'}
 // The months in whole dollars, so that four columns fit a phone. The sum of rounded amounts can be off by one.
 function finMonths(rows){
  const whole=v=>v===null?'–':dollars(Math.round(v)||0).replace('.00',''),table=el('table',''),top=el('thead',''),head=el('tr',''),body=el('tbody','');table.className='months'
  for(const t of ['Month','In','Out','Kept']){const h=el('th',t);h.scope='col';head.append(h)}
  body.append(...rows.map(m=>{const r=el('tr',''),h=el('th',''),note=m.soFar?'so far':NOT_WHOLE[m.why],kept=el('td',whole(m.kept));h.scope='row';h.append(el('span',monthText(m.month,'short')),...(note?[el('small',note)]:[]));if(m.rate!=null)kept.append(el('small',m.rate.toFixed(1)+'%'));r.append(h,el('td',whole(m.in)),el('td',whole(m.out)),kept);return r}))
- top.append(head);table.append(top,body);return table
+ const box=el('div','');box.className='wide';top.append(head);table.append(top,body);box.append(table);return box
 }
 function finRecord(v){
  const t=v.together,all=[...(v.soFar?[{...v.soFar,soFar:true}]:[]),...[...v.months].reverse()],open=v.soFar?7:6,span=t.months===1?'the last whole month':'the last '+t.months+' whole months'
