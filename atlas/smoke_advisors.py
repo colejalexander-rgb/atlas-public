@@ -7,7 +7,7 @@ from browser_case import TOKEN, browser, comes, looks, picture, section, sideway
 from pretend_openai import OpenAI, said
 
 # The addresses of OpenAI are fixed in the code, so that no setting can send a key elsewhere. Only tests change them. Atlas looks for a question to send often.
-START = "import sys,app,advisors,chatgpt,uvicorn;advisors.LOOK=.3;chatgpt.AUTH=sys.argv[1];chatgpt.API=sys.argv[1]+'/v1';app.READ_WAIT=app.WRITE_WAIT;uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[2]),log_level='critical')"
+START = "import sys,app,advisors,chatgpt,storage,uvicorn;advisors.LOOK=.3;chatgpt.AUTH=sys.argv[1];chatgpt.API=sys.argv[1]+'/v1';storage.READ_WAIT=storage.WRITE_WAIT;uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[2]),log_level='critical')"
 @contextmanager
 def atlas(folder,ai):
     words = Path(folder)/"words.txt"; words.write_text("# made up\nZebracorp\n",encoding="utf-8")
