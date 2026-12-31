@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from fastapi import APIRouter, Header
 from pydantic import Field
-import bank_merge, bank_reads, core, ledger
+import bank_merge, bank_reads, core, ledger, outside
 import ledger_shape as shape
 from core import Strict, authenticate, fail, note, store
 from settings import database
@@ -108,7 +108,7 @@ async def ask(method,url,silence,**more):
 def call(method,url,**more):
     """The status and the body. Only for a thread: it waits."""
     longest,silence = (LONGEST,SILENCE) if method=="GET" else WHILE_CONNECTING
-    try: return asyncio.run(asyncio.wait_for(ask(method,url,silence,**more),longest))
+    try: return outside.wait(ask(method,url,silence,**more),longest)
     except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError) as e: raise Trouble(unanswered(e)) from None
 def unanswered(e):
     """Which kind of failure it was, for the owner. Only kinds are told apart. The exception's own words could hold the address."""
@@ -120,6 +120,7 @@ def unanswered(e):
     if isinstance(e,(httpx.ConnectError,httpx.ConnectTimeout)): return "SimpleFIN could not be reached: no connection could be made"
     # asyncio's own TimeoutError is an OSError too.
     if isinstance(e,(httpx.TimeoutException,TimeoutError)): return "SimpleFIN took too long to answer"
+    if isinstance(e,httpx.DecodingError): return "SimpleFIN's answer could not be read"
     if isinstance(e,httpx.TransportError): return "SimpleFIN broke off the connection before its answer was complete"
     print("Bank sync failed:",type(e).__name__,file=sys.stderr)
     return "Atlas could not ask SimpleFIN"

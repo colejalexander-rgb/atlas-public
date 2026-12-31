@@ -143,7 +143,7 @@ class Failures(BankCase):
         def because(what,cause):
             what.__cause__ = cause; return what
         for error,words in ((because(httpx.ConnectError(ACCESS),socket.gaierror(-3,ACCESS)),"address was not found"),(because(httpx.ConnectError(ACCESS),ssl.SSLError(1,ACCESS)),"no secure connection"),
-                (httpx.ConnectTimeout(ACCESS),"no connection could be made"),(httpx.ReadTimeout(ACCESS),"took too long to answer"),(httpx.RemoteProtocolError(ACCESS),"broke off"),(httpx.ReadError(ACCESS),"broke off")):
+                (httpx.ConnectTimeout(ACCESS),"no connection could be made"),(httpx.ReadTimeout(ACCESS),"took too long to answer"),(httpx.RemoteProtocolError(ACCESS),"broke off"),(httpx.ReadError(ACCESS),"broke off"),(httpx.DecodingError(ACCESS),"could not be read")):
             with self.subTest(words):
                 def down(request): raise error
                 self.given = down; self.failed(words); why = self.bank()["last_try"]["why"]
