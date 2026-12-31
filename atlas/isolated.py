@@ -317,7 +317,7 @@ def main():
             chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake)
             a.work = [*stand_in,*chosen.command(a.prompt,a.effort)[1:]]
             r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]],a.way)      # also so that nothing is claimed without a working gateway
-            if not chosen.included(r.returncode,r.stdout+r.stderr):
+            if not chosen.included(r.returncode,r.stdout+r.stderr,gated=bool(a.way)):
                 detail = f"{a.provider} is not signed in with a subscription"
                 post(a.base,token,"pause",dict(reason="billing",detail=detail),area="providers/"+a.provider)
                 raise Ended(detail)
