@@ -1,6 +1,6 @@
 # Subscriptions and price rises
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## SUBS-01 v1
 
