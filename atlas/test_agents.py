@@ -60,7 +60,7 @@ class Rules(ApiCase):
         first = self.told(); self.assertEqual(first,agents.prompt(self.task()))
         self.end("failed"); said = self.told(); self.assertTrue(said.startswith(first+agents.EARLIER)); self.assertIn("How it ended:\n| The test failed with exit 1",said); self.assertIn("\n| AssertionError: 2 != 1",said); self.assertIn("\n| +wrong line",said); self.assertNotIn("I did it",said)
         self.end("passed","The test passed",diff="diff --git a/x b/x\n+second line\n"); self.review("changes",commit="b"*40,evidence="A repeat still adds a second entry"); self.clock += 700
-        said = self.told(); self.assertIn("The review asked for changes: A repeat still adds a second entry",said); self.assertIn("+second line",said); self.assertNotIn("wrong line",said); self.assertNotIn("end of its test's output",said)
+        said = self.told(); self.assertIn("The review asked for changes:\n> A repeat still adds a second entry",said); self.assertIn("+second line",said); self.assertNotIn("wrong line",said); self.assertNotIn("end of its test's output",said)
         self.claim(); self.clock += 700; self.ok("owner","workers/sweep"); self.assertEqual(self.get("chatgpt","overview")["attempts"][-1]["outcome"],"interrupted"); self.assertEqual(self.told(),said,"a try that was cut off tells nothing")
         self.sql("DELETE FROM results"); said = self.told(); self.assertIn("A repeat still adds",said); self.assertNotIn("Its change",said)
     def test_after_an_approval_the_owner_took_back_nothing_is_told(self):
