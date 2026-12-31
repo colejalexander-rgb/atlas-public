@@ -4,7 +4,7 @@ const bankBox=el('div',''),bank={data:null,ui:null,asked:0,timer:0,later:0,busy:
 bankBox.id='bank';bankBox.hidden=true
 const bankWhen=t=>{const d=new Date(t),day=localDay(t),time=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),n=daysOld(day);return n===0?time+' today':n===1?time+' yesterday':time+' on '+dayText(day)}
 function makeBank(){
- const box=el('div',''),title=el('h3','Bank connection'),now=el('p',''),age=el('p',''),old=el('p',''),did=el('p',''),left=el('div',''),warnings=el('ul',''),form=el('form',''),steps=el('ol',''),first=el('li',''),link=el('a','Open SimpleFIN Bridge')
+ const box=el('div',''),title=el('h3','Bank connection'),now=el('p',''),age=el('p',''),old=el('p',''),did=el('p',''),left=el('div',''),warnings=el('ul',''),tries=el('details',''),form=el('form',''),steps=el('ol',''),first=el('li',''),link=el('a','Open SimpleFIN Bridge')
  const label=el('label','Setup token'),token=el('input',''),go=el('button','Connect'),buttons=el('div',''),sync=el('button','Sync now'),off=el('button','Disconnect'),note=el('p',''),said=el('p','')
  box.className='host';title.tabIndex=-1;now.role='status';said.role='status';old.style.color='var(--warn)';old.style.fontWeight='600';box.style.overflowWrap='anywhere'
  link.href='https://bridge.simplefin.org';link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='display:inline-flex;align-items:center;min-height:44px'
@@ -16,8 +16,8 @@ function makeBank(){
  sync.onclick=()=>{if(sync.ariaDisabled!=='true')sendBank('sync',{})}
  off.onclick=()=>{if(bank.busy)return;if(bank.armed){bank.armed=false;sendBank('disconnect',{})}else{bank.armed=true;drawBank()}}
  off.onblur=()=>{if(bank.armed){bank.armed=false;drawBank()}}
- buttons.append(sync,off);box.append(title,now,old,age,did,left,warnings,form,buttons,note,said);bankBox.replaceChildren(box)
- return {title,now,age,old,did,left,warnings,form,token,go,buttons,sync,off,note,said}
+ buttons.append(sync,off);box.append(title,now,old,age,did,left,warnings,tries,form,buttons,note,said);bankBox.replaceChildren(box)
+ return {title,now,age,old,did,left,warnings,tries,form,token,go,buttons,sync,off,note,said}
 }
 function drawBank(){
  const d=bank.data,u=bank.ui;if(!d||!u)return
@@ -31,6 +31,10 @@ function drawBank(){
  // What a sync did not add, one list for each account. Made again only when it differs, so that an open one stays open.
  const left=d.connected&&s?.left||[],lists=JSON.stringify(left)
  if(u.lists!==lists){u.lists=lists;u.left.replaceChildren(...left.map(x=>{const box=el('details',''),rows=el('ul','');rows.append(...x.rows.map(r=>el('li',r)));box.append(el('summary',flat(x.say)),rows);return box}))}
+ // The last syncs, once one of them failed. Made again only when they differ, so that an open list stays open.
+ const tries=d.connected&&(d.tries||[]).some(t=>!t.ok)?d.tries:[],tried=JSON.stringify([tries,today()])
+ if(u.tried!==tried){u.tried=tried;const rows=el('ul','');rows.append(...tries.map(t=>el('li',bankWhen(t.at)+': '+(t.ok?'worked':flat(t.why))+', after '+many(t.took,'second'))));u.tries.replaceChildren(...(tries.length?[el('summary',tries.length===1?'The last sync':'The last '+tries.length+' syncs'),rows]:[]))}
+ u.tries.hidden=!tries.length
  u.form.hidden=d.connected;u.buttons.hidden=!d.connected;u.go.ariaDisabled=String(bank.busy);u.token.readOnly=bank.busy
  u.sync.textContent=failed?'Try again':'Sync now';u.sync.ariaDisabled=String(bank.busy||d.running||wait>0)
  u.off.textContent=bank.armed?'Press again to disconnect':'Disconnect'
