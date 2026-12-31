@@ -233,6 +233,17 @@ test("SUBS-4 an entry whose amount has to fit hides no other merchant", () => {
   const rows = [...monthly("2026-12-05", times(6, 45), "Kite Gym"), ...monthly("2026-12-17", [40, 52, 38, 61, 45, 50], "Kite Phone")];
   assert.deepEqual(work({ rows, items: [item({ amount: 45, matchAmount: true })] }).value.listed.map((x) => [x.every, x.times]), [["month", 6], ["month", 6]]);
 });
+test("SUBS-2 what is left out is left out under every name, also a very long one", () => {
+  const rows = [...monthly("2026-09-05", times(5, 9), "Kite Old"), ...monthly("2026-12-05", times(3, 9), "Kite New")], long = `${"kite ".repeat(24)}more`;
+  for (const matchAmount of [false, true]) {
+    const value = work({ rows, settings: { dismissedBills: ["kite new"], runway: { items: [item({ matchAmount })] } } }).value;
+    assert.deepEqual([value.listed.length, value.stopped.length], [0, 0]);
+  }
+  const both = [...monthly("2026-12-05", times(4, 9), "Kite Music"), ...monthly("2026-12-18", times(4, 20), "Kite Storage")];
+  assert.deepEqual(work({ rows: both, settings: { dismissedBills: ["kite music"], runway: { items: [item({})] } } }).value.listed.map((x) => x.amount), [20]);
+  const { key } = list(monthly("2026-12-05", times(3, 9), long)).listed[0];
+  assert.equal(work({ rows: monthly("2026-12-05", times(3, 9), long), settings: { dismissedBills: [key] } }).value.listed.length, 0);
+});
 test("SUBS-6 rows that cannot be right", () => {
   const value = list(monthly("2026-12-05", times(3, 9), "Kite"), monthly("2026-12-05", times(3, "1e307"), "Huge"), monthly("2026-12-05", times(3, 7), "Rope", { counterparty: " " }));
   assert.deepEqual([value.listed.map((x) => x.name), value.totals.all.perYear], [["Kite", "Rope"], 192]);

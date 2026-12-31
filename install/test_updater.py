@@ -1,0 +1,266 @@
+"""The updater with a real Git history, and made-up answers in place of Docker, GitHub and Atlas. test_updater_docker.py does a real update."""
+import ast, io, json, os, sqlite3, subprocess, sys, tempfile, unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+here = Path(__file__).resolve().parent
+sys.path.insert(0,str(here))
+import desktop_backup, updater as u
+
+def git(folder,*args): return subprocess.run(["git","-C",str(folder),"-c","user.name=x","-c","user.email=x@example.com",*args],check=True,capture_output=True,text=True).stdout.strip()
+class FakeAtlas:
+    """Containers, image and volume as words. bad: the step that does not work."""
+    def __init__(self,code): self.code,self.bad,self.did,self.live,self.data,self.saved,self.changes = code,set(),[],code.head(),"old data",None,[]
+    def tag(self,name): return "atlas-atlas:"+name
+    def step(self,name):
+        self.did.append(name)
+        if name in self.bad: raise RuntimeError(name+" does not work")
+    def label(self,name): return self.images.get(name)
+    def ident(self,name):
+        if name not in self.images: raise RuntimeError("no such image")
+        return self.images[name]
+    def build(self,sha): self.step("build"); self.images["next"] = sha
+    def trial(self,copy): self.step("trial"); return dict(shape=False,tables=self.changes)
+    def compose(self,*args): self.step(args[0])
+    def volume_run(self,script,name):
+        self.step("freeze" if script is u.FREEZE else "thaw")
+        if script is u.FREEZE: self.saved = self.data
+        else: self.data = self.saved
+        return '{"gig_shifts": 1}'
+    def up(self):
+        self.live = self.images["latest"]; self.step("up")
+        if self.live!=self.first and self.data=="old data": self.data = "new data"
+    def works(self,sha,before): self.step("works"); return "it does not answer" if "check" in self.bad or self.live!=sha else None
+    def answers(self,tries=6): return True
+    def runs(self,image): return False
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name)
+        self.main,self.here,self.home = self.d/"main",self.d/"here",self.d/"home"; self.main.mkdir(); self.home.mkdir()
+        git(self.main,"init","-q","-b","main"); self.first = self.commit("atlas/app.py","one")
+        subprocess.run(["git","clone","-q",str(self.main),str(self.here)],check=True); (self.home/"token").write_text("t"*40); os.chmod(self.home/"token",0o600)
+        self.time,self.answer,self.told,self.checks,self.asked = 1e9,dict(pull=None,free=True,may=False),[],"passed",0
+        self.code = u.Code(self.here); self.code.project = lambda:"made/up"
+        self.atlas = FakeAtlas(self.code); self.atlas.first = self.first; self.atlas.images = dict(latest=self.first)
+        def docker(*args,**kw):
+            if args[0]=="tag": self.atlas.images[args[2].split(":")[1]] = self.atlas.images.get(args[1].split(":")[-1],args[1])
+            elif args[:2]==("image","rm"): self.atlas.did.append("rm "+args[2])
+        def checked(project,sha): self.asked += 1; return self.checks
+        def tell(turn,*args): body = turn.report(*args); json.dumps(body); self.told.append(body); return self.answer
+        for target,name,new in ((u,"docker",docker),(u,"checked",checked),(u.Turn,"tell",tell),(u,"now",lambda:self.time),(desktop_backup,"run",lambda f:self.atlas.step("backup")),
+                (desktop_backup,"newest",lambda f:"copy"),(desktop_backup,"fresh",lambda f,h:True)):
+            p = patch.object(target,name,new); p.start(); self.addCleanup(p.stop)
+    def commit(self,name,text,title="Made up"):
+        p = self.main/name; p.parent.mkdir(parents=True,exist_ok=True); self.n = getattr(self,"n",0)+1; p.write_text(f"{text} {self.n}"); git(self.main,"add","-A"); git(self.main,"commit","-q","-m",title); return git(self.main,"rev-parse","HEAD")
+    def turn(self,later=60,**answer):
+        self.time += later; self.answer = {**self.answer,**answer}; self.atlas.did.clear()
+        t = self.make(); t.run(); return self.told[-1]
+    def make(self):
+        t = u.Turn(u.options(["--backup",str(self.d/"copies"),"--token-file",str(self.home/"token"),"--root",str(self.here)]),self.code); t.atlas = self.atlas; return t
+    def press(self,commit=None,accept=()): return dict(asked=self.time,commit=commit,accept=list(accept))
+    def runs(self): return self.code.head(),self.atlas.live,self.atlas.data
+SWITCH = ["build","trial","stop","freeze","up","works"]
+
+class Updater(Case):
+    def test_nothing_happens_until_somebody_allows_it(self):
+        new = self.commit("atlas/app.py","two","Merge pull request #7 from a/b\n\nTidy the page"); said = self.turn(700)
+        self.assertEqual((self.first,new,1,["Tidy the page"],"passed",[]),tuple(said[k] for k in ("installed","newest","behind","news","checks","holds"))); self.assertEqual([],self.atlas.did)
+        said = self.turn(may=True); self.assertEqual((new,new,"new data"),self.runs()); self.assertEqual(["backup",*SWITCH],self.atlas.did)
+        self.assertEqual(("updated",new),(said["last"]["outcome"],said["last"]["commit"])); self.assertFalse((self.home/"under-way.json").exists())
+        self.assertEqual(self.first,self.atlas.images["before"])
+    def test_the_oldest_image_goes_after_the_next_good_update(self):
+        self.commit("a","1"); self.turn(700,may=True); self.commit("a","2"); self.turn(4000); self.assertIn("rm "+self.first,self.atlas.did)
+    def test_only_a_version_that_passed_is_taken(self):
+        self.commit("a","1")
+        for state in ("failed","running","unknown"):
+            self.checks = state; self.turn(700,may=True,pull=self.press()); self.assertEqual(self.first,self.runs()[0],state); self.assertEqual([],self.atlas.did)
+        self.checks = "passed"; self.turn(700,pull=None); self.assertNotEqual(self.first,self.runs()[0])
+    def test_github_is_asked_every_ten_minutes_and_once_for_a_press(self):
+        self.commit("a","1"); self.checks = "running"; self.turn(700)
+        for _ in range(9): self.turn()
+        self.assertEqual(1,self.asked); self.turn(); self.assertEqual(2,self.asked)
+        press = self.press()
+        for _ in range(5): self.turn(pull=press)
+        self.assertEqual(3,self.asked)
+    def test_a_local_change_or_another_line_is_left_alone(self):
+        self.commit("a","1"); (self.here/"atlas/app.py").write_text("mine"); said = self.turn(700,may=True,pull=self.press())
+        self.assertEqual(("changed",self.first,[]),(said["trouble"],self.runs()[0],self.atlas.did)); self.assertEqual("mine",(self.here/"atlas/app.py").read_text())
+        git(self.here,"commit","-aqm","Mine"); self.assertEqual("line",self.turn()["trouble"]); self.assertEqual([],self.atlas.did)
+    def test_what_needs_a_yes_waits_for_one_that_names_it(self):
+        self.commit("atlas/compose.installed.yaml","x"); new = self.commit("install/desktop_backup.py","x"); said = self.turn(700,may=True)
+        self.assertEqual(["settings","programs"],said["holds"]); self.assertEqual([],self.atlas.did)
+        press = self.press(); self.assertEqual(press["asked"],self.turn(pull=press)["answered"]); self.assertEqual([],self.atlas.did)
+        self.turn(pull=self.press(self.first,["settings","programs"])); self.assertEqual([],self.atlas.did,"accepted for another commit")
+        self.turn(pull=self.press(new,["settings"])); self.assertEqual([],self.atlas.did)
+        self.turn(pull=self.press(new,["settings","programs"])); self.assertEqual(new,self.runs()[0])
+    def test_a_version_that_changes_the_data_waits_and_is_not_built_twice(self):
+        new = self.commit("a","1"); self.atlas.changes = ["gig_shifts"]; said = self.turn(700,may=True)
+        self.assertEqual((["data"],self.first),(said["holds"],self.runs()[0])); self.assertEqual(["backup","build","trial"],self.atlas.did)
+        self.turn(4000); self.assertEqual([],self.atlas.did); self.turn(pull=self.press(new,["data"])); self.assertEqual(new,self.runs()[0]); self.assertNotIn("build",self.atlas.did)
+    def test_a_page_opened_meanwhile_or_a_press_taken_back_stops_it(self):
+        self.commit("a","1"); real = self.atlas.trial
+        def opened(copy): self.answer = dict(self.answer,may=False,pull=None); return real(copy)
+        self.atlas.trial = opened; self.turn(700,may=True); self.assertEqual(self.first,self.runs()[0]); self.assertNotIn("stop",self.atlas.did)
+        with patch.object(u.Turn,"ready",lambda t:setattr(self,"answer",dict(self.answer,pull=None)) or True): self.turn(pull=self.press())
+        self.assertNotIn("stop",self.atlas.did)
+        self.turn(pull=self.press(),free=False); self.assertEqual(self.first,self.runs()[0]); self.assertIsNone(self.told[-1]["answered"],"it waits for the work to end")
+    def test_a_failure_before_the_switch_leaves_atlas_alone(self):
+        self.commit("a","1"); at = 700
+        for step in ("backup","build","trial"):
+            self.atlas.bad = {step}; said = self.turn(at,may=True); at = 4000
+            self.assertEqual(("failed",step),(said["last"]["outcome"],said["last"]["why"])); self.assertEqual((self.first,self.first,"old data"),self.runs()); self.assertNotIn("stop",self.atlas.did)
+            self.turn(); self.assertEqual([],self.atlas.did,"not again within the hour")
+        self.turn(4000); self.assertEqual([],self.atlas.did,"a version that fails its trial is not tried again by itself")
+        self.atlas.bad = set(); self.turn(pull=self.press()); self.assertNotEqual(self.first,self.runs()[0])
+    def test_a_version_that_does_not_work_is_taken_back(self):
+        for step,why in (("freeze","start"),("up","check"),("works","check"),("check","check")):
+            with self.subTest(step):
+                new = self.commit("a",step); self.atlas.bad = {step}; real = self.atlas.up
+                def up():      # the old version starts, whatever is wrong with the new one
+                    if self.atlas.images["latest"]==self.first: self.atlas.bad = set()
+                    real()
+                self.atlas.up = up; said = self.turn(4000,may=True); self.atlas.up = real
+                self.assertEqual((self.first,self.first,"old data"),self.runs()); self.assertEqual(("went-back",new,why),tuple(said["last"][k] for k in ("outcome","commit","why")))
+                self.assertFalse((self.home/"under-way.json").exists()); self.assertEqual("",git(self.here,"status","--porcelain"))
+                self.turn(4000); self.assertEqual([],self.atlas.did,"never again by itself")
+    def cut(self,at):
+        """The computer goes off at this step."""
+        self.commit("a","1"); real = self.atlas.step
+        def step(name):
+            real(name)
+            if name==at: raise KeyboardInterrupt
+        self.atlas.step = step
+        with self.assertRaises(KeyboardInterrupt): self.turn(700,may=True)
+        self.atlas.step = real; self.assertTrue((self.home/"under-way.json").exists())
+    def test_cut_short_and_good_is_finished(self):
+        self.cut("works"); said = self.turn(9*3600,may=False); self.assertEqual("updated",said["last"]["outcome"]); self.assertEqual("new data",self.runs()[2]); self.assertFalse((self.home/"under-way.json").exists())
+    def test_cut_short_before_the_new_one_ran_goes_back(self):
+        for at in ("stop","freeze"):
+            with self.subTest(at): self.cut(at); said = self.turn(9*3600,may=False); self.assertEqual(("went-back","cut-short"),(said["last"]["outcome"],said["last"]["why"])); self.assertEqual((self.first,self.first,"old data"),self.runs()); self.state_gone()
+    def state_gone(self): (self.home/"state.json").unlink()
+    def test_cut_short_and_bad_goes_back_only_while_the_copy_is_fresh(self):
+        self.cut("works"); self.atlas.bad = {"check"}; self.turn(600,may=False); self.assertEqual((self.first,self.first,"old data"),self.runs())
+        self.state_gone(); self.atlas.bad = set(); self.cut("works"); self.atlas.bad = {"check"}; self.atlas.data = "a day of work"; said = self.turn(9*3600,may=False)
+        self.assertEqual(("stuck","a day of work"),(said["last"]["outcome"],self.runs()[2]))
+        self.turn(may=True,pull=self.press()); self.assertEqual([],self.atlas.did,"a person has to look first")
+    def test_going_back_is_tried_a_few_times(self):
+        self.commit("a","1"); self.atlas.bad = {"check","thaw"}
+        with self.assertRaises(RuntimeError): self.turn(700,may=True)
+        for _ in range(u.TRIES-1):
+            with self.assertRaises(RuntimeError): self.turn(180)
+        self.turn(60); self.assertEqual([],self.atlas.did,"not every minute")
+        self.assertEqual("stuck",self.turn(180)["last"]["outcome"])
+        self.assertEqual(["up"],self.atlas.did,"some version has to carry the news")
+        self.atlas.bad = set(); t = self.make(); t.by_hand(); self.assertEqual((self.first,self.first,"old data"),self.runs()); self.assertFalse((self.home/"under-way.json").exists())
+    def test_once_a_person_has_settled_it_nothing_keeps_saying_stuck(self):
+        self.commit("a","1"); self.atlas.bad = {"check","thaw"}
+        with self.assertRaises(RuntimeError): self.turn(700,may=True)
+        self.assertEqual("stuck",self.turn(4000)["last"]["outcome"]); self.assertEqual("stuck",self.turn()["last"]["outcome"])
+        self.atlas.bad = set(); (self.home/"under-way.json").unlink(); self.assertIsNone(self.turn()["last"])
+    def test_going_back_before_the_new_one_ran_is_never_given_up(self):
+        self.commit("a","1"); self.atlas.bad = {"freeze","up"}
+        with self.assertRaises(RuntimeError): self.turn(700,may=True)
+        for _ in range(u.TRIES+5):
+            with self.assertRaises(RuntimeError): self.turn(1900)
+        self.turn(); self.assertEqual([],self.atlas.did,"not every minute")
+        self.atlas.bad = set(); self.assertEqual("went-back",self.turn(1900)["last"]["outcome"])
+    def test_a_press_is_used_once_even_when_its_turn_is_cut_short(self):
+        self.commit("a","1"); self.turn(700); self.atlas.bad = {"check","thaw"}; press = self.press()
+        with self.assertRaises(RuntimeError): self.turn(pull=press)
+        self.atlas.bad = {"check"}; self.atlas.up = lambda:self.atlas.step("up") or setattr(self.atlas,"live",self.atlas.images["latest"])
+        said = self.turn(); self.assertEqual(1,self.atlas.did.count("up")); self.assertEqual(("went-back",press["asked"]),(said["last"]["outcome"],said["answered"]))
+    def test_git_that_stumbles_costs_no_outage(self):
+        new = self.commit("a","1"); (self.here/".git/index.lock").touch(); self.code.changed = lambda:False; said = self.turn(700,may=True)
+        self.assertEqual(("failed","computer"),(said["last"]["outcome"],said["last"]["why"])); self.assertNotIn("stop",self.atlas.did); self.assertFalse((self.home/"under-way.json").exists())
+        self.assertTrue((self.here/".git/index.lock").exists(),"it may belong to a Git that works right now"); (self.here/".git/index.lock").unlink()
+        del self.code.changed; self.turn(4000); self.assertEqual(new,self.runs()[0])
+    def test_power_lost_while_git_writes_is_put_right(self):
+        self.commit("a","1"); real = self.code.git
+        def cut(*args,**kw):
+            if args[0]=="merge": (self.here/"a").write_text("half"); (self.here/"atlas/app.py").write_text("half"); (self.here/".git/index.lock").touch(); os.utime(self.here/".git/index.lock",(1e9,1e9)); raise KeyboardInterrupt
+            return real(*args,**kw)
+        self.code.git = cut
+        with self.assertRaises(KeyboardInterrupt): self.turn(700,may=True)
+        self.code.git = real; said = self.turn(may=False); self.assertEqual(("went-back",None),(said["last"]["outcome"],said["trouble"])); self.assertNotIn("stop",self.atlas.did)
+        self.assertEqual("",git(self.here,"status","--porcelain")); self.turn(4000,pull=self.press()); self.assertNotEqual(self.first,self.runs()[0])
+    def test_a_lock_left_by_a_power_cut_does_not_stop_later_updates(self):
+        new = self.commit("a","1"); lock = self.here/".git/index.lock"; lock.touch(); os.utime(lock,(1e9,1e9))
+        self.turn(700,may=True); self.assertEqual(new,self.runs()[0]); self.assertFalse(lock.exists())
+    def test_half_a_file_with_an_accent_is_put_aside_too(self):
+        new = self.commit("café.txt","1"); git(self.here,"fetch","-q","origin","main"); (self.here/"café.txt").write_text("half")
+        self.assertTrue(self.code.restore(self.first,new,[])); self.assertEqual("",git(self.here,"status","--porcelain"))
+    def test_files_that_git_does_not_know_stay_where_they_are(self):
+        self.commit("a","1"); (self.here/"atlas/compose.mine.yaml").write_text("mine"); self.atlas.bad = {"check"}; said = self.turn(700,may=True)
+        self.assertEqual("went-back",said["last"]["outcome"]); self.assertEqual("mine",(self.here/"atlas/compose.mine.yaml").read_text()); self.assertEqual("",git(self.here,"stash","list"))
+    def test_a_version_before_that_already_runs_is_not_stopped_again(self):
+        self.commit("a","1"); self.atlas.bad = {"freeze","up"}
+        with self.assertRaises(RuntimeError): self.turn(700,may=True)
+        self.atlas.runs = lambda image:True; self.assertEqual("went-back",self.turn(700)["last"]["outcome"]); self.assertEqual([],self.atlas.did)
+    def test_a_press_waits_for_what_runs_before_anything_is_built(self):
+        self.commit("a","1"); self.turn(700,pull=self.press(),free=False); self.assertEqual([],self.atlas.did); self.assertIsNone(self.told[-1]["answered"])
+    def test_a_lost_table_and_a_half_empty_one_are_noticed(self):
+        a = u.Atlas(self.code,"made-up","http://127.0.0.1:1"); a.compose = lambda *x,**k:"id"; a.answers = lambda:True
+        with patch.object(u,"docker",lambda *x,**k:"sha"):
+            for left,said in ((dict(gig_shifts=500),None),(dict(gig_shifts=200),"gone"),({},"gone")):
+                a.look = lambda:dict(whole=True,counts=left,apps=["gig_shifts"]); found = a.works("sha",dict(gig_shifts=500,audit=9)); self.assertTrue(found is None if said is None else said in found)
+    def test_the_backup_is_made_before_the_last_question(self):
+        self.commit("a","1"); order = self.atlas.did; tell = u.Turn.tell
+        def noted(turn,*args): order.append("ask "+(args[0] if args else "idle")); return tell(turn,*args)
+        with patch.object(desktop_backup,"fresh",lambda f,h:False), patch.object(u.Turn,"tell",noted): self.turn(700,may=True)
+        i = order.index("ask switching"); self.assertEqual(["backup","ask switching","stop","freeze"],order[i-1:i+3])
+    def test_code_that_was_updated_by_hand_and_not_built_is_named(self):
+        self.commit("a","1"); self.atlas.images["latest"] = "c"*40; said = self.turn(700,may=True); self.assertEqual("image",said["trouble"]); self.assertEqual([],self.atlas.did)
+    def test_a_broken_journal_needs_a_person(self):
+        (self.home/"under-way.json").write_text("{half"); self.commit("a","1"); self.assertEqual("stuck",self.turn(700,may=True)["last"]["outcome"]); self.assertEqual(["up"],self.atlas.did)
+
+class Volume(unittest.TestCase):
+    """What runs beside the stopped database, with a folder in place of the volume."""
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.state = Path(d.name); self.put("old")
+    def put(self,text):
+        c = sqlite3.connect(self.state/"atlas.db"); c.execute("CREATE TABLE IF NOT EXISTS t(x)"); c.execute("INSERT INTO t VALUES(?)",(text,)); c.commit(); c.close()
+    def rows(self,name):
+        c = sqlite3.connect(self.state/name)
+        try: return [x for x, in c.execute("SELECT x FROM t")]
+        finally: c.close()
+    def go(self,script,name):
+        code = script.replace("/state/",self.state.as_posix()+"/").replace("from settings import database","database=lambda:"+repr((self.state/"atlas.db").as_posix()))
+        return subprocess.run([sys.executable,"-c",code,name],check=True,capture_output=True,text=True).stdout
+    def test_what_a_failed_version_wrote_is_never_lost(self):
+        self.assertEqual({"t":1},json.loads(self.go(u.FREEZE,"1"))); self.put("new"); self.go(u.THAW,"1"); self.go(u.THAW,"1")
+        self.assertEqual(["old"],self.rows("atlas.db")); self.assertEqual(["old","new"],self.rows("failed-update-1-1.db")); self.assertEqual(1,len(list(self.state.glob("failed-*"))))
+        self.put("newer"); self.go(u.THAW,"1"); self.assertEqual((["old"],["old","newer"]),(self.rows("atlas.db"),self.rows("failed-update-1-2.db")))
+    def test_the_last_five_are_kept(self):
+        for i in range(7): self.go(u.FREEZE,str(i))
+        self.assertEqual([f"before-update-{i}.db" for i in range(2,7)],sorted(p.name for p in self.state.glob("before-*")))
+        for p in self.state.glob("before-*"): os.utime(p,(4e9,4e9))      # made while the clock was ahead
+        self.go(u.FREEZE,"0"); self.assertTrue((self.state/"before-update-0.db").exists())
+
+class Rules(unittest.TestCase):
+    def test_every_program_outside_the_container_is_named(self):
+        root,seen,todo = here.parent,set(),[p for f in ("install","linux") for p in (here.parent/f).glob("*.py") if not p.name.startswith("test_")]+[here.parent/"atlas"/n for n in ("worker.py","loop.py","box.py","gatekeeper.py")]
+        while todo:
+            p = todo.pop()
+            if p in seen or not p.is_file() or p.name=="app.py": continue      # trial.py loads that inside the image only
+            seen.add(p); tree = ast.parse(p.read_text(encoding="utf-8"))
+            names = {a.name for n in ast.walk(tree) if isinstance(n,ast.Import) for a in n.names}|{n.module for n in ast.walk(tree) if isinstance(n,ast.ImportFrom) and n.module}
+            todo += [root/f/(n.split(".")[0]+".py") for n in names for f in ("atlas","install","linux")]
+        missing = [p.relative_to(root).as_posix() for p in seen if not u.PROGRAMS.fullmatch(p.relative_to(root).as_posix())]
+        self.assertEqual([],missing,"Name it in PROGRAMS in install/updater.py")
+        self.assertEqual([],u.holds(["atlas/app.py","README.md","install/test_plan.py","atlas/index.html"])); self.assertEqual(["settings"],u.holds(["compose.yaml"])); self.assertEqual(["settings"],u.holds(["atlas/Dockerfile"]))
+        self.assertEqual(["programs"],u.holds(["install/first-job/run.py"])); self.assertEqual(["programs"],u.holds(["atlas/box.Dockerfile"]))
+    def github(self,run=None,**jobs):
+        sha = "a"*40; run = dict(dict(id=5,run_number=3,head_sha=sha,event="push",head_branch="main",path=".github/workflows/verify.yml",status="completed",conclusion="success"),**(run or {}))
+        found = [dict(name=n,head_sha=sha,status="completed",conclusion=jobs.get(n,"success")) for n in u.JOBS if jobs.get(n,1)]
+        with patch.object(u,"ask",lambda path:dict(jobs=found) if "/jobs" in path else dict(workflow_runs=[run])): return u.checked("made/up",sha)
+    def test_only_a_run_for_this_very_commit_of_main_counts(self):
+        self.assertEqual("passed",self.github())
+        for wrong in (dict(event="pull_request"),dict(head_branch="other"),dict(head_sha="b"*40),dict(path=".github/workflows/loc.yml")): self.assertEqual("unknown",self.github(wrong),wrong)
+        self.assertEqual("running",self.github(dict(status="in_progress",conclusion=None)))
+        for end in ("failure","cancelled","skipped"): self.assertEqual("failed",self.github(dict(conclusion=end)))
+        for job in ("skipped","failure",None): self.assertEqual("failed",self.github(docker=job))
+    def test_the_address_is_this_computer(self):
+        with self.assertRaises(SystemExit), patch("sys.stderr",io.StringIO()): u.options(["--backup","x","--base","https://example.com"])
+
+if __name__=="__main__": unittest.main()

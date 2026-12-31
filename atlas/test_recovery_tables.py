@@ -24,11 +24,13 @@ LIVE = dict(
     approvals=f"INSERT INTO approvals VALUES('a','phone','restart','desktop',1,'approved',1,{FAR})",
     providers="UPDATE providers SET enabled=1 WHERE name='claude'",
     crew="INSERT INTO crew VALUES('a',1,'A','x','staff','claude',NULL,10,1,NULL,NULL)",
+    allowance_readers="UPDATE allowance_readers SET reader='phone' WHERE provider='claude'",
     planned=f"INSERT INTO planned VALUES('box',{FAR})",
     planned_log=f"INSERT INTO planned_log VALUES('box',1,{FAR},'owner')",
     readings="INSERT INTO readings VALUES('box','w','r',1,'{}')",
     service_latest=f"INSERT INTO service_latest VALUES('web','w','r','{{}}',{FAR},'running',1,0,NULL)",
     change_latest=f"INSERT INTO change_latest VALUES('a/b','w','r','x',{FAR},NULL,{FAR},'{{}}',0)",
+    updates=f"UPDATE updates SET auto=1,asked={FAR},pull='{{}}'",
     passkeys="INSERT INTO passkeys VALUES('p','Phone','k',0,1,NULL,0)",
     passkey_code=f"INSERT INTO passkey_code VALUES(1,'x',{FAR},0)",
     passkey_sessions=f"INSERT INTO passkey_sessions VALUES('x','p',{FAR})")

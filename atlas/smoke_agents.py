@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
     fresh = lambda:page.evaluate("checkStatus()")
     # ORB-8: without any agent each topic still has its place, Recipes too, although it has no app.
     sign_in(page,url,to="Agents"); topic("Recipes").wait_for()
-    expect(page.locator(".topic h3").all_inner_texts()==["Development","Finance","Job Search","Recipes","GigCheck","Burble","Resale test"] and page.locator(".topic").all_inner_texts()[3].endswith("Not configured"),f"the topics: {page.locator('.topic').all_inner_texts()}")
+    expect(page.locator(".topic h3").all_inner_texts()==["Development","Finance","Job Search","Recipes","GigCheck","Burble","Income experiments"] and page.locator(".topic").all_inner_texts()[3].endswith("Not configured"),f"the topics: {page.locator('.topic').all_inner_texts()}")
     leases,keys = fill(url); fresh(); card("Scout").wait_for()
     # A name decides nothing. The owner's choice does.
     expect(comes(lambda:topic("Unassigned").locator(".agent-card").count(),3)==3 and "Not configured" in topic("Finance").inner_text(),"an agent called Ledger is put under a topic by its name")
