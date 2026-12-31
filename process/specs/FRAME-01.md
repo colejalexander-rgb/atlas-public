@@ -14,7 +14,7 @@
 
 **Reuse.** The sections, the list of apps, the state box, the stop switch and the agents panel are the ones Atlas had. They are placed differently in an app and not built twice. The forms of the bank, the usual costs and the auctions move and are not copied. Those of Finance that change a figure stay beside it, and Settings opens them there. No new package.
 
-**Exclusions.** No new setting, permission, address or stored record. Nothing about what a sign-in may read or change. The inside of Job Search and its Settings tab are work of their own, which use this frame. The card of the Product Owner stands last in Job Search until that tab takes it. Setting automatic updates, agents and backups stays beside what they change, and Settings only leads there.
+**Exclusions.** No new setting, permission, address or stored record. Nothing about what a sign-in may read or change. The inside of Job Search and its Settings tab are work of their own, which use this frame. Setting automatic updates, agents and backups stays beside what they change, and Settings only leads there.
 
 ### The bar
 
@@ -29,7 +29,7 @@
 ### Settings
 
 8. SET-1. Atlas's own. A section named Settings, last in the menu, for the owner: the settings of each app, colors and single keys, alerts on this phone, who can sign in with the devices, and where the rest is set.
-9. SET-2. Both ways. Each app in that list opens on its Settings tab, and that tab leads to Atlas's Settings. Back returns. Job Search joins the list with its tab ([JOB-23](https://github.com/colejalexander-rgb/atlas-public/pull/145)). Burble without drop zones has no settings and says so. An app named by Today or by the search opens on its records, not on its settings.
+9. SET-2. Both ways. Each app in that list opens on its Settings tab, and that tab leads to Atlas's Settings. Back returns. Job Search's tab is that of [JOB-23](JOB-23.md). Burble without drop zones has no settings and says so. An app named by Today or by the search opens on its records, not on its settings.
 10. SET-3. Search finds "Finance settings" and the like.
 11. SET-4. Limited sign-ins. They see no Settings section, no app's settings and no link to them. Signing out clears all of it.
 12. SET-5. Nothing twice. Each setting has one place. In Finance the bank connection is under Settings, and limits, commitments, income and travel stand there with what holds now and lead to their form beside the figures. In Income experiments it is the usual costs and what auctions to look for. The bank's state stays above the records in one line, and says when it is late or needs the owner.

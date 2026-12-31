@@ -102,6 +102,10 @@ def all_jobs(page):
     """Job Search's list of every posting. It opens on Today once it holds any."""
     page.locator(".jobviews").get_by_text("All jobs",exact=True).click()
 
+def job_settings(page,part):
+    """One part of Job Search's settings, by its name."""
+    page.locator(".jobviews").get_by_text("Settings",exact=True).click(); page.locator(".jobsetnav").get_by_text(part,exact=True).click()
+
 def sideways(page): return page.evaluate("document.documentElement.scrollWidth>innerWidth")
 
 def picture(page,name):

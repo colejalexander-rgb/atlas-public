@@ -26,7 +26,7 @@ function fixedThings(){
  const row=(name,kind,run,extra='')=>({name,kind,run,extra})
  return [...tabs.map((t,i)=>row(t,'section '+(i+1),()=>goTo(t),about[t])),
   ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Income experiments']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goApp(a))),
-  ...(tabs.includes('Settings')?setNames().map(a=>row(a+' settings','settings',()=>goAppSettings(a),'configure options')):[]),
+  ...(tabs.includes('Settings')?(overview.apps||[]).map(a=>row(a+' settings','settings',()=>goAppSettings(a),'configure options')):[]),
   row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();if($('#theme').getClientRects().length)$('#theme').focus()},'theme'),
   ...($('#menu').getClientRects().length?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
   ...[...controlBox.children].filter(b=>/^(Stop all|Resume) work$/.test(b.textContent)).map(b=>row('Go to '+b.textContent,'button',()=>[...controlBox.children].find(x=>x.textContent===b.textContent)?.focus(),'emergency'))]
@@ -96,7 +96,7 @@ document.addEventListener('keydown',e=>{
 })
 const practice=['nav','#view','#demo-row','#msg']
 // Each area clears what it holds and shows. smoke_ownapps.py looks for anything that is left, in memory too.
-const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetFeatures,forgetChanges,forgetServices,forgetApps,forgetSettings,forgetUpdates,forgetGig,forgetResale,forgetIncome,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
+const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetFeatures,forgetChanges,forgetServices,forgetApps,forgetAtlasSettings,forgetSettings,forgetUpdates,forgetGig,forgetResale,forgetIncome,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
 function signedIn(yes){
  $('#signin').hidden=$('#show-token').hidden=yes;showToken(false)
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes

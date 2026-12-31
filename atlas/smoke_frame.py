@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.wait_for_timeout(800); page.evaluate("wm.textContent='Saved for the check'"); expect(comes(lambda:page.locator("#ws-message.fresh").count(),1)==1 and page.locator("#ws-message").bounding_box()["width"]>100,"FRAME-6 an answer is not seen")
 
     # SET-1 to SET-3. Atlas's settings lead to each app's, and each app's lead back.
-    for name in ("Finance","GigCheck","Income experiments"):
+    for name in ("Job Search","Finance","GigCheck","Income experiments"):
         section(page,"Settings"); page.get_by_role("button",name="Open the settings of "+name,exact=True).click(); expect(comes(lambda:(at(),current()),(["Apps",name],"Settings"))==(["Apps",name],"Settings"),f"SET-2 {name}: {at()} {current()}")
         link = page.locator(".set-link button").locator("visible=true"); link.click(); expect(comes(lambda:at()[0],"Settings")=="Settings" and page.locator("#settings").is_visible(),f"SET-2 {name} does not lead back"); page.go_back(); expect(comes(at,["Apps",name])==["Apps",name],f"SET-2 Back from Atlas's settings: {at()}")
     page.keyboard.press("Control+k"); page.fill("#find-text","finance settings"); page.keyboard.press("Enter"); expect(comes(lambda:(at(),current()),(["Apps","Finance"],"Settings"))==(["Apps","Finance"],"Settings"),"SET-3 search does not lead to an app's settings")

@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a")
     # LIST-1 and LIST-3.
     section(page,"Status"); section(page,"Apps"); said("1 to 25 of 61 postings"); expect(tag().endswith("except Job Search"),"LIST-5 the header calls the records sample data: "+tag())
-    expect("A copy of your records from Dec 28, 2026. It does not update by itself. The newest posting was found on Dec 27, 2026, so any of these may be gone by now." in text(),"LIST-3 the date of the copy: "+text()[:400])
+    expect("A copy of your records from Dec 28, 2026. It does not update by itself. The newest posting was found on Dec 27, 2026, so any of these may be gone by now." in hunt.text_content(),"LIST-3 the date of the copy: "+text()[:400])
     top = hunt.locator(".post").first.inner_text(); expect(top.startswith("Head Gardener") and all(w in top for w in ("$51,000 to $61,234.50 a year (AI read)","88 of 100, “apply”","Good, near home.","Applied · found Dec 26, 2026")),"LIST-1 the first row: "+top)
     second = hunt.locator(".post").nth(1).inner_text(); expect("Bulb Sorter" in second and "$18.50 to $20 an hour" in second and "61 of 100, local jobs" in second,"LIST-1 a local job: "+second)
     third = hunt.locator(".post").nth(2).inner_text(); expect("Seed Packer 57" in third and "Pay unknown" in third and "57 of 100, “maybe”" in third and "close to the last job" in third and "No decision yet" in third,"LIST-1 what is unknown: "+third); every("list")
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # By keyboard alone.
     hunt.get_by_label("Title, employer or place").focus(); reached = []
     for _ in range(4): page.keyboard.press("Tab"); reached.append(page.evaluate("document.activeElement.tagName+' '+document.activeElement.className"))
-    expect(reached[:3]==["SELECT field","SELECT field","BUTTON post"],f"LIST-7 the keyboard reaches {reached}"); page.locator("#hunt .post").first.focus(); page.keyboard.press("Enter"); said("What the posting said"); expect(page.evaluate("document.activeElement.textContent")=="Back to the list","LIST-7 the focus after opening")
+    expect(reached[:4]==["SELECT field","SELECT field","BUTTON ","BUTTON post"],f"LIST-7 the keyboard reaches {reached}"); page.locator("#hunt .post").first.focus(); page.keyboard.press("Enter"); said("What the posting said"); expect(page.evaluate("document.activeElement.textContent")=="Back to the list","LIST-7 the focus after opening")
     # What the review found. These come in with a later copy: hourly pay made yearly, a link found closed, a posting that was dropped, a repeat of a decided one, and a reason that is no list.
     more = dict(postings=[one(101,title="Fern Waterer",link_status="closed"),one(102,title="Moss Trimmer"),one(103,title="Seed Packer again",duplicate_of=f"{91:012x}"),one(104,title="Pot Stacker")],decisions=[blank("decisions",id=f"{102:012x}",status="applied",next_action_at="next week",updated_at=at(24))],
         passes=[blank("passes",id=9,job_id=f"{104:012x}",reasons="null",note="Kept words",created_at=at(24),active=1)],

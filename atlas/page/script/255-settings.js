@@ -2,9 +2,7 @@
 const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeople=el('div',''),setElse=el('div','')
 settingsBox.id='settings'
 // What opens the Settings tab of an app. An app that is not drawn yet draws it once its records are there.
-const APPSET={'Job Search':()=>globalThis.openJobSettings?.(),'GigCheck':()=>{gig.view='Settings';if(gig.shown)drawGig()},'Finance':()=>goFin('Settings'),'Burble':()=>{bur.view='Settings';if(bur.shown)drawBur()},'Income experiments':()=>{income.view='Settings';if(income.shown)goIncome('Settings')}}
-// Job Search brings its own tab (JOB-23). Until it is there, nothing leads to it.
-const setNames=()=>(overview.apps||[]).filter(a=>a!=='Job Search'||globalThis.openJobSettings)
+const APPSET={'Job Search':()=>{if(hunt.shown)openJobSettings();else{jobs.part='';jobs.view='settings'}},'GigCheck':()=>{gig.view='Settings';if(gig.shown)drawGig()},'Finance':()=>goFin('Settings'),'Burble':()=>{bur.view='Settings';if(bur.shown)drawBur()},'Income experiments':()=>{income.view='Settings';if(income.shown)goIncome('Settings')}}
 function goAppSettings(name){APPSET[name]?.();leadTo(name,()=>{APPSET[name]?.();return [...document.querySelectorAll('.apptabs [aria-current=true]')].find(n=>n.getClientRects().length)})}
 // Stands first under an app's Settings tab.
 function atlasSettingsLink(name,line='These are only for '+name+'. Devices, alerts and the look are Atlas’s own.'){
@@ -29,8 +27,8 @@ function drawSettings(){
   left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople);split.append(left,right);settingsBox.append(el('h2','Settings'),split)
   setPeople.className='host';setPeople.replaceChildren(el('h3','Who can sign in'),...signInsView(),devicesBox)
  }
- const apps=setNames().join(),places=tabs.join()
- if(setApps.said!==apps){setApps.said=apps;setApps.replaceChildren(...setNames().map(a=>setRow(a,APPLINE[a],'Open',()=>goAppSettings(a),'Open the settings of '+a)))}
+ const apps=(overview.apps||[]).join(),places=tabs.join()
+ if(setApps.said!==apps){setApps.said=apps;setApps.replaceChildren(...(overview.apps||[]).map(a=>setRow(a,APPLINE[a],'Open',()=>goAppSettings(a),'Open the settings of '+a)))}
  if(setElse.said!==places){setElse.said=places;setElse.replaceChildren(...ELSEWHERE.filter(([,t])=>tabs.includes(t)).map(([name,t,line])=>setRow(name,line,t,()=>goTo(t),'Open '+t+' for: '+name)))}
  if(!setLook.contains?.(document.activeElement))lookSet()
 }
@@ -50,4 +48,4 @@ function signInsView(){
  if(!signInBox.children.length)signInBox.append(...signInForm())
  return [list,people,signInBox]
 }
-function forgetSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse])b.replaceChildren();setApps.said=setElse.said=''}
+function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse])b.replaceChildren();setApps.said=setElse.said=''}

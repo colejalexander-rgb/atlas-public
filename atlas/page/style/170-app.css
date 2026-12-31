@@ -66,3 +66,4 @@ body.signed.inapp #controls .danger{width:auto;padding:0 12px;font-size:14px}bod
 .set-link{margin:0 0 8px;align-items:center}.set-link p{margin:0;min-width:0}.set-link button{flex:none;display:inline-flex;align-items:center;gap:8px}
 .bank-line{justify-content:flex-start;flex-wrap:wrap;margin:0 0 4px}.bank-line p{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.bank-line .late{color:var(--warn)}
 @media(min-width:900px){#settings .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}}
+#jobday .jobsetnav .set-link{display:block;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}#jobday .jobsetnav .set-link button{display:inline-flex;margin:8px 0 0;padding:8px 14px;border-color:var(--edge)}
