@@ -115,7 +115,8 @@ class Integration(unittest.TestCase):
         with core.store() as c:
             for n,(outcome,out,simulated) in enumerate((("passed",None,1),("failed",2,1),("passed",1,0)),1):
                 c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence,fresh_tokens,cached_tokens,output_tokens,duration_ms,simulated) VALUES('t',?,'script',?,'e',4,0,?,50,?)",(n,outcome,out,simulated))
-            result, = usage(c)
+            real,result = usage(c)
+        self.assertEqual((real["simulated"],real["attempts"],result["simulated"]),(False,1,True))
         self.assertEqual((result["attempts"],result["passed"],result["fresh_tokens"]),(2,1,8))
         self.assertIsNone(result["output_tokens"])
         self.assertEqual(result["cached_tokens"],0)

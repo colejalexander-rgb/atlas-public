@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as d, atlas(d,ai) as url, browser() as b:
         page.get_by_label("Advisor to ask").select_option(who); page.get_by_label("Your question").fill(text); page.get_by_label("What you would do (optional)").fill(lean); press("Ask")
     # Both are off at first, and say so.
     sign_in(page,url,to="Agents"); card("Fable").wait_for()
-    expect(all(w in says("Fable") for w in ("Off","2 of 2","Fable is switched off.","The question waits","No worker asks Fable yet")),"Fable at first: "+says("Fable"))
+    expect(all(w in says("Fable") for w in ("Off","2 of 2","Fable is switched off.","The question waits")),"Fable at first: "+says("Fable"))
     expect(all(w in says("Astra") for w in ("Off","1 of 1","Astra is switched off.","None chosen","Atlas will ask ChatGPT by itself","use your ChatGPT plan")),"Astra at first: "+says("Astra"))
     expect("Nothing is asked yet." in page.locator(".asked").inner_text(),"an empty list")
     ask("fable","Anyone?"); page.locator(".ask").get_by_text("Fable is switched off",exact=False).first.wait_for(); expect(page.get_by_label("Your question").input_value()=="Anyone?","a refused question is lost"); page.get_by_label("Your question").fill("")
@@ -76,10 +76,10 @@ with tempfile.TemporaryDirectory() as d, atlas(d,ai) as url, browser() as b:
     give(2,begin(2),"answered",NASTY); give(3,begin(3),"failed","The model stopped "+NASTY); give(4,begin(4),"unclear","The line broke"); begin(5); more(7); fresh()
     expect(comes(lambda:word(5),"Asking")=="Asking" and [word(n) for n in (6,7)]==["Waiting"]*2,f"the states of the newest: {page.locator('.asked').inner_text()}")
     expect("Fable question 6" in row(6).inner_text(),"the list does not say what was asked")
-    older = page.get_by_role("button",name="Show older questions (1)"); older.wait_for(); older.focus(); page.keyboard.press("Enter"); expect([word(n) for n in (1,2,3,4)]==["Answered","Answered","Failed","Unclear"] and "The model stopped <img" in row(3).inner_text() and "The line broke." in row(4).inner_text() and "Answered by claude-fable-5-1" in row(2).inner_text(),"the older states: "+page.locator(".asked").inner_text())
+    older = page.get_by_role("button",name="Show older questions (1)"); older.wait_for(); older.focus(); page.keyboard.press("Enter"); expect([word(n) for n in (1,2,3,4)]==["Answered","Answered","Failed","Unclear"] and "The model stopped <img" in row(3).inner_text() and "The line broke." in row(4).inner_text() and "Answered by the pretend AI in place of claude-fable-5-1" in row(2).inner_text(),"the older states: "+page.locator(".asked").inner_text())
     press("Read question 6"); row(6).get_by_text("The full text: question").wait_for(); press("Withdraw question 6"); expect(comes(lambda:word(6),"Failed")=="Failed" and "Withdrawn by you." in row(6).inner_text() and "The full text: question" in row(6).inner_text(),"withdrawn: "+row(6).inner_text()); expect(comes(focused,"Hide question 6")=="Hide question 6","withdrawing loses the keyboard: "+focused())
     expect(not page.get_by_role("button",name="Withdraw question 5").count(),"a question that is being asked can be withdrawn")
-    press("Read question 2"); row(2).get_by_role("region",name="Advice from claude-fable-5-1. It decides nothing.").wait_for()
+    press("Read question 2"); row(2).get_by_role("region",name="Advice from the pretend AI in place of claude-fable-5-1. It decides nothing.").wait_for()
     # Looks: with long hostile text open.
     for width,theme in looks(page,(320,390,768,1440)):
         page.wait_for_timeout(60); expect(not sideways(page),f"{width} {theme} scrolls sideways")

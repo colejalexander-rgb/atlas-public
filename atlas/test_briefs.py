@@ -24,6 +24,14 @@ class Briefs(ApiCase):
         self.refused(422,"phone","tasks",id="c",title="x",details="x"*8001); self.refused(422,"phone","tasks",id="c",title="x",details="\u200b \n"); self.assertEqual(len(self.ok("phone","tasks",id="d",title="x",details="x"*8000)["id"]),1)
         for text in ("Use ghp_"+"a"*36,"one\npass\u200bword: hunter2-Example9","password\0: hunter2-Example9"): self.assertIn("password, token or key",self.refused(422,"phone","tasks",id="c",title="x",details=text))
         self.assertNotIn("c",[t["id"] for t in self.get("phone","overview")["tasks"]])
+    def test_what_a_computer_is_missing_is_shown_until_it_is_there(self):
+        self.ok("phone","tasks",id="a",title="x",project="sample",test="unit"); say = lambda why,who="robot",**k:self.post(who,"tasks/a/missing",why=why,**k)
+        self.assertEqual(self.task("a")["missing"],[]); say("The project sample is not set up"); before = self.task("a")
+        self.assertEqual([(m["worker"],m["why"]) for m in before["missing"]],[("robot","The project sample is not set up")]); self.assertEqual((before["revision"],before["status"]),(1,"ready"),"It changes nothing about the job")
+        say("password: hunter2-Example9"); self.assertNotIn("hunter2",str(self.get("phone","overview"))+str(self.sql("SELECT payload FROM request_log"))); say(None); self.assertEqual(self.task("a")["missing"],[])
+        for who in ("phone","meter"): self.assertEqual(say("x",who).status_code,403,who)
+        self.refused(404,"robot","tasks/zz/missing",why="x"); self.refused(422,"robot","tasks/a/missing",why="x"*201); self.refused(422,"robot","tasks/a/missing")
+        say("x"); self.assertEqual(self.claim("a",brief=self.task("a")["brief"]).status_code,200); self.assertEqual(self.task("a")["missing"],[]); self.assertEqual(say("x").status_code,409)
     def test_a_repeat_makes_one_job_and_an_older_request_reads_as_before(self):
         body = dict(id="a",title="x",project="sample",test="unit",details="One.\nTwo.")
         one,two = self.post("phone","tasks",rid="same",**body),self.post("phone","tasks",rid="same",**body); self.assertEqual((one.status_code,two.json()),(200,one.json()))

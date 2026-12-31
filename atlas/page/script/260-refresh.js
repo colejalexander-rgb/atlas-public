@@ -27,7 +27,7 @@ async function refresh(first){
  if(can('owner'))ws.append(serviceFormBox)
  place('Services')
  const waits=overview.tasks.filter(t=>!['accepted','cancelled'].includes(t.status)&&jobState(t)[1]).length
- ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+many(overview.attempt_count??overview.attempts.length,'simulated attempt')+' · $0 paid provider spend'))
+ ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+(n=>[...(n.real?[many(n.real,'attempt')+' by a real AI']:[]),many(n.all-n.real,'simulated attempt')].join(' · '))({all:overview.attempt_count??overview.attempts.length,real:(overview.usage||[]).reduce((n,u)=>n+(u.simulated===false?u.attempts:0),0)})+' · $0 paid provider spend'))
  if(overview.presence?.enabled&&overview.presence.holds)ws.append(el('p','Automatic hold: '+overview.presence.holds+(overview.presence.returns_epoch?'. The first may start after '+moment(overview.presence.returns_epoch):'')))
  const late=(overview.schedules||[]).filter(s=>s.overdue)
  if(late.length)ws.append(el('p',late.map(s=>(s.backup?'Backup late: ':'Late: ')+s.title+', should have passed by '+moment(s.should_have_passed_by_epoch)).join(' · ')))
@@ -41,11 +41,11 @@ async function refresh(first){
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
- ws.append(el('h2','Simulated AI usage'))
+ ws.append(el('h2','AI usage by agents'))
  const fmt=v=>v==null?'unknown':v.toLocaleString()
  if(!overview.usage.length)ws.append(el('p','No attempts recorded.'))
  for(const u of overview.usage){
-  ws.append(el('strong',u.provider+' · '+u.passed+' of '+u.attempts+' passed'),
+  ws.append(el('strong',u.provider+' · '+(u.simulated===false?'real AI':'pretend AI')+' · '+u.passed+' of '+u.attempts+' passed'),
    el('p','Input '+fmt(u.fresh_tokens)+' · Cached '+fmt(u.cached_tokens)+' · Output '+fmt(u.output_tokens)+' · Milliseconds '+fmt(u.duration_ms)))
  }
  if(overview.fuel){showFuel(overview.fuel,overview.costs||[],can('owner'));ws.append(fuelBox)}
@@ -131,9 +131,9 @@ async function refresh(first){
   ws.append(el('p',heavy.paused?'Heavy jobs are paused. Light sample jobs still run.':'Heavy jobs may run.'))
   if(can('owner'))ws.append(action(heavy.paused?'Allow heavy jobs':'Pause heavy jobs',()=>api('controls/heavy',{revision:heavy.revision,paused:!heavy.paused})))
  }
- if(overview.providers)ws.append(el('h2','Providers · simulated'),el('p','Only a fake program can run. No real provider is ever called.'))
+ if(overview.providers)ws.append(el('h2','Providers'))
  for(const p of overview.providers||[]){
-  ws.append(el('p',p.name+' · '+(p.paused?'Paused: '+p.detail+(p.resets_at_epoch?'. Resets '+new Date(p.resets_at_epoch*1000).toLocaleString():''):p.enabled?'on':'off')))
+  ws.append(el('p',p.name+' · '+(p.paused?'Paused: '+p.detail+(p.resets_at_epoch?'. Resets '+new Date(p.resets_at_epoch*1000).toLocaleString():''):p.enabled?'on':'off')+' · '+(p.real_runs?many(p.real_runs,'real run')+', the last one '+moment(p.last_real_epoch):'only the pretend AI has run')))
   if(!can('owner'))continue
   ws.append(action((p.enabled?'Switch off ':'Switch on ')+p.name,()=>api('providers/'+p.name+'/switch',{revision:p.revision,enabled:!p.enabled})))
   if(p.paused)ws.append(action('Resume '+p.name,()=>api('providers/'+p.name+'/resume',{revision:p.revision})))
