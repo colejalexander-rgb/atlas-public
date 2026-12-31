@@ -11,6 +11,7 @@ from adapters.jobsearch import gate, posting
 from adapters.jobsearch.posting import HYBRID, ONSITE, REMOTE, Job
 
 CLIENT = "Mozilla/5.0 (compatible; job-reader/1.0)"
+JSON = "application/json, application/rss+xml"
 LARGEST = 12<<20                  # bytes in one answer. A large board sends every description at once
 MOST_POSTINGS = 3000              # postings read from one answer
 URL,EXTERNAL,SALARY = 1000,600,500      # characters of a link, of a site's own ID and of pay in words
@@ -33,6 +34,7 @@ BAD = (ValueError,TypeError,LookupError,AttributeError,OverflowError,RecursionEr
 class Trouble(Exception):
     """A source did not give a usable answer. The words are shown to the owner."""
 class Gone(Trouble): pass
+class Moved(Trouble): pass
 class Refused(Trouble):
     """Workday said to slow down and this employer is given up for the run."""
 class Limit(Trouble):
@@ -66,12 +68,12 @@ class Web:
     def rows(self,found):
         self.bad += max(0,len(found)-MOST_POSTINGS)
         return found[:MOST_POSTINGS]
-    def ask(self,url,params=None,body=None):
+    def ask(self,url,params=None,body=None,accept=JSON):
         host = urllib.parse.urlsplit(url).hostname
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
         if limit in self.slow or limit=="workday" and self.row>=IN_A_ROW: raise Stopped(SLOWED)
         for again in range(len(WAITS)+1):
-            try: code,data,retry = self.send(url,params,body,host,limit=="workday")
+            try: code,data,retry = self.send(url,params,body,host,limit=="workday",accept)
             except Trouble:
                 if again: self.gave_up = True      # refused, and no later answer cleared it
                 raise
@@ -88,11 +90,11 @@ class Web:
         else:
             self.gave_up = True; self.row += 1
             raise Refused(SLOWED)
-        if code==404: raise Gone("there is no such board at this site")
-        if 300<=code<400: raise Trouble("sent Atlas to another address")
+        if code in (404,410): raise Gone("there is no such board at this site")
+        if 300<=code<400: raise Moved("sent Atlas to another address")
         if code!=200: raise Trouble(f"refused with status {code}")
         return data
-    def send(self,url,params,body,host,workday):
+    def send(self,url,params,body,host,workday,accept):
         """One request, when its turn comes and if the run's limits allow it."""
         now = time.monotonic()
         if now>self.until: raise Stopped("the run took too long")
@@ -105,7 +107,7 @@ class Web:
         time.sleep(wait)
         self.source += 1; self.run += 1
         if workday: self.share += 1; self.workday = True
-        try: return asyncio.run(asyncio.wait_for(fetch(url,params,body),LONGEST))
+        try: return asyncio.run(asyncio.wait_for(fetch(url,params,body,accept),LONGEST))
         except TimeoutError: raise Trouble("no answer in time") from None
         except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
         finally:
@@ -115,9 +117,9 @@ class Web:
         try: return json.loads(self.ask(url,params,body))
         except (ValueError,RecursionError): raise Trouble("answer not readable") from None
 
-async def fetch(url,params,body):
+async def fetch(url,params,body,accept):
     """(status, bytes of a good answer, Retry-After). No proxy from the environment, no cookie kept and no redirect."""
-    headers = {"User-Agent":CLIENT,"Accept":"application/json, application/rss+xml","Accept-Encoding":"identity"}
+    headers = {"User-Agent":CLIENT,"Accept":accept,"Accept-Encoding":"identity"}
     got = bytearray()
     async with httpx.AsyncClient(headers=headers,follow_redirects=False,trust_env=False,timeout=httpx.Timeout(30,connect=10),transport=TRANSPORT) as http:
         async with http.stream("GET" if body is None else "POST",url,params=params,json=body) as r:
@@ -254,6 +256,9 @@ def workday(e,web):
     # Words leave postings out, and fewer than the board counts is half a board. Neither shows what has gone.
     return out,not any(t.strip() for t in terms) and type(total) is int and len(seen)>=total,details
 
+def full(job,at,web):
+    """The posting with its full text, read where the list said it is."""
+    return FULL[job.source](job,at,web) if job.source in FULL else filled(job,web.json(at))
 def filled(job,data):
     """The posting with what its full page says."""
     more = dict(vars(job)); more.pop("cut")
@@ -347,8 +352,10 @@ def weworkremotely(cfg,web):
 COMPANY = dict(greenhouse=greenhouse,lever=lever,ashby=ashby,smartrecruiters=smartrecruiters,workable=workable,workday=workday)
 REMOTE_BOARDS = dict(himalayas=himalayas,jobicy=jobicy,remotive=remotive,weworkremotely=weworkremotely)
 LABELS = dict(himalayas="Himalayas",jobicy="Jobicy",remotive="Remotive",weworkremotely="We Work Remotely")
+FULL,SCOPE,CHECK = {},{},{}      # what job_sites.py adds: how a full posting is read, scope() and the check of an address
 def scope(e):
     """(column, the start of its values) of the postings one company board gave."""
+    if e["ats"] in SCOPE: return SCOPE[e["ats"]](e)
     if e["ats"]!="workday": return "external_id",e["slug"]+":"
     host,_,site = workday_board(e["url"])
     return "url",f"https://{host}/{site}/"

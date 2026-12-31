@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from adapters.jobsearch import posting
 import job_sources as sources
+import job_sites      # adds its sites to the sources
 
 # The older app's stages. Shortlisted is saved, and passed is hidden: the owner decided not to apply.
 STATUSES = ("shortlisted","ready_to_apply","applied","recruiter_screen","interview","offer","rejected","withdrawn","closed","passed")
@@ -148,6 +149,7 @@ class Employer(Listed):
     search:Terms=[]
     max_pages:int=Field(default=5,ge=1,le=10)
     region:str|None=None
+    state:Annotated[str,Field(pattern=r'^[A-Z]{2}$')]|None=None      # where the towns are, for a site that names only the town
     place:Annotated[str,Field(max_length=100)]|None=None
     enabled:bool=True
 class Himalayas(Listed): enabled:bool=True; searches:Terms=[]; pages:int=Field(default=2,ge=1,le=3)
@@ -173,8 +175,11 @@ def searches(text):
         bad = lambda what:ValueError(f"companies.{n}.{what}")
         if e["ats"]=="workday":
             if not e["url"] or not sources.workday_board(e["url"]): raise bad("url must be a careers address at myworkdayjobs.com, with the site's name after it")
+        elif e["ats"] in sources.CHECK:
+            if wrong := sources.CHECK[e["ats"]](e): raise bad(wrong)
         elif e["ats"] in sources.COMPANY and not re.fullmatch(sources.SLUG,e["slug"] or ""): raise bad("slug must be the board's short name")
         out["companies"].append(e)
+    if job_sites.mixed(out["companies"]): raise ValueError("Two employers on paylocity need names of which neither begins with the other")
     for name,(model,needs) in BOARDS.items():
         if name not in boards: continue
         cfg = part(model,boards[name] or {},f"remote_boards.{name}")

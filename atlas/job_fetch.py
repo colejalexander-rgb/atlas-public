@@ -84,7 +84,7 @@ def read(site,cfg,web,settings,known,dropped):
                 if other := repeat(job,settings): same.append(other); continue
                 if asked==DETAILS or cut: left += 1; continue
                 asked += 1
-                try: job = sources.placed(sources.filled(job,web.json(details[job.id])),cfg.get("place"))
+                try: job = sources.placed(sources.full(job,details[job.id],web),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
                 except (sources.Refused,sources.Limit) as error:
                     # Workday's list is read, so what was read counts and the rest wait for the next run (FETCH-10).
