@@ -1850,7 +1850,7 @@ function resaleForm(){
  costs.append(el('summary','Costs for this item'),extra);close.type='button'
  f.box.append(look,later,costs,shops);f.end();f.box.append(close);f.box.hidden=true
  const go=f.go,title=f.box.children[0]
- let id='',editing=null,started=0,running=false,typed=false,base=0,least=1,turn=0,asked=false,pressed=false,kept=false
+ let id='',editing=null,started=0,running=false,typed=false,base=0,least=1,turn=0,asked=false,pressed=false,kept=false,sending=null
  // The lookup is timed from opening the form until saving, unless the minutes are corrected by hand. An item that is not
  // finished yet goes on from the minutes it has.
  const tick=()=>{if(running)n.lookup.value=String(base+Math.max(least,Math.ceil((Date.now()-started)/60000)))}
@@ -1864,9 +1864,10 @@ function resaleForm(){
   // Hours on the clock are not a lookup. They are left out here, and a save asks about them.
   if(running&&+body.lookup>30)body.lookup=''
   pressed=true;close.textContent='Close, keep in the list'
-  fetch('/v1/resale/items?today='+today(),{method:'POST',keepalive:true,cache:'no-store',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
+  sending=fetch('/v1/resale/items?today='+today(),{method:'POST',keepalive:true,cache:'no-store',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
    body:JSON.stringify({...body,sold:'',id:sent,day:today(),turn:++turn,since:running?Math.floor(started/1000):null,request_id:crypto.randomUUID()})})
-  .then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(current!==session)return;if(sent===id)kept=true
+  .then(r=>{if(!r.ok)throw Error();return r.json()})
+  sending.then(d=>{if(current!==session)return;if(sent===id)kept=true
    // An answer that comes after the form closed is not shown yet, so read again.
    if(mine===resale.asked)resaleTook(d,mine);else if(sent!==id&&!resale.data?.items.some(x=>x.id===sent))loadResale()})
   // A read that was on its way has been set aside for this, so read again.
@@ -1892,6 +1893,16 @@ function resaleForm(){
  // What the link kept, or a save that got no answer, may be in Atlas, so the list is read again and says so.
  close.onclick=async()=>{
   if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
+  // "Keep in the list" is not true until Atlas has answered the press. Until then the form keeps what was typed.
+  if(pressed&&!kept){
+   const current=session,form=id,gone=()=>current!==session||form!==id||go.ariaDisabled==='true'
+   f.said.textContent='Keeping it. Wait a moment.'
+   try{await resaleWithin(sending)}catch{
+    if(gone())return
+    pressed=false;close.textContent='Clear and close';f.said.textContent='Atlas did not answer, so this may not be in the list. Press Save item to try again, or Clear and close.';return
+   }
+   if(gone())return
+  }
   const current=session,was=editing?'':id,linked=pressed;f.release();shut();resale.views.check.focus();await loadResale();if(current!==session)return
   const left=resale.data.items.find(x=>x.id===was)
   resale.views.told.textContent=left&&!left.finished?resaleName(left)+' is kept in the list as not finished. Press Change to finish it.':!left&&linked?'The item may take a moment to show in the list.':''
@@ -1900,7 +1911,7 @@ function resaleForm(){
   // Opening another item never throws away what was typed.
   if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
   if(!f.box.hidden&&typed){f.said.textContent='Save this item or close it first.';n.name.focus();return}
-  f.release();typed=asked=pressed=kept=false;turn=0;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
+  f.release();typed=asked=pressed=kept=false;turn=0;sending=null;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
   const from=i||resale.data.usual,was=i?.condition
   n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>{const o=el('option',c||'Choose');o.value=c;return o}))
   for(const k in n)n[k].value=i?i[k]:from[k]||''
