@@ -54,7 +54,7 @@
 2. GAP-2. As version 1.
 3. GAP-3. As version 1.
 4. GAP-4. As version 1.
-5. GAP-5. As version 1. Also, when the longer answer begins later for one account than Atlas holds rows for, the days between are named for 30 days if there are more than 10 of them and more than in any other pause of that account. Atlas needs five days with rows to judge that. A pause between the end of an import and the start of the feed does not count. It does not ask for them again, because the bank has just been asked. When a break was longer than Atlas can ask for, the days named end where the account's rows begin again.
+5. GAP-5. As version 1. Also, when the longer answer begins later for one account than Atlas holds rows for, the days between are named for 30 days if there are more than 10 of them and more than in any other pause of that account. Atlas needs five days with rows to judge that. A pause between the end of an import and the start of the feed does not count. It does not ask for them again, because the bank has just been asked. When a break was longer than Atlas can ask for, the days named end where the account's rows begin again. If some rows came in between, the longest stretch without one is named.
 6. GAP-6. As version 2.
 7. GAP-7. As version 1.
 8. GAP-8. As version 1.
