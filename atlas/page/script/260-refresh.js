@@ -36,7 +36,7 @@ async function refresh(){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox)
  place('Agents')
- ws.append(changesBox)
+ ws.append(updateBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
