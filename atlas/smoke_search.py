@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     post(url,"services/sample"); post(url,"features/sample"); post(url,"crew",id="builder",name="Builder",duty="Writes the change",part="staff",provider="claude"); sign_in(page,url)
     # Everything it can go to, with trouble first and its state said in words.
     find(page,""); page.locator(".hit",has_text="JOB-02").wait_for(); listed = hits(page)
-    expect(listed[0]=="Status" and {"Records","Go to Stop all work"}<=set(listed) and listed.index("Sample Finance")<listed.index("Sample GigCheck"),f"the list: {listed}")
+    expect(listed[0]=="Today" and {"Records","Go to Stop all work"}<=set(listed) and listed.index("Sample Finance")<listed.index("Sample GigCheck"),f"the list: {listed}")
     expect("service · stopped · sample data" in page.locator(".hit",has_text="Sample Finance").inner_text(),"a service does not say it is stopped, or that it is a sample")
     expect(page.locator(".hit[aria-selected=true]").count()==1 and page.get_attribute("#find-text","aria-activedescendant")=="hit-0","a screen reader is not told which one is chosen")
     # Going to a service opens its row and puts the keyboard on it.
@@ -48,10 +48,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.click("#search"); page.locator(".hit").first.wait_for(); page.mouse.dblclick(under["x"]+30,under["y"]+20); page.wait_for_timeout(700)
     expect(not shown(page) and not stops,f"a double press while choosing reached a button: {stops}"); page.set_viewport_size(dict(width=1440,height=900))
     # Single keys: sections in order, and never while typing or with another key held.
-    for n,name in enumerate(("Status","Services","Work","Agents","Development","Usage","Apps","Home","Network","Records"),1):
+    for n,name in enumerate(("Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network"),1):
         page.keyboard.press(str(n%10)); expect(here(page)==name,f"{n} opened {here(page)}, not {name}")
-    page.keyboard.press("Alt+1"); expect(here(page)=="Records","a browser shortcut also changed the section")
-    page.keyboard.press("2"); page.get_by_text("Add or change a service").click(); page.get_by_label("Service name").fill(""); page.get_by_label("Service name").press_sequentially("Plan 9/?"); expect(page.get_by_label("Service name").input_value()=="Plan 9/?" and here(page)=="Services" and not shown(page),"a shortcut took a key that was being typed")
+    page.keyboard.press("Alt+1"); expect(here(page)=="Network","a browser shortcut also changed the section")
+    page.keyboard.press("6"); page.get_by_text("Add or change a service").click(); page.get_by_label("Service name").fill(""); page.get_by_label("Service name").press_sequentially("Plan 9/?"); expect(page.get_by_label("Service name").input_value()=="Plan 9/?" and here(page)=="Services" and not shown(page),"a shortcut took a key that was being typed")
     page.locator("#search").focus(); page.keyboard.press("?"); expect(page.locator("#keys").get_attribute("open") is not None,"? does not show the shortcuts")
     page.locator("#single").uncheck(); page.keyboard.press("Escape"); page.keyboard.press("1"); page.keyboard.press("/"); expect(here(page)=="Services" and not shown(page),"single keys still work when switched off")
     sign_in(page,url); page.locator("#search").focus(); page.keyboard.press("3"); expect(here(page)=="Status","the choice is forgotten after a reload")
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.keyboard.press("Control+k"); page.locator(".hit",has_text="Sample GigCheck").wait_for(); page.route("**/v1/overview",lambda r:r.abort()); page.evaluate("checkStatus()"); page.get_by_text("services, changes, features and agents are not listed",exact=False).wait_for(); expect("Sample GigCheck" not in hits(page) and "Builder" not in hits(page),"an old state stays in an open search"); page.unroute("**/v1/overview"); page.keyboard.press("Escape"); page.evaluate("checkStatus()")
     # A hostile name is only ever text. A select keeps its keys, and a held Ctrl K does not flicker.
     post(url,"services",id="odd",name="<img src=x onerror=window.bad=1>",group="Apps"); find(page,"onerror",wait="onerror"); expect(page.locator("#find img").count()==0 and page.evaluate("window.bad")is None,"a name is drawn as code"); page.keyboard.press("Escape")
-    page.keyboard.press("2"); page.wait_for_timeout(800); form = page.get_by_label("Which"); form.is_visible() or page.get_by_text("Add or change a service").click(); form.focus(); page.keyboard.press("4"); expect(here(page)=="Services","a select loses its keys")
+    page.keyboard.press("6"); page.wait_for_timeout(800); form = page.get_by_label("Which"); form.is_visible() or page.get_by_text("Add or change a service").click(); form.focus(); page.keyboard.press("4"); expect(here(page)=="Services","a select loses its keys")
     [page.keyboard.down("k") for _ in [page.keyboard.down("Control")] for _ in range(4)]; page.keyboard.up("k"); page.keyboard.up("Control"); expect(shown(page),"a held Ctrl K opens and closes the search"); page.keyboard.press("Escape")
     page.set_viewport_size(dict(width=1366,height=625)); page.locator("#search").focus(); page.keyboard.press("?"); page.wait_for_timeout(300); expect(page.evaluate("document.querySelector('#single').getBoundingClientRect().bottom<=innerHeight"),"the shortcuts run off a small computer screen"); page.keyboard.press("Escape")
     for width,theme in looks(page):

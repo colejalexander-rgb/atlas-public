@@ -93,6 +93,19 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 #keys{font-size:13px}#keys p{margin:4px 0}.hit small{flex:none;max-width:50%}#find-text::placeholder{color:var(--soft);opacity:1}
 @media(max-width:699px){#search kbd{display:none}}@media(hover:none) and (pointer:coarse){#search kbd,#keys{display:none}}@media(min-width:1100px){#find{margin-top:12vh;max-height:min(640px,calc(88dvh - 12px))}}
 @media(forced-colors:active){.hit[aria-selected=true]{outline:3px solid Highlight;outline-offset:-3px}}
+/* Today. The large words, the serif accent and the moving drawing are for this page alone (DESIGN.md). The briefing is dark in both themes, so it brings its own colors. */
+.hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:clamp(235px,30vh,330px);margin:8px 0 16px;padding:24px 4%;border:1px solid #ffffff14;border-radius:18px;color:#f5f6ff;--accent:#b8b3ff;background:radial-gradient(ellipse at 76% 50%,#343261 0%,transparent 48%),linear-gradient(115deg,#1b2033,#15182c 64%,#141426)}
+.hero canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%}.hero>div{max-width:60%;min-width:0}.hero small{font:11px var(--mono);letter-spacing:1px;text-transform:uppercase;color:#bfc5ec}.hero h1{font-size:clamp(34px,3.6vw,60px);font-weight:500;letter-spacing:-.05em;line-height:1.05;margin:12px 0 10px}.hero h1 i{font-family:var(--serif);font-weight:400;color:#cbc7ff}
+.hero p{color:#d3d7ee;margin:4px 0 14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.counts{display:flex;flex-wrap:wrap;gap:0 18px;margin:0 -4px}.counts button{padding:8px 4px;border-color:transparent;background:none;color:#e6e8fb;font-weight:600;text-decoration:underline #ffffff40;text-underline-offset:5px}.counts .hot{color:#ffbe96}.counts .on{color:#80e1c4}.counts button:hover:not(:disabled){border-color:#fff}
+.solid{border:0;border-radius:10px;padding:0 20px;min-height:46px;font-weight:600;color:#171a28;background:linear-gradient(120deg,#d0ccff,#adaaff)}
+.motion{position:absolute;right:10px;bottom:8px;width:44px;height:44px;padding:0;border-color:transparent;font-size:0;color:#d1cff5;display:grid;place-items:center}
+.day-cards{display:grid;gap:14px}.day-card{min-width:0;padding:16px 20px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel)}.day-card>.row{min-height:44px}.day-card>.row button{border-color:transparent;color:var(--accent);padding-inline:10px;margin-right:-10px}.much{color:var(--accent);font-size:13px;vertical-align:6px}.day-card .none{margin:0;padding:8px 0;overflow-wrap:anywhere}.sum{display:block;font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1.2}
+.day-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-weight:400}.day-card>.row+.day-row{border-top:0}.day-row>span{flex:1;min-width:0;display:grid;gap:2px}.day-row :is(b,small){overflow-wrap:anywhere}.day-row em{flex:none;max-width:38%;text-align:right;font-style:normal;font-size:13px;color:var(--soft)}.day-row.hot em{color:var(--warn)}.day-row.on em{color:var(--ok)}button.day-row:hover b{text-decoration:underline}
+.day-row>i{flex:none;display:grid;place-items:center;width:37px;height:37px;border-radius:11px;background:var(--wash);color:var(--accent)}.day-row.hot>i{color:var(--warn)}
+.share{display:flex;align-items:center;gap:10px;margin-top:4px}.share>span{display:flex;gap:2px;flex:0 1 160px}.share i{flex:1;height:5px;border-radius:2px;background:var(--edge);opacity:.45;forced-color-adjust:none}.share .got{background:var(--ok);opacity:1}
+@media(max-width:699px){.hero{min-height:0;margin:4px 0 12px;padding:14px 5%;border-radius:15px}.hero>div{max-width:100%}.hero h1{font-size:clamp(25px,7.4vw,34px);margin:6px 0 2px;max-width:60%}.hero h1 i{display:block}.hero canvas{top:28px;bottom:auto;height:84px;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}.hero p{display:none}.counts{gap:0 14px}.hero .solid{margin-top:4px}.day-card{padding:8px 14px}.motion{bottom:4px;right:4px}}
+@media(min-width:1000px){.day-cards{grid-template-columns:minmax(0,1.36fr) minmax(0,1fr)}.day-card.wide{grid-column:1/-1}}
 /* What is on the page is old: said where the eye is, above the bottom bar on a phone. */
 #old{position:fixed;z-index:1;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--open);border:1px solid var(--warn);border-radius:var(--radius)}#old[hidden]{display:none}#old p{margin:0;font-size:14px;color:var(--ink)}#old button{flex:none}
 .icon{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
@@ -157,12 +170,13 @@ body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-
 </style>
 <header><button id=menu data-do="menu" aria-controls="tabs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 4v16"/></svg><span>Fold menu</span></button><button id=home data-do="home" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q12 12 2 12Q12 12 12 22Q12 12 22 12Q12 12 12 2Z"/></svg>Atlas</button><span id=crumb></span><span class=tag>Sandbox · Sample data</span><button id=search data-do="search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Search <kbd>Ctrl K</kbd></button><button id=theme data-do="theme"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>Light mode</span></button></header>
 <nav></nav><main><details id="control" open><summary>Workspace</summary><section id="workspace"><div id="status" aria-live="polite"></div><div id="controls"></div><div id="tabs" class="tabs" role="navigation" aria-label="Sections"></div><div id="hosts"></div><div id="signin"><h2>Sign in</h2><p>The credential stays in page memory. No real devices are connected, and agents run on a pretend AI.</p><div id="passkey" hidden><button id="passkey-in" class="primary" type="button">Sign in with Face ID or Windows Hello</button><details id="passkey-new"><summary>Add this device</summary><p>On a device that is signed in, open Records and press Make a code. Type it here.</p><label for="passkey-code">Code</label><input id="passkey-code" class="field" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><label for="passkey-name">Name for this device</label><input id="passkey-name" class="field" type="text" maxlength="40" autocomplete="off"><button id="passkey-add" type="button">Add this device</button></details><p>Or use a credential:</p></div><label for="token">Sandbox credential</label><input id="token" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div class="row"><button id="connect" type="button" title="Refresh"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Connect / refresh</button><button id="disconnect" type="button" title="Sign out"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Disconnect</button><button id="show-token" type="button" aria-label="Show sign-in">Show</button></div><p id="ws-message" role="status"></p><div id="ws-content"></div><div id="chat" hidden></div><div id="old" role="status" hidden></div></section></details><div id=view></div><p id=msg role=status></p><hr><div class=row id=demo-row><small>Home lab / 01</small><button data-do="reset">Reset demo</button></div></main>
-<dialog id="find" aria-label="Search Atlas"><div class="row"><input id="find-text" class="field" type="text" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" aria-label="Find a section, service, app or feature" placeholder="Find a section, service, app or feature" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="find-close" type="button">Close</button></div><div id="found" role="listbox" aria-label="Results"></div><p id="find-note" role="status"></p><details id="keys"><summary>Keyboard shortcuts</summary><p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens this. On a Mac, <kbd>⌘ K</kbd>.</p><p id="keys-ten"><kbd>1</kbd> to <kbd>9</kbd> and <kbd>0</kbd> open the ten sections in order.</p><p id="keys-shown" hidden>The number keys open the sections in order.</p><p><kbd>?</kbd> shows this list. <kbd>Esc</kbd> closes it.</p><label class="tick"><input id="single" type="checkbox"> Use the single keys: / ? and 0 to 9</label></details></dialog>
+<dialog id="find" aria-label="Search Atlas"><div class="row"><input id="find-text" class="field" type="text" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" aria-label="Find a section, service, app or feature" placeholder="Find a section, service, app or feature" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="find-close" type="button">Close</button></div><div id="found" role="listbox" aria-label="Results"></div><p id="find-note" role="status"></p><details id="keys"><summary>Keyboard shortcuts</summary><p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens this. On a Mac, <kbd>⌘ K</kbd>.</p><p id="keys-ten"><kbd>1</kbd> to <kbd>9</kbd> and <kbd>0</kbd> open the first ten sections in order.</p><p id="keys-shown" hidden>The number keys open the sections in order.</p><p><kbd>?</kbd> shows this list. <kbd>Esc</kbd> closes it.</p><label class="tick"><input id="single" type="checkbox"> Use the single keys: / ? and 0 to 9</label></details></dialog>
 <script>
 /*GIGCHECK*/
 /*FIGURES*/
 /*PLAN*/
 /*BURBLE*/
+/*TODAY*/
 // The system's setting decides until the button is pressed. That choice is kept in this browser.
 // The older relayTheme value was saved without anyone choosing it, so it is not read.
 const systemLight=matchMedia('(prefers-color-scheme:light)')
@@ -232,7 +246,7 @@ let session=0, privateMode=globalThis.location?.hostname.endsWith('.ts.net')||fa
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n}
 const ws=$('#ws-content'), wm=$('#ws-message')
 // One symbol for each section and app. The name always stands beside it or is its label.
-const ICONS={Today:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Status:'M2 12h5l3-8 4 16 3-8h5',Services:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',Work:'M4 6l2 2 3-4M4 16l2 2 3-4M13 6h7M13 17h7',
+const ICONS={Pause:'M9 5v14M15 5v14',Play:'M7 4l13 8-13 8z',Today:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Status:'M2 12h5l3-8 4 16 3-8h5',Services:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',Work:'M4 6l2 2 3-4M4 16l2 2 3-4M13 6h7M13 17h7',
  Agents:'M8 5a3 3 0 1 1 0 .1M5 8v8m0 0a3 3 0 1 1-.1 0M8 19q11 0 11-10m-3-3a3 3 0 1 1 0 .1',Development:'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',Usage:'M4 18a9 9 0 1 1 16 0M12 15l4-6',Apps:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17 14v7m-3.5-3.5h7',
  Home:'M3 11l9-7 9 7v9H3zM10 20v-6h4v6',Network:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q8 9 0 18M12 3q-8 9 0 18',Records:'M2 5h8l2 3h10v12H2z',Chat:'M3 4h18v13H10l-5 4v-4H3z',More:'M4 7h16M4 12h16M4 17h16',
  'Job Search':'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0M12 13v3',Finance:'M3 19V5m0 14h18M6 14l5-5 4 3 6-7',GigCheck:'M2 15l3-8h14l3 8v4h-3v-2H5v2H2zM4 13h16M6 15h1m10 0h1',Burble:'M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 0 7z','Resale test':'M3 3h9l9 9-9 9-9-9zM7.5 7.5h.01'}
@@ -377,14 +391,14 @@ function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
  showStatus(null,why);showLive(null,why);showFuel(null,null,null,why);forgetFound()
  servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why)
- wm.textContent='Not updated. '+e.message;failed=e.message;drawOld()
+ wm.textContent='Not updated. '+e.message;failed=e.message;drawOld();if(tab==='Today')drawToday()
 }
 // A page left open must not keep an old all-clear on screen.
 let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text.
@@ -784,9 +798,9 @@ function readingForm(names){
  return box
 }
 // One section shows at a time. Status, the stop switch and approvals stay above all of them.
-const tabs=['Status','Services','Work','Agents','Development','Usage','Apps','Home','Network','Records'],EVERY=[...tabs]
+const tabs=['Today','Apps','Development','Agents','Status','Services','Work','Usage','Home','Network','Records'],EVERY=[...tabs]
 // The ones a phone keeps along the bottom. The rest wait behind More.
-const main=['Status','Services','Work','Home']
+const main=['Today','Apps','Development','Agents']
 const offered=d=>JSON.stringify([d.practice,d.sections,d.apps])
 // Atlas says which sections this sign-in gets. An answer without the list draws them all, as before.
 function layOut(d){
@@ -794,12 +808,12 @@ function layOut(d){
  document.body.classList.toggle('bare',bare)
  if(bare)plainSignIn()
  tabs.splice(0,tabs.length,...(d.sections||EVERY))
- main.splice(0,main.length,...(bare?['Status','Apps','Development','Services']:['Status','Services','Work','Home']))
+ main.splice(0,main.length,...['Today','Apps','Development','Agents','Status','Services'].filter(t=>tabs.includes(t)).slice(0,4))
  offerChat()
- $('#keys-ten').hidden=bare;$('#keys-shown').hidden=!bare
- if(!tabs.includes(tab))tab='Status'
+ $('#keys-ten').hidden=tabs.length<10;$('#keys-shown').hidden=tabs.length>9
+ if(!tabs.includes(tab))tab=tabs[0]
 }
-let tab='Status',appsLoaded=false
+let tab='Today',appsLoaded=false
 const featuresBox=el('div',''),changesBox=el('div',''),changeFormBox=el('div',''),changesOf=new Map()
 const appsBox=el('div',''),sampleBox=el('div',''),samples=el('div','')
 const servicesBox=el('div',''),serviceFormBox=el('div',''),histories=new Map()
@@ -816,6 +830,7 @@ function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
  const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs',at=name===tab?$('#tabs').scrollTop:-1
  if(tab==='Agents'&&name!==tab)lostAgents()
+ const back=name==='Today'&&name!==tab;if(back)daily.all=false
  // Work and Development share one list. Coming from elsewhere, what is left of it is old.
  if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
  tab=name
@@ -828,7 +843,8 @@ function showTab(name){
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
  if(bare&&overview)showTag()
- return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ if(tab==='Today')turnMesh()
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 // Where the owner is, above the page, and the side folded while an app is open.
 let appOpen='',inApp=false,appMenu=false
@@ -1099,7 +1115,7 @@ async function loadWays(){
  }catch(e){if(old())return;ways.error=e.message}
  if(crew.pick===id&&JSON.stringify([ways.versions,ways.error])!==was)drawTalk()
 }
-const openJobs=id=>crew.tasks.filter(t=>t.agent===id&&!['accepted','cancelled'].includes(t.status))
+const openJobs=id=>crew.tasks.filter(t=>(t.agent||overview.attempts.findLast(a=>a.task===t.id)?.agent)===id&&!['accepted','cancelled'].includes(t.status))
 // In words: [state, whether the owner must act, why]. Those that need the owner go first, then the newest.
 const MODES={normal:'Normal',gaming:'Gaming',idle:'Idle',maintenance:'Maintenance'}
 const held=m=>m.held.reduce((n,h)=>n+h.tasks.length,0)
@@ -1159,10 +1175,18 @@ function taskRow(t){
  const [state,,why]=jobState(t),last=overview.attempts.filter(a=>a.task===t.id).at(-1)
  return item(t.title,state,why&&why+'.',last?'Last try '+(last.recorded_at?moment(last.recorded_at):'at an unknown time')+': '+last.evidence:'Not tried yet.',t.id+' · revision '+t.revision)
 }
+// What the owner can decide about a job that waits for them. Used where Work is hidden, so the decision is never out of reach.
+function deciding(t){
+ if(!overview.identity.scopes.includes('owner')||overview.controls?.stopped||!jobState(t)[1])return []
+ const post=(path,more)=>()=>api('tasks/'+t.id+'/'+path,{revision:t.revision,...more}),stop=action('Cancel task',post('cancel'));stop.className=''
+ return [...(t.status==='review'?[action('Accept reviewed result',post('accept'))]:[]),...(t.held&&t.status==='failed'?[action('Let it continue',post('continue'))]:[]),
+  ...(['ready','failed'].includes(t.status)&&t.max_attempts!=null&&t.attempts>=t.max_attempts&&t.max_attempts<20?[action('Allow one more attempt',post('limits',{max_attempts:t.max_attempts+1}))]:[]),stop]
+}
 function jobList(id){
+ const here=!tabs.includes('Work')
  const mine=openJobs(id).reverse().map(t=>[t,...jobState(t)]),rows=[...mine.filter(r=>r[2]),...mine.filter(r=>!r[2])],can=s=>overview.identity.scopes.includes(s)
- return [el('h3','Open jobs'),...rows.slice(0,10).map(([t,state,,why])=>item(t.title,state,t.id+(t.trial?' · trial of version '+t.trial:'')+(t.priority<5?' · before other jobs':t.priority>5?' · after other jobs':''),why&&why+'.')),
-  el('p',!rows.length?'None.':(rows.length>10?'And '+(rows.length-10)+' more. ':'')+(can('owner')?'Accept or cancel them in Work.':can('task')?'Cancel them in Work.':'Work lists every job.'))]
+ return [el('h3','Open jobs'),...rows.slice(0,10).map(([t,state,,why])=>{const box=item(t.title,state,t.id+(t.trial?' · trial of version '+t.trial:'')+(t.priority<5?' · before other jobs':t.priority>5?' · after other jobs':''),why&&why+'.');if(here)box.append(...deciding(t));return box}),
+  el('p',!rows.length?'None.':(rows.length>10?'And '+(rows.length-10)+' more. ':'')+(here?'':can('owner')?'Accept or cancel them in Work.':can('task')?'Cancel them in Work.':'Work lists every job.'))]
 }
 async function loadTalk(more=0){
  const current=session,mine=++crew.asked,key=crew.pick,[one,other]=key.split(' '),old=()=>current!==session||mine!==crew.asked
@@ -2355,7 +2379,7 @@ async function finSend(path,body,done,key,said){
  try{
   const r=await api('ledger/edit/'+path,{version:fin.data.edit?.version,...body})
   if(current!==session)return
-  fin.form=fin.shut=null;fin.said=r.changed===0?'Nothing was changed. Atlas already holds this.':done
+  daily.money=null;fin.form=fin.shut=null;fin.said=r.changed===0?'Nothing was changed. Atlas already holds this.':done
   await finAgain(key)
  }catch(e){
   if(current!==session)return
@@ -2967,7 +2991,7 @@ const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readi
 const MARKED=/· (includes )?sample data/
 const marked=()=>[statusBox,$('#hosts'),...ws.children].some(n=>!n.hidden&&MARKED.test(n.textContent))
 // GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
-function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',hunt.data?.held&&'Job Search',fin.data?.records&&'Finance',bur.data?.places.length&&'Burble',(resale.data?.items.length||resale.data?.usual.revision>1)&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',(resale.data?.items.length||resale.data?.usual.revision>1)&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)
@@ -2999,6 +3023,154 @@ async function sampleReadings(){
  await api('status/report',{reading:{...base,id:'sample-computer',payload:{condition:'up',cpu_pct:16,memory_pct:44,disk_pct:72,uptime_s:400000,services:[{name:'atlas',state:'running'}],
   backup:{result:'success',completed_at:old,target_hours:48,restore_verified:true,restore_at:old}}}})
 }
+// Today (ORBIT-01). today.js works out what is said. This reads the parts, draws them and leads to what is named.
+const todayBox=el('div',''),dayBox=el('div',''),hero=el('section',''),heroSaid=el('div',''),mesh=el('canvas',''),pause=el('button','')
+const daily={data:null,read:'',parts:{},why:{},asked:0,drawn:'',all:false,money:null}
+todayBox.id='today';hero.className='hero';dayBox.className='day-cards';mesh.setAttribute('aria-hidden','true');pause.type='button';pause.className='motion'
+hero.append(mesh,heroSaid,pause);todayBox.append(hero,dayBox)
+const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),sameDay=t=>new Date(t*1000).toDateString()===new Date().toDateString(),when=t=>t==null?'at an unknown time':sameDay(t)?'at '+clock(t):moment(t)
+const lastOf=id=>[...ws.children].find(n=>n.task===id)?.previousElementSibling
+function goApp(name,then){goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b})}
+function goFeature(id){opened.add(id);goTo('Development',()=>[...featuresBox.children].find(n=>n.feature===id)?.firstChild)}
+// Each row leads to the thing itself, where its buttons are. Today decides nothing.
+function goNeed(n){
+ if(n.kind==='feature')return goFeature(n.id)
+ if(n.kind==='change')return goChange(n.change)
+ if(n.kind==='task'&&!tabs.includes('Work'))return n.agent&&tabs.includes('Agents')?goAgent(n.agent):null
+ if(n.kind==='task')return goTo('Work',()=>{const r=lastOf(n.id);if(r)r.tabIndex=-1;return r})
+ if(n.kind==='job')return goApp('Job Search',()=>{if(!hunt.parts)return null;openPosting(n.id);return hunt.parts.posting.querySelector('button')})
+ if(n.kind==='approval'){const p=[...controlBox.children].find(p=>p.textContent.includes(n.title.replace(/^Allow /,'')));(p?.nextElementSibling||controlBox.firstChild)?.focus();return}
+ goTo('Work')
+}
+// Not every sign-in has the section a row would lead to. Then the row only says it.
+const leads=n=>!['task','schedule'].includes(n.kind)||tabs.includes('Work')||!!n.agent&&tabs.includes('Agents'),way=n=>leads(n)?()=>goNeed(n):null
+const NEEDICON={approval:'Agents',feature:'Development',change:'Development',task:'Work',job:'Job Search',schedule:'Records'}
+// One row that leads somewhere: a symbol, what it is, one line about it and its state.
+function dayRow({key,symbol,title,line,state,tone='',go,more}){
+ const b=el(go?'button':'div',''),words=el('span',''),s=el('em',state);if(go)b.type='button';b.className='day-row '+tone;b.key=key;b.onclick=go
+ words.append(el('b',title),...[line,more].filter(Boolean).map(t=>el('small',t)))
+ if(symbol){const i=el('i','');i.append(icon(symbol));b.append(i)}
+ b.append(words,s);return b
+}
+function dayCard(title,count,link,...rows){
+ const box=el('div',''),top=el('div',''),h=el('h2',title);box.className='day-card';top.className='row'
+ if(count!=null){h.append(' ');const n=el('span',String(count));n.className='much';h.append(n)}
+ top.append(h);if(link){const b=el('button',link[0]);b.type='button';b.key='all '+title;b.onclick=link[1];top.append(b)}
+ box.append(top,...rows);return box
+}
+const plainRow=t=>{const p=el('p',t);p.className='none';return p}
+const AGENT={working:'Working',silent:'No answer','needs you':'Needs you',waiting:'Waiting',idle:'Idle',off:'Off',unknown:'Unknown'}
+function agentLine(a){
+ if(a.job)return (a.job.title)+(a.state==='working'?' · since '+clock(a.job.since):a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
+ return a.why||(a.last?'Last: '+(a.last.outcome==='passed'?'passed ':a.last.outcome+' ')+when(a.last.recorded_at):a.state==='off'?'Switched off':'No job yet')
+}
+// Made-up work says so in its row. Without the practice parts nothing else on the page would.
+const sample=n=>n.simulated||n.kind==='task'&&bare?'Simulated · ':''
+function drawToday(){
+ if(!overview)return
+ const owner=overview.identity.scopes.includes('owner'),p=daily.parts,now=new Date(),lost=!!failed
+ // Not read yet and could not be read are both unknown. Only the words differ.
+ const wait=k=>!(k in p)&&!lost
+ const t=AtlasToday.today({o:daily.data||overview,features:p.features??null,changes:p.changes?.changes??null,projects:p.changes?.projects,due:p.due?.due??null,state:jobState,lost,now:+now,bare,owner})
+ const reading=wait('features')||owner&&(wait('changes')||wait('due')),greet=AtlasToday.greeting(now.getHours())
+ const said=JSON.stringify([t,p.due,p.money,daily.why,lost&&failed,daily.read,daily.all,greet,now.toDateString(),reading,wait('money')])
+ if(said===daily.drawn&&dayBox.children.length)return
+ daily.drawn=said
+ const held=todayBox.contains?.(document.activeElement)&&document.activeElement.key
+ // The briefing: how old this is, what needs a look, and the way to the first of it.
+ const date=el('small',now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+(lost?'last read '+daily.read:'read '+daily.read)),h1=el('h1','Good '),i=el('i',greet+'.'),counts=el('div','');h1.append(i);counts.className='counts'
+ const count=(text,key,go,tone)=>{const b=el('button',text);b.type='button';b.key=key;b.className=tone||'';b.onclick=go;counts.append(b)}
+ const some=t.waiting>4&&!daily.all,list=()=>{daily.all=true;drawToday();const n=dayBox.firstChild?.querySelector?.('.day-row,p');if(n){if(n.tagName!=='BUTTON')n.tabIndex=-1;n.focus({preventScroll:true});n.scrollIntoView({block:'center'})}}
+ count(t.waiting?(t.sure||reading?'':'At least ')+t.waiting+(t.waiting===1?' needs a look':' need a look'):reading?'Reading…':t.sure?'Nothing needs a look':'Unknown what needs a look','count needs',list,t.waiting?'hot':'')
+ count(t.working==null?'Agents unknown':many(t.working,'agent')+' working','count agents',()=>goTo(tabs.includes('Agents')?'Agents':'Development'),t.working?'on':'')
+ count(t.blocked==null?(wait('features')?'Development…':'Development unknown'):t.blocked?many(t.blocked,'feature')+' blocked':'No feature blocked','count blocked',()=>{const n=[...dayBox.querySelectorAll?.('.day-row')||[]].find(n=>n.key==='progress '+t.features?.[0]?.id);t.blocked&&n?(n.focus({preventScroll:true}),n.scrollIntoView({block:'center'})):goTo('Development')},t.blocked?'hot':'')
+ const first=t.needs[0],go=el('button',first?'Start review':'');go.type='button';go.className='solid';go.key='start';go.onclick=()=>goNeed(first)
+ const lead=el('p',lost?'Atlas could not be read again. '+failed:first?first.title+(first.line?'. '+first.line:'')+(/[.?!]$/.test(first.line||'')?'':'.'):reading?'Reading what is new.':!t.sure?'A part is not known, so this may not be all.':t.proven?'Last proven: '+t.proven.title+'. '+t.proven.line+' '+when(t.proven.at)+'.':'Nothing waits for you. No proven outcome is recorded yet.')
+ heroSaid.replaceChildren(date,h1,counts,lead,...(first&&leads(first)?[go]:[]))
+ // What needs a look, the most pressing first.
+ const needs=dayCard('Needs attention',t.waiting||null,null,...t.needs.slice(0,some?3:undefined).map(n=>dayRow({key:n.key,symbol:NEEDICON[n.kind],title:n.title,line:sample(n)+n.line,state:n.state,tone:n.rank===2||n.late?'hot':'',go:way(n)})),
+  ...(some?[Object.assign(el('button','Show all '+t.waiting),{type:'button',key:'all needs',onclick:list})]:[]),
+  ...(t.waiting?[]:[plainRow(reading?'Reading…':t.sure?'Nothing waits for you.':'Unknown.')]),
+  ...(t.sure||reading?[]:[plainRow([lost&&'This is from '+daily.read+'.',...[['features','Features'],['changes','Open changes'],['due','Follow-ups']].map(([k,name])=>daily.why[k]&&name+' could not be read. '+daily.why[k]),t.changes?.unread?.length&&'What is open now is not known for '+t.changes.unread.join(', ')+'.'].filter(Boolean).join(' ')||'A part could not be read.')]))
+ needs.classList?.add('wide')
+ const share=f=>{const box=el('span',''),bar=el('span','');box.className='share';for(let i=0;i<Math.min(f.total,24);i++)bar.append(Object.assign(el('i',''),{className:i<Math.round(f.proven/f.total*Math.min(f.total,24))?'got':''}));bar.setAttribute('aria-hidden','true');box.append(bar,el('small',f.proven+' of '+many(f.total,'check')+' proven'));return box}
+ const featureRow=f=>{const b=dayRow({key:'progress '+f.id,title:f.title,line:(f.blocked?'Blocked: '+f.blocked+'. ':'')+f.next+(f.next.endsWith('.')?'':'.'),state:sentence(f.stage),tone:f.blocked?'hot':'',go:()=>goFeature(f.id),more:[f.simulated&&'Sample',f.agents.length&&f.agents.join(', ')+' at work',f.changed&&'changed '+when(f.changed)].filter(Boolean).join(' · ')});if(f.total)b.children[0].append(share(f));return b}
+ // Every blocked feature is listed, because the count above leads here.
+ const shownF=Math.max(4,t.blocked||0)
+ const c=t.changes,named2=new Set(t.needs.map(n=>n.key)),rest=(c?.list||[]).filter(x=>!named2.has('change:'+x.repo+'#'+x.number))
+ const development=dayCard('Development',null,['All development',()=>goTo('Development')],
+  ...(t.features?t.features.slice(0,shownF).map(featureRow):[plainRow(wait('features')?'Reading the features…':'The features could not be read. '+(daily.why.features||''))]),...(t.features?.length>shownF?[plainRow('And '+many(t.features.length-shownF,'more feature','more features')+'.')]:[]),
+  ...(c?.open?[...(t.features?.length?[]:rest.slice(0,4).map(x=>dayRow({key:'open '+x.repo+x.number,title:x.title,line:sample(x)+x.repo+' #'+x.number,state:changeState(x),go:()=>goChange(x)}))),plainRow(many(c.open,'open change')+': '+[c.failed&&c.failed+' failed',c.ready&&c.ready+' ready for you',(c.open-c.failed-c.ready)&&(c.open-c.failed-c.ready)+' waiting or in draft'].filter(Boolean).join(', ')+'.')]:c&&!c.unread.length&&t.features?.length===0?[plainRow('No feature is under way and no change is open.')]:t.features?.length===0?[plainRow(owner&&!c&&!wait('changes')?'No feature is under way. The open changes could not be read.':'No feature is under way.')]:[]))
+ const crewCard=dayCard('Agents',null,tabs.includes('Agents')?['All agents',()=>goTo('Agents')]:null,...t.agents.slice(0,5).map(a=>dayRow({key:'agent '+(a.id||a.name),title:a.name,line:agentLine(a),state:AGENT[a.state],tone:{working:'on','needs you':'hot',silent:'hot'}[a.state]||'',more:a.job?.feature&&'For '+a.job.feature,go:a.id&&tabs.includes('Agents')?()=>goAgent(a.id):tabs.includes('Work')?()=>goTo('Work'):null})),
+  ...(t.agents.length>5?[plainRow('And '+(t.agents.length-5)+' more.')]:t.agents.length?[]:[plainRow('No agent is added yet.')]),...(lost?[plainRow('Whether one works now is unknown.')]:[]),...(t.agents.length?[plainRow('Simulated: only a pretend AI can run.')]:[]))
+ const cards=[needs,development,crewCard]
+ if(owner){
+  const d=p.due,m=p.money
+  cards.push(dayCard('Coming up',null,['Job Search',()=>goApp('Job Search')],...(!d?[plainRow(wait('due')?'Reading the follow-ups…':'The follow-ups could not be read. '+(daily.why.due||''))]:!d.held?[plainRow('Job Search holds no records yet.')]:t.soon.length?t.soon.slice(0,4).map(x=>dayRow({key:'job:'+x.id,symbol:'Job Search',title:x.next_action||'Follow up',line:x.title+' at '+x.company,state:dayText(x.day).replace(/, \d{4}$/,''),go:()=>goNeed({kind:'job',id:x.id})})):[plainRow('No next step is due in the coming week.')])),
+   dayCard('Cash less cards',null,['Finance',()=>goApp('Finance')],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
+ }
+ cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:sample(x)+x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:way(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
+ cards.at(-1).classList?.add('wide')
+ dayBox.replaceChildren(...cards)
+ if(held){const n=[...todayBox.querySelectorAll('button')].find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}
+ drawMesh()
+}
+// The figures take a moment to work out, so they are kept for ten minutes and for the day.
+async function readMoney(){
+ const kept=daily.money;if(kept&&kept.day===today()&&Date.now()-kept.at<6e5)return kept.said
+ const d=await api('ledger/screen',undefined,false,60);if(!d.records)return {held:false}
+ const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date();let f
+ try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;f=FinanceFigures.figures(files,null,{now})}
+ const newest=f.transactions.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,'')
+ const said={held:true,value:f.accounts.value?.position??null,newest,look:f.attention.items.slice(0,2).map(i=>i.text)}
+ daily.money={said,day:today(),at:Date.now()};return said
+}
+// The overview and when it was read belong together, whichever section is open.
+function daySeen(data){daily.data=data;daily.read=clock(Date.now()/1000)}
+async function loadToday(){
+ const current=session,mine=++daily.asked,old=()=>current!==session||mine!==daily.asked
+ drawToday()
+ const ask=async(name,read)=>{try{const v=await read();if(old())return;daily.parts[name]=v;delete daily.why[name]}catch(e){if(old())return;daily.parts[name]=null;daily.why[name]=e.message}drawToday();if(name==='due'||name==='money')showTag()}
+ await Promise.all([ask('features',async()=>(await api('features',undefined,false,10)).features),...(overview.identity.scopes.includes('owner')?[ask('changes',()=>api('changes',undefined,false,10)),ask('due',()=>api('job-search/due?day='+today(),undefined,false,10)),ask('money',readMoney)]:[])])
+}
+function forgetToday(){daily.asked++;Object.assign(daily,{data:null,read:'',parts:{},why:{},drawn:'',all:false,money:null});heroSaid.replaceChildren();dayBox.replaceChildren()}
+// The drawing is only decoration. It rests out of sight, when paused and when the system asks for less motion, and says nothing about activity.
+const calm=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)'),spin={on:true,seen:false,at:0,last:0,frame:0}
+try{spin.on=localStorage.atlasMotion!=='off'}catch{}
+const moves=()=>spin.on&&spin.seen&&!calm?.matches&&!document.hidden&&tab==='Today'
+function showPause(){pause.hidden=!!calm?.matches;pause.textContent=spin.on?'Pause the drawing':'Move the drawing';pause.title=pause.textContent;const box=icon(spin.on?'Pause':'Play');pause.prepend?.(box)}
+pause.onclick=()=>{spin.on=!spin.on;try{localStorage.atlasMotion=spin.on?'on':'off'}catch{}showPause();turnMesh()}
+function drawMesh(){
+ const w=mesh.clientWidth,h=mesh.clientHeight,g=mesh.getContext?.('2d');if(!w||!g)return
+ const d=Math.min(2,devicePixelRatio||1),t=spin.at,{sin,cos,PI}=Math;let seed=7;const random=()=>(seed=(seed*16807)%2147483647)/2147483647
+ if(mesh.width!==Math.round(w*d)||mesh.height!==Math.round(h*d)){mesh.width=Math.round(w*d);mesh.height=Math.round(h*d)}
+ g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h)
+ const s=Math.min(w*.245,h*.83);g.translate(w*(w<560?.857:.773),h*.5);g.rotate(-.34)
+ for(let i=0;i<190;i++){const x=(random()-.5)*w*1.1,y=(random()-.5)*h*1.6;g.fillStyle='rgba(208,217,255,'+Math.max(0,random()*.5+.12*sin(t+i))+')';g.fillRect(x,y,1.3,1.3)}
+ g.globalCompositeOperation='lighter'
+ for(let j=0;j<80;j++){
+  const v=j/79*PI*2,strong=j%8===0;g.beginPath()
+  for(let i=0;i<=144;i++){const a=i/144*2*PI,k=a*3+v+t*.45,r=.74+.155*cos(k)+.075*sin(a*2+t*.33);g.lineTo(s*(r*cos(a)+.055*sin(k)),s*(.64*r*sin(a)+.21*sin(k)+.12*cos(a*2+t*.4)))}
+  g.strokeStyle='rgba('+Math.round(115+65*cos(v))+','+Math.round(120+92*sin(v))+',244,'+(strong?.61:.24)+')';g.lineWidth=strong?.94:.66;g.stroke()
+ }
+ for(let i=0;i<3;i++){
+  const rx=s*(1.13+i*.14),ry=s*(.38+i*.103),q=t*(.25-.04*i)+[.5,2.76,4.6][i],x=rx*cos(q),y=ry*sin(q)
+  g.save();g.rotate(i*.36-.18);g.beginPath();g.ellipse(0,0,rx,ry,0,0,7);g.lineWidth=.72;g.strokeStyle='#b1cfff59';g.stroke()
+  const glow=g.createRadialGradient(x,y,0,x,y,18);glow.addColorStop(0,'#a6bfffaa');glow.addColorStop(1,'#869aff00');g.fillStyle=glow;g.fillRect(x-18,y-18,36,36)
+  g.beginPath();g.arc(x,y,i?2.7:3.8,0,7);g.fillStyle='#eef9ff';g.fill();g.restore()
+ }
+ g.globalCompositeOperation='source-over'
+}
+function turnMesh(){
+ if(spin.frame||!moves())return
+ spin.last=0
+ const step=now=>{if(!moves()){spin.frame=0;return}if(now-spin.last>32){if(spin.last)spin.at+=Math.min(60,now-spin.last)/1000;spin.last=now;drawMesh()}spin.frame=requestAnimationFrame(step)}
+ spin.frame=requestAnimationFrame(step)
+}
+if(globalThis.IntersectionObserver)new IntersectionObserver(all=>{spin.seen=all.at(-1).isIntersecting;turnMesh()}).observe(hero)
+if(globalThis.ResizeObserver)new ResizeObserver(drawMesh).observe(mesh)
+calm?.addEventListener('change',()=>{showPause();turnMesh()});document.addEventListener('visibilitychange',turnMesh)
+showPause()
 let asks=0,drawn=0
 async function refresh(){
  const current=session,asked=++asks,data=await api("overview",undefined,false,10)
@@ -3013,9 +3185,11 @@ async function refresh(){
  showStatus(data.status,null,shownDevice(data))
  showControls(data)
  ws.replaceChildren()
+ daySeen(data);daily.money=null;ws.append(todayBox)
  let placed=0
  // Everything added since the last call belongs to this section.
  const place=name=>{const all=[...ws.children];for(const n of all.slice(placed)){n.section=name;n.hidden=name!==tab}placed=all.length}
+ place('Today')
  if(overview.alerts)ws.append(...alertView(overview.alerts,overview.status?.sources||[],can('owner')))
  if(can('owner')){ws.append(pushBox);showPush()}
  if(overview.history?.length)ws.append(...historyView(overview.history))
@@ -3306,8 +3480,6 @@ fetch('/v1/health',{cache:'no-store'}).then(r=>r.json()).then(r=>{chat.on=r.live
 function offerChat(){
  const yes=chat.on&&!!overview?.identity.scopes.includes('owner'),at=tabs.indexOf('Chat')
  if(yes&&at<0)tabs.push('Chat');if(!yes&&at>=0)tabs.splice(at,1)
- // Without practice parts the bar has no Home for Chat to take the place of, so Chat waits behind More.
- if(!bare)main[3]=yes?'Chat':'Home'
 }
 const outside_link=(text,to)=>{const a=el('a',text);a.href=to;a.target='_blank';a.rel='noopener noreferrer';return a}
 function chatButton(text,work,look=''){
@@ -3527,7 +3699,7 @@ let hidAt=0
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>6e4&&overview)hideChanges()})
 document.addEventListener('visibilitychange',()=>{if(tab==='Chat'&&overview&&!document.hidden)loadChat()})
 // Search. It only moves around the page: nothing it lists changes, starts or stops anything on the server.
-const find=$('#find'),words=$('#find-text'),about={Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}
+const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisions agents working blocked briefing',Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}
 let things=[],hits=[],picked=0,asking=0,going=0,shutAt=-1e9,outside=false,single=true
 try{single=(localStorage.atlasSingleKeys??localStorage.relaySingleKeys)!=='off'}catch{}
 // The second press of a double tap, or a held Enter, must not reach what was under the search. That could be the stop switch.
@@ -3553,7 +3725,7 @@ function goAgent(id){
 function fixedThings(){
  const row=(name,kind,run,extra='')=>({name,kind,run,extra})
  return [...tabs.map((t,i)=>row(t,'section '+(i+1),()=>goTo(t),about[t])),
-  ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Resale test']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===a);if(b&&b.ariaCurrent!=='true')b.click();return b}))),
+  ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Resale test']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goApp(a))),
   row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();$('#theme').focus()},'theme'),
   ...($('#menu').getClientRects().length?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
   ...[...controlBox.children].filter(b=>/^(Stop all|Resume) work$/.test(b.textContent)).map(b=>row('Go to '+b.textContent,'button',()=>[...controlBox.children].find(x=>x.textContent===b.textContent)?.focus(),'emergency'))]
@@ -3626,7 +3798,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
+ $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')

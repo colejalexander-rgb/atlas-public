@@ -31,8 +31,8 @@ def private_view(pw):
             assert page.locator("#token").get_attribute("type")=="password" and page.locator("#token").input_value()=="", "A refused sign-in stays readable"
             # Copied on a phone, with a space in front and a line end after.
             page.locator("#token").fill("  "+phone+" \t")
-            page.locator("#connect").click()
-            page.locator("#tabs").get_by_text("Work",exact=True).click()
+            page.locator("#connect").click(); page.get_by_text("Signed in to Atlas").wait_for()
+            tab(page,"Work").click()
             page.get_by_text("Create sample task").wait_for()
             for text in ("Turn the light on","Restart the desktop","Practice: pretend to be the sensors","View recent events (owner)","List identities"): assert page.get_by_text(text,exact=True).count()==0, text
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), "Private page scrolls sideways"
@@ -84,10 +84,10 @@ with tempfile.TemporaryDirectory() as d:
             page.locator("#connect").click()
             page.get_by_text("Signed in to Atlas").wait_for()
             def go(name): tab(page,name).click()
-            # Status comes first, and says unknown until something reports.
+            # The state stands above Today, and says unknown until something reports.
             page.locator("#status").get_by_text("No host has reported yet.").wait_for()
             assert not page.locator("#token").is_visible() and not page.locator("#show-token").is_visible()
-            page.get_by_text("Send sample readings").click()
+            go("Status"); page.get_by_text("Send sample readings").click()
             # A healthy computer is no all-clear while the desktop has no reading.
             page.locator("#hosts").get_by_text("sample-computer",exact=False).wait_for()
             page.locator("#status").get_by_text("No current desktop reading for Windows, network",exact=False).wait_for()

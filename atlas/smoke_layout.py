@@ -79,18 +79,18 @@ with tempfile.TemporaryDirectory() as d:
                 if f["tag"]=="BODY": continue
                 if f["text"]==first: break
                 first = first or f["text"]; reached[f["text"]] = f
-            for want in ("Stop all work","Status","Work","More","Send sample readings","Disconnect"):
+            for want in ("Stop all work","Today","Development","More","All agents","Disconnect"):
                 if want not in reached: found.append(f"keyboard never reaches {want}: {list(reached)}")
             note("keyboard",[f"no visible focus on {t}" for t,f in reached.items() if not f["seen"]])
             def press(name): tab(page,name).focus(); page.keyboard.press("Enter")
-            page.get_by_text("Send sample readings").press("Enter"); page.locator("#hosts").get_by_text("sample-computer").wait_for()
+            press("Status"); page.get_by_text("Send sample readings").press("Enter"); page.locator("#hosts").get_by_text("sample-computer").wait_for()
             press("Work"); page.get_by_text("Create sample task").press("Enter"); page.get_by_text("Record sample pass").press("Enter")
             page.get_by_text("Accept reviewed result").wait_for()
             if not lands(page,"n!==document.body"): found.append("keyboard: focus is lost after an action")
             press("Development"); page.get_by_text("Choose the projects").press("Enter"); page.get_by_text("Add sample changes").press("Enter"); page.locator(".change summary",has_text="Remember the last filter").press("Enter"); page.get_by_text("Add the JOB-02 sample").press("Enter"); page.locator("#ws-content summary",has_text="JOB-02").press("Enter"); page.get_by_text("What blocks completion").wait_for()
             press("Services"); page.get_by_text("Add sample services").press("Enter"); page.locator(".service summary",has_text="Sample GigCheck").press("Enter"); page.get_by_text("History of Sample GigCheck").press("Enter"); page.get_by_text("Day by day (UTC)").wait_for(); page.get_by_text("Add or change a service").press("Enter")
             press("Apps"); page.locator("#apps").wait_for()
-            if page.evaluate(FOCUS)["text"]!="More": found.append("keyboard: focus leaves the section button after choosing it")
+            if page.evaluate(FOCUS)["text"]!="Apps": found.append("keyboard: focus leaves the section button after choosing it")
             # The DNS box is redrawn at every check. Older days that are open stay open, with the keyboard still on them.
             press("Network"); page.evaluate(DNS); page.locator("summary",has_text="Older days of sample").press("Enter"); page.get_by_text("day 9",exact=True).wait_for(); page.wait_for_timeout(50); page.evaluate(DNS)
             page.set_viewport_size({"width":390,"height":300})   # short, so the summary is well out of view
@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as d:
                 page.set_viewport_size({"width":width,"height":844})
                 for theme in ("light","dark"):
                     if page.locator("body.light").count()!=(theme=="light"): page.click("#theme")
-                    for name in ("Status","Services","Work","Agents","Development","Usage","Apps","Home","Network","Records"):
+                    for name in ("Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network","Records"):
                         tab(page,name).click()
                         note(f"{width} {theme} {name}",page.evaluate(PLACES))
                         for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):

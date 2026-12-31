@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory() as d, atlas(d,ai) as url, browser() as b:
           page.evaluate(f"scrollTo(0,{at})"); place = page.evaluate("(()=>{const w=document.querySelector('.writer').getBoundingClientRect(),t=document.querySelector('#tabs').getBoundingClientRect();return [w.top,w.bottom,innerWidth<700?t.top:innerHeight]})()")
           expect(place[0]>0 and place[1]<=place[2]+1,f"the writer is out of reach at {width} {theme}: {place}")
         if width in (390,1440): picture(page,f"chat-{width}-{theme}")
-    page.set_viewport_size(dict(width=390,height=844)); expect([t for t in page.locator("#tabs button:not(.extra)").all_inner_texts()]==["Status","Services","Work","Chat","More"],"the phone's bar: "+str(page.locator("#tabs button:not(.extra)").all_inner_texts()))
+    page.set_viewport_size(dict(width=390,height=844)); expect([t for t in page.locator("#tabs button:not(.extra)").all_inner_texts()]==["Today","Apps","Development","Agents","More"],"the phone's bar: "+str(page.locator("#tabs button:not(.extra)").all_inner_texts()))
     # The phone: resume, write, and close the page while it is written.
     page.get_by_role("button",name="Resume ChatGPT").click(); page.get_by_role("heading",name="ChatGPT is paused").wait_for(state="detached"); ai.go.clear(); write(page,"Written while away"); page.get_by_text("Writing…").wait_for()
     page.screenshot(path=os.environ["ATLAS_SHOTS"]+"/chat-phone-screen.png") if os.getenv("ATLAS_SHOTS") else None

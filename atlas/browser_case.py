@@ -27,9 +27,11 @@ def comes(read,want,seconds=8):
     while (seen := read())!=want and time.time()<end: time.sleep(.05)
     return seen
 
-def sign_in(page,url,token=TOKEN):
+def sign_in(page,url,token=TOKEN,to="Status"):
+    """Signed in, with one section open. Atlas itself opens on Today (to=None)."""
     page.set_default_timeout(8000); page.goto(url)
     page.fill("#token",token); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for()
+    if to: tab(page,to).click()
 
 def looks(page,widths=WIDTHS):
     """Every width in both themes, as (width, theme)."""

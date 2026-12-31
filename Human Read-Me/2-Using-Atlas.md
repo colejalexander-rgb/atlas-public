@@ -11,7 +11,7 @@ The pictures of Work and Home are from 29 December 2026, so a few newer boxes ma
 - [Open Atlas](#open-atlas)
 - [Words you will see everywhere](#words-you-will-see-everywhere)
 - [The parts that are always on screen](#the-parts-that-are-always-on-screen)
-- [The ten sections](#the-ten-sections)
+- [The sections](#the-sections)
 - [What only you can do](#what-only-you-can-do)
 - [If something looks wrong](#if-something-looks-wrong)
 
@@ -91,11 +91,11 @@ The second and third lines are needed only once. Leave the window open while you
 
 One section shows at a time. How you switch depends on the screen:
 
-- **On a phone,** Status, Services, Work and Home sit along the bottom of a practice copy, and **More** opens the other six. In the installed Atlas, Status, Apps, Development and, once a service is listed, Services sit there.
-- **On a computer,** all ten are in a menu on the left. The small button beside the name folds the menu to its symbols, and Atlas remembers your choice in that browser. In an app the menu folds by itself. Press the name **Atlas** to go back to the first page.
+- **On a phone,** Today, Apps, Development and Agents sit along the bottom, and **More** opens the others.
+- **On a computer,** all of them are in a menu on the left. The small button beside the name folds the menu to its symbols, and Atlas remembers your choice in that browser. In an app the menu folds by itself. Press the name **Atlas** to go back to Today.
 - **In between,** such as on a tablet, the menu on the left shows the symbols alone.
 
-![Atlas on a wide desktop screen. The ten sections are in a menu on the left with Work selected. The top shows All reporting and healthy and the Stop all work button, with the Work section below.](images/atlas-desktop.png)
+![Atlas on a wide desktop screen. The sections are in a menu on the left with Work selected. The top shows All reporting and healthy and the Stop all work button, with the Work section below.](images/atlas-desktop.png)
 
 **Search** at the top finds a section, a service, an app, a feature or an agent and takes you there. It never starts, stops or changes anything. Even "Go to Stop all work" only takes you to that button.
 
@@ -125,11 +125,26 @@ On sample data the machines are one pretend computer and the pretend desktop. If
 
 **Requests for approval** also appear here, with **Approve for 10 minutes** and **Deny**. You will see none on plain sample data, because only a second, limited sign-in can ask.
 
-## The ten sections
+## The sections
 
-This part describes a practice copy, which has all ten.
+This part describes a practice copy, which has all eleven.
 
-**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Status**, **Apps**, **Development** and **Records** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, and **Home** once a radio receiver has. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
+**An installed Atlas shows only real things.** Practice screens and buttons are switched off there. **Today**, **Apps**, **Development**, **Agents**, **Status** and **Records** are always listed. **Services** appears once a service is listed, **Network** once a resolver has reported, and **Home** once a radio receiver has. **GigCheck** appears in Apps once a shift is stored. A limited sign-in does not see Apps or Agents. To bring the practice parts back, set `ATLAS_PRACTICE` to `on`.
+
+### Today
+
+Atlas opens here. It says what needs you, who is working and how far development is.
+
+- **The three counts** at the top say how many things need a look, how many agents work now and how many features are blocked. Press one to go to what it counts. The line above them says when Atlas was last read.
+- **Needs attention** lists what waits for your decision, then follow-ups from Job Search that are due, then what failed. Press a row to go to the thing itself, where its buttons are. **Start review** opens the first one. Today itself decides nothing. In the installed Atlas there is no Work section, so a finished job is accepted or cancelled beside its agent, under **Open jobs**.
+- **Development** shows each feature that is under way: its stage, what is missing next and how many of its agreed checks are proven. A feature counts as **blocked** when a check failed, when the reviewer asked for changes, or when it waits for a review or for you. Below it stand the open changes at GitHub.
+- **Agents** says for each one whether it is working, waiting, idle or off, on what and since when. An agent counts as working only while Atlas holds a running job for it. **No answer** means that its time ran out without a word.
+- **Coming up** has the next steps due within a week, and **Cash less cards** has the figure from Finance with the date of its records. Only your own sign-in sees these two.
+- **Recent outcomes** lists what passed or failed last. **Proven** means that an independent review or your own acceptance stands behind it, not only a passed try.
+
+What could not be read says so and is never counted as zero. When Atlas cannot be reached, no agent reads as working.
+
+The moving drawing is only decoration and says nothing about activity. The button in its corner stops it. It also stands still when your device asks for less motion.
 
 ### Status
 
@@ -350,7 +365,7 @@ This is the paper trail.
 
 ### Chat
 
-This section appears only for you, and only once the chat is switched on. [HOST.md](../HOST.md) says how. On a phone it then takes the place of Home at the bottom, and Home moves behind **More**.
+This section appears only for you, and only once the chat is switched on. [HOST.md](../HOST.md) says how. On a phone it is behind **More**.
 
 - **Continue with ChatGPT** signs in with your own plan. Do it on the computer that runs Atlas.
 - Pick a model, write, and press **Send**. With a keyboard, Enter sends and Shift with Enter starts a new line.
