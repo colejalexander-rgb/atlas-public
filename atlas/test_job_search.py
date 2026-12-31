@@ -2,7 +2,7 @@
 import json, os, unittest
 from adapters.jobsearch import posting
 from api_case import ApiCase, lasting
-import storage, job_records, job_search, recovery
+import storage, job_copy, job_decisions, job_list, job_records, job_search, job_store, recovery
 
 T1,T2,T3 = (f"2026-12-{d}T10:00:00+00:00" for d in (10,20,28))
 def blank(kind_,**given): return {**dict.fromkeys(job_records.KINDS[kind_].model_fields),**given}
@@ -110,7 +110,7 @@ class Kept(ApiCase):
         self.scoped("helper","read","task","memory","home","report"); self.scoped("checker","read","review"); self.scoped("maker","worker")
         posts = {"import":dict(import_id="a",parts=1,as_of=T3,counts=dict(postings=0,decisions=0,passes=0,ratings=0,locals=0)),"import/part":dict(import_id="a",part=1,records="{}"),"import/finish":dict(import_id="a"),"find":dict(words="Seed Packer"),"settings":dict(revision=0,settings="{}"),"decide":dict(posting="x",version="x",change="{}"),"undo":dict(posting="x",version="x")}
         gets = ["","/due?day=2027-01-04","/records/postings","/postings/x","/settings"]
-        self.assertEqual({f"/v1/job-search{p}" for p in (*("/"+p for p in posts),"","/due","/records/{kind}","/postings/{id}")},{r.path for r in job_search.router.routes},"Try a new route here too")
+        self.assertEqual({f"/v1/job-search{p}" for p in (*("/"+p for p in posts),"","/due","/records/{kind}","/postings/{id}")},{r.path for module in (job_search,job_decisions,job_copy) for r in module.router.routes},"Try a new route here too")
         for who in ("helper","checker","maker"):
             for path in gets: self.get(who,"job-search"+path,403)
             for path,body in posts.items(): self.refused(403,who,"job-search/"+path,**body)
@@ -155,7 +155,7 @@ class Kept(ApiCase):
         self.assertEqual([([],"null"),([],"too far"),(["pay"],'["pay"]')],[(p["why"],p["reasons"]) for p in self.get("owner",f"job-search/postings/{1:012x}")["passes"]])
     def test_pay(self):
         """LIST-1. As the posting said it, and what the older app worked out says so. By hand: $20 an hour is 20 x 2,080 = $41,600 a year."""
-        def said(local=False,**p): return job_search.pay({**dict.fromkeys(("sal_min","sal_max","sal_source","salary_min","salary_max","salary_text","hourly_min","hourly_max","pay_source")),"local":local,**p})
+        def said(local=False,**p): return job_list.pay({**dict.fromkeys(("sal_min","sal_max","sal_source","salary_min","salary_max","salary_text","hourly_min","hourly_max","pay_source")),"local":local,**p})
         per_hour = ", worked out from hourly pay"
         for given,want in (
                 (dict(sal_min=41600,sal_max=52000,sal_source="$20 - $25 per hour"),("$41,600 to $52,000 a year"+per_hour,"$20 - $25 per hour")),
@@ -182,7 +182,7 @@ class Kept(ApiCase):
         def now(): return self.get("owner","job-search/settings")
         def why():
             with storage.db(False) as c:
-                with self.assertRaises(Exception) as e: job_search.settings(c)
+                with self.assertRaises(Exception) as e: job_store.settings(c)
             return e.exception.detail
         self.assertEqual(dict(revision=0,settings=None,problem="The Job Search settings are missing"),now()); self.assertIn("missing",why())
         def wrong(change): s = own(); change(s); return json.dumps(s)
@@ -194,7 +194,7 @@ class Kept(ApiCase):
         self.ok("owner","job-search/settings",revision=0,settings=json.dumps(given))
         self.assertEqual(json.dumps(given),json.dumps(now()["settings"]),"The first job family wins, so the order is kept")
         self.assertIn("changed",self.refused(409,"owner","job-search/settings",revision=0,settings=json.dumps(own())))
-        with storage.db(False) as c: self.assertEqual(given,job_search.settings(c))
+        with storage.db(False) as c: self.assertEqual(given,job_store.settings(c))
         self.sql("UPDATE job_settings SET data=replace(data,'\"floor\"','\"flour\"')")
         self.assertIn("pay lacks floor",now()["problem"]); self.assertIsNone(now()["settings"]); self.assertIn("no longer fit",why())
     def test_a_recovery_copy_keeps_them(self):
@@ -237,10 +237,10 @@ class Kept(ApiCase):
         self.send(dict(postings=[one(n,company=c,title=f"Job {n}") for n,c in enumerate(("Demo Nursery","The Demo Nursery, Inc.","Sample Gardens","Sample Gardens","Sample Gardens"),1)])); self.finish(); now = "2026-12-28T12:00:00+00:00"
         self.decide(1,status="passed",reasons=["company","pay","experience"],detail="Roses",note="Too far"); a = self.about(1)
         self.assertEqual("[2026-12-28] Not interested: Needs experience I don't have (Roses), Pay too low, Not this company. Too far",a["decision"]["notes"]); self.assertEqual(["passed","hidden"],[self.status(1),self.status(2)],"The employer is hidden under each way to write it")
-        self.assertEqual(refusal(job_search.MINE+1,job_id=f"{1:012x}",title="Job 1",reasons='["experience", "pay", "company"]',detail="Roses",note="Too far",created_at=now),self.page("passes")[0])
-        self.assertIn("hides an employer",self.decide(1,409,take_back=job_search.MINE+1))
+        self.assertEqual(refusal(job_decisions.MINE+1,job_id=f"{1:012x}",title="Job 1",reasons='["experience", "pay", "company"]',detail="Roses",note="Too far",created_at=now),self.page("passes")[0])
+        self.assertIn("hides an employer",self.decide(1,409,take_back=job_decisions.MINE+1))
         self.assertEqual((1,0),(self.decide(2,employer="show"),self.decide(2,employer="show"))); self.assertEqual((["experience","pay"],1),(json.loads(self.page("passes")[0]["reasons"]),self.page("passes")[0]["active"]),"The other reasons stay"); self.assertEqual("none",self.status(2))
-        self.decide(1,take_back=job_search.MINE+1); self.assertEqual((0,"passed"),(self.page("passes")[0]["active"],self.status(1)),"Taken back, and still not interested")
+        self.decide(1,take_back=job_decisions.MINE+1); self.assertEqual((0,"passed"),(self.page("passes")[0]["active"],self.status(1)),"Taken back, and still not interested")
         for n,reasons,note,kept in ((3,[],"",0),(3,["closed"],"",0),(4,["other"],"",0),(4,["other"],"Odd",1),(5,[],"Odd",1),(5,["closed","work"],"",1)):
             before = len(self.page("passes")); self.decide(n,status="passed",reasons=reasons,note=note); self.assertEqual(kept,len(self.page("passes"))-before,(reasons,note))
         self.assertTrue(self.about(3)["decision"]["notes"].startswith("[2026-12-28] Not interested\n[2026-12-28] Not interested: Posting is closed or filled"))

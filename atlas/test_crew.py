@@ -61,7 +61,7 @@ class Crew(ApiCase):
         self.ok("owner","crew/finance/change",revision=4,**body,topic=None); self.assertIsNone(self.see("finance")["topic"])
         self.refused(422,"owner","crew/finance/change",revision=5,**body,topic="cooking")
         names = lambda who:[t["name"] for t in self.get(who,"crew/map")["topics"]]
-        self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck","Burble","Resale test"],names("owner")); self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck"],names("phone"))
+        self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck","Burble","Income experiments"],names("owner")); self.assertEqual(["Development","Finance","Job Search","Recipes","GigCheck"],names("phone"))
         with patch.dict(os.environ,{"ATLAS_PRACTICE":"off"}):
             self.assertNotIn("GigCheck",names("owner")); self.ok("owner","crew/finance/change",revision=5,**body,topic="gigcheck"); self.assertIn("GigCheck",names("owner"))
     def test_who_can_free_a_waiting_agent(self):

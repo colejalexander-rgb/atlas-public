@@ -1,6 +1,6 @@
 # A few jobs a day, one at a time, and where each application stands
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## JOB-12 v1
 

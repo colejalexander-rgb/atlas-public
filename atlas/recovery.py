@@ -25,11 +25,13 @@ RESET = dict(
     approvals="An open approval could still be spent",
     providers="A provider switched off since the backup would be on again",
     crew="An agent switched off since the backup would be on again",
+    allowance_readers="A sign-in that no longer works would still be named to send readings",
     planned="A planned shutdown would still silence alerts",
     planned_log="A planned shutdown would still excuse missing hours",
     readings="An old host reading is not its health now",
     service_latest="An old reading of a service is not its state now",
     change_latest="Its last reading of GitHub is not how the changes stand now",
+    updates="An older yes to update by itself would still count",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
     passkey_sessions="A page signed in then would still be signed in")
@@ -62,7 +64,7 @@ KEEP = dict(
     checkpoints="How far a job came. Only the next worker on the same inputs goes on from it",
     releases="Graphics memory that nobody confirmed free. It only holds work back",
     heavy_jobs="A pause stays in force. When not paused it admits nobody, as every identity is signed out",
-    cost_readings="Shown with the date the owner read them",
+    cost_readings="Shown with the date they were read",
     fuel="Settings of a gauge that only holds work back. Every provider is off in the copy",
     pause_log="When each provider was paused. The pause itself is kept too",
     api_rates="Published prices with the date they were read",
@@ -114,10 +116,13 @@ KEEP = dict(
     ledger_kept="The rest of the older finance app's files, as they were written",
     burble_settings="The owner's own settings. They allow nothing",
     burble_places="The owner's own list of drop zones. It allows nothing",
-    resale_about="The owner's usual costs for the resale test. They allow nothing",
+    resale_about="The owner's usual costs for the retail arbitrage test. They allow nothing",
     resale_items="The owner's looked-up items and their dates. They allow nothing",
     income_plans="The owner's own income experiments and their limits. They allow nothing",
-    income_records="Dated results the owner typed in for those")
+    income_records="Dated results the owner typed in for those",
+    income_lots="Public surplus auctions with their last bid seen. The key for the service is in no copy",
+    income_lot_rules="The states, highest bid and skipped words the owner chose for those",
+    income_lot_reads="How the last read of the auctions went, with its times")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
 # job, without anything after it, is the practice step and belongs to no app.
@@ -127,7 +132,7 @@ APPS = {
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
-    "income":{"income_plans","income_records"}}
+    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads"}}
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)
@@ -161,6 +166,7 @@ def check(src,dst):
                 # A pause for used-up allowance or billing stays. Only the owner switches a provider on again.
                 if "providers" in tables: b.execute("UPDATE providers SET enabled=0,revision=revision+1 WHERE enabled<>0")
                 if "crew" in tables: b.execute("UPDATE crew SET enabled=0,revision=revision+1 WHERE enabled<>0")
+                if "allowance_readers" in tables: b.execute("UPDATE allowance_readers SET reader=NULL,revision=revision+1 WHERE reader IS NOT NULL")
                 if "planned" in tables: b.execute("DELETE FROM planned")
                 if "planned_log" in tables:
                     at = datetime.now(timezone.utc).timestamp()
@@ -168,6 +174,7 @@ def check(src,dst):
                 if "readings" in tables: b.execute("DELETE FROM readings")
                 if "service_latest" in tables: b.execute("DELETE FROM service_latest")
                 if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
+                if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")
                 if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
                 for gone in ("passkey_code","passkey_sessions"):
                     if gone in tables: b.execute(f"DELETE FROM {gone}")

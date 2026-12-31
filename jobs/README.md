@@ -43,7 +43,7 @@ Kept as it was, and worth knowing:
 
 ## The older app's records in Atlas
 
-atlas/job_search.py keeps them and atlas/job_search_import.py brings them over, agreed in [JOB-04](../process/specs/JOB-04.md). Make a finished copy with the older app's own backup command. Then, in atlas/:
+atlas/job_store.py keeps them, atlas/job_search_import.py sends them from the copy and atlas/job_copy.py takes them in, agreed in [JOB-04](../process/specs/JOB-04.md). Make a finished copy with the older app's own backup command. Then, in atlas/:
 
 ```
 python job_search_import.py COPY.db                  check every row and say what would be taken and left out
@@ -83,6 +83,22 @@ While Atlas fetches, a card under New postings says what each app found, agreed 
 - Atlas keeps the first and last time of each day that it read a board. A posting listed for only part of a day can move from missed back to not read.
 - Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it.
 - Under three days of cover it is too early to tell.
+
+## Searches for LinkedIn and Indeed
+
+LinkedIn and Indeed are searched by words, once the owner switches that on ([JOB-10](../process/specs/JOB-10.md)). The lists then have a third part, with the older app's own names. This one is made up:
+
+```json
+"jobspy": {
+  "sites": ["linkedin", "indeed"], "hours_old": 72, "results_wanted": 30,
+  "searches": [
+    {"term": "seed packer", "remote": true},
+    {"term": "plant care", "location": "Exampleton, OH", "distance": 25, "sites": ["indeed"]}
+  ]
+}
+```
+
+A search gives at most 50 postings from LinkedIn and 100 from Indeed, whatever the list says. A search for remote jobs placed in the home state marks what it finds as likely open to that state, unless another search found the same posting first.
 
 ## A rating for what Atlas finds
 

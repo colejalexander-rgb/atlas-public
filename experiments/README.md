@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 A place to try ways of earning money, cheaply and honestly. An experiment starts on paper, has a rule for continuing and a rule for stopping, and leaves a result either way.
 
@@ -8,7 +8,7 @@ A place to try ways of earning money, cheaply and honestly. An experiment starts
 
 | Experiment | Stage | What happens next |
 |---|---|---|
-| Retail arbitrage, on paper | **paper**, the one to do now | Cole enters 20 items in Atlas, under Apps > Resale test. Nothing is bought |
+| Retail arbitrage, on paper | **paper**, the one to do now | Cole enters 20 items in Atlas, under Apps > Income experiments > Retail arbitrage. Nothing is bought |
 | One small, useful tool or guide | waiting | Starts after the first result, if Cole approves a page for it |
 | Grok Bot templates | parked | Read the terms again in March 2027 |
 
@@ -18,7 +18,7 @@ Why this order: [IDEAS.md](IDEAS.md). The exact rules: [register.json](register.
 
 The question is whether buying discounted goods in shops and reselling them would pay a fair hourly rate. You can find out without buying anything.
 
-The way in is the page in Atlas: **Apps > Resale test**. It does the typing and the sums with the same rules, `lab.py`, so there is no sheet to fill.
+The way in is the page in Atlas: **Apps > Income experiments > Retail arbitrage**. It does the typing and the sums with the same rules, `lab.py`, so there is no sheet to fill.
 
 1. Set your usual costs once: sales tax in percent, shipping, packaging, travel, return allowance and handling minutes. Type 0 when there is none. An empty field means "not known yet", and the item waits.
 2. In the shop, pick an item that is on clearance and that you could really buy today. Include the ones that look bad. Leaving them out makes the answer too rosy.
@@ -75,7 +75,11 @@ When one ends, add a line to its `results` in register.json, such as `{"date": "
 - **Records.** A date, a source and who entered it. What an agent enters never counts.
 - **One verdict.** Keep going, stop or promising, always worked out the same way.
 
-Retail arbitrage gives the same answer through it as through `lab.py`. Atlas keeps your own experiments with these rules ([INCOME-04](../process/specs/INCOME-04.md)). There is no page for them yet, and they have only seen made-up data.
+Retail arbitrage gives the same answer through it as through `lab.py`. Atlas keeps your own experiments with these rules ([INCOME-04](../process/specs/INCOME-04.md)). Their page is **Apps > Income experiments** ([INCOME-06](../process/specs/INCOME-06.md)). They have only seen made-up data.
+
+## Surplus auctions
+
+atlas/auctions.py collects open auctions of the government's surplus in the states you name, and shortlists them by your highest bid and the words you skip ([INCOME-05](../process/specs/INCOME-05.md)). It never bids. The last bid it saw is not a final price, so results lean optimistic. It is off until you type a free key from api.data.gov, and has only seen made-up data. The key and your choices go in under **Apps > Income experiments > Surplus auctions**.
 
 ## Later
 

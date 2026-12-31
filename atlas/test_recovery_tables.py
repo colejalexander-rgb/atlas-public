@@ -24,11 +24,13 @@ LIVE = dict(
     approvals=f"INSERT INTO approvals VALUES('a','phone','restart','desktop',1,'approved',1,{FAR})",
     providers="UPDATE providers SET enabled=1 WHERE name='claude'",
     crew="INSERT INTO crew VALUES('a',1,'A','x','staff','claude',NULL,10,1,NULL,NULL)",
+    allowance_readers="UPDATE allowance_readers SET reader='phone' WHERE provider='claude'",
     planned=f"INSERT INTO planned VALUES('box',{FAR})",
     planned_log=f"INSERT INTO planned_log VALUES('box',1,{FAR},'owner')",
     readings="INSERT INTO readings VALUES('box','w','r',1,'{}')",
     service_latest=f"INSERT INTO service_latest VALUES('web','w','r','{{}}',{FAR},'running',1,0,NULL)",
     change_latest=f"INSERT INTO change_latest VALUES('a/b','w','r','x',{FAR},NULL,{FAR},'{{}}',0)",
+    updates=f"UPDATE updates SET auto=1,asked={FAR},pull='{{}}'",
     passkeys="INSERT INTO passkeys VALUES('p','Phone','k',0,1,NULL,0)",
     passkey_code=f"INSERT INTO passkey_code VALUES(1,'x',{FAR},0)",
     passkey_sessions=f"INSERT INTO passkey_sessions VALUES('x','p',{FAR})")
@@ -108,6 +110,7 @@ class OneApp(Tables):
         self.ok("owner","resale/usual",revision=1,**test_resale.USUAL); self.ok("owner","resale/items",id="made-up",**item)
         self.ok("owner","income",id="made-up",**test_income.GUESS); self.ok("owner","income/made-up/stage?today=2026-12-28",revision=1,stage="paper")
         self.ok("owner","income/made-up/records?today=2026-12-28",**dict(test_income.HIT,id="made-up",day="2026-12-28"))
+        self.ok("owner","auctions/rules",revision=1,states=["ZZ"])
         self.copy,self.live = self.path+".copy",self.path+".live"; shutil.copy(self.path,self.copy)
         edit = self.get("owner","ledger/screen")["edit"]["version"]
         self.ok("owner","ledger/edit/change",version=edit,change=json.dumps(dict(op="row",id="t1",category="dining")))
@@ -118,6 +121,7 @@ class OneApp(Tables):
         self.ok("owner","burble/import",settings=json.dumps(dict(homeLat=1,homeLon=2)),places="[]",replace=True)
         self.ok("owner","resale/usual",revision=2,**dict(test_resale.USUAL,travel="")); self.ok("owner","resale/items",id="later",**item)
         self.ok("owner","income",id="later",**test_income.GUESS); self.ok("owner","income/made-up/records?today=2026-12-28",**dict(test_income.HIT,id="later",day="2026-12-28"))
+        self.ok("owner","auctions/rules",revision=2,states=[])
         self.scoped("phone","read"); self.ok("owner","tasks",id="new",title="Made since the copy")
         shutil.copy(self.path,self.live)
     def ids(self):
