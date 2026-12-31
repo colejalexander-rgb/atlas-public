@@ -51,6 +51,7 @@ if __name__ == "__main__":
         # GitHub runs this one as a job of its own. The gates have another home folder, where Playwright's copy is not found.
         if os.environ.get("WEBKIT_PATH"): gates.append(("atlas",[python,"-B","smoke_safari.py"]))
         else: print("Left out: the pages in Safari's engine. Set WEBKIT_PATH to WebKit's pw_run.sh to run them.")
+        gates.append(("atlas",[python,"-B","smoke_advisors.py"]))
         gates.append(("atlas",[python,"-B","smoke_pace.py"]))
         gates.append(("atlas",[python,"-B","smoke_updates.py"]))      # on a line of its own, so that changes made at the same time do not collide
         gates.append(("atlas",[python,"-B","smoke_subscriptions.py"]))
