@@ -1,7 +1,7 @@
 """The scanner page: decoded public alerts, once each, with a receiver that can go stale."""
 import os, unittest
 from api_case import ApiCase
-import app, recovery
+import storage, recovery
 
 H = "ZCZC-WXR-TOR-039001+0045-3630000-KABC/NWS-"   # day 363 of 2026 is 29 December
 
@@ -56,14 +56,14 @@ class Radio(ApiCase):
         self.sql("DROP TABLE radio_events")
         self.sql("CREATE TABLE radio_events(header TEXT PRIMARY KEY, receiver TEXT NOT NULL, first REAL NOT NULL, last REAL NOT NULL, times INTEGER NOT NULL, simulated INTEGER NOT NULL)")
         self.sql("INSERT INTO radio_events VALUES(?,'attic',?,?,3,1)",H,self.clock,self.clock)
-        app._initialized = None
+        storage._initialized = None
     def test_an_older_database_upgrades_with_its_alerts(self):
         self.hear("attic"); self.older()
         [e] = self.view()["events"]; self.assertEqual((e["receiver"],e["times"]),("attic",3))
         self.hear("shed",H); self.ok("owner","radio/forget",receiver="attic")
         self.assertEqual([e["receiver"] for e in self.view()["events"]],["shed"])
         self.assertEqual(self.sql("SELECT name FROM sqlite_master WHERE name LIKE 'radio_%'"),[("radio_events",)])
-        app._initialized = None; self.assertEqual(len(self.view()["events"]),1)
+        storage._initialized = None; self.assertEqual(len(self.view()["events"]),1)
     def test_a_recovery_copy_keeps_alerts_and_drops_receivers(self):
         for older in (False,True):
             with self.subTest(older=older):

@@ -5,7 +5,7 @@ from browser_case import TOKEN, browser, comes, looks, picture, server, section,
 from pretend_openai import OpenAI, said
 
 # The addresses of OpenAI are fixed in the code, so that no setting can send a key elsewhere. Only this test changes them.
-START = "import sys,app,chatgpt,uvicorn;chatgpt.AUTH=sys.argv[1];chatgpt.API=sys.argv[1]+'/v1';app.READ_WAIT=app.WRITE_WAIT;uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[2]),log_level='critical')"
+START = "import sys,app,storage,chatgpt,uvicorn;chatgpt.AUTH=sys.argv[1];chatgpt.API=sys.argv[1]+'/v1';storage.READ_WAIT=storage.WRITE_WAIT;uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[2]),log_level='critical')"
 @contextmanager
 def atlas(folder,ai):
     with socket.socket() as k: k.bind(("127.0.0.1",0)); port = k.getsockname()[1]

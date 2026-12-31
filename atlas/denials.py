@@ -18,7 +18,7 @@ def _path():
     return database()
 
 def _write(key, count, first, last):
-    from app import db
+    from storage import db
     _,actor,route,status = key
     try:
         # When the database is held for longer, the counts are kept for the next try.

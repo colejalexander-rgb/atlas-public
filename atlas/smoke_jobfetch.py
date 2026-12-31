@@ -12,8 +12,8 @@ def expect(ok,what): problems.append(what) if not ok else None
 SMALL = "[...document.querySelectorAll('#fetch button,#fetch summary')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent)"
 CUT = "[...document.querySelectorAll('#fetch *')].filter(n=>n.offsetParent&&n.scrollWidth>n.clientWidth+1&&getComputedStyle(n).display!=='inline'&&getComputedStyle(n).display!=='list-item').map(n=>n.tagName)"
 # The server's job boards are those of the tests. Nothing leaves this computer.
-START = """import sys,httpx,uvicorn,app,job_sources as s,test_job_fetch as t
-sites = t.Sites(); sites.broken = dict(lever=(500,b'',{})); s.TRANSPORT = httpx.MockTransport(sites); s.GAP = s.SLOW_GAP = 0.05; app.READ_WAIT = app.WRITE_WAIT
+START = """import sys,httpx,uvicorn,app,storage,job_sources as s,test_job_fetch as t
+sites = t.Sites(); sites.broken = dict(lever=(500,b'',{})); s.TRANSPORT = httpx.MockTransport(sites); s.GAP = s.SLOW_GAP = 0.05; storage.READ_WAIT = storage.WRITE_WAIT
 uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),log_level='critical')"""
 
 @contextmanager
