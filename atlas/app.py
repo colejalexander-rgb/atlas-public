@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
 import asyncio, importlib, sqlite3
 from settings import setting
 from storage import db, use_tables
@@ -31,6 +31,7 @@ MODULES = tuple("""
     resale income auctions
     push
     follow
+    advisors
     """.split())
 
 # What Atlas does by itself while it runs: each of these has a forever().
@@ -41,6 +42,7 @@ LOOPS = tuple("""
     upkeep
     push
     auctions
+    advisors
     """.split())
 
 def tables(c):
@@ -56,10 +58,11 @@ def tables(c):
 
 @asynccontextmanager
 async def lifespan(app):
-    import chat, denials
+    import advisors, chat, denials
     with db(False):
         pass
     chat.sweep()
+    advisors.sweep()
     running = [asyncio.create_task(importlib.import_module(name).forever()) for name in LOOPS]
     yield
     for loop in running: loop.cancel()
