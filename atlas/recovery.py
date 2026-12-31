@@ -34,6 +34,8 @@ RESET = dict(
     advisors="An advisor switched off or signed out since the backup would be on again, and questions asked since are not counted",
     advisor_questions="A question still waiting or being asked then could be sent a second time",
     owners="A yes to what is sent, taken back since the backup, would count again",
+    draft_rules="A yes to what is sent, taken back since the backup, would count again",
+    draft_runs="A draft waiting or under way then could be sent a second time",
     owner_runs="A run under way then has no worker here, and nobody knows whether it was asked",
     change_public="A project closed since the backup would still count as public",
     task_missing="What a computer could not do then says nothing about now",
@@ -109,6 +111,7 @@ KEEP = dict(
     job_import="How far the last import came. It takes parts from the owner only",
     job_searches="The owner's own employers and searches. Fetching stays off until the owner switches it on",
     job_answers="The owner's own answers for application forms and the wording of a follow-up. Atlas sends none of it",
+    job_me="The owner's resume texts, facts and contact details. Nothing is sent without a new yes",
     job_copies="Postings as they read when the owner applied",
     job_talks="The interviews and offers the owner noted, and the next step they set. Atlas sends none of it",
     job_ready="What the owner tells and asks at an interview, and the wording of two notes",
@@ -143,7 +146,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_me job_copies job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
@@ -191,8 +194,10 @@ def check(src,dst):
                 if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
                 if "advisors" in tables: b.execute("UPDATE advisors SET enabled=0,agreed=NULL,signed=NULL,restored=?,revision=revision+1",(datetime.now(timezone.utc).timestamp(),))
                 if "advisor_questions" in tables: b.execute("UPDATE advisor_questions SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state IN ('waiting','asking')")
-                if "owners" in tables: b.execute("UPDATE owners SET agreed=NULL,agreed_to=NULL,revision=revision+1 WHERE agreed IS NOT NULL")
+                if "owners" in tables: b.execute("UPDATE owners SET agreed=NULL,agreed_to=NULL"+(",career=NULL,career_to=NULL" if "career" in {r[1] for r in b.execute("PRAGMA table_info(owners)")} else "")+",revision=revision+1")
                 if "owner_runs" in tables: b.execute("UPDATE owner_runs SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state='asking'")
+                if "draft_rules" in tables: b.execute("UPDATE draft_rules SET agreed=NULL,agreed_to=NULL,revision=revision+1 WHERE agreed IS NOT NULL")
+                if "draft_runs" in tables: b.execute("UPDATE draft_runs SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state IN ('waiting','asking')")
                 if "change_public" in tables: b.execute("UPDATE change_public SET public=0")
                 if "task_missing" in tables: b.execute("DELETE FROM task_missing")
                 if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")
