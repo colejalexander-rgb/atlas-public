@@ -14,6 +14,8 @@
 
 - Lead with what changed for the person using it. Use short numbered steps or a small comparison table. Explain the practical tradeoff before a foundational choice. Handle reversible details within scope without repeated prompts.
 - **Reuse before building.** Check existing code and maintained open source before writing a new capability. Prefer a proven fit. Record the choice and any remaining gap in the PR using the [reuse check](DEVELOPMENT.md#reuse-before-building).
+- **Subagents.** Cole gives every agent standing permission to start subagents, without asking, where they would actually help or cut development time (30 December 2026).
+- **One set of rules.** Agent rules go in AGENTS.md. A provider's own file, such as CLAUDE.md or codex.md, only points to it (30 December 2026).
 - Protect interactive time. Use local tools for search, arithmetic, checks and diffs. One implementer owns the change. For a large or risky change, hand the verified diff to a separate reviewer. See [how to limit repeated work](DEVELOPMENT.md#using-less-ai).
 - When interrupted, resume from the recorded SHA and first unresolved check. Recheck the branch and changed evidence. Never treat an old pass as proof for new code.
 
@@ -39,7 +41,7 @@ For product decisions use the [reviewed GitHub brief](process/BRIEF.md). If unav
 5. For a large or risky change, ask a separate reviewer to compare the diff against SPEC.md before release. For every change, label self-review accurately and, where it applies, recheck authorization, duplicate requests, restore and data separation. Record evidence and outstanding risks in the PR.
 6. For a large or risky change, or when work is left open, put the commit, checks and next action in a new process/handoffs/ID.md file. Only the reviewed writer advances the brief after rereading its revision. Hold conflicting notes for review.
 
-7. Keep every persistent agent easy to move to another AI provider. The provider is a setting. Goals, notes and results live in Atlas or plain files, never only in one provider's memory, and an agent may shift by usage limits and forecasts. Cole set this on 28 December 2026.
+7. Keep every persistent agent easy to move to another AI provider. The provider is a setting. Goals, notes and results live in Atlas or plain files, never only in one provider's memory, and an agent may shift by usage limits and forecasts. Use the same task, evidence and handoff when switching providers. Cole set this on 28 December 2026.
 8. Every Markdown file shows its date under the title, because Cole cannot see Git's dates. After changing one run `python process/dates.py --write`. Verify.py refuses a missing or old date. Handoffs carry the date in their name.
 9. Start and close each development session using [MEMORY.md](process/MEMORY.md). Check [the register](process/REQUIREMENTS.md) for the affected IDs. Record new scope and missing evidence there. Run the DEVELOPMENT.md decision check before claiming acceptance or release.
 
