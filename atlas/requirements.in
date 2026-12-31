@@ -1,0 +1,9 @@
+# The packages Atlas asks for itself. requirements.txt is made from this file and also pins what they need.
+# After changing a line here, run in this folder:
+#   uv pip compile --universal --python-version=3.12 --output-file=requirements.txt requirements.in
+fastapi==0.141.1
+uvicorn==0.52.1
+httpx==0.28.1
+webauthn==3.1.0
+PyJWT==2.15.1
+tzdata==2026.4

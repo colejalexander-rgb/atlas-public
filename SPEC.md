@@ -135,7 +135,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [CREW-02](process/specs/CREW-02.md) | Add an agent or move it to another AI provider on Atlas's page | None, Cole's principle of 28 December |
 | [CHECK-01](process/specs/CHECK-01.md) | An agent's check is held back and counted like any other job | None, Cole's request of 28 December |
 | [FUEL-02](process/specs/FUEL-02.md) | See on Atlas's page whether the week lasts, and set what is kept | None, Cole's request of 28 December |
-| [FUEL-03](process/specs/FUEL-03.md) | The gauge gets fresh readings from the providers' own programs, sent by one sign-in the owner names. Off until then | FUEL-01, FUEL-02. Cole's yes of 30 December to building and merging it. Setting it up waits for him |
+| [FUEL-03](process/specs/FUEL-03.md) | The gauge gets fresh readings from the providers' own programs, sent by one sign-in the owner names. Off until then | FUEL-01, FUEL-02. Cole's yes of 30 December to building and merging it. Setting it up waits for Cole |
 | [GIVE-01](process/specs/GIVE-01.md) | Give an agent a job on Atlas's page and see its open jobs | None, Cole's wish of 28 December for agents that run all day |
 | [READ-01](process/specs/READ-01.md) | Agents read the text of their jobs, from any sign-in allowed to create them | Cole's choice of 29 December |
 | [OWN-01](process/specs/OWN-01.md) | Write a custom agent, try it, put it in use and go back | None, Cole's request of 29 December |
@@ -168,6 +168,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
 | [DEV-01](process/specs/DEV-01.md) | Goals for Atlas as a software development platform: GitHub checks public projects, Atlas checks private ones, and the persistent agents build | Cole's request of 30 December. Each phase has its own approval |
 | [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |
+| [DEPS-01](process/specs/DEPS-01.md) | GitHub proposes newer versions of the outside code Atlas pins, a few a month, and merges none | Cole's yes of 30 December. The owner's yes for each merge |
 
 ## LOC-01 v1
 
