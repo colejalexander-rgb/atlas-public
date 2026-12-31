@@ -1,6 +1,6 @@
 # Roadmap
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page shows where Atlas is going, in what order, and what is waiting for you.
 

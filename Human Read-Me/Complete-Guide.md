@@ -858,7 +858,7 @@ These may still run on your Windows desktop. Each keeps its own data.
 
 ## 4. Home setup, explained
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page explains how Atlas runs at home, why the steps come in that order, and where to be careful.
 
@@ -1084,7 +1084,7 @@ For the full list, item by item, see [ROADMAP-STATUS.md](../ROADMAP-STATUS.md).
 
 ## 6. Roadmap
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page shows where Atlas is going, in what order, and what is waiting for you.
 
@@ -1286,7 +1286,7 @@ If you are lost, do nothing new. Paste the message you see into a chat, without 
 
 ## 8. Glossary
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page explains the words you will meet in Atlas, in alphabetical order. Look a word up here instead of guessing. On github.com, press Ctrl and F to search the page.
 
