@@ -29,9 +29,9 @@ GITHUB = "https://api.github.com"
 # program there uses a file that is not here.
 PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
-# What decides which rows Atlas clears when it starts. The trial gets these as they are installed, or it would change rows that the
-# real start leaves alone. No key and no switch for a timed job: a trial must hold no secret and look for no work.
-NEEDED = ("ATLAS_PASSKEYS","ATLAS_TS_HOST")
+# The trial gets these as they are installed, because a start may clear rows by them. Without passkeys it ends every saved sign-in.
+# No key and no switch for a timed job: a trial must hold no secret and look for no work.
+NEEDED = ("ATLAS_PASSKEYS","ATLAS_TS_HOST","ATLAS_PRACTICE")
 SETTINGS = re.compile(r"(atlas/)?((docker-)?compose[^/]*\.ya?ml|\.env)|atlas/Dockerfile",re.I)
 def program(path):
     """Whether this runs on the computer, or Python there would load it in place of what does: anything in atlas/ with the name of
@@ -168,8 +168,8 @@ class Atlas:
         """Those of NEEDED that are set, worked out by Docker as for the start itself."""
         found = json.loads(self.compose("config","--format","json"))["services"]["atlas"].get("environment") or {}
         return {name:found[name] for name in NEEDED if found.get(name)}
-    def trial(self,copy):
-        given = self.settings()      # by name only, so that no list of running programs shows the address
+    def trial(self,copy,given):
+        # By name only, so that no list of running programs shows the address.
         with open(copy,"rb") as f: return json.loads(docker("run","--rm","-i","--network","none","--memory","512m",*(x for name in given for x in ("-e",name)),self.tag("next"),"python","trial.py","start",stdin=f,given=given).splitlines()[-1])
     def volume_run(self,script,name): return docker("run","--rm","--network","none","-v",self.volume+":/state",self.tag("before"),"python","-c",script,name)
     def up(self): self.compose("up","-d","--wait","--wait-timeout","240","--no-build",wait=400)
@@ -309,9 +309,11 @@ class Turn:
     def prepare(self):
         """Everything that can go wrong while the old version still runs. Gives whether the start changes the data."""
         self.tell("preparing"); self.log("Preparing "+self.new[:12]); self.backup()
+        try: given = self.atlas.settings()      # a fault here says nothing about the new version
+        except (RuntimeError,OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as e: raise Failed("computer",f"The settings could not be read: {type(e).__name__} {str(e)[-200:]}")
         try: self.atlas.build(self.new)
         except (RuntimeError,OSError,subprocess.SubprocessError) as e: raise Failed("build",str(e)[-300:])
-        try: found = self.atlas.trial(desktop_backup.newest(self.a.backup))
+        try: found = self.atlas.trial(desktop_backup.newest(self.a.backup),given)
         except (RuntimeError,OSError,ValueError,IndexError,subprocess.SubprocessError) as e: raise Failed("trial",str(e)[-300:])
         changes = bool(found["shape"] or found["tables"])
         if changes: self.log("Its start changes the data: "+(", ".join(found["tables"]) or "the shape of a table"))

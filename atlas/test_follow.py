@@ -83,7 +83,9 @@ class Updates(ApiCase):
         self.tell(holds=["programs"]); self.assertFalse(again(),"nobody asked")
         self.tell(holds=["programs","data"],answered=press(commit=B,accept=["programs"])); self.assertTrue(again()); self.assertIsNone(self.get("owner","updates")["pull"])
         self.tell(holds=["data"]); alerts.tick(); alerts.tick(); self.assertEqual([[follow.AGAIN]],lines())
-        self.tell(newest="c"*40); self.assertTrue(again(),"a newer version does not answer it")
+        self.tell(newest="c"*40); self.assertTrue(again(),"a newer version does not answer it"); self.clock += 7200; alerts.tick(); self.assertEqual(1,len(lines()))
+        self.tell(newest="c"*40); self.ok("owner","updates/pull"); asked = self.tell(newest="c"*40)["pull"]["asked"]; self.tell(newest="c"*40,holds=["data"],answered=asked); alerts.tick(); alerts.tick()
+        self.assertEqual([[follow.AGAIN]]*2,lines(),"a second press that installs nothing rings again"); self.assertEqual(asked,again())
         self.tell(newest=B,installed=B,behind=0); self.assertFalse(again()); alerts.tick(); self.clock += alerts.SETTLE; alerts.tick(); self.assertEqual([follow.over(None,"updates","yes")],lines()[0])
     def test_a_press_that_ended_otherwise_asks_for_no_yes(self):
         again = lambda:self.get("owner","updates")["report"]["again"]
@@ -93,6 +95,15 @@ class Updates(ApiCase):
         self.tell(holds=["data"],trouble="changed",answered=press()); self.assertFalse(again())
         self.tell(holds=["data"],answered=press()); self.assertTrue(again())
         self.tell(holds=["data"],last=dict(outcome="failed",commit=B,why="trial",at=alerts.iso(self.clock))); self.assertFalse(again(),"it was tried, and the page says how that went")
+    def test_a_press_that_lapsed_while_it_was_built_is_told_too(self):
+        again = lambda:self.get("owner","updates")["report"].get("again")
+        self.tell(); self.ok("owner","updates/pull"); asked = self.tell(step="preparing")["pull"]["asked"]; self.clock += follow.ASKED+60
+        self.tell(holds=["data"],answered=asked); self.assertEqual(asked,again())
+        self.ok("owner","updates/pull",commit=B,accept=["data"]); self.tell(holds=["data"]); self.ok("owner","updates/cancel"); self.assertIsNone(again(),"taken back"); self.tell(holds=["data"]); self.assertIsNone(again())
+    def test_a_late_answer_after_an_update_that_worked_is_no_missing_yes(self):
+        self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60
+        self.tell(installed=B,newest="c"*40,holds=["programs"],answered=asked,last=dict(outcome="updated",commit=B,why=None,at=alerts.iso(self.clock)))
+        self.assertIsNone(self.get("owner","updates")["report"]["again"])
     def test_words_from_outside_are_cleaned(self):
         self.tell(news=["Two\nlines\x1b[31m","","password = hunter2hunter2hunter2"]); self.assertEqual(["Two lines [31m"],self.get("owner","updates")["report"]["news"])
 

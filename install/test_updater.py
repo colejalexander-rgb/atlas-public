@@ -20,7 +20,10 @@ class FakeAtlas:
         if name not in self.images: raise RuntimeError("no such image")
         return self.images[name]
     def build(self,sha): self.step("build"); self.images["next"] = sha
-    def trial(self,copy): self.step("trial"); return dict(shape=False,tables=self.changes)
+    def settings(self):
+        if "settings" in self.bad: raise RuntimeError("Docker is busy")
+        return {}
+    def trial(self,copy,given): self.step("trial"); return dict(shape=False,tables=self.changes)
     def compose(self,*args): self.step(args[0])
     def volume_run(self,script,name):
         self.step("freeze" if script is u.FREEZE else "thaw")
@@ -101,11 +104,15 @@ class Updater(Case):
         self.turn(4000); self.assertEqual([],self.atlas.did); self.turn(pull=self.press(new,["data"])); self.assertEqual(new,self.runs()[0]); self.assertNotIn("build",self.atlas.did)
     def test_a_page_opened_meanwhile_or_a_press_taken_back_stops_it(self):
         self.commit("a","1"); real = self.atlas.trial
-        def opened(copy): self.answer = dict(self.answer,may=False,pull=None); return real(copy)
+        def opened(*args): self.answer = dict(self.answer,may=False,pull=None); return real(*args)
         self.atlas.trial = opened; self.turn(700,may=True); self.assertEqual(self.first,self.runs()[0]); self.assertNotIn("stop",self.atlas.did)
         with patch.object(u.Turn,"ready",lambda t:setattr(self,"answer",dict(self.answer,pull=None)) or True): self.turn(pull=self.press())
         self.assertNotIn("stop",self.atlas.did)
         self.turn(pull=self.press(),free=False); self.assertEqual(self.first,self.runs()[0]); self.assertIsNone(self.told[-1]["answered"],"it waits for the work to end")
+    def test_settings_that_cannot_be_read_do_not_condemn_the_version(self):
+        new = self.commit("a","1"); self.atlas.bad = {"settings"}; said = self.turn(700,may=True)
+        self.assertEqual(("failed","computer",self.first),(said["last"]["outcome"],said["last"]["why"],self.runs()[0])); self.assertNotIn("build",self.atlas.did)
+        self.atlas.bad = set(); self.turn(4000,may=True); self.assertEqual(new,self.runs()[0])
     def test_a_failure_before_the_switch_leaves_atlas_alone(self):
         self.commit("a","1"); at = 700
         for step in ("backup","build","trial"):
@@ -250,14 +257,14 @@ class Volume(unittest.TestCase):
 
 class Trial(unittest.TestCase):
     def test_it_gets_what_a_start_needs_and_no_secret(self):
-        set_up = dict(ATLAS_PASSKEYS="on",ATLAS_TS_HOST="made-up.example.ts.net",ATLAS_OWNER_TOKEN="secret",ATLAS_JOB_FETCH="on")
-        for environment,names in ((set_up,["ATLAS_PASSKEYS","ATLAS_TS_HOST"]),(dict(set_up,ATLAS_PASSKEYS="",ATLAS_TS_HOST=None),[]),(None,[])):
+        set_up = dict(ATLAS_PASSKEYS="on",ATLAS_TS_HOST="made-up.example.ts.net",ATLAS_PRACTICE="off",ATLAS_OWNER_TOKEN="secret",ATLAS_JOB_FETCH="on")
+        for environment,names in ((set_up,["ATLAS_PASSKEYS","ATLAS_TS_HOST","ATLAS_PRACTICE"]),(dict(set_up,ATLAS_PASSKEYS="",ATLAS_TS_HOST=None,ATLAS_PRACTICE=""),[]),(None,[])):
             ran = []
             def command(args,wait=300,env=None,**kw):
                 if "config" in args: return json.dumps(dict(services=dict(atlas=dict(environment=environment))))
                 ran.append((args,env)); return 'words before\n{"shape": false, "tables": []}'
             with tempfile.NamedTemporaryFile() as f, patch.object(u,"command",command), patch.object(desktop_backup,"docker",lambda:"docker"), patch.dict(os.environ,clear=True):
-                self.assertEqual(dict(shape=False,tables=[]),u.Atlas(u.Code(here),"atlas","http://127.0.0.1:1").trial(f.name))
+                self.assertEqual(dict(shape=False,tables=[]),(a := u.Atlas(u.Code(here),"atlas","http://127.0.0.1:1")).trial(f.name,a.settings()))
             (args,env), = ran; self.assertEqual(names,[args[i+1] for i,x in enumerate(args) if x=="-e"]); self.assertLess(args.index("none"),args.index("atlas-atlas:next"))
             self.assertEqual({n:set_up[n] for n in names},{k:v for k,v in env.items() if k.startswith("ATLAS")}); self.assertNotIn("made-up.example.ts.net"," ".join(args))
 
