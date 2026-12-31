@@ -1,5 +1,5 @@
 """PROOF-01, a pass shows that the tests ran. Real workers, projects and test programs, all made up."""
-import importlib.util, json, os, subprocess, sys, tempfile, unittest
+import importlib.util, json, os, subprocess, sys, tempfile, unittest, uuid
 from pathlib import Path
 from unittest.mock import patch
 import isolated, proof
@@ -23,9 +23,12 @@ class Words(unittest.TestCase):
         self.assertIsNone(proof.missing("\x1b[32m===== \x1b[32m\x1b[1m3 passed\x1b[0m\x1b[32m in 0.12s\x1b[0m\x1b[32m =====\x1b[0m\n",dict(least=3)))
         own = proof.asked(dict(says="^([0-9]+) checks passed$",least=2)); self.assertIsNone(proof.missing("2 checks passed\n",own)); self.assertIn("Only 1",proof.missing("9 checks passed\n1 checks passed\n",own),"The last word counts"); self.assertIn("without",proof.missing("Ran 9 tests in 1s\n\nOK\n",own))
         self.assertIn("how many",proof.missing("many passed\n",proof.asked(dict(says="^(.+) passed$"))))
-    def test_a_stand_in(self):
-        for path in ("unittest.py","unittest/__init__.py","json.cpython-312-x86_64-linux-gnu.so","pytest.pyc","sitecustomize.py"): self.assertEqual(path,proof.stand_in(["a.py",path]))
-        self.assertIsNone(proof.stand_in(["a.py","test/__init__.py","src/unittest.py","calendar.md","json/data.txt","platform/linux/x.py","token.txt",".github/x.py"])); self.assertEqual("unittest",proof.stand_in(["unittest"],lambda f:True)); self.assertIsNone(proof.stand_in(["unittest"]))
+    def test_what_may_not_be_added(self):
+        for path in ("unittest.py","unittest/__init__.py","json.cpython-312-x86_64-linux-gnu.so","pytest.pyc","sitecustomize.py","app/json.py","app/unittest/__init__.py","app/deep/re.py"): self.assertIn(path+", which Python",proof.refused(["a.py",path]) or "",path)
+        for path in ("conftest.py","app/tests/conftest.py","pytest.ini",".pytest.ini","app/tox.ini","setup.cfg","pyproject.toml"): self.assertIn(path+", which can leave",proof.refused(["a.py",path],packages={"app"}) or "",path)
+        self.assertIsNone(proof.refused(["a.py","test/__init__.py","app/__init__.py","calendar.md","json/data.txt","platform/linux/x.py","token.txt","app/test.py","my_conftest.py"]))
+        self.assertIsNone(proof.refused(["app/json.py","app/types/__init__.py"],packages={"app"}),"A package's own parts have its name in front"); self.assertIn("app/x/json.py",proof.refused(["app/x/json.py"],packages={"app"}))
+        self.assertIn("app/unittest",proof.refused(["app/unittest"],links={"app/unittest"})); self.assertIsNone(proof.refused(["unittest"]))
 def worker():
     spec = importlib.util.spec_from_file_location("test_isolated_for_proof",HERE/"test_isolated.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m.Worker
 if sys.platform=="linux":
@@ -39,6 +42,12 @@ if sys.platform=="linux":
         GOOD = "printf 'def add(saved, request):\\n    if request not in saved: saved.append(request)\\n' > followup.py"
         def test_a_test_that_was_ended_early_is_no_pass(self): self.assertEqual("failed",(got := self.job("printf 'import os\\nos._exit(0)\\n' > followup.py"))[0]); self.assertIn("without saying that its tests ran",got[1])
         def test_a_stand_in_is_no_pass(self): self.assertEqual("failed",(got := self.job("printf 'TestCase = object\\nmain = lambda: print(chr(10).join((\"Ran 1 test in 0s\",\"\",\"OK\")))\\n' > unittest.py"))[0]); self.assertIn("The worker added unittest.py",got[1])
+        def test_what_a_job_adds_in_a_folder(self):
+            for write,why in ((" && mkdir app && touch app/__init__.py app/json.py","app/json.py"),(" && mkdir app && ln -s ../elsewhere app/json","app/json"),(" && touch conftest.py","conftest.py")):
+                with self.subTest(write): self.id = "job-"+uuid.uuid4().hex[:6]; got = self.job(self.GOOD+write); self.assertEqual("failed",got[0]); self.assertIn("The worker added "+why+",",got[1])
+        def test_a_package_that_was_there_may_grow(self):
+            (self.repo/"app").mkdir(); (self.repo/"app/__init__.py").touch(); subprocess.run(["git","-C",str(self.repo),"add","-A"],check=True); subprocess.run(["git","-C",str(self.repo),"-c","user.name=a","-c","user.email=a@example.com","commit","-qm","x"],check=True)
+            self.assertEqual("passed",self.job(self.GOOD+" && touch app/json.py")[0])
         def test_a_real_ending_passes_and_too_few_do_not(self): self.assertEqual("passed",self.job(self.GOOD)[0])
         def test_much_that_a_test_prints(self): self.assertEqual("passed",self.job(self.GOOD+" && echo 'for i in range(3000): print(\"x\"*70)' >> followup.py")[0])
         def test_a_pattern_that_never_ends(self):

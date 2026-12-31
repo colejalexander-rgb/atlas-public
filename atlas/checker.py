@@ -17,6 +17,7 @@ LINE = re.compile(r"(APPROVED|CHANGES):\s*(\S.*)")
 WORDS = {"APPROVED":"approved","CHANGES":"changes"}
 
 class NoVerdict(RuntimeError): pass
+class Stopped(NoVerdict): """over() gave a reason, so nothing more is read or asked."""
 class Paused(RuntimeError):
     """The provider's allowance is used up, or it would cost money. reason and resets_at are for Atlas."""
     def __init__(self,run): super().__init__(run.detail); self.pause = dict(reason=run.state,detail=run.detail,resets_at=run.resets_at)
@@ -39,7 +40,7 @@ def complete(diff):
 ASK = 2      # seconds between two looks at whether it may go on
 def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None,over=lambda:None):
     """Run a program in its own folder and group, and end all of it at the limit or once over() gives a reason. Its events are on standard output alone. told is what it reads on its input."""
-    if why := over(): raise NoVerdict(why)      # before anything is spent
+    if why := over(): raise Stopped(why)      # before anything is spent
     with tempfile.TemporaryFile() as out, (tempfile.TemporaryFile() if told is not None else contextlib.nullcontext()) as given:
         if given: given.write(told.encode()); given.seek(0)
         p = subprocess.Popen(box.command(cmd,hears=given is not None) if box else cmd,cwd=cwd/"work",env=quiet() if box else clean(cwd/"home"),stdin=given or subprocess.DEVNULL,stdout=out,stderr=errors,start_new_session=True)
@@ -49,7 +50,7 @@ def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None,over=lambda
                 if time.monotonic()>until: raise NoVerdict("The checker ran out of time")
                 if os.fstat(out.fileno()).st_size>LOUD: raise NoVerdict("The checker printed too much")
                 if time.monotonic()>look:
-                    if why := over(): raise NoVerdict(why)
+                    if why := over(): raise Stopped(why)
                     look = time.monotonic()+ASK
                 time.sleep(.02)
         finally:

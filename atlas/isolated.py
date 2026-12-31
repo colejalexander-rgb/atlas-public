@@ -393,8 +393,11 @@ def work(a,token,repo,lease,folder):
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
         if not problem and a.proof is not None:
-            with plain(repo,folder) as g: added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
-            problem = f"The worker added {odd[:200]}, which Python would take for a part of its own, so the test says nothing" if (odd := proof.stand_in(added,lambda f:(fresh/"tree"/f).is_symlink())) else shown_to_run(text,a.proof,lease)
+            # From Git and not from the folder, as the test ran there and may have changed it.
+            with plain(repo,folder) as g:
+                added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
+                before,after = ({f:about[:6] for about,_,f in (x.partition("\t") for x in g("ls-tree","-r","-z",at).split("\0")) if f} for at in (base,commit))
+            problem = proof.refused(added,{f for f in added if after.get(f)=="120000"},{f.removesuffix("/__init__.py") for f in before if f in after and f.endswith("/__init__.py")}) or shown_to_run(text,a.proof,lease)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
         log = without(log,a.secrets)

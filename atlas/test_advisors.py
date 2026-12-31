@@ -420,7 +420,9 @@ class Bringing(Case):
         self.assertIsNone(self.loop.c.over()); self.ok("owner","controls/stop"); self.assertEqual("All work was stopped",self.loop.c.over()); seen,fake = [],lambda mode:ways.Ways().fake("claude",mode)
         with patch.object(self.s,"call",side_effect=OSError("away")): self.assertIsNone(self.loop.c.over(),"An absence ends nothing")
         with patch.object(self.s,"call",side_effect=ValueError("not JSON")): self.assertIsNone(self.loop.c.over())
-        with patch.object(asking.checker.subprocess,"Popen",side_effect=AssertionError("it started")): self.assertEqual("All work was stopped",asking.ask(fake("advise"),"a","b","fable",over=self.loop.c.over)["text"][-20:])
+        with patch.object(asking.checker.subprocess,"Popen",side_effect=AssertionError("it started")): got = asking.ask(fake("advise"),"a","b","fable",over=self.loop.c.over); self.assertEqual(("unsent","All work was stopped"),(got["outcome"],got["text"][-20:]))
+        for looks,how in ((1,"unsent"),(2,"unclear")):      # after the sign-in was looked at, and once the text is on its way
+            with self.subTest(looks): self.assertEqual(how,asking.ask(fake("advise"),"a","b","fable",over=lambda n=iter([None]*looks+["It is stopped"]*9):next(n))["outcome"])
         with tempfile.TemporaryDirectory() as d, patch.object(asking.checker,"ASK",.1):
             for part in ("home","work"): (Path(d)/part).mkdir()
             began = time.monotonic(); self.assertRaisesRegex(asking.checker.NoVerdict,"stopped",asking.checker.run,["sleep","60"],Path(d),50,over=lambda n=iter((None,None,"It is stopped")):next(n)); self.assertLess(time.monotonic()-began,20)
@@ -428,6 +430,15 @@ class Bringing(Case):
         def run(*a,**k): seen.append(k["over"]); return real(*a,**k)
         with patch.object(asking.checker,"run",run): asking.ask(fake("advise"),"a","b","fable",over=(on := lambda:None)); asking.checker.ask("claude",fake("check"),"job","diff",over=on)
         self.assertEqual([on]*4,seen)
+    def test_a_question_that_never_left_is_asked_after_the_stop(self):
+        id = self.ask("fable"); real = asking.ask
+        def ask(*a): self.ok("owner","controls/stop"); return real(*a)
+        with patch.object(asking,"ask",ask): self.assertRaisesRegex(RuntimeError,"unsent. It is kept for later, 403",self.turn)
+        self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"]); self.loop.due = 0; self.turn(); q = self.q(id); self.assertEqual(("waiting",2),(q["state"],self.see("fable")["left"]))
+        self.assertEqual(self.turn()[0],"question"); self.assertEqual(("answered",1),(self.q(id)["state"],self.see("fable")["left"]))
+    def test_one_that_left_before_stays_counted(self):
+        self.fable(); id = self.ask("fable"); self.give(id,self.hold(id)["claim"],"limit","Used up"); self.sql("UPDATE advisors SET limited=NULL"); self.give(id,self.hold(id)["claim"],"unsent","Stopped")
+        self.assertEqual(("waiting",1),(self.q(id)["state"],self.see("fable")["left"])); self.assertEqual([(1,)],self.sql("SELECT begins FROM advisor_questions"))
     def test_an_answer_outlasts_a_stop_and_an_absence(self):
         id = self.ask("fable"); real,stops = asking.ask,lambda:self.ok("owner","controls/stop")
         def ask(*a): got = real(*a); stops(); return got

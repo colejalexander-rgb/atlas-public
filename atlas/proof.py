@@ -10,9 +10,10 @@ COLOUR = re.compile(r"\x1b\[[0-9;]*m"); BROKEN = re.compile(r"^!{3,} .+ !{3,}$",
 DOTS,LINES = re.compile(r"^([.sxu]+)\n-{70}\n\Z",re.M),re.compile(r"\.\.\. (?:ok|expected failure)$",re.M)      # unittest's own signs of tests that ran: the last line above its rule, or with -v a line for each
 KNOWN = (re.compile(r"^Ran (\d+) tests? in \S+s\n+OK(?: \((?:.*\b)?skipped=(\d+).*\)| \(.*\))?$",re.M),      # unittest
          re.compile(r"^(?:=+ )?(\d+) passed(?:, .*)? in \S+s.*$",re.M))      # pytest
-# What Python or a test program would load in place of its own part, from the folder that the test runs in. A project may well have a folder named test.
+# What Python or a test program would load in place of its own part, from the folder that a test runs in. A project may well have a folder named test.
 PARTS = (sys.stdlib_module_names|{"pytest","_pytest","pluggy","iniconfig","packaging","sitecustomize","usercustomize"})-{"test","this","antigravity"}
 LOADED = (".py",".pyc",".so",".pyd")
+SETTINGS = {"conftest.py","pytest.ini",".pytest.ini","pytest.toml",".pytest.toml","tox.ini","setup.cfg","pyproject.toml"}      # where pytest looks for what to run, in any folder
 
 class Wrong(ValueError): """This is no proof that anybody can ask for."""
 def asked(said):
@@ -40,11 +41,16 @@ def missing(output,said):
         if last.re is KNOWN[0] and last[2]: ran = min(ran,max(ran-int(last[2]),sum(x.count(".")+x.count("x") for x in DOTS.findall(end[:last.start()])),len(LINES.findall(end[:last.start()]))))
     except (TypeError,ValueError): return "The test did not say how many tests ran, so it is no pass"
     return None if ran>=least else f"Only {ran} of at least {least} test{'s'[:least>1]} ran, so it is no pass"
-def stand_in(added,link=lambda path:False):
-    """The first added file that Python would take for a part of itself or of the test program, or None. link says whether a path is one, as that can lead to a whole folder."""
+def refused(added,links=(),packages=()):
+    """Why an added file makes the test say nothing, or None. links are the added paths that are one, as that can lead to a whole folder.
+    A test may run in any folder, so every folder counts except packages, those that were one before the change."""
     for path in added:
-        first,_,rest = path.partition("/"); name = first.split(".")[0]
-        if name in PARTS and (not rest and link(path) or first.endswith(LOADED) if not rest else rest.split(".")[0]=="__init__" and rest.endswith(LOADED)): return path
+        *above,last = path.split("/")
+        if last in SETTINGS: return f"The worker added {path[:200]}, which can leave tests out, so the test says nothing. If it belongs in the project, add it yourself first"
+        if last.split(".")[0]=="__init__" and last.endswith(LOADED) and above: *above,name = above
+        elif last.endswith(LOADED) or path in links: name = last.split(".")[0]
+        else: continue
+        if name in PARTS and (not above or "/".join(above) not in packages): return f"The worker added {path[:200]}, which Python could take for a part of its own, so the test says nothing"
 
 if __name__=="__main__":
     given = json.load(sys.stdin); print(json.dumps(missing(given["output"],given["said"])))

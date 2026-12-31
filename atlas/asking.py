@@ -25,8 +25,10 @@ def ask(fake,about,text,model,image=None,way=None,effort=None,over=lambda:None):
                 if fake is not None and g is not None and g.pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program")
                 said,code = checker.run([*start,*chosen.sign_in[1:]],folder,20,checker.subprocess.STDOUT,box,over=over)
                 if not chosen.included(code,said,gated=g is not None): return dict(outcome="failed",text=(why := "Claude is not signed in with a subscription"),pause=dict(reason="billing",detail=why))
+                if why := over(): raise checker.Stopped(why)
                 left = True      # from here on it may have used the allowance
                 said,code = checker.run([*start,*chosen.command(None,tools="",model=model,effort=effort)[1:]],folder,SECONDS,box=box,told=f"{about}\n\n{text}",over=over)
+    except checker.Stopped as e: return dict(outcome="unclear" if left else "unsent",text=f"No answer came: {e}"[:300])      # unsent: the text never went, so nothing counts
     except (checker.NoVerdict,Off,OSError) as e: return dict(outcome="unclear" if left else "failed",text=f"No answer came: {e}"[:300])
     seen = chosen.read(code,said); answer = "".join(x for x in chosen.said(said) if x.isprintable() or x in "\n\t").strip()
     if seen.state=="quota": return dict(outcome="limit",text=seen.detail,resets_at=seen.resets_at)
