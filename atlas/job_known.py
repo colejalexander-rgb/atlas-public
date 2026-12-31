@@ -15,7 +15,7 @@ router = APIRouter(prefix="/v1/job-search/known")
 FROM = "https://codeload.github.com/career-ops-hq/career-ops/tar.gz/refs/heads/main"
 WANTED = re.compile(r"[^/]+/employers/boards/(greenhouse|lever|ashby|smartrecruiters|workable|workday|paylocity|rippling|oraclecloud)/[^/]+\.ndjson")
 LARGEST,UNPACKED,ONE = 100<<20,400<<20,5<<20      # bytes of the download, of all that is in it, and of one of its files
-LONGEST,LEAST,MOST = 600,5000,200_000            # seconds for all of it, and the employers of a list that can be true
+LONGEST,LEAST,MOST,KEPT = 600,5000,200_000,10<<20      # seconds for all of it, and the employers and bytes of a list that can be true
 SHOWN = 30
 _getting = threading.Lock()
 
@@ -48,7 +48,7 @@ def files(passing):
         size = int(head[124:136].strip(b" \0") or b"0",8); padded = -(-size//512)*512
         name = "/".join(part.split(b"\0")[0].decode("utf-8","replace") for part in (head[345:500],head[:100]) if part[0])
         if head[156:157] in (b"0",b"\0") and WANTED.fullmatch(name):
-            if size>ONE: raise sources.Trouble("the list has another shape")
+            if not 0<=size<=ONE: raise sources.Trouble("the list has another shape")
             yield name,take(padded)[:size]
         else:
             for start in range(0,padded,1<<16): take(min(1<<16,padded-start))
@@ -70,12 +70,12 @@ def employer(line):
     except (*sources.BAD,HTTPException): return None
 def read(parts):
     """The employers in the download, by name."""
-    out,passing = {},Passing(parts)
+    out,passing,kept = {},Passing(parts),0
     for _,data in files(passing):
         for line in io.BytesIO(data):
             passing.in_time()
-            if found := employer(line): out.setdefault(found[1],found[0])
-            if len(out)>MOST: raise sources.Trouble("the list has another shape")
+            if (found := employer(line)) and found[1] not in out: out[found[1]] = found[0]; kept += len("".join(found).encode())
+            if len(out)>MOST or kept>KEPT: raise sources.Trouble("the list has another shape")
     if len(out)<LEAST: raise sources.Trouble("it holds too few employers to be the whole list")
     return sorted(((name,link) for link,name in out.items()),key=lambda e:(e[0].casefold(),e[1]))
 def held():
@@ -106,7 +106,8 @@ def get(req:Ask,authorization:str|None=Header(None)):
             rows = read(r.iter_raw())
         if (old := held()) and len(rows)<len(old[1])/2: raise sources.Trouble("it holds far fewer employers than the one Atlas has")
         day = job_fetch.moment()[:10]; new = at().with_suffix(".new")
-        new.write_text(f"{day}\t{len(rows)}\n"+"\n".join("\t".join(r) for r in rows)+"\n",encoding="utf-8",newline="\n"); os.replace(new,at())
+        try: new.write_text(f"{day}\t{len(rows)}\n"+"\n".join("\t".join(r) for r in rows)+"\n",encoding="utf-8",newline="\n"); os.replace(new,at())
+        finally: new.unlink(missing_ok=True)
     except sources.Trouble as error: fail(409,f"The list was not changed: {error}")
     except httpx.HTTPError: fail(409,"The list was not changed: GitHub could not be reached, or the download was cut off")
     except (EOFError,OSError,ValueError,zlib.error) as error:

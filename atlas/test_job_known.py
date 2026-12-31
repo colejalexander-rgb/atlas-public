@@ -44,8 +44,10 @@ class Known(shared.Places):
         for says,give in (("status 302",httpx.Response(302,headers=dict(location="https://evil.example.invalid"))),("status 404",httpx.Response(404)),("not whole",body(b"hello")),("not whole",body(whole[:len(whole)//2])),("cut off",cut),("too few",body(packed(ROWS[:3])))):
             with self.subTest(says): self.give = give; self.assertIn(says,self.refused(409,"owner","job-search/known/get")); self.assertEqual(before,known.at().read_bytes())
         self.give = body(whole)
-        for name,value,says in (("LARGEST",300,"too large"),("UNPACKED",3000,"too large"),("ONE",10,"another shape"),("MOST",3,"another shape"),("LONGEST",-1,"too long")):
+        for name,value,says in (("LARGEST",300,"too large"),("UNPACKED",3000,"too large"),("ONE",10,"another shape"),("MOST",3,"another shape"),("KEPT",300,"another shape"),("LONGEST",-1,"too long")):
             with self.subTest(name),patch.object(known,name,value): self.assertIn(says,self.refused(409,"owner","job-search/known/get"))
+        
+        with patch.object(os,"replace",side_effect=OSError): self.assertIn("could not be kept",self.refused(409,"owner","job-search/known/get"))
         self.assertEqual(before,known.at().read_bytes()); self.assertEqual([known.at().name],[p.name for p in known.at().parent.glob("employers*")]); self.ok("owner","job-search/known/get")
     def test_hostile_archives(self):
         """KNOWN-2. What a header claims is not taken into memory, and one that lies changes nothing."""

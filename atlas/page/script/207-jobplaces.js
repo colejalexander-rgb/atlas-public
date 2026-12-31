@@ -30,22 +30,27 @@ function knownBox(){
 async function loadKnown(){
  const current=session,k=seekin.known;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||seekin.known!==k)return
- if(!d){if(!k.data)k.by.replaceChildren(el('p','The list of employers to pick from could not be read. '+lost),jobRowOf(jobButton('Try again',loadKnown,'known again')));return}
- if(k.data?.getting&&!d.getting&&!k.getting)k.said.textContent=d.day?'The list is here. Type a part of a name.':''
- k.data=d;drawKnown();if(d.getting&&!k.getting&&jobs.view==='places')k.poll=setTimeout(loadKnown,5000)      // it was begun elsewhere, or its answer was lost
+ const old=k.data,waits=!k.getting&&(k.lost||old?.getting),again=()=>{if(jobs.view==='places')k.poll=setTimeout(loadKnown,5000)}
+ if(!d){
+  if(old){if(waits)again();return}
+  const held=k.by.contains(document.activeElement);k.by.replaceChildren(el('p','The list of employers to pick from could not be read. '+lost),jobRowOf(jobButton('Try again',loadKnown,'known again')));if(held)k.by.querySelector('button').focus({preventScroll:true});return
+ }
+ if(waits&&!d.getting&&!seekin.fields.known.value.trim())k.said.textContent=d.day!==old.day||d.employers!==old.employers?'The list is here. Type a part of a name.':d.day?'The list did not change.':'No list came. You can try again.'
+ k.lost=false;k.data=d;if(JSON.stringify(old)!==JSON.stringify(d)||k.drawn!==k.getting)drawKnown();if(d.getting&&!k.getting)again()      // it was begun elsewhere, or its answer was lost
 }
 function drawKnown(){
- const k=seekin.known,d=k.data,busy=k.getting||d.getting,held=k.by.contains(document.activeElement),a=el('a','Open the employer registry of career-ops'),b=el('a','Read the license'),p=el('p',''),from=el('p','')
+ const k=seekin.known,d=k.data,busy=k.getting||d.getting,held=[...k.by.querySelectorAll('a,button')].indexOf(document.activeElement),onButton=document.activeElement?.tagName==='BUTTON',a=el('a','Open the employer registry of career-ops'),b=el('a','Read the license'),p=el('p',''),from=el('p','')
  a.href='https://github.com/career-ops-hq/career-ops';a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.className=b.className='away';b.href='https://creativecommons.org/licenses/by/4.0/';b.target='_blank';b.rel='noopener noreferrer';b.referrerPolicy='no-referrer';from.append(a,' ',b);k.label.hidden=!d.day
  const get=jobButton(busy?'Getting the list…':d.day?'Get it again':'Get the list',getKnown,'get known');get.ariaDisabled=String(!!busy)
  if(d.day)p.append(many(d.employers,'employer').replace(/^\d+/,d.employers.toLocaleString('en-US'))+' from the employer registry by the career-ops contributors, under CC BY 4.0. Atlas keeps the names and links it can read. Got on '+dayText(d.day)+'.')
  else p.append('To find employers by name, Atlas can get a public list of about 36,000: the employer registry by the career-ops contributors, under CC BY 4.0. It is about 35 MB from GitHub, and nothing about you is sent.')
- k.by.replaceChildren(p,from,...(d.fetching?[jobRowOf(get)]:d.day?[]:[el('p','Fetching is switched off on the PC, so Atlas gets nothing from outside.')]));if(held)k.by.querySelector('button')?.focus({preventScroll:true})
+ k.by.replaceChildren(p,from,...(d.fetching?[jobRowOf(get)]:d.day?[]:[el('p','Fetching is switched off on the PC, so Atlas gets nothing from outside.')]));k.drawn=k.getting
+ if(held>=0)(onButton?k.by.querySelector('button'):k.by.querySelectorAll('a,button')[held])?.focus({preventScroll:true})
 }
 async function getKnown(){
  const k=seekin.known,current=session;if(k.getting||k.data.getting)return
  k.getting=true;k.said.textContent='Getting the list. This can take some minutes.';drawKnown();let d=null,failed=''
- try{d=await api('job-search/known/get',{},true)}catch(e){failed=e.lost?'Atlas did not answer. It may still be getting the list. This page looks again by itself.':e.message}
+ try{d=await api('job-search/known/get',{},true)}catch(e){k.lost=!!e.lost;failed=e.lost?'Atlas did not answer. It may still be getting the list. This page looks again by itself.':e.message}
  if(current!==session||seekin.known!==k)return
  k.getting=false;k.said.textContent=failed||'The list is here. Type a part of a name.';await loadKnown();if(d&&seekin.known===k&&(document.activeElement===document.body||k.by.contains(document.activeElement)))seekin.fields.known.focus()
 }
