@@ -548,7 +548,7 @@ class Jobs(Standing,Worker):
             first = []; t = threading.Thread(target=lambda:first.append(self.quietly(l.turn)),daemon=True); t.start(); self.wait(self.busy,"The job did not start"); mine = d("top",d("ps","-q","--filter","label="+box.label()).stdout.split()[0]).stdout; self.assertIn("--model sonnet",mine)
             mine = subprocess.run(["pgrep","-P",str(os.getpid()),"-f","isolated.py"],capture_output=True,text=True).stdout.split(); self.assertEqual(len(mine),1); os.kill(int(mine[0]),signal.SIGKILL); t.join(30)
             self.wait(lambda:not d("ps","-q","--filter","label="+box.label()).stdout.split()+d("ps","-q","--filter","label="+gate.label()).stdout.split(),"The sandbox or the gateway outlived its worker")
-            steps = []; end = time.monotonic()+90; l.failed.clear()
+            steps = []; end = time.monotonic()+90; l.failed.clear(); l.modes = ["call-corrected"]      # the killed run was no try, so the pretend AI would hang again
             while time.monotonic()<end and next(t for t in self.api("overview")["tasks"] if t["id"]==self.id)["review"]!="approved": steps.append(self.quietly(l.turn)); time.sleep(.5)
             tries = self.attempts(); self.assertEqual([a["outcome"] for a in tries],["interrupted","passed"],[steps[-3:],self.result(2)["log"][-2500:]]); self.assertEqual({a["simulated"] for a in tries},{1})
             log = self.result(2)["log"]; self.assertIn("allowed, ",log); self.assertIn("for claude-sonnet-5",log); self.assertIn("More about the job",log)
