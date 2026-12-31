@@ -48,3 +48,7 @@
 **Before use.** An independent second review. Then the owner switches it on, signs in and sends one made-up message while watching ChatGPT's own usage page. No private text before that.
 
 **Rollback target.** Leave the setting empty. New tables are only added, so the older version still opens the database. Access can also be ended in ChatGPT's settings.
+
+## Changed since by ADVISE-01
+
+One exclusion above no longer holds: an advisor may use this sign-in, behind its own switch and the owner's stored agreement. Signing out ends that agreement too. See [ADVISE-01](ADVISE-01.md). The chat itself is unchanged.
