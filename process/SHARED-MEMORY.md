@@ -15,7 +15,7 @@ The owner queued this sprint on 30 December 2026 for after the UI redesign. The 
 3. Inspect process/session.py, process/git_memory.py, atlas/projects.py, atlas/handoff.py and existing authorization and audit controls. Reuse their patterns where applicable. Never send personal text to the technical checker or public writer. Check current official client documentation and observed permissions before selecting an integration. Record the reuse decision in each PR.
 4. Run the smallest demonstration below before building a service. Then implement and test the remaining stages. Leave each incomplete client with its exact blocker, a working fallback where possible and the next test. Do not stop at a feasibility report.
 
-## Route chosen, 31 December 2026
+## Route chosen, 30 December 2026
 
 The memory stays where it is, as plain files in the owner's private GitHub repository. No new service, database or chat screen. Two things were missing for an ordinary chat and were added there: one short page to read, and one file that takes a single dated line per new fact. The settled topics stay behind them.
 
