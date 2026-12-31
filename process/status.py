@@ -22,15 +22,15 @@ STATES = {
     "planned":"agreed and not finished",
 }
 AREAS = {"Job Search":"JOB","Finance":"FIN SUBS","Other apps":"BURBLE GIG INCOME","Status, services and alerts":"SERV ALERT PAGE DASH","Home network":"NET",
-         "Backups and updates":"SAFE ONE UPDATE INSTALL HOME DESKTOP","The page and signing in":"ORBIT UI SIGN CHAT",
-         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE TEAM ADVISE OWNER POOL","Development":"DEV DEPS ARCH REF SAFARI SPEED MEM DOCS"}
+         "Backups and updates":"SAFE ONE UPDATE INSTALL HOME DESKTOP","The page and signing in":"ORBIT FRAME UI SIGN CHAT",
+         "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE PROOF TEAM LINE ADVISE OWNER POOL","Development":"DEV DEPS ARCH REF SAFARI SPEED MEM DOCS"}
 # Agreed text that shares a page with other text has no page of its own to carry the line. Do not add to this list: a new spec gets its own file.
 SHARED = {
     "JOB-01":("Weekly response rates","../SPEC.md#job-01-v1","practice","an independent audit"),
     "SYNC-03":("Personal memory shared by ChatGPT and Claude","SHARED-MEMORY.md","installed","a try in the phone apps"),
     "DESKTOP-01":("Atlas hosted on the Windows desktop","../SPEC.md#desktop-01-v2","installed","steps 6, 7 and 9 of HOME.md"),
     "CONTINUITY-01":("Atlas takes over the owner's older software","../SPEC.md#continuity-01-v1","planned","the older apps to be retired one at a time"),
-    "LOC-01":("Lines of code over time","../SPEC.md#loc-01-v3","installed",""),
+    "LOC-01":("Lines of code over time","../SPEC.md#loc-01-v4","installed",""),
     "AG5a":("Reports on AI use","../SPEC.md#ag5a-local-reports-v1","installed","a comparison with the providers' own records"),
     "P0":("The rules for accepting a change","../SPEC.md#p0-v1--28-december-2026","development",""),
 }

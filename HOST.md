@@ -148,11 +148,11 @@ To switch it off, remove the line, or enter `$env:NAME = ""`, and use the `up` l
 The switch is `ATLAS_PASSKEYS`. It works only at the https address, never at 127.0.0.1. Try it with sample data first.
 
 1. Switch it on. `http://127.0.0.1:8876/v1/passkeys/ready` then says true.
-2. On the desktop open the https address and sign in with the owner token. Open **Records**, name the desktop under **Devices that can sign in** and press **Add this device**.
+2. On the desktop open the https address and sign in with the owner token. Open **Settings**, name the desktop under **Devices that can sign in** and press **Add this device**.
 3. Press **Make a code for another device**. On the phone open the same address, choose **Add this device**, and type the code and a name.
 4. From now on press **Sign in with Face ID or Windows Hello**. Reloading the page asks again.
 
-**Remove** a lost device under Records from another one, or with the owner token, so keep that in the password manager. If the owner token leaks, change it and also remove every device you do not know, because added devices stay.
+**Remove** a lost device under Settings from another one, or with the owner token, so keep that in the password manager. If the owner token leaks, change it and also remove every device you do not know, because added devices stay.
 
 Everyone who can unlock the device as you can sign in, and Apple may copy the passkey to your other Apple devices. Approve Windows Hello only when you just pressed a button for it, because any program can make it ask. Treat an open code like a key.
 
@@ -184,15 +184,15 @@ Run the commands here in atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN. 
 2. Save the lists: `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from it. Add `--replace-searches` to replace lists saved before.
 3. Switch it on.
 
-Once Atlas runs, the owner can also change the employers and the search words on the page, under **Where Atlas looks** (JOB-20), without a file. **Get the list** there downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. It is in no backup, and deleting it does no harm.
+Once Atlas runs, the owner can also change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** there downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. It is in no backup, and deleting it does no harm.
 
 In a list, an employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 lost it, so save it again. An employer with its own PeopleSoft search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 
-**The list of local jobs** (JOB-22) needs a `local` part in the rules. `python job_search_import.py --settings FILE.json --local EXAMPLE.yaml PROFILE.yaml` writes it into FILE from the older app's config/profile.example.yaml and then the owner's profile.yaml. It only reads those two and needs PyYAML. Then save FILE as in step 1, with `--replace-settings`.
+**The list of local jobs** (JOB-22) needs a `local` part in the rules. You can start and change one on the page, in Job Search under **Settings**, **Local jobs** (JOB-26). To take the older app's own, `python job_search_import.py --settings FILE.json --local EXAMPLE.yaml PROFILE.yaml` writes it into FILE from the older app's config/profile.example.yaml and then the owner's profile.yaml. It only reads those two and needs PyYAML. Then save FILE as in step 1, with `--replace-settings`.
 
 **LinkedIn and Indeed** are a switch of their own, only for the owner to turn on. Both sites forbid automated reading in their terms, and may refuse this address for a while, also in the owner's own browser. They see the home's internet address and the search words, never a sign-in. Atlas asks about once a day and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).
 
-1. Add the searches on the page, under **Where Atlas looks**. Or save lists that have a `jobspy` part, as in step 2 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
+1. Add the searches on the page, in Job Search under **Settings**, **Searches**. Or save lists that have a `jobspy` part, as in step 2 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
 2. Name one more Compose file. In .env, add `;compose.words.yaml` to the end of the line `COMPOSE_FILE=` (on Linux `:compose.words.yaml`), with `ATLAS_JOB_FETCH=on` in the same file, and use the same `up` line. That file starts the program that does the reading, in a container of its own called words, and tells Atlas to use it. `docker compose ps` then shows two containers. The new one has no network, no data and no sign-in of Atlas's. It uses up to 384 MB of memory while it reads.
 
 To switch it off, take the file out of that line again and use the `up` line with `--remove-orphans` at the end. What was found stays.
@@ -369,7 +369,7 @@ This restores a copy into a second Atlas on port 8877, with every outside connec
 - Each program has a folder in your user folder with its key and a log of how each run ended, and a sign-in that can only send readings.
 - The `icacls` line keeps a later change to the folder away from the key file. A program refuses a key file that others on the computer can read. If it does, enter that line again. `icacls "$HOME\AtlasReader\token"`, with that program's own folder and file, then lists who has access. Only your account, Administrators and SYSTEM belong there. Take any other off with `icacls "$HOME\AtlasReader\token" /remove:g "NAME"`. Codex, for example, can add `COMPUTER\CodexSandboxUsers`.
 - A restore signs every one of them out. Make each a new sign-in with a new name, such as one ending in 2.
-- To take a program's access away, open **List identities** in Atlas and revoke its name.
+- To take a program's access away, open **List identities** under **Settings** and revoke its name.
 
 **This one,** linux/changes_reader.py, asks GitHub every ten minutes for the open pull requests of your public projects. It has no GitHub key, so it reads only what everybody can read ([DEV-02](process/specs/DEV-02.md)). While colejalexander-rgb/atlas-public is on the list, it also downloads that project's main into `$HOME\AtlasReader\atlas.git` and sends its line count for **Lines of code** ([LOC-01](SPEC.md#loc-01-v3)). That needs Git for Windows. If the log keeps saying `lines not counted`, delete that `atlas.git` folder, and the next run downloads it again.
 
@@ -436,7 +436,7 @@ Atlas can ring on the iPhone when something breaks. It needs iOS 18.4 or later, 
 
 1. In Safari on the iPhone open Atlas's https address. Press Share, which may be behind the three dots, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
 2. Open Atlas from the new icon and sign in there. If Face ID is refused, add the phone again there with a code from another device, as under [Face ID and Windows Hello](#face-id-and-windows-hello).
-3. On **Status**, under **Alerts on this phone**, press **Turn on alerts** and allow it.
+3. In **Settings**, under **Alerts on this phone**, press **Turn on alerts** and allow it.
 4. Press **Send a test alert**. It should arrive within seconds, also with the phone locked.
 
 A new problem rings within about a minute. The news that one is over arrives without a sound. If Apple cannot be reached, Atlas tries for six hours and then drops the notice.
@@ -611,3 +611,21 @@ install/allowance_reader.py asks Claude Code and Codex, signed in by you on this
    Its log is `$HOME\AtlasAllowance\log.txt`. After an hour without a reading the fuel gauge, when it is on, holds agents back. You can still type a reading in.
 
 To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, and revoke allowance-reader-1.
+
+## 15. Let agents work with Claude
+
+After the owner says yes, a Software Developer and a Code Reviewer can do small jobs on Atlas's own code with the real Claude, inside your plan. One program does the whole setup in one sitting of about half an hour, most of it waiting. It says each step first and asks before anything is switched on. The rules are in [TEAM-03](process/specs/TEAM-03.md).
+
+1. In Docker Desktop open Settings, Resources, set **Memory limit** to **4 GB** and press **Apply & restart**. Wait until Atlas opens again.
+2. Open `C:\Atlas\install` and double-click **Connect-Agents.cmd**. The first time it builds the sandbox, which can take a quarter of an hour.
+3. When it shows an address, open it, sign in with the Claude subscription, allow it, and paste the code back into the window. Nobody else types that code.
+4. If Claude Code is not on Windows yet it asks to install it, and then opens the browser for a second sign-in. The first sign-in can only ask Claude. The second lets Atlas see how much of your week is left, and without that figure nothing real starts. Compare the figure it shows with your usage page.
+5. Check that extra paid usage is off in the account's settings, then type `yes`. The first job starts by itself. Watch it under **Agents**.
+
+If it stops, it says what is missing. Put that right and double-click it again: what is done stays done. After a restore do the same, because a restore signs the loop out. It asks for your `yes` again. When Atlas says that Claude did not take the sign-in, `python install/connect_agents.py --sign-in` makes a new one.
+
+`python install/connect_agents.py --look` says how things stand, also when an update of Atlas needs step 2 once more. **Stop all work** in Atlas ends what runs at once. `python install/connect_agents.py --off` takes everything back. To end the sign-in at Claude as well, remove it in the account's settings on claude.ai.
+
+Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
+
+Reference https://tailscale.com/docs/reference/tailscale-cli/serve

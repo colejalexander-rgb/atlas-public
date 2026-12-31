@@ -14,6 +14,7 @@ The plan reads the Windows desktop and says what is ready. The rehearsal install
 | desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
 | nextdns_reporter.py | Sends NextDNS's lookup and blocked counts to the Network page | [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) |
 | updater.py | Installs a newer main after a backup and a trial, and goes back if it does not work. The only one that installs anything | [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) |
+| connect_agents.py, Connect-Agents.cmd | Connects the loop to the real Claude in one sitting, asks before anything is switched on, and takes it back | [HOST.md section 15](../HOST.md#15-let-agents-work-with-claude) |
 | allowance_reader.py | Sends what is left of the Claude and Codex allowance to the fuel gauge | [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself) |
 
 ## Plan, on Windows

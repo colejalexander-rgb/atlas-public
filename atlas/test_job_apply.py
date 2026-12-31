@@ -31,7 +31,7 @@ class Apply(ApiCase):
     def test_answers(self):
         """APPLY-2 and 6."""
         d = self.get("owner","job-search/apply/answers"); self.assertEqual((0,4,[""]*4),(d["revision"],len(d["answers"]),[a["answer"] for a in d["answers"]])); self.assertIn("{title}",d["note"])
-        self.save(); d = self.get("owner","job-search/apply/answers"); self.assertEqual(dict(revision=1,answers=[dict(question="When?",answer="In two weeks")],note="Hello {title}"),d)
+        self.save(); d = self.get("owner","job-search/apply/answers"); self.assertEqual(dict(revision=1,answers=[dict(question="When?",answer="In two weeks",share=False)],note="Hello {title}"),d)
         self.assertIn("elsewhere",self.save(revision=0,code=409)["detail"]); q = dict(question="q",answer="a")
         for words,change in (("question is empty",dict(answers=[q,dict(question=" ",answer="x")])),("Answer 2",dict(answers=[q,dict(question="q",answer="x"*4001)])),("40",dict(answers=[q]*41)),("password",dict(answers=[dict(question="q",answer="password: hunter22x")])),("password",dict(answers=[dict(question="What is your portal password?",answer="hunter22x")])),("password",dict(note="api_key=abcdef123456")),("Nothing",dict(other=1))): self.assertIn(words,self.save(revision=1,code=422,**change)["detail"])
         self.assertEqual(d,self.get("owner","job-search/apply/answers")); self.save(revision=1,answers=[]); self.assertEqual([],self.get("owner","job-search/apply/answers")["answers"],"An empty list stays empty")

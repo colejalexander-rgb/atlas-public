@@ -29,7 +29,7 @@ class Unread(Exception):
 
 # ─── Running a program ───────────────────────────────────────────────────────
 def found(name):
-    path = shutil.which(name)
+    path = shutil.which(name) or shutil.which(name,path=str(Path.home()/".local/bin"))      # where Claude Code's own installer puts it, which a scheduled task may not have on its path
     if not path: raise Unread("its program was not found")
     return path
 def start(args,folder,**more):

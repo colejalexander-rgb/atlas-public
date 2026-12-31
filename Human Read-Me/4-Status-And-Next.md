@@ -30,7 +30,9 @@ Nothing here is urgent.
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) on the Network page | A key |
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | Your yes |
 | Surplus auctions, under Income experiments | A free key, typed into its page |
-| Agents with a real AI, and the two advisors | A sign-in and your written yes |
+| Agents with the real Claude | About half an hour at the desktop, with your sign-in and yes ([steps](../HOST.md#15-let-agents-work-with-claude)) |
+| The two advisors | A sign-in and your yes |
+| Drafts for applications and the weekly look at your job search | One more step in Atlas, after agents run |
 | Chat with ChatGPT | A sign-in |
 
 Set aside by you: the encrypted copy in Google Drive, GigCheck and Pi-hole.

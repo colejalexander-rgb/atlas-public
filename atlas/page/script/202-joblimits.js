@@ -19,11 +19,12 @@ function limitTyped(){
 // A word that was typed and not added yet is a change too.
 const limitsChanged=()=>{if(!lim.draft)return false;if(lim.unsure)return true;if(lim.adds.some(a=>a.field.value.trim()))return true;const t=limitTyped();return !t.limits||limitKey(t.limits)!==limitKey(lim.data.limits)}
 function limitBox(){
- if(!lim.box){lim.box=el('div','');lim.box.className='joblimits';lim.box.append(jobTitle('Your limits'),el('p','Reading your limits…'));loadLimits()}
+ if(!lim.box){lim.box=el('div','');lim.box.className='joblimits';lim.box.append(el('p','Reading your limits…'));loadLimits()}
  return lim.box
 }
 function jobTitle(text){const t=el('h3',text);t.className='jobtitle';t.tabIndex=-1;t.key='title';return t}
-function openLimits(){const from=jobs.view;turnJobs('limits');if(from!=='limits')lim.from=from;if(lim.data&&!limitsChanged()&&!lim.busy)loadLimits();jobFocus()}
+// Opened again, it shows what Atlas holds now, unless something is typed.
+const readLimits=()=>{if(lim.data&&!limitsChanged()&&!lim.busy)loadLimits()}
 // While a save is under way nothing can be typed that it would lose. The fields keep the focus, so that no key goes elsewhere.
 function limitBusy(on){lim.busy=on;for(const n of lim.form.querySelectorAll('input'))n.readOnly=on}
 // What Atlas holds now. A save can be taken back only while nothing else was saved after it.
@@ -34,14 +35,13 @@ async function loadLimits(){
  catch(e){
   if(current!==session||mine!==lim.asked)return
   if(lim.data)limitSay('Not read again. '+e.message)
-  else lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p','Your limits could not be read. '+e.message),jobButton('Try again',loadLimits))
+  else lim.box.replaceChildren(el('p','Your limits could not be read. '+e.message),jobButton('Try again',loadLimits))
  }
 }
-const limitBack=()=>jobButton('Back',()=>{turnJobs(lim.from||'today');jobFocus()},'limits back')
 function fillLimits(){
  clearTimeout(lim.timer);lim.tried=(lim.tried||0)+1
  const d=lim.data,held=lim.box.contains(document.activeElement)&&(document.activeElement.key||'title')
- if(!d.limits)lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save them the first time.'))
+ if(!d.limits)lim.box.replaceChildren(el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save them the first time.'))
  else{
   lim.draft=limitDraft(d.limits);lim.fields={};lim.adds=[]
   const form=lim.form=el('div',''),said=lim.said=el('p',''),effect=lim.effect=el('p',''),bar=el('div',''),buttons=lim.buttons=el('div','')
@@ -58,24 +58,25 @@ function fillLimits(){
   const look=el('fieldset','');look.append(el('legend','Titles you look for'),el('p','From the next fetch a new posting is kept when its title has one of these. One that a word above left out comes back at once.'))
   for(const k of Object.keys(lim.draft.look_for)){const box=el('details',''),s=el('summary',''),said=()=>s.textContent=k+', '+many(lim.draft.look_for[k].length,'title');said();box.append(s,limitList('Add a title to '+k,()=>lim.draft.look_for[k],said));look.append(box)}
   form.append(out,look);bar.append(effect,said,buttons)
-  lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
+  lim.box.replaceChildren(el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
   limitEffect(d.effect);limitButtons()
  }
- if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||lim.box.querySelector('.jobtitle')).focus({preventScroll:true})
+ if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||jobTop())?.focus({preventScroll:true})
 }
 // A list of words, each of which one press takes away, and a field to add to it.
-function limitList(name,words,after){
+// page: whose list this is, when it is not the limits' own (JOB-26).
+function limitList(name,words,after,page={busy:()=>lim.busy,adds:lim.adds,tried:limitTry,typed:limitButtons}){
  const box=el('div',''),chips=el('div',''),row=el('div',''),l=el('label',name),n=el('input','')
  n.key='field '+name
  chips.className='chips';row.className='limitadd';n.className='field';n.maxLength=80;n.autocomplete='off';l.append(n)
- const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{if(lim.busy)return;words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();limitTry()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
+ const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{if(page.busy())return;words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();page.tried()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
  const add=()=>{
-  if(lim.busy)return false
-  const given=n.value.split(',').map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);n.value='';if(!given.length)return false
+  if(page.busy())return false
+  const given=(page.whole?[n.value]:n.value.split(',')).map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);n.value='';if(!given.length)return false
   for(const w of given)if(!words().some(h=>h.toLowerCase()===w.toLowerCase()))words().push(w)
-  draw();limitTry();return true}
+  draw();page.tried();return true}
  n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}}
- add.field=n;n.oninput=limitButtons;lim.adds.push(add);row.append(l,jobButton('Add',()=>{add();n.focus()}));row.lastChild.ariaLabel=name;box.append(chips,row);draw();return box
+ add.field=n;n.oninput=page.typed;page.adds.push(add);row.append(l,jobButton('Add',()=>{add();n.focus()}));row.lastChild.ariaLabel=name;box.append(chips,row);draw();return box
 }
 const limitSay=text=>{if(lim.said)lim.said.textContent=text||''}
 function limitEffect(e,wrong){
@@ -118,7 +119,7 @@ async function saveLimits(back){
  const t=back?{limits:back}:limitTyped(),current=session;if(!t.limits){limitEffect(null,t.wrong);t.box.focus();return}
  if(!lim.unsure&&limitKey(t.limits)===limitKey(lim.data.limits)){limitSay('Nothing has changed.');return}
  const before={limits:{...lim.data.limits,title_rules:lim.data.title_rules}},earlier=lim.unsure,{title_rules,...plain}=t.limits;lim.asked++;limitBusy(true);limitButtons();limitSay('Saving…');let failed=null,now=null,read=null
- try{const r=await api('job-search/limits',{revision:lim.data.revision,limits:JSON.stringify(t.limits)});before.revision=r.revision;now={...lim.data,revision:r.revision,limits:plain,title_rules:title_rules||null}}catch(e){failed=e}
+ try{const r=await api('job-search/limits',{revision:lim.data.revision,limits:JSON.stringify(t.limits)});before.revision=r.revision;settingsMoved(lim.data.revision,r.revision,lim);now={...lim.data,revision:r.revision,limits:plain,title_rules:title_rules||null}}catch(e){failed=e}
  if(current!==session)return
  if(!failed||failed.status===409){read=await api('job-search/limits',undefined,false,15).catch(()=>null);if(current!==session)return;now=read||now}
  limitBusy(false)

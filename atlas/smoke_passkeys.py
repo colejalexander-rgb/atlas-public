@@ -39,12 +39,12 @@ def says(page,text): page.get_by_text(text).first.wait_for()
 with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_TS_HOST=HOST,ATLAS_PASSKEYS="on"), case.server(d) as url, case.browser() as b:
     with person(b,url,1440) as pc, person(b,url,390) as phone:
         # The desktop signs in with the owner key once and adds itself.
-        case.sign_in(pc,"https://"+HOST+"/"); case.section(pc,"Records")
+        case.sign_in(pc,"https://"+HOST+"/"); case.section(pc,"Settings")
         says(pc,"No device is added yet."); pc.get_by_label("Name for this device").last.fill("Desktop")
         pc.get_by_role("button",name="Add this device").last.click(); says(pc,"This device is added.")
         pc.click("#disconnect"); enter(pc)
         # The phone needs only the short code.
-        case.section(pc,"Records"); pc.get_by_text("Make a code for another device").click()
+        case.section(pc,"Settings"); pc.get_by_text("Make a code for another device").click()
         said = pc.get_by_text("Code: ").inner_text(); code = said.split("Code: ")[1][:11]
         phone.set_default_timeout(case.PATIENCE*1000); phone.goto("https://"+HOST+"/"); phone.locator("#passkey-in").wait_for()
         assert not case.sideways(phone); case.picture(phone,"passkey-sign-in")
@@ -88,6 +88,6 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_TS_HOST=HOS
         assert not pc.errors and not phone.errors,(pc.errors,phone.errors)
 with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_TS_HOST=HOST,ATLAS_PASSKEYS=""), case.server(d) as url, case.browser() as b:
     with person(b,url,390) as phone:
-        case.sign_in(phone,"https://"+HOST+"/"); case.section(phone,"Records")
+        case.sign_in(phone,"https://"+HOST+"/"); case.section(phone,"Settings")
         assert not phone.get_by_text("Devices that can sign in").count() and phone.locator("#passkey").is_hidden()
 print("Passkeys: add, sign in, refuse, remove and switched off")

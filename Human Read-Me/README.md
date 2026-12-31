@@ -22,7 +22,7 @@ To read everything offline, open [Complete-Guide.html](Complete-Guide.html), pre
 - **Your own records** for Finance and Job Search are in it. Finance reads your bank, and Job Search fetches new postings.
 - **Your older apps still run.** Atlas replaces none of them until you say so.
 - **It sends nothing in your name.** It does not apply for jobs, move money, buy or bid.
-- **No AI works in it by itself yet.** Agents run with a pretend AI until you give your written yes.
+- **No AI works in it by itself yet.** Agents run with a pretend AI until you connect Claude yourself at the desktop and say yes.
 - **No lamp, plug or TV is connected.** When the desktop is off, Atlas is off, and nothing at home depends on it.
 
 ## How the parts connect

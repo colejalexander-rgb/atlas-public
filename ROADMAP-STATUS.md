@@ -24,7 +24,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 
 Then, each with the owner's yes:
 
-1. The first real AI in the agent loop, after a reviewed change ([TEAM-01](process/specs/TEAM-01.md), [atlas/ACTIVATION.md](atlas/ACTIVATION.md)).
+1. The first real AI in the agent loop: the owner's setup, sign-in and yes at the computer ([TEAM-03](process/specs/TEAM-03.md), section 15 of [HOST.md](HOST.md)). Drafts for applications come after it ([JOB-24](process/specs/JOB-24.md)).
 2. The switches that are still off. [STATUS.md](process/STATUS.md) says what each one waits for.
 3. Retiring the older apps one at a time, after step 7 of [HOME.md](HOME.md).
 

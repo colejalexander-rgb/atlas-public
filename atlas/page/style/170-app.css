@@ -1,0 +1,69 @@
+/* An open app (FRAME-01): one bar, then the app. --bar is what stands above it and stays there, so that what an app keeps at the top goes under the bar. */
+body:not(.inapp) :is(#apps-open,#state-open,#dock-open),#dock-open[hidden]{display:none}
+.app-name{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.inapp{--bar:0px;--top:calc(52px + var(--over))}
+body.inapp header button{display:inline-flex;align-items:center;gap:8px;border-color:transparent;font-size:14px;min-height:44px}body.inapp header button[hidden]{display:none}
+body.inapp :is(#crumb,header .tag){display:none}
+body.signed.inapp header{justify-content:flex-start}
+body.inapp #home{place-self:center;align-items:center;font-size:0;gap:0;width:44px;min-height:44px;padding:0;justify-content:center;margin:0}
+body.inapp #apps-open{padding:0 8px 0 10px;font-size:16px;font-weight:600;min-width:0}#apps-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#apps-open .icon{width:16px;height:16px;color:var(--soft)}
+body.inapp header button:is(#apps-open,#state-open,#dock-open,#menu)[aria-expanded=true]{background:var(--wash)}
+body.inapp :is(#state-open,#dock-open,#search){color:var(--soft);font-weight:400}
+/* A shape and a color for each state, and its words where there is room. */
+#state-open i{flex:none;width:11px;height:11px;border-radius:50%;background:var(--ok)}#state-open.attention i{background:var(--bad);border-radius:2px}#state-open.unknown i{background:none;border:2px solid var(--warn)}body.inapp #state-open.attention{color:var(--bad)}
+/* The lines behind the state stay there for a screen reader, which is told of every change. */
+body.signed.inapp #status{position:fixed;z-index:6;margin:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.signed.inapp.flap-state #status{top:calc(var(--top) + 6px);right:calc(12px + env(safe-area-inset-right,0px));width:min(440px,calc(100vw - 24px));height:auto;max-height:calc(100dvh - var(--top) - 24px);overflow:auto;clip-path:none;background:var(--sheet);border:1px solid var(--edge);border-radius:12px;box-shadow:0 12px 32px #0006}
+#status[data-tag]::after{display:none}body.inapp #status[data-tag]::after{display:block;content:attr(data-tag);padding:9px 14px;font-size:13px;color:var(--soft);background:var(--open)}
+body.signed.inapp #status article{border-width:0 0 1px;border-style:solid;border-radius:0}
+/* The other apps, under the name of the open one. */
+body.inapp #apps{display:none!important}
+body.inapp.flap-apps #apps{position:fixed;z-index:6;top:calc(var(--top) + 6px);left:calc(12px + var(--inset));display:grid!important;grid-template-columns:minmax(0,1fr);gap:2px;width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - var(--top) - 24px);overflow:auto;margin:0;padding:6px;background:var(--sheet);border:1px solid var(--edge);border-radius:12px;box-shadow:0 12px 32px #0006}
+body.inapp #apps button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:0 12px}
+/* The stop switch is in the bar, whatever else there is to say. A stop or a request takes a line of its own above the app. */
+body.signed.inapp #controls .danger{position:absolute;z-index:5;top:calc(4px + var(--over));right:max(12px,env(safe-area-inset-right,0px));margin:0!important;min-height:44px;padding:0;width:44px;font-size:0;background:none;border-color:transparent;color:var(--bad);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+body.signed.inapp #controls .danger::before{content:"";width:16px;height:16px;border:2px solid currentColor;border-radius:4px;background:linear-gradient(currentColor,currentColor) center/6px 6px no-repeat}
+body.inapp:has(#controls .danger) header{padding-right:calc(var(--stopw,64px) + env(safe-area-inset-right,0px))}
+/* What Atlas answers to a press shows for a few seconds. */
+body.signed.inapp #ws-message{position:fixed;z-index:7;top:calc(var(--top) + 8px);left:50%;transform:translateX(-50%);max-width:min(560px,calc(100vw - 24px));margin:0;padding:8px 14px;font-size:14px;color:var(--ink);background:var(--open);border:1px solid var(--edge);border-radius:var(--radius);pointer-events:none}body.inapp #ws-message:not(.fresh){clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
+/* Every app's own tabs, with Settings last. */
+.apptabs.apptabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px}.apptabs button{padding:8px 14px}
+body.signed.inapp #ws-content{margin-top:0}body.inapp :is(.jobtold,div.told){top:var(--bar)}
+@media(max-width:699px){
+body.signed.inapp header{display:flex;flex-wrap:nowrap;gap:0;padding-block:calc(4px + var(--over)) 4px;min-height:var(--top)}
+/* The bar below has Today, so the star is not needed here. */
+body.inapp :is(#theme,#home){display:none!important}body.inapp #apps-open{margin-right:auto}body.inapp :is(#search,#state-open,#dock-open){width:44px;flex:none;padding:0;justify-content:center;font-size:0;gap:0}
+.apptabs.apptabs button{flex:1 1 auto;padding:8px 6px}
+}
+@media(min-width:700px){
+body.signed.inapp{--nav:0px;--side:0px;--bar:calc(var(--top) + var(--held,0px))}html:has(body.signed.inapp){scroll-padding-top:calc(64px + var(--held,0px))}
+body.signed.inapp header{position:sticky;top:0;z-index:4;gap:2px;min-height:var(--top);padding-block:calc(4px + var(--over)) 4px;padding-left:calc(12px + var(--inset));background:var(--bg);border-bottom:1px solid var(--line)}
+body.signed.inapp :is(#home,#search,#menu){position:static!important;width:44px;padding:0;font-size:0;gap:0;justify-content:center;border-color:transparent;order:0}body.signed.inapp #search{margin-left:auto}body.inapp #search kbd{display:none}body.inapp #menu{display:inline-flex}
+body.inapp :is(#state-open,#dock-open){width:44px;flex:none;padding:0;justify-content:center;font-size:0;gap:0}
+body.signed.inapp main{padding:12px max(24px,env(safe-area-inset-right,0px)) calc(48px + var(--under)) calc(24px + var(--inset))}body.signed.inapp #ws-content{display:flow-root;width:100%;max-width:1880px;margin-inline:auto}
+body.signed.inapp #controls .danger{position:fixed}
+/* The line stays in sight under the bar. */
+body.signed.inapp #workspace{display:block}body.signed.inapp #controls:has(p){position:sticky;top:var(--top);z-index:5;max-width:none;max-height:40dvh;overflow:auto;padding:4px 0 8px;background:var(--bg)}
+/* The side is away. Its button opens it below the bar, over the app. */
+body.signed.inapp::before{display:none}body.signed.inapp:not(.flap-side) :is(#tabs,#theme,#workspace>.row){display:none}
+/* The line about a request is cut where the menu lies, and not above it, where Stop is. */
+body.signed.inapp.flap-side #controls:has(p){clip-path:inset(-60px -100vw -60px 187px)}
+body.signed.inapp.flap-side{--slide:calc(211px + var(--inset))}body.signed.inapp.flap-side::before{display:block;z-index:3;top:var(--top);width:var(--slide);box-shadow:0 12px 32px #0006}
+body.signed.inapp.flap-side :is(#tabs,#theme,#workspace>.row){z-index:6}body.signed.inapp.flap-side #tabs{top:calc(var(--top) + 10px);bottom:calc(66px + var(--under));width:187px}
+body.signed.inapp #theme{position:fixed!important;order:0}body.signed.inapp #workspace>.row{position:fixed!important;margin:0;flex-direction:row}
+}
+@media(min-width:1100px){
+/* The app's tabs stand in the bar, between its name and what is Atlas's. */
+body.signed.inapp .apptabs{position:fixed;z-index:5;top:calc(4px + var(--over));left:var(--tabs-from,340px);right:var(--tabs-to,460px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0}.apptabs.apptabs button{flex:none}
+}
+@media(min-width:1400px){
+body.inapp :is(#state-open,#dock-open){width:auto;padding:0 12px;font-size:14px;gap:8px}
+body.signed.inapp #controls .danger{width:auto;padding:0 12px;font-size:14px}body.inapp:has(#controls .danger) header{padding-right:calc(var(--stopw,152px) + env(safe-area-inset-right,0px))}
+}
+@media(min-width:1150px){#dock{top:var(--top,0px);height:auto;bottom:0;padding-top:16px}}
+/* Settings (FRAME-01), Atlas's own and each app's. */
+.set-row{padding:10px 0;border-top:1px solid var(--line)}.set-row>div{min-width:0}.set-row b,.set-row small{display:block;overflow-wrap:anywhere}.set-row button{flex:none}h3+div>.set-row:first-child,h3+.set-row{border-top:0}
+.set-link{margin:0 0 8px;align-items:center}.set-link p{margin:0;min-width:0}.set-link button{flex:none;display:inline-flex;align-items:center;gap:8px}
+.bank-line{justify-content:flex-start;flex-wrap:wrap;margin:0 0 4px}.bank-line p{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.bank-line .late{color:var(--warn)}
+@media(min-width:900px){#settings .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}}
+#jobday .jobsetnav .set-link{display:block;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}#jobday .jobsetnav .set-link button{display:inline-flex;margin:8px 0 0;padding:8px 14px;border-color:var(--edge)}

@@ -10,7 +10,7 @@ const asked=[]
 let tick
 const limits=[]   // Each time limit set on a request. fire() stands in for the seconds passing.
 const timeLimit={timeout(ms){const s={ms,aborted:false,stop(){},fire(){s.aborted=true;s.stop()}};limits.push(s);return s}}
-const ctx={$,menu(){},AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
+const ctx={$,menu(){},chosen:'',themeOfSystem(){},theme(){},AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
 vm.runInNewContext(libraries.join('\n')+'\n'+code,ctx)
 async function test(){
  // With Gaming on by hand, the automatic hold must not say that heavy jobs may start.
@@ -170,6 +170,8 @@ async function test(){
  for(const l of home)assert.ok(seen.includes(l),l+' missing for home')
  for(const l of ownerOnly)assert.ok(!seen.includes(l),l+' offered to home')
  seen=await offered(owner.scopes)
+ // Who can sign in is under Settings, which is drawn when it is opened (FRAME-01).
+ $('#tabs').children.find(n=>n.textContent==='Settings').onclick();seen=labels()
  for(const l of [...home,...ownerOnly])assert.ok(seen.includes(l),l+' missing for owner')
  // A blocked action has its reason in place of the button. While all work is stopped nothing in Home is offered.
  data.overview.device.power.refused={start:'The desktop already answers'}
@@ -355,6 +357,14 @@ const now=Math.floor(Date.now()/1000)
 assert.match(followed(now,'abc'),/Follows main on GitHub, last checked .+ This copy of Atlas runs revision abc\./)
 assert.doesNotMatch(followed(now,null),/when this copy of Atlas was built|runs revision|has not been checked/)
 assert.match(followed(now-3601,'abc'),/GitHub has not been checked since /)
+const where=JSON.stringify(credits({revision:'sample',at:172800,read:172800,trend:[[0,10],[172800,12]],days:[],rows:[],areas:['Tests','Documentation','Finance','Burble'],split:[[4,7,6,0],[9,20,3,0]]}))
+assert.match(where,/Where the lines go/)
+assert.match(where,/Shares of 32 lines: the code above and 20 lines of documentation/)
+assert.ok(where.indexOf('"Documentation"')<where.indexOf('"Tests"')&&where.indexOf('"Tests"')<where.indexOf('"Finance"'),'The largest area comes first')
+assert.match(where,/62\.5%/)
+assert.match(where,/Finance, .+ from 6 to 3 lines/)
+assert.doesNotMatch(where,/Burble|NaN/)
+assert.doesNotMatch(sampleCredits,/Where the lines go/,'A count without areas shows the chart alone')
 const recorded=JSON.stringify(credits(require('./loc-baseline.json')))
 assert.match(recorded,/Initial imports/)
 assert.match(recorded,/recorded on/)

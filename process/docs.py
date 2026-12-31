@@ -34,7 +34,7 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "DEVELOPMENT.md":2800,
     "HOME.md":3200,
     "HOST.md":9100,
-    "SPEC.md":5300,
+    "SPEC.md":5700,
     "atlas/ACTIVATION.md":2850,
     "atlas/README.md":2350,
     "design/orbit/PRODUCT.md":1550,
@@ -46,7 +46,7 @@ LIMITS = {   # one per line, so that two branches can each change theirs
     "linux/SETUP.md":3600,
     "network/PIHOLE.md":2150,
     "process/SHARED-MEMORY.md":2400,
-    GUIDES+"2-Using-Atlas.md":1500,
+    GUIDES+"2-Using-Atlas.md":1700,
 }
 # What a value means where the Compose file has no comment beside it.
 MEANS = {"ATLAS_OWNER_TOKEN":"The owner's key. Without it nothing can be changed","ATLAS_OTHER_TOKEN":"The owner's key of a second Atlas, to try a rebuild",

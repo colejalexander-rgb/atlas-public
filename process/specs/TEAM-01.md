@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: practice. Waits for the owner's written yes and a reviewed change before a real AI runs.*
+*State: practice. Waits for TEAM-03 before a real AI runs.*
 
 ## TEAM-01 v1
 
