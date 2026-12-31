@@ -877,7 +877,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>What it is for.</strong> Seeing whether your computers and backups are well, and never showing an old reading as if it were new.</p>
 <p><strong>What it can do today.</strong> The demo page shows made-up computers, power and weather. A second tool, <code>watch.py</code>, is meant to run on another computer and notice if Atlas goes silent. It says so after three failed checks in a row.</p>
 <p><strong>Try it.</strong> Open <code>dashboard.html</code> in the <code>monitoring</code> folder. Change <strong>Scenario</strong> from Mixed state to Known outage and see how the cards change.</p>
-<p><strong>Not yet.</strong> The page never refreshes and watches nothing real. <code>watch.py</code> is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, <code>checkin.py</code>, lets a free outside service email you when Atlas goes silent. It is made for Linux so far, and it would also write whenever you switch the desktop off.</p>
+<p><strong>Not yet.</strong> The page never refreshes and watches nothing real. <code>watch.py</code> is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, <code>checkin.py</code>, lets a free outside service email you when Atlas goes silent. It is made for Linux. The desktop has one of its own: see <a href="#when-the-desktop-is-off">When the desktop is off</a>.</p>
 <h3 id="pi-hole-home-dns">Pi-hole home DNS</h3>
 <p><strong>What it is for.</strong> Blocking many adverts for every device at home. DNS is the internet's address book, and Pi-hole is a free program that refuses to look up known advert addresses.</p>
 <p><strong>What it can do today.</strong> The settings file and an install guide are ready, and the settings have started a real Pi-hole once, in a throwaway test in the cloud. Atlas's <strong>Network</strong> section can display Pi-hole readings and practise changes, but it sends nothing to a Pi-hole.</p>
@@ -962,6 +962,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <li><strong>The backup</strong> that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/HOST.md#6-installed-on-the-desktop">HOST.md section 6</a>. Open <strong>Status</strong> to see how old the newest copy is.</li>
 <li><strong>Your phone</strong> cannot reach Atlas while the desktop is off.</li>
 </ul>
+<p><strong>An email when it is off by accident.</strong> Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is ready but not switched on: it needs a free account that only you can make, and one Windows task. <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/HOST.md#11-an-email-when-this-computer-is-off">HOST.md section 11</a> has the steps. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.</p>
 <h3 id="bring-back-one-app">Bring back one app</h3>
 <p>If the records of one app are damaged, that app alone can go back to a backup. The other apps keep everything, and you stay signed in. It had not been tried on Windows on 30 December 2026.</p>
 <ol>
@@ -1688,7 +1689,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Relay.</strong> What the Atlas web page was called until 30 December 2026. Older notes still use it.</p>
 <p><strong>Release.</strong> A version that was chosen and marked as ready to use.</p>
 <p><strong>Repository.</strong> The project's folder on GitHub, with all its files and their history. Often shortened to repo.</p>
-<p><strong>restic.</strong> The free program that makes the planned encrypted backups. They cannot be opened without the password.</p>
+<p><strong>restic.</strong> The free program that encrypts the backups that go to Google Drive, once that is set up. They cannot be opened without the password. A second free program, rclone, carries them there.</p>
 <p><strong>Restore.</strong> To get data back from a backup. A restore test does this in a separate place, to prove it works.</p>
 <p><strong>Revert.</strong> To make a new change that undoes an earlier one. The history keeps both.</p>
 <p><strong>Review.</strong> See "Independent review".</p>
@@ -1725,4 +1726,4 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Worker.</strong> A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.</p>
 <p><strong>Worktree.</strong> A second working folder for the same repository, so that a worker's changes stay apart from yours.</p>
 </main><a class="top" href="#contents">Contents</a></body></html>
-<!-- made from 8d7efe888439ebe56bb4222b8f0645c8630ab1c37d2d838cd75025dbcdee3d5d -->
+<!-- made from 26d07a645bf78762368a0aa3512d39201cd213ec3391c8372cd2efe902d9f0d3 -->

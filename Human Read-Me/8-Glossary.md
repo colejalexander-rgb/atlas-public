@@ -180,7 +180,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Repository.** The project's folder on GitHub, with all its files and their history. Often shortened to repo.
 
-**restic.** The free program that makes the planned encrypted backups. They cannot be opened without the password.
+**restic.** The free program that encrypts the backups that go to Google Drive, once that is set up. They cannot be opened without the password. A second free program, rclone, carries them there.
 
 **Restore.** To get data back from a backup. A restore test does this in a separate place, to prove it works.
 
