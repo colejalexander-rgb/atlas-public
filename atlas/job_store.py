@@ -62,14 +62,23 @@ def gone(p):
     """Why a posting is not open, or None while it is. The one place that says so (JOB-15). p has active, link_status and absent.
     "left" is not "closed": the older app's copy no longer brings it, which can also mean that it was screened out there."""
     return "closed" if not p["active"] or p["link_status"] in ("closed","broken") else "left" if p["absent"] else None
-def postings_of(c,key):
+def postings_of(c,key,but=()):
     """(the posting shown for the job with this key, the one under which it is listed now or None), or None for a job not held (JOB-17).
-    One job can have several postings that repeat no other, as when the older app brings what a fetch had found."""
+    One job can have several postings that repeat no other, as when the older app brings what a fetch had found.
+    but: postings that do not count."""
     if key.startswith("|"): return None      # without an employer nothing says that it is the same job
     found = [dict(zip(("id","repeat","active","link_status","absent"),r)) for r in c.execute("""SELECT p.id,p.duplicate_of IS NOT NULL,p.active,p.link_status,s.absent FROM job_postings p LEFT JOIN job_signs s ON s.id=p.id
-        WHERE p.dedupe_key=? OR p.duplicate_of IN (SELECT id FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL) ORDER BY s.absent IS NOT NULL,2,p.first_seen,p.rowid""",(key,key))]
+        WHERE p.dedupe_key=? OR p.duplicate_of IN (SELECT id FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL) ORDER BY s.absent IS NOT NULL,2,p.first_seen,p.rowid""",(key,key)) if r[0] not in but]
     first,now = next((p for p in found if not p["repeat"]),None),next((p for p in found if gone(p)!="closed"),None)
+    if not first and now: first = now      # what it repeats does not count
     return first and (first["id"],now and now["id"])
+def decided(c): return {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
+def give_way(c,id,to,said):
+    """A posting that a fetch added goes, as another one stands for its job. One that something was decided about, or that others
+    repeat, stays and points there."""
+    if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone(): c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(to,id,id))
+    else:
+        for table in ("postings","ratings","locals","fetched","signs"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
 def about(c,kind,row):
     """The job a decision or answer is about, by the first of its copies, or else the employer."""
     job = row["id"] if kind=="decisions" else row["job_id"]

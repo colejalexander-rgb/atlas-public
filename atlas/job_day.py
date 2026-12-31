@@ -84,7 +84,7 @@ def candidates(c,every,known,own):
         if not worth(p): continue
         if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left[why] = left.get(why,0)+1
         else: found.append(p)
-    found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); found.sort(key=lambda p:(p["verdict"]=="apply",p["rank"]),reverse=True)
+    found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); found.sort(key=lambda p:(not p["local"],p["verdict"]=="apply",p["rank"]),reverse=True)      # local jobs last (JOB-22)
     return found,left
 def few(found,most):
     """The best of each employer. A posting without an employer's name stands for itself."""

@@ -89,7 +89,7 @@ While Atlas fetches, a card under New postings says what each app found, agreed 
 - A job on a board that Atlas reads is compared only if Atlas read that board while the older app listed it, from the first time to the last time that app saw it. Otherwise, as when a site refused Atlas, it is counted apart as not read, never as missed. The same holds while the lists are missing.
 - Only by Atlas can hold postings that the older app found and screened out, as its copy leaves those out. It can also hold some that were there before Atlas began, where a source failed in the first fetch or had more postings than one run reads.
 - Atlas keeps the first and last time of each day that it read a board. A posting listed for only part of a day can move from missed back to not read.
-- Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it.
+- Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs while Atlas's settings have no `local` part, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it.
 - Under three days of cover it is too early to tell.
 
 ## Searches for LinkedIn and Indeed
@@ -118,3 +118,12 @@ Atlas rates the postings its fetch added, by the rules the older app uses withou
 - A posting is rated by the end of the run that brought it, and one without a rating in the next run. After a change of the settings or of an answer "Needs experience I don't have", the next run rates all of Atlas's own again. What is kept or dropped does not change.
 - When a copy of the older app brings the same posting, that app's rating takes the place of Atlas's. Where the copy has none, the posting has none.
 - `python job_search_import.py COPY.db --compare-ratings FILE.json` rates the copy's postings beside the older app's rating by rules and prints counts only. It sends and saves nothing.
+
+## Local jobs
+
+local.py keeps a second list, agreed in [JOB-22](../process/specs/JOB-22.md): jobs near home that would bring in money soon, by the rules of the older app's list of local jobs. local-cases.json holds what that app's own code answers for 47 made-up postings, and test_local.py compares.
+
+- The settings need a `local` part. `python job_search_import.py --settings FILE.json --local PROFILE.yaml...` takes it from the older app's own profile files: its config/profile.example.yaml first, then the owner's profile. It needs PyYAML, prints counts only and sends nothing. Then save FILE as usual. Without the part Atlas makes no such list.
+- A posting that the main rules keep is never on it. The rest come on it by title, drive, hourly pay and hours. "Local jobs" in the status filter shows them, and among the day's picks they stand last. The picks keep to the main limits for them too.
+- A drive longer than the main limit is not local either, whatever the part says. The command says so when the part allows more.
+- The older app's own searches for such jobs on Indeed are not taken over. Add the words under "Where Atlas looks".
