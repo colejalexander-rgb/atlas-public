@@ -43,3 +43,22 @@
 **Not shown by any test.** That Anthropic takes the sign-in through the gateway, who is billed, what a real model's requests add, and whether the desktop's Docker has room. Those are the supervised run, with Cole's yes and Cole watching.
 
 **Rollback target.** Revert the implementation commits: the three rules are back as they were. No stored data changes. On a computer that was set up, remove the sign-in's file, revoke the sign-in in the account's settings and remove the network.
+
+## GATE-03 v2
+
+30 December 2026. A second reader, Claude Opus 5.6, read version 1 at commit c36a82b and tried to start something real without the two things only the owner does. It found no such path and no way for the sign-in to leak. It found one gap in the build and one claim in version 1 that says more than is known. Version 2 closes the gap and corrects the claim. Everything else is as in version 1. Owner acceptance and the merge are pending.
+
+**Changed rules**
+
+- A stand-in that is named but empty or broken is refused. It never counts as "no stand-in". In the build of version 1 a worker told `--stand-in '{}'` would have gone to the real provider on a computer that was set up, where a rehearsal was meant. The same holds for a made-up program named as nothing.
+- The beginning `sk-ant-oat01-` keeps an ordinary paid key out, which begins otherwise. It does not prove that a subscription pays: Anthropic's own reference shows other kinds of sign-in with the same beginning. What shows who pays is how the sign-in was made, by the owner with `claude setup-token` on the subscription's account, and the account's usage page after the run. Version 1 said "a paid key is refused" as if the pattern settled it.
+- The checker looks at what it was given before it starts a sandbox, not after.
+
+**Criteria.** GATE-10 to GATE-13 stand as worded in version 1, with two additions.
+
+1. GATE-10 also: Codex is refused by its own rule where a sign-in file for it exists, and the test says so.
+2. GATE-11 also: a stand-in given as nothing, as an empty thing or as a broken one starts nothing, with a sign-in of either kind, and no made-up program can be named as nothing. Test: atlas/test_gate.py.
+
+**Not shown by any test.** As in version 1, and also: whether Anthropic would take another kind of sign-in with the same beginning for a model request, and who would pay for it.
+
+**Rollback target.** As in version 1.
