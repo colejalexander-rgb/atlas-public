@@ -57,12 +57,6 @@
     const learned = older.buildLearnedCategoryRules(transactions, settings), groups = new Map(), refunds = [];
     const texts = [...new Set(items.filter((item) => !item.matchAmount).map((item) => normalizeText(item.match)))].filter((text) => text && !isTooGeneral(text)).sort((a, b) => b.length - a.length);
     const isLoan = (cents, text) => loans.some((item) => (item.matchAmount || !isTooGeneral(normalizeText(item.match))) && commitmentMatches(item, normalizeText(item.match), cents / 100, text));
-    // An entry whose amount has to fit takes in a merchant once one of its charges does, so that its older prices stay with it.
-    const exact = items.filter((item) => item.matchAmount && normalizeText(item.match)), joined = new Map();
-    for (const row of exact.length ? transactions : []) {
-      const merchant = merchantOf(row), text = transactionText(row), item = !joined.has(merchant) && exact.find((one) => commitmentMatches(one, normalizeText(one.match), toNumber(row.amount), text));
-      if (item && !isTooGeneral(normalizeText(item.match))) joined.set(merchant, normalizeText(item.match));
-    }
     let nameless = 0;
     for (const row of transactions) {
       const cents = Math.round(toNumber(row.amount) * 100);
@@ -73,7 +67,7 @@
       if (!merchant) { if (cents > 0) nameless++; continue; }
       if (dismissed.has(merchant) || NEVER.test(merchant) || never?.test(merchant)) continue;
       // What the owner entered finds its charges also under another name of the merchant.
-      const found = texts.find((one) => text.includes(one)) || joined.get(merchant), key = found ? `=${found}` : merchant;
+      const found = texts.find((one) => text.includes(one)), key = found ? `=${found}` : merchant;
       if (cents < 0) { refunds.push({ key, cents: -cents, date: row.date }); continue; }
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push({ id: row.id, date: row.date, day: Date.parse(`${row.date}T00:00:00Z`) / 86400000, cents, text, accountId: row.accountId, merchant,
@@ -81,7 +75,22 @@
     }
     for (const group of groups.values()) group.sort((a, b) => a.day - b.day || String(a.id).localeCompare(String(b.id)));
     takeRefunded(groups, refunds);
+    joinRenamed(groups, items);
     return { groups, nameless };
+  }
+
+  // An entry whose amount has to fit finds its charges after the merchant's name changed: one name ends before the next begins.
+  function joinRenamed(groups, items) {
+    for (const item of items.filter((one) => one.matchAmount)) {
+      const match = normalizeText(item.match);
+      if (!match || isTooGeneral(match)) continue;
+      const names = [...groups].filter(([, group]) => group.some((charge) => commitmentMatches(item, match, charge.cents / 100, charge.text))).sort((a, b) => a[1][0].day - b[1][0].day);
+      for (let i = 1, into = names[0]; i < names.length; i++) {
+        if (names[i][1][0].day <= into[1][into[1].length - 1].day) { into = names[i]; continue; }
+        into[1].push(...names[i][1]);
+        groups.delete(names[i][0]);
+      }
+    }
   }
 
   // A refund takes away the newest charge of exactly its amount in the days before it.
@@ -117,6 +126,16 @@
     return null;
   }
 
+  // One on the 1st and one on the 16th, and not one every 14 days.
+  function twiceAMonth(charges) {
+    if (charges.length < 6) return null;
+    const month = PACES.find((pace) => pace.id === "month"), gaps = charges.slice(1).map((charge, i) => charge.day - charges[i].day);
+    if (gaps.some((gap) => gap < 10 || gap > 20) || gaps.filter((gap) => gap === 14).length * 5 > gaps.length * 3) return null;
+    const halves = [0, 1].map((turn) => charges.filter((_, i) => i % 2 === turn));
+    return halves.every((half) => half.slice(1).every((charge, i) => fits(month, charge.day - half[i].day)) && !everyFourWeeks(half) && nearOneDay(half) && steady({ pace: month, charges: half }))
+      ? halves.map((half) => ({ pace: month, charges: half })) : null;
+  }
+
   // Two charges that take turns, such as one on the 5th and one on the 20th, look like one that comes twice as often.
   function takingTurns(group, pace) {
     const slower = PACES.find((other) => other.id === { two_weeks: "month", month: "two_months", quarter: "half_year", half_year: "year" }[pace.id]);
@@ -124,9 +143,7 @@
     const halves = [0, 1].map((turn) => group.filter((_, i) => i % 2 === turn)), changes = changesIn(halves[0]) + changesIn(halves[1]);
     const keeps = halves.every((half) => half.slice(1).every((charge, i) => fits(slower, charge.day - half[i].day)) && oneDay(slower, half));
     const ownPrices = changesIn(group) * 2 > group.length - 1 && changes * 3 <= group.length - 2;
-    const exact = group.slice(1).filter((charge, i) => charge.day - group[i].day === 14).length;
-    const ownDays = pace.id === "two_weeks" && group.length >= 6 && exact * 5 <= (group.length - 1) * 3 && !halves.some(everyFourWeeks) && halves.every(nearOneDay);
-    return keeps && (ownPrices || ownDays) ? halves.map((charges) => ({ pace: slower, charges })) : null;
+    return keeps && ownPrices ? halves.map((charges) => ({ pace: slower, charges })) : null;
   }
 
   // The charge that follows this one at the pace: the nearest to the day it is due. One payment may be missing.
@@ -144,6 +161,8 @@
 
   // Charges of one price that keep a pace. The longest first, then what is left.
   function runsOf(charges) {
+    const turns = twiceAMonth(charges);
+    if (turns) return turns;
     const runs = [], span = charges[charges.length - 1].day - charges[0].day;
     if (charges.length > AT_ONCE * (span / PACES[0].min + 1)) return runs;
     let left = charges;
@@ -209,7 +228,7 @@
   function seriesOf(group) {
     if (group.length < 2) return [];
     const pace = wholeGroup(group);
-    const alone = Boolean(pace), candidates = pace ? takingTurns(group, pace) || [{ pace, charges: group }] : severalOf(group);
+    const alone = Boolean(pace), candidates = twiceAMonth(group) || (pace ? takingTurns(group, pace) || [{ pace, charges: group }] : severalOf(group));
     return candidates.filter(({ pace, charges, broken }) => {
       const n = charges.length, category = charges[n - 1].category(), shop = SHOPS.has(category), even = steady({ pace, charges });
       if (!broken && !oneDay(pace, charges)) return false;

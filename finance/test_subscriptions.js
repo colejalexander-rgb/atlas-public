@@ -209,6 +209,20 @@ test("SUBS-4 an entry whose amount has to fit, under another name and after a ri
   const rose = work({ rows: monthly("2026-12-05", [...times(5, 7), 9, 9], "Kite Co"), items: [item({ matchAmount: true })] }).value;
   assert.deepEqual(rose.listed.map((x) => [x.name, x.times, x.rise.from]), [["Kite club", 7, 7]]);
 });
+test("SUBS-2 twice a month, moved from weekends to Monday, is two monthly charges", () => {
+  const monday = (date) => { const d = new Date(`${date}T00:00:00Z`).getUTCDay(); return day(date, d === 6 ? 2 : d === 0 ? 1 : 0); };
+  for (const days of [["05", "20"], ["04", "19"], ["01", "16"], ["15", "30"]]) {
+    const rows = ["07", "08", "09", "10", "11", "12"].flatMap((m) => days.map((d) => monday(`2026-${m}-${d}`))).filter((d) => d <= "2026-12-30").map((d) => row(d, 100, "Kite"));
+    for (const more of [[], [row("2026-08-11", 31, "Kite"), row("2026-10-13", 77, "Kite")]]) {
+      const value = list(rows, more);
+      assert.deepEqual([value.totals.all.perYear, value.listed.map((x) => x.every), value.stopped.length], [2400, ["month", "month"], 0], `${days} ${more.length}`);
+    }
+  }
+});
+test("SUBS-4 an entry whose amount has to fit hides no other merchant", () => {
+  const rows = [...monthly("2026-12-05", times(6, 45), "Kite Gym"), ...monthly("2026-12-17", [40, 52, 38, 61, 45, 50], "Kite Phone")];
+  assert.deepEqual(work({ rows, items: [item({ amount: 45, matchAmount: true })] }).value.listed.map((x) => [x.every, x.times]), [["month", 6], ["month", 6]]);
+});
 test("SUBS-6 rows that cannot be right", () => {
   const value = list(monthly("2026-12-05", times(3, 9), "Kite"), monthly("2026-12-05", times(3, "1e307"), "Huge"), monthly("2026-12-05", times(3, 7), "Rope", { counterparty: " " }));
   assert.deepEqual([value.listed.map((x) => x.name), value.totals.all.perYear], [["Kite", "Rope"], 192]);

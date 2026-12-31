@@ -45,7 +45,7 @@ A fixed charge has its last price. A charge whose amount goes up and down most t
 
 ## What the owner entered
 
-A commitment names the charges its text finds, also under another name of the merchant. If its amount has to fit as well, a merchant counts once one of its charges is of about that amount. Of several that fit, the longest text wins, then the nearest amount. A text that is too general, as in PLAN.md, finds nothing. A commitment without a text is found by its name. What an entered loan finds is not listed.
+A commitment names the charges its text finds, also under another name of the merchant. If its amount has to fit as well, a merchant counts once one of its charges is of about that amount, and another name of it once the first has ended. Of several that fit, the longest text wins, then the nearest amount. A text that is too general, as in PLAN.md, finds nothing. A commitment without a text is found by its name. What an entered loan finds is not listed.
 
 ## Easy to have forgotten
 
