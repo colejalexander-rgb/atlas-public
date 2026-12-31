@@ -1,35 +1,35 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel=manifest href="/manifest.webmanifest"><title>Atlas · Home lab</title>
 <style>
-/* Tokens from DESIGN.md. Greys carry the page. The accent marks what is selected or in focus; green, amber and red only mean a state. */
-body{--bg:#0d0f12;--sheet:#15181d;--open:#1c2027;--line:#2a3039;--edge:#6b7686;--ink:#f0f2f5;--soft:#a1aab8;--accent:#729bff;--ok:#3dca91;--warn:#e9b44c;--bad:#f07178;--stop:#a8323c;--radius:6px;
---sans:Inter,Geist,system-ui,sans-serif;--mono:"Geist Mono","JetBrains Mono",ui-monospace,Consolas,monospace;color-scheme:dark}
-body.light{--bg:#eceef1;--sheet:#f6f7f9;--open:#fff;--line:#d0d5dc;--edge:#7a8594;--ink:#14171c;--soft:#4f5866;--accent:#2f5bd0;--ok:#1b7a50;--warn:#8a5a00;--bad:#b3313b;color-scheme:light}
+/* Orbit's tokens, see DESIGN.md. Greys carry the page. Lavender marks what is selected or in focus; mint, amber and red only mean a state. */
+body{--bg:#0b0d14;--sheet:#121620;--open:#191e2c;--wash:#24263d;--line:#242a39;--edge:#69718f;--ink:#f5f6ff;--soft:#a6aec2;--accent:#b8b3ff;--on:#171a28;--ok:#80e1c4;--warn:#ffbe96;--bad:#ff8f96;--stop:#a8323c;--radius:9px;--panel:15px;--side:211px;
+--sans:"Segoe UI",Inter,system-ui,sans-serif;--mono:Consolas,"JetBrains Mono",ui-monospace,monospace;--serif:Georgia,"Times New Roman",serif;color-scheme:dark}
+body.light{--bg:#f1f1f7;--sheet:#f9f9fd;--open:#fff;--wash:#e6e4fa;--line:#d8d9e6;--edge:#767d97;--ink:#171a28;--soft:#515870;--accent:#5145b8;--on:#fff;--ok:#17694f;--warn:#874e12;--bad:#a92f3a;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums}
 main,header,nav{max-width:800px;margin:auto;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}header{padding-top:max(12px,env(safe-area-inset-top))}main{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
 header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-header{flex-wrap:wrap;font-size:19px;font-weight:600}
+header{flex-wrap:wrap;font-weight:600}
 h1,h2,h3,p{margin:0}h1{font-size:24px;font-weight:600;line-height:1.2;margin:4px 0 14px}h2{font-size:18px;font-weight:600}h3{font-size:16px;font-weight:600}
 p{line-height:1.5;color:var(--soft);margin:6px 0}small,label{font-size:13px;color:var(--soft)}b,strong{font-weight:600}
-section,article{padding:16px;background:var(--sheet);border:1px solid var(--line);margin:12px 0;border-radius:var(--radius)}article{background:var(--open);border-color:var(--edge)}article h2{margin:6px 0}
-button{cursor:pointer;min-height:44px;padding:8px 14px;border:1px solid var(--edge);border-radius:var(--radius);background:transparent;color:var(--ink);font:500 14px var(--sans);transition:border-color .15s}button:hover:not(:disabled,[aria-current=true]){border-color:var(--ink)}button:disabled{opacity:.6}
+section,article{padding:16px;background:var(--sheet);border:1px solid var(--line);margin:12px 0;border-radius:var(--panel)}article{background:var(--open);border-color:var(--edge)}article h2{margin:6px 0}
+button{cursor:pointer;min-height:44px;padding:8px 14px;border:1px solid var(--edge);border-radius:var(--radius);background:transparent;color:var(--ink);font:500 14px var(--sans);transition:border-color .17s}button:hover:not(:disabled,[aria-current=true]){border-color:var(--ink);transition:border-color .17s,background-color .17s,color .17s}button:disabled{opacity:.6}
 .primary,article button{background:var(--open);border-color:var(--edge)}article button{margin-top:12px}
 /* The list is rebuilt every 30 seconds. The page must stay where it was. */
 #ws-content{overflow-anchor:none}#ws-content>h2,#ws-content>div>h2{margin-top:18px}
 .primary.danger{background:var(--stop);border-color:var(--stop);color:#fff}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 nav{position:sticky;top:0;z-index:1;background:var(--bg);padding-block:6px;border-bottom:1px solid var(--line)}nav button{flex:1;padding:8px 4px;border-color:transparent}
-nav [aria-current=true],.tabs [aria-current=true]{background:var(--open);border-color:var(--accent);color:var(--accent)}
+nav [aria-current=true],.tabs [aria-current=true]{background:var(--wash);border-color:var(--wash);color:var(--accent)}
 .tabs:not(:empty){display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:12px 0}.tabs button{padding:8px 2px;border-color:transparent}
 hr{border:0;border-top:1px solid var(--line);margin:14px 0}a{color:var(--accent)}
 .tag{font-size:14px;font-weight:400;color:var(--soft)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{background:var(--open);padding:12px;border:1px solid var(--line);border-radius:var(--radius)}.tile strong{display:block;font-size:22px;margin:2px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{background:var(--open);padding:12px;border:1px solid var(--line);border-radius:var(--panel)}.tile strong{display:block;font-size:22px;margin:2px 0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--open);border:1px solid var(--line);border-radius:var(--radius);padding:12px;font:13px/1.5 var(--mono)}#msg{font-size:14px}
 #token,.field{display:block;width:100%;min-height:44px;padding:10px 12px;margin:6px 0 12px;border:1px solid var(--edge);border-radius:var(--radius);background:var(--open);color:var(--ink);font:16px var(--sans)}
 #status:not(:empty){margin-bottom:14px}#status article{padding:12px 16px;margin-bottom:8px}#status article p,#status article h2{margin:2px 0}
 #status article h2::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:var(--ok)}
 #controls h2::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px}#controls h2::before,#status article.attention h2::before{background:var(--bad);border-radius:1px}#status article.attention{border-color:var(--bad)}#status article.unknown{border-style:dashed}#status article.unknown h2::before{background:none;border:2px solid var(--warn)}
-.host{background:var(--open);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:8px 0}details.host>h3{margin:16px 0 4px}
+.host{background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel);padding:12px 14px;margin:8px 0}details.host>h3{margin:16px 0 4px}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 14px;margin:8px 0}.facts dt{font-size:13px;color:var(--soft)}.facts dd{margin:0;font-weight:500;overflow-wrap:anywhere}.facts>div,.pair>div{min-width:0}
 .item{border-top:1px solid var(--line);padding:8px 0}.item p{margin:2px 0}.item .row{align-items:baseline}.item b{text-align:right;white-space:nowrap}.talk .item span{min-width:0;overflow-wrap:anywhere}.talk .item b{white-space:normal}
 /* On a phone a long name and its state share the line, and both may wrap. */
@@ -37,7 +37,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--open);border:1p
 section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 .note p{white-space:pre-wrap;overflow-wrap:anywhere}.tick{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:15px}.tick input{width:22px;height:22px;flex:none}
 /* One row for each service. The mark differs in shape as well as color. */
-.service{margin:0;border-radius:0;border-width:1px 0 0;background:none;padding:0 12px}.service[open]{background:var(--open);padding-bottom:12px}
+.service{margin:0;border-radius:0;border-width:1px 0 0;background:none;padding:0 12px}.service[open]{background:var(--sheet);padding-bottom:12px}
 .service>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;min-height:44px;padding:10px 0;list-style:none}.service>summary::-webkit-details-marker{display:none}.service>summary>*{min-width:0;overflow-wrap:anywhere}.service .week{color:var(--soft);font-size:13px;grid-column:1/-1}
 .state::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--ok)}.state.stopped,.state.unhealthy{font-weight:600}.state.stopped::before{background:var(--bad);border-radius:1px}.state.unhealthy::before{background:var(--warn);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}.state.unknown::before{background:none;border:2px solid var(--warn)}
 .day{grid-column:1/-1;display:flex;align-items:flex-end;gap:1px;height:26px}.day i{flex:1;height:4px;background:var(--soft)}.day i.none{height:1px;background:var(--edge)}.day i.blind{height:9px;background:none;border:1px solid var(--soft)}.day i.down{align-self:flex-start;height:12px;background:var(--bad)}.key{font-size:13px}.state::before,.day i{forced-color-adjust:none}
@@ -45,11 +45,11 @@ section:empty{display:none}summary{padding:12px 0;cursor:pointer}
 /* An open change at GitHub is a row like a service, without the strip. */
 .change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.group{margin-top:20px}.asking>*{visibility:hidden}.asking::before{content:"Loading open changes…";display:block;height:0;position:sticky;top:12px;color:var(--soft)}.wrap{max-width:100%;overflow-wrap:anywhere}@media(min-width:700px){.change>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.change .week{grid-column:1/-1;text-align:left}}
 /* The agent map: a button for each agent, and a line with its number of messages for each pair that talks. */
-.crew{display:grid;gap:12px;margin-top:4px}.period{width:auto}.crew>*{min-width:0}.map{position:relative;overflow:hidden;background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius)}
+.crew{display:grid;gap:12px;margin-top:4px}.period{width:auto}.crew>*{min-width:0}.map{position:relative;overflow:hidden;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel)}
 .who,.count,.line{position:absolute}.who{transform:translate(-50%,-50%);height:62px;padding:4px 8px;background:var(--open);text-align:left}.who>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.who.experiment{border-style:dashed}.state.off::before{background:none;border:2px solid var(--edge)}
 .line{height:20px;transform-origin:0 50%;cursor:pointer}.line::before{content:"";position:absolute;inset:9.25px 0;background:var(--edge)}.line.dim::before{background:var(--line)}.line.on::before{inset:9px 0;background:var(--accent)}
 .count{transform:translate(-50%,-50%);width:44px;height:44px;padding:0;border:0;display:grid;place-items:center}.count span{padding:1px 6px;font-size:12px;background:var(--sheet);border:1px solid var(--edge);border-radius:4px}.count.dim span{color:var(--soft);border-color:var(--line)}
-.who[aria-pressed=true],.count[aria-pressed=true] span{border-color:var(--accent);color:var(--accent)}.talk{padding:12px 14px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius)}.talk .item p{white-space:pre-wrap;overflow-wrap:anywhere}.talk h3{overflow-wrap:anywhere}.talk h3:focus-visible{outline-offset:4px}
+.who[aria-pressed=true],.count[aria-pressed=true] span{border-color:var(--accent);color:var(--accent)}.talk{padding:12px 14px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel)}.talk .item p{white-space:pre-wrap;overflow-wrap:anywhere}.talk h3{overflow-wrap:anywhere}.talk h3:focus-visible{outline-offset:4px}
 @media(forced-colors:active){.line::before{background:CanvasText;forced-color-adjust:none}.line.on::before{background:Highlight}.who[aria-pressed=true],.count[aria-pressed=true] span{outline:2px solid Highlight}}
 @media(min-width:1100px){.crew{grid-template-columns:minmax(0,1fr) minmax(320px,420px);align-items:start}.talk{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto}.talk .back{display:none}}
 .settings,.give,.ways{max-width:640px}
@@ -73,19 +73,19 @@ div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;al
 #resale .item b{white-space:normal}#resale .item span,#resale .item p,#resale h3,#resale .big{min-width:0;overflow-wrap:anywhere}#resale .verdict{color:var(--ink)}#resale .acts{display:flex;flex-wrap:wrap;gap:8px}
 @media(min-width:900px){#resale .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}}
 /* Burble: a row for each drop zone, in as many columns as the owner chose where there is room. */
-#apps:has(:nth-child(4)){grid-template-columns:repeat(4,1fr)}#apps:has(:nth-child(5)){grid-template-columns:repeat(3,1fr)}@media(min-width:700px){#apps:has(:nth-child(5)){grid-template-columns:repeat(5,1fr)}}#bur .tabs{grid-template-columns:repeat(2,1fr)}#bur .field{min-width:0;min-height:44px}#bur h4{margin:12px 0 0;font-size:14px}#bur ul{margin:0;padding-left:18px;color:var(--soft)}#bur li{margin:4px 0;overflow-wrap:anywhere}#bur [aria-disabled=true]{opacity:.6}
+#bur .tabs{grid-template-columns:repeat(2,1fr)}#bur .field{min-width:0;min-height:44px}#bur h4{margin:12px 0 0;font-size:14px}#bur ul{margin:0;padding-left:18px;color:var(--soft)}#bur li{margin:4px 0;overflow-wrap:anywhere}#bur [aria-disabled=true]{opacity:.6}
 .zones{display:grid;gap:8px;align-items:start;margin:8px 0}.zones>*{min-width:0}.dz{margin:0;padding:0 14px}.dz[open]{padding-bottom:12px}.dz>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;min-height:44px;padding:10px 0;list-style:none}.dz>summary::-webkit-details-marker{display:none}.dz>summary>*{overflow-wrap:anywhere;min-width:0}.dz>summary>b{white-space:nowrap}.dz small,.dz .why{grid-column:1/-1}.dz small::after{content:' · more'}.dz[open] small::after{content:' · less'}#bur .fields{margin-top:8px}@media(max-width:379px){#bur .picks{grid-template-columns:minmax(0,1fr)}}.dz .why{font-size:14px;color:var(--soft)}.dz button{margin-top:8px}
 @media(min-width:700px){.zones{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.zones.cols1{grid-template-columns:minmax(0,1fr)}.zones.cols2,.zones.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1100px){.zones.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* The week as one bar. The two parts differ in pattern as well as tone. */
 .loc{position:relative;padding-top:18px}.loc svg{display:block;width:100%;height:150px;overflow:visible;touch-action:pan-y}.loc small{position:absolute;left:0;top:0;font-size:12px;pointer-events:none}.loc .half{top:75px}.loc-grid{stroke:var(--line)}.loc-line{fill:none;stroke:var(--accent);stroke-width:2}.loc-wash{fill:var(--accent);opacity:.1}.loc-cursor{stroke:var(--soft)}.loc line,.loc path{vector-effect:non-scaling-stroke}
-.fuel{background:var(--open);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:8px 0}.kept{max-width:640px}.fuel .state{color:var(--ink)}.week-bar{display:flex;height:12px;margin:10px 0 4px;background:var(--sheet);border:1px solid var(--edge);border-radius:3px;overflow:hidden}.week-bar i{flex:none;forced-color-adjust:none}.week-bar i.kept{background:var(--soft)}.week-bar .usable{background:repeating-linear-gradient(135deg,var(--ok) 0 5px,transparent 5px 9px)}
+.fuel{background:var(--open);border:1px solid var(--line);border-radius:var(--panel);padding:12px 14px;margin:8px 0}.kept{max-width:640px}.fuel .state{color:var(--ink)}.week-bar{display:flex;height:12px;margin:10px 0 4px;background:var(--sheet);border:1px solid var(--edge);border-radius:3px;overflow:hidden}.week-bar i{flex:none;forced-color-adjust:none}.week-bar i.kept{background:var(--soft)}.week-bar .usable{background:repeating-linear-gradient(135deg,var(--ok) 0 5px,transparent 5px 9px)}
 /* The chat. The writer stays in reach at the bottom, on a phone above the bottom bar. */
 .chat{display:grid;gap:12px;margin-top:8px}.chat>*{min-width:0}.names{display:grid;gap:2px}.names button{display:grid;align-content:center;gap:2px;text-align:left;border-color:transparent;width:100%}.names span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.names [aria-current=true]{background:var(--open);border-color:var(--accent)}
 .said{background:none;border-width:1px 0 0;border-color:var(--line);border-radius:0;margin:0;padding:12px 0;overflow-wrap:anywhere}.said p{white-space:pre-wrap;color:var(--ink);max-width:75ch}.said.user{background:var(--sheet);padding-inline:12px}.foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.foot p{color:var(--soft)}article .foot button,.notice button{margin:4px 0 0}.foot button,.top button{background:none}.top{display:flex;align-items:center;justify-content:space-between;gap:8px}article .top button{flex:none;margin:-8px 0;border-color:transparent;color:var(--soft)}.top button:hover:not(:disabled){color:var(--ink)}
 .notice{border-color:var(--warn)}.notice a,.plan a{display:inline-block;padding:12px 0;margin-right:12px}.notice button{margin-right:8px}.notice .go{padding:12px 14px;border:1px solid var(--accent);border-radius:var(--radius);text-decoration:none}
 .writer{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0 max(6px,env(safe-area-inset-bottom))}.writer textarea{resize:vertical;margin:0 0 6px;min-height:52px;max-height:40dvh}.writer select{flex:1;min-width:0;margin:0;min-height:44px}.writer .row button{min-width:88px}.plan{font-size:13px;margin:4px 0 0}.plan a{padding:4px 0;margin:0}.plan button{margin:4px 8px 4px 0}
 /* Search. It covers the page, so the browser keeps the keyboard inside it until it closes. */
-#search{display:none}body.signed #search{display:block}#search kbd{margin-left:8px}
+#search{display:none}body.signed #search{display:flex}#search kbd{margin-left:auto}
 kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 #find{width:min(640px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 24px));margin:max(12px,env(safe-area-inset-top)) auto auto;padding:12px;background:var(--sheet);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius)}#find[open]{display:flex;flex-direction:column}#find::backdrop{background:#0009}
 #find .row{align-items:center}#find input[type=text]{margin:0;flex:1;min-width:0}#found{overflow-y:auto;min-height:0;margin-top:8px}
@@ -95,39 +95,62 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 @media(forced-colors:active){.hit[aria-selected=true]{outline:3px solid Highlight;outline-offset:-3px}}
 /* What is on the page is old: said where the eye is, above the bottom bar on a phone. */
 #old{position:fixed;z-index:1;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--open);border:1px solid var(--warn);border-radius:var(--radius)}#old[hidden]{display:none}#old p{margin:0;font-size:14px;color:var(--ink)}#old button{flex:none}
-#menu,.more{display:none}
-body.signed #control>summary{display:none}body.signed #workspace{padding:0;margin:0;border:0;background:none}
-/* Phone: four sections and More along the bottom, in reach of a thumb. More opens the rest as a second row. */
+.icon{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#menu,.more,#crumb{display:none}header button,#tabs button,#apps button,#workspace>.row button{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+#home{padding:0 6px 0 0;border:0;font-size:20px;font-weight:600;letter-spacing:-.6px}#home .icon{width:26px;height:26px;fill:var(--accent);stroke:none}
+body:not(.signed) .tag{margin-right:auto}body.signed #control>summary,body.signed main>hr{display:none}body.signed #workspace{padding:0;margin:0;border:0;background:none}
+body.signed #tabs button{border-color:transparent;color:var(--soft)}body.signed #tabs [aria-current=true]{color:var(--accent);background:var(--wash)}body.signed #tabs button:hover:not([aria-current=true]){color:var(--ink);background:var(--open);border-color:transparent}
+/* The state of the computers stays on the first screen of every section, as one quiet line until something is wrong. */
+body.signed #status article{border-radius:12px;margin:0;padding:9px 14px}body.signed #status article h2{font-size:15px}body.signed #status article p{font-size:13px}body.signed #status:not(:empty){margin:0}body.signed #status article:not(.attention){background:var(--sheet);border-color:var(--line)}
+body.signed:not(.atstatus) #status .quiet{display:none}#controls .primary.danger{border-radius:12px}
+/* The apps, one press apart. */
+#apps{display:flex!important;flex-wrap:wrap;gap:4px}#apps button{padding:8px 14px;color:var(--soft);border-color:transparent}#apps [aria-current=true]{color:var(--accent)}
 @media(max-width:699px){
-body.signed #tabs{position:fixed;z-index:2;inset:auto 0 0;margin:0;grid-template-columns:repeat(30,1fr);column-gap:0;padding:6px 8px max(6px,env(safe-area-inset-bottom));background:var(--sheet);border-top:1px solid var(--line)}
-body.signed #tabs>*{grid-column:span 6}body.signed #tabs>.extra{grid-column:span 10}#tabs .more{display:block}#tabs .extra{display:none}#tabs.open .extra{display:block;order:-1}#tabs .here{color:var(--accent)}
-/* Without practice parts the bar's words are longer ones, such as Development: each button is as wide as its word needs. */
-body.signed.bare #tabs{display:flex;flex-wrap:wrap}body.signed.bare #tabs>*{flex:1 1 auto;padding-inline:2px}body.signed.bare #tabs>.extra{flex-basis:30%;order:-1}body.signed.bare #tabs.open::before{content:"";flex-basis:100%}
-body.signed main{padding-bottom:calc(140px + env(safe-area-inset-bottom))}body.signed main:has(#chat:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom))}.writer{bottom:calc(56px + env(safe-area-inset-bottom));padding-bottom:6px}html{scroll-padding-bottom:140px}
+/* Phone: the main sections along the bottom, in reach of a thumb. More opens the rest above them. */
+body.signed #tabs{position:fixed;z-index:2;inset:auto 0 0;margin:0;display:flex;flex-wrap:wrap;gap:0;padding:5px 6px max(5px,env(safe-area-inset-bottom));background:var(--sheet);border-top:1px solid var(--line)}
+body.signed #tabs>*{align-items:center;justify-content:center;flex:1 1 0;min-width:0;flex-direction:column;gap:2px;min-height:52px;padding:4px 0;font-size:11px}#tabs .more{display:inline-flex}#tabs .extra{display:none}#tabs .here{color:var(--accent)}
+#tabs.open .extra{display:inline-flex;order:-1;flex:1 1 30%}#tabs.open::before{content:"";flex-basis:100%;height:1px;background:var(--line);margin:4px 0}
+#apps{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}#apps button{flex-direction:column;gap:3px;font-size:13px;padding:6px 2px}
+body.signed main{padding:0 max(12px,env(safe-area-inset-right)) calc(140px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}body.signed main:has(#chat:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom))}.writer{bottom:calc(63px + env(safe-area-inset-bottom));padding-bottom:6px}html{scroll-padding-bottom:140px}
+/* The state and the stop switch share a line. What refreshes and signs out comes last on the page. */
+body.signed #workspace{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start}body.signed #workspace>*{grid-column:1/-1}body.signed #status{grid-column:1}body.signed #controls{grid-column:2}body.signed #controls .primary{margin:0!important;padding-inline:12px}
+body.signed #status:has(+#controls p){grid-column:1/-1}body.signed #controls:has(p){grid-column:1/-1}body.signed #controls:has(p) .primary{margin:4px 8px 4px 0!important}
+body.signed #workspace>.row{order:1;justify-content:flex-start;margin-top:18px}body.signed #ws-message{font-size:12px;margin:4px 2px 0}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 2px;line-height:1.2;padding-block:max(6px,env(safe-area-inset-top)) 6px}#home{grid-area:1/1/3/2;justify-self:start;align-items:flex-start;padding-top:3px;min-height:46px}header .tag{grid-area:2/1;font-size:11px;padding:0 0 4px 36px;pointer-events:none}body.inapp #crumb{display:block;grid-area:1/1;margin-left:92px;padding-top:5px;pointer-events:none;font-size:16px;color:var(--soft);white-space:nowrap}body.inapp #crumb b{color:var(--ink)}#crumb .root{display:none}header>#search,header>#theme{grid-row:1/3;width:44px;padding:0;border:0;color:var(--soft);font-size:0;gap:0}#theme{grid-column:3}
 }
-/* One row: the name with the kind of data under it, then the buttons. The status starts higher. */
-@media(max-width:699px){header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 8px;line-height:1.2;padding-bottom:4px}header .tag{grid-area:2/1;font-size:12px}header>button{grid-row:1/3}#theme{grid-column:3}main{padding-top:4px}}
-@media(max-width:339px){body.signed #tabs>*{grid-column:span 10}}
-@media(min-width:700px){#tabs:not(:empty){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}}
-/* Desktop: the sections stay at the left and can be hidden. */
-@media(min-width:700px){#old{bottom:16px}body.signed main{padding-bottom:96px}}
+@media(max-width:339px){body.signed #tabs>*{font-size:10px;letter-spacing:-.1px}}@media(max-width:259px){body.signed #tabs>*{flex-basis:30%}}
+#tabs .icon{width:20px;height:20px}
+/* Wider: the sections stand at the left. rail folds them to their symbols, as in an app or where there is little room. */
+@media(min-width:700px){
+body.rail{--side:68px}#tabs .more{display:none!important}#old{bottom:16px;left:calc(var(--side) + 12px)}
+body.signed header,body.signed main{max-width:none;margin:0 0 0 var(--side);padding-inline:clamp(18px,2.6vw,44px);transition:margin .32s cubic-bezier(.2,.8,.25,1)}body.signed main{padding-bottom:96px}
+body.signed header{min-height:60px;padding-block:8px;font-size:14px;flex-wrap:nowrap}body.signed #crumb{display:block;color:var(--soft);font-weight:400;white-space:nowrap}body.signed #crumb b{color:var(--ink)}body.signed .tag{font-size:12px;margin-left:auto;text-align:right}
+/* The side is one surface: the name and the search above, the sections, then what is about this screen. */
+body.signed::before{content:"";position:fixed;z-index:2;inset:0 auto 0 0;width:var(--side);background:var(--sheet);border-right:1px solid var(--line);transition:width .32s cubic-bezier(.2,.8,.25,1)}
+body.signed :is(#home,#search,#menu,#theme,#tabs,#workspace>.row){position:fixed;z-index:3;margin:0}
+body.signed #home{left:22px;top:18px}body.signed #search{left:17px;top:74px;width:calc(var(--side) - 34px);justify-content:flex-start;padding:0 10px;border-color:var(--line);color:var(--soft);font-weight:400}
+body.signed #tabs{left:12px;top:132px;bottom:66px;width:calc(var(--side) - 24px);display:flex;flex-direction:column;align-items:stretch;gap:2px;overflow-y:auto;scrollbar-width:thin}body.signed #tabs button{flex:none;min-height:44px;justify-content:flex-start!important;gap:14px!important;padding:0 12px;font-weight:400}#tabs [aria-current=true]{font-weight:600}
+body.signed :is(#theme,#menu,#workspace>.row button){width:44px;padding:0;border-color:transparent;color:var(--soft);font-size:0;gap:0}body.signed #theme{left:12px;bottom:11px}body.signed #workspace>.row{left:58px;bottom:11px;gap:2px}
+body.rail :is(#home,#search){font-size:0;gap:0;padding:0;justify-content:center;width:44px;left:12px}body.rail #search{border-color:transparent}body.rail #search kbd{display:none}
+body.rail #tabs{bottom:150px}body.rail #tabs button{font-size:0;gap:0!important;padding:0;justify-content:center!important;min-height:44px}
+body.rail #workspace>.row{left:12px;bottom:55px;flex-direction:column;gap:0}
+body.signed #workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);column-gap:14px;align-items:start}body.signed #workspace>*{grid-column:1/-1}
+body.signed #status{grid-column:1}body.signed #controls{grid-column:2;max-width:420px}body.signed #controls .primary{margin:0 0 4px!important}
+/* With requests or a stop to explain, the controls get a full row under the status. */
+body.signed #status:has(+#controls p),body.signed #controls:has(p){grid-column:1/-1;max-width:none}body.signed #controls:has(p) .primary{margin:4px 8px 4px 0!important}
+body.signed #ws-message{font-size:12px;margin:6px 2px 0}body.signed #ws-content,body.signed #chat{margin-top:8px}
+}
 @media(min-width:1100px){
-body.signed header,body.signed main{max-width:1600px}body.signed #menu{display:block}body.signed .tag{margin-right:auto}
-body.signed #workspace{display:grid;grid-template-columns:160px minmax(0,1fr) minmax(0,auto);grid-template-rows:auto auto auto auto 1fr;column-gap:24px;align-items:start}
-body.signed #workspace>*{grid-column:2/-1}
-body.signed #tabs{grid-column:1;grid-row:1/-1;position:sticky;top:12px;display:flex;flex-direction:column;align-items:stretch;gap:2px;margin:0}#tabs button{text-align:left;padding-inline:12px}
-body.signed #status{grid-area:1/2}body.signed #controls{grid-area:1/3;max-width:420px}/* With requests or a stop to explain, the controls get a full row under the status. */
-body.signed #status:has(+#controls p){grid-column-end:-1}body.signed #controls:has(p){grid-area:2/2/3/-1;max-width:none}
-body.signed #workspace>.row{grid-area:3/2;justify-content:flex-start}body.signed #ws-message{grid-area:3/2/4/-1;place-self:center end;margin:0 0 0 270px;text-align:right}
-body.signed #hosts{grid-row:4}body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:8px}
-body.signed #ws-content{grid-row:5;max-width:1100px;margin-top:8px}body.signed #chat{grid-row:5;max-width:1100px;margin-top:8px}.chat{grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}.chats{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto}
-body.signed.nomenu #tabs{display:none}body.signed.nomenu #workspace{grid-template-columns:minmax(0,1fr) minmax(0,auto)}body.signed.nomenu #workspace>*{grid-column-start:1}body.signed.nomenu #controls:not(:has(p)){grid-column-start:2}
+body.signed #menu{display:inline-flex;left:calc(var(--side) - 52px);top:15px}body.rail #menu{position:static!important;order:-1}
+body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:8px}
+.chat{grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}.chats{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(min-width:1700px){body.signed #ws-content,body.signed #chat{max-width:1500px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
-<header><button id=menu data-do="menu" aria-controls="tabs">Hide menu</button><div>Atlas</div><span class=tag>Sandbox · Sample data</span><button id=search data-do="search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /">Search <kbd>Ctrl K</kbd></button><button id=theme data-do="theme">Light mode</button></header>
-<nav></nav><main><details id="control" open><summary>Workspace</summary><section id="workspace"><div id="status" aria-live="polite"></div><div id="controls"></div><div id="tabs" class="tabs" role="navigation" aria-label="Sections"></div><div id="hosts"></div><div id="signin"><h2>Sign in</h2><p>The credential stays in page memory. No real devices are connected, and agents run on a pretend AI.</p><div id="passkey" hidden><button id="passkey-in" class="primary" type="button">Sign in with Face ID or Windows Hello</button><details id="passkey-new"><summary>Add this device</summary><p>On a device that is signed in, open Records and press Make a code. Type it here.</p><label for="passkey-code">Code</label><input id="passkey-code" class="field" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><label for="passkey-name">Name for this device</label><input id="passkey-name" class="field" type="text" maxlength="40" autocomplete="off"><button id="passkey-add" type="button">Add this device</button></details><p>Or use a credential:</p></div><label for="token">Sandbox credential</label><input id="token" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div class="row"><button id="connect" type="button">Connect / refresh</button><button id="disconnect" type="button">Disconnect</button><button id="show-token" type="button" aria-label="Show sign-in">Show</button></div><p id="ws-message" role="status"></p><div id="ws-content"></div><div id="chat" hidden></div><div id="old" role="status" hidden></div></section></details><div id=view></div><p id=msg role=status></p><hr><div class=row id=demo-row><small>Home lab / 01</small><button data-do="reset">Reset demo</button></div></main>
+<header><button id=menu data-do="menu" aria-controls="tabs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 4v16"/></svg><span>Fold menu</span></button><button id=home data-do="home"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q12 12 2 12Q12 12 12 22Q12 12 22 12Q12 12 12 2Z"/></svg>Atlas</button><span id=crumb></span><span class=tag>Sandbox · Sample data</span><button id=search data-do="search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Search <kbd>Ctrl K</kbd></button><button id=theme data-do="theme"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>Light mode</span></button></header>
+<nav></nav><main><details id="control" open><summary>Workspace</summary><section id="workspace"><div id="status" aria-live="polite"></div><div id="controls"></div><div id="tabs" class="tabs" role="navigation" aria-label="Sections"></div><div id="hosts"></div><div id="signin"><h2>Sign in</h2><p>The credential stays in page memory. No real devices are connected, and agents run on a pretend AI.</p><div id="passkey" hidden><button id="passkey-in" class="primary" type="button">Sign in with Face ID or Windows Hello</button><details id="passkey-new"><summary>Add this device</summary><p>On a device that is signed in, open Records and press Make a code. Type it here.</p><label for="passkey-code">Code</label><input id="passkey-code" class="field" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><label for="passkey-name">Name for this device</label><input id="passkey-name" class="field" type="text" maxlength="40" autocomplete="off"><button id="passkey-add" type="button">Add this device</button></details><p>Or use a credential:</p></div><label for="token">Sandbox credential</label><input id="token" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div class="row"><button id="connect" type="button" title="Refresh"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Connect / refresh</button><button id="disconnect" type="button" title="Sign out"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Disconnect</button><button id="show-token" type="button" aria-label="Show sign-in">Show</button></div><p id="ws-message" role="status"></p><div id="ws-content"></div><div id="chat" hidden></div><div id="old" role="status" hidden></div></section></details><div id=view></div><p id=msg role=status></p><hr><div class=row id=demo-row><small>Home lab / 01</small><button data-do="reset">Reset demo</button></div></main>
 <dialog id="find" aria-label="Search Atlas"><div class="row"><input id="find-text" class="field" type="text" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" aria-label="Find a section, service, app or feature" placeholder="Find a section, service, app or feature" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="find-close" type="button">Close</button></div><div id="found" role="listbox" aria-label="Results"></div><p id="find-note" role="status"></p><details id="keys"><summary>Keyboard shortcuts</summary><p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens this. On a Mac, <kbd>⌘ K</kbd>.</p><p id="keys-ten"><kbd>1</kbd> to <kbd>9</kbd> and <kbd>0</kbd> open the ten sections in order.</p><p id="keys-shown" hidden>The number keys open the sections in order.</p><p><kbd>?</kbd> shows this list. <kbd>Esc</kbd> closes it.</p><label class="tick"><input id="single" type="checkbox"> Use the single keys: / ? and 0 to 9</label></details></dialog>
 <script>
 /*GIGCHECK*/
@@ -143,16 +166,20 @@ let chosen=kept('ThemeChoice')
 function showTheme(){
  const light=chosen?chosen==='light':systemLight.matches
  document.body.classList.toggle('light',light)
- document.getElementById('theme').textContent=light?'Dark mode':'Light mode'
+ const n=document.getElementById('theme');n.title=n.lastElementChild.textContent=light?'Dark mode':'Light mode'
 }
 function theme(light){chosen=light?'light':'dark';try{localStorage.atlasThemeChoice=chosen}catch{};showTheme()}
 systemLight.addEventListener('change',showTheme)
 showTheme()
-function menu(hide){
- document.body.classList.toggle('nomenu',hide)
- const n=document.getElementById('menu');n.textContent=hide?'Show menu':'Hide menu';n.ariaExpanded=String(!hide)
+// The side folds to its symbols in an app, where there is little room and when the owner folds it. The last choice for the sections is kept.
+const roomy=matchMedia('(min-width:1100px)')
+let folded=kept('Menu')==='hidden'
+function menu(){
+ const rail=!roomy.matches||(inApp?!appMenu:folded),n=document.getElementById('menu')
+ document.body.classList.toggle('rail',rail)
+ n.title=n.lastElementChild.textContent=rail?'Unfold menu':'Fold menu';n.ariaExpanded=String(!rail)
 }
-menu(kept('Menu')==='hidden')
+roomy.addEventListener('change',menu)
 const $=s=>document.querySelector(s), pages=['Overview','Task','Usage','Home'];let page=0,step=0;
 let rev=0,busy=false
 async function sync(action){
@@ -187,7 +214,7 @@ tiles('Attempts',count,'Accepted',done)+'<section><h2>Sample run history</h2><p>
 '<section>'+row('Windows desktop','Unknown')+'<hr>'+row('Last backup','Unknown')+'<hr>'+row('Lights & Fire TV','Unlinked')+'</section><section><h2>Power controls locked</h2><p>A missing heartbeat can mean Wi-Fi dropped. Confirm shutdown independently before cycling power.</p><button disabled>Start desktop</button></section>'
 ][page];$('#msg').textContent='Local SQLite sandbox. No Drive sync, device commands or live agent calls.'}
 async function copyBrief(){try{await navigator.clipboard.writeText($('#view section:last-child pre').textContent);$('#msg').textContent='Handoff copied.'}catch{$('#msg').textContent='Select the handoff text to copy it manually.'}}
-const does={search:()=>openFind(),menu:()=>{const hide=!document.body.classList.contains('nomenu');menu(hide);try{localStorage.atlasMenu=hide?'hidden':'shown'}catch{}},theme:()=>theme(!document.body.classList.contains('light')),reset:resetDemo,advance,copy:copyBrief,go:n=>go(+n.dataset.page)}
+const does={search:()=>openFind(),menu:()=>{if(inApp)appMenu=!appMenu;else{folded=!folded;try{localStorage.atlasMenu=folded?'hidden':'shown'}catch{}}menu()},home:()=>{if(overview)goTo(tabs[0])},theme:()=>theme(!document.body.classList.contains('light')),reset:resetDemo,advance,copy:copyBrief,go:n=>go(+n.dataset.page)}
 document.addEventListener('click',e=>{const n=e.target.closest('[data-do]');if(n)does[n.dataset.do](n)})
 if(location.hostname.endsWith('.ts.net')){
  $('#control').open=true
@@ -198,6 +225,14 @@ if(location.hostname.endsWith('.ts.net')){
 let session=0, privateMode=globalThis.location?.hostname.endsWith('.ts.net')||false, credential='', overview=null
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n}
 const ws=$('#ws-content'), wm=$('#ws-message')
+// One symbol for each section and app. The name always stands beside it or is its label.
+const ICONS={Today:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Status:'M2 12h5l3-8 4 16 3-8h5',Services:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',Work:'M4 6l2 2 3-4M4 16l2 2 3-4M13 6h7M13 17h7',
+ Agents:'M8 5a3 3 0 1 1 0 .1M5 8v8m0 0a3 3 0 1 1-.1 0M8 19q11 0 11-10m-3-3a3 3 0 1 1 0 .1',Development:'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',Usage:'M4 18a9 9 0 1 1 16 0M12 15l4-6',Apps:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17 14v7m-3.5-3.5h7',
+ Home:'M3 11l9-7 9 7v9H3zM10 20v-6h4v6',Network:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q8 9 0 18M12 3q-8 9 0 18',Records:'M2 5h8l2 3h10v12H2z',Chat:'M3 4h18v13H10l-5 4v-4H3z',More:'M4 7h16M4 12h16M4 17h16',
+ 'Job Search':'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0M12 13v3',Finance:'M3 19V5m0 14h18M6 14l5-5 4 3 6-7',GigCheck:'M2 15l3-8h14l3 8v4h-3v-2H5v2H2zM4 13h16M6 15h1m10 0h1',Burble:'M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 0 7z','Resale test':'M3 3h9l9 9-9 9-9-9zM7.5 7.5h.01'}
+function icon(name){const box=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path');box.setAttribute('viewBox','0 0 24 24');box.setAttribute('class','icon');box.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);box.append(line);return box}
+// The name is the button's own text, so it can be found by it, and stays its label when the rail shows the symbol alone.
+function withIcon(n){const t=n.textContent;if(ICONS[t]){n.title=t;n.prepend?.(icon(t))}return n}
 // PAGE-01. bare: Atlas leaves the practice parts out, so nothing made up is offered and the header never calls a record sample data.
 let bare=false,demoGone=false,offerApps=null
 function noDemo(){
@@ -270,19 +305,21 @@ function desktopUnknown(d){
 // Current readings that are a confirmed problem. An old one reads unknown instead.
 const desktopProblems=d=>[d.state==='frozen'&&'Desktop Windows is frozen',d.power.signals.network.value==='down'&&'Desktop network is down'].filter(Boolean)
 const shownDevice=d=>d.practice===false?null:d.device
+// What is only unknown is told in words under Status. Elsewhere the headline says it, and a problem is always told in full.
+const quiet=t=>{const p=el('p',t);p.className='quiet';return p}
 function showStatus(s,problem,device){
  const seen=!problem&&device&&device.power,missing=seen?desktopUnknown(device):[],wrong=seen?desktopProblems(device):[]
  const box=el('article',''),known=s&&headline[s.overall]?s.overall:'unknown',state=wrong.length?'attention':known==='ok'&&missing.length?'unknown':known
  box.className=state
  box.append(el('h2',headline[state]))
  if(problem)box.append(el('p',problem))
- else if(!s||(!s.sources.length&&!s.alerts.length))box.append(el('p','No host has reported yet.'))
+ else if(!s||(!s.sources.length&&!s.alerts.length))box.append(quiet('No host has reported yet.'))
  else{
-  if(bare&&!s.sources.length)box.append(el('p','No host has reported yet.'))
-  for(const a of s.alerts)box.append(el('p',(a.level==='problem'?'Alert: ':'Unknown: ')+a.text))
+  if(bare&&!s.sources.length)box.append(quiet('No host has reported yet.'))
+  for(const a of s.alerts)box.append(a.level==='problem'?el('p','Alert: '+a.text):quiet('Unknown: '+a.text))
  }
  for(const w of wrong)box.append(el('p','Alert: '+w))
- if(missing.length)box.append(el('p','Unknown: No current desktop reading for '+missing.join(', ')))
+ if(missing.length)box.append(quiet('Unknown: No current desktop reading for '+missing.join(', ')))
  const cards=problem||!s?[]:s.sources.map(h=>{
   const card=el('div',''),facts=el('dl','')
   card.className='host';facts.className='facts'
@@ -778,15 +815,23 @@ function showTab(name){
  // Work and Development share one list. Coming from elsewhere, what is left of it is old.
  if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
  tab=name
- const more=el('button','More')
+ const more=withIcon(el('button','More'))
  more.className=main.includes(tab)?'more':'more here';more.onclick=()=>openMore($('#tabs').className==='tabs')
- $('#tabs').replaceChildren(...tabs.map(t=>{const n=el('button',t);n.ariaCurrent=String(t===tab);if(!main.includes(t))n.className='extra';n.onclick=()=>{openMore(false);showTab(t);focusTab();globalThis.scrollTo?.(0,0)};return n}),more)
- openMore(open);drawOld()
+ $('#tabs').replaceChildren(...tabs.map(t=>{const n=withIcon(el('button',t));n.ariaCurrent=String(t===tab);if(!main.includes(t))n.className='extra';n.onclick=()=>{openMore(false);showTab(t);focusTab();globalThis.scrollTo?.(0,0)};return n}),more)
+ openMore(open);drawOld();showFrame()
  if(held)[...$('#tabs').children].find(n=>n.textContent===held)?.focus?.()
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
  if(bare&&overview)showTag()
  return tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+}
+// Where the owner is, above the page, and the side folded while an app is open.
+let appOpen='',inApp=false,appMenu=false
+function showFrame(){
+ if(inApp!==(tab==='Apps')){inApp=tab==='Apps';appMenu=false}
+ if(typeof menu==='function')menu()
+ const where=el('b',inApp&&appOpen||tab);const root=el('span','Atlas');root.className='root';$('#crumb').replaceChildren(root,' / ',where)
+ document.body.classList.toggle('inapp',inApp);document.body.classList.toggle('atstatus',tab==='Status')
 }
 function item(title,value,...lines){
  const box=el('div',''),row=el('div','');box.className='item';row.className='row'
@@ -1445,12 +1490,12 @@ async function loadApps(){
  if(owner)pages['Resale test']=[resaleBox]
  const row=el('div',''),page=el('div','')
  row.id='apps';row.className='tabs';row.role='group';row.ariaLabel='Apps'
- const show=name=>{for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';resale.shown=own==='Resale test';samples.hidden=owner;page.replaceChildren(el('h2',name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(resale.shown){drawResale();return loadResale()}if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
+ const show=name=>{appOpen=name;showFrame();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';resale.shown=own==='Resale test';samples.hidden=owner;page.replaceChildren(el('h2',name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(resale.shown){drawResale();return loadResale()}if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
  // GigCheck joins the row once it holds a shift, and leaves the others where they are.
  offerApps=()=>{
   const names=Object.keys(pages).filter(n=>!overview.apps||overview.apps.includes(n)),had=[...row.children],chosen=had.find(b=>b.ariaCurrent==='true')?.textContent
   if(names.join()===had.map(b=>b.textContent).join())return
-  row.replaceChildren(...names.map(name=>{const b=el('button',name);b.ariaCurrent=String(name===chosen);b.onclick=()=>show(name);return b}))
+  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>show(name);return b}))
   if(!names.includes(chosen)&&names.length)show(names[0])
  }
  appsBox.replaceChildren(row,page)
@@ -3576,7 +3621,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
+ $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Status'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')

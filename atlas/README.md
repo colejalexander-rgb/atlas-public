@@ -138,7 +138,7 @@ A task made with `needs_review` waits for an approval from an identity with the 
 
 [DESIGN.md](../DESIGN.md) governs the page. The tokens sit at the top of the style block in index.html. Decisions made for Atlas on 29 December 2026:
 
-- **Color.** Cole approved a grey design and asked for less flashy colors, then set the DESIGN.md palette. Atlas uses that palette, with the blue accent only on the selected section, links and focus. Green, amber and red mark a state, and red also marks the dangerous buttons.
+- **Color.** Cole approved a grey design and asked for less flashy colors, then set the DESIGN.md palette. Since the Orbit redesign of 30 December 2026 Atlas has its own palette, described at the top of DESIGN.md, with the lavender accent only on what is selected, links and focus. Green, amber and red mark a state, and red also marks the dangerous buttons.
 - **Light theme.** DESIGN.md gives dark values only. The light values here were chosen to match, and smoke_layout.py checks the contrast of both.
 - **Font.** Inter or Geist is used if the device has it, otherwise the system font. No font file is downloaded or shipped.
 - **Moving around.** Below 700px wide, four sections and More sit at the bottom. From 1100px the sections are a menu at the left that can be hidden. In between they are a row. Status and the stop switch are above every section at every size.
