@@ -18,7 +18,7 @@ import core, job_list, job_records, screen
 from core import Request, Strict, digest, fail, mutate
 from job_decisions import mine, touched
 from job_records import KINDS, PART, Moment
-from job_store import FIELDS, about
+from job_store import FIELDS, about, decided, give_way
 
 router = APIRouter(prefix="/v1/job-search")
 SAID = dict(decisions=("notes","next_action"),passes=("detail","note"))        # the owner's own words
@@ -66,7 +66,7 @@ def only_fetched(c):
         row = json.loads(data)
         if not row["duplicate_of"] and row["dedupe_key"] and not row["dedupe_key"].startswith("|"): staged.setdefault(row["dedupe_key"],id)
     here = {id for id, in c.execute("SELECT id FROM job_staged WHERE kind='postings'")}
-    said = {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
+    said = decided(c)
     added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first
     for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
         if id not in added or id in here or key not in staged: continue
@@ -76,10 +76,7 @@ def only_fetched(c):
         if not yours: c.execute("""INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=coalesce((SELECT json_extract(data,'$.since') FROM job_fetch),''))
             ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2""",(staged[key],id))
         c.execute("INSERT INTO job_signs(id,found) SELECT ?,found FROM job_signs WHERE id=? AND found IS NOT NULL ON CONFLICT(id) DO UPDATE SET found=max(coalesce(found,''),excluded.found)",(staged[key],id))
-        if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
-            c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
-        else:
-            for table in ("postings","ratings","fetched","signs"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
+        give_way(c,id,staged[key],said)
 
 def left_the_copy(c,as_of,sure):
     """Mark what a copy once gave and this one lacks. Returns (how many now, how many came back, how many are missing but
@@ -154,7 +151,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                     if news and differ: c.execute("INSERT INTO job_theirs VALUES(?,?,?,?)",(kind,id,data,as_of))
                 elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
-                    taken = kind in ("postings","ratings") and fetched.get(id)==1      # the copy takes over what the fetch added
+                    taken = kind in ("postings","ratings","locals") and fetched.get(id)==1      # the copy takes over what the fetch added
                     looked = kind=="postings" and fetched.get(id) in (0,1,2) and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
                     if looked and not news:      # an older copy may not close what is still listed
                         was = dict(zip(names,here)); looked = new["active"]>=was["active"] and (new["link_status"] not in ("closed","broken") or new["link_status"]==was["link_status"])
@@ -169,6 +166,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         # What Atlas rated is the older app's from here on. Where the copy rates none, Atlas's rating goes, so that it is not taken for that app's.
         c.execute("""UPDATE job_ratings SET kw_score=NULL,kw_hits=NULL,kw_missing=NULL,rule_components=NULL,rule_verdict=NULL,rule_why=NULL,rule_why_not=NULL,rule_gaps=NULL,rank=NULL
             WHERE id IN (SELECT id FROM job_fetched WHERE added=1) AND id IN (SELECT id FROM job_staged WHERE kind='postings') AND id NOT IN (SELECT id FROM job_staged WHERE kind='ratings')""")
+        c.execute("""DELETE FROM job_locals WHERE id IN (SELECT id FROM job_fetched WHERE added=1) AND id IN (SELECT id FROM job_staged WHERE kind='postings') AND id NOT IN (SELECT id FROM job_staged WHERE kind='locals')""")
         c.execute("UPDATE job_fetched SET added=0 WHERE added=1 AND id IN (SELECT id FROM job_staged WHERE kind='postings')")
         left,back,missing = left_the_copy(c,as_of,req.accept_missing) if news else (0,0,json.loads(latest[1]).get("missing",0))
         forget_parts(c)
