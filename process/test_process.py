@@ -32,10 +32,14 @@ class Process(unittest.TestCase):
         self.assertEqual(set(blockers(r,'abc123abc123')), {'independent review','unresolved deviations','MEM-1','TRACE-1'})
 
     def test_register(self):
-        expected = set('DEPS-01 GATE-03 GATE-02 GATE-01 ORBIT-01 ALERT-01 ALERT-02 SERV-05 JOB-12 JOB-09 INCOME-02 PAGE-01 SAFE-01 SAFE-02 JOB-08 ONE-01 JOB-07 FIN-04 JOB-06 FIN-03 FIN-06 FIN-07 DEV-02 DEV-01 BURBLE-03 BURBLE-02 JOB-05 JOB-04 JOB-03 FIN-01 FIN-02 FIN-05 BURBLE-01 GIG-03 GIG-02 SYNC-03 POOL-01 CONTINUITY-01 DESKTOP-01 LOC-01 AG5a AG5b AG5c NET FLOW-1 TRACE-1 MEM-1 JOB-02 HOME-01 FUEL-01 CREW-01 LOOP-01 MAP-01 MAP-02 MAP-03 CREW-02 CHECK-01 FUEL-02 GIVE-01 READ-01 OWN-01 OWN-02 OWN-03 OWN-04 BOX-01 SIGN-01 CHAT-01 CHAT-02 SERV-01 SERV-02 SERV-03 SERV-04 NET-01 UI-01 DASH-01 AGENT-01 ARCH-01 INSTALL-01 MEM-02 PILOT DASH P1 P2 HOME RUN ENTRY DRILL'.split())
+        # An ID with a spec file is taken from its name, so a new one needs no edit here and parallel branches do not collide.
+        # These have none.
+        expected = set('SYNC-03 CONTINUITY-01 DESKTOP-01 LOC-01 AG5a AG5b AG5c NET FLOW-1 TRACE-1 MEM-1 PILOT DASH P1 P2 HOME RUN ENTRY DRILL'.split())
+        specs = {p.stem for p in Path('specs').glob('*.md')} - {'GIG-01','INCOME-01'}   # part of the rows G3 and AG6
+        self.assertFalse(expected & specs)
+        expected |= specs
         for name, count in zip('A B C D E F AG G M R V H'.split(),[4,5,8,5,7,6,6,9,4,5,8,3]):
             expected.update(name+str(i+1) for i in range(count))
-        expected |= {'INCOME-03','INCOME-04','INCOME-05'}      # on a line of its own, so that changes made at the same time do not collide
         for line in Path('REQUIREMENTS.md').read_text(encoding='utf8').splitlines():
             if not line.startswith('| ') or line.startswith('| ID '):
                 continue
@@ -359,8 +363,7 @@ class FrozenSpecs(unittest.TestCase):
         files = {'process/specs/'+p.name for p in Path('specs').glob('*.md')}
         self.assertEqual(files,{s for s in SPECS if s.startswith('process/specs/')})
         index = Path('../SPEC.md').read_text(encoding='utf8')
-        for name in files:
-            self.assertIn('('+name+')',index)
+        self.assertEqual(files,set(re.findall(r'\((process/specs/[^)#]+\.md)[)#]',index)))
 
     def test_changed_spec_text_is_noticed(self):
         """Any edit to the agreed text blocks, wherever it is, and so does a checkout without the baseline."""
