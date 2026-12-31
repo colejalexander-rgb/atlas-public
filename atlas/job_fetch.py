@@ -278,6 +278,9 @@ def in_turn(sources_planned,asked):
     workday = iter(sorted((s for s in sources_planned if s[1]=="workday"),key=lambda s:asked.get(turn(s[0],s[2]),NEVER)["at"]))
     return [next(workday) if s[1]=="workday" else s for s in sources_planned]
 def reading(once): return once["last"] and dict(once["last"],at=moment(once["at"]))      # what an employer gave when it was last asked (FETCH-14)
+def left_alone(data):
+    """The sites that are not to be asked yet. A time further off than any rest comes from a clock that was wrong."""
+    return {k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+(sources.CHECKED if k=="check" else DAY)+AHEAD}
 def not_now(at,tried):
     """Why a Workday employer that was asked at this time is not asked in this run, or None."""
     if 0<=core.now()-at<ONCE: return "asked in the last day"
@@ -306,7 +309,7 @@ def ask_all(web):
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
     makes_near = "local" in settings and not local.problem(settings); data["near_since"] = (data.get("near_since") or moment()) if makes_near else None      # for the comparison
-    web.slow = {k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+DAY+AHEAD}; results,added = [],0
+    web.slow = left_alone(data); results,added = [],0
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
     data["workday"] = turns = {k:t for k,t in turns.items() if t["at"]<=core.now()+AHEAD and (k in held_now or core.now()-t["at"]<ONCE)}
