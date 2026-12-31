@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 A place to try ways of earning money, cheaply and honestly. An experiment starts on paper, has a rule for continuing and a rule for stopping, and leaves a result either way.
 
@@ -76,6 +76,10 @@ When one ends, add a line to its `results` in register.json, such as `{"date": "
 - **One verdict.** Keep going, stop or promising, always worked out the same way.
 
 Retail arbitrage gives the same answer through it as through `lab.py`. Atlas keeps your own experiments with these rules ([INCOME-04](../process/specs/INCOME-04.md)). There is no page for them yet, and they have only seen made-up data.
+
+## Surplus auctions
+
+atlas/auctions.py collects open auctions of the government's surplus in the states you name, and shortlists them by your highest bid and the words you skip ([INCOME-05](../process/specs/INCOME-05.md)). It never bids. The last bid it saw is not a final price, so results lean optimistic. It is off until you type a free key from api.data.gov, and has only seen made-up data.
 
 ## Later
 

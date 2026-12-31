@@ -162,12 +162,19 @@ Atlas asks only while someone looks at the weather. To switch it off, remove the
 
 ### New job postings
 
-Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md) and [JOB-11](process/specs/JOB-11.md). An address that no board can have is refused when the lists are saved. In a list saved before that, the employer is counted as not read. An employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 has lost it, so save the lists again.
+Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md) and [JOB-11](process/specs/JOB-11.md). An address that no board can have is refused when the lists are saved. In a list saved before that, the employer is counted as not read. An employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 has lost it, so save the lists again. An employer with its own PeopleSoft job search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 
-1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers and remote boards are taken from a file.
+1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from a file.
 2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
 
 Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
+
+**LinkedIn and Indeed** are a switch of their own, also off by default and only for the owner to turn on. Both sites forbid automated reading in their terms. They see the home's internet address and the search words, never a sign-in. If they object, the likely result is that they refuse this address for a while, also in the owner's own browser. Atlas asks slowly, about once a day, and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).
+
+1. Save lists that have a `jobspy` part, as in step 1 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
+2. Add the line `ATLAS_JOBSPY=on` below `ATLAS_JOB_FETCH=on` and use the same `up` line. To switch it off, remove it and do the same.
+
+A version from before JOB-10 refuses lists with a `jobspy` part and then fetches nothing. Before going back to one, save the lists without it.
 
 Before going back to a version from before PR 29 (commit 93135364), save the Job Search settings without their `rating` part. Such a version refuses settings that have it, and then fetches nothing. A copy of Atlas made before the part was saved needs no change. A version older than JOB-09 v4 (PR 59) refuses `left_out` in the `rating` part, and one older than JOB-09 v3 (PR 53) also refuses `rarity` there and a fraction in its `tiers`. It then fetches, but rates nothing. After going back, save the settings again without what that version refuses, and with whole numbers in `tiers` for one older than v3. Do it after the restore, because the copy that is put back may hold them.
 
@@ -434,8 +441,6 @@ Reference https://tailscale.com/docs/reference/tailscale-cli/serve
 ## 12. Show what NextDNS blocked
 
 After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
-
-**Not yet.** The Network page still puts these counts in Pi-hole's words and leaves the month out. Wait for that change ([NET-02](process/specs/NET-02.md), NEXT-6).
 
 **The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the NextDNS account. It stays in one file on this computer. Atlas never gets it. Never paste it into a chat or a command line.
 

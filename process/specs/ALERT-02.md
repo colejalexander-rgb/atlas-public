@@ -1,6 +1,6 @@
 # An email when the computer itself is off
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 ## ALERT-02 v1
 
