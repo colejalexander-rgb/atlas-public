@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from fastapi import APIRouter, Header
 from pydantic import Field
-import bank_merge, bank_reads, core, ledger
+import bank_merge, bank_reads, core, ledger, outside
 import ledger_shape as shape
 from core import Strict, authenticate, fail, note, store
 from settings import database
@@ -101,7 +101,7 @@ async def ask(method,url,**more):
             return r.status_code,bytes(got)
 def call(method,url,**more):
     """The status and the body. Only for a thread: it waits."""
-    try: return asyncio.run(asyncio.wait_for(ask(method,url,**more),LONGEST))
+    try: return outside.wait(ask(method,url,**more),LONGEST)
     except TimeoutError: raise Trouble("SimpleFIN took too long to answer") from None
     except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("SimpleFIN could not be reached") from None
 
