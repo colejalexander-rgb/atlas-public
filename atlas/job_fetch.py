@@ -73,7 +73,7 @@ def read(site,cfg,web,settings,known,dropped):
     whole,details = False,{}
     if site in words.SITES: found = words.Found(site,cfg,web,settings["home"]["state"],details)
     elif site in sources.REMOTE_BOARDS: found = sources.REMOTE_BOARDS[site](cfg,web)
-    else: found,whole,details = sources.COMPANY[site](cfg,web)
+    else: found,whole,details = sources.COMPANY[sources.kind(cfg)](cfg,web)
     listed = set()
     def judge(job):
         place = posting.where(job,settings)
@@ -89,9 +89,9 @@ def read(site,cfg,web,settings,known,dropped):
             if job.id in details and (g.passed or g.read_posting):
                 if other := repeat(job,settings): same.append(other); continue
                 # A word search has a limit of its own.
-                if site not in words.SITES and (asked==DETAILS or tried==2*DETAILS or tried>=DETAILS and web.source>=sources.MOST_SOURCE) or cut: left += 1; continue
+                if site not in words.SITES and (asked==DETAILS or tried==2*DETAILS or sources.kind(cfg) in sources.FULL and web.source>sources.MOST_SOURCE-sources.SPARE) or cut: left += 1; continue
                 tried += 1      # one that cannot be read does not take the place of one that can
-                try: job = found.full(job) if site in words.SITES else sources.placed(sources.full(job,details[job.id],web),cfg.get("place"))
+                try: job = found.full(job) if site in words.SITES else sources.placed(sources.full(job,details[job.id],web,sources.kind(cfg)),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
                 except (sources.Refused,sources.Limit) as error:
                     # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, WORDS-6).
@@ -145,7 +145,7 @@ def apply(c,site,cfg,settings,listed,whole,new,out,same):
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
         key = posting.job_key(job,settings); first = lead(c,key)
         if first and first[1]: found(c,first[0]); continue      # the same job is listed already
-        row,rating = rows(job,g,place,key,first and first[0],now,site in sources.COMPANY)
+        row,rating = rows(job,g,place,key,first and first[0],now,not gap(site))
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
         add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); add(c,"ratings",rating); wrote(job.id,1)
@@ -329,7 +329,7 @@ def why(p,searches,read):
     when a site refused Atlas, or cannot tell, without the lists. That is no miss."""
     if p["near"] and not p["kept"]: return "local"      # only its list of local jobs, which Atlas does not rebuild
     site,keys = p["source"],[]
-    if site not in sources.COMPANY and not gap(site): return "site"
+    if site not in sources.COMPANY and not gap(site) and not any(ats==site for _,ats,_ in planned(searches or dict(companies=[],remote_boards={}))): return "site"
     if not searches: return "unread"
     if gap(site):
         if site not in [s for _,s,_ in planned(searches)]: return "site"
@@ -373,7 +373,7 @@ def status(c):
     data,(_,searches,wrong),(_,settings,broken) = state(c),held_searches(c),job_search.saved(c)
     at = wait(data)
     return dict(on=allowed(),problem=broken or wrong,unrated=settings and scoring.problem(settings),running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
-        lists=searches and dict(employers=sum(n in sources.COMPANY for _,n,_ in planned(searches)),boards=sum(gap(n)>0 for _,n,_ in planned(searches)),unread=unread(searches)))
+        lists=searches and dict(employers=sum(not gap(n) for _,n,_ in planned(searches)),boards=sum(gap(n)>0 for _,n,_ in planned(searches)),unread=unread(searches)))
 @router.get("/fetch")
 def view(authorization:str|None=Header(None)):
     with store(False) as c:

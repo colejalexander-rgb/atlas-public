@@ -48,6 +48,7 @@ atlas/job_search.py keeps them and atlas/job_search_import.py brings them over, 
 ```
 python job_search_import.py COPY.db                  check every row and say what would be taken and left out
 python job_search_import.py COPY.db --url ADDRESS    import, with the owner's sign-in in ATLAS_OWNER_TOKEN
+python job_search_import.py COPY.db --check --url ADDRESS   only compare: is everything you decided in Atlas?
 python job_search_import.py --settings FILE.json --url ADDRESS
 ```
 
@@ -57,6 +58,7 @@ Taken are the postings the older app kept that are active and repeat no other, t
 - Run it again at any time. The same copy adds nothing. A later copy that differs is refused until --update is given, and an older one always.
 - Decisions and answers are taken only for postings the owner has not touched in Atlas, with and without --update. The command counts and names those it kept ([JOB-06](../process/specs/JOB-06.md)). If the older app changed it too, the page shows both. Undoing the changes in Atlas takes the older app's.
 - A posting that a later copy no longer takes, because it closed, stays in Atlas as it was.
+- Before the older app is switched off: stop deciding in it, make a last copy, back Atlas up, import with --update, then run --check with the same copy. It changes nothing. It ends well only when every decision and answer is in Atlas, and names what is not. Keep that copy, because the postings Atlas leaves out are only there. The way back is Atlas's backup and the older app, which stays as it was. Drafts, resumes and contact details are not looked at.
 - Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.
 
 ## When Workday says to slow down
