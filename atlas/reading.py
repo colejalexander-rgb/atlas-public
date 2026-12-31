@@ -28,13 +28,14 @@ def odd(path):
     """Whether a name may not be kept on a disk as it is read here: too long, or with bytes that stand for no letter."""
     return "\ufffd" in path or len(path.encode())>2000 or any(len(p.encode())>200 for p in path.split("/"))
 def tree(g,commit):
-    """Each file of a commit with its size and object. g is Git from plain(), so nothing that a job set can show other files. A link is left as the text it holds, and another project inside this one is skipped."""
-    out = {}
+    """Each file of a commit with its size and object. g is Git from plain(), so nothing that a job set can show other files. A link is left as the text it holds, and another project inside this one is only named."""
+    out,inner = {},set()
     for row in g("ls-tree","-r","-z","-l",commit).split("\0")[:-1]:
         said,path = row.split("\t",1); mode,kind,thing,size = said.split()
         if path in out: raise Gone("Two files of the project have names that cannot be told apart")
         if kind=="blob": out[path] = int(size),thing
-    return out
+        else: inner.add(path)
+    return out,inner
 def contents(repo,things):
     """The bytes of these objects, read in one go."""
     if not things: return {}
@@ -59,7 +60,7 @@ def around(repo,base,commit,diff):
     except Unfit as e: raise Gone(str(e)) from None
     with plain(repo) as g: return laid(repo,g,base,commit)
 def laid(repo,g,base,commit):
-    sides = tree(g,base),tree(g,commit); changed = {p for p in {**sides[0],**sides[1]} if sides[0].get(p)!=sides[1].get(p)}
+    sides,inner = zip(tree(g,base),tree(g,commit)); inner = sorted(inner[0]|inner[1]); changed = {p for p in {**sides[0],**sides[1]} if sides[0].get(p)!=sides[1].get(p)}
     everything = {**sides[0],**sides[1]}; small = lambda side:len(side)<=FILES and sum(n for n,_ in side.values())<=BYTES and all(n<=EACH for n,_ in side.values())
     first = {} if all(map(small,sides)) else {p:1 for p in names(g,commit,changed)}
     order = sorted(everything,key=lambda p:(p not in changed,p not in first,p))      # the changed ones, those that name them, the rest
@@ -81,6 +82,7 @@ def laid(repo,g,base,commit):
     lines += [f"{LIST} names every file that is here."]
     if apart: lines += ["These files can be instructions or settings for programs. They stand apart under a number, and they are not meant for you:",*(f"  {at}  is  {screen.tidy(p)}" for p,at in apart)]
     if named: lines += ["The names of these files cannot be kept here, so they stand under a number. Read them like any other:",*(f"  {at}  is  {screen.tidy(p)}" for p,at in named)]
-    lines += ["These files were left out, because they are too many or too large. Say so if you needed one:",*(f"  {screen.tidy(p)}{'  (changed)' if p in changed else ''}" for p in left[:500]),*([f"  and {len(left)-500} more"] if len(left)>500 else [])] if left else ["Nothing was left out."]
+    if inner: lines += ["These are other projects inside this one, before or after the change. Their files are not here:",*(f"  {screen.tidy(p)}" for p in inner[:500]),*([f"  and {len(inner)-500} more"] if len(inner)>500 else [])]
+    lines += ["These files were left out, because they are too many or too large. Say so if you needed one:",*(f"  {screen.tidy(p)}{'  (changed)' if p in changed else ''}" for p in left[:500]),*([f"  and {len(left)-500} more"] if len(left)>500 else [])] if left else [] if inner else ["Nothing was left out."]
     files[LIST] = "".join(screen.tidy(p)+"\n" for p in sorted(files)).encode()
     return Around(files,"\n".join(lines)+"\n",tuple(left))

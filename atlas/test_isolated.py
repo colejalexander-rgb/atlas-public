@@ -94,7 +94,7 @@ class Worker(unittest.TestCase):
     def start(self,*work,rev=1,ok=True,test=None,seconds=None,**kw):
         cmd = [sys.executable,str(HERE/"isolated.py"),self.id,str(rev),"--base",self.base,"--repo",str(self.repo),"--protect",kw.get("protect","test_followup.py"),
                "--test",json.dumps(test or [sys.executable,"-B","test_followup.py"]),"--ttl",str(seconds or 30)]
-        if kw.get("provider"): cmd += ["--provider",kw["provider"][0],"--prompt","Stop duplicates","--effort","high","--fake",json.dumps([sys.executable,str(HERE/"fake_provider.py"),*kw["provider"]])]
+        if kw.get("provider"): cmd += ["--provider",kw["provider"][0],"--prompt",kw.get("prompt","Stop duplicates"),"--effort","high","--fake",json.dumps([sys.executable,str(HERE/"fake_provider.py"),*kw["provider"]])]
         else: cmd += ["--work",json.dumps(list(work) or [sys.executable,str(HERE/"sample_work.py")])]
         r = subprocess.Popen(cmd,env={**os.environ,"ATLAS_WORKER_TOKEN":self.token,"PRIVATE_THING":"must-not-leak"},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         if kw.get("wait") is False: return r
@@ -128,15 +128,16 @@ class Worker(unittest.TestCase):
         self.assertIn("+"+screen.HIDDEN,got["diff"]); self.assertIn(screen.HIDDEN,got["log"]); self.assertNotIn(key,json.dumps([got,self.api("overview")]))
         self.assertNotIn(key.encode(),b"".join(f.read_bytes() for f in self.dir.glob("r.db*")))
 
+    def claude(self,what="switch",**body): self.api("providers/claude/"+what,revision=next(p["revision"] for p in self.api("overview")["providers"] if p["name"]=="claude"),**body)
     def provide(self,mode,rev,ok=True):
         return self.start("unused",rev=rev,ok=ok,provider=("claude",mode))
     def test_provider_quota_pauses_and_the_retry_is_one_feature(self):
         self.api("tasks",id=self.id,title="x")
         self.assertIn("switched off",self.provide("ok",1,ok=False))
-        self.api("providers/claude/switch",revision=1,enabled=True)
+        self.claude(enabled=True)
         self.provide("wrong",1); self.provide("quota",3)
         self.assertIn("paused",self.provide("ok",5,ok=False))
-        self.api("providers/claude/resume",revision=3)
+        self.claude("resume")
         self.provide("ok",5)
         a = self.attempts()
         self.assertEqual([(x["outcome"],x["provider"]) for x in a],[("failed","claude"),("paused","claude"),("passed","claude")])
@@ -167,6 +168,12 @@ class Worker(unittest.TestCase):
                 self.assertEqual(self.attempts()[n]["outcome"],"failed"); self.assertIn("protected",self.attempts()[n]["evidence"])
         for outside in ("../x","/etc/x"): self.assertIn("inside the repository",self.start("true",rev=9,ok=False,protect=outside))
         self.assertEqual(len(self.attempts()),4,"Nothing may be claimed first")
+    def test_a_question_that_looks_like_a_secret_does_not_cost_the_result(self):
+        ask = "Do this one job from Atlas\n"+isolated.WISH; self.claude(enabled=True); self.addCleanup(self.claude,enabled=False); first = self.id
+        for n,(words,kept) in enumerate(((" Which order?",True),(" Why is password: Hunter2x9 refused?",False),(" "+"x"*180+" password: Hunter2x9",False))):
+            self.id = f"{first}-{n}"; self.api("tasks",id=self.id,title="x"); self.start(provider=("claude","ok"),prompt=ask+words); a, = self.attempts()
+            self.assertEqual((a["outcome"],isolated.WISH in a["evidence"]),("passed",kept)); self.assertNotIn("Hunter",a["evidence"]); self.assertNotIn("Hunter",self.api(f"tasks/{self.id}/attempts/1/result")["log"])
+        self.assertIn("left out",isolated.ending("The worker changed a protected file: password=Hunter2x9",None)); self.assertLessEqual(len(isolated.ending("x"*900,"y"*900)),400)
     def test_a_worker_that_commits_its_own_work_is_reported(self):
         self.api("tasks",id=self.id,title="x")
         self.start("sh","-c","echo x > new; git add new; git -c user.name=a -c user.email=a@example.invalid commit -qm mine",test=["true"])

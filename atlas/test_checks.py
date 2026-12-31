@@ -151,6 +151,8 @@ class Surroundings(unittest.TestCase):
         g = lambda *x:subprocess.run(["git","-C",str(self.repo),*x],check=True,capture_output=True)
         g("replace",c,other); g("config","grep.column","true"); g("config","filter.x.smudge","echo nothing"); (Path(self.repo)/".git"/"info"/"attributes").write_text("*.py filter=x binary\n")
         now = self.around(c); self.assertEqual((now.files,now.note),(seen.files,seen.note)); self.assertEqual(now.files["after/followup.py"].decode(),sample_work.RIGHT)
+    def test_a_project_inside_the_project_is_named(self):
+        sample_work.make(self.repo/"inner"); a = self.around(self.commit(**{"followup.py":sample_work.RIGHT})); self.assertIn("other projects inside this one",a.note); self.assertIn("  inner\n",a.note); self.assertNotIn("Nothing was left out",a.note)
     def test_what_is_too_much_is_named(self):
         self.base = self.commit(**{f"other{n}.txt":"nothing\n" for n in range(6)},**{"uses.md":"see followup\n","large.bin":b"1"*3000})
         c = self.commit(**{"followup.py":sample_work.RIGHT})
