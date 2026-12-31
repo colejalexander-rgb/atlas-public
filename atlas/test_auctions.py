@@ -1,5 +1,5 @@
 """INCOME-05: the government's surplus auctions, against a pretend service. Every lot, person and key here is made up."""
-import asyncio, io, json, logging, os, stat, unittest
+import asyncio, gzip, io, json, logging, os, stat, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 from email.utils import format_datetime
@@ -24,7 +24,16 @@ class Case(ApiCase):
         super().setUp(); self.on(TODAY); self.asked,self.rows,self.reply,self.texts = [],[made(1)],None,[]
         p = patch.object(auctions,"TRANSPORT",httpx.MockTransport(self.pretend)); p.start(); self.addCleanup(p.stop)
         self.addCleanup(self.done)      # runs first: nothing is still being written when the database goes
-    def pretend(self,request): self.asked.append(request); return self.reply(request) if self.reply else httpx.Response(200,text=json.dumps(dict(Results=self.rows)))
+    def pretend(self,request):
+        self.asked.append(request); r = self.reply(request) if self.reply else httpx.Response(200,text=json.dumps(dict(Results=self.rows)))
+        return httpx.Response(r.status_code,headers=r.headers,stream=httpx.ByteStream(r.read()))      # not read yet, as a real one
+    def test_a_packed_answer_is_not_unpacked(self):
+        packed = gzip.compress(json.dumps(dict(Results=self.rows)).encode())
+        class Raw(httpx.Response):
+            def read(self): return packed
+        self.reply = lambda r:Raw(200,headers={"Content-Encoding":"gzip"},stream=httpx.ByteStream(packed))
+        with self.assertRaisesRegex(auctions.Trouble,"could not be read"): auctions.fetch(KEY)
+        self.assertEqual("identity",self.asked[-1].headers["accept-encoding"])
     def done(self):
         if auctions._thread: auctions._thread.join(20); self.assertFalse(auctions._thread.is_alive())
     def on(self,today): self.clock = datetime.fromisoformat(today+"T12:00:00+00:00").timestamp()
