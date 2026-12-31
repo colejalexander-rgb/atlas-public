@@ -155,6 +155,8 @@ class Resumes(unittest.TestCase):
         posts = ["Seedlings and compost daily.","Ferns and pruning.","Desk telephones.","Sampleville bakery daily."]
         whole,kept = dict(rating.Counter(rating.words(text))),rating.counts(text,("Robin","Sample","Sampleville")); stock = rating.stock(posts*3+["Robin sings."])
         share = rating.left_out(text,kept,stock); self.assertEqual((0,0),(rating.left_out(text,whole,stock),rating.left_out("",{},stock))); self.assertTrue(.3<share<1)
+        self.assertEqual(share,round(share,3),"More decimals could tell which word was left out"); self.assertNotEqual(share,round(share,2))
+        self.assertEqual((.999,0),(rating.left_out("Robin sings daily.",dict(daily=1),(9,rating.Counter(daily=9))),rating.left_out("Ferns.",dict(ferns=1,moss=1),stock)))
         def fit(post,resumes,family="plants",**more):
             s = changed(resumes=resumes,**more); rating.check(s["rating"]); return judge(post,settings=s,stock=stock,family=family)["rule_components"]["skill_fit"]
         with patch.object(rating,"SKILL_CAP",10**6):

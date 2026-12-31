@@ -242,10 +242,13 @@ class Importing(ApiCase):
         self.command(self.copy,"--rarity",private); said = make("plants","Robin","Sample","Sampleville"); made = part()
         self.assertNotRegex(said,"(?i)first|robin|sample"); self.assertRegex(said,r"2 different words counted\. The words left out hold \d\d\.\d% of its weight"); self.assertNotRegex(json.dumps(dict(made["resumes"],**made["left_out"])),"(?i)robin|sample")
         self.assertEqual(dict(plants=imp.rating.left_out("Robin Sample grew ferns in Sampleville.",dict(grew=1,ferns=1),imp.rating.kept_stock(dict(rating=made)))),made["left_out"]); self.assertTrue(.5<made["left_out"]["plants"]<1)
+        made_file = json.loads(private.read_text(encoding="utf-8")); self.assertIn("run --resume again",self.command(self.copy,"--rarity",private)); self.assertEqual(made_file,json.loads(private.read_text(encoding="utf-8")))
         make("shop","Nobody"); self.assertEqual(dict(made["left_out"],shop=0),part()["left_out"],"The other kind keeps its own")
         self.assertIn("made-up example one",self.command("--settings",private))
         now = json.loads(private.read_text(encoding="utf-8")); del now["rating"]["rarity"]; private.write_text(json.dumps(now)); make("shop","Robin"); self.assertEqual(made["left_out"],part()["left_out"],"An old share of a new count is gone")
         make("plants","Robin"); self.assertNotIn("left_out",part())
+        for odd in ([.2],None,"Robin"): private.write_text(json.dumps(dict(made_file,rating=dict(made,left_out=odd)))); make("plants","Robin"); self.assertEqual(["plants"],list(part()["left_out"]))
+        gone = dict(made,left_out=dict(made["left_out"],shop=.1)); private.write_text(json.dumps(dict(made_file,rating=gone))); make("plants","Robin"); self.assertEqual(["plants"],list(part()["left_out"]),"A share without its counts goes")
         now["rating"]["rarity"] = dict(postings=1); private.write_text(json.dumps(now)); before = private.read_text(); self.assertIn("left as it was",make("plants","Robin",code=1)); self.assertEqual(before,private.read_text())
     def test_the_ratings_compared(self):
         """JOB-09 RATE-7. Counts only. Nothing is sent or saved."""

@@ -69,4 +69,4 @@
 
 **Checks.** As version 3. In RATE-7 before the update, at least 85 of 100 "apply" verdicts have to stay, and at most 1 of 100 "maybe" may become "apply".
 
-**Rollback target.** As version 3. A version before this one refuses the shares as well, so the settings are saved without them too.
+**Rollback target.** Revert the implementation commit of this version, then save the settings without the shares: version 3 refuses them, and rates nothing until then. It keeps the counts of RATE-9. For a version before 3, its own paragraph holds as well.

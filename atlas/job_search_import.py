@@ -281,6 +281,7 @@ def rarity_counts(copy,path):
     texts = (r[0] or "" for r in copy.c.execute("SELECT description "+listed))
     part["rarity"] = made = rating.rarity(texts); copy.unchanged(); written(path,settings)
     print(f"{made['postings']} postings counted, {len(made['words'])} different words kept. Any other word counts as standing in {made['other']}")
+    if part.get("resumes"): print("Now run --resume again, so that how much of each resume was left out is measured with these counts")
 def resume_counts(path,resumes,leave_out):
     """Put the word counts of the resumes into the settings file. The resumes stay as they are."""
     path,settings,part = opened(path)
@@ -304,7 +305,7 @@ def resume_counts(path,resumes,leave_out):
         if not any(counted[kind].values()): raise Problem(f"The resume for {kind} has no words to count")
         if stock: shares[kind] = rating.left_out(text,counted[kind],stock)
     part["resumes"] = {**(part["resumes"] if isinstance(part.get("resumes"),dict) else {}),**counted}
-    kept = {k:n for k,n in part.pop("left_out",{}).items() if k not in counted} if isinstance(part.get("left_out",{}),dict) else {}
+    kept = {k:n for k,n in part.pop("left_out",{}).items() if k in part["resumes"] and k not in counted} if isinstance(part.get("left_out",{}),dict) else {}
     if kept or shares: part["left_out"] = {**kept,**shares}
     written(path,settings)
     for kind,held in counted.items(): print(f"The resume for {kind}: {sum(1 for n in held.values() if n)} different words counted"+(f". The words left out hold {shares[kind]:.1%} of its weight" if stock else ""))
