@@ -1,4 +1,4 @@
-"""BANK-4 and the record side of BANK-5. Everything here is made up."""
+"""BANK-4, the record side of BANK-5, and GAP-6 and 7. Everything here is made up."""
 import copy, unittest
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -70,6 +70,26 @@ class Merge(unittest.TestCase):
         for result in (said(account(rows=[row("t1")]),errlist=[dict(code="act.failed",account_id="other")]),said(account(rows=[row("t1")]))):
             self.assertEqual(1,len(rows(merge(one,result)[0])))
         self.assertEqual(2,len(rows(merge(one,said(account(rows=[row("t1")]),errors=["Try later"]))[0])))
+
+    def test_a_problem_at_one_bank_leaves_the_others_alone(self):
+        """GAP-7."""
+        two = lambda *rows,**more:said(account(rows=rows,**more),account("b1",rows=rows,conn_id="c2",name="Second Checking"))
+        one,_ = merge({},two(row("t1"),row("t2",pending=True)))
+        left = lambda errors,**more:{k for k,r in rows(merge(one,dict(two(row("t1"),**more),errlist=errors))[0]).items() if r["status"]=="pending"}
+        a,b = f"{A}:t2","simplefin:c2:b1:t2"
+        for errors,stay in (([dict(code="con.auth",conn_id="c2")],{b}),([dict(code="con.auth",conn_id="c1")],{a}),([dict(code="con.auth",conn_id="c7")],set()),([dict(code="con.")],{a,b}),
+                ([dict(code="gen.api",conn_id="c2")],{a,b}),([dict(code="act.failed",account_id="b1",conn_id="c2")],{b}),([dict(code="con.a",conn_id="c1"),dict(code="con.a",conn_id="c2")],{a,b})):
+            self.assertEqual(stay,left(errors),errors)
+        # An account that names no connection could belong to any.
+        bare = lambda *rows,**more:said(account(rows=rows,conn_id=None),**more)
+        self.assertEqual(2,len(rows(merge(merge({},bare(row("t1"),row("t2",pending=True)))[0],bare(row("t1"),errlist=[dict(code="con.auth",conn_id="c2")]))[0])))
+
+    def test_a_longer_look_removes_no_history(self):
+        """GAP-6: asked for 89 days, the bank gives the last 40 only."""
+        old = [row(f"o{n}",day=f"2026-10-{n+5:02d}",amount=f"-{n+1}") for n in range(8)]
+        one = bank_merge.merge({},said(account(rows=[*old,row("p",day="2026-10-20",pending=True),row("t1"),row("gone")])),"2026-10-02",NOW,ZONE)[0]
+        two,summary = bank_merge.merge(one,said(account(rows=[row("t1")])),"2026-10-02",NOW,ZONE)
+        self.assertEqual({f"{A}:{r['id']}" for r in old}|{f"{A}:t1"},set(rows(two))); self.assertEqual((2,[]),(summary["removed"],summary["warnings"]))
 
     def test_rows_before_the_asked_for_days_stay(self):
         one = first(row("old",day="2026-10-01"),row("t1"))

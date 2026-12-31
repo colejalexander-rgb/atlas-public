@@ -4,7 +4,8 @@ network or reads a clock: merge() is given all of it and returns new files.
 This is a port of syncAll() and what it calls, so amounts and signs are that app's (positive is money out) and odd-looking
 rules are its rules. It differs on purpose in these ways. What a bank connection says about itself is not stored. A
 damaged answer is refused instead of rounded or partly skipped. An account that would lose most of its rows keeps them, and
-an answer that numbers known accounts or rows anew is refused.
+an answer that numbers known accounts or rows anew is refused. A problem of one connection does not hold up
+another, and a posted row older than USUAL days is never removed (FIN-09).
 """
 import copy, math, re
 from collections import Counter
@@ -18,6 +19,7 @@ DATA = shape.RECORDS
 EMPTY = dict(accounts={},transactions={},institutions={},unsupportedAccounts={},providerErrors=[],balanceSnapshots=[],cardBalanceSnapshots=[],
     delayedCardReconciliations={},expectedReimbursements={},manualLoans={},historyImports=[],manualSpendingEstimate=None,historicalBackfill=None,
     lastSync=None,lastSyncAttempt=None)
+USUAL = 44       # days back from today in which a posted row that the bank no longer gives goes away
 RENUMBERED = "The bank feed gave known accounts new numbers, so nothing was stored"
 TYPES = ("checking","savings","credit_card","ignore")
 # JavaScript's \s, which is not Python's.
@@ -92,6 +94,15 @@ def subtype_of(account):
     if any(w in hint for w in ("checking","chequing","cash management")): return "checking"
     return "other"
 
+def kind(id,account,types,held):
+    """The account's subtype: the owner's word, then the bank's, then what is held."""
+    subtype = types.get(id) or subtype_of(account)
+    return held[id]["subtype"] if subtype=="other" and held.get(id,{}).get("subtype") in TYPES else subtype
+def chosen(files):
+    """The types that the owner gave to accounts."""
+    given = (files.get("analysis-settings") or {}).get("accountTypeOverrides") or {}
+    return {k[:500]:v for k,v in list(given.items())[:10000] if v in TYPES}
+
 def identity(value,what):
     if not isinstance(value,str) or not value: raise Problem(f"The bank sent {what} without a text ID")
     return value
@@ -150,17 +161,30 @@ def rows_renumbered(held,sent):
     a,b = ([x for x in rows if first<=x[0]<=last] for rows in (a,b))
     return min(len(a),len(b))>=5 and sum((Counter(a)&Counter(b)).values())*2>min(len(a),len(b))
 
-def reconcile(data,result,start_day,now,zone,types,warnings):
-    """reconcileSimpleFin() as a live sync runs it."""
-    accounts = answer(result)
+def reported(result):
+    """The problems the answer reports, each with the bank's own words."""
     raw = result["errlist"] if isinstance(result.get("errlist"),list) else [dict(code="gen.",msg=m) for m in result["errors"]] if isinstance(result.get("errors"),list) else []
-    errors = []
+    found = []
     for e in raw:
         if e is None: raise Problem("The bank sent a damaged warning")
         e = e if isinstance(e,dict) else {}
-        errors.append(dict(code=clean(e.get("code"),"gen."),
-            connectionId=clean(e["conn_id"]) if truthy(e.get("conn_id")) else None,accountId=clean(e["account_id"]) if truthy(e.get("account_id")) else None))
-        said = LINK.sub("(link removed)",clean(e.get("msg") if truthy(e.get("msg")) else e.get("message")))
+        found.append((dict(code=clean(e.get("code"),"gen."),
+            connectionId=clean(e["conn_id"]) if truthy(e.get("conn_id")) else None,accountId=clean(e["account_id"]) if truthy(e.get("account_id")) else None),
+            clean(e.get("msg") if truthy(e.get("msg")) else e.get("message"))))
+    return found
+def failing(errors,connection,remote):
+    """Whether one of these problems is about this account. One that names no connection could be, and so could any
+    connection's when the account names none."""
+    return any(e["code"].startswith("gen") or e["code"].startswith("con") and (not e["connectionId"] or not connection or e["connectionId"]==clean(connection))
+        or e["code"].startswith("act") and e["accountId"]==remote for e in errors)
+
+def reconcile(data,result,start_day,now,zone,types,warnings):
+    """reconcileSimpleFin() as a live sync runs it."""
+    accounts = answer(result)
+    errors = []
+    for e,words in reported(result):
+        errors.append(e)
+        said = LINK.sub("(link removed)",words)
         warnings.append("The bank reports a problem, not shown here" if shape.shaped(said) else said)
     check_history(data,accounts,types,zone)
     data["providerErrors"] = errors
@@ -175,7 +199,7 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
             connectionName=clean(c.get("name"),"Financial institution"),source="simplefin")
     data["institutions"] = institutions
 
-    broad = any(e["code"].startswith(("gen","con")) for e in errors)
+    recent = max(start_day,(now.astimezone(timezone.utc).date()-timedelta(days=USUAL)).isoformat())
     returned,unsupported = set(),{}
     before = dict(data["transactions"])
     held_accounts = dict(data["accounts"])
@@ -183,8 +207,7 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
     for id,account,rows in accounts:
         if types.get(id)=="ignore": continue
         remote,connection = account["id"],account.get("conn_id") or ""
-        subtype = types.get(id) or subtype_of(account)
-        if subtype=="other" and held_accounts.get(id,{}).get("subtype") in TYPES: subtype = held_accounts[id]["subtype"]
+        subtype = kind(id,account,types,held_accounts)
         place = institutions.get(connection,{}).get("name") or clean(account.get("conn_name"),"Financial institution")
         if id not in known and renumbered(held_accounts,answered,id,remote,place,clean(account.get("name"),"Account"),clean(account.get("currency"),"USD")):
             raise Problem(RENUMBERED)
@@ -218,8 +241,9 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
 
         if id in held_accounts and rows_renumbered({k:r for k,r in before.items() if r.get("source")=="simplefin" and r.get("accountId")==id},sent):
             raise Problem(RENUMBERED)
-        if broad or any(e["accountId"]==remote and e["code"].startswith("act") for e in errors): continue
-        inside = lambda r:r.get("source")=="simplefin" and r.get("accountId")==id and r.get("date")>=start_day
+        if failing(errors,connection,remote): continue
+        # A bank may no longer give old rows when it is asked further back, so only a pending one goes away there.
+        inside = lambda r:r.get("source")=="simplefin" and r.get("accountId")==id and r.get("date")>=(start_day if r.get("status")=="pending" else recent)
         gone = [k for k,r in data["transactions"].items() if inside(r) and k not in sent]
         held = sum(map(inside,before.values()))
         if gone and (not sent or held>=10 and len(gone)*2>held):
@@ -263,8 +287,7 @@ def merge(files,result,start_day,now,zone):
     data = files[DATA] = dict(files.get(DATA) or {})
     for section,empty in EMPTY.items():
         if not data.get(section) or isinstance(empty,list) and not isinstance(data[section],list): data[section] = copy.copy(empty)
-    given = (files.get("analysis-settings") or {}).get("accountTypeOverrides") or {}
-    types = {k[:500]:v for k,v in list(given.items())[:10000] if v in TYPES}
+    types = chosen(files)
     before,warnings = copy.deepcopy(data["transactions"]),[]
     reconcile(data,result,start_day,now,zone,types,warnings)
     today,stamp = now.astimezone(zone).date().isoformat(),iso(now)

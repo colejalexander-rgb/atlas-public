@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # A half typed token stays through a look at the status.
     bank.state = status(); again(); token.fill("half"); token.focus(); page.evaluate("loadBank()"); page.wait_for_timeout(400); expect(token.input_value()=="half" and page.evaluate("document.activeElement.type")=="password","a redraw loses the typed token"); token.fill("")
     # Not yet allowed to sync again, warnings, and a refusal.
-    bank.state = joined(sync_from="2026-12-30T17:03:00Z",summary=dict(accounts=3,added=0,changed=0,removed=0,missing=1,unsupported=1,warnings=["Example Bank asks you to sign in again at its own site. "+"x"*120,"One account was left out."])); again(); shows("Sync can be used again at 12:03 PM."); shows("1 account missing, 1 not supported"); shows("Warning: One account was left out.")
+    bank.state = joined(sync_from="2026-12-30T17:03:00Z",summary=dict(accounts=3,added=0,changed=0,removed=0,missing=1,unsupported=1,warnings=["Example Bank asks you to sign in again at its own site. "+"x"*120,"One account was left out.","Second Checking: transactions from Dec 28, 2026 to Jan 8, 2027 may be missing."])); again(); shows("Sync can be used again at 12:03 PM."); shows("1 account missing, 1 not supported"); shows("Warning: One account was left out."); shows("Warning: Second Checking: transactions from Dec 28, 2026 to Jan 8, 2027 may be missing.")
     expect(button("Sync now").get_attribute("aria-disabled")=="true","sync before its time"); every("warnings")
     bank.state = joined(); again(); shows("Bank data from"); bank.refuse = (429,"Too many syncs today. Try again tomorrow."); button("Sync now").click(); shows("Too many syncs today."); bank.refuse = None
     # Failed, and old.
