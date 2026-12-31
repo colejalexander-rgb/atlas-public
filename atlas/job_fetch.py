@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
-import core, job_records, job_search, job_sources as sources
+import core, job_records, job_sources as sources, job_store
 from adapters.jobsearch import gate, posting
 from adapters.jobsearch import rating as scoring
 from core import Request, Strict, authenticate, digest, fail, mutate, note, store
@@ -113,7 +113,7 @@ def rows(job,g,place,key,of,now,listed_at_source):
         conflict=g.conflict,conflict_why=g.conflict_why,yoe=g.years,family=g.family,sal_min=g.low,sal_max=g.high,sal_source=g.pay_from,salary_lane=g.lane,scored_at=now)
     return job_records.checked("postings",row),job_records.checked("ratings",rating)
 def add(c,kind,row):
-    names = job_search.FIELDS[kind]
+    names = job_store.FIELDS[kind]
     c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
 def saw(c,id):
     """Note that a fetch has seen this posting listed and marked it as seen."""
@@ -168,7 +168,7 @@ def listed_texts():
         yield from (text or "" for _,text in found)
 def held_job(c,id):
     """(the posting with its text, the row of its rating) as they are held, or None. A copy can have removed it."""
-    held,row = job_search.held(c,"postings",id),job_search.held(c,"ratings",id)
+    held,row = job_store.held(c,"postings",id),job_store.held(c,"ratings",id)
     if not held or not row: return None
     text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
     return dict(held,description=text[0] if text else ""),row
@@ -181,9 +181,9 @@ def rate_found():
     """Rate what Atlas's fetch added and no copy holds: what has no rating yet, or all of it after the settings or an
     answer "Needs experience I don't have" changed. A rating that fails leaves the posting as it was."""
     with store() as c:
-        revision,settings,_ = job_search.saved(c)
+        revision,settings,_ = job_store.saved(c)
         if not settings or scoring.problem(settings): return
-        lessons = scoring.lessons(job_search.rows(c,"passes","active=1 ORDER BY id"))
+        lessons = scoring.lessons(job_store.rows(c,"passes","active=1 ORDER BY id"))
         basis = digest(json.dumps([revision,lessons]))
         every = state(c).get("rated")!=basis
         ids = [id for id, in c.execute("SELECT f.id FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.added=1 AND (? OR r.rank IS NULL)",(every,))]
@@ -213,7 +213,7 @@ def in_turn(sources_planned,turns):
     return [next(workday) if s[1]=="workday" else s for s in sources_planned]
 def run():
     with store() as c:
-        rules,searches = job_search.saved(c),held_searches(c)
+        rules,searches = job_store.saved(c),held_searches(c)
         data = state(c)
         # Other rules or lists judge everything afresh.
         if data.get("basis")!=[rules[0],searches[0]]: c.execute("DELETE FROM job_dropped"); data["basis"] = [rules[0],searches[0]]; keep(c,data)
@@ -271,7 +271,7 @@ def work():
     except Exception as error: print("Job fetch failed:",type(error).__name__,file=sys.stderr)
     finally:
         with _lock: _running = False
-def problem(c): return job_search.saved(c)[2] or held_searches(c)[2]
+def problem(c): return job_store.saved(c)[2] or held_searches(c)[2]
 def start():
     """Begin a run in a thread of its own, or say why not. Gives the status as it is just before the run."""
     global _running,_thread
@@ -352,7 +352,7 @@ def compare(c):
 
 # ─── Routes, for the owner only ──────────────────────────────────────────────
 def status(c):
-    data,(_,searches,wrong),(_,settings,broken) = state(c),held_searches(c),job_search.saved(c)
+    data,(_,searches,wrong),(_,settings,broken) = state(c),held_searches(c),job_store.saved(c)
     at = wait(data)
     return dict(on=allowed(),problem=broken or wrong,unrated=settings and scoring.problem(settings),running=_running,fetch_from=moment(at) if at>core.now() else None,last=data.get("last"),
         lists=searches and dict(employers=sum(n in sources.COMPANY for _,n,_ in planned(searches)),boards=len(searches["remote_boards"]),unread=unread(searches)))
