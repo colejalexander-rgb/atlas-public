@@ -99,7 +99,7 @@ def release(c,name,tanks):
     p,g = pauses.one(c,name),tanks[name]
     if not p["enabled"]: return "owner",None
     if p["paused"]: return "owner",p["resets_at_epoch"]
-    if g["may_start"]: return ("reading",g["resets_at_epoch"]) if g["enabled"] else ("owner",None)
+    if g["may_start"]: return "owner",None      # Open, but the shares leave nothing for this agent. A new week alone does not change shares.
     opens,read = g["opens_at_epoch"],costs.latest(c,name,"allowance_left_pct")
     return ("time" if opens and opens<min(read[1]+fuel.MAX_AGE,g["resets_at_epoch"]) else "reading"),opens
 def choose(c,a,crew,tanks):

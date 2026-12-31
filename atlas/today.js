@@ -20,7 +20,7 @@ const AtlasToday=(()=>{
   const tasksAll=o?.tasks||[],triesAll=o?.attempts||[],reviewsAll=o?.reviews||[],seen=!lost&&!!o?.pool,byId=new Map(tasksAll.map(t=>[t.id,t]))
   // Each list is walked once, because this runs at every check.
   const put=(m,k,x)=>{if(k!=null)m.has(k)?m.get(k).push(x):m.set(k,[x])},tryOf=new Map(),lastTry=new Map(),triesOf=new Map(),tasksOf=new Map(),toldOf=new Map()
-  for(const x of triesAll){tryOf.set(x.task+'\n'+x.number,x);if(x.agent&&!(lastTry.get(x.task)?.number>x.number))lastTry.set(x.task,x);if(x.outcome!=='running'&&x.recorded_at!=null)put(triesOf,x.agent,x)}
+  for(const x of triesAll){tryOf.set(x.task+'\n'+x.number,x);if(!(lastTry.get(x.task)?.number>x.number))lastTry.set(x.task,x);if(x.outcome!=='running'&&x.recorded_at!=null)put(triesOf,x.agent,x)}
   // Whose work it is. A worker may name its agent only when it takes the job.
   const agentOf=(task,number)=>byId.get(task)?.agent||(number?tryOf.get(task+'\n'+number):lastTry.get(task))?.agent||null
   for(const t of tasksAll)put(tasksOf,agentOf(t.id),t)
@@ -32,8 +32,8 @@ const AtlasToday=(()=>{
   const real=x=>!(bare&&x.simulated),fs=features?.filter(real)??null,cs=changes?.filter(real)??null
   // A project never read, read too long ago or only in part may hold a change that needs someone.
   const unread=cs&&projects.filter(real).filter(p=>p.open===null||p.stale||p.more).map(p=>p.repo)
-  const homes=new Map();for(const f of fs||[])for(const id of f.tasks)if(!homes.has(id))homes.set(id,f)
-  const featureOf=id=>homes.get(id),say=id=>'“'+(byId.get(id)?.title||id)+'”'
+  const homes=new Map();for(const f of fs||[])for(const id of f.tasks)put(homes,id,f)
+  const featureOf=id=>homes.get(id)?.[0],say=id=>'“'+(byId.get(id)?.title||id)+'”'
   // Who works now. A lease that ran out is not work, and after a failed refresh nothing is known to work.
   const leases=(o?.pool?.leases||[]).map(l=>({...l,live:!l.expired&&l.expires_epoch*1000>now,agent:agentOf(l.task,l.attempt)}))
   const doing=l=>({task:l.task,title:byId.get(l.task)?.title||l.task,feature:featureOf(l.task)?.title||'',since:l.started_epoch,until:l.expires_epoch,attempt:l.attempt})
@@ -47,16 +47,17 @@ const AtlasToday=(()=>{
    const ready=mine.find(t=>open(t)&&!later(t)),held=mine.find(t=>open(t)||t.status==='review'&&!said.get(t)[1]||t.waits||t.blocked_by?.length&&!said.get(t)[1])
    // What stops it and who can change that. A decision that waits stops only its own job, so it stands apart.
    const stop=!a.enabled?{text:'It is switched off',who:'owner'}:!a.may_start?{text:a.why,who:a.who||'owner',until:a.until_epoch??null}:null
-   const blocker=s==='unknown'||busy?null:stop||(s==='silent'?{text:'Its worker gave no sign of life in time',who:'atlas'}:!ready&&held?{text:'“'+held.title+'”: '+(held.waits||said.get(held)[0]),
+   const lost=s==='silent'&&byId.get(l.task),spent=!!lost&&lost.max_attempts!=null&&lost.attempts>=lost.max_attempts
+   const blocker=s==='unknown'||busy?null:stop||(s==='silent'?{text:'Its worker gave no sign of life in time'+(spent?', and no try is left':''),who:spent?'owner':'atlas'}:!ready&&held?{text:'“'+held.title+'”: '+(held.waits||said.get(held)[0]),
     who:held.status==='review'?'reviewer':held.waits?held.waits_who||'owner':held.blocked_by?.length?'other':'time',until:later(held)&&!held.waits&&!held.blocked_by?.length?held.retry_at:null}:null)
    const decision=stuck&&s!=='unknown'?{text:'“'+stuck.title+'”: '+(said.get(stuck)[2]||said.get(stuck)[0]),who:'decision'}:null
    // next is only what Atlas knows will come, never a promise.
-   const go=stop?' when it may':'',next=s==='unknown'?'Unknown':l?.live?'Hand in '+say(l.task):check?'Give its verdict on '+say(check.task):s==='silent'?stop?'Take '+say(l.task)+' up again when it may':'Another worker can take the job over':s==='off'?mine.length?'Its open jobs wait until it is on':'Nothing until it is on'
+   const go=stop?' when it may':'',next=s==='unknown'?'Unknown':l?.live?'Hand in '+say(l.task):check?'Give its verdict on '+say(check.task):s==='silent'?spent?'Nothing until '+say(l.task)+' is allowed another try or cancelled':stop?'Take '+say(l.task)+' up again when it may':'Another worker can take the job over':s==='off'?mine.length?'Its open jobs wait until it is on':'Nothing until it is on'
     :ready?'Start '+say(ready.id)+go:held?'Go on with '+say(held.id):stuck?'Go on once you have decided':'No job waits for it'
    // The newest thing that happened to its work, with its time.
    const did=[...tries.map(x=>({at:x.recorded_at+(x.duration_ms||0)/1000,text:'Try '+x.number+' of '+say(x.task)+' '+x.outcome})),...(toldOf.get(a.id)||[]).map(r=>({at:epoch(r.at),text:(r.agent===a.id?r.verdict==='approved'?'Approved ':'Sent back ':'')+say(r.task)+(r.agent===a.id?'':r.verdict==='approved'?' approved by '+r.reviewer:' sent back by '+r.reviewer)})),...(l?[{at:l.started_epoch,text:'Took '+say(l.task)}]:[])].filter(x=>x.at!=null).reduce((m,x)=>!m||x.at>=m.at?x:m,null)
    const at=featureOf(l?l.task:check?check.task:(ready||stuck||held)?.id)
-   return {id:a.id,name:a.name,topic:a.topic||null,duty:a.duty||'',next,blocker,decision,event:did,feature:at?.title||'',words:[a.name,a.id,...mineAll.map(t=>t.title+' '+t.id),...new Set(mineAll.map(t=>featureOf(t.id)).filter(Boolean).map(f=>f.title+' '+f.id))].join('\n').toLowerCase(),
+   return {id:a.id,name:a.name,topic:a.topic||null,duty:a.duty||'',next,blocker,decision,event:did,feature:at?.title||'',words:[a.name,a.id,...mineAll.map(t=>t.title+' '+t.id),...new Set(mineAll.flatMap(t=>homes.get(t.id)||[]).map(f=>f.title+' '+f.id))].join('\n').toLowerCase(),
     state:s,job:l&&(l.live||!check)?doing(l):check?{task:check.task,title:'Check '+say(check.task),feature:at?.title||'',since:null,until:null}:null,why:s==='needs you'?stuck.title+': '+said.get(stuck)[0]:s==='waiting'?a.why:'',last:tries.reduce((m,x)=>!m||x.recorded_at>=m.recorded_at?x:m,null),open:mine.length}
   })
   // A worker without an agent works too, so it is counted, under its own name.

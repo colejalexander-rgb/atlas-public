@@ -70,6 +70,8 @@ class Crew(ApiCase):
         self.gauge(1); free,who,until = see(); self.assertEqual((False,"reading"),(free,who),"The reading is too old by the time it opens"); self.assertLessEqual(until,self.end); self.gauge(90); self.assertEqual((True,None,None),see())
         self.clock += 7200; self.assertEqual((False,"reading",None),see(),"The reading is old, and only the owner can type a new one")
         self.ok("robot","providers/claude/pause",reason="quota",detail="Used up",resets_at=self.end); self.assertEqual((False,"owner",self.end),see())
+    def test_only_the_owner_can_free_shares(self):
+        self.add("main",share_pct=100); self.add("trial",part="experiment"); self.gauge(100); a = self.see("trial"); self.assertEqual((False,"owner",None),(a["may_start"],a["who"],a["until_epoch"]),a["why"])
     def test_fallback_expires_then_primary_recovers(self):
         self.add("writer",fallback="codex")
         self.gauge(1)

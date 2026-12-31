@@ -72,6 +72,10 @@ const tests={
   assert.deepEqual([a('c').state,a('c').job.title,a('c').next,a('c').event.text],['working','Check “Task z”','Give its verdict on “Task z”','Approved “Task x”']);assert.equal(t.working,1)
   const over=run({...o,tasks:[task('x','accepted',{agent:'a'})]});assert.deepEqual([over.proven?.key,over.proven?.at,over.outcomes[0].line],['task:x',s-30,'Approved by loop'])
   const gone=run({tasks:[task('x','running',{agent:'a'})],crew:[agent('a',{enabled:false})],pool:{leases:[lease('x',{expires_epoch:s-1})]}}).agents[0];assert.deepEqual([gone.state,gone.next,gone.blocker.who],['silent','Take “Task x” up again when it may','owner'])
+  const spent=run({tasks:[task('x','running',{agent:'a',attempts:1,max_attempts:1})],crew:[agent('a')],pool:{leases:[lease('x',{expires_epoch:s-1})]}}).agents[0];assert.deepEqual([spent.next,spent.blocker.who],['Nothing until “Task x” is allowed another try or cancelled','owner'])
+  // The last try says whose job it is, and a job in two features is found by either.
+  const two=run({tasks:[task('x','review')],crew:[agent('a')],attempts:[{task:'x',number:1,agent:'a',outcome:'failed',recorded_at:1},{task:'x',number:2,agent:null,outcome:'passed',recorded_at:2}]}).agents[0];assert.equal(two.state,'idle')
+  const f=run({tasks:[task('x','ready',{agent:'a'})],crew:[agent('a')]},{features:[{...feature('F1','working'),tasks:['x']},{...feature('F2','working'),tasks:['x']}]}).agents[0];assert.ok(f.words.includes('f1')&&f.words.includes('f2'))
   const later=run({tasks:[task('x','failed',{agent:'a',retry_at:s+60})],crew:[agent('a')]}).agents[0];assert.deepEqual([later.blocker.who,later.blocker.until],['time',s+60])},
 }
 for(const [name,run] of Object.entries(tests)){try{run()}catch(e){console.error('FAILED '+name);throw e}}
