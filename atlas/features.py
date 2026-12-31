@@ -10,7 +10,6 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import APIRouter, Header
-import app   # first, because app.py and core.py import each other
 import core, rules, usage, workflow
 from core import Request, authenticate, fail, mutate, store, stringify
 

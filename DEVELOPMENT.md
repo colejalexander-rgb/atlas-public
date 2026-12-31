@@ -1,6 +1,6 @@
 # Delivering a change in Atlas
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## Using less AI
 

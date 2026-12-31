@@ -6,7 +6,7 @@ from collections import Counter
 from typing import Annotated, ClassVar
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-import core, job_search, screen
+import core, job_decisions, job_list, job_store, screen
 from adapters.jobsearch import rating as scoring
 from core import Request, authenticate, fail, mutate, store
 
@@ -81,8 +81,8 @@ def save(req:Save,authorization:str|None=Header(None)):
 def one(id:str,authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        p = job_search.listed(c,id); s = job_search.standing(c,p); row = job_search.rows(c,"postings","id=?",id)[0]
+        p = job_list.listed(c,id); s = job_decisions.standing(c,p); row = job_store.rows(c,"postings","id=?",id)[0]
         text = c.execute("SELECT text FROM job_texts WHERE digest=?",(row["text"],)).fetchone()
-        _,settings,problem = job_search.saved(c)
+        _,settings,problem = job_store.saved(c)
         return dict(id=id,title=row["title"],company=row["company"],location=row["location"],url=row["url"],version=s["version"],decision=s["decision"],undo=bool(s["undo"] and not s["undo"]["later"]),
             resumes=compared(settings,row["title"],text[0] if text else row["text"]),used=s["resumes"],copy=copy_of(c,s["decision"]),**held(c))
