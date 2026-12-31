@@ -108,10 +108,22 @@ class AddOne(Places):
         def read(e,web): says.append(self.refused(409,"owner","job-search/fetch")); job_fetch.tick(); says.append(job_fetch._running); return [],True,{}
         with patch.dict(sources.COMPANY,lever=read): self.assertEqual(0,self.look("https://jobs.lever.co/fern-co")["found"])
         self.assertIn("reading a link",says[0]); self.assertFalse(says[1]); self.assertTrue(self.fetch(60)["sources"])
+    def test_a_look_at_workday_ends_its_connection(self):
+        """PLACE-4 and FETCH-13. Also when nothing usable came."""
+        self.full(); ended = []; real = sources.Web.close
+        def close(web): ended.append(bool(web.line)); real(web)
+        with patch.object(sources.Web,"close",close):
+            self.look("https://birch.wd5.myworkdayjobs.com/External"); self.sites.broken["workday"] = (500,b"",{}); self.look("https://birch.wd5.myworkdayjobs.com/External")
+        self.assertEqual([True,True],ended)
     def test_a_site_that_asked_for_rest(self):
         """PLACE-4. It is left alone by the page and by the next fetch."""
         self.full(); self.sites.broken["lever"] = (429,b"",{"Retry-After":"7200"}); self.assertIn("slow down",self.look("https://jobs.lever.co/fern-co")["why"]); del self.sites.broken["lever"]; n = len(self.sites.asked); self.assertIn("slow down",self.look("https://jobs.lever.co/fern-co")["why"]); self.assertEqual(n,len(self.sites.asked))
         self.assertIn("slow down",self.by(self.fetch(60))["Demo Nursery (lever)"]["why"])
+    def test_a_look_meets_a_check_for_automated_visitors(self):
+        """JOB-07, FETCH-15. The page's own look stops there too, and neither it nor a fetch asks Workday again."""
+        self.full(); self.sites.says = lambda url:(429,{"cf-mitigated":"challenge"}) if url.host.endswith(".myworkdayjobs.com") else None; link = "https://birch.wd5.myworkdayjobs.com/External"; n = len(self.sites.asked)
+        for _ in range(2): self.assertIn("checks for automated visitors",self.look(link)["why"]); self.assertEqual(n+1,len(self.sites.asked))
+        self.fetch(job_fetch.DAY*2); self.assertFalse([u for u in self.sites.asked[n+1:] if u.host.endswith(".myworkdayjobs.com")])
     def test_added_and_read(self):
         """PLACE-3 and 10."""
         self.ready(jobs.only("greenhouse")); self.do(do="employer",link="https://jobs.lever.co/demonursery",name=" Fern & Co ",place="Exampleton, OH"); self.fetch(); self.assertIn("Fern & Co",{p["company"] for p in self.postings().values()}); self.assertEqual("Exampleton, OH",self.saved()["companies"][-1]["place"])
