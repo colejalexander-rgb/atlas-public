@@ -63,7 +63,7 @@ def shown(c,only=None):
         # The older app's local list has its own rating, for a posting that its first list did not keep.
         near,kept = p.pop("near"),p.pop("kept"); p["local"],p["dropped"] = bool(near and not kept),kept==0 and not near
         ai,ruled,own,by_ai,by_rule,near_at,score = (p.pop(k) for k in ("ai","ruled","own","ai_verdict","rule_verdict","near_at","score"))
-        if p["local"]: p.update(by="local",verdict=None,rank=score,rated=near_at)
+        if p["local"]: p.update(by="atlas" if own else "local",verdict=None,rank=score,rated=near_at)
         else: p.update(by="ai" if ai else ("atlas" if own else "rules") if ruled else None,verdict=by_ai if ai else by_rule if ruled else None,rated=ai and p["ai_scored_at"] or p["scored_at"])
         if p["dropped"]: p.update(verdict=None,rank=None)   # what is left of its rating says nothing
         p["gone"] = gone(p)      # absent stays beside it: the date of the copy that lacked it, or None
@@ -104,7 +104,7 @@ def stand_ins(found):
         heads = [p for p in same if not p["duplicate_of"]]
         still = [p for p in heads if p["gone"] is None] or [p for p in same if p["gone"] is None and any(h["gone"]=="closed" for h in heads)]
         if not still: continue
-        now = min(still,key=lambda p:(p["rank"] is None or p["verdict"]=="skip",p["first_seen"],p["id"])); now["stands"] = True
+        now = min(still,key=lambda p:(p["rank"] is None or p["verdict"]=="skip",bool(p["local"]),p["first_seen"],p["id"])); now["stands"] = True
         shut = [p for p in same if p["gone"]=="closed"]
         for p in shut: p["open_at"] = now["id"]
         now["again"] = min((p["first_seen"] for p in shut if p["last_seen"]<now["first_seen"]),default=None)

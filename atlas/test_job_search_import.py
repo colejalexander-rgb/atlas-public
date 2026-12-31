@@ -237,7 +237,7 @@ class Importing(ApiCase):
     def test_the_rating_part_and_the_resumes(self):
         """JOB-09 RATE-2 and RATE-6. Only words and how often go into the file, and only counts are printed."""
         folder = self.copy.parent; private,resume = folder/"mine.json",folder/"plants.txt"
-        s = own(); s["rating"]["lens"] = "growth"; del s["rating"]["resumes"]; private.write_text(json.dumps(s))
+        s = own(); s["rating"]["lens"] = "growth"; del s["rating"]["resumes"],s["local"]; private.write_text(json.dumps(s))
         resume.write_text("Robin Example, robin@example.com\nGrew seedlings. Grew ferns in Sampleville.",encoding="utf-8")
         said = self.command("--settings",private,"--resume",f"plants={resume}","--leave-out","Robin","Example","Sampleville")
         self.assertIn("The resume for plants: 3 different words counted",said); self.assertNotRegex(said,"seedlings|Robin")

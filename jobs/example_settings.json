@@ -70,5 +70,19 @@
     },
     "tiers": {"strong": 66, "good": 58},
     "verdict": {"skip_below": 40, "apply_from": 60, "skip_gaps": 2}
+  },
+  "local": {
+    "hourly_floor": 15, "hourly_good": 17.5, "commute_max": 30, "part_time": true,
+    "weights": {"pay": 40, "commute": 20, "schedule": 15, "stability": 15, "fast": 10},
+    "kinds": {
+      "stall": ["market stall", "flower stall"],
+      "gate": ["ticket booth", "turnstile"],
+      "ferry": ["ferry steward"]
+    },
+    "off": ["ferry"],
+    "exclude": ["\\b(chief|foreman)\\b"],
+    "exclude_in_posting": ["\\bunpaid trial\\b"],
+    "exclude_companies": ["Sample Bargains"],
+    "staffing_agencies": ["Demo Staffing"]
   }
 }
