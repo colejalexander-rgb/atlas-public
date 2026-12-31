@@ -33,7 +33,7 @@ def state(c,files):
     it, so a sync does not make a page out of date."""
     changes = c.execute("SELECT id,undone IS NOT NULL FROM ledger_changes ORDER BY id").fetchall()
     last = c.execute("SELECT at,what FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
-    return dict(version=digest(shape.write([files.get(SETTINGS),files.get(BUDGET),files.get(shape.RECORDS,{}).get("manualLoans"),changes])),undo=last and dict(at=last[0],what=last[1]))
+    return dict(version=digest(shape.write([files.get(SETTINGS),files.get(BUDGET),files.get(shape.RECORDS,{}).get("manualLoans") or {},changes])),undo=last and dict(at=last[0],what=last[1]))
 
 def plain(value):
     """One line. A secret does not belong in a name."""
@@ -124,6 +124,7 @@ class Owed(Text):
         # As loanMatchTerms() splits it. A shorter one would be left out there without a word.
         found = [part.strip() for part in re.split("[,;]",value) if part.strip()]
         if any(len(part)<3 for part in found): raise ValueError("needs at least 3 characters for each text")
+        if len(", ".join(found))>200: raise ValueError("needs at most 200 characters")
         return ", ".join(found)
 class Loan(Strict):
     op:Literal["loan"]
@@ -140,7 +141,8 @@ def write(files,path,value):
     if tuple(path[:2])==(shape.RECORDS,"accounts") and path[2] not in files[shape.RECORDS]["accounts"]: return
     node = files
     for step in path[:-1]:
-        node = node.setdefault(step,{})
+        if node.get(step) is None: node[step] = {}       # held() reads null as empty too
+        node = node[step]
         if not isinstance(node,dict): fail(409,"These records cannot be read well enough to change them. Nothing was saved")
     if value: node[path[-1]] = value[0]
     else: node.pop(path[-1],None)
@@ -263,6 +265,7 @@ def loan(files,given):
     was = found.get(id) or dict(id=id,kind="other",createdAt=stamp())
     new = dict(name=item.name,lender=item.lender,apr=item.rate//1000 if item.rate%1000==0 else item.rate/1000,startingBalance=shape.number(item.cents),balanceAsOf=item.asOf,
         monthlyPayment=shape.number(item.payment),dueDay=item.dueDay,matchText=item.match)
+    if not str(was.get("id") or "").strip(): new["id"] = id       # without one the figures skip it
     if given.id and shape.same({**was,**new},was): return "loan",[]
     return "loan",[(path,[{**was,**new,"updatedAt":stamp()}])]
 OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan)

@@ -13,6 +13,8 @@ loans.js works out when each loan is paid off, what interest is still to come, w
 
 `larger(loan, extra)` takes the value of a row and an amount on top of every payment. It gives the new day, how many payments fewer and how much less interest. If the loan would never be paid off without it, those two are null.
 
+`claimed(records, owner, { now, loan })` says which payments out a loan would get if it were stored like that, for the form: `taken`, `after` the day of its balance, `spending` for those of them that count as something else than a loan payment, `shared` with another loan, and `other` for those that only hold the text. It is null without words.cardNames and words.loanNames.
+
 ## The payments still to come
 
 - They start from the balance the net worth uses. That is the one after the last payment, and the interest since then is in the next one. Interest is worked out by the same code as the balance, and so rounded the same way.

@@ -100,7 +100,7 @@ function drawFin(){
  try{
   const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date()
   try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;refused=e.message;f=FinanceFigures.figures(files,null,{now})}
-  fin.files=files;work={own:refused?null:own,now}   // the same three for every part, so that what one has read serves the next
+  fin.files=files;fin.work=work={own:refused?null:own,now}   // the same three for every part, so that what one has read serves the next
  }catch(e){finBox.replaceChildren(fin.note,el('p','The records are here, but the figures could not be worked out. '+e.message));return}
  const data=fin.files['finance-data'],rows=f.transactions,newest=rows.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'

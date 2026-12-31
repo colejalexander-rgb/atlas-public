@@ -43,6 +43,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Without the private settings nothing is known, and each card says so.
     bring(files(loan(),BIKE)); sign_in(page,url); section(page,"Apps","Finance"); cash.wait_for()
     for at in (owed,cash): has(at,"Not known","private settings are missing","atlas/ledger_settings.py"); expect("$" not in at.inner_text(),"LOAN-6 an amount without settings: "+at.inner_text())
+    expect(owed.get_by_role("button",name="Change the loan ").count()==2,"LOANEDIT-6 without settings a loan cannot be changed")
     # By hand. The boat: 1,000.00 at 0 percent in four payments. The bicycle: 10.00, 18.91 and 6.64 of interest, and 235.55 on 28 February.
     run(ledger_settings,OWNER,"--url",url); page.evaluate("fin.day='';loadFin()"); comes(lambda:"All paid off by" in owed.inner_text(),True)
     has(owed,"All paid off by Apr 5, 2027","$2,000.00 is owed, with $35.55 of interest still to come.","$300.00 a month at 0% · 4 payments left","Paid off on Apr 5, 2027, with a last payment of $100.00 · $0.00 of interest still to come","$400.00 a month at 36.5% · 3 payments left","Paid off on Feb 28, 2027, with a last payment of $235.55 · $35.55 of interest","Fees are not in it.","From records up to Dec 28, 2026 · 2 days old.")
@@ -78,6 +79,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # No commitment, old records and no loan at all.
     bring(files(loan(),items=[]),"No commitments are entered."); has(cash,"Not known","on the card How long the cash lasts"); has(owed,"Paid off on Apr 5, 2027"); expect("$" not in cash.inner_text(),"LOAN-6 an amount without commitments")
     bring(files(loan(),until=NOW-timedelta(days=12)),"The records end on 2026-12-14."); has(cash,"Not known","bring newer finance records"); expect("$" not in cash.inner_text(),"LOAN-6 an amount from old records")
+    # A balance that cannot be read is not shown as nothing, and is not saved as nothing. An entry without a name can be put right too.
+    bring(files(loan(startingBalance="1,2oo"),loan("n",name="")),"has no balance that can be read"); has(owed,"A loan without a name","This entry cannot be read as a loan."); owed.get_by_role("button",name="Change the loan Boat").click(); odd = page.get_by_role("form",name="Change the loan Boat")
+    expect(odd.get_by_label("Balance, $").input_value()=="","LOANEDIT-2 an unreadable balance looks like 0"); odd.get_by_role("button",name="Save").click(); has(odd,"Balance is empty."); odd.get_by_role("button",name="Cancel").click()
     # A mistake in this part leaves the rest.
     page.evaluate("()=>{window.loansWere=FinanceLoans.loans;FinanceLoans.loans=()=>{throw Error('made to fail')};drawFin()}"); has(owed,"These could not be worked out. made to fail"); has(fin,"Net worth","Transactions"); page.evaluate("()=>{FinanceLoans.loans=loansWere}")
     bring(files(),"2 days old"); comes(lambda:page.locator("#fin h3",has_text="Loans").count(),0); expect(not cash.count() and not owed.count(),"LOAN-7 a card without a loan")
@@ -91,7 +95,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     opener = fin.get_by_role("button",name="Add a loan",exact=True); opener.focus(); page.keyboard.press("Enter"); form.wait_for(); expect(page.evaluate("document.activeElement.ariaLabel||document.activeElement.parentNode.textContent").startswith("Name") and field(form,NAMES["day"]).input_value()=="2026-12-30","LOANEDIT-6 the form opens elsewhere")
     def refused(said): form.get_by_role("button",name="Save").click(); has(form,said); expect(not held(),"LOANEDIT-1 something was saved")
     refused("Name is empty."); fill(form,name="Boat <b>x</b>"); refused("Interest rate is empty."); fill(form,rate="101"); refused("enter a number from 0 to 100"); fill(form,rate="0%"); refused("Balance is empty."); fill(form,balance="1,000",day="2027-01-02"); refused("a day that is not in the future"); fill(form,day="2026-12-20",text="payment"); refused("too short or too general")
-    fill(form,text="paper room"); has(form,"6 payments out hold this text, 0 of them after the day of the balance.","count as loan payments, not as spending"); fill(form,day="2026-10-20"); has(form,"2 of them after the day"); fill(form,day="2026-12-20",text="example lender",payment="300",due="5")
+    fill(form,text="paper room"); has(form,"6 payments out fit this loan, 0 of them after the day of the balance. Nothing comes off the balance.","count as loan payments, not as spending"); fill(form,day="2026-10-20"); has(form,"2 of them after the day"); fill(form,day="2026-12-20",text="example lender",payment="300",due="5")
     for width,theme in looks(page,(320,390,768,1440)):
         expect(not sideways(page),f"LOANEDIT-6 the form {width} {theme} scrolls sideways"); expect(not page.evaluate(SMALL),f"LOANEDIT-6 {width}: too small {page.evaluate(SMALL)}")
         if folder := os.getenv("ATLAS_SHOTS"): form.screenshot(path=f"{folder}/loan-form-{width}-{theme}.png")
