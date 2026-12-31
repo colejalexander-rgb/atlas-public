@@ -12,6 +12,15 @@ Atlas is one private web page for its owner's apps, home services and software w
 4. **Income experiments.** A base for experiments that agents can mostly run, on paper first, with a budget of zero until the owner raises it.
 5. **A place to build software.** See what is being developed, and keep it to what was agreed.
 
+## What holds for everything built
+
+- Atlas runs on the owner's Windows desktop, and a restore must bring it back on another Windows or Linux computer. No separate server is planned.
+- The desktop is sometimes off. Nothing essential at home depends on Atlas or on AI.
+- An older app and its data stay until its replacement is proven.
+- Desktop and phone come first, a private address only, and every sign-in can be cancelled.
+- Every agent can move to another AI provider.
+- Spending and real AI providers stay off without the owner's yes.
+
 ## When Atlas 1.0 is finished
 
 All seven must be true:
@@ -31,6 +40,7 @@ Everything after that is a new project that runs on Atlas, not more building of 
 - Chat with ChatGPT inside Atlas. It is built and switched off.
 - Agent features beyond the agreed team. The owner moved that team ahead of version 1.0 on 30 December 2026: one development line, a product owner for each app or area, and two advisors that are seldom asked. [TEAM-01](process/specs/TEAM-01.md) is its first part.
 - Atlas's own checks for private projects, and releases. A template for new projects is built already ([DEV-03](process/specs/DEV-03.md)).
+- Reports on growth.
 - Reading gig offers from a phone, films on the TV, voice, a smart plug and a radio scanner.
 
 **GigCheck is set aside for now.** Its code stays and nothing is deleted. Apps that were archived or dropped stay that way.

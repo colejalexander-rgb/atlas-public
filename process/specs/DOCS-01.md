@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: planned. Waits for the steps in its last paragraph.*
+*State: development. Waits for the first weekly read and the owner's look at the result.*
 
 ## DOCS-01 v1
 

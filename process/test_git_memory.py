@@ -1,82 +1,53 @@
 import unittest
 from pathlib import Path
-from git_memory import ARCHIVE, BRIEF, FOLDER, inspect, compare
+from git_memory import ARCHIVE, FOLDER, inspect, compare
 
 
-def snapshot(n=8, key='git-memory-20261229'):
-    return {BRIEF: f'Revision {n}\nHandoff {key}\nCheckpoint ' + 'a'*40,
-            FOLDER+key+'.md': f'Project: ATLAS\nBase: {n-1}\nID: {key}\nEvidence: checked\nNext: review'}
+def note(key='git-memory-20261229', folder=FOLDER, more=''):
+    return {folder+key+'.md': f'Project: ATLAS\nID: {key}\nEvidence: checked\nNext: review'+more}
 
 
 class GitMemory(unittest.TestCase):
-    def test_body_is_not_metadata(self):
-        s = snapshot()
-        s[BRIEF] += 'a'*24 + '\n\nRevision 7 was the last baseline.'
-        self.assertEqual(inspect(s)[0], 8)
-
-    def test_a_note_from_before_the_rename_still_counts(self):
-        old = {k: v.replace('Project: ATLAS', 'Project: RELAY') for k, v in snapshot().items()}
-        self.assertEqual(compare(old, {**old, **snapshot(9,'next')}), [])
+    def test_old_notes_still_count(self):
+        path = FOLDER+'git-memory-20261229.md'
+        self.assertEqual(inspect({path: note()[path].replace('Project: ATLAS', 'Project: RELAY\nBase: 7')}), ['git-memory-20261229'])
 
     def test_the_repositorys_own_notes_can_be_read(self):
         root = Path(__file__).resolve().parents[1]
-        files = {p: (root/p).read_text('utf-8') for p in [BRIEF, *(FOLDER+n.name for n in (root/FOLDER).glob('*.md'))]}
-        self.assertGreater(len(files), 1)
-        inspect(files)
+        inspect({FOLDER+n.name: n.read_text('utf-8') for n in (root/FOLDER).glob('*.md')})
 
     def test_one_choice_line_and_no_other_extra(self):
-        path = FOLDER+'git-memory-20261229.md'
-        with_line = lambda extra: {**snapshot(), path: snapshot()[path]+extra}
-        self.assertEqual(inspect(with_line('\nChoice: kept it simple'))[0], 8)
+        inspect(note(more='\nChoice: kept it simple'))
         for extra in ('\nNote: other', '\nChoice:', '\nChoice: a\nChoice: b'):
             with self.assertRaises(ValueError):
-                inspect(with_line(extra))
+                inspect(note(more=extra))
 
-    def test_import_and_replay(self):
-        self.assertEqual(compare({}, snapshot()), [])
-        self.assertEqual(compare(snapshot(), snapshot()), [])
+    def test_new_and_unchanged_notes(self):
+        self.assertEqual(compare({}, note()), ['git-memory-20261229'])
+        self.assertEqual(compare(note(), note()), [])
+        self.assertEqual(compare(note(), {**note(), **note('a'), **note('b')}), ['a','b'])
 
-    def test_conflicting_and_deleted_history(self):
-        for edit in ({FOLDER+'git-memory-20261229.md': 'changed'}, {}):
+    def test_a_changed_or_lost_note_is_refused(self):
+        for after in ({FOLDER+'git-memory-20261229.md': 'changed'}, note(more='\nChoice: other'), {}, note('next')):
             with self.assertRaises(ValueError):
-                compare(snapshot(), {**snapshot(9,'next'), **edit})
+                compare(note(), after)
 
     def test_a_finished_note_moves_to_the_archive_unchanged(self):
-        name, done = 'done-20261230.md', snapshot(9, 'done-20261230')[FOLDER+'done-20261230.md']
-        before = {**snapshot(), FOLDER+name: done}
-        after = {**snapshot(), ARCHIVE+name: done}
-        self.assertEqual(compare(before, before), ['done-20261230'])
+        key = 'done-20261230'
+        before, after = note(key), note(key, ARCHIVE)
         self.assertEqual(compare(before, after), [])
         self.assertEqual(compare(after, after), [])
-        for wrong in ({**snapshot(), ARCHIVE+name: done+' changed'}, {**after, FOLDER+name: done}, snapshot(), {**snapshot(), ARCHIVE+'Done-20261230.md': done}):
+        both = {**before, **after}
+        other_case = {ARCHIVE+'Done-20261230.md': before[FOLDER+key+'.md']}
+        for wrong in (note(key, ARCHIVE, ' changed'), both, {}, other_case):
             with self.assertRaises(ValueError):
                 compare(before, wrong)
-        for wrong in (before, snapshot(), {**after, ARCHIVE+name: 'changed'}, {**after, FOLDER+name: done}, {**after, FOLDER+name: done+' again'}):
+        for wrong in (before, both, {}, note(key, ARCHIVE, ' changed'), {**after, **note(key, more=' again')}):
             with self.assertRaises(ValueError):
                 compare(after, wrong)
 
-    def test_a_new_file_in_the_archive_must_be_a_note(self):
-        with self.assertRaises(ValueError):
-            inspect({**snapshot(), ARCHIVE+'free-text-20261230.md': 'anything'})
-
-    def test_parallel_proposals(self):
-        old = snapshot()
-        both = {**snapshot(9,'a'), **snapshot(9,'b'), **old}
-        self.assertEqual(compare(old, both), ['a','b'])
-        first = {**both, **snapshot(9,'a')}
-        self.assertEqual(compare(both, first), [])
-        with self.assertRaises(ValueError):
-            compare(first, {**both, **snapshot(9,'b')})
-
-    def test_restore_requires_new_note(self):
-        first = {**snapshot(), **snapshot(9,'fix')}
-        self.assertEqual(compare(first,{**first, **snapshot(10,'restore')}), [])
-        with self.assertRaises(ValueError):
-            compare(first,{**first, **snapshot()})
-
-    def test_missing_ambiguous_or_mismatched(self):
-        s = snapshot()
-        for bad in ({}, {BRIEF:s[BRIEF]}, {**s,BRIEF:s[BRIEF]+'\nRevision 8'},
-                    {**s,FOLDER+'wrong.md':list(s.values())[1]}):
+    def test_a_file_in_either_folder_must_be_a_note_of_its_name(self):
+        for wrong in ({ARCHIVE+'free-text-20261230.md': 'anything'}, {FOLDER+'wrong.md': note()[FOLDER+'git-memory-20261229.md']},
+                      {**note('a'), **note('A')}):
             with self.assertRaises(ValueError):
-                inspect(bad)
+                inspect(wrong)
