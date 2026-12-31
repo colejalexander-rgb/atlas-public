@@ -81,7 +81,7 @@ def again(c,before,req,said):
     stays until something else is installed or the updater tried, also when a newer version comes meanwhile."""
     # The press itself and not row(), because a long build can outlast the hour that a press counts.
     asked,pull = c.execute("SELECT asked,pull FROM updates WHERE id=1").fetchone()
-    if pull and asked==req.answered and req.checks=="passed" and req.trouble in (None,"github") and not (req.last and req.last.at.timestamp()>=asked):
+    if pull and asked==req.answered and req.checks=="passed" and req.trouble in (None,"github") and not (req.last and req.last.outcome!="failed" and req.last.at.timestamp()>=asked):
         pull = json.loads(pull)
         if set(req.holds)-set(pull["accept"] if pull["commit"]==req.newest else ()):
             c.execute("DELETE FROM alerts WHERE source='updates' AND key='yes'"); return asked      # each such press is told anew

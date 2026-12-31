@@ -104,6 +104,9 @@ class Updates(ApiCase):
         self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60
         self.tell(installed=B,newest="c"*40,holds=["programs"],answered=asked,last=dict(outcome="updated",commit=B,why=None,at=alerts.iso(self.clock)))
         self.assertIsNone(self.get("owner","updates")["report"]["again"])
+    def test_an_automatic_try_that_fails_does_not_use_up_a_press(self):
+        self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60; last = dict(outcome="failed",commit=B,why="build",at=alerts.iso(self.clock))
+        self.tell(last=last); self.tell(last=last,holds=["data"],answered=asked); self.assertEqual(asked,self.get("owner","updates")["report"]["again"])
     def test_words_from_outside_are_cleaned(self):
         self.tell(news=["Two\nlines\x1b[31m","","password = hunter2hunter2hunter2"]); self.assertEqual(["Two lines [31m"],self.get("owner","updates")["report"]["news"])
 
