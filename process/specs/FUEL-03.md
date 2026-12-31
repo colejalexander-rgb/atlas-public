@@ -4,7 +4,7 @@
 
 ## FUEL-03 v1
 
-30 December 2026. From Cole's yes that evening to building automatic readings of the Claude and Codex allowance. FUEL-01 and FUEL-02 left them out. The way each one is read and the numbers below are Claude's proposals. Owner acceptance is pending, and so is the merge, because a limited sign-in gets something new it can be allowed to do.
+30 December 2026. From Cole's yes that evening to building automatic readings of the Claude and Codex allowance. FUEL-01 and FUEL-02 left them out. The way each one is read and the numbers below are Claude's proposals. Cole approved the merge that evening. He was asked because a limited sign-in gets something new it can be allowed to do. Owner acceptance is pending.
 
 **Outcome.** The fuel gauge gets a fresh reading of each allowance without anyone typing it in, so that it can be trusted while nobody is looking.
 
