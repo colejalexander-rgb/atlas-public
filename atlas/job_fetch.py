@@ -28,6 +28,7 @@ RUN,LOOK = 1800,60                # seconds for a whole run, and between two loo
 READS = 200                       # successful reads of a board kept for the comparison: the first and last of each day (JOB-08)
 
 _lock,_running,_thread = threading.RLock(),False,None
+looking = threading.Lock()      # held while one link of the owner's is read. No fetch begins meanwhile (JOB-20)
 
 def allowed(): return os.environ.get("ATLAS_JOB_FETCH")=="on"
 def tables(c):
@@ -322,6 +323,7 @@ def start():
     with _lock:
         if not allowed(): fail(409,"Fetching is switched off")
         if _running: fail(409,"A fetch is already running")
+        if looking.locked(): fail(409,"Atlas is reading a link. Try again in a minute")
         with store() as c:
             if wrong := problem(c): fail(409,wrong)
             data = state(c)
@@ -334,7 +336,7 @@ def start():
     return answer
 def tick():
     """Fetch if the last run was long enough ago. Off, or without the owner's lists and rules, nothing."""
-    if not allowed() or _running: return
+    if not allowed() or _running or looking.locked(): return
     with store(False) as c:
         if problem(c): return
         done = times(state(c))

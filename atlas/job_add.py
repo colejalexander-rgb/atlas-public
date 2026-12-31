@@ -3,7 +3,7 @@
 The link itself is never asked for. It only says which board of a known site holds the posting, and the readers of job_sources.py
 ask that site's fixed address, as a fetch does and only while fetching is switched on.
 """
-import json, re, sys, threading, urllib.parse
+import json, re, sys, urllib.parse
 from datetime import datetime, timezone
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
@@ -15,7 +15,7 @@ from core import Request, Strict, authenticate, digest, fail, mutate, store
 router = APIRouter(prefix="/v1/job-search/add")
 OWN = "own"          # the source of a job that is at none of the sites below
 READ = 60            # seconds one link may take
-_one = threading.Lock()
+_one = job_fetch.looking
 
 # seen: whether a fetch has found the job too (job_fetch.py).
 def tables(c): c.execute("CREATE TABLE IF NOT EXISTS job_own(id TEXT PRIMARY KEY, at TEXT NOT NULL, seen INTEGER NOT NULL)")
