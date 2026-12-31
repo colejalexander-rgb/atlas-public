@@ -146,7 +146,7 @@ async function loadFetch(){
  try{const d=await api('job-search/fetch',undefined,false,10);if(!old()){seek.said='';takeFetch(d)}}
  catch(e){
   if(old())return
-  if(!seek.data){fetchBox.replaceChildren(el('p','Whether Atlas fetches could not be read. '+e.message),action('Try again',loadFetch));fetchBox.hidden=false;return}
+  if(!seek.data){fetchBox.replaceChildren(el('p','Whether Atlas fetches could not be read. '+e.message),jobButton('Try again',async()=>{await loadFetch();if(document.activeElement===document.body)jobFocus()}));fetchBox.hidden=false;return}
   seek.said='This could not be read again. '+e.message;drawFetch();if(seek.data.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)}
 }
 // Compared with the older app (JOB-08). Only while fetching is on.

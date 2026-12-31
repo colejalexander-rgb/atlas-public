@@ -113,11 +113,11 @@ async function saveAnswers(){
  applying.busy=false;for(const n of f.box.querySelectorAll('input,textarea'))n.readOnly=false
  if(failed){
   const late=now&&f.sent===JSON.stringify({answers:now.answers,note:now.note})
-  if(now)f.revision=now.revision
+  if(now){f.revision=now.revision;f.first=''}
   if(failed.lost)f.sent=tidy
   f.said.textContent=late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too.':failed.lost?'Atlas did not answer. This may be saved or not. Press Save again, it counts once.':now?'Your answers were changed elsewhere, so these are not saved. Press Save to put these in their place, or Leave as it was to see the others.':'Not saved. '+failed.message;return
  }
- applying.form=null;applying.seen='';if(jobs.view==='settings'){await loadAnswers();if(current!==session||!applying.form)return;applying.form.said.textContent='Your answers are saved.';if(document.activeElement===document.body)applying.form.save.focus({preventScroll:true});return}
+ applying.form=null;applying.seen='';if(jobs.view==='settings'){await loadAnswers();if(current!==session)return;if(!applying.form||jobs.view!=='settings'||jobs.part!=='answers'){applySay('Your answers are saved.'+(applying.form||jobs.view!=='settings'||jobs.part!=='answers'?'':' They could not be read again yet.'));if(document.activeElement===document.body)jobFocus();return}applying.form.said.textContent='Your answers are saved.';if(document.activeElement===document.body)applying.form.save.focus({preventScroll:true});return}
  if(jobs.view!=='apply'){applySay('Your answers are saved.');return}
  await loadApply();if(current!==session||jobs.view!=='apply')return
  if(applying.seen)applySay('Your answers are saved.')

@@ -25,7 +25,7 @@ async function loadJobs(own){
   if(old())return
   if(!Array.isArray(d.picks))throw Error('Atlas sent nothing to show.')
   // The first postings came in while the list was open. It stays open.
-  if(jobs.data&&!jobs.data.held&&d.held&&!['settings','add'].includes(jobs.view))jobs.view='all'
+  if(jobs.data&&!jobs.data.held&&d.held&&!['settings','add','apply'].includes(jobs.view))jobs.view='all'
   jobs.data=d;jobs.lost='';jobs.read=new Date().toLocaleTimeString()}
  catch(e){if(old())return;jobs.lost=e.message}
  if(own)jobs.busy=false
@@ -35,7 +35,7 @@ async function loadJobs(own){
 // Drawn again only when it says something new, so that the keyboard and an open text stay where they are.
 function drawJobs(fresh){
  const d=jobs.data,empty=d&&!d.held
- if(empty&&!['settings','add'].includes(jobs.view))jobs.view='all'
+ if(empty&&!['settings','add','apply'].includes(jobs.view))jobs.view='all'
  allJobs.hidden=jobs.view!=='all'
  if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p)jobShows(p.id)}
  if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
@@ -66,7 +66,7 @@ function turnJobs(view,back){
  if(!back){jobs.from='';jobs.told={}}
  if(hunt.open)closeQuietly()
  jobs.view=view;jobs.why='';drawJobs();if(view!=='all')loadJobs()
- const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key))||jobTop());(row||b)?.focus({preventScroll:!row})
+ const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:!row})
 }
 function closeQuietly(){const from=jobs.from;jobs.from='';closePosting();jobs.from=from}
 // Opens a posting with everything about it. Back leads to where it was opened.
