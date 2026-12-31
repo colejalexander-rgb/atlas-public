@@ -9,7 +9,7 @@ loans.js works out when each loan is paid off, what interest is still to come, w
 | Figure | Holds | Not known without |
 |---|---|---|
 | loans | `rows`, one for each loan, and each is a figure of its own | a loan, words.cardNames and words.loanNames |
-| cash | The day the cash ends or what is left after 24 months: `withEnds` when each loan stops, `goingOn` when they all went on, and `loans` with what is counted for each | the same, all that the runway needs in [PLAN.md](PLAN.md), a transaction from the last 7 days |
+| cash | The day the cash ends or what is left after 24 months: `withEnds` when each loan stops, `goingOn` when they all went on, `loans` with what is counted for each, `openEnds` with the loans counted all the way because their end is not known, and `leftOut` with those that are not in it. Show the last two in the open | the same, all that the runway needs in [PLAN.md](PLAN.md), a transaction from the last 7 days |
 
 `larger(loan, extra)` takes the value of a row and an amount on top of every payment. It gives the new day, how many payments fewer and how much less interest. If the loan would never be paid off without it, those two are null.
 
@@ -23,26 +23,33 @@ loans.js works out when each loan is paid off, what interest is still to come, w
 
 ## The cash
 
-It is the runway as it is, with a planned cancellation still counted. Only the loans differ.
+It is the runway as it is, with a planned cancellation still counted. Only the loans differ. Each is counted with its own payments on its own days, and the commitment that pays it is taken out for it.
 
 | A loan | Counts as |
 |---|---|
-| A commitment pays it | That commitment, on its own days and with its own amount. A monthly one comes as often as the loan has payments left, and the last is only what is left. One that comes less often stops when the loan does |
-| No commitment pays it, or a cancelled one | Its own payments, until the last. One that is due today and was not seen is taken off at once |
-| It is paid off | Nothing, also when a commitment pays it |
+| Its end is known | Its own payments, until the last. One that is due today and was not seen is taken off at once |
+| It is paid off | Nothing, also when a commitment pays it. If clearly more was paid than was left, the commitment stays, with a doubt |
 | It is never paid off, or later than in 24 months | Its payment for all 24 months |
-| When it is paid off is not known | Its commitment for all 24 months, with a doubt. Without a commitment nothing, with a doubt |
+| Its end is not known | The commitment that pays it, or else its payment, for all 24 months, with a doubt |
+| Its payment or due day is not known either, and no commitment pays it | Nothing, with a doubt and a line on the card |
 
-A commitment due today counts as paid, as in the runway. In `goingOn` no commitment stops and no added loan does.
+In `goingOn` no loan stops. The commitment of a loan that is paid off is still in it.
 
 ## Which commitment pays a loan
 
-The charges of the commitment that the records matched to a loan tell it, and so does its text. The text fits a loan if it is part of one of the loan's own texts, or one of those is part of it, or if it is in the lender's name, or the other way around, in whole words. An everyday bank word does not count. Payments that fit several loans count for each of them.
+A commitment has to point to the loan and have its amount. A rent, an insurance or a second contract can name the same lender, and taking one of those for the loan would make the cash look better than it is.
 
-- One loan in all: that commitment pays it.
-- The text fits several and the charges only one: it pays that one if the amounts are alike, within 5 percent or 25.00.
-- Anything else is not certain. The commitment stays as it is, the loans it could pay are not added, and a doubt names them.
-- A commitment of the kind loan that fits none by its text is not certain either, if a loan has about its amount or its name. If none has, it is counted for all 24 months, with a doubt.
+It points to a loan by its text, if that is in one of the loan's own texts or its lender, or the other way around, in whole words, or by a charge that the records matched to the loan. An everyday bank word does not count. A commitment of the kind loan that does neither can still point to one by the same name or amount, with a doubt.
+
+| The commitment's amount for a month | Then |
+|---|---|
+| Kind loan, within 5 percent or 25.00 of the loan's payment | It pays the loan |
+| Two or more of the kind loan that come to it together | They pay the loan |
+| Kind loan, up to a quarter off, and it names the loan | It pays the loan, with a doubt. The loan's own amount is used |
+| Another kind, within 1 percent or 1.00 | It pays the loan, with a doubt |
+| Anything else | It stays, the loan is counted too, and a doubt says that this may be too much |
+
+One commitment stands for one loan. When it fits several, the kind loan comes first, then a matched charge, then the closest amount. Which of two loans with the same payment it is does not matter, because both are counted with their own.
 
 ## What counts as a doubt here
 
@@ -52,7 +59,8 @@ The doubts of figures.js for the loans, and for the cash those of the runway and
 - a payment or a due day that is not entered, so that the last payment was used
 - a last payment that is not about the amount entered
 - a loan that is not known
-- a commitment with another amount than the loan's payment, by more than 5 percent and more than 25.00
+- a commitment that pays a loan with another amount, or less often than monthly, and one that could pay it but has not its amount
+- more paid than was left of a loan, by more than 25.00
 - a commitment whose text fits a loan while none of its charges was matched to that loan
 - a payment of a loan that the owner counts as spending, because it can be in the everyday spending as well
 

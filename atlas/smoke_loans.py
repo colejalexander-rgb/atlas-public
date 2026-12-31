@@ -71,7 +71,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     cash.locator("summary",has_text="When each loan payment ends").click(); has(cash,"your commitment Boat payment","$1,600.00","Otherwise it would end on Jan 5, 2028."); has(owed,"$1,000.00 is owed, with $0.00 of interest still to come.")
     bring(files(loan(),loan("n",name="Barn",apr=36.5,monthlyPayment=20,matchText="barn lender",lender=""),loan("k",name="Kite",apr="",matchText="kite lender",lender=""),loan("z",name="Lamp",startingBalance=0,matchText="lamp lender",lender="")),"1 of 4 not known")
     has(owed,"1 thing could make this wrong","The payment does not cover the interest, so this loan is never paid off.","Kite has no interest rate that can be right.","Put it right there","Lamp\nPaid off","On the loans that are known, $2,000.00 is owed, with $0.00 of interest still to come on the loans that end.","Without it the loan is never paid off.")
-    has(cash,"could make this wrong"); expect("Kite is not counted in the cash" in cash.evaluate("n=>n.textContent"),"LOAN-6 what the cash leaves out"); every("mixed")
+    has(cash,"could make this wrong"); has(cash,"Counted all the way, because the end is not known: Kite.","Because loans end, the cash lasts 92 days longer."); every("mixed")
+    bring(files(loan(),loan("k",name="Kite",monthlyPayment="",matchText="kite lender",lender="")),"Not in it, so the cash may end sooner: Kite. What is paid each month is not known."); expect("Kite is not counted in the cash" in cash.evaluate("n=>n.textContent"),"LOAN-6 what the cash leaves out"); every("missing")
     # Many loans stand behind a fold.
     bring(files(*[loan(f"l{n}",name=f"Loan {n:02}",matchText=f"lender {n:02} x",lender="") for n in range(30)]),"The other loans"); expect(owed.locator(".item:visible").count()==12,"LOAN-7 thirty loans stand open"); every("many")
     # No commitment, old records and no loan at all.

@@ -48,10 +48,12 @@ function finExtra(left){
  return box
 }
 function finLoanCash(v){
- const span=s=>s.runsOutOn===null?'More than 24 months':finPlanSpan(s),a=v.withEnds,b=v.goingOn,later=a.runsOutOn&&b.runsOutOn?Math.round((Date.parse(a.runsOutOn)-Date.parse(b.runsOutOn))/864e5):0
- const change=later>0?'Because loans end, the cash lasts '+many(later,'day')+' longer.':!a.runsOutOn&&b.runsOutOn?'It lasts that long because loans end. Otherwise it would end on '+dayText(b.runsOutOn)+'.':a.runsOutOn?'No loan ends early enough to change that day.':'It would also last that long if the loans went on.'
- const stops=v.loans.map(l=>item(flat(l.name),l.paidOff?'paid off':l.last?dayText(l.last):'no end',l.paidOff?(l.by?flat(l.by)+' is not counted any more':'Nothing is counted for it'):dollars(l.payment)+' a month · '+(l.by?'your commitment '+flat(l.by):'added here, because none of your commitments pays it')))
+ const span=s=>s.runsOutOn===null?'More than 24 months':finPlanSpan(s),a=v.withEnds,b=v.goingOn,names=l=>l.length>3?l.length+' loans':l.map(flat).join(', '),later=a.runsOutOn&&b.runsOutOn?Math.round((Date.parse(a.runsOutOn)-Date.parse(b.runsOutOn))/864e5):0
+ const change=later>0?'Because loans end, the cash lasts '+many(later,'day')+' longer.':!a.runsOutOn&&b.runsOutOn?'It lasts that long because loans end. Otherwise it would end on '+dayText(b.runsOutOn)+'.':a.runsOutOn?'No '+(v.openEnds.length||v.leftOut.length?'known end of a loan comes':'loan ends')+' early enough to change that day.':'It would also last that long if the loans went on.'
+ const stops=v.loans.map(l=>item(flat(l.name),l.paidOff?'paid off':l.last?dayText(l.last):l.unknown?'end not known':'no end',l.paidOff?(l.by?flat(l.by)+(l.still?' is still counted':' is not counted any more'):'Nothing is counted for it'):dollars(l.payment)+' a month · '+(l.by?'instead of your commitment '+flat(l.by):'added here, because none of your commitments pays it')))
  return [finPlanBig(span(a)),el('p',change),
+  ...(v.leftOut.length?[el('p','Not in it, so the cash may end sooner: '+names(v.leftOut)+'. What is paid each month is not known.')]:[]),
+  ...(v.openEnds.length?[el('p','Counted all the way, because the end is not known: '+names(v.openEnds)+'.')]:[]),
   facts([['Loans stop when paid off',span(a)],['Loans go on, to compare',span(b)],...(a.left===null?[]:[['Cash on '+dayText(v.until),dollars(a.left)]]),...(a.left===null||b.left===null?[]:[['The same if the loans went on',dollars(b.left)]])]),
   el('p','Starts from '+dollars(v.from)+' of cash less cards'+(v.dueToday?', less '+dollars(v.dueToday)+' of loan payments due today':'')+'. Each month '+dollars(v.income)+' comes in and '+dollars(v.everyday)+' of everyday spending goes out, and your commitments on their days.'),
   ...(stops.length?[finFold('When each loan payment ends',...stops)]:[])]
