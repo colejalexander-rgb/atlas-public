@@ -67,6 +67,17 @@ Before adopting look at the license, maintenance, security, data leaving the hos
 | Completion of a feature recorded in Atlas | Atlas refuses it until every agreed check, a review by a separate credential and the owner's decision are in for the current commit. It cannot see GitHub, so it does not stop a merge. |
 | Scope, review, acceptance, release, rollback and handoff in GitHub | Manual. The [PR template](.github/pull_request_template.md) prompts for evidence. It cannot enforce decisions. |
 
+## The weekly read
+
+The checks cannot tell whether a sentence is still true, so once a week an assistant reads (DOC-8, agreed on 31 December 2026). A scheduled task in the owner's Claude project starts it. Any assistant can do it by these steps.
+
+1. List what was merged to main in the last seven days, and read the difference of each to what the owner sees, switches or does.
+2. Compare that with the five guides, HOST.md, the state line of each spec it touched and the roadmap's "What is next".
+3. Move a handoff note whose next step is done to docs/history/handoffs, unchanged.
+4. Where something is wrong, correct it in one pull request, a small change by the rules above. Where nothing is, open none and say so in one line.
+
+It changes documents only, adds no page and makes none longer without need.
+
 ## Update proposals
 
 GitHub's Dependabot proposes newer versions of the packages, images and actions Atlas pins ([settings](.github/dependabot.yml), [DEPS-01](process/specs/DEPS-01.md)). At most three pull requests come at the start of a month, and two more each quarter. A proposal changes nothing by itself. When several wait, the oldest is not urgent.

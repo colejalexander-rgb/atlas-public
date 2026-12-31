@@ -170,7 +170,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [DEV-01](specs/DEV-01.md) | Atlas as a software development platform | planned | Atlas's own checks for private projects, agents on real projects, and releases with a way back |
 | [DEV-02](specs/DEV-02.md) | Real pull requests on the Development screen | installed | A look at the page on the iPhone with real data |
 | [DEV-03](specs/DEV-03.md) | A starting template for new projects | development | The first real project |
-| [DOCS-01](specs/DOCS-01.md) | Short documents that stay correct | planned | The steps in its last paragraph |
+| [DOCS-01](specs/DOCS-01.md) | Short documents that stay correct | development | The first weekly read and the owner's look at the result |
 | [MEM-02](specs/MEM-02.md) | Session recovery and safe corrections | development |  |
 | [REF-01](specs/REF-01.md) | The code made easier to change | development |  |
 | [SAFARI-01](specs/SAFARI-01.md) | The page in Safari's engine | development | A real iPhone: keyboard, date pickers, notch and the Home Screen |
