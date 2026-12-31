@@ -24,5 +24,8 @@
 !sdr/sdr.py
 !media/
 !media/media.py
+!experiments/
+!experiments/lab.py
+!experiments/register.json
 
 !atlas/loc*.json

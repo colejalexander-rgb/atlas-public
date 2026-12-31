@@ -111,7 +111,9 @@ KEEP = dict(
     ledger_changes="What the owner changed in the finance records, so that it can be undone",
     ledger_kept="The rest of the older finance app's files, as they were written",
     burble_settings="The owner's own settings. They allow nothing",
-    burble_places="The owner's own list of drop zones. It allows nothing")
+    burble_places="The owner's own list of drop zones. It allows nothing",
+    resale_about="The owner's usual costs for the resale test. They allow nothing",
+    resale_items="The owner's looked-up items and their dates. They allow nothing")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
 # job, without anything after it, is the practice step and belongs to no app.
@@ -119,7 +121,8 @@ APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
     "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_fetch job_fetched job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
-    "burble":{"burble_settings","burble_places"}}
+    "burble":{"burble_settings","burble_places"},
+    "resale":{"resale_about","resale_items"}}
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)
