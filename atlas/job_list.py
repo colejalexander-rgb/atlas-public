@@ -5,10 +5,10 @@ It only reads. What the page asks for and how it is sorted and filtered is in jo
 import json, re
 from adapters.jobsearch.posting import company_key
 from core import fail
-from job_store import about, gone, words_of
+from job_store import SENT, about, gone, rows, words_of
 
 UNCOMPARED = "not compared with a resume, so closeness, experience gaps and missing skills are left out"
-SHOWN = """SELECT p.id,p.title,p.company,p.location,p.salary_text,p.salary_min,p.salary_max,p.first_seen,p.last_seen,p.active,p.link_status,p.duplicate_of,coalesce(nullif(o1.dedupe_key,''),o1.id,p.id) job,d.status,d.updated_at,
+SHOWN = """SELECT p.id,p.title,p.company,p.location,p.salary_text,p.salary_min,p.salary_max,p.first_seen,p.last_seen,p.active,p.link_status,p.duplicate_of,CASE WHEN o1.dedupe_key<>'' AND o1.dedupe_key NOT LIKE '|%' THEN o1.dedupe_key ELSE coalesce(o1.id,p.id) END job,d.status,d.updated_at,
  r.passed kept,r.rank,r.sal_min,r.sal_max,r.sal_source,r.scored_at,r.ai_scored_at,r.ai_verdict,r.rule_verdict,r.rule_components IS NOT NULL ruled,r.ai_fit IS NOT NULL AND r.components IS NOT NULL ai,f.added=1 own,o.at yours,
  l.passed near,l.score,l.hourly_min,l.hourly_max,l.pay_source,l.scored_at near_at,s.absent
  FROM job_postings p LEFT JOIN job_postings o1 ON o1.id=coalesce(p.duplicate_of,p.id) LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_signs s ON s.id=p.id LEFT JOIN job_own o ON o.id=p.id AND o.seen=0"""
@@ -45,14 +45,18 @@ def shown(c):
     for p in found: p["status"] = p["status"] or ("passed" if p["id"] in refused else None)
     other = {about(c,kind,json.loads(d)) for kind,d in c.execute("SELECT kind,data FROM job_theirs")}
     for p in found: p["differs"] = bool(other and {p["duplicate_of"] or p["id"],company_key(p["company"])}&other)
-    # A decision about one copy of a posting is about the same job, also when the job is listed again (JOB-17). The copy that
-    # is shown for the others goes first, and then one of another posting of the job.
-    decided = {}
-    for p in sorted(found,key=lambda p:(bool(p["duplicate_of"]),p["id"])):
-        if p["status"]: decided.setdefault(p["duplicate_of"] or p["id"],p); decided.setdefault(("job",p["job"]),p)
-    decided = {job:(p["id"],p["status"]) for job,p in decided.items()}
+    # A decision about one copy of a posting is about the same job, also when the job is listed again (JOB-17). That on the copy
+    # shown for the others goes first, when both were listed at the same time. Then one that was sent, and then the last.
+    decided,by_id = {},{p["id"]:p for p in found}
+    for p in sorted(found,key=lambda p:(p["status"] in SENT,p["updated_at"] or "",not p["duplicate_of"],p["id"]),reverse=True):
+        if p["status"]: decided.setdefault(p["job"],p)
+    def about_it(p):
+        first = by_id.get(p["duplicate_of"])
+        q = first if first and first["status"] and together(p,first) else decided.get(p["job"])
+        return (q["id"],q["status"]) if q else (None,None)
+    said = {p["id"]:about_it(p) for p in found if not p["status"]}
     for p in found:
-        p["decided_on"],status = (None,None) if p["status"] else decided.get(p["duplicate_of"] or p["id"]) or decided.get(("job",p["job"]),(None,None))
+        p["decided_on"],status = (None,None) if p["status"] else said[p["id"]]
         p["status"] = p["status"] or status or ("hidden" if employers and company_key(p["company"]) in employers else "none")
         # The older app's local list has its own rating, for a posting that its first list did not keep.
         near,kept = p.pop("near"),p.pop("kept"); p["local"],p["dropped"] = bool(near and not kept),kept==0 and not near
@@ -65,8 +69,31 @@ def shown(c):
         for name in ("ai_scored_at","scored_at","salary_text","salary_min","salary_max","sal_min","sal_max","sal_source","hourly_min","hourly_max","pay_source"): del p[name]
     stand_ins(found)
     return found
+def together(a,b):
+    """Whether two postings of a job were listed at the same time. Otherwise the job was listed again."""
+    return a["first_seen"]<=b["last_seen"] and b["first_seen"]<=a["last_seen"]
+def lines(c,every):
+    """[(decision, the posting it leads to)]. Each decision stands for itself, but one on a copy gives way to that on the posting
+    shown for it, when both were listed at the same time."""
+    held,by_id,jobs = {row["id"]:row for row in rows(c,"decisions")},{p["id"]:p for p in every},{}
+    for p in every: jobs.setdefault(p["job"],[]).append(p)
+    out = []
+    for id,row in held.items():
+        if not (p := by_id.get(id)): continue
+        family = [q for q in jobs[p["job"]] if q["id"] in held and q is not p and (q["duplicate_of"] or q["id"])==(p["duplicate_of"] or id)]
+        if any(together(p,q) and (bool(q["duplicate_of"]),q["id"])<(bool(p["duplicate_of"]),id) for q in family): continue
+        out.append((row,led_to(row,jobs[p["job"]])))
+    return out
+def led_to(row,same):
+    """The posting a decision is about. One that had closed before the owner applied gives way to the one that was listed then (JOB-17)."""
+    own,sent = next(p for p in same if p["id"]==row["id"]),row["applied_at"] if row["status"] in SENT else None
+    # While the posting shown for its repeats is open, it is the one the list shows.
+    if shown := next((p for p in same if p["id"]==own["duplicate_of"] and p["gone"]!="closed"),None): return shown
+    if own["gone"]!="closed" or row["status"] in SENT and (not sent or own["last_seen"]>=sent): return own
+    later = [p for p in same if p["first_seen"]>own["last_seen"] and (not sent or p["first_seen"]<=sent)]
+    return max(later,key=lambda p:(not sent and p["gone"] is None,p["first_seen"],p["id"]),default=own)
 def stand_ins(found):
-    """Which posting is offered for a job (JOB-17). stands: this one, which is open. That is a repeat only when each posting shown for the job closed.
+    """Which posting is offered for a job (JOB-17). stands: this one, which is open. That is a repeat only when no posting shown for the job is open and one closed.
     open_at: where a closed one is listed now. again: the day a job was first found that closed and was listed again."""
     jobs = {}
     for p in found:
@@ -74,7 +101,7 @@ def stand_ins(found):
         jobs.setdefault(p["job"],[]).append(p)
     for same in jobs.values():
         heads = [p for p in same if not p["duplicate_of"]]
-        still = [p for p in heads if p["gone"] is None] or [p for p in same if p["gone"] is None and all(h["gone"]=="closed" for h in heads)]
+        still = [p for p in heads if p["gone"] is None] or [p for p in same if p["gone"] is None and any(h["gone"]=="closed" for h in heads)]
         if not still: continue
         now = min(still,key=lambda p:(p["rank"] is None or p["verdict"]=="skip",p["first_seen"],p["id"])); now["stands"] = True
         shut = [p for p in same if p["gone"]=="closed"]

@@ -14,6 +14,8 @@ from job_records import KINDS
 # A posting's text is kept once, under its digest. It is most of the size, so the last step has little to write.
 FIELDS = {kind:tuple("text" if name=="description" else name for name in model.model_fields) for kind,model in KINDS.items()}
 
+# The stages of a decision about a job that was applied to. One that is only "closed" may never have been.
+SENT = ("applied","recruiter_screen","interview","offer","rejected","withdrawn","closed")
 def tables(c):
     for kind,names in FIELDS.items(): c.execute(f"CREATE TABLE IF NOT EXISTS job_{kind}({','.join('id PRIMARY KEY NOT NULL' if n=='id' else n for n in names)})")
     c.execute("CREATE TABLE IF NOT EXISTS job_texts(digest TEXT PRIMARY KEY, text TEXT NOT NULL)")
@@ -63,6 +65,7 @@ def gone(p):
 def postings_of(c,key):
     """(the posting shown for the job with this key, the one under which it is listed now or None), or None for a job not held (JOB-17).
     One job can have several postings that repeat no other, as when the older app brings what a fetch had found."""
+    if key.startswith("|"): return None      # without an employer nothing says that it is the same job
     found = [dict(zip(("id","repeat","active","link_status","absent"),r)) for r in c.execute("""SELECT p.id,p.duplicate_of IS NOT NULL,p.active,p.link_status,s.absent FROM job_postings p LEFT JOIN job_signs s ON s.id=p.id
         WHERE p.dedupe_key=? OR p.duplicate_of IN (SELECT id FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL) ORDER BY s.absent IS NOT NULL,2,p.first_seen,p.rowid""",(key,key))]
     first,now = next((p for p in found if not p["repeat"]),None),next((p for p in found if gone(p)!="closed"),None)

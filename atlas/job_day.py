@@ -10,11 +10,10 @@ from adapters.jobsearch import gate
 from adapters.jobsearch.posting import company_key
 from core import authenticate, fail, store
 from job_records import Moment
-from job_store import lead, words_of
+from job_store import SENT, lead, words_of
 
 router = APIRouter(prefix="/v1/job-search")
 GOAL,LEARNS,QUIET,SOON,SAME_WORK = 5,90,7,7,3        # picks a day, days a reason counts, days without an answer, days ahead, refusals of one kind
-SENT = ("applied","recruiter_screen","interview","offer","rejected","withdrawn","closed")
 OPEN = SENT[:4]
 ANSWERS = ("recruiter_screen","interview","offer","rejected")     # as in JOB-01
 
@@ -60,7 +59,7 @@ def lessons(c,known):
         if r["family"] in kinds: return "work"
     return against
 
-def worth(p): return p["status"]=="none" and (not p["duplicate_of"] or p["stands"]) and not p["gone"] and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
+def worth(p): return p["status"]=="none" and p["stands"] and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
 def decided_since(c,since):
     """Jobs that had no decision before today and have one now. Adding a job is not deciding about one (JOB-16)."""
     first = {}
@@ -108,35 +107,15 @@ def next_day(text):
     # The older app let anything be typed as a date.
     try: return date.fromisoformat((text or "")[:10])
     except ValueError: return None
-def lines(same,held):
-    """[(decision, the posting it leads to)] of one job: what was sent, and what was saved after that. same: its postings.
-    Of several decisions the last one counts, and of two made together that of the posting shown for the others."""
-    by_id = {p["id"]:p for p in same}
-    rows = sorted((held[id] for id in by_id if id in held),key=lambda r:(r["updated_at"] or "",not by_id[r["id"]]["duplicate_of"],r["id"]))
-    if not rows or rows[-1]["status"]=="passed": return []
-    last,sent = rows[-1],[r for r in rows if r["status"] in SENT]
-    sent = sorted(sent,key=lambda r:bool(r["applied_at"]) or r["status"]!="closed")[-1:]      # one that only closed was never applied to
-    return [(r,led_to(r,same)) for r in [*sent,*([last] if last["status"] not in SENT else [])]]
-def led_to(row,same):
-    """The posting a decision is about. One that had closed before the owner applied gives way to the one that was listed then (JOB-17)."""
-    own,sent = next(p for p in same if p["id"]==row["id"]),row["applied_at"] if row["status"] in SENT else None
-    # While the posting shown for its repeats is open, it is the one the list shows.
-    if shown := next((p for p in same if p["id"]==own["duplicate_of"] and p["gone"]!="closed"),None): return shown
-    if own["gone"]!="closed" or row["status"] in SENT and (not sent or own["last_seen"]>=sent): return own
-    later = [p for p in same if p["first_seen"]>own["last_seen"] and (not sent or p["first_seen"]<=sent)]
-    return max(later,key=lambda p:(not sent and p["gone"] is None,p["first_seen"],p["id"]),default=own)
 def standings(c,every,day,since):
-    """(applications, saved postings with a next step). A job has one line in each, whichever of its postings a decision is on."""
+    """(applications, saved postings with a next step), each with the posting it leads to."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
-    held = {row["id"]:row for row in job_store.rows(c,"decisions")}
     # The next steps that stand for an interview (JOB-18). One whose day has passed is not late.
     talks,accepted = {},set()
     for id,steps,yes in c.execute("SELECT id,steps,json_extract(data,'$.offer.accepted') FROM job_talks"):
         talks[id] = json.loads(steps)
         if yes: accepted.add(id)
-    jobs = {}
-    for p in every: jobs.setdefault(p["job"],[]).append(p)
-    for row,p in ((row,p) for same in jobs.values() for row,p in lines(same,held)):
+    for row,p in job_list.lines(c,every):
         step = next_day(row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
             talk=[row["next_action"],row["next_action_at"]] in talks.get(row["id"],()) and row["next_action"].startswith(("Interview","Phone screen")),accepted=row["id"] in accepted and row["next_action"] in (None,"","First day","Answer the offer"))

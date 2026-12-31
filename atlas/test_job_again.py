@@ -52,6 +52,29 @@ class Again(ApiCase):
     def test_a_new_yes_after_an_old_no(self):
         """AGAIN-6. The last decision counts, and the application is not lost."""
         self.hold(old(1),new(2,1),decisions=[decided(1,status="passed",applied_at=None,updated_at=at(5)),decided(2,updated_at=at(28),applied_at=at(28))]); self.assertEqual([id(2)],[a["id"] for a in self.day()["applications"]])
+    def test_no_application_is_lost(self):
+        """AGAIN-6. Every one that was sent keeps its line, whatever is decided about the same job later, and one still going keeps its next step."""
+        key = dict(dedupe_key="garden 1|seed packer|exampleton"); at_1 = lambda n,**more:[dict(one(n,company="Garden 1"),**{**key,**more})]
+        self.hold(at_1(1,active=0,first_seen=at(3,5),last_seen=at(1,6)),at_1(3,first_seen=at(3,11),last_seen=at(27)),many(5,6,**dict(dedupe_key="garden 5|seed packer|exampleton")),decisions=[decided(1,status="rejected",applied_at=at(4,5),updated_at=at(20,5)),decided(3,status="passed",applied_at=None,updated_at=at(5)),
+            decided(5,status="interview",applied_at=at(4),updated_at=at(5),next_action="Call",next_action_at="2026-12-29"),decided(6,status="passed",applied_at=None,updated_at=at(9))])
+        self.assertEqual({id(1),id(5)},{a["id"] for a in self.day()["applications"]}); self.assertEqual([id(5)],[s["id"] for s in self.day()["steps"]])
+        self.decide(3,status="applied"); self.assertEqual({id(1),id(3),id(5)},{a["id"] for a in self.day()["applications"]}); self.decide(6,note="Too far"); self.assertIn(id(5),{a["id"] for a in self.day()["applications"]})
+    def test_a_posting_that_left_the_copy_hides_no_open_repeat(self):
+        """AGAIN-1. 7 repeats nothing and left the older app's copy."""
+        key = dict(dedupe_key="garden 1|seed packer|exampleton"); self.hold(old(1,**key),new(3,1,**key),[dict(one(7,company="Garden 1"),**key,)],ratings=[fit(3)]); self.sql("INSERT INTO job_signs(id,absent) VALUES(?,?)",id(7),at(28)); self.assertEqual([3],self.picks())
+    def test_without_an_employer_nothing_is_joined(self):
+        """AGAIN-1."""
+        self.hold([dict(one(n,company=""),dedupe_key="|seed packer|exampleton") for n in (1,2,3)],ratings=[fit(n) for n in (1,2,3)]); self.decide(1,status="passed",reasons=[]); self.assertEqual([2,3],self.picks())
+    def test_two_open_ones_count_once(self):
+        """AGAIN-1."""
+        self.hold(many(3,7,dedupe_key="garden 3|seed packer|exampleton"),ratings=[fit(3),fit(7)]); self.assertEqual((1,[3]),(self.day()["waiting"],self.picks()))
+    def test_the_decision_an_open_one_takes(self):
+        """AGAIN-2. Refused once, then applied to under another posting: the third says applied, and a stage set there goes to that one."""
+        key = dict(dedupe_key="garden 1|seed packer|exampleton"); self.hold(old(1,**key),[dict(one(3,company="Garden 1"),active=0,first_seen=at(3),last_seen=at(9),**key)],new(4,1,**key),decisions=[decided(1,status="passed",applied_at=None,updated_at=at(20)),decided(3,applied_at=at(5),updated_at=at(5))])
+        self.assertEqual(("applied",id(3)),(self.row(4)["status"],self.row(4)["decided_on"])); self.decide(4,status="interview"); self.assertEqual([(id(3),"interview")],[(a["id"],a["status"]) for a in self.day()["applications"]])
+    def test_due_leads_there_too(self):
+        """AGAIN-6, for the card on Today."""
+        self.hold(old(1),new(2,1),decisions=[decided(1,status="shortlisted",applied_at=None,next_action="Call",next_action_at="2026-12-29")]); self.assertEqual([(id(2),None)],[(d["id"],d["gone"]) for d in self.get("owner","job-search/due?day=2026-12-28")["due"]])
     def test_private(self):
         """AGAIN-8."""
         self.scoped("helper","read","task"); self.get("helper",days.TODAY,403); self.get("helper","job-search/postings/"+id(1),403)

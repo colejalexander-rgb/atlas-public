@@ -53,12 +53,13 @@ def waited(r):
 def applications(c,every,day,since):
     known,own,rows = job_day.facts(c),{id for id, in c.execute("SELECT id FROM job_own")},[]
     # Where a job came from and when is what the first of its copies says, whichever copy the list shows.
+    # One that had closed before is an earlier opening (JOB-17).
     copies,resumes = {},dict(c.execute("SELECT id,resume_variant FROM job_decisions"))
     sources = dict(c.execute("SELECT id,source FROM job_postings"))
-    for p in every: copies.setdefault(p["job"],[]).append((when(p["first_seen"]) or datetime.max.replace(tzinfo=timezone.utc),bool(p["duplicate_of"]),p["id"],sources[p["id"]],p["first_seen"]))
+    for p in every: copies.setdefault(p["job"],[]).append((p["last_seen"],when(p["first_seen"]) or datetime.max.replace(tzinfo=timezone.utc),bool(p["duplicate_of"]),p["id"],sources[p["id"]],p["first_seen"]))
     by_id = {p["id"]:p for p in every}
     for a in job_day.standings(c,every,day,since)[0]:
-        p = by_id[a["id"]]; mine = sorted(copies[p["job"]]); _,_,_,source,seen = mine[0]; ids = [m[2] for m in mine]
+        p = by_id[a["id"]]; mine = sorted(m[1:] for m in copies[p["job"]] if m[0]>=p["first_seen"] or m[3]==p["id"]); _,_,_,source,seen = mine[0]; ids = [m[2] for m in mine]
         # Choosing "applied" again after another stage is how the owner corrects one.
         last = max((n for n,e in enumerate(a["events"]) if e["status"]=="applied"),default=0); events = [e for n,e in enumerate(a["events"]) if n>=last or e["status"]=="applied"]; reached = {e["status"] for e in events}
         answered,first = any(s in reached for s in ANSWERS),events[0]; new = first["sure"] and when(first["at"])>when(since)-timedelta(days=EARLY-1)
