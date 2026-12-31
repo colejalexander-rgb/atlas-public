@@ -5,7 +5,7 @@ An opinion is kept beside the verdict that stands. It never changes a task, an a
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
-import checks, core, crew, rules, screen
+import checks, core, crew, rules, screen, versions
 from core import Hold, Request, Rev, fail, mutate
 from isolated import CUT
 from pauses import Name
@@ -50,7 +50,8 @@ def ask(id:Id,number:int,req:Rev,authorization:str|None=Header(None)):
 class Begin(Request):
     provider:Name
     hold:Hold|None=None
-    added:ClassVar=("hold",)
+    model:str|None=Field(default=None,min_length=1,max_length=80)
+    added:ClassVar=("hold","model")
 @router.post("/opinions/{seq}/begin")
 def begin(seq:int,req:Begin,authorization:str|None=Header(None)):
     def op(c,actor):
@@ -59,7 +60,7 @@ def begin(seq:int,req:Begin,authorization:str|None=Header(None)):
         if rules.person(c.execute("SELECT recorder FROM attempts WHERE task=? AND number=?",(id,number)).fetchone()[0])==rules.person(actor): fail(403,"The one who did the work cannot check it")
         checks.take(c,"opinion=?",(seq,),(agent,actor,req.hold))
         if starts(c,seq)>=MOST: fail(409,f"This opinion began {MOST} times without an answer. Ask for another one")
-        crew.may_run(c,agent,req.provider)
+        crew.may_run(c,agent,req.provider); versions.same_model(c,agent,version,req.model)
         now,most = core.now(),core.task(c,id)["max_seconds"]
         c.execute("INSERT INTO task_checks(task,number,agent,provider,reviewer,began,expires,version,opinion,hold) VALUES(?,?,?,?,?,?,?,?,?,?)",(id,number,agent,req.provider,actor,now,now+most,version,seq,req.hold))
         return dict(opinion=seq,agent=agent,version=version,provider=req.provider,expires_epoch=now+most,simulated=True)
