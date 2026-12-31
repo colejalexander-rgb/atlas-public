@@ -41,11 +41,13 @@ def copy_of(c,decision):
     row = c.execute("SELECT at,data FROM job_copies WHERE id=? AND at=?",(decision["id"],decision["applied_at"])).fetchone()
     return row and dict(at=row[0],**json.loads(row[1]))
 
-def named(resume,term): return term.lower() in resume or bool(scoring.words(term)) and set(scoring.words(term))<=resume.keys()
+def named(resume,term):
+    """As in the rating: a term that is kept with a count of 0 is on the resume, though its words alone would not show it."""
+    return term.lower() in resume or bool(scoring.words(term)) and set(scoring.words(term))<={w for w,n in resume.items() if n}
 def compared(settings,title,text):
     """The owner's resumes, the closest to a posting first, with the skills the posting asks for."""
     s = (settings or {}).get("rating") or {}
-    resumes = {k:{w:n for w,n in v.items() if n} for k,v in s.get("resumes",{}).items()}; resumes = {k:v for k,v in resumes.items() if v}
+    resumes = {k:v for k,v in s.get("resumes",{}).items() if any(v.values())}
     if not resumes or not (text or "").strip() or scoring.problem(settings): return []
     text = f"{title}\n{text}"
     # Without the owner's count of rare words every word weighs the same.
@@ -69,7 +71,7 @@ def save(req:Save,authorization:str|None=Header(None)):
         except ValidationError as error:
             first = error.errors()[0]; at = [p for p in first["loc"] if isinstance(p,int)]
             fail(422,"Nothing was saved. "+(f"Answer {at[0]+1}: " if at else "")+{"string_too_short":"a question is empty","string_too_long":"a text is too long","too_long":"40 answers are the most"}.get(first["type"],first["msg"]))
-        if any(screen.secret(t) for a in given["answers"] for t in a.values() if t) or screen.secret(given["note"]): fail(422,screen.MESSAGE)
+        if any(screen.secret(t) for a in given["answers"] for t in (a["question"],a["answer"],f"{a['question']}: {a['answer']}")) or screen.secret(given["note"]): fail(422,screen.MESSAGE)
         now = held(c)["revision"]
         if now!=req.revision: fail(409,"The answers were changed elsewhere")
         c.execute("INSERT OR REPLACE INTO job_answers VALUES(1,?,?,?)",(now+1,json.dumps(given),core.now()))

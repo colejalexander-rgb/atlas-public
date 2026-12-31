@@ -33,7 +33,7 @@ class Apply(ApiCase):
         d = self.get("owner","job-search/apply/answers"); self.assertEqual((0,4,[""]*4),(d["revision"],len(d["answers"]),[a["answer"] for a in d["answers"]])); self.assertIn("{title}",d["note"])
         self.save(); d = self.get("owner","job-search/apply/answers"); self.assertEqual(dict(revision=1,answers=[dict(question="When?",answer="In two weeks")],note="Hello {title}"),d)
         self.assertIn("elsewhere",self.save(revision=0,code=409)["detail"]); q = dict(question="q",answer="a")
-        for words,change in (("question is empty",dict(answers=[q,dict(question=" ",answer="x")])),("Answer 2",dict(answers=[q,dict(question="q",answer="x"*4001)])),("40",dict(answers=[q]*41)),("password",dict(answers=[dict(question="q",answer="password: hunter22x")])),("password",dict(note="api_key=abcdef123456")),("Nothing",dict(other=1))): self.assertIn(words,self.save(revision=1,code=422,**change)["detail"])
+        for words,change in (("question is empty",dict(answers=[q,dict(question=" ",answer="x")])),("Answer 2",dict(answers=[q,dict(question="q",answer="x"*4001)])),("40",dict(answers=[q]*41)),("password",dict(answers=[dict(question="q",answer="password: hunter22x")])),("password",dict(answers=[dict(question="Portal password",answer="hunter22x")])),("password",dict(note="api_key=abcdef123456")),("Nothing",dict(other=1))): self.assertIn(words,self.save(revision=1,code=422,**change)["detail"])
         self.assertEqual(d,self.get("owner","job-search/apply/answers")); self.save(revision=1,answers=[]); self.assertEqual([],self.get("owner","job-search/apply/answers")["answers"],"An empty list stays empty")
     def test_the_posting_as_it_read(self):
         """APPLY-3 and 4."""
@@ -44,6 +44,15 @@ class Apply(ApiCase):
         self.clock += 60; self.decide(1,status="applied"); self.assertEqual("Changed",self.page(1)["copy"]["text"])
     def test_on_a_repeat(self):
         self.hold(postings=[one(1,description="First"),one(2,description="Second",duplicate_of=id(1))]); self.decide(1,status="applied"); self.assertEqual("First",self.page(1)["copy"]["text"])
+    def test_the_posting_on_the_page(self):
+        """APPLY-4. The decision can stand on another copy than the one that is shown. The shown one is kept."""
+        self.hold(postings=[one(1,description="OLD"),one(2,description="NEW",title="New title")]); self.decide(1,status="shortlisted")
+        self.send(dict(postings=[one(1,description="OLD",duplicate_of=id(2)),one(2,description="NEW",title="New title")]),name="b"); self.finish(name="b",update=True)
+        self.assertEqual(id(1),self.about(2)["on"]); self.decide(2,status="applied"); d = self.page(2); self.assertEqual(("NEW","New title"),(d["copy"]["text"],d["copy"]["title"]))
+    def test_a_skill_kept_with_none(self):
+        """A count of 0 says that the resume has it, though its words alone would not show it."""
+        r = own()["rating"]["resumes"]; self.rules(resumes=dict(plants={**r["plants"],"price tags":0},shop={**r["shop"],"greenhouse":2})); self.hold(postings=[one(1,description=PLANTS+" Price tags.")])
+        a = self.page(1)["resumes"][0]; self.assertEqual("plants",a["name"]); self.assertIn("price tags",a["has"]); self.assertEqual([],a["elsewhere"])
     def test_from_before(self):
         self.hold(postings=many(1),decisions=[shared.decided(1,status="applied")]); d = self.page(1); self.assertTrue(d["decision"]["applied_at"]); self.assertIsNone(d["copy"],"The older app kept none")
     def test_follow_up(self):

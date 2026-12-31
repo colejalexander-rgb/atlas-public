@@ -308,7 +308,7 @@ function huntDecision(d){
    ...(t.kind==='decisions'?[facts(state(r)),...(r.notes&&r.notes!==n?.notes?[said(r.notes)]:[])]:[el('p',(r.active?'Not interested: ':'“Not interested”, taken back: ')+why({...r,why:[]})),...(r.note?[said(r.note)]:[])]));box.append(other)
  }
  if(quick)box.append(quick)
- box.append(jobButton(n?.applied_at?'Your application':'Get ready to apply',()=>openApply(id)))
+ box.append(jobButton(applySentOff(n)?'Your application':'Get ready to apply',()=>openApply(id)))
  box.append(hunt.said)
  if(c.undo?.later)box.append(el('p','Your last change here cannot be undone yet, because this employer was changed from another posting after it. Undo that one first.'))
  else if(c.undo){const b=el('button','Undo the last change');b.type='button';b.onclick=()=>undoHunt(id,c.version,title);box.append(el('p','Last change: '+changeOf(c.undo.what)+' · '+ago(c.undo.at)),b)}

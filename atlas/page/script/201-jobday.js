@@ -71,12 +71,13 @@ async function showJob(id){
   const current=session;jobs.told={text:'Opening…'};drawJobs();await loadHunt();if(current!==session)return
   if(!hunt.parts){jobs.told={text:'The posting cannot be opened, because the list of jobs could not be read. '+hunt.lost+' Press it again to try once more.'};drawJobs();return}
  }
- const from=jobs.view==='all'?'':jobs.view;jobs.told={};jobs.view='all';drawJobs();jobs.from=from;openPosting(id)
+ // From the page for applying the way back is the one from there, so that the two never lead to each other for ever.
+ const from=jobs.view==='all'?'':jobs.view!=='apply'?jobs.view:applying.from==='all'?applying.back:applying.from;jobs.told={};jobs.view='all';drawJobs();jobs.from=from;openPosting(id)
 }
 const jobMeta=p=>[p.company,p.location||'place unknown'].map(flat).join(' · ')
 function jobStep(s){
  const n=s.days,state=s.kind==='late'?many(-n,'day')+' late':s.kind==='offer'?'offer open':s.kind==='today'?'today':s.kind==='quiet'?'quiet for '+many(s.silent,'day'):n===1?'tomorrow':'in '+many(n,'day')
- return dayRow({key:'step '+s.id,title:s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>['shortlisted','ready_to_apply','applied'].includes(s.status)?openApply(s.id):showJob(s.id)})
+ return dayRow({key:'step '+s.id,title:s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>s.kind==='quiet'||['shortlisted','ready_to_apply','applied'].includes(s.status)?openApply(s.id):showJob(s.id)})
 }
 const jobRowOf=(...n)=>{const r=el('div','');r.className='jobgo';r.append(...n);return r}
 function jobCard(title,...lines){const c=el('div',''),h=el('h3',title);c.className='day-card';c.append(h,...lines);return c}
@@ -169,12 +170,12 @@ const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
 async function doJob(p,change,done,undo){
  if(undo?jobs.busy:jobEarly())return
  const current=session,name='“'+clipped(p.title)+'”';jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
- const press={id:p.id,title:p.title,name,version:p.version,change,done,undo};let told=null
+ const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,notes:p.decision?.notes||''};let told=null
  try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
  catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
  if(current!==session)return
  jobs.told=told||{text:'Atlas did not answer. '+(undo?'The undo of '+name+' may have gone through or not':name+' may be saved or not')+'. This says so once Atlas answers.'};jobs.settle=told?null:press
- await loadJobs(true)
+ await loadJobs(true);jobs.fresh=Date.now()      // the second press of a double click does nothing
  if(current===session)loadHunt()
 }
 // Whether a press was kept is asked and not guessed. A lost press is settled by the next reading that gets through.
@@ -182,13 +183,15 @@ async function settleJob(){
  const s=jobs.settle,current=session,d=await postingOf(s.id).catch(e=>{if(s.sure||!e.lost)return null;throw e})
  if(current!==session||jobs.settle!==s)return
  const c=d?.change,now=c?.decision;jobs.settle=null
- if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now?.status===s.change.status&&(!s.change.next_action||now.next_action===s.change.next_action))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
+ if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
  jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
  else{jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
+// Every part of the press has to be there: another change can have the same stage and the same next step.
+const jobKept=(now,change,notes)=>['status','next_action','next_action_at','resume_variant'].every(k=>!change[k]||now[k]===change[k])&&(!change.note||(now.notes||'').slice(notes.length).includes(change.note))
 function undoJob(){const u=jobs.told.undo;if(u)doJob(u,null,'Undone. “'+clipped(u.title)+'” is as it was before.',u)}
 // Four weeks up to today. What is older stands at the edge, and the words below hold every date.
 const LINE=28
