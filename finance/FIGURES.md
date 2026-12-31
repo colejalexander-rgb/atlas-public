@@ -1,10 +1,10 @@
 # Finance figures
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 figures.js works out what is owed, owned and spent from the records Atlas keeps. The arithmetic is the older finance app's own, so the answers are equal to the cent. A copy in Python would have to repeat how JavaScript rounds halves and orders equal rows. It works in Node and in a page. Run `node test_figures.js` for the checks.
 
-`figures(records, owner, { now })` takes the answer of `GET /v1/ledger/records`, the private settings and the time. It gives `accounts`, `loans`, `netWorth`, `spending` (the last days, as set in the records), `month` (this calendar month), `lastMonth`, `attention` and `transactions`, the rows with their kind and category. atlas/index.html draws them under Apps > Finance. The attention list holds the missed payments, and names what it does not check yet.
+`figures(records, owner, { now })` takes the answer of `GET /v1/ledger/records`, the private settings and the time. It gives `accounts`, `loans`, `netWorth`, `spending` (the last days, as set in the records), `month` (this calendar month), `lastMonth`, `attention` and `transactions`, the rows with their kind and category. The page, atlas/page/script/210-finance.js, draws them under Apps > Finance. The attention list holds the missed payments, and names what it does not check yet.
 
 Each figure has `value`, `unknown`, `doubts` and `complete`. **Never show a value without its doubts.** If something it needs is missing, `value` is null and `unknown` says what. `complete` is true only when there is no doubt. The day comes from the time zone it runs in, so run it where the owner is.
 

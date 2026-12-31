@@ -13,13 +13,14 @@ RUN pip install --no-cache-dir -r requirements.txt && mkdir /state && chown 1000
 COPY atlas/*.py atlas/index.html atlas/today.js atlas/chain.js atlas/history.js atlas/loc-baseline.json ./
 COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
+COPY atlas/page ./page
 COPY bridge/bridge.py bridge/sample-GigCheck-shifts.csv /srv/bridge/
 COPY finance/finance.py finance/bills.py finance/figures.js finance/plan.js /srv/finance/
 COPY gigcheck/core.js /srv/gigcheck/
 COPY burble/weather.js /srv/burble/
 COPY sdr/sdr.py /srv/sdr/
 COPY media/media.py /srv/media/
-COPY experiments/lab.py experiments/register.json /srv/experiments/
+COPY experiments/lab.py experiments/shared.py experiments/register.json /srv/experiments/
 USER 10001
 ENV ATLAS_DB=/state/atlas.db
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health',timeout=3).close()"
