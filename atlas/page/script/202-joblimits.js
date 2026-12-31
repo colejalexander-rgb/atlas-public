@@ -19,11 +19,12 @@ function limitTyped(){
 // A word that was typed and not added yet is a change too.
 const limitsChanged=()=>{if(!lim.draft)return false;if(lim.unsure)return true;if(lim.adds.some(a=>a.field.value.trim()))return true;const t=limitTyped();return !t.limits||limitKey(t.limits)!==limitKey(lim.data.limits)}
 function limitBox(){
- if(!lim.box){lim.box=el('div','');lim.box.className='joblimits';lim.box.append(jobTitle('Your limits'),el('p','Reading your limits…'));loadLimits()}
+ if(!lim.box){lim.box=el('div','');lim.box.className='joblimits';lim.box.append(el('p','Reading your limits…'));loadLimits()}
  return lim.box
 }
 function jobTitle(text){const t=el('h3',text);t.className='jobtitle';t.tabIndex=-1;t.key='title';return t}
-function openLimits(){const from=jobs.view;turnJobs('limits');if(from!=='limits')lim.from=from;if(lim.data&&!limitsChanged()&&!lim.busy)loadLimits();jobFocus()}
+// Opened again, it shows what Atlas holds now, unless something is typed.
+const readLimits=()=>{if(lim.data&&!limitsChanged()&&!lim.busy)loadLimits()}
 // While a save is under way nothing can be typed that it would lose. The fields keep the focus, so that no key goes elsewhere.
 function limitBusy(on){lim.busy=on;for(const n of lim.form.querySelectorAll('input'))n.readOnly=on}
 // What Atlas holds now. A save can be taken back only while nothing else was saved after it.
@@ -34,14 +35,13 @@ async function loadLimits(){
  catch(e){
   if(current!==session||mine!==lim.asked)return
   if(lim.data)limitSay('Not read again. '+e.message)
-  else lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p','Your limits could not be read. '+e.message),jobButton('Try again',loadLimits))
+  else lim.box.replaceChildren(el('p','Your limits could not be read. '+e.message),jobButton('Try again',loadLimits))
  }
 }
-const limitBack=()=>jobButton('Back',()=>{turnJobs(lim.from||'today');jobFocus()},'limits back')
 function fillLimits(){
  clearTimeout(lim.timer);lim.tried=(lim.tried||0)+1
  const d=lim.data,held=lim.box.contains(document.activeElement)&&(document.activeElement.key||'title')
- if(!d.limits)lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save them the first time.'))
+ if(!d.limits)lim.box.replaceChildren(el('p',flat(d.problem)+'. HOST.md, under New job postings, says how to save them the first time.'))
  else{
   lim.draft=limitDraft(d.limits);lim.fields={};lim.adds=[]
   const form=lim.form=el('div',''),said=lim.said=el('p',''),effect=lim.effect=el('p',''),bar=el('div',''),buttons=lim.buttons=el('div','')
@@ -58,10 +58,10 @@ function fillLimits(){
   const look=el('fieldset','');look.append(el('legend','Titles you look for'),el('p','From the next fetch a new posting is kept when its title has one of these. One that a word above left out comes back at once.'))
   for(const k of Object.keys(lim.draft.look_for)){const box=el('details',''),s=el('summary',''),said=()=>s.textContent=k+', '+many(lim.draft.look_for[k].length,'title');said();box.append(s,limitList('Add a title to '+k,()=>lim.draft.look_for[k],said));look.append(box)}
   form.append(out,look);bar.append(effect,said,buttons)
-  lim.box.replaceChildren(limitBack(),jobTitle('Your limits'),el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
+  lim.box.replaceChildren(el('p','These decide what is picked for you, at once. New postings are judged by them from the next fetch, and the ratings of fetched ones are worked out again then. What is left out stays under All jobs.'),form,bar)
   limitEffect(d.effect);limitButtons()
  }
- if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||lim.box.querySelector('.jobtitle')).focus({preventScroll:true})
+ if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||jobTop())?.focus({preventScroll:true})
 }
 // A list of words, each of which one press takes away, and a field to add to it.
 function limitList(name,words,after){
