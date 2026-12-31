@@ -7,7 +7,7 @@ Atlas also fetches postings itself (job_fetch.py, JOB-07) and rates them (JOB-09
 taken over by the older app's row once, without --update. After that, and for a posting that a copy gave and the fetch has seen since, only
 when each of them looked, and whether it is still listed, may differ without --update.
 
-A posting that a copy gave and a later one lacks is marked as having left the copy (JOB-13). Its row stays as it was.
+A posting that a copy gave and a later one lacks is marked as having left the copy (JOB-15). Its row stays as it was.
 """
 import json
 from datetime import datetime, timedelta

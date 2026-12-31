@@ -20,7 +20,7 @@ router = APIRouter(prefix="/v1/job-search")
 EVERY,PAUSE,DAY,A_DAY = 12*3600,900,86400,8      # seconds between runs by itself and by hand, and the most in a day
 BOARD_GAP = 6*3600                # a remote board is read at most four times a day
 UNSEEN = 30*DAY                   # a posting from a remote board that is not seen this long is no longer listed
-ABSENT = 30                       # nor is one that a company board, not read whole, did not show on this many days it was read (JOB-13)
+ABSENT = 30                       # nor is one that a company board, not read whole, did not show on this many days it was read (JOB-15)
 AHEAD = 60                        # seconds a noted time may lie ahead. One further on is left from a clock that was wrong
 AGAIN = 7*DAY                     # a dropped posting is judged again after this
 DETAILS = 40                      # full postings asked for, for one source in one run. The rest come next time
@@ -126,7 +126,7 @@ def add(c,kind,row):
     names = job_store.FIELDS[kind]
     c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
 def there(c,id):
-    """Note when a fetch found this job, on this posting and the one shown for it. What had left the older app's copy is back (JOB-13)."""
+    """Note when a fetch found this job, on this posting and the one shown for it. What had left the older app's copy is back (JOB-15)."""
     c.execute("INSERT INTO job_signs(id,found) SELECT id,? FROM job_postings WHERE id=? OR id=(SELECT duplicate_of FROM job_postings WHERE id=?) ON CONFLICT(id) DO UPDATE SET found=excluded.found,absent=NULL",(moment(),id,id))
 def saw(c,id):
     """Note that a fetch has seen this posting listed and marked it as seen."""

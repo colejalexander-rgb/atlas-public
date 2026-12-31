@@ -33,7 +33,7 @@ owner's sign-in comes from ATLAS_OWNER_TOKEN, so it is not in the command. Only 
 Running it again adds nothing. A later copy that differs from Atlas is refused unless --update is given. Decisions and answers
 are taken only for postings the owner has not touched in Atlas, with or without it. What was kept is counted and named.
 A posting that an earlier copy gave and this one lacks was closed or screened out there. Atlas keeps it and stops offering it, until
-a later copy or a fetch has it again (JOB-13). When unusually many are missing, the copy may be incomplete, so nothing is changed
+a later copy or a fetch has it again (JOB-15). When unusually many are missing, the copy may be incomplete, so nothing is changed
 about them unless --accept-missing is given.
 """
 import argparse, hashlib, json, os, re, shutil, sqlite3, sys, tempfile, urllib.parse, uuid

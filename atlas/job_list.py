@@ -77,6 +77,6 @@ def reasons(c,p):
     return p
 def is_weak(p): return p["status"]=="none" and (p["verdict"]=="skip" or p["dropped"])
 def set_aside(p):
-    """One that left the older app's copy (JOB-13) is no longer offered, unless the owner decided about it."""
+    """One that left the older app's copy (JOB-15) is no longer offered, unless the owner decided about it."""
     return bool(p["absent"]) and p["status"] in ("none","hidden")
 def listed(c,id): return next((p for p in shown(c) if p["id"]==id),None) or fail(404,"No such posting")

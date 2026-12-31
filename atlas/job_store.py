@@ -25,7 +25,7 @@ def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS job_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, at TEXT NOT NULL, what TEXT NOT NULL, rows TEXT NOT NULL, undone TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
     c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py saw or closed (JOB-07, JOB-08). What 0 to 3 mean stands there, in apply
-    # found: when a fetch last found this job. absent: the date of the first copy that no longer held a posting an earlier one gave (JOB-13).
+    # found: when a fetch last found this job. absent: the date of the first copy that no longer held a posting an earlier one gave (JOB-15).
     c.execute("CREATE TABLE IF NOT EXISTS job_signs(id TEXT PRIMARY KEY, found TEXT, absent TEXT)")
 
 def saved(c):
@@ -54,7 +54,7 @@ def words_of(text):
     return [str(w) for w in found if isinstance(w,(str,int,float))] if isinstance(found,list) else []
 def lead(c,id): return (c.execute("SELECT coalesce(duplicate_of,id) FROM job_postings WHERE id=?",(id,)).fetchone() or (id,))[0]
 def gone(p):
-    """Why a posting is not open, or None while it is. The one place that says so (JOB-13). p has active, link_status and absent.
+    """Why a posting is not open, or None while it is. The one place that says so (JOB-15). p has active, link_status and absent.
     "left" is not "closed": the older app's copy no longer brings it, which can also mean that it was screened out there."""
     return "closed" if not p["active"] or p["link_status"] in ("closed","broken") else "left" if p["absent"] else None
 def about(c,kind,row):
