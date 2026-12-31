@@ -319,14 +319,20 @@ The figures come from the readings you type in, so for now this is practice.
 
 ### Apps
 
-This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** and the **Resale test**. What you see depends on how you signed in:
+This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** and **Income experiments**. What you see depends on how you signed in:
 
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
 **Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
-**Resale test** (Apps, then **Resale test**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
+**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
+
+- **Experiments** lists every one with how far it is and what Atlas says: keep going, stop or promising. Press **New experiment** to write your own. Save it unfinished if you like, and it says what is missing. **Start** begins it. Then press **Add a record** each time you know a result. One that needs your time and two that do not can run at once. Changing what decides the answer starts a new round, and the page says so first. **End** asks for a sentence about what came of it, and keeps everything.
+- **Retail arbitrage** is the first test, described next.
+- **Surplus auctions** collects goods the government sells off, in the states you type, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
+
+**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
 **Compared with your older app.** While Atlas fetches, Job Search shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
 

@@ -156,11 +156,11 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
 
-## Resale test
+## Income experiments
 
-**What it is for.** Finding out whether buying things in shops to sell again would pay, before any money is spent.
+**What it is for.** Finding out which ways of earning are worth your time, on paper, before any money is spent.
 
-**What it can do today.** Under **Apps**, then **Resale test**, you look items up one at a time, and after 20 the page says to keep going or to stop. It buys nothing and looks nothing up by itself. [Using Atlas](2-Using-Atlas.md#apps) has the steps.
+**What it can do today.** Under **Apps**, then **Income experiments**, you write experiments, add results and get one of three answers: keep going, stop or promising. Retail arbitrage is the first: you look items up one at a time, and 20 finished items decide it. Surplus auctions collects what the government sells off in the states you choose, once you type a free key. It has not read the real list yet. Nothing here buys, bids, posts or uses AI. [Using Atlas](2-Using-Atlas.md#apps) has the steps.
 
 ## Burble
 

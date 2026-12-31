@@ -502,14 +502,20 @@ The figures come from the readings you type in, so for now this is practice.
 
 #### Apps
 
-This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** and the **Resale test**. What you see depends on how you signed in:
+This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** and **Income experiments**. What you see depends on how you signed in:
 
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
 **Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
-**Resale test** (Apps, then **Resale test**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
+**Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.
+
+- **Experiments** lists every one with how far it is and what Atlas says: keep going, stop or promising. Press **New experiment** to write your own. Save it unfinished if you like, and it says what is missing. **Start** begins it. Then press **Add a record** each time you know a result. One that needs your time and two that do not can run at once. Changing what decides the answer starts a new round, and the page says so first. **End** asks for a sentence about what came of it, and keeps everything.
+- **Retail arbitrage** is the first test, described next.
+- **Surplus auctions** collects goods the government sells off, in the states you type, with a highest bid and words to skip. It is off until you type a free key. The page links to the sign-up at api.data.gov, and the key goes into Atlas, never into a chat. Atlas never bids. The last bid it saw is not a final price.
+
+**Retail arbitrage** (Apps, then **Income experiments**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
 **Compared with your older app.** While Atlas fetches, Job Search shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
 
@@ -781,11 +787,11 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
 
-### Resale test
+### Income experiments
 
-**What it is for.** Finding out whether buying things in shops to sell again would pay, before any money is spent.
+**What it is for.** Finding out which ways of earning are worth your time, on paper, before any money is spent.
 
-**What it can do today.** Under **Apps**, then **Resale test**, you look items up one at a time, and after 20 the page says to keep going or to stop. It buys nothing and looks nothing up by itself. [Using Atlas](#apps) has the steps.
+**What it can do today.** Under **Apps**, then **Income experiments**, you write experiments, add results and get one of three answers: keep going, stop or promising. Retail arbitrage is the first: you look items up one at a time, and 20 finished items decide it. Surplus auctions collects what the government sells off in the states you choose, once you type a free key. It has not read the real list yet. Nothing here buys, bids, posts or uses AI. [Using Atlas](#apps) has the steps.
 
 ### Burble
 
@@ -1099,7 +1105,7 @@ There are seven milestones. Each is done only when you can see the result yourse
 6. **Home and network.** One lamp, and ad blocking.
 7. **An income experiment** with a clear answer, on paper first.
 
-The code for milestones 1 and 2, for alerts in milestone 3 and for the resale test page of milestone 7 is built. Putting it on your desktop and proving it there come next. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
+The code for milestones 1 and 2, for alerts in milestone 3 and for the Income experiments page of milestone 7 is built. Putting it on your desktop and proving it there come next. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
 
 ### Decisions that can wait
 
