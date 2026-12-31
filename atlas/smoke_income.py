@@ -78,6 +78,29 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # A read that fails says so, and what is shown is called old.
     page.route("**/v1/income?**",lambda r:r.abort()); page.evaluate("loadPlans()"); said("this may be old"); expect(LONG in text(),"EXP-6 a failed read empties the list"); page.unroute("**/v1/income?**"); press("Read again"); comes(lambda:"may be old" in text(),False)
 
+    # The order, with several at different stages. What has ended still shows its count.
+    TWO = "Second made-up one"; two = call(url,"income",request_id="two",id="two",name=TWO,question="Is it so?",continue_if="Yes.",stop_if="No.",next_step="",needs_owner=False,records=10,passes=1,minutes=90,hourly_dollars=5,end_date=on(9))
+    call(url,"income",request_id="tri",id="tri",name="Third made-up one",question="",continue_if="",stop_if="",next_step="",needs_owner=True,records=None,passes=None,minutes=None,hourly_dollars=None,end_date=None)
+    call(url,f"income/two/stage?today={on(0)}",request_id="go",revision=1,stage="paper"); page.evaluate("loadPlans()"); box.locator(".plan",has_text=TWO).wait_for()
+    expect([n.split(" ")[0] for n in box.locator(".plan .standing").all_inner_texts()]==["Keep","Keep","Idea","Waiting","Parked","Ended"],"EXP-2 the order: "+str(box.locator(".plan .standing").all_inner_texts()))
+    expect("3 of 4 records · 0 passed · 3 of 60 minutes" in card(LONG).inner_text() and "Stop: 2 passes can no longer be reached" in card(LONG).inner_text(),"EXP-2 the ended one: "+card(LONG).inner_text())
+    # EXP-6. While a save is on its way nothing can be typed. While the list is read again the form can be opened anew, and keeps the keyboard.
+    opened(TWO); focused = lambda:page.evaluate("document.activeElement.said||document.activeElement.ariaLabel||document.activeElement.textContent"); held_back = []
+    press("Add a record: "+TWO); field("Result").select_option("yes"); fill(Source="A made-up shop",Left_after="12.50",Your_minutes="30",Note="one")
+    page.route("**/v1/income/two/records?**",lambda r:held_back.append(r)); field("Note").press("End"); box.get_by_role("button",name="Save record",exact=True).evaluate("b=>b.click()"); comes(lambda:len(held_back),1); page.keyboard.type(" two"); expect(field("Note").input_value()=="one","EXP-6 typed into a form that is being saved")
+    page.route("**/v1/income/two/records",lambda r:held_back.append(r)); held_back.pop().continue_(); comes(lambda:len(held_back),1)
+    press("Add a record: "+TWO); field("Note").fill("next"); [r.continue_() for r in held_back]; held_back.clear(); page.unroute("**/v1/income/two/records"); page.unroute("**/v1/income/two/records?**"); said("1 passed"); page.wait_for_timeout(200)
+    expect(focused()=="Note" and field("Note").is_editable(),"EXP-6 a form opened during the read lost the keyboard or is locked: "+focused()); expect("so far $25.00" in card(TWO).inner_text(),"EXP-4 the money: "+card(TWO).inner_text())
+    # A save whose list cannot be read again names no verdict.
+    field("Result").select_option("yes"); fill(Source="A made-up shop",Left_after="0",Your_minutes="5"); page.route("**/v1/income?**",lambda r:r.abort()); press("Save record"); said("Saved. The list could not be read again yet."); page.unroute("**/v1/income?**"); press("Read again"); said("2 of 10 records")
+    # EXP-8. By keyboard: a correction opened and closed leaves the keyboard on its own button, though two are named alike.
+    again = box.get_by_role("button",name="Correct the record of").nth(1); again.focus(); page.keyboard.press("Enter"); expect(focused()=="Source","EXP-8 the correction: "+focused()); box.get_by_role("button",name="Clear and close",exact=True).focus(); page.keyboard.press("Enter"); page.wait_for_timeout(400)
+    expect(page.evaluate("[...document.querySelectorAll('#plans .item button')].indexOf(document.activeElement)")==1,"EXP-8 the keyboard's place is lost: "+focused())
+    # A correction made elsewhere in between, then what was paid.
+    again.click(); fill(Note="mine"); row = [x for x in call(url,"income/two/records")["records"]][1]; call(url,f"income/two/records/{row['id']}?today={on(0)}",request_id="other",revision=row["revision"],note="theirs",**{k:row[k] for k in ("day","source","passed","left","minutes","later","spent")})
+    press("Save record"); said("changed since the form was opened"); press("Save record"); said("mine"); expect("mine" in card(TWO).inner_text() and "theirs" not in card(TWO).inner_text(),"EXP-6 a record changed elsewhere")
+    press("Change: "+TWO); fill(Records_to_finish="11"); field("Start a new round").check(); press("Save experiment"); said("0 of 11 records"); again.click(); fill(Really_paid="3.25"); press("Save record"); said("$3.25 paid"); expect(sorted(x["spent"] for x in call(url,"income/two/records")["records"])==[0,325],"EXP-4 what was paid")
+
     # EXP-5. The auctions. The key and each read stop at this check, so nothing outside is asked.
     sent,state = [],dict(on=False)
     def key(r): sent.append(r.request.post_data_json); state.update(on=True); r.fulfill(json=dict(on=True))
@@ -86,6 +109,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     view("Surplus auctions"); said("Choose at least one state first."); expect(not box.get_by_role("button",name="Read now").count(),"EXP-5 it can read without a key"); every("auctions-off")
     expect(field("Key from").get_attribute("type")=="password" and box.get_by_text("api.data.gov",exact=True).get_attribute("href")=="https://api.data.gov/signup/","EXP-5 the key field")
     fill(States="zz, yyy"); press("Save choices"); said("use two letters for each"); fill(States="zz, yy",Highest_bid="200",Skip_lots="boat, trailer"); press("Save choices"); said("Saved."); said("Looking in YY, ZZ, up to $200")
+    # The key arrives and the answer is lost: the page empties the field and says what it knows. Forgetting it brings the empty field back.
+    def drop(r): state.update(on=True); r.abort()
+    page.unroute("**/v1/auctions/key",key); page.route("**/v1/auctions/key",drop); fill(Key_from=KEY); press("Save key"); said("Atlas holds a key"); expect(not page.evaluate("[...document.querySelectorAll('input')].some(n=>n.value.includes('MadeUpKey'))||[...pendingWrites.values()].some(v=>v.includes('MadeUpKey'))"),"EXP-5 a lost answer leaves the key in the page")
+    def forget(r): state.update(on=False); r.fulfill(json=dict(on=False))
+    page.route("**/v1/auctions/forget",forget); press("Forget the key"); said("The key is forgotten"); expect(field("Key from").input_value()=="","EXP-5 the key came back"); page.unroute("**/v1/auctions/key",drop); page.route("**/v1/auctions/key",key)
     fill(Key_from=KEY); press("Save key"); said("The key is kept"); expect([s["key"] for s in sent]==[KEY] and KEY not in page.content() and not page.evaluate("[...document.querySelectorAll('input')].some(n=>n.value.includes('MadeUpKey'))") and not page.evaluate("[...pendingWrites.values()].some(v=>v.includes('MadeUpKey'))"),"EXP-5 the page keeps the key")
     lot = lambda n,**c:{**dict(id=f"S-{n}",name=f"Made-up bench {n}",city="SAMPLETON",state="ZZ",status="open",starts=None,ends=on(n),bid=n*1000,bidders=n,reserve=None,step=None,url=f"https://gsaauctions.gov/{n}",first_seen=time.time(),last_seen=time.time(),listed=1,aside=0),**c}
     rows = [lot(1),lot(2,name="<img src=x onerror=boom()> "+"Verylongwordwithoutanyspace"*4),lot(3,bid=None,url=None),lot(4,bid=99900),lot(5,name="Old boat"),lot(6,ends=on(-2)),lot(7,listed=0)]
@@ -96,11 +124,15 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(box.locator("img").count()==0 and "onerror=boom()" in text(),"EXP-5 a listing's text is not shown as text"); expect(box.get_by_role("link",name="Open the listing").count()==2 and "final price" not in text(),"EXP-5 the links")
     links = page.evaluate("[...document.querySelectorAll('#lots a')].map(a=>[new URL(a.href).protocol,a.rel,a.referrerPolicy])"); expect(all(x[0]=="https:" and "noopener" in x[1] for x in links),f"EXP-5 {links}")
     box.locator("summary",has_text="Over: 2").click(); said("Last bid seen $60.00"); said("The final price is not known."); said("No longer listed."); every("auctions")
+    box.locator("summary",has_text="Open lots by state").click(); box.get_by_role("link",name="Open the listing: Made-up bench 1").focus(); page.evaluate("loadLots()"); page.wait_for_timeout(200)
+    expect(focused()=="Open the listing: Made-up bench 1" and box.locator("details",has_text="Open lots by state").first.get_attribute("open") is not None,"EXP-8 a new read moves the keyboard or closes a fold: "+focused())
     press("Set aside: Made-up bench 1"); said("Set aside: 1"); expect(comes(lambda:"2 on your shortlist" in text(),True),"EXP-5 set aside: "+text()); box.locator("summary",has_text="Set aside: 1").click(); press("Put back: Made-up bench 1"); comes(lambda:"3 on your shortlist" in text(),True); expect("3 on your shortlist" in text(),"EXP-5 put back")
     press("Read now"); said("Try again later"); view("Experiments"); view("Surplus auctions"); said("Shortlist, soonest end first")
 
+    # EXP-7. Signing out while a save is on its way.
+    view("Experiments"); press("New experiment"); fill(Name="Fourth made-up one"); page.route("**/v1/income",lambda r:held_back.append(r)); press("Save experiment"); comes(lambda:len(held_back),1)
     # EXP-7. Signing out clears it, and another sign-in is offered nothing.
-    page.click("#disconnect"); expect(page.evaluate("[plans.data,lots.data,incomeBox.children.length]")==[None,None,0] and "Made-up" not in page.evaluate("document.querySelector('main').textContent"),"EXP-7 signing out leaves records")
+    page.click("#disconnect"); held_back.pop().continue_(); page.unroute("**/v1/income"); page.wait_for_timeout(300); expect(page.evaluate("[plans.data,lots.data,incomeBox.children.length]")==[None,None,0] and "Made-up" not in page.evaluate("document.querySelector('main').textContent"),"EXP-7 signing out leaves records")
     phone = call(url,"identities",request_id="p",name="phone",scopes=["read"])["token"]; asked.clear(); sign_in(page,url,phone); section(page,"Apps"); page.locator("#apps").wait_for()
     expect("Income" not in page.locator("#apps").inner_text() and not any("/v1/income" in u or "/v1/auctions" in u for u in asked),"EXP-7 another sign-in is offered it")
     expect(not errors,str(errors)); expect(not any("gsa" in u or "data.gov" in u or "ebay" in u for u in asked),"something outside was asked")

@@ -2,7 +2,6 @@ import json
 import re
 import unittest
 from pathlib import Path
-import check
 import memory as m
 from check import blockers
 
@@ -33,12 +32,14 @@ class Process(unittest.TestCase):
         self.assertEqual(set(blockers(r,'abc123abc123')), {'independent review','unresolved deviations','MEM-1','TRACE-1'})
 
     def test_register(self):
-        # Every spec registered in check.py has a row. The others are older than that list or have no spec file.
-        expected = {Path(name).stem for name in check.SPECS if name.startswith('process/specs/')} - {'GIG-01','INCOME-01'}   # Those two are on the rows G3 and H.
-        expected.update('SYNC-03 CONTINUITY-01 DESKTOP-01 LOC-01 AG5a AG5b AG5c NET FLOW-1 TRACE-1 MEM-1 PILOT DASH P1 P2 HOME RUN ENTRY DRILL'.split())
+        # An ID with a spec file is taken from its name, so a new one needs no edit here and parallel branches do not collide.
+        # These have none.
+        expected = set('SYNC-03 CONTINUITY-01 DESKTOP-01 LOC-01 AG5a AG5b AG5c NET FLOW-1 TRACE-1 MEM-1 PILOT DASH P1 P2 HOME RUN ENTRY DRILL'.split())
+        specs = {p.stem for p in Path('specs').glob('*.md')} - {'GIG-01','INCOME-01'}   # part of the rows G3 and AG6
+        self.assertFalse(expected & specs)
+        expected |= specs
         for name, count in zip('A B C D E F AG G M R V H'.split(),[4,5,8,5,7,6,6,9,4,5,8,3]):
             expected.update(name+str(i+1) for i in range(count))
-        expected |= {'INCOME-03','INCOME-04','INCOME-05'}      # on a line of its own, so that changes made at the same time do not collide
         for line in Path('REQUIREMENTS.md').read_text(encoding='utf8').splitlines():
             if not line.startswith('| ') or line.startswith('| ID '):
                 continue
@@ -362,8 +363,7 @@ class FrozenSpecs(unittest.TestCase):
         files = {'process/specs/'+p.name for p in Path('specs').glob('*.md')}
         self.assertEqual(files,{s for s in SPECS if s.startswith('process/specs/')})
         index = Path('../SPEC.md').read_text(encoding='utf8')
-        for name in files:
-            self.assertIn('('+name+')',index)
+        self.assertEqual(files,set(re.findall(r'\((process/specs/[^)#]+\.md)[)#]',index)))
 
     def test_changed_spec_text_is_noticed(self):
         """Any edit to the agreed text blocks, wherever it is, and so does a checkout without the baseline."""

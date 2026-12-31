@@ -1,6 +1,6 @@
 # Architecture and what to simplify next
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. What is installed on the desktop, and which records it holds, is in the private notes.
 

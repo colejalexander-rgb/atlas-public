@@ -22,7 +22,7 @@ function longField(box,label,most=400){
 function choice(box,label,...options){
  const l=el('label',label),n=el('select','');n.className='field';n.said=label;n.append(...options.map(([value,text])=>{const o=el('option',text);o.value=value;return o}));l.append(n);box.append(l);return n
 }
-function wholeOf(n){const v=n.value.trim();if(!v)return null;if(!/^\d{1,5}$/.test(v)){n.focus();throw Error(n.said+': enter a whole number.')}return +v}
+function wholeOf(n,digits=5){const v=n.value.trim().replaceAll(',','');if(!v)return null;if(!/^\d+$/.test(v)||v.length>digits){n.focus();throw Error(n.said+': enter a whole number.')}return +v}
 // Dollars as typed, in cents. A loss has a minus in front.
 function centsOf(n,least=-Infinity){
  const v=resaleFigure(n.value.trim().replace(/^\$/,'').replaceAll(',',''));if(!v)return null
@@ -32,12 +32,22 @@ function centsOf(n,least=-Infinity){
 const inDollars=c=>c==null?'':(c/100).toFixed(2)
 const madeId=()=>'e-'+crypto.randomUUID()
 const lostText='Atlas did not answer. What you typed is still here. Try again: it cannot be added twice.'
+// Drawing a list anew leaves the keyboard on the same button, link or fold, or on the fallback when that is gone.
+function keepPlace(box,draw,fallback){
+ const all=()=>[...box.querySelectorAll('button,a,summary')],name=n=>n.ariaLabel||n.tagName==='SUMMARY'&&n.closest('.plan')?.plan||n.textContent.replace(/: \d+$/,''),was=document.activeElement
+ if(!box.contains?.(was)){draw();return}
+ const key=name(was),nth=all().filter(n=>name(n)===key).indexOf(was);draw()
+ if(box.contains(document.activeElement))return
+ const same=all().filter(n=>name(n)===key&&!n.disabled&&n.offsetParent),to=same[nth]||same[0];if(to)to.focus({preventScroll:true});else fallback.focus()
+}
 // One form shows at a time, and none is ever thrown away with something typed in it.
 const sheet={now:null,typed:false}
 function sheetForm(button,build,send){
  const f=gigForm('',button,async()=>{
   const current=session,mine=me.turn
-  try{const said=await send(me);if(current!==session||mine!==me.turn)return;shutSheet(me);await loadPlans();if(current!==session)return;plans.views.told.textContent=typeof said==='function'?said():said;plans.views.told.focus()}
+  try{const said=await send(me);if(current!==session||mine!==me.turn)return;shutSheet(me);await loadPlans();if(current!==session)return
+   // What was read before the save says nothing about it. A form opened meanwhile keeps the keyboard.
+   plans.views.told.textContent=plans.lost?'Saved. The list could not be read again yet.':typeof said==='function'?said():said;if(!sheet.now)plans.views.told.focus()}
   catch(e){if(current===session&&e.lost){me.f.go.textContent='Try again';throw Error(lostText)}throw e}
  }),me={f,n:{},turn:0,button}
  build(me);const close=el('button','Clear and close');close.type='button';close.onclick=()=>{if(f.go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}const back=me.from;shutSheet(me);loadPlans();(back?.isConnected?back:plans.views.told).focus()}
@@ -68,8 +78,8 @@ const LACK=[[/^question is/,'Question is'],[/^continue_if is/,'“Promising if�
 const lackWord=t=>{for(const [a,b] of LACK)if(a.test(t))return t.replace(a,b);return sentence(t)}
 const planCount=p=>{const v=p.verdict,l=p.limits;return v.done+' of '+many(l.records,'record')+' · '+v.passes+' passed · '+v.minutes+' of '+l.minutes+' minutes'}
 function planLine(p){
+ if(p.verdict)return planCount(p)+(p.stage==='stopped'?'':' · ends '+dayText(p.limits.end_date))
  if(p.stage==='stopped')return p.outcome||''
- if(p.verdict)return planCount(p)+' · ends '+dayText(p.limits.end_date)
  return p.own&&p.lacking.length?many(p.lacking.length,'thing')+' missing before it can start':p.next_step||''
 }
 async function loadPlans(){
@@ -79,14 +89,14 @@ async function loadPlans(){
   plans.data=d;plans.lost='';plans.read=new Date().toLocaleTimeString()
  }catch(e){if(old())return;plans.lost=e.message}
  drawPlans();showTag()
- if(!plans.lost)await Promise.all([...plans.open].map(loadRecords))
+ await Promise.all([...plans.open].filter(id=>!plans.lost||!plans.records.has(id)).map(loadRecords))
 }
 async function loadRecords(id){
  const p=planOf(id);if(!p?.own||!p.started)return
  const current=session,asked=plans.asked
  let now;try{now={list:(await api('income/'+id+'/records',undefined,false,10)).records}}catch(e){now={why:e.message,list:plans.records.get(id)?.list}}
  if(current!==session||asked!==plans.asked)return
- plans.records.set(id,now);const box=[...plans.views.list.children].find(n=>n.plan===id)?.held;if(box)fillRecords(box,p)
+ plans.records.set(id,now);const box=[...plans.views.list.children].find(n=>n.plan===id)?.held;if(box)keepPlace(box,()=>fillRecords(box,p),plans.views.told)
 }
 function planForm(){
  return sheetForm('Save experiment',me=>{
@@ -178,7 +188,7 @@ function planCard(p){
  if(p.lacking?.length){const list=el('ul','');list.append(...p.lacking.map(t=>el('li',lackWord(t))));card.append(el('p','Missing before it can start:'),list)}
  card.append(facts([['Question',p.question||'not written yet'],['Promising if',p.continue_if||'not written yet'],['Stop if',p.stop_if||'not written yet'],...(p.next_step?[['Next step',p.next_step]]:[]),
   ...(l?[['Needs',(l.passes??'?')+' passes of '+(l.records??'?')],['Your minutes',l.minutes==null?'not set yet':'up to '+l.minutes],['Hourly target',l.hourly_dollars?'$'+l.hourly_dollars+(v?.hourly!=null&&v.passes?', so far '+usd(v.hourly):''):'none'],['Ends',l.end_date?dayText(l.end_date):'not set yet']]:[]),
-  ...(p.own?[['Your time',p.needs_owner?'needed':'not needed']]:[]),...(p.started?[['Started',dayText(p.started)]]:[]),...(v?.spent?[['Really paid',usd(v.spent)]]:[]),...(p.ended?[['Ended',dayText(p.ended)],['Verdict then',sentence(v?.answer||'none')]]:[]),...(p.outcome?[['What came of it',p.outcome]]:[])]))
+  ...(p.own?[['Your time',p.needs_owner?'needed':'not needed']]:[]),...(p.started?[['Started',dayText(p.started)]]:[]),...(v?.spent?[['Really paid',usd(v.spent)]]:[]),...(p.ended?[['Ended',dayText(p.ended)],['Verdict then',v?sentence(v.answer)+': '+v.why+'.':'none, it never started']]:[]),...(p.outcome?[['What came of it',p.outcome]]:[])]))
  const add=(text,go,first)=>{const b=el('button',text);b.type='button';if(first)b.className='primary';b.ariaLabel=text+': '+p.name;b.onclick=()=>go(b);acts.append(b)}
  acts.className='acts'
  if(p.page==='resale')add('Open the test',()=>{goIncome('Retail arbitrage');[...income.tabs.children].find(b=>b.ariaCurrent==='true')?.focus()},true)
@@ -201,10 +211,7 @@ function drawPlans(){
  }
  v.note.textContent=plans.lost?'Read at '+plans.read+'. Not updated, so this may be old. '+plans.lost:'On paper only: nothing here buys, posts or sends anything. At most '+d.room.yours+' that needs your time and '+d.room.alone+' that do not run at once.'
  v.again.hidden=!plans.lost
- // The list is made anew. The keyboard stays on the same button.
- const was=document.activeElement,held=v.list.contains?.(was)&&(was.ariaLabel||was.closest?.('.plan')?.plan)
- v.list.replaceChildren(...[...d.experiments].sort((a,b)=>PLANORDER.indexOf(a.stage)-PLANORDER.indexOf(b.stage)).map(planCard))
- if(held){const n=[...v.list.querySelectorAll('button,summary')].find(n=>(n.ariaLabel||n.closest('.plan').plan)===held);n?n.focus({preventScroll:true}):v.told.focus()}
+ keepPlace(v.list,()=>v.list.replaceChildren(...[...d.experiments].sort((a,b)=>PLANORDER.indexOf(a.stage)-PLANORDER.indexOf(b.stage)).map(planCard)),v.told)
 }
 // ─── Surplus auctions ───────────────────────────────────────────────────────
 async function loadLots(){
@@ -218,24 +225,24 @@ async function loadLots(){
 function keyForm(){
  const f=gigForm('Turn the auctions on','Save key',async()=>{
   const current=session,key=n.value.trim();if(!key){n.focus();throw Error('Type the key first.')}
-  try{await api('auctions/key',{key})}
+  try{await resaleWithin(api('auctions/key',{key}))}
   // The key is not kept for a second try. If the first one arrived after all, the list says so.
-  catch(e){for(const k of [...pendingWrites.keys()])if(k.startsWith('auctions/key'))pendingWrites.delete(k);if(current===session)await loadLots();throw e}
+  catch(e){for(const k of [...pendingWrites.keys()])if(k.startsWith('auctions/key'))pendingWrites.delete(k);if(current===session)await loadLots();if(current===session&&lots.data?.on&&!lots.lost){lots.views.told.textContent='Atlas holds a key, but did not say that it is this one. To be sure, forget it and type yours again.';lots.views.told.focus();return}throw e}
   if(current!==session)return;n.value='';await loadLots();lots.views.told.textContent='The key is kept. Atlas reads the auctions now.';lots.views.told.focus()
  }),p=el('p','The government offers this list to programs, free. Get a key at '),a=el('a','api.data.gov'),n=gigField(f.fields,'Key from api.data.gov','password')
  a.href='https://api.data.gov/signup/';a.target='_blank';a.rel='noopener noreferrer';p.append(a,' with your email address and type it here. Atlas keeps it on this computer, never shows it again and leaves it out of backups.')
- n.autocomplete='off';n.maxLength=200;n.parentNode.className='wide';f.box.insertBefore?.(p,f.fields);f.end();return f
+ n.autocomplete='off';n.maxLength=200;n.parentNode.className='wide';f.box.insertBefore?.(p,f.fields);f.end();f.empty=()=>{n.value=''};return f
 }
 function lotRules(){
  const f=gigForm('What to look for','Save choices',async()=>{
   const current=session,split=(v,by)=>v.split(by).map(x=>x.trim()).filter(Boolean),states=split(n.states.value.toUpperCase(),/[\s,;]+/),bad=states.find(s=>!/^[A-Z]{2}$/.test(s))
   if(bad){n.states.focus();throw Error('States: use two letters for each, such as TX, NM.')}
-  try{await resaleWithin(api('auctions/rules',{revision:known,states,most_dollars:wholeOf(n.most),skip:split(n.skip.value,',')}))}
+  try{await resaleWithin(api('auctions/rules',{revision:known,states,most_dollars:wholeOf(n.most,7),skip:split(n.skip.value,',')}))}
   catch(e){if(current!==session||e.status!==409)throw e;await loadLots();known=lots.data.rules.revision;throw Error('The choices were changed somewhere else, perhaps by your earlier try. What you typed is still here. Save again to keep it.')}
   if(current!==session)return
   const added=states.some(s=>!lots.data.rules.states.includes(s));edited=false;await loadLots();return 'Saved.'+(added&&lots.data.on?' Lots in a new state come with the next read.':'')
  }),n={},box=el('details','')
- n.states=resaleField(f.fields,'States, two letters each','',60,true);n.most=resaleField(f.fields,'Highest bid, $ (optional)','numeric',7);n.skip=resaleField(f.fields,'Skip lots with these words','',400,true);f.end()
+ n.states=resaleField(f.fields,'States, two letters each','',60,true);n.most=resaleField(f.fields,'Highest bid, $ (optional)','numeric',9);n.skip=resaleField(f.fields,'Skip lots with these words','',400,true);f.end()
  let known=0,edited=false;f.box.oninput=()=>{edited=true;f.said.textContent=''}
  const sum=el('summary','');box.append(sum,f.box)
  box.draw=r=>{
@@ -260,13 +267,15 @@ function lotRow(l,over){
  }
  row.append(acts);return row
 }
+// A fold stays as the owner left it when the list is drawn anew.
+function foldAs(box,title){const open=lots.views.open;box.open=open.has(title);box.ontoggle=()=>{if(box.isConnected)box.open?open.add(title):open.delete(title)}}
 function lotStatus(d){
  const box=el('div',''),good=d.good,last=d.last,open=good?Object.values(good.by_state).reduce((a,b)=>a+b,0):0;box.className='host'
  box.append(el('h3',d.running?'Reading the auctions…':good?'Read '+ago(good.at):'Not read yet'))
  if(last&&!last.ok)box.append(el('p','The last read, '+ago(last.at)+', failed. '+last.why+'.'))
  if(good){
   box.append(el('p',many(open,'open lot')+' in the country, '+d.counts.shortlist+' on your shortlist.'+(good.unread?' '+many(good.unread,'lot')+' could not be read.':'')))
-  const more=el('details','');more.append(el('summary','Open lots by state'),facts(Object.entries(good.by_state).sort((a,b)=>b[1]-a[1])));box.append(more)
+  const more=el('details','');foldAs(more,'by state');more.append(el('summary','Open lots by state'),facts(Object.entries(good.by_state).sort((a,b)=>b[1]-a[1])));box.append(more)
  }
  const read=el('button','Read now'),drop=el('button','Forget the key'),acts=el('div','');acts.className='acts';read.type=drop.type='button';read.disabled=d.running
  const press=(b,path,said)=>b.onclick=async()=>{const current=session,v=lots.views;b.disabled=true;v.told.textContent='';try{await api(path,{},true);if(current!==session)return;await loadLots();if(current===session){v.told.textContent=said;v.told.focus()}}catch(e){if(current===session){v.told.textContent=e.message+(path.endsWith('read')&&d.read_from&&e.status===429?' From '+ago(d.read_from)+'.':'');b.disabled=false}}}
@@ -283,13 +292,13 @@ function drawLots(){
   left.append(v.key.box,v.top,v.rules);right.append(v.told,v.list);split.append(left,right);lotsBox.replaceChildren(v.note,v.again,split)
  }
  v.note.textContent=lots.lost?'Read at '+lots.read+'. Not updated, so this may be old. '+lots.lost:'Government surplus that anyone may bid on. Atlas only collects the list. It never bids.'
- v.again.hidden=!lots.lost;v.key.box.hidden=d.on;v.rules.draw(d.rules)
- v.top.replaceChildren(...(d.on||d.good||d.last?[lotStatus(d)]:[]))
+ v.again.hidden=!lots.lost;v.key.box.hidden=d.on;if(d.on)v.key.empty();v.rules.draw(d.rules)
+ keepPlace(v.top,()=>v.top.replaceChildren(...(d.on||d.good||d.last?[lotStatus(d)]:[])),v.told)
  const c=d.counts,left=[c.bid_too_high&&many(c.bid_too_high,'lot')+' above your highest bid',c.skipped_words&&many(c.skipped_words,'lot')+' with a skipped word',c.not_open_yet&&many(c.not_open_yet,'lot')+' not open yet'].filter(Boolean),more=(all,n)=>all.length<n?[el('p','The first '+all.length+' of '+n+'.')]:[]
- const folded=(title,rows,n,over)=>{const box=el('details','');box.className='host';box.open=v.open.has(title);box.ontoggle=()=>{if(box.isConnected)box.open?v.open.add(title):v.open.delete(title)};box.append(el('summary',title+': '+n),...rows.map(l=>lotRow(l,over)),...more(rows,n));return n?[box]:[]}
+ const folded=(title,rows,n,over)=>{const box=el('details','');box.className='host';foldAs(box,title);box.append(el('summary',title+': '+n),...rows.map(l=>lotRow(l,over)),...more(rows,n));return n?[box]:[]}
  const list=el('div','');list.className='host'
  list.append(el('h3','Shortlist, soonest end first'),...d.shortlist.map(l=>lotRow(l)),...more(d.shortlist,c.shortlist),...(d.shortlist.length?[]:[el('p',!d.rules.states.length?'Choose at least one state first.':!d.good?'Nothing is read yet.':'No open lot fits your choices.')]),...(left.length?[el('p','Left out: '+left.join(', ')+'.')]:[]))
- v.list.replaceChildren(list,...folded('Set aside',d.aside,c.aside),...folded('Over',d.over,c.over,true))
+ keepPlace(v.list,()=>v.list.replaceChildren(list,...folded('Set aside',d.aside,c.aside),...folded('Over',d.over,c.over,true)),v.told)
 }
 function forgetIncome(){
  income.shown=false;income.view='Experiments';income.tabs=income.body=null;clearTimeout(lots.timer);sheet.now=null;sheet.typed=false
