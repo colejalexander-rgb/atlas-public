@@ -2,32 +2,34 @@
 
 *Last edited 31 December 2026.*
 
-December 27, 2026 — offline prototype, not a live integration.
+An offline prototype for judging gig offers and testing whether people would pay for help with it. It is not a live integration. Open GigCheck-Lab.html in a modern browser. It makes no network calls and sends nothing. Entries live only in the page's memory, so **export the CSV before closing or reloading**. Do not use it while driving. GigCheck-Lab.html is template.html with core.js put in, and `node test.js` fails if it is stale.
 
-Open GigCheck-Lab.html directly in a modern browser or serve it privately as a static page. No network calls, authentication, scraping, purchases, orders or external communications. Input data is only in memory; export CSV before closing or reloading. Do not use when driving. The phone generator makes its own PNG locally.
+## What it does
 
-## What shipped
-- Manual offer input: all miles, minutes, quoted payout, tolls, editable $0.35/mile and $25/hr before-tax targets. Minimum pay rounded UP to the cent; threshold grade uses the unrounded amount. No speculative bonus. 
-- Actual shift log: settled payout, included incentive, full elapsed minutes and odometer miles, separate pre-tax rate with/without bonus, illustrative reserve on gross, spendable amount against $2,500/month (~$576.93/week). A $100 four-hour 60-mile shift at $0.35/mile yields $19.75/hr after vehicle cost and $59 after illustrative 20% gross reserve. This excludes fixed costs.
-- Personalized $9 pilot card generator: zero/50%/100% unpaid return cases, user-controlled distance, waiting time and average speed. Confirm assumptions and show this while parked. Private sample only. No sales or validation occurred.
-- Packing payout reconciler: mixed rates and partial payments, synthetic inputs, CSV export; only pay records, not safety.
-- Experiment-Log.csv is the empty form for the four-week demand test. Fill in a copy named my-Experiment-Log.csv, which Git ignores. Ask opt-in buyers for their own assumptions only after Cole approves outreach. Track qualified exposures, paid sales and all minutes; at $9 less hypothetical $1 costs, 32 minutes/sale at $15/hr is the break-even human labor budget. No payment setup or posting.
-- The blank arbitrage sheet moved to [experiments](../experiments/README.md), which works out the margin and says when to stop.
-- Core JS can later be imported by a shared Gig Gateway or relocated under Atlas. Original app sources and HTML artifacts not changed; current local source/access unverified. Earlier gig tools used other per-mile costs. Those are distinct scenarios, not silently changed. Only current offer guide defaults are used here.
+- **Offer check.** All miles, minutes, payout and tolls, with editable $0.35 per mile and $25 an hour before tax. The minimum pay is rounded up to the cent, and the grade uses the unrounded figure.
+- **Shift log.** Settled pay, included bonus, elapsed minutes and odometer miles give the pre-tax rate with and without bonus and an illustrative tax reserve on gross. A $100 shift of four hours and 60 miles is $19.75 an hour after vehicle cost and $59 after a 20% gross reserve, before fixed costs.
+- **$9 pilot card.** A personal PNG made on the phone, for 0, 50 and 100 percent unpaid return.
+- **Packing payout check.** Mixed rates and partial payments. Pay records only, not safety.
+
+Judge an offer while parked: count pickup, delivery, the likely unpaid return, waiting and repositioning, and compare two offers on the same assumptions. For example, $24 over 20 miles at $0.30 a mile leaves $18, which over 45 minutes is $24 an hour. Compare with the finished shift before changing a cost.
 
 ## Two calculators
-core.js is the lab's own, with tolls and a tax reserve, for typed estimates. atlas/gig.py follows the older GigCheck app, which keeps the shift log. engine-cases.json holds made-up input and that app's answers, so a test shows that both agree. One known difference: a Spark bonus change that falls on half a cent can come out one cent apart, because the older app multiplies rounded fractions and Atlas works exactly. That figure is only shown, never kept. Neither replaces the other silently.
+
+core.js is the lab's own, with tolls and a tax reserve. atlas/gig.py follows the older GigCheck app, which keeps the shift log, and engine-cases.json shows they agree. One known difference: a Spark bonus change on half a cent can differ by one cent. It is only shown, never kept.
 
 ## Shift IDs
-Each recorded shift gets a random ID, exported as `shift_id`. The importer uses it to accept a reordered export, a larger later export, and two equal shifts on one day without duplicates. A shift whose numbers changed is refused rather than guessed at. Exports without IDs still import, but only for dates nothing else covers. Shifts live in the page's memory, so a reload starts a new session: export first. The older GigCheck app keeps an ID for each shift too, and atlas/gig_import.py relies on it.
 
-## Verification
-Run `node test.js` (sample/zero/full return, tolls, rounding, validation, card grid, shift/incentive/spendable math, weekly target, partial and overpaid packing). Both scripts in generated HTML passed Node syntax validation. `node browser-test.js` attempts local Chromium smoke test, but executable path /usr/lib/chromium/chromium is missing and Playwright Chromium is not installed; browser or iPhone rendering/download behavior is NOT verified. Test requires Playwright and working Chromium. Browser test is provided for later; use only local files. Python-rendered example card is separately generated and visually checked.
- 
-## Next steps (owner approval required for outreach only)
-1. Open HTML on iPhone, confirm mobile legibility and 6-row card save; test CSV export and compare one hand-calculated result. No real app access.
-2. Atlas has the older app's rules and keeps its records (atlas/gig.py). Gig Gateway's callers are still unread. Connect finance by explicit export/import; prevent overlapping or duplicate shifts.
-3. Run one four-hour validation week with 10 qualified exposures via permitted communities; do not treat views as buyers. Three paid buyers out of 20 merits repeat test; zero means pause. Keep no new costs and no paid API. Keep pricing, outreach, publication, refunds and payments owner-controlled.
-4. Test packer payout interest before selling a $15 spreadsheet. No outreach or purchase occurred.
+Each recorded shift gets a random ID, exported as `shift_id`. The importer accepts a reordered or larger later export and two equal shifts on one day without duplicates, and refuses a shift whose numbers changed. Exports without IDs import only for dates nothing else covers. A reload starts a new session, so export first. The older app keeps an ID per shift too, and atlas/gig_import.py relies on it.
 
-**Decision to check while parked.** Include pickup, delivery and the likely unpaid return. Count waiting and repositioning in total minutes. Compare two offers on the same assumptions. For $24 over 20 total miles at a sample $0.30 per mile, $18 remains before tax. Over 45 minutes that is $24 per hour. Compare the estimate with the finished shift before changing a cost assumption. Keep entry manual.
+## Testing
+
+`node test.js`. `node browser-test.js` needs Playwright and Chromium. Browser and iPhone display and downloads are not verified.
+
+## Demand test (owner approval needed for any outreach)
+
+1. On the iPhone, check the page reads well, the card saves and the CSV exports, and compare one result by hand.
+2. Show the $9 guide to 20 people who fit, through permitted communities. Views are not buyers. At least 3 paid sales means repeat the test. No sale after 20 people or 4 weeks means stop ([register](../experiments/register.json)). Ask opt-in buyers only for their own assumptions.
+3. Record in a copy of Experiment-Log.csv named my-Experiment-Log.csv, which Git ignores: fitting views, paid sales and all minutes. With $1 of assumed costs, 32 minutes a sale at $15 an hour breaks even.
+4. No new costs or paid API. Price, outreach, publication, refunds and payments stay with the owner. Test packer interest before selling a $15 spreadsheet.
+
+The arbitrage sheet is in [experiments](../experiments/README.md).
