@@ -71,7 +71,7 @@ def alerting(c):
     if not r: return []
     bad = r["last"] and WORDS.get(r["last"]["outcome"])
     return [("updates","healthy",[dict(source="updates",key="update",level="problem",text=bad)] if bad else [],[])]
-def over(c,name,key): return "Atlas updated itself again"
+def over(c,name,key): return "The problem with the update is settled"
 
 class Last(Strict):
     outcome:Outcome

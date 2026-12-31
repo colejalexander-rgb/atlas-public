@@ -74,7 +74,7 @@ class Updates(ApiCase):
         told = [n for n in self.get("owner","overview")["alerts"]["notices"]]; self.assertEqual([[follow.WORDS["went-back"]]],[n["lines"] for n in told])
         self.assertEqual(1,len(self.sql("SELECT 1 FROM audit WHERE action='update:went-back'")))
         self.tell(last=dict(last,outcome="updated",why=None)); alerts.tick(); self.clock += alerts.SETTLE; alerts.tick()
-        self.assertEqual(["Atlas updated itself again"],self.get("owner","overview")["alerts"]["notices"][0]["lines"])
+        self.assertEqual(["The problem with the update is settled"],self.get("owner","overview")["alerts"]["notices"][0]["lines"])
     def test_words_from_outside_are_cleaned(self):
         self.tell(news=["Two\nlines\x1b[31m","","password = hunter2hunter2hunter2"]); self.assertEqual(["Two lines [31m"],self.get("owner","updates")["report"]["news"])
 
