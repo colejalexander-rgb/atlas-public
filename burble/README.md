@@ -1,6 +1,6 @@
 # Drop zone weather
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 The weather score of the older Burble app, without its requests. The page in Atlas uses it (BURBLE-03). **This is weather arithmetic, not a safety decision.** Nothing here says that jumping is safe.
 
@@ -33,6 +33,10 @@ These are kept and tested. On 30 December 2026 the owner decided to change no sc
 | Empty settings | An empty box counts as 0, so an empty wish becomes the loosest ceiling and visibility, and an empty home position a place in the ocean. |
 | A position marked low confidence | Is left out, unless the drop zone is on a board. Then it is scored for the wrong place. `shown` says Not known. |
 | A station whose report gives no position | Is left out, because nobody can say which drop zone it is near. A low cloud there goes unseen. Atlas gives their number as `stations_left_out`, and a screen has to show it. |
+
+## Load boards
+
+The page links to the provider's own board and builds the address from the drop zone's number alone. Atlas asks the provider nothing. Why there is no frame and no proxy stands in [BURBLE-04](../process/specs/BURBLE-04.md).
 
 ## Private settings
 

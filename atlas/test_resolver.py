@@ -1,5 +1,5 @@
 """The home DNS page: honest readings, one alert per problem, and changes that stay simulated."""
-import json
+import json, storage
 import os
 import unittest
 from unittest import mock

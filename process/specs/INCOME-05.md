@@ -1,6 +1,6 @@
 # Reading the government's surplus auctions
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 ## INCOME-05 v1
 
