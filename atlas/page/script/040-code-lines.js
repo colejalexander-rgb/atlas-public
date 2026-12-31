@@ -40,13 +40,14 @@ function codeAreas(data){
   const line='M'+x(first)+' '+y(split[0][i])+split.slice(1).map((p,k)=>'H'+x(trend[k+1][0])+'V'+y(p[i])).join('')
   const plot=drawing('svg',{viewBox:'0 0 600 32',preserveAspectRatio:'none',role:'img','aria-label':name+', '+dates+', from '+split[0][i].toLocaleString()+' to '+now[i].toLocaleString()+' lines'})
   plot.append(drawing('path',{class:'loc-wash',d:line+'V32H0Z'}),drawing('path',{class:'loc-line',d:line}))
-  const row=item(name,(all?(100*now[i]/all).toFixed(1):'0.0')+'%',now[i].toLocaleString()+' lines'),frame=el('div','')
+  const row=item(name,now[i].toLocaleString()+' lines · '+(all?(100*now[i]/all).toFixed(1):'0.0')+'%'),frame=el('div','')
   frame.className='loc small';frame.append(plot);row.append(frame)
   return [now[i],row]
  }).filter(([n])=>n).sort((a,b)=>b[0]-a[0]).map(([,row])=>row)
+ const grid=Object.assign(el('div',''),{className:'areas'});grid.append(...rows)
  return [el('h3','Where the lines go'),
   el('p','Shares of '+all.toLocaleString()+' lines: the code above and '+docs.toLocaleString()+' lines of documentation. Each line runs from '+dates+' and is drawn to its own height.'),
-  ...rows,
+  grid,
   el('p','A file is sorted by where it is kept, and tests are counted together. Settings and data files are not counted. Your records are not in the code, so databases have no row: the code that stores them counts with its area.')]
 }
 function codeView(data){
@@ -58,7 +59,7 @@ function codeView(data){
  return [el('h2','Lines of code'),big,
   el('p','Revision '+data.revision+' of '+atTime(data.at)+'. '+codeFrom(data)),
   ...codeChart(trend),
-  el('p','Physical lines of Python, JavaScript, HTML, CSS, shell and PowerShell, with tests and blank lines.'+(data.joined?' Up to '+codeDay(data.joined)+' the history comes from the private archive.':'')),
+  el('p','Physical lines of Python, JavaScript, HTML, CSS, shell and PowerShell, with tests and blank lines.'+(data.joined?' Up to '+codeDay(data.joined)+' the history comes from the private archive.':'')+(data.areas?.length?' Documentation is counted only in the breakdown below.':'')),
   ...codeAreas(data),
   codeFold('Lines by day (UTC)',...daily),
   codeFold('By model',el('p','Estimates from the credit on each pull request. Removed counts deletions made by that model. Retained is how much of its own work remains.'),

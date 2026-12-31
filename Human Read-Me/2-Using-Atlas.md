@@ -301,7 +301,7 @@ A **commit** is one saved version of the code. If the code changes after a check
 
 **Accept this commit** appears only when your decision is the last thing missing. **Mark complete** comes after that. The sample stays blocked because its checks and review are missing. **Reject this commit** is available earlier. Accepting here does not install anything.
 
-**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader that fills **Open changes** running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so.
+**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. With the reader that fills **Open changes** running and Atlas's own project on its list, it follows GitHub within about ten minutes of a merge and says when it last checked. Without it, the count is from the last update of Atlas. If an update could not count, it shows the recorded figures and says so. **Where the lines go**, under the chart, shares the code and the documentation out between tests, Atlas itself, each app and the setup tools, and shows how each grew.
 
 ### Usage
 
