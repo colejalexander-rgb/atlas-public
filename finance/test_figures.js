@@ -284,3 +284,8 @@ test("SUM-8 the attention list says what it leaves out", () => {
   const { attention } = work(set());   // test_plan.js has the missed payments, which it now holds
   assert.deepEqual([attention.items, attention.notChecked], [[], ["work trips and repayments", "the ledger by month", "late bills, budget and runway"]]);
 });
+
+test("texts that were asked for before are kept until they are forgotten, and give the same", () => {
+  const { forget, normalizeText, merchantKey } = require("./figures.js").parts, ask = () => [normalizeText("  Paper   SHOP "), normalizeText(null), normalizeText(12), merchantKey({ description: "POS Paper Shop 0042" }), merchantKey({})];
+  const first = ask(); assert.deepEqual(first, ["paper shop", "", "12", "paper shop", ""]); assert.deepEqual(ask(), first); forget(); assert.deepEqual(ask(), first);
+});
