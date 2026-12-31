@@ -275,6 +275,8 @@ The second and third lines are needed only once. Leave the window open while you
 One section shows at a time. How you switch depends on the screen:
 
 - **On a phone,** Today, Apps, Development and Agents sit along the bottom, and **More** opens the others.
+- **Agents** at the top right of an app shows who works on it. On a wide screen they open beside the app, on a small one over it. What you typed in the app stays.
+- **Back** and **Escape** close what is on top first: the search, then the agents. Then Back goes to the last place in Atlas, where you left it.
 - **On a computer,** all of them are in a menu on the left. The small button beside the name folds the menu to its symbols, and Atlas remembers your choice in that browser. In an app the menu folds by itself. Press the name **Atlas** to go back to Today.
 - **In between,** such as on a tablet, the menu on the left shows the symbols alone.
 
