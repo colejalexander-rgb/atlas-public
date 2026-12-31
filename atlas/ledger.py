@@ -24,7 +24,9 @@ def tables(c):
     # When the records came in, and the private words figures.js sorts them by. One row.
     c.execute("CREATE TABLE IF NOT EXISTS ledger_about(id INTEGER PRIMARY KEY CHECK(id=1), imported TEXT, settings TEXT, settings_at TEXT)")
     c.execute("INSERT OR IGNORE INTO ledger_about(id) VALUES(1)")
-    add_columns(c,"ledger_about",synced="TEXT")      # the last time the bank gave records. In the database, so a restored copy knows too
+    # The last time the bank gave records, and until which day each account was read (bank_reads.py). In the database, so a
+    # restored copy knows too.
+    add_columns(c,"ledger_about",synced="TEXT",reads="TEXT")
 
 class Import(Request):
     records:str=Field(max_length=64_000_000)   # the six files as one JSON object. The request log keeps its digest only
