@@ -97,12 +97,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # What was not added: closed at first, a list for each account, and an open one stays open through a look at the status.
     say = "First checking: 43 bank transactions left out, as they seem to be here already. If one is missing from your records, it is in this list"
     kept = dict(accounts=2,added=5,changed=0,removed=0,missing=0,unsupported=0,warnings=["Sign in again."],left=[dict(say=say,rows=[f"Nov {n%30+1}, 2026: $1,234.05 out. Here already on Nov {n%30+2}, 2026" for n in range(43)])])
-    bank.state = joined(summary=kept); again(); shows(say); lists = card.locator("details"); expect(lists.count()==1 and not lists.locator("li").first.is_visible(),"the list is open at first")
+    bank.state = joined(summary=kept); again(); shows(say); lists = card.locator("details:visible"); expect(lists.count()==1 and not lists.locator("li").first.is_visible(),"the list is open at first")
     reached("Sync now","Disconnect"); lists.locator("summary").focus(); page.keyboard.press("Enter"); expect(lists.locator("li").first.is_visible() and lists.locator("li").count()==43,"the keyboard does not open the list")
     page.evaluate("loadBank()"); page.wait_for_timeout(300); expect(lists.locator("li").first.is_visible(),"a look at the status closes the list")
     expect(lists.locator("summary").bounding_box()["height"]>=44,"the list's heading is too small"); every("left-out"); bank.state = joined(); again(); shows("Last sync:"); expect(not lists.count(),"an old list stays")
     # Failed, and old.
-    bank.state = joined(last_good=OLD,last_try=dict(at=NOW,ok=False,why="The bank service did not answer.")); again(); shows("The last sync did not work. The bank service did not answer."); shows("Bank data from 4:00 AM on Dec 28, 2026"); shows("more than 24 hours old"); expect("Last sync:" not in text(),"old counts beside a failure")
+    bank.state = joined(last_good=OLD,last_try=dict(at=NOW,ok=False,why="The bank service did not answer.")); again(); shows("The last sync did not work. The bank service did not answer."); shows("Bank data from 4:00 AM on Dec 28, 2026"); shows("more than 24 hours old"); expect(not card.locator("details:visible").count(),"a list of no tries"); expect("Last sync:" not in text(),"old counts beside a failure")
+    # Which kind of failure, and the tries before it. An open list stays open, and a failure that is past stays in it.
+    bad = dict(at=NOW,ok=False,why="SimpleFIN took too long to answer",took=120); bank.state = joined(last_good=OLD,last_try=dict(bad,why=bad["why"]+". No record was changed"),tries=[bad,dict(at=OLD,ok=True,why=None,took=1)]); again(); shows("SimpleFIN took too long to answer. No record was changed")
+    tried = card.locator("details:visible"); tried.locator("summary").focus(); page.keyboard.press("Enter"); shows("SimpleFIN took too long to answer, after 120 seconds"); shows("4:00 AM on Dec 28, 2026: worked, after 1 second"); expect(tried.locator("summary").bounding_box()["height"]>=44,"the tries' heading is too small")
+    page.evaluate("loadBank()"); page.wait_for_timeout(300); expect(tried.locator("li").first.is_visible(),"a look at the status closes the tries"); every("tries")
+    bank.state = joined(tries=[dict(bad,ok=True,why=None)]); again(); expect(not card.locator("details:visible").count(),"tries that all worked are shown"); bank.state = joined(last_good=OLD,last_try=dict(at=NOW,ok=False,why="The bank service did not answer.")); again(); shows("The bank service did not answer.")
     every("failed"); reached("Try again","Disconnect"); bank.sent.clear(); button("Try again").click(); shows("Getting your bank data…"); expect(bank.sent[0][0]=="/sync","Try again")
     # Leaving Finance stops the asking, by the other app or by another section.
     for leave in (lambda:section(page,"Apps","Job Search"),lambda:section(page,"Status")):
