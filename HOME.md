@@ -126,7 +126,7 @@ If `git` is not found, install Git for Windows first. The result names the first
 ### 7. Three backup checks before Atlas replaces an app · hard gate
 
 - **Who:** you, with an assistant, about 90 minutes
-- **Before:** step 5 has run well for a few days. Choose a place for a copy that is not in this computer. Encrypted is better: then save its password in your password manager. [HOST.md section 7](HOST.md#7-a-copy-in-google-drive) describes a simpler copy that is not encrypted.
+- **Before:** step 5 has run well for a few days. Choose a place for a copy that is not in this computer. Encrypted is better: then save its password in your password manager. [HOST.md section 7](HOST.md#7-a-copy-in-google-drive) describes an encrypted copy in Google Drive, and a simpler one that is not encrypted.
 - **Do:** restore a copy into a clean place and compare it. Do it again with only the copy from outside and its saved password or account, as if this computer were gone. Then make the destination unavailable and run a backup.
 - **See:** 1) matching hashes, counts and one familiar task, 2) the same from the outside copy alone, 3) a clear failure, with the earlier copies still there when the destination is back. With Google Drive, look in its own window, because Atlas does not check it. Then turn on the nightly schedule for it.
 - **Record:** the counts, the date of the last good copy, whether the outside copy is encrypted, and that its password came from your password manager.
