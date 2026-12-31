@@ -53,7 +53,7 @@
 
   const merchantOf = (row) => merchantKey({ counterparty: normalizeText(row.counterparty), description: row.description }).trim();
 
-  function readCharges({ older, settings, transactions, today }, items, loans, dismissed, never) {
+  function readCharges({ older, settings, transactions, today }, items, loans, never) {
     const learned = older.buildLearnedCategoryRules(transactions, settings), groups = new Map(), refunds = [];
     const texts = [...new Set(items.filter((item) => !item.matchAmount).map((item) => normalizeText(item.match)))].filter((text) => text && !isTooGeneral(text)).sort((a, b) => b.length - a.length);
     const isLoan = (cents, text) => loans.some((item) => (item.matchAmount || !isTooGeneral(normalizeText(item.match))) && commitmentMatches(item, normalizeText(item.match), cents / 100, text));
@@ -76,8 +76,6 @@
     for (const group of groups.values()) group.sort((a, b) => a.day - b.day || String(a.id).localeCompare(String(b.id)));
     takeRefunded(groups, refunds);
     joinRenamed(groups, items);
-    // One charge can have had several names. The owner leaves it out by any of them.
-    for (const [key, group] of groups) if (!group.length || group.some((charge) => dismissed.has(charge.merchant))) groups.delete(key);
     return { groups, nameless };
   }
 
@@ -322,8 +320,10 @@
     const unknown = [...unknownSpending, ...(unknownSpending.length || through ? [] : ["No posted transaction is here."])], doubts = [...old, ...tooMany];
 
     const work = () => {
-      const { groups, nameless } = readCharges(base, items, entered.filter((item) => item.kind === "loan"), dismissed, lists.neverBills);
-      const all = [...groups.values()].flatMap(seriesOf).map((series) => describe(series, items, bills, through))
+      const { groups, nameless } = readCharges(base, items, entered.filter((item) => item.kind === "loan"), lists.neverBills);
+      const all = [...groups.values()].flatMap(seriesOf)
+        // One charge can have had several names. The owner leaves it out by any of them.
+        .filter(({ charges }) => !charges.some((charge) => dismissed.has(charge.merchant))).map((series) => describe(series, items, bills, through))
         .sort((a, b) => b.value.perYear - a.value.perYear || a.value.name.localeCompare(b.value.name) || a.value.id.localeCompare(b.value.id));
       findReasons(all, base, first, through);
       if (nameless) doubts.push(issue("nameless", `${nameless} purchase(s) have no name and cannot be told apart.`));
