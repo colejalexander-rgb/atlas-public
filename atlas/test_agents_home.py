@@ -57,6 +57,12 @@ class Turns(unittest.TestCase):
     def test_a_loop_that_works_is_left_alone_while_atlas_is_away_or_stopped(self):
         self.signins(); self.sign(); self.home.turn(); p = self.home.p; self.code = 0; self.home.turn(); self.assertIs(self.home.p,p); self.assertIsNone(p.poll()); self.assertIn("does not answer for a moment",self.said[-1])
         self.code = 403; self.home.turn(); self.assertIs(self.home.p,p); self.assertIsNone(p.poll()); self.code = 401; self.assertIn("after a restore",self.why()); self.assertIsNotNone(p.poll())
+    def test_a_fault_in_the_copies_does_not_keep_the_loop_from_starting(self):
+        self.signins(); self.sign(); tries = []
+        def bad(): tries.append(1); raise isolated.Refused("git clone failed")
+        with patch.object(home,"projects",bad), patch.object(home,"newest",lambda:None): self.home.turn(); self.assertIsNone(self.home.p.poll())
+        with patch.object(home,"projects",bad), patch.object(home,"newest",lambda:Path("/tmp")), patch.object(home,"gather",lambda c:None): self.home.fresh = 0; self.home.turn(); self.home.turn()
+        self.assertEqual(len(tries),2,"one try an hour once there is a copy")
     def signins(self,**more): (self.d/"signins.json").write_text(json.dumps({**SAID,**more}))
     def sign(self,text="sk-ant-oat01-"+"x"*50): f = self.keys/"claude"; f.write_text(text); f.chmod(0o600)
     def seen(self,n):
@@ -88,6 +94,10 @@ class Copies(unittest.TestCase):
                 # A job that began in one copy ends there, after two newer ones were made. Its result still arrives.
                 git(source,"commit","-q","--allow-empty","-m","y"); home.projects(); git(source,"commit","-q","--allow-empty","-m","z"); home.projects(); third = home.newest(); self.assertNotEqual(second,third)
                 git(second,"branch","atlas/late-1"); self.assertIn("atlas/late-1",(home.gather(third),isolated.git(third,"branch","--list","atlas/late-1"))[1]); home.gather(third)
+                # The real order: the branch is there from a job's start, and moves in the old copy when the job ends after a refresh.
+                tree = d/"job"; base = isolated.git(third,"rev-parse","HEAD").strip(); git(third,"worktree","add","-q","-B","atlas/runs-1",str(tree),base); git(source,"commit","-q","--allow-empty","-m","w"); home.projects(); fourth = home.newest(); self.assertNotEqual(third,fourth); self.assertEqual(isolated.git(fourth,"rev-parse","atlas/runs-1").strip(),base)
+                (tree/"new.txt").write_text("x"); done = isolated.record(third,tree,base,"atlas/runs-1","Done",d)[0]; home.gather(fourth); self.assertEqual(isolated.git(fourth,"rev-parse","atlas/runs-1").strip(),done); home.gather(fourth)
+                git(third,"worktree","remove","--force",str(tree)); (fourth.parent/"broken/.git").mkdir(parents=True); home.gather(fourth); self.assertIsNone(home.projects(),"a copy that Git cannot read stops nothing"); shutil.rmtree(fourth.parent/"broken"); third = fourth
                 git(second,"worktree","add","-q","--detach",str(d/"lost")); shutil.rmtree(d/"lost"); os.utime(second,(old,old)); home.tidy(third); self.assertFalse(second.exists(),"a power cut leaves Git's note of a folder that is gone")
                 source.rename(d/"gone"); self.assertIn("could not be copied",home.projects(),"the copy from before still does")
                 (d/"projects.json").unlink()

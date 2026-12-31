@@ -100,11 +100,15 @@ def older(at=Path("/opt/agents-start.py")):
     try: return at.read_bytes()!=(HERE/"agents-start.py").read_bytes()
     except OSError: return False
 def gather(copy):
-    """Bring results along that an older copy got after the newest was made: a job that runs meanwhile still ends in the one it began in."""
-    git = isolated.git; names = lambda c:set(git(c,"for-each-ref","--format=%(refname)","refs/heads/atlas/").split()); held = names(copy)
+    """Bring results along that an older copy got after the newest was made: a job that runs meanwhile still ends in the one it began in.
+    A job's branch is there from its start and moves when it ends, so a branch that went forward counts as new. A copy that Git cannot read is passed over."""
+    git = isolated.git; refs = lambda c:dict(x.split() for x in git(c,"for-each-ref","--format=%(refname) %(objectname)","refs/heads/atlas/").splitlines()); held = refs(copy)
     for old in copy.parent.iterdir():
         if old==copy or not (old/".git").is_dir(): continue
-        if new := sorted(names(old)-held): git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),*(f"{r}:{r}" for r in new)); held |= set(new)
+        try:
+            new = [r for r,at in refs(old).items() if held.get(r)!=at and (r not in held or git(old,"merge-base",held[r],at,check=False).strip()==held[r])]
+            if new: git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),*(f"{r}:{r}" for r in new)); held = refs(copy)
+        except (isolated.Ended,subprocess.SubprocessError,OSError): continue
 def tidy(copy):
     """Take away older copies that hold nothing the newest one lacks."""
     git = isolated.git; refs = lambda c:set(git(c,"for-each-ref","--format=%(refname) %(objectname)","refs/heads/atlas/").splitlines()); held = refs(copy)
@@ -115,10 +119,10 @@ def tidy(copy):
         if spare: shutil.rmtree(old,ignore_errors=True)
 
 class Home:
-    def __init__(self,say=lambda text:print(text,flush=True)): self.say,self.p,self.told,self.with_,self.fresh,self.built = say,None,None,None,0,False
+    def __init__(self,say=lambda text:print(text,flush=True)): self.say,self.p,self.told,self.with_,self.fresh,self.built,self.old = say,None,None,None,0,False,older()
     def tell(self,state,why,what=None):
         if (state,why)!=self.told: self.say(f"{state}: {why}"); self.told = state,why
-        new = WORK/"status.new"; new.write_text(json.dumps(dict(state=state,why=why,what=what,built=self.built,at=time.time())),encoding="utf-8"); os.replace(new,WORK/"status.json")
+        new = WORK/"status.new"; new.write_text(json.dumps(dict(state=state,why=why,what=what,built=self.built,old=self.old,at=time.time())),encoding="utf-8"); os.replace(new,WORK/"status.json")
     def command(self): return [sys.executable,"-B",str(HERE/"loop.py"),"--base",BASE,"--real","claude","--box","atlas-box-atlas","--gate","atlas-gate","--checker",CHECKER,"--ttl","60"]
     def turn(self):
         """One look. Returns how long to wait before the next."""
@@ -128,14 +132,15 @@ class Home:
             said = ready()
             if time.monotonic()>=self.fresh:
                 if not self.p: self.tell("waiting","Atlas's own project is being copied for the agents","project")
+                self.fresh = time.monotonic()+(EVERY if newest() else 0)      # so that a fault in it costs one try an hour, not the loop
                 if trouble := projects(): self.say(f"The copy of Atlas's project is not fresh: {trouble}")
                 self.fresh = time.monotonic()+EVERY
             elif copy := newest(): gather(copy)
         except Missing as e:
             if e.what=="atlas" and self.p and self.p.poll() is None: self.tell("running","Atlas does not answer for a moment. The loop waits for it and keeps what it has"); return LOOK
             self.end(); self.tell("waiting",str(e),e.what); return e.later
-        except (isolated.Ended,subprocess.SubprocessError) as e: self.say(f"The copies of Atlas's project: {e}"[:300]); return LOOK
         except Off as e: self.tell("waiting",str(e)); return LOOK
+        except (isolated.Ended,subprocess.SubprocessError) as e: self.say(f"The copies of Atlas's project: {e}"[:300])      # the loop itself says so at the job that needs one
         if self.p and self.p.poll() is None and self.with_!=said: self.end()
         if self.p and self.p.poll() is not None: self.tell("waiting",f"The loop ended with {self.p.returncode} and is started again"); self.p = None; return AGAIN if self.with_==said else 0
         if not self.p:
@@ -159,7 +164,7 @@ def main():
     signal.signal(signal.SIGTERM,stop); shutil.rmtree(WORK/"tmp",ignore_errors=True)      # what a power cut left
     for d in ("home","tmp"): (WORK/d).mkdir(parents=True,exist_ok=True)
     home = Home()
-    if older(): home.say("The loop's own container is from an earlier version. It works on. Run install/connect_agents.py again to make it new")
+    if home.old: home.say("The loop's own container is from an earlier version. It works on. Run install/connect_agents.py again to make it new")
     try:
         while True: time.sleep(home.turn())
     finally: home.end()

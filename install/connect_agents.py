@@ -201,7 +201,7 @@ class Setup:
         self.on()
     def look(self):
         s = self.state(); out,_ = self.switches(); had = int(self.docker("info","--format","{{.MemTotal}}") or 0)
-        self.say(f"Docker's memory: {had/2**30:.1f} GB{'' if had>=LEAST else ', too little: set 4 GB'}\nThe loop: {s['state']+', '+s['why'] if s else 'its container is not here'}\nStill switched off in Atlas: {', '.join(p.split('/switch')[0] for p,_ in out) or 'nothing'}")
+        self.say(f"Docker's memory: {had/2**30:.1f} GB{'' if had>=LEAST else ', too little: set 4 GB'}\nThe loop: {s['state']+', '+s['why'] if s else 'its container is not here'}\nStill switched off in Atlas: {', '.join(p.split('/switch')[0] for p,_ in out) or 'nothing'}"+("\nThe loop's container is from an earlier version. It works on. Double-click Connect-Agents.cmd once to make it new" if s and s.get("old") else ""))
     def off(self):
         """Each part by itself, so that an Atlas that is away or a Docker that does not answer keeps nothing else in place."""
         left = []
