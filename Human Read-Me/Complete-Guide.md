@@ -1126,7 +1126,7 @@ All of this is on your desktop. The numbers start again at 1 there.
 | 69 and 98 | Job Search picks at most five jobs a day, shows them one at a time and shows where each application stands |
 | 107, 113 and 117 | Your limits changed on the page, one page to get ready to apply, and adding a job you found yourself |
 | 119, 125 and 126 | Interviews and offers, which applications get answers, and jobs that are listed again |
-| 128 | Where Atlas looks: employers and search words changed on the page |
+| 128 | Where Atlas looks: employers and search words changed on the page. It comes with the update after the next one |
 | 74, 96 and 120 | Nine more kinds of employer sites are read, and closed jobs leave the list |
 | 93 | A look-only check that nothing you decided in the older Job Search app is missing |
 | 81, 100 and 105 | Finance shows what is left per day, the run rate, each day's spending and what you kept in each month |
@@ -1211,7 +1211,7 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
 | [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Nothing yet. It should first run as a user of its own |
-| [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Your yes to install it, and another to let it run by itself. Its first use on Windows is a trial |
+| [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Your yes to install it, and another to let it run by itself. It comes with the update after the next one, and its first use on Windows is a trial |
 | [Surplus auctions](#apps) | A second income experiment to look at | A free key, typed into its page |
 
 The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.

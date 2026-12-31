@@ -18,7 +18,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 
 ## What is next
 
-**The next update of the desktop, then a week of normal use.** Both sprints and the [Orbit redesign](process/specs/ORBIT-01.md) of 30 December 2026 are merged and installed. What was merged in the night after them is not. The owner decides on one list of steps, which was rehearsed on 31 December on Linux with made-up records. After it come the week that decides milestone 2 and the night off that milestone 1 still needs.
+**The next update of the desktop, then a week of normal use.** Both sprints and the [Orbit redesign](process/specs/ORBIT-01.md) of 30 December 2026 are merged and installed. What was merged in the night after them is not. The owner decides on one list of steps, which was rehearsed on 31 December on Linux with made-up records. That list stops at commit 27fda1212c0d, so pull requests 124, 128 and 129 come with the update after it. After it come the week that decides milestone 2 and the night off that milestone 1 still needs.
 
 | Merged in the night to 31 December 2026 | Specs | Waits for |
 |---|---|---|
