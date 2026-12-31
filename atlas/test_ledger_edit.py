@@ -96,6 +96,16 @@ class Changes(Case):
         self.assertEqual({"q":dict(apr=3,note="kept")},self.files()[DATA]["manualLoans"])
         bring(None); self.edit("loan",item=given); self.assertEqual(1,len(self.files()[DATA]["manualLoans"]))
         long = ",".join(["x"*9]*20); self.assertEqual(199,len(long)); self.edit("loan",422,item={**given,"match":long})
+    def test_hotels_and_flights(self):
+        """TRAVEL-3 and TRAVEL-4: where the older app keeps it, with everything else as it was, and undo also where nothing stood."""
+        held = lambda:self.files()[RULES].get("profile")
+        self.assertIsNone(held()); self.edit("travel",spending=True); self.assertEqual(dict(autoWorkTravel=False),held()); self.assertEqual("travel",self.screen()["edit"]["undo"]["what"])
+        self.assertEqual(0,self.edit("travel",spending=True)["changed"]); self.undo(); self.assertTrue(shape.same(records(),self.files())); self.assertNotIn("profile",self.files()[RULES])
+        files = records(); files[RULES]["profile"] = dict(employerMatch="paper mill",autoWorkTravel=True,reimbursementBelow=10); self.ok("owner","ledger/import",records=shape.write(files),replace=True)
+        page = self.screen()["edit"]["version"]; self.edit("travel",spending=True); self.assertEqual(dict(files[RULES]["profile"],autoWorkTravel=False),held())
+        self.edit("travel",409,version=page,spending=False); self.edit("travel",spending=False); self.assertEqual(files[RULES]["profile"],held())
+        self.undo(); self.assertIs(False,held()["autoWorkTravel"]); self.undo(); self.assertTrue(shape.same(files,self.files()))
+        for bad in ({},dict(spending=1),dict(spending="yes"),dict(spending=None),dict(spending=True,extra=1)): self.edit("travel",422,**bad)
     def test_commitments_and_income(self):
         """EDIT-3."""
         item = dict(name="Room",cents=31000,dueDay=1,everyMonths=3,match="paper room",kind="housing",decision="cancelled",cancelledOn="2027-01-31",nextDate="2027-01-01")
