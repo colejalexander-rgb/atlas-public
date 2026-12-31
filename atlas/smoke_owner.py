@@ -4,7 +4,7 @@ import json, os, re, sqlite3, sys, tempfile, time, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import asking, ways
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import job_settings, TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 from test_job_day import fit, many
 from test_owners import answer, ticket
 
@@ -42,9 +42,8 @@ with tempfile.TemporaryDirectory() as d:
             n = box.locator("summary",has_text=re.compile("^"+re.escape(name)))
             if not n.evaluate("n=>n.parentElement.open"): n.focus(); page.keyboard.press("Enter")
         def told(text): box.get_by_text(text,exact=False).first.wait_for()
-        # One closed line at first. Setting it up switches nothing on.
-        sign_in(page,url,to="Apps"); page.locator("#apps").get_by_text("Job Search",exact=True).click(); expect(comes(head.inner_text,"Product Owner: not set up")=="Product Owner: not set up","at first: "+head.inner_text()); expect(box.bounding_box()["height"]<90,"closed it takes much room")
-        head.focus(); page.keyboard.press("Enter"); told("It cannot open a page, apply, send or change anything."); press("Set up the Product Owner"); told("You have not said yes to what it sends."); expect("Product Owner: off"==head.inner_text(),"set up: "+head.inner_text())
+        # Setting it up switches nothing on.
+        sign_in(page,url,to="Apps"); page.locator("#apps").get_by_text("Job Search",exact=True).click(); job_settings(page,"Product Owner"); expect(comes(head.inner_text,"Product Owner: not set up")=="Product Owner: not set up","at first: "+head.inner_text()); told("It cannot open a page, apply, send or change anything."); press("Set up the Product Owner"); told("You have not said yes to what it sends."); expect("Product Owner: off"==head.inner_text(),"set up: "+head.inner_text())
         # What it sends: every field, the exact text before the yes, and hostile text as text.
         part("What it sends"); told("days without news"); press("Show the exact text"); told("With your yes this would have been sent at"); exact = lambda name:box.get_by_role("region",name=name,exact=True).text_content(); p = call(url,f"owners/{A}/preview")
         expect(exact("Text")==p["text"] and exact("Instructions")==p["about"],"not exactly what would be sent"); expect("| Work with plants. <img" in exact("Text"),"the posting's text"); expect(box.locator("img,script").count()==0 and page.title()!="bad","text became part of the page")

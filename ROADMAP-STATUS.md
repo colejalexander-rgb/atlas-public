@@ -18,18 +18,18 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 
 ## What is next
 
-**The next update of the desktop, then a week of normal use.** Both sprints and the [Orbit redesign](process/specs/ORBIT-01.md) of 30 December 2026 are merged and installed. What was merged in the night after them is not. The owner decides on one list of steps, which was rehearsed on 31 December on Linux with made-up records. That list stops at commit 27fda1212c0d, so pull requests 124, 128 and 129 come with the update after it. After it come the week that decides milestone 2 and the night off that milestone 1 still needs.
+**A week of normal use.** It decides milestone 2. Milestone 1 still needs the night off. Both sprints, the [Orbit redesign](process/specs/ORBIT-01.md) and what was merged in the night to 31 December 2026 are installed, up to commit 7b4ade9cb370. New versions now reach the desktop by the updater ([UPDATE-01](process/specs/UPDATE-01.md)): by itself while nobody uses Atlas, or at the owner's press. One that changes stored data, the container's settings or a program on the desktop always waits for that press.
 
-| Merged in the night to 31 December 2026 | Specs | Waits for |
+| Installed on 31 December 2026 | Specs | Waits for |
 |---|---|---|
-| Job Search from the daily picks to an offer, with the owner's limits, where Atlas looks, a job added by hand and what gets answers | [JOB-12](process/specs/JOB-12.md) to [JOB-20](process/specs/JOB-20.md) | The update, then the owner's own records |
-| More employer sites | [JOB-11](process/specs/JOB-11.md) | The update, then a first look at the two systems that could not be read from the cloud |
-| Finance: left per day, months, subscriptions, loans, and the weeks a bank missed | [FIN-08](process/specs/FIN-08.md) to [FIN-13](process/specs/FIN-13.md), [SUBS-02](process/specs/SUBS-02.md) | The update, then the owner's own records |
-| Income experiments on one page | [INCOME-03](process/specs/INCOME-03.md) to [INCOME-06](process/specs/INCOME-06.md) | The update, then a first real item |
-| The agent team on named projects, two advisors, and proof of what an agent changed | [TEAM-01](process/specs/TEAM-01.md), [TEAM-02](process/specs/TEAM-02.md), [ADVISE-01](process/specs/ADVISE-01.md), [BOX-02](process/specs/BOX-02.md), [TEAM-03](process/specs/TEAM-03.md) | The owner's setup, sign-in and yes at the computer before the loop starts a real AI |
-| The code in smaller parts, speed with years of data, and every page checked in Safari's engine | [REF-01](process/specs/REF-01.md), [SPEED-01](process/specs/SPEED-01.md), [SAFARI-01](process/specs/SAFARI-01.md) | The update |
+| Job Search from the daily picks to an offer, with the owner's limits, where Atlas looks, employers from a public list, a job added by hand and what gets answers | [JOB-12](process/specs/JOB-12.md) to [JOB-21](process/specs/JOB-21.md) | A week with the owner's own records |
+| More employer sites | [JOB-11](process/specs/JOB-11.md) | A first look at the two systems that could not be read from the cloud |
+| Finance: left per day, months, subscriptions, loans, the weeks a bank missed, and a failed bank sync that says why | [FIN-08](process/specs/FIN-08.md) to [FIN-15](process/specs/FIN-15.md), [SUBS-02](process/specs/SUBS-02.md) | A week with the owner's own records |
+| Income experiments on one page | [INCOME-03](process/specs/INCOME-03.md) to [INCOME-06](process/specs/INCOME-06.md) | A first real item |
+| The agent team on named projects, two advisors, and proof of what an agent changed | [TEAM-01](process/specs/TEAM-01.md), [TEAM-02](process/specs/TEAM-02.md), [ADVISE-01](process/specs/ADVISE-01.md), [BOX-02](process/specs/BOX-02.md) | The version with TEAM-03, then the owner's setup, sign-in and yes at the computer |
+| The code in smaller parts, speed with years of data, and every page checked in Safari's engine | [REF-01](process/specs/REF-01.md), [SPEED-01](process/specs/SPEED-01.md), [SAFARI-01](process/specs/SAFARI-01.md) | A real iPhone |
 
-**Built and off.** Each needs its own yes from the owner, after the update.
+**Built and off.** Each needs its own yes from the owner.
 
 | What | Spec | What it still needs |
 |---|---|---|
@@ -37,9 +37,8 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | An encrypted copy in Google Drive | [SAFE-02](process/specs/SAFE-02.md) | The owner's password and Google connection |
 | Allowance readings | [FUEL-03](process/specs/FUEL-03.md) | One reading compared with the real accounts |
 | NextDNS counts | [NET-02](process/specs/NET-02.md) | A key and one task |
-| LinkedIn and Indeed | [JOB-10](process/specs/JOB-10.md) | Built with JobSpy in a container of its own, off. Next: an update that contains it, then the trial |
+| LinkedIn and Indeed | [JOB-10](process/specs/JOB-10.md) | The trial on the desktop. The program has a container of its own |
 | Surplus auctions | [INCOME-05](process/specs/INCOME-05.md) | The owner's key |
-| The updater | [UPDATE-01](process/specs/UPDATE-01.md) | A version of the desktop that has the fixes of pull request 129, then a trial on Windows |
 
 Open beside this:
 
@@ -242,7 +241,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 
 | App | Mark | Note |
 |---|---|---|
-| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). It picks up to five jobs a day, shows them one at a time and shows where each application stands (JOB-12). The owner changes pay, drive, years and titles on the page, and the picks follow (JOB-13). One page per job says which resume fits, holds answers to copy, keeps the posting as it read and has a follow-up note ready (JOB-14). The owner adds a job by its link or by typing it (JOB-16). Each application holds its interviews, what to get ready for them and an offer, which stands beside what goes out each month (JOB-18). One page adds up which applications were answered, and by what (JOB-19). One page lists the employers and searches that Atlas reads, and changes them (JOB-20). An employer can be picked by name from a public list (JOB-21). Local jobs get a list of their own by the older app's rules (JOB-22). Atlas can fetch new postings itself, judges them by the older app's rules (JOB-03, JOB-07) and rates them without AI (JOB-09). The made-up demo with follow-ups shows for every other sign-in |
+| Job Search | simulated | The owner's postings, ratings and decisions from the older app, searched and read on the page (JOB-04, JOB-05). The owner changes a decision there, with a history and undo, and an import keeps it (JOB-06). It picks up to five jobs a day, shows them one at a time and shows where each application stands (JOB-12). The owner changes pay, drive, years and titles on the page, and the picks follow (JOB-13). One page per job says which resume fits, holds answers to copy, keeps the posting as it read and has a follow-up note ready (JOB-14). The owner adds a job by its link or by typing it (JOB-16). Each application holds its interviews, what to get ready for them and an offer, which stands beside what goes out each month (JOB-18). One page adds up which applications were answered, and by what (JOB-19). One page lists the employers and searches that Atlas reads, and changes them (JOB-20). An employer can be picked by name from a public list (JOB-21). Local jobs get a list of their own by the older app's rules (JOB-22). The open pick stands beside the list, and everything that can be changed on a page is under one Settings tab (JOB-23). Atlas can fetch new postings itself, judges them by the older app's rules (JOB-03, JOB-07) and rates them without AI (JOB-09). The made-up demo with follow-ups shows for every other sign-in |
 | GigCheck | simulated | Set aside for now. Offer check, a forecast compared with the finished shift, and the older app's shift log, week and settings with their own screens (GIG-02, GIG-03). The code stays |
 | Finance | simulated | The older app's records on the page: net worth, accounts, spending, what needs attention, transactions, bills, budget and runway (FIN-01 to FIN-05). What is left per day, the run rate and daily spending come first, then the record by month with the savings rate (FIN-08 to FIN-10). Subscriptions, price rises and charges that are easy to have forgotten have a card (SUBS-01, SUBS-02). After the budget come when each loan is paid off and the cash with the loans (FIN-11). The owner changes the records with undo (FIN-07), and the bank can update them through SimpleFIN Bridge (FIN-06). The made-up demo shows for every other sign-in |
 | Host Metrics | simulated | Days and weeks, gaps shown. Windows readings blocked: desktop |

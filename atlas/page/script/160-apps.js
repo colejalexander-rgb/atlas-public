@@ -22,7 +22,7 @@ async function loadApps(){
  if(current!==session||appsLoaded)return
  appsLoaded=true
  const owner=overview.identity.scopes.includes('owner'),j=a.jobs,g=a.gigcheck,f=a.finance,r=f.reconciliation,late=(f.bills||[]).filter(b=>['missing','differs'].includes(b.status)),pages={
-  'Job Search':owner?[ownerBox,jobDay,allJobs]:[facts([['Tracked',j.tracked],['Applied',j.applied],['Overdue on '+j.as_of,j.overdue.length],['Due today',j.due_today.length]]),
+  'Job Search':owner?[jobDay,allJobs]:[facts([['Tracked',j.tracked],['Applied',j.applied],['Overdue on '+j.as_of,j.overdue.length],['Due today',j.due_today.length]]),
    ...j.overdue.map(d=>followUp('Overdue: ',d)),...j.due_today.map(d=>followUp('Due today: ',d)),...(j.due.length?[]:[el('p','No follow-ups are due by '+j.as_of+'.')]),
    ...j.list.map(x=>item(x.title,x.score==null?x.lane:x.lane+' · '+x.score,x.company+' · '+x.stage+' · '+(x.salary_max==null?'pay unknown':usd(x.salary_min*100)+' to '+usd(x.salary_max*100)),x.profiles?.length?'Fits: '+x.profiles.join(', '):'Fits no saved profile',[...x.reasons,...x.warnings].join(', '))),
    ...(j.weeks||[]).map(w=>item('Week of '+w.week_of,w.rate_pct+'% answered',w.answered+' of '+many(w.applications,'application')))],
