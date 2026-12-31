@@ -6,8 +6,9 @@ function finPace(f,newest){
   try{p=FinancePace.pace(fin.files,own,{now})}catch(e){if(!own)throw e;p=FinancePace.pace(fin.files,null,{now})}
   const age=newest?'From records up to '+dayText(newest)+' · '+(newest===p.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.'
   // As for the budget: a month the records do not reach is not a month with its whole limit left.
-  const month=p.today.slice(0,7),left=p.left.value&&newest<month?{value:null,doubts:[],unknown:['The records end before '+monthText(month)+'.']}:p.left
   const first=f.transactions.reduce((least,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<least?r.date:least,p.today)
+  const month=p.today.slice(0,7),gap=newest<month?'The records end before '+monthText(month)+'.':first>month+'-01'?'The records start on '+dayText(first)+', after this month began.':''
+  const left=p.left.value&&gap?{value:null,doubts:[],unknown:[gap]}:p.left
   // After the newest posted row nothing is known, also when a purchase is pending on a later day.
   const days=(p.daily.value?.days||[]).map(d=>d.date>newest?{...d,waiting:true,spent:null,everyday:null,bills:null}:d)
   return [finPair(finPaceCard('Left per day',left,age,v=>finLeft(v,days.at(-1))),finPaceCard('Run rate',p.runRate,age,v=>finRate(v,first))),finDaily(f,p.daily,days,age)]
@@ -22,11 +23,11 @@ function finLeft(v,today){
  const cut=n=>Math.round(n*100)/100,past=cut(v.spent+v.pending-v.limit),go=many(v.days,'day')+' to go, with today.'
  const day=v.days===1?'Today is the last day of the month.':'For each of the '+v.days+' days up to '+dayText(v.until)+', with today.'
  const share=v.leftToday<0?dollars(-v.leftToday)+' over today’s share':dollars(v.leftToday)+' of today’s share is left'
- const spent=v.today>0?share+', after '+dollars(v.today)+' today.':v.today<0?dollars(-v.today)+' more came back than was spent today.':today?.ids.length&&!today.bills?'Everyday spending today comes to $0.00.':'No everyday spending yet today, as far as the records say.'
+ const spent=v.today>0?share+', after '+dollars(v.today)+' today.':v.today<0?dollars(-v.today)+' more came back than was spent today.':today?.ids.length?'Everyday spending today comes to $0.00.':'No everyday spending yet today, as far as the records say.'
  const paid=today?.bills>0?' '+dollars(today.bills)+' of commitments was paid today.':''
  // Money that is only kept back is not spent, so that is a shortfall and not a limit that was passed.
  const [head,line]=!v.over?[dollars(v.perDay)+' a day',day+' '+spent+paid]:past>0?[dollars(past)+' over the limit','Nothing is left of this month’s limit. '+go]
-  :[dollars(v.over)+' short','The limit is not passed: '+dollars(cut(v.limit-v.spent-v.pending))+' of it is not spent. What is still to come'+(v.buffer?' and your safety buffer need':' needs')+' more than that. '+go]
+  :[dollars(v.over)+' short','The limit is not passed: '+(past?dollars(-past)+' of it is not spent':'all of it is spent')+'. '+(v.heldTotal&&v.buffer?'What is still to come and your safety buffer need':v.buffer?'Your safety buffer needs':'What is still to come needs')+' more than that. '+go]
  return [finPlanBig(head),el('p',line),
   facts([['Left this month',dollars(v.left)],['Monthly limit',dollars(v.limit)],['Spent so far',dollars(v.spent)],['Pending',dollars(v.pending)],['Still to come',dollars(v.heldTotal)],...(v.buffer?[['Safety buffer',dollars(v.buffer)]]:[])]),
   el('p','Kept back is only what you entered as a commitment or a bill, not a charge that Atlas found by itself.'),
@@ -39,9 +40,11 @@ function finRate(v,first){
  // A falling difference is less money kept, so it is said that way and not as good or bad.
  const way=(name,h)=>name+(h.way==='steady'?' is steady':' is '+h.way+' '+dollars(Math.abs(h.change)))
  const heads=v.heading?rows.map(([name,key])=>way(name,v.heading[key])).join('. ')+', compared with '+(b.months===1?'the month before':'the average of the '+b.months+' months before')+'.':'Which way it is heading is not known: the records do not hold a whole month before it.'
+ // Nothing of the month is here, so not even its zeros are known.
+ if(first>m.to)return [finPlanBig('Not known'),el('p','The records start on '+dayText(first)+', after the month up to '+dayText(m.to)+' that this would show.')]
  // Records that start inside the month do not say what a month costs.
  const amount=m.out<0?dollars(-m.out)+' more came back than went out':dollars(m.out)+(short?' so far':' a month'),since=dayText(short?first:m.from)+' to '+dayText(m.to)
- return [finPlanBig(short&&first>m.to?'Not known':amount),el('p',short?'This is not a whole month: the records start on '+dayText(first)+'. '+(first>m.to?'':'It is from '+since+'. '+dollars(m.in)+' came in.'):(m.out<0?'From ':'What went out from ')+since+'. '+dollars(m.in)+' came in.'),table,el('p',heads),
+ return [finPlanBig(amount),el('p',short?'This is not a whole month: the records start on '+dayText(first)+'. It is from '+since+'. '+dollars(m.in)+' came in.':(m.out<0?'From ':'What went out from ')+since+'. '+dollars(m.in)+' came in.'),table,el('p',heads),
   facts([['Everyday',dollars(m.everyday)],['Commitments',dollars(m.bills)],['Loan payments',dollars(m.loans)],...(!v.entered?[]:[['Income you entered',dollars(v.entered)+' a month']])]),
   el('p','Card payments and transfers are not in it. What was bought with a card is.'),
   ...(v.months.length>1?[finFold('The months compared',...[...v.months].reverse().map(x=>item(dayText(x.from)+' to '+dayText(x.to),dollars(x.out),dollars(x.in)+' in · '+(x.net<0?dollars(-x.net)+' more out than in':dollars(x.net)+' more in than out'))))]:[])]
@@ -85,6 +88,6 @@ function finBars(f,v,all){
  plot.onkeydown=e=>{const now=at(),to={ArrowLeft:now-1,ArrowDown:now-1,ArrowRight:now+1,ArrowUp:now+1,PageDown:now-7,PageUp:now+7,Home:0,End:n-1}[e.key];if(to!==undefined){e.preventDefault();show(to)}}
  const frame=el('div',''),ends=el('div','');frame.className='loc';frame.append(plot);ends.className='row';ends.append(el('small',dayText(days[0].date)),el('small',dayText(days.at(-1).date)))
  const waits=days.filter(d=>d.waiting).length,early=days.filter(d=>d.before).length
- return [frame,ends,read,el('p','Each bar is everyday spending.'+(v.month?' The dashed line is the 30-day average.':'')+' Your commitments and pending purchases are given in words.'+(early?' '+(early===1?'The first day is':'The first '+early+' days are')+' before the first record.':'')+(waits?' '+(waits===1?'Nothing is posted yet for the last day.':'Nothing is posted yet for the last '+waits+' days.'):'')+(early||waits?' A grey foot marks a day without records.':'')),
+ return [frame,ends,read,el('p','Each bar is everyday spending.'+(v.month?' The dashed line is the 30-day average.':'')+' Your commitments and pending purchases are given in words.'+(early?' '+(early===1?'The first day is':'The first '+early+' days are')+' before the first record.':'')+(waits?' '+(waits===1?'Nothing is posted yet for the last day.':'Nothing is posted yet for the last '+waits+' days.'):'')+(early||waits?' A low foot marks a day without records.':'')),
   bought,finFold('Spending day by day',...[...days].reverse().map(d=>item(dayText(d.date),d.spent!==null?dollars(d.spent):d.waiting?'nothing posted':'no records',d.ids.length||d.spent===null?parts(d):'')))]
 }

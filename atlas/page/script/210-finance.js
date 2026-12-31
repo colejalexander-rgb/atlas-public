@@ -317,7 +317,7 @@ function finPlanWhy(part,where='this card'){
  const setting=t=>/^(words|profile|plan)\.\w+$/.test(t),names=part.unknown.filter(setting),other=part.unknown.filter(t=>!setting(t))
  // What would make it known. Each reason has its own way out, and the same one is said once.
  const newer='bring newer finance records into Atlas, from the bank or from the older app',limit='set it with Set the limits, on '+where,list='add or change it under Monthly income and commitments, on this card'
- const way=t=>/^(words|profile|plan)\b/.test(t)?'put the private settings right and store them with atlas/ledger_settings.py':/monthly limit/.test(t)?limit:/commitments are entered|more than one merchant/.test(t)?list:newer
+ const way=t=>/^The records start/.test(t)?'bring in older finance records, or wait for a whole month':/^(words|profile|plan)\b/.test(t)?'put the private settings right and store them with atlas/ledger_settings.py':/monthly limit/.test(t)?limit:/commitments are entered|more than one merchant/.test(t)?list:newer
  const ways=[...new Set(part.unknown.map(way))]
  return [...(names.length?[finList('Not known: '+many(names.length,'private setting is','private settings are')+' missing',names)]:[]),
   ...(!names.length||other.length?finWhy({unknown:other,doubts:part.doubts}):[]),...(ways.length?[el('p','To know it: '+ways.join('; and ')+'.')]:[])]
