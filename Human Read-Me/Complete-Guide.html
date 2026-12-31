@@ -312,7 +312,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </ul>
 <hr />
 <h2 id="2-using-atlas">2. Using Atlas</h2>
-<p><em>Last edited 30 December 2026.</em></p>
+<p><em>Last edited 31 December 2026.</em></p>
 <p>This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.</p>
 <p><strong>In a practice copy you cannot break anything.</strong> Atlas has no connection to a real computer, lamp, bank or AI service. In the Atlas installed on your desktop, these are real: your own records under <strong>Apps</strong>, such as a shift you log or remove, the open changes under <strong>Development</strong>, and any connection you switched on.</p>
 <p>The pictures of Work and Home are from 29 December 2026, so a few newer boxes may be missing from them. The others are newer.</p>
@@ -660,8 +660,9 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </ul>
 <p>The one real item is <strong>Open Chrome Remote Desktop</strong>, an ordinary link to Google's website. <strong>Radio scanner</strong> is empty, because no receiver is connected.</p>
 <h4 id="network">Network</h4>
-<p>This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because no Pi-hole is connected.</p>
-<p>Once one is, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.</p>
+<p>This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because nothing is connected yet.</p>
+<p><strong>NextDNS</strong>, the outside service chosen instead of a Pi-hole for now, can show its counts here too: lookups and blocked names in the last 24 hours, this month's lookups beside the free 300,000, and one line a day. It waits for your yes.</p>
+<p>Once a Pi-hole is connected, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.</p>
 <p>You can practise <strong>Pause blocking for 5 minutes</strong>, <strong>Turn blocking back on</strong>, and adding a website to the allow or block list. Atlas writes down what you asked and sends it nowhere.</p>
 <h4 id="records">Records</h4>
 <p>This is the paper trail.</p>
@@ -1727,4 +1728,4 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Worker.</strong> A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.</p>
 <p><strong>Worktree.</strong> A second working folder for the same repository, so that a worker's changes stay apart from yours.</p>
 </main><a class="top" href="#contents">Contents</a></body></html>
-<!-- made from 2728d389d27eec0e4734c379cf0b433fcde4be0bf784bf3e6566f70405249a6e -->
+<!-- made from da68b5e7ab1450dde9d295f52c99989d4fd53b13789b369801c77e9bb1ac6e8d -->
