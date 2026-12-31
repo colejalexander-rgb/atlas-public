@@ -142,7 +142,7 @@ class Upgrade(ApiCase):
         o = self.get("owner","overview"); self.assertEqual(([l["task"] for l in o["pool"]["leases"]],o["pool"]["slots"]),(["leased"],1))
         self.assertEqual(before,(self.sql("SELECT * FROM worker_leases"),self.sql("SELECT count(*) FROM attempts"),self.sql("SELECT count(*) FROM audit")))
         once = self.dump(); storage._initialized = None; self.get("owner","overview"); self.assertEqual(once,self.dump(),"A second start changes nothing")
-        self.assertEqual({n for n, in self.sql("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='worker_leases' AND sql IS NOT NULL")},{"one_lease_per_task","one_lease_per_worker"})
+        self.assertEqual({n for n, in self.sql("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='worker_leases' AND sql IS NOT NULL")},{"one_lease_per_task","one_lease_per_worker","leases_of_task"})
         self.scoped("new","worker"); self.refused(409,"new","workers/claim",task_id="open",revision=1)
         self.ok("owner","pool",revision=1,slots=2,heavy=1); self.ok("new","workers/claim",task_id="open",revision=1)
         self.clock += 30; self.assertEqual(self.ok("owner","workers/sweep")["tasks"],["leased","open"])
