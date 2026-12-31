@@ -173,7 +173,7 @@
         const next = [...waiting].filter((other) => (pace || other.pace) && (!pace || !other.pace || pace === other.pace) && fits(pace || other.pace, other.charges[0].day - last.day) && within(last.cents, other.charges[0].cents))
           .sort((a, b) => b.charges.length - a.charges.length || Math.abs(a.charges[0].cents - last.cents) - Math.abs(b.charges[0].cents - last.cents))[0];
         // The same price again after a break is the same charge.
-        const again = next ? null : [...waiting].find((other) => pace && other.pace === pace && other.charges[0].cents === last.cents && other.charges[0].day - last.day > pace.max && other.charges[0].day - last.day <= BREAK_DAYS);
+        const again = next ? null : [...waiting].find((other) => pace && other.pace === pace && other.charges[0].cents === last.cents && other.charges[0].day - last.day > pace.max && other.charges[0].day - last.day <= BREAK_DAYS && oneDay(pace, charges) && oneDay(pace, other.charges));
         if (again) { waiting.delete(again); charges.push(...again.charges); broken = true; continue; }
         if (!next) break;
         waiting.delete(next);
