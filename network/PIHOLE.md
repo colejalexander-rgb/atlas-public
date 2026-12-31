@@ -1,6 +1,6 @@
 # Pi-hole: install, check, roll back
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 **Waiting for a computer that is always on.** Atlas runs on the desktop, and the desktop is sometimes off, restarting or busy with a game. If the house asked it for every address, the internet would stop with it. So home ad blocking is not part of the current plan. This guide is for a Linux computer that stays on, set up as in [SETUP.md](../linux/SETUP.md), and is called the server below.
 
@@ -178,4 +178,4 @@ Before Pi-hole exists, leave out the `dns=` line. The server must not use its ow
 
 ## Upgrades
 
-Change the image tag and digest in `network/compose.yaml` on purpose, after reading the release notes. Upgrade at a time when a few minutes without DNS is acceptable. Do not use an automatic updater.
+Change the image tag and digest in `network/compose.yaml` on purpose, after reading the release notes. Upgrade at a time when a few minutes without DNS is acceptable. GitHub may [propose a newer version](../DEVELOPMENT.md#update-proposals) in a pull request. Merging one changes only the file, not a running Pi-hole. Do not use an automatic updater.

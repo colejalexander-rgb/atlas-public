@@ -2,7 +2,7 @@
 import json, os, unittest
 from adapters.jobsearch import posting
 from api_case import ApiCase, lasting
-import app, job_copy, job_decisions, job_list, job_records, job_search, job_store, recovery
+import storage, job_copy, job_decisions, job_list, job_records, job_search, job_store, recovery
 
 T1,T2,T3 = (f"2026-12-{d}T10:00:00+00:00" for d in (10,20,28))
 def blank(kind_,**given): return {**dict.fromkeys(job_records.KINDS[kind_].model_fields),**given}
@@ -181,7 +181,7 @@ class Kept(ApiCase):
         """STORE-7. Missing or wrong ones are named, and the example never stands in."""
         def now(): return self.get("owner","job-search/settings")
         def why():
-            with app.db(False) as c:
+            with storage.db(False) as c:
                 with self.assertRaises(Exception) as e: job_store.settings(c)
             return e.exception.detail
         self.assertEqual(dict(revision=0,settings=None,problem="The Job Search settings are missing"),now()); self.assertIn("missing",why())
@@ -194,7 +194,7 @@ class Kept(ApiCase):
         self.ok("owner","job-search/settings",revision=0,settings=json.dumps(given))
         self.assertEqual(json.dumps(given),json.dumps(now()["settings"]),"The first job family wins, so the order is kept")
         self.assertIn("changed",self.refused(409,"owner","job-search/settings",revision=0,settings=json.dumps(own())))
-        with app.db(False) as c: self.assertEqual(given,job_store.settings(c))
+        with storage.db(False) as c: self.assertEqual(given,job_store.settings(c))
         self.sql("UPDATE job_settings SET data=replace(data,'\"floor\"','\"flour\"')")
         self.assertIn("pay lacks floor",now()["problem"]); self.assertIsNone(now()["settings"]); self.assertIn("no longer fit",why())
     def test_a_recovery_copy_keeps_them(self):

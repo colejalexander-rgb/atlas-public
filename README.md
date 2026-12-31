@@ -1,6 +1,6 @@
 # Atlas
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Atlas continues all software developed by the owner and hosts future development and experiments. Its web page is the portal, called Relay until 30 December 2026. [Acceptance criteria](SPEC.md#continuity-01-v1) define when a legacy workflow can retire.
 
@@ -42,7 +42,7 @@ Without Docker, change into the atlas folder inside the repository and run pytho
 
 ## Pinned versions
 
-The container base image, the CI actions and every Python package are pinned, so a rebuild gives the same result. Pins do not update themselves. About once a month, and when a security notice affects one, refresh them on a branch: `docker buildx imagetools inspect python:3.12-slim` prints the current image digest, and atlas/requirements.txt says how to refresh packages. Run every gate before using the result.
+The container base image, the CI actions and every Python package are pinned, so a rebuild gives the same result. Pins do not update themselves. GitHub [proposes newer versions](DEVELOPMENT.md#update-proposals) as pull requests, once a month or once a quarter, and nothing changes until one is merged. To do it by hand, `docker buildx imagetools inspect python:3.12-slim` prints the current image digest, and atlas/requirements.in says how to refresh packages.
 
 ## Source map
 

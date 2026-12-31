@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 A place to try ways of earning money, cheaply and honestly. An experiment starts on paper, has a rule for continuing and a rule for stopping, and leaves a result either way.
 
@@ -58,13 +58,24 @@ The $25.00 is the hourly target GigCheck already uses, before tax. The other lim
 
 ## Rules for every experiment
 
-1. One in the paper stage at a time.
+1. On paper at once: one that needs your time, and up to two that do not. The register in this folder still holds only one.
 2. The question, continue rule and stop rule are written before the first number.
 3. A stopped experiment keeps its result. A clear no is worth having.
 4. There is no "live" stage yet. Real money, even a small amount, needs a new decision by Cole and a change to this folder.
 5. No names, addresses, account details or passwords in these files.
 
 When one ends, add a line to its `results` in register.json, such as `{"date": "2027-01-20", "text": "2 of 20 passed. Stopped."}`, and change its stage. `python lab.py` lists everything and refuses a register that breaks these rules.
+
+## What every experiment shares
+
+[shared.py](shared.py) holds what any experiment needs, so that the next one does not need its own copy ([INCOME-03](../process/specs/INCOME-03.md)):
+
+- **Limits.** How many records finish it, how many must pass, your minutes, the end date and, where it fits, an hourly target. The budget is 0.
+- **Rules that lock.** Each record is marked with the rules it was made under. Change a rule and the count starts again.
+- **Records.** A date, a source and who entered it. What an agent enters never counts.
+- **One verdict.** Keep going, stop or promising, always worked out the same way.
+
+Retail arbitrage gives the same answer through it as through `lab.py`. Atlas keeps your own experiments with these rules ([INCOME-04](../process/specs/INCOME-04.md)). There is no page for them yet, and they have only seen made-up data.
 
 ## Later
 

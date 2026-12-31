@@ -1,8 +1,8 @@
 """What the Job Search page reads, and the owner's settings. Only the owner's sign-in gets an answer.
 
 The job modules use each other in one direction, the later the earlier: job_store.py (tables and rows), job_list.py (every posting
-with its status, rating and pay), job_decisions.py (what the owner changes), then this file and job_copy.py (records from the
-older app). job_fetch.py finds and rates new postings and needs job_store.py only.
+with its status, rating and pay), job_decisions.py (what the owner changes), then this file, job_copy.py (records from the
+older app) and job_day.py (what is asked of the owner today). job_fetch.py finds and rates new postings and needs job_store.py only.
 """
 import json
 from datetime import date
@@ -13,7 +13,7 @@ import core, job_records
 from adapters.jobsearch import rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
-from job_list import listed, reasons, shown
+from job_list import is_weak, listed, reasons, shown
 from job_records import KINDS, STATUSES
 from job_store import rows, saved, words_of
 
@@ -27,6 +27,7 @@ class Find(Request):
     words:str=Field(default="",max_length=200)
     status:Literal[("",*STATUSES,"hidden","none","differs")]=""
     order:Literal["best","newest"]="best"
+    weak:bool=True         # False leaves out what is rated "skip" or was dropped, unless something is looked for (JOB-12)
     start:int=Field(default=0,ge=0,le=1_000_000,strict=True)
 
 @router.get("")
@@ -85,11 +86,13 @@ def find(req:Find,authorization:str|None=Header(None)):
         statuses = {}
         for p in every: statuses[p["status"]] = statuses.get(p["status"],0)+1
         found = [p for p in every if (not req.status or (p["differs"] if req.status=="differs" else p["status"]==req.status)) and all(w in f"{p['title']} {p['company']} {p['location'] or ''}".casefold() for w in typed)]
+        weak = sum(map(is_weak,found)) if not (req.weak or typed or req.status not in ("","none")) else 0
+        if weak: found = [p for p in found if not is_weak(p)]
         found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True)
         if req.order=="best": found.sort(key=lambda p:-1 if p["rank"] is None else p["rank"],reverse=True)
         last = c.execute("SELECT as_of,finished FROM job_import WHERE one=2").fetchone()
         hiding = hidings(c)
-        return dict(held=len(every),found=len(found),start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,differs=sum(p["differs"] for p in every),
+        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,differs=sum(p["differs"] for p in every),
             newest=max((p["first_seen"] for p in every),default=None),as_of=last and last[0],finished=last and last[1])
 
 @router.get("/settings")

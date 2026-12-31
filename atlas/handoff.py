@@ -1,8 +1,9 @@
 """Stage a manually downloaded note for review. Never execute or merge it."""
 import sys, re
 from pathlib import Path
-from app import db
+import app   # names every table, which the database needs before it opens
 import screen
+from storage import db
 
 def parse(text,new=True):
     """`new` is False for a note already in the inbox, which must stay readable."""

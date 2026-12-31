@@ -3,7 +3,7 @@ import os, sqlite3, unittest
 from concurrent.futures import ThreadPoolExecutor
 from old_database import SQL
 from api_case import ApiCase
-import app, recovery
+import storage, recovery
 
 DAY = 86400
 class Pool(ApiCase):
@@ -115,7 +115,7 @@ class Pool(ApiCase):
         for id in "abc": self.new(id)
         a,_ = self.lease("ann","a"),self.lease("ben","b"); self.ok("owner","controls/stop"); self.assertEqual(self.pool_as_owner()["busy"],0)
         self.assertEqual((self.finish("ann",a).status_code,self.post("cat","workers/claim",task_id="c",revision=1).status_code),(403,403))
-        app._initialized = None; self.assertEqual(self.post("cat","workers/claim",task_id="c",revision=1).status_code,403)
+        storage._initialized = None; self.assertEqual(self.post("cat","workers/claim",task_id="c",revision=1).status_code,403)
         self.ok("owner","controls/resume",revision=2); self.lease("cat","c"); self.assertEqual((self.outcomes("a"),self.outcomes("b")),(["interrupted"],["interrupted"]))
     def pool_as_owner(self): return self.get("owner","overview")["pool"]
 
@@ -141,7 +141,7 @@ class Upgrade(ApiCase):
         self.old(); before = self.sql("SELECT * FROM worker_leases"),self.sql("SELECT count(*) FROM attempts"),self.sql("SELECT count(*) FROM audit")
         o = self.get("owner","overview"); self.assertEqual(([l["task"] for l in o["pool"]["leases"]],o["pool"]["slots"]),(["leased"],1))
         self.assertEqual(before,(self.sql("SELECT * FROM worker_leases"),self.sql("SELECT count(*) FROM attempts"),self.sql("SELECT count(*) FROM audit")))
-        once = self.dump(); app._initialized = None; self.get("owner","overview"); self.assertEqual(once,self.dump(),"A second start changes nothing")
+        once = self.dump(); storage._initialized = None; self.get("owner","overview"); self.assertEqual(once,self.dump(),"A second start changes nothing")
         self.assertEqual({n for n, in self.sql("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='worker_leases' AND sql IS NOT NULL")},{"one_lease_per_task","one_lease_per_worker"})
         self.scoped("new","worker"); self.refused(409,"new","workers/claim",task_id="open",revision=1)
         self.ok("owner","pool",revision=1,slots=2,heavy=1); self.ok("new","workers/claim",task_id="open",revision=1)
@@ -150,8 +150,8 @@ class Upgrade(ApiCase):
         for change in ("UPDATE tasks SET status='ready' WHERE id='leased';","DELETE FROM attempts WHERE task='leased';"):
             with self.subTest(change):
                 if os.path.exists(self.path): os.unlink(self.path)
-                app._initialized = None; self.old(change); before = self.dump()
-                with self.assertRaises(RuntimeError), app.db(): pass
+                storage._initialized = None; self.old(change); before = self.dump()
+                with self.assertRaises(RuntimeError), storage.db(): pass
                 self.assertEqual(before,self.dump())
 
 if __name__=="__main__": unittest.main()
