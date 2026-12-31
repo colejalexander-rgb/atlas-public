@@ -25,9 +25,18 @@ TRIES = 10              # at putting old data back, before it is left to a perso
 JOBS = ("portable","docker","browser")
 WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
-# What runs on the computer itself, outside the container. test_updater.py fails when one of these uses a file that is not here.
-PROGRAMS = re.compile(r"(install|linux)/([^/]+/)*(?!test_)[^/]+\.(py|ps1|sh)|atlas/(acceptance|agents|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+")
-SETTINGS = re.compile(r"(atlas/)?compose[^/]*\.ya?ml|atlas/Dockerfile")
+# What runs on the computer itself, outside the container: all of install/ and linux/, and these. test_updater.py fails when a
+# program there uses a file that is not here.
+PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
+ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
+SETTINGS = re.compile(r"(atlas/)?((docker-)?compose[^/]*\.ya?ml|\.env)|atlas/Dockerfile",re.I)
+def program(path):
+    """Whether this runs on the computer, or Python there would load it in place of what does: a file or folder in atlas/ with the
+    name of one of these programs or of a module of Python's own. Windows does not tell big letters from small ones."""
+    path = path.casefold(); top,_,rest = path.partition("/"); name = rest.split("/")[0].split(".")[0]
+    if top in ("install","linux"): return not ASIDE.fullmatch(path)
+    return bool(PROGRAMS.fullmatch(path)) or top=="atlas" and not rest.endswith(".md") and (name in PYTHONS or "/" in rest and bool(PROGRAMS.fullmatch(f"atlas/{name}.py")))
+PYTHONS = {n.casefold() for n in sys.stdlib_module_names}
 
 # Both run on the volume while Atlas is stopped, in the image that ran before. The word they get names this one update.
 # Each can be run again after being cut off, and neither ever replaces or removes what a failed version wrote.
@@ -117,7 +126,7 @@ class Code:
             lines = [x.strip() for x in one.strip().splitlines() if x.strip()]
             if lines: out.append((lines[1] if len(lines)>1 and lines[0].startswith("Merge pull request") else lines[0])[:300])
         return out
-def holds(files): return [name for name,shape in (("settings",SETTINGS),("programs",PROGRAMS)) if any(shape.fullmatch(f) for f in files)]
+def holds(files): return [name for name,of in (("settings",lambda f:SETTINGS.fullmatch(f)),("programs",program)) if any(map(of,files))]
 
 def ask(path):
     """One question to GitHub. No key, no proxy settings and no redirects."""
@@ -328,10 +337,13 @@ class Turn:
         """The old version with the database it had. Anything that fails here is tried again by the next turn."""
         n = self.note; self.keep(tries=n["tries"]+1,tried=now(),back=why)
         if n["tries"]==1 or detail!=n.get("said"): self.keep(said=detail); self.log(f"Going back to {n['old'][:12]}: {detail}")
-        self.put_back(); docker("tag",n["image"],self.atlas.tag("latest"))
-        if n["stopped"] and (n["opened"] or not self.atlas.runs(n["image"])):
-            self.atlas.compose("stop")
-            if n["opened"]: self.atlas.volume_run(THAW,n["name"]); self.keep(opened=False)
+        # latest names the old version only once its database is back. Whatever starts Atlas in between, by itself or by hand, then
+        # starts the version that wrote the database that is there.
+        self.put_back(); opened = n["opened"]
+        if opened: self.atlas.compose("stop"); self.atlas.volume_run(THAW,n["name"]); self.keep(opened=False)
+        docker("tag",n["image"],self.atlas.tag("latest"))
+        if n["stopped"] and (opened or not self.atlas.runs(n["image"])):
+            if not opened: self.atlas.compose("stop")
             self.atlas.up()
             if not self.atlas.answers(): raise RuntimeError("The version before does not answer")
         self.finish("went-back",n["new"],why,"The version before runs again",final=True); self.state.journal.unlink()

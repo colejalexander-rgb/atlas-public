@@ -28,7 +28,8 @@ class FakeAtlas:
         else: self.data = self.saved
         return '{"gig_shifts": 1}'
     def up(self):
-        self.live = self.images["latest"]; self.step("up")
+        self.live = self.images["latest"]; assert self.live!=self.first or self.data=="old data", "the old version would open what the new one wrote"
+        self.step("up")
         if self.live!=self.first and self.data=="old data": self.data = "new data"
     def works(self,sha,before): self.step("works"); return "it does not answer" if "check" in self.bad or self.live!=sha else None
     def answers(self,tries=6): return True
@@ -245,11 +246,16 @@ class Rules(unittest.TestCase):
             if p in seen or not p.is_file() or p.name=="app.py": continue      # trial.py loads that inside the image only
             seen.add(p); tree = ast.parse(p.read_text(encoding="utf-8"))
             names = {a.name for n in ast.walk(tree) if isinstance(n,ast.Import) for a in n.names}|{n.module for n in ast.walk(tree) if isinstance(n,ast.ImportFrom) and n.module}
-            todo += [root/f/(n.split(".")[0]+".py") for n in names for f in ("atlas","install","linux")]
-        missing = [p.relative_to(root).as_posix() for p in seen if not u.PROGRAMS.fullmatch(p.relative_to(root).as_posix())]
+            todo += [root/f/(n.split(".")[0]+".py") for n in names for f in ("atlas","install","linux","process")]
+        missing = [p.relative_to(root).as_posix() for p in seen if not u.program(p.relative_to(root).as_posix())]; self.assertIn(root/"process/loc.py",seen)
         self.assertEqual([],missing,"Name it in PROGRAMS in install/updater.py")
         self.assertEqual([],u.holds(["atlas/app.py","README.md","install/test_plan.py","atlas/index.html"])); self.assertEqual(["settings"],u.holds(["compose.yaml"])); self.assertEqual(["settings"],u.holds(["atlas/Dockerfile"]))
         self.assertEqual(["programs"],u.holds(["install/first-job/run.py"])); self.assertEqual(["programs"],u.holds(["atlas/box.Dockerfile"]))
+    def test_a_file_that_takes_the_place_of_a_program_is_held(self):
+        for name in ("atlas/uuid.py","atlas/json/__init__.py","atlas/Json.pyd","ATLAS/loop.py","atlas/recovery/__init__.py","atlas/ctypes/x.pyw","install/ctypes.pyd","install/loc/__init__.py","linux/run.cmd","Install/updater.py","process/loc.py"): self.assertEqual(["programs"],u.holds([name]),name)
+        for name in ("docker-compose.override.yml","atlas/compose.override.yaml","atlas/.env"): self.assertEqual(["settings"],u.holds([name]),name)
+        ours = subprocess.run(["git","ls-files"],cwd=here.parent,capture_output=True,text=True).stdout.split("\n")
+        for name in (n for n in ours if n.startswith(("atlas/page/","atlas/smoke_","atlas/test_","atlas/job_","process/specs/")) or n.endswith(".md") and not n.startswith("atlas/gate/")): self.assertEqual([],u.holds([name]),name)
     def github(self,run=None,**jobs):
         sha = "a"*40; run = dict(dict(id=5,run_number=3,head_sha=sha,event="push",head_branch="main",path=".github/workflows/verify.yml",status="completed",conclusion="success"),**(run or {}))
         found = [dict(name=n,head_sha=sha,status="completed",conclusion=jobs.get(n,"success")) for n in u.JOBS if jobs.get(n,1)]
