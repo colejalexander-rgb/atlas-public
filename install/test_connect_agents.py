@@ -10,7 +10,7 @@ import allowance_reader, connect_agents as c
 ATLAS,OWNER,SIGNIN = here.parent/"atlas","made-up-owner-"*4,"sk-ant-oat01-"+"Zq9"*32
 class Docker:
     """What the setup asks of Docker, with the loop's home behind it."""
-    def __init__(self,case): self.case,self.asked,self.net,self.memory,self.up,self.signins,self.key,self.at,self.slow = case,[],False,4*2**30-2**27,False,None,False,0,2
+    def __init__(self,case): self.case,self.asked,self.net,self.memory,self.up,self.signins,self.key,self.at,self.slow = case,[],False,4*2**30-2**27,False,None,False,0,2; self.kept = False
     def __call__(self,*a,wait=300,shown=False,inside=False,**kw):
         self.asked.append(a); self.last = kw; line = " ".join(a)
         if a[0]=="info": return str(self.memory)
@@ -20,11 +20,11 @@ class Docker:
         if a[:2]==("network","rm"): self.net = False; return ""
         if a[:2]==("compose","up"): self.case.assertIn(c.FILE,self.case.it.files()); self.up = True; return ""
         if a[:2]==("compose","rm"): self.up = False; return ""
-        if a[:2]==("volume","ls"): return "atlas-gate-1"
-        if a==("volume","rm","atlas-gate-1"): return ""
-        if a[:2]==("volume","rm"): self.case.assertFalse(self.up,"a volume in use cannot go"); self.key = False; return ""
+        if a[:2]==("volume","ls"): self.case.assertEqual(a[-1],"name=^atlas_agents-keys$"); return "atlas_agents-keys" if self.kept else ""
+        if a[0]=="run" and "rm" in a:
+            self.case.assertFalse(self.up,"the loop ends first"); self.case.assertEqual(a[-4:],("atlas-agents","-f","/keys/claude","/keys/claude.new")); self.key = False; return ""
         if a[0]=="build": return ""
-        if a[0]=="run": self.case.assertTrue(shown); self.key = self.case.brings; return 0
+        if a[0]=="run": self.case.assertTrue(shown); self.key = self.case.brings; self.kept = True; return 0
         if "/work/signins.new" in line: self.signins = json.loads(kw["input"]); return ""
         if "--look" in a:
             if not self.up: return None

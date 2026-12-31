@@ -219,8 +219,9 @@ class Setup:
     def off_here(self):
         project = self.project()
         if FILE in self.files(): self.docker("compose","rm","-s","-f","agents"); self.name([f for f in self.files() if f!=FILE])
-        self.docker("volume","rm","-f",project+"_agents-keys"); self.docker("network","rm",NET,inside=True)
-        for x in (self.docker("volume","ls","-q","--filter","label=atlas.gate=agent") or "").split(): self.docker("volume","rm",x,inside=True)      # the gateways' own small folders
+        # Only the sign-in itself goes. Nothing in install/ removes a volume (test_rehearse.py), so its empty one stays.
+        if self.docker("volume","ls","-q","--filter",f"name=^{project}_agents-keys$"): self.docker("run","--rm","--pull","never","--network","none","--user","0","--cap-drop","ALL","--security-opt","no-new-privileges","-v",project+"_agents-keys:/keys","--entrypoint","rm",project+"-agents","-f","/keys/claude","/keys/claude.new")
+        self.docker("network","rm",NET,inside=True)
     def off_names(self):
         for part in SCOPES:
             for name in self.fresh("agents-"+part)[1]: self.atlas(f"identities/{name}/revoke",{})

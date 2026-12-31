@@ -58,6 +58,7 @@ class Real(ApiCase):
         self.done("read"); self.loop.checker = "other"; what,why = self.loop.turn(); self.assertEqual(what,"wait"); self.assertIn("Other works on codex",why); self.assertEqual(self.s.sent,[]); self.assertEqual(self.sql("SELECT count(*) FROM task_checks")[0][0],0)
     # An update waits for these too (follow.py)
     def test_an_update_waits_for_a_question_and_a_product_owner(self):
+        for name in ("_page","_sent"): p = patch.object(follow,name,None); p.start(); self.addCleanup(p.stop)      # another test in this program may have been heard a moment ago
         def busy():
             with core.store(False) as c: return follow.working(c)
         self.assertEqual(busy(),[])
