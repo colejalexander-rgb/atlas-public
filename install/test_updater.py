@@ -153,6 +153,11 @@ class Updater(Case):
         self.assertEqual("stuck",self.turn(180)["last"]["outcome"])
         self.assertEqual(["up"],self.atlas.did,"some version has to carry the news")
         self.atlas.bad = set(); t = self.make(); t.by_hand(); self.assertEqual((self.first,self.first,"old data"),self.runs()); self.assertFalse((self.home/"under-way.json").exists())
+    def test_once_a_person_has_settled_it_nothing_keeps_saying_stuck(self):
+        self.commit("a","1"); self.atlas.bad = {"check","thaw"}
+        with self.assertRaises(RuntimeError): self.turn(700,may=True)
+        self.assertEqual("stuck",self.turn(4000)["last"]["outcome"]); self.assertEqual("stuck",self.turn()["last"]["outcome"])
+        self.atlas.bad = set(); (self.home/"under-way.json").unlink(); self.assertIsNone(self.turn()["last"])
     def test_going_back_before_the_new_one_ran_is_never_given_up(self):
         self.commit("a","1"); self.atlas.bad = {"freeze","up"}
         with self.assertRaises(RuntimeError): self.turn(700,may=True)

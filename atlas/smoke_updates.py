@@ -33,17 +33,19 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     assert not page.locator("#ws-content img").count()
     page.get_by_role("button",name="Pull from main",exact=True).focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(400); assert at()=="Pull from main",at()
     page.keyboard.press("Enter"); page.get_by_text("It starts within a minute.",exact=False).wait_for(); assert report()["pull"]["commit"] is None
-    page.get_by_text("You asked for it at").wait_for(); press("Take it back"); page.get_by_role("button",name="Pull from main",exact=True).wait_for(); assert report()["pull"] is None
+    page.get_by_text("You asked for it at").wait_for(); assert comes(at,"Take it back")=="Take it back",at(); page.wait_for_timeout(300); press("Take it back"); page.get_by_role("button",name="Pull from main",exact=True).wait_for(); assert report()["pull"] is None
     # What the owner has to say yes to is named, and the yes counts for that commit alone.
     report(holds=["data","settings","programs"]); check("holds",["This one waits for your yes","how your records are stored","how Atlas is set up","programs that run beside Atlas","Yes, pull from main"])
     press("Yes, pull from main"); page.get_by_text("You asked for it at").wait_for(); pull = report()["pull"]; assert (pull["commit"],pull["accept"])==(NEW,["data","programs","settings"]),pull
-    report(step="preparing"); check("preparing",["a backup, the build and a trial"],["Take it back","Pull from main"])
+    report(step="preparing"); check("preparing",["a backup, the build and a trial"],["Pull from main"]); assert "Take it back" in words()
     report(step="switching"); check("switching",["Atlas restarts now"])
     # Atlas goes away for the switch. That must read as the restart it is.
-    page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); page.get_by_text("It should answer again within a minute or two.",exact=False).wait_for(); page.unroute("**/v1/**")
-    report(installed=NEW,newest=NEW,behind=0,news=[],answered=pull["asked"],last=dict(outcome="updated",commit=NEW,at=now())); check("updated",["Atlas was updated while this page was open.","Load the new page","Last update","worked"],["You asked for it"])
+    page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); page.get_by_text("It is probably restarting with a new version",exact=False).wait_for()
+    page.evaluate("updateLost-=4e5;checkStatus()"); page.get_by_text("longer than an update takes",exact=False).wait_for(); page.unroute("**/v1/**")
+    report(installed=NEW,newest=NEW,behind=0,news=[],answered=pull["asked"],last=dict(outcome="updated",commit=NEW,at=now())); check("updated",["Last update","worked"],["You asked for it"])
+    page.evaluate("checkStatus()"); section(page,"Status"); page.locator("#old").get_by_text("Atlas was updated after this page was opened.",exact=False).wait_for(); page.locator("#old button",has_text="Load the new page").click(); sign_in(page,url); assert not page.locator("#old").is_visible()
     # The switch.
-    press("Switch automatic updates on"); page.get_by_role("button",name="Switch automatic updates off",exact=True).wait_for(); assert ask("updates")["auto"]
+    section(page,"Development"); press("Switch automatic updates on"); page.get_by_role("button",name="Switch automatic updates off",exact=True).wait_for(); assert ask("updates")["auto"]
     report(); check("automatic",["Automatic updates","Now it waits for every page of Atlas to be closed"])
     for name,more,wants,never in (
         ("checks-run",dict(checks="running"),["checks still run","Only a version whose checks passed is installed.","Pull from main"],()),

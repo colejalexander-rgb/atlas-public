@@ -63,6 +63,9 @@ class Updates(ApiCase):
         self.assertIsNone(self.tell(answered=asked["asked"])["pull"]); self.assertIsNone(self.tell()["pull"])
         self.ok("owner","updates/pull"); self.clock += follow.ASKED; self.assertIsNone(self.tell()["pull"])
         self.ok("owner","updates/pull"); self.ok("owner","updates/cancel"); self.assertIsNone(self.tell()["pull"])
+    def test_a_long_build_is_not_silence(self):
+        self.tell(step="preparing"); self.clock += 30*60; self.assertTrue(self.get("owner","updates")["listening"]); self.ok("owner","updates/pull")
+        self.tell(); self.clock += 11*60; self.assertFalse(self.get("owner","updates")["listening"]); self.refused(409,"owner","updates/pull")
     def test_what_is_accepted_counts_for_the_commit_that_was_shown(self):
         self.tell(holds=["data"]); self.refused(409,"owner","updates/pull",accept=["data"]); self.refused(409,"owner","updates/pull",commit=A,accept=["data"])
         self.ok("owner","updates/pull",commit=B,accept=["data"]); self.assertEqual((B,["data"]),(self.tell()["pull"]["commit"],self.tell()["pull"]["accept"]))
