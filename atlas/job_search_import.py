@@ -32,6 +32,9 @@ Taken are the postings the older app kept that are active, and every posting the
 owner's sign-in comes from ATLAS_OWNER_TOKEN, so it is not in the command. Only counts, record IDs and names of settings are printed.
 Running it again adds nothing. A later copy that differs from Atlas is refused unless --update is given. Decisions and answers
 are taken only for postings the owner has not touched in Atlas, with or without it. What was kept is counted and named.
+A posting that an earlier copy gave and this one lacks was closed or screened out there. Atlas keeps it and stops offering it, until
+a later copy or a fetch has it again (JOB-13). When unusually many are missing, the copy may be incomplete, so nothing is changed
+about them unless --accept-missing is given.
 """
 import argparse, hashlib, json, os, re, shutil, sqlite3, sys, tempfile, urllib.parse, uuid
 from contextlib import closing
@@ -173,7 +176,7 @@ def answer(r,also=()):
 def lost(error,what): return Problem((f"{error}. " if isinstance(error,Unclear) else f"Atlas did not answer: {type(error).__name__}. ")+what)
 NO_ANSWER = (httpx.RequestError,Unclear)
 
-def bring(copy,http,token,update=False):
+def bring(copy,http,token,update=False,accept_missing=False):
     """Send the parts, take them all, and compare. http is anything with httpx's get and post."""
     head,name = {"Authorization":"Bearer "+token},uuid.uuid4().hex
     def post(path,also,**body): return answer(http.post("/v1/job-search/"+path,headers=head,json=dict(body,request_id=uuid.uuid4().hex,import_id=name)),also)
@@ -182,7 +185,7 @@ def bring(copy,http,token,update=False):
         for n,records in enumerate(copy.sending(),1): post("import/part",("part",),part=n,records=records)
     except NO_ANSWER as error: raise lost(error,"Nothing was imported. Run it again") from None
     copy.unchanged()
-    try: done = post("import/finish",("added","already","changed"),update=update)
+    try: done = post("import/finish",("added","already","changed"),update=update,**dict(accept_missing=True) if accept_missing else {})      # one that knows it not is not asked
     except NO_ANSWER as error: raise lost(error,"IT IS UNKNOWN WHETHER THE RECORDS WERE STORED. Run it again: nothing is added twice") from None
     kept = []
     try: wrong = differences(copy,lambda path:answer(http.get("/v1/job-search/"+path,headers=head),("rows","after","yours")),kept)
@@ -375,6 +378,7 @@ def run(chosen):
     if chosen.compare_ratings is not None and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
     if chosen.rarity is not None and (not chosen.copy or chosen.url or chosen.compare_ratings is not None or chosen.update or chosen.replace_settings or chosen.replace_searches): raise Problem("--rarity goes with a copy alone. Save the file afterwards with --settings and --url")
     if chosen.check and (not chosen.copy or not chosen.url or chosen.update): raise Problem("--check goes with a copy and --url, and without --update")
+    if chosen.accept_missing and (not chosen.copy or not chosen.url or chosen.check): raise Problem("--accept-missing goes with a copy and --url, and without --check")
     if chosen.searches:
         given = private_searches(chosen.searches)
         unread = {}
@@ -406,17 +410,20 @@ def run(chosen):
         client,token = reach(chosen.url)
         if chosen.check:
             with client as http: return check(copy,http,token)
-        with client as http: done = bring(copy,http,token,chosen.update)
+        with client as http: done = bring(copy,http,token,chosen.update,chosen.accept_missing)
     print(f"{done['added']} added, {done['changed']} changed, {done['already']} already there. Every {'other ' if done.get('names') else ''}row was read back and matches")
     if names := done.get("names"):
         print(f"{done['kept']} decisions and answers kept as you left them in Atlas. The copy has other values for them:\n"+"\n".join("  "+n for n in names))
         if done.get("both"): print(f"{done['both']} of those changed in the older app too. In Atlas, the filter Differs from the older app shows them")
-    if done["only_here"]: print(f"{done['only_here']} postings Atlas already held are not among those of this copy. They stay as they were")
+    if done["only_here"]: print(f"{done['only_here']} postings Atlas already held are not among those of this copy. Nothing about them was deleted")
+    if n := done.get("left"): print(f"{n} of them left the older app's copy, so they were closed or screened out there. Atlas no longer offers those you have not decided about. The filter Left the older app's copy shows them")
+    if n := done.get("back"): print(f"{n} that had left it are back")
+    if n := done.get("missing"): print(f"THE COPY MAY BE INCOMPLETE: it lacks {n} postings that Atlas got from earlier ones. That is unusually many, so Atlas goes on offering them. If the copy is right, run this again with --accept-missing")
 def main(argv=None):
     p = argparse.ArgumentParser(description="Bring the older Job Search app's records or the private settings into Atlas")
     what = p.add_mutually_exclusive_group(required=True)
     what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE"); what.add_argument("--searches",metavar="FILE",nargs="+")
-    p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--check",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
+    p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--check",action="store_true"); p.add_argument("--accept-missing",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
     p.add_argument("--resume",metavar="KIND=FILE",nargs="+"); p.add_argument("--leave-out",metavar="WORD",nargs="+"); p.add_argument("--compare-ratings",metavar="SETTINGS"); p.add_argument("--rarity",metavar="SETTINGS")
     try:
         if run(p.parse_args(argv)) is False: return 1

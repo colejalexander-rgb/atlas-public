@@ -5,13 +5,13 @@ It only reads. What the page asks for and how it is sorted and filtered is in jo
 import json, re
 from adapters.jobsearch.posting import company_key
 from core import fail
-from job_store import about, words_of
+from job_store import about, gone, words_of
 
 UNCOMPARED = "not compared with a resume, so closeness, experience gaps and missing skills are left out"
 SHOWN = """SELECT p.id,p.title,p.company,p.location,p.salary_text,p.salary_min,p.salary_max,p.first_seen,p.last_seen,p.active,p.link_status,p.duplicate_of,d.status,
  r.passed kept,r.rank,r.sal_min,r.sal_max,r.sal_source,r.scored_at,r.ai_scored_at,r.ai_verdict,r.rule_verdict,r.rule_components IS NOT NULL ruled,r.ai_fit IS NOT NULL AND r.components IS NOT NULL ai,f.added=1 own,
- l.passed near,l.score,l.hourly_min,l.hourly_max,l.pay_source,l.scored_at near_at
- FROM job_postings p LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id LEFT JOIN job_fetched f ON f.id=p.id"""
+ l.passed near,l.score,l.hourly_min,l.hourly_max,l.pay_source,l.scored_at near_at,s.absent
+ FROM job_postings p LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_signs s ON s.id=p.id"""
 PER_YEAR = {2080:"hourly",260:"daily",52:"weekly",26:"two-weekly",12:"monthly"}   # how the older app makes pay yearly
 def numbers(wording): return [float(n.replace(",",""))*(1000 if k else 1) for n,k in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*(k\b)?",wording or "",re.I)]
 def worked_from(low,high,wording):
@@ -59,6 +59,7 @@ def shown(c):
         if p["local"]: p.update(by="local",verdict=None,rank=score,rated=near_at)
         else: p.update(by="ai" if ai else ("atlas" if own else "rules") if ruled else None,verdict=by_ai if ai else by_rule if ruled else None,rated=ai and p["ai_scored_at"] or p["scored_at"])
         if p["dropped"]: p.update(verdict=None,rank=None)   # what is left of its rating says nothing
+        p["gone"] = gone(p)      # absent stays beside it: the date of the copy that lacked it, or None
         p["pay"],p["posted_pay"] = pay(p)
         for name in ("ai_scored_at","scored_at","salary_text","salary_min","salary_max","sal_min","sal_max","sal_source","hourly_min","hourly_max","pay_source"): del p[name]
     return found
@@ -75,4 +76,7 @@ def reasons(c,p):
         if p["by"]=="atlas" and "pay meets your target" in p["why"]: p["flags"] = [f for f in p["flags"] if not f.startswith("compromise pay")]
     return p
 def is_weak(p): return p["status"]=="none" and (p["verdict"]=="skip" or p["dropped"])
+def set_aside(p):
+    """One that left the older app's copy (JOB-13) is no longer offered, unless the owner decided about it."""
+    return bool(p["absent"]) and p["status"] in ("none","hidden")
 def listed(c,id): return next((p for p in shown(c) if p["id"]==id),None) or fail(404,"No such posting")

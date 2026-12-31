@@ -341,6 +341,8 @@ To decide about a posting:
 
 What you decide here stays in Atlas. Your older app does not learn of it, so use one of the two for deciding. A newer copy from the older app never replaces what you changed here. If both changed, the posting shows what each one says and Atlas keeps yours. Undo your changes there to take the older app's.
 
+**When a posting is gone from the older app.** The older app closed it or no longer wants it, and Atlas stops offering it. Nothing is deleted, and one you decided about stays where it is. To see the others, choose **Left the older app's copy** under **Your status**. They come back by themselves if a later copy or a fetch has them again. If a copy lacks unusually many, Atlas says so and keeps them all in the list.
+
 **GigCheck** has four parts:
 
 - **Offer** says whether an offer meets your hourly goal, how much time it is worth, and the least pay to ask. Use it only while parked.

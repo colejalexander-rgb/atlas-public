@@ -6,8 +6,11 @@ the last step takes all of them or none. What the owner changed in Atlas wins (J
 Atlas also fetches postings itself (job_fetch.py, JOB-07) and rates them (JOB-09). A posting that the fetch added is
 taken over by the older app's row once, without --update. After that, and for a posting that a copy gave and the fetch has seen since, only
 when each of them looked, and whether it is still listed, may differ without --update.
+
+A posting that a copy gave and a later one lacks is marked as having left the copy (JOB-13). Its row stays as it was.
 """
 import json
+from datetime import datetime, timedelta
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
@@ -19,6 +22,8 @@ from job_store import FIELDS, about
 
 router = APIRouter(prefix="/v1/job-search")
 SAID = dict(decisions=("notes","next_action"),passes=("detail","note"))        # the owner's own words
+OWN_EYES = timedelta(days=2)     # a posting Atlas's fetch found this long before a copy was written has not left. A fetch runs about twice a day
+FEW = 5                          # this many missing are never too many, unless the copy brings no posting at all
 LOOKED = ("last_seen","active","link_status")   # what a fetch writes on a posting it did not add
 
 ImportId = Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_-]+$')
@@ -42,6 +47,7 @@ class Part(Request):
 class Finish(Request):
     import_id:str=ImportId
     update:bool=False
+    accept_missing:bool=False      # the owner says that the copy is whole, however much it lacks
 
 def forget_parts(c):
     c.execute("DELETE FROM job_staged")
@@ -68,10 +74,25 @@ def only_fetched(c):
         # comparison began: then it was an earlier opening (JOB-08). 3, as the fetch wrote nothing on it.
         c.execute("""INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=coalesce((SELECT json_extract(data,'$.since') FROM job_fetch),''))
             ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2""",(staged[key],id))
+        c.execute("INSERT INTO job_signs(id,found) SELECT ?,found FROM job_signs WHERE id=? AND found IS NOT NULL ON CONFLICT(id) DO UPDATE SET found=max(coalesce(found,''),excluded.found)",(staged[key],id))
         if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
             c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
         else:
-            for table in ("postings","ratings","fetched"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
+            for table in ("postings","ratings","fetched","signs"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
+
+def left_the_copy(c,as_of,sure):
+    """Mark what a copy once gave and this one lacks. Returns (how many now, how many came back, how many are missing but
+    too many to believe). What a fetch found itself shortly before the copy was written, or since, is not missing."""
+    here = "SELECT id FROM job_staged WHERE kind='postings'"
+    back = c.execute(f"UPDATE job_signs SET absent=NULL WHERE absent IS NOT NULL AND id IN ({here})").rowcount
+    since = (datetime.fromisoformat(as_of)-OWN_EYES).isoformat(timespec="seconds")
+    # Before there was job_signs only last_seen says when a fetch saw it. It can be the older app's own, which waits two days at most.
+    lost = [id for id, in c.execute(f"""SELECT p.id FROM job_postings p LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_signs s ON s.id=p.id
+        WHERE coalesce(f.added,0)<>1 AND s.absent IS NULL AND coalesce(s.found,CASE f.added WHEN 0 THEN p.last_seen END,'')<? AND p.id NOT IN ({here})""",(since,))]
+    brought = c.execute(f"SELECT count(*) FROM ({here})").fetchone()[0]
+    if lost and not sure and (not brought or len(lost)>=FEW and 3*len(lost)>brought+len(lost)): return 0,back,len(lost)
+    c.executemany("INSERT INTO job_signs(id,absent) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET absent=excluded.absent",[(id,as_of) for id in lost])
+    return len(lost),back,0
 
 @router.post("/import")
 def start(req:Start,authorization:str|None=Header(None)):
@@ -108,7 +129,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         parts,got,counts,as_of = under_way(c,req.import_id)
         staged = {k:0 for k in KINDS}|dict(c.execute("SELECT kind,count(*) FROM job_staged GROUP BY kind"))
         if got!=parts or staged!=json.loads(counts): fail(409,"Parts are missing. Nothing was imported")
-        latest = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
+        latest = c.execute("SELECT as_of,counts FROM job_import WHERE one=2").fetchone()
         fetched = dict(c.execute("SELECT id,added FROM job_fetched"))      # 1: the fetch added it and no copy has held it
         only_fetched(c)
         ours,jobs,news,kept,both = mine(c),touched(c),not latest or as_of>=latest[0],0,0
@@ -140,7 +161,8 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         c.execute("""UPDATE job_ratings SET kw_score=NULL,kw_hits=NULL,kw_missing=NULL,rule_components=NULL,rule_verdict=NULL,rule_why=NULL,rule_why_not=NULL,rule_gaps=NULL,rank=NULL
             WHERE id IN (SELECT id FROM job_fetched WHERE added=1) AND id IN (SELECT id FROM job_staged WHERE kind='postings') AND id NOT IN (SELECT id FROM job_staged WHERE kind='ratings')""")
         c.execute("UPDATE job_fetched SET added=0 WHERE added=1 AND id IN (SELECT id FROM job_staged WHERE kind='postings')")
+        left,back,missing = left_the_copy(c,as_of,req.accept_missing) if news else (0,0,json.loads(latest[1]).get("missing",0))
         forget_parts(c)
-        c.execute("DELETE FROM job_import WHERE one=2"); c.execute("UPDATE job_import SET one=2,finished=?,as_of=?",(core.now(),max(as_of,latest[0]) if latest else as_of))   # an older copy that says the same makes nothing older
-        return dict(added=added,changed=sum(changed.values()),already=sum(staged.values())-added-sum(changed.values())-kept,only_here=alone,**dict(kept=kept,both=both) if kept else {})
+        c.execute("DELETE FROM job_import WHERE one=2"); c.execute("UPDATE job_import SET one=2,finished=?,as_of=?,counts=?",(core.now(),max(as_of,latest[0]) if latest else as_of,json.dumps(dict(json.loads(counts),missing=missing))))   # an older copy that says the same makes nothing older
+        return dict(added=added,changed=sum(changed.values()),already=sum(staged.values())-added-sum(changed.values())-kept,only_here=alone,**dict(kept=kept,both=both) if kept else {},**{k:n for k,n in dict(left=left,back=back,missing=missing if news else 0).items() if n})
     return mutate(authorization,"owner","job-search:import",req,op)

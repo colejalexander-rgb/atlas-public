@@ -20,6 +20,8 @@ router = APIRouter(prefix="/v1/job-search")
 EVERY,PAUSE,DAY,A_DAY = 12*3600,900,86400,8      # seconds between runs by itself and by hand, and the most in a day
 BOARD_GAP = 6*3600                # a remote board is read at most four times a day
 UNSEEN = 30*DAY                   # a posting from a remote board that is not seen this long is no longer listed
+ABSENT = 30                       # nor is one that a company board, not read whole, did not show on this many days it was read (JOB-13)
+AHEAD = 60                        # seconds a noted time may lie ahead. One further on is left from a clock that was wrong
 AGAIN = 7*DAY                     # a dropped posting is judged again after this
 DETAILS = 40                      # full postings asked for, for one source in one run. The rest come next time
 RUN,LOOK = 1800,60                # seconds for a whole run, and between two looks at the clock
@@ -44,7 +46,7 @@ def state(c):
     row = c.execute("SELECT data FROM job_fetch").fetchone()
     return json.loads(row[0]) if row else {}
 def keep(c,data): c.execute("INSERT OR REPLACE INTO job_fetch VALUES(1,?)",(json.dumps(data),))
-def times(data): return [t for t in data.get("times",()) if t>core.now()-DAY]
+def times(data): return sorted(t for t in data.get("times",()) if core.now()-DAY<t<=core.now()+AHEAD)
 def wait(data):
     """The time from which another run may begin."""
     done = times(data)
@@ -68,12 +70,12 @@ def unread(searches):
 
 # ─── One source ──────────────────────────────────────────────────────────────
 def read(site,cfg,web,settings,known,dropped):
-    """(IDs listed, read in full, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
+    """(IDs listed, whether a posting missing from them has closed, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
     IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
-    whole,details = False,{}
+    proves,details = False,{}      # what is asked by words, and a remote board's newest, never show what has closed
     if site in words.SITES: found = words.Found(site,cfg,web,settings["home"]["state"],details)
     elif site in sources.REMOTE_BOARDS: found = sources.REMOTE_BOARDS[site](cfg,web)
-    else: found,whole,details = sources.COMPANY[sources.kind(cfg)](cfg,web)
+    else: found,proves,details = sources.COMPANY[sources.kind(cfg)](cfg,web)
     listed = set()
     def judge(job):
         place = posting.where(job,settings)
@@ -102,12 +104,12 @@ def read(site,cfg,web,settings,known,dropped):
             else: out.append(job.id)
         except sources.BAD: bad += 1
     if site in words.SITES: cut = cut or found.cut
-    return listed,whole and not web.bad and not cut,new,out,left,bad+web.bad,same,cut
+    return listed,proves and not web.bad and not cut,new,out,left,bad+web.bad,same,cut
 def sound(job,made):
     """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
     if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
     json.dumps(made,ensure_ascii=False).encode()
-def lead(c,key): return c.execute("SELECT id,active FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL ORDER BY active DESC,rowid LIMIT 1",(key,)).fetchone()
+def lead(c,key): return c.execute("SELECT id,active FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL ORDER BY active DESC,id IN (SELECT id FROM job_signs WHERE absent IS NOT NULL),rowid LIMIT 1",(key,)).fetchone()
 def repeat(job,settings):
     """The ID under which this job is listed already, or None."""
     with store() as c: found = lead(c,posting.job_key(job,settings))      # waits its turn, as a run is in no hurry
@@ -123,15 +125,21 @@ def rows(job,g,place,key,of,now,listed_at_source):
 def add(c,kind,row):
     names = job_store.FIELDS[kind]
     c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
+def there(c,id):
+    """Note when a fetch found this job, on this posting and the one shown for it. What had left the older app's copy is back (JOB-13)."""
+    c.execute("INSERT INTO job_signs(id,found) SELECT id,? FROM job_postings WHERE id=? OR id=(SELECT duplicate_of FROM job_postings WHERE id=?) ON CONFLICT(id) DO UPDATE SET found=excluded.found,absent=NULL",(moment(),id,id))
 def saw(c,id):
     """Note that a fetch has seen this posting listed and marked it as seen."""
+    there(c,id)
     c.execute("INSERT INTO job_fetched SELECT id,0 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added IN (2,3)",(id,))
 def found(c,id):
     """Note that a fetch found this job and wrote nothing on this posting: it is listed under another ID, or the older
     app found its link closed. It is not a posting that Atlas follows."""
+    there(c,id)
     c.execute("INSERT INTO job_fetched SELECT id,3 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,))
-def apply(c,site,cfg,settings,listed,whole,new,out,same):
-    """Store what one source gave. Nothing of the owner's is written: no decision, answer or change."""
+def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
+    """Store what one source gave. Nothing of the owner's is written: no decision, answer or change. What it did not list
+    has closed if the reading proves that, or if it was last seen before long_ago, which can be None."""
     now,added,closed = moment(),0,0
     # In job_fetched, 1: the fetch added it and no copy has held it. 0: a copy holds it and a fetch saw it listed.
     # 2: a fetch closed a copy's posting that it never saw listed. 3: see found().
@@ -148,15 +156,14 @@ def apply(c,site,cfg,settings,listed,whole,new,out,same):
         row,rating = rows(job,g,place,key,first and first[0],now,not gap(site))
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
-        add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); add(c,"ratings",rating); wrote(job.id,1)
+        add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); add(c,"ratings",rating); wrote(job.id,1); there(c,job.id)
         added += not first
     gone = []
-    if not listed: pass      # a board that answers with nothing may be broken, so it closes nothing
-    elif gap(site):
-        gone = [id for id, in c.execute("SELECT id FROM job_postings WHERE active=1 AND source=? AND last_seen<? AND id IN (SELECT id FROM job_fetched WHERE added<3)",(site,moment(core.now()-UNSEEN)))]
-    elif whole:
-        column,start = sources.scope(cfg)
-        gone = [id for id, in c.execute(f"SELECT id FROM job_postings WHERE active=1 AND source=? AND substr({column},1,?)=?",(site,len(start),start)) if id not in listed]
+    if listed and (proves or long_ago):      # a board that answers with nothing may be broken, so it closes nothing
+        column,start = ("id","") if gap(site) else sources.scope(cfg)
+        # Without proof only what a fetch once found there: the rest is the older app's to follow.
+        late,args = ("",()) if proves else (" AND last_seen<? AND id IN (SELECT id FROM job_fetched WHERE added<3)",(long_ago,))
+        gone = [id for id, in c.execute(f"SELECT id FROM job_postings WHERE active=1 AND source=? AND substr({column},1,?)=?{late}",(site,len(start),start,*args)) if id not in listed]
     for id in gone:
         c.execute("UPDATE job_postings SET active=0 WHERE id=?",(id,)); wrote(id,2); closed += 1
         c.execute("UPDATE job_fetched SET added=0 WHERE id=? AND added=3",(id,))      # found before, and now written on
@@ -219,6 +226,14 @@ def in_turn(sources_planned,turns):
     rank = lambda s:before.index(k) if (k := board(s[1],s[2])) in before else len(before)
     workday = iter(sorted((s for s in sources_planned if s[1]=="workday"),key=rank))
     return [next(workday) if s[1]=="workday" else s for s in sources_planned]
+def days_read(old,asked):
+    """The time of the first reading of each of the last days on which a board was read but not whole, with this one."""
+    old = [t for t in old if t<=moment(core.now()+AHEAD)]
+    return [*old,*([asked] if asked[:10] not in {t[:10] for t in old} else [])][-ABSENT:]
+NOTES = ("boards","days","later","read","turns","words")
+def remember(c,data):
+    """Store the run's notes. rate_found and start write to the same row, so only these."""
+    keep(c,{**state(c),**{k:data[k] for k in NOTES if k in data}})
 def run():
     with store() as c:
         rules,searches = job_store.saved(c),held_searches(c)
@@ -230,7 +245,7 @@ def run():
             keep(c,data)
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
-    web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if t>core.now()}),[],0
+    web,results,added = sources.Web(RUN,{k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+DAY+AHEAD}),[],0
     before,turns,done = data.get("turns",{}),dict(unreached=[],refused=[]),set()
     for name,site,cfg in in_turn(planned(searches),before):
         boards = data.get("boards",{})
@@ -246,13 +261,20 @@ def run():
             with store() as c:
                 known = {id for id, in c.execute("SELECT id FROM job_postings")}
                 dropped = {id for id, in c.execute("SELECT id FROM job_dropped")}
-            listed,whole,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped)
-            sure = gap(site)>0 or sources.alone(cfg,searches["companies"])
+            listed,proves,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped)
+            sure,key = gap(site)>0 or sources.alone(cfg,searches["companies"]),board(site,cfg)
+            proves,days,long_ago = proves and sure,None,None
+            if gap(site): long_ago = moment(core.now()-UNSEEN)
+            elif listed and sure and not proves:
+                days = days_read(data.get("days",{}).get(key,()),asked)
+                if len(days)==ABSENT: long_ago = days[0]
             with store() as c:
-                n,closed = apply(c,site,cfg,settings,listed,whole and sure,new,out,same)
+                n,closed = apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same)
                 result.update(ok=True,why=cut,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
+            if days: data.setdefault("days",{})[key] = days
+            elif listed: data.get("days",{}).pop(key,None)      # nothing is open to doubt
             if not cut and sure:      # when it was read (JOB-08). One read only in part shows nothing about what was not brought
-                reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])
+                reads = data.setdefault("read",{}); old = reads.get(key,[])
                 today = [t for t in old if t[:10]==asked[:10]]
                 reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]
         except sources.Trouble as error:
@@ -274,12 +296,14 @@ def run():
         if gap(site) and web.source: data.setdefault("boards",{})[site] = core.now()
         for limit,seconds in web.asked.items(): data.setdefault("later",{})[limit] = core.now()+seconds
         web.asked.clear()
-        with store() as c: keep(c,{**state(c),**{k:data[k] for k in ("boards","later","read","turns","words") if k in data}})
         results.append(result)
+        try:
+            with store() as c: remember(c,data)
+        except Exception as error: print("Job fetch notes not stored:",type(error).__name__,file=sys.stderr)      # the next source stores them too, or the end
     try: rate_found()
     except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
     with store() as c:
-        data = state(c)
+        remember(c,data); data = state(c)
         # since: the second after the first run finished, so that nothing of that run counts in the comparison (JOB-08).
         keep(c,{**data,"turns":turns,"since":data.get("since") or moment(core.now()+1),"last":dict(at=moment(),added=added,sources=results)})
         note(c,"owner","job-search:fetch",dict(sources=len(results),failed=sum(not r["ok"] for r in results),added=added))

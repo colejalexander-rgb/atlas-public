@@ -99,6 +99,7 @@ KEEP = dict(
     job_searches="The owner's own employers and searches. Fetching stays off until the owner switches it on",
     job_fetch="How the last fetch went, with its times",
     job_fetched="Which postings Atlas fetched itself. It allows nothing",
+    job_signs="When a fetch last found each posting, and which left the older app's copy. It allows nothing",
     job_dropped="IDs of postings the rules dropped, with the date",
     inbox="Notes staged for review. Whether one is stale is worked out when asked",
     ledger_accounts="The owner's own finance records. They allow nothing and hold no sign-in",
@@ -126,7 +127,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_fetch job_fetched job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_fetch job_fetched job_signs job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
