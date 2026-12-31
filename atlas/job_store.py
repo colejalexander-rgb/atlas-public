@@ -60,10 +60,13 @@ def gone(p):
     """Why a posting is not open, or None while it is. The one place that says so (JOB-15). p has active, link_status and absent.
     "left" is not "closed": the older app's copy no longer brings it, which can also mean that it was screened out there."""
     return "closed" if not p["active"] or p["link_status"] in ("closed","broken") else "left" if p["absent"] else None
-def still_open(c,id):
-    """The posting under which a job is listed now, or None: the one shown for it, or else its repeat that was found first (JOB-17). id is the one shown."""
-    found = c.execute("""SELECT p.id,p.active,p.link_status,s.absent FROM job_postings p LEFT JOIN job_signs s ON s.id=p.id WHERE p.id=? OR p.duplicate_of=? ORDER BY p.id<>?,p.first_seen,p.id""",(id,id,id))
-    return next((p[0] for p in found if gone(dict(zip(("active","link_status","absent"),p[1:])))!="closed"),None)
+def postings_of(c,key):
+    """(the posting shown for the job with this key, the one under which it is listed now or None), or None for a job not held (JOB-17).
+    One job can have several postings that repeat no other, as when the older app brings what a fetch had found."""
+    found = [dict(zip(("id","repeat","active","link_status","absent"),r)) for r in c.execute("""SELECT p.id,p.duplicate_of IS NOT NULL,p.active,p.link_status,s.absent FROM job_postings p LEFT JOIN job_signs s ON s.id=p.id
+        WHERE p.dedupe_key=? OR p.duplicate_of IN (SELECT id FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL) ORDER BY s.absent IS NOT NULL,2,p.first_seen,p.rowid""",(key,key))]
+    first,now = next((p for p in found if not p["repeat"]),None),next((p for p in found if gone(p)!="closed"),None)
+    return first and (first["id"],now and now["id"])
 def about(c,kind,row):
     """The job a decision or answer is about, by the first of its copies, or else the employer."""
     job = row["id"] if kind=="decisions" else row["job_id"]

@@ -8,10 +8,10 @@ from core import fail
 from job_store import about, gone, words_of
 
 UNCOMPARED = "not compared with a resume, so closeness, experience gaps and missing skills are left out"
-SHOWN = """SELECT p.id,p.title,p.company,p.location,p.salary_text,p.salary_min,p.salary_max,p.first_seen,p.last_seen,p.active,p.link_status,p.duplicate_of,d.status,
+SHOWN = """SELECT p.id,p.title,p.company,p.location,p.salary_text,p.salary_min,p.salary_max,p.first_seen,p.last_seen,p.active,p.link_status,p.duplicate_of,coalesce(nullif(o1.dedupe_key,''),o1.id,p.id) job,d.status,d.updated_at,
  r.passed kept,r.rank,r.sal_min,r.sal_max,r.sal_source,r.scored_at,r.ai_scored_at,r.ai_verdict,r.rule_verdict,r.rule_components IS NOT NULL ruled,r.ai_fit IS NOT NULL AND r.components IS NOT NULL ai,f.added=1 own,o.at yours,
  l.passed near,l.score,l.hourly_min,l.hourly_max,l.pay_source,l.scored_at near_at,s.absent
- FROM job_postings p LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_signs s ON s.id=p.id LEFT JOIN job_own o ON o.id=p.id AND o.seen=0"""
+ FROM job_postings p LEFT JOIN job_postings o1 ON o1.id=coalesce(p.duplicate_of,p.id) LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_signs s ON s.id=p.id LEFT JOIN job_own o ON o.id=p.id AND o.seen=0"""
 PER_YEAR = {2080:"hourly",260:"daily",52:"weekly",26:"two-weekly",12:"monthly"}   # how the older app makes pay yearly
 def numbers(wording): return [float(n.replace(",",""))*(1000 if k else 1) for n,k in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*(k\b)?",wording or "",re.I)]
 def worked_from(low,high,wording):
@@ -45,13 +45,14 @@ def shown(c):
     for p in found: p["status"] = p["status"] or ("passed" if p["id"] in refused else None)
     other = {about(c,kind,json.loads(d)) for kind,d in c.execute("SELECT kind,data FROM job_theirs")}
     for p in found: p["differs"] = bool(other and {p["duplicate_of"] or p["id"],company_key(p["company"])}&other)
-    # A decision about one copy of a posting is about the same job. The copy that is shown for the others goes first.
+    # A decision about one copy of a posting is about the same job, also when the job is listed again (JOB-17). The copy that
+    # is shown for the others goes first, and then one of another posting of the job.
     decided = {}
     for p in sorted(found,key=lambda p:(bool(p["duplicate_of"]),p["id"])):
-        if p["status"]: decided.setdefault(p["duplicate_of"] or p["id"],p)
+        if p["status"]: decided.setdefault(p["duplicate_of"] or p["id"],p); decided.setdefault(("job",p["job"]),p)
     decided = {job:(p["id"],p["status"]) for job,p in decided.items()}
     for p in found:
-        p["decided_on"],status = (None,None) if p["status"] else decided.get(p["duplicate_of"] or p["id"],(None,None))
+        p["decided_on"],status = (None,None) if p["status"] else decided.get(p["duplicate_of"] or p["id"]) or decided.get(("job",p["job"]),(None,None))
         p["status"] = p["status"] or status or ("hidden" if employers and company_key(p["company"]) in employers else "none")
         # The older app's local list has its own rating, for a posting that its first list did not keep.
         near,kept = p.pop("near"),p.pop("kept"); p["local"],p["dropped"] = bool(near and not kept),kept==0 and not near
@@ -65,23 +66,20 @@ def shown(c):
     stand_ins(found)
     return found
 def stand_ins(found):
-    """Which posting is offered for a job of several (JOB-17). stands: this open repeat, because the one shown closed.
+    """Which posting is offered for a job (JOB-17). stands: this one, which is open. That is a repeat only when each posting shown for the job closed.
     open_at: where a closed one is listed now. again: the day a job was first found that closed and was listed again."""
     jobs = {}
     for p in found:
         p.update(stands=False,open_at=None,again=None)
-        jobs.setdefault(p["duplicate_of"] or p["id"],[]).append(p)
-    for id,same in jobs.items():
-        if len(same)<2 or not (first := next((p for p in same if p["id"]==id),None)): continue
-        open_now = first
-        if first["gone"]=="closed":
-            if not (still := [p for p in same if p["gone"] is None]): continue
-            open_now = min(still,key=lambda p:(p["rank"] is None,p["first_seen"],p["id"])); open_now["stands"] = True
-        elif first["gone"]: continue
-        before = [p for p in same if p["gone"]=="closed" and p["last_seen"]<open_now["first_seen"]]
-        for p in same:
-            if p["gone"]=="closed" and p is not open_now: p["open_at"] = open_now["id"]
-        if before: open_now["again"] = min(p["first_seen"] for p in before)
+        jobs.setdefault(p["job"],[]).append(p)
+    for same in jobs.values():
+        heads = [p for p in same if not p["duplicate_of"]]
+        still = [p for p in heads if p["gone"] is None] or [p for p in same if p["gone"] is None and all(h["gone"]=="closed" for h in heads)]
+        if not still: continue
+        now = min(still,key=lambda p:(p["rank"] is None or p["verdict"]=="skip",p["first_seen"],p["id"])); now["stands"] = True
+        shut = [p for p in same if p["gone"]=="closed"]
+        for p in shut: p["open_at"] = now["id"]
+        now["again"] = min((p["first_seen"] for p in shut if p["last_seen"]<now["first_seen"]),default=None)
 def reasons(c,p):
     """Why, why not, what is missing and other remarks, from the rating that is shown."""
     p.update(summary=None,why=[],why_not=[],gaps=[],flags=[])

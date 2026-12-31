@@ -126,9 +126,9 @@ def others(c,on,day):
     """The owner's other offers and interviews that are still open."""
     found,seen = [],{job_store.lead(c,on)}
     for id,data in c.execute("SELECT id,data FROM job_talks ORDER BY saved DESC").fetchall():
-        d = job_store.held(c,"decisions",id); told = json.loads(data); p = d and d["status"] in OPEN and job_store.held(c,"postings",job_store.lead(c,id))
-        if not p or p["id"] in seen: continue
-        seen.add(p["id"])      # a job has one line, however many of its copies have an offer
+        d = job_store.held(c,"decisions",id); told = json.loads(data); p = d and d["status"] in OPEN and job_store.held(c,"postings",id)
+        if not p or job_store.lead(c,id) in seen: continue
+        seen.add(job_store.lead(c,id))      # a job has one line, however many of its copies have an offer
         ahead = next((t for t in told["talks"] if t["day"]>=day),None)
         offer = told["offer"] and not told["offer"]["accepted"] and dict(told["offer"],**dict(zip(("yearly","monthly"),worth(told["offer"]))))
         if not offer and not ahead: continue

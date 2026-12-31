@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as folder, server(folder) as url, browser() a
         page.set_viewport_size(dict(width=390,height=844))
     bring(url,"a",at(1),postings=[one(1,active=0,first_seen=at(60),last_seen=at(30)),one(2,company="Sample Gardens 1",title="Seed Packer 1",duplicate_of=id(1),first_seen=at(3))],ratings=[rated(1),rated(2)])
     sign_in(page,url); section(page,"Apps"); page.locator(".jobviews button",has_text="Decide").click(); says(box,"listed again, first found"); every("pick")
-    box.get_by_role("button",name="Open everything about it").click(); says(main,"Listed again: an earlier posting of this job was first found on"); main.get_by_role("button",name="Open the posting this one repeats").click(); says(main,"The job is listed under another posting now."); main.get_by_role("button",name="Open where it is listed now").click(); says(main,"Listed again: an earlier")
+    box.get_by_role("button",name="Open everything about it").click(); says(main,"Listed again: an earlier posting of this job was first found on"); main.get_by_role("button",name="Open the posting this one repeats").click(); says(main,"This job has another posting, which has not closed."); main.get_by_role("button",name="Open the posting that has not closed").click(); says(main,"Listed again: an earlier")
     expect(main.get_by_text("listed again",exact=False).count()>=2,"AGAIN-3 the list does not say it"); expect(not errors,"page errors: "+str(errors[:3]))
 
 print("\n".join(problems) or "JOB-17 in the browser: all checks passed"); sys.exit(bool(problems))

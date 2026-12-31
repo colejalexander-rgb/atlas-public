@@ -37,6 +37,21 @@ class Again(ApiCase):
         self.decide(2,status="applied",next_action="Call",next_action_at="2026-12-29"); look = lambda:{int(a["id"],16) for a in self.day()["applications"]}
         self.assertEqual({2,3},look()); self.assertIn(id(2),[s["id"] for s in self.day()["steps"]]); self.sql("UPDATE job_postings SET active=0 WHERE id=?",id(2)); self.assertEqual({2,3},look())
         self.assertIn(["applied",1],[[a["status"],len(a["events"])] for a in self.day()["applications"] if a["id"]==id(2)]); d = self.get("owner","job-search/results?day=2026-12-28&since=2026-12-28T06:00:00%2B00:00"+4*"&week=2026-12-01T06:00:00%2B00:00"); self.assertEqual(2,d["sent"])
+    def test_applied_to_what_was_saved_before(self):
+        """AGAIN-6. Saved on 1, which closed, and applied to 2. And 8 was open all along when 7 closed."""
+        self.hold(old(1),new(2,1),old(7,last_seen=at(25)),new(8,7,first_seen=at(2)),ratings=[fit(2),fit(8)],decisions=[decided(1,status="shortlisted",applied_at=None,next_action="Call",next_action_at="2026-12-29")])
+        self.assertIn(id(2),[s["id"] for s in self.day()["steps"]]); self.decide(1,status="applied"); self.decide(8,status="applied"); self.assertEqual({id(2),id(8)},{a["id"] for a in self.day()["applications"]})
+    def test_the_next_copy_brings_the_same_job(self):
+        """AGAIN-1 to 3, with a posting that repeats no other: from another site, or under the ID a fetch had found."""
+        key = dict(dedupe_key="garden 1|seed packer|exampleton"); again = lambda n,**more:[dict(one(n,company="Garden 1"),**{**key,**dict(first_seen=at(20),last_seen=at(27)),**more})]
+        first = old(1,**key); self.hold(first,again(3,duplicate_of=id(1)),again(7,first_seen=at(26)),ratings=[fit(n) for n in (1,3,7)]); self.assertEqual([7],self.picks(),"Never twice"); self.assertEqual(at(3,11),self.row(7)["again"])
+        self.decide(3,status="applied"); self.assertEqual([],self.picks()); self.assertEqual(("applied",1),(self.row(7)["status"],len(self.day()["applications"])))
+    def test_a_no_holds_for_every_posting(self):
+        """AGAIN-2. 1 and 3 both repeat no other and both closed, 3 was refused, and 4 is stored under 1."""
+        key = dict(dedupe_key="garden 1|seed packer|exampleton"); self.hold(old(1,**key),[dict(one(3,company="Garden 1"),active=0,first_seen=at(5),last_seen=at(9),**key)],new(4,1,**key),ratings=[fit(n) for n in (1,3,4)],passes=[refusal(1,job_id=id(3))]); self.assertEqual([],self.picks()); self.assertEqual("passed",self.row(4)["status"])
+    def test_a_new_yes_after_an_old_no(self):
+        """AGAIN-6. The last decision counts, and the application is not lost."""
+        self.hold(old(1),new(2,1),decisions=[decided(1,status="passed",applied_at=None,updated_at=at(5)),decided(2,updated_at=at(28),applied_at=at(28))]); self.assertEqual([id(2)],[a["id"] for a in self.day()["applications"]])
     def test_private(self):
         """AGAIN-8."""
         self.scoped("helper","read","task"); self.get("helper",days.TODAY,403); self.get("helper","job-search/postings/"+id(1),403)
@@ -55,6 +70,11 @@ class Fetched(fetching.Fetching):
         """AGAIN-4."""
         self.ready(only("greenhouse")); self.sites.has["greenhouse"] = [1]; self.fetch(); self.sql("UPDATE job_postings SET link_status='closed'"); self.sites.has["greenhouse"] = [1,3]; self.fetch()
         self.assertIn(3,self.rows()); self.assertEqual("closed",self.rows()[1]["link_status"]); n = len(self.rows()); self.fetch(); self.assertEqual(n,len(self.rows()))
+    def test_open_under_another_posting(self):
+        """AGAIN-4. One posting has a closed link and another that repeats none is open: a third is not stored."""
+        self.ready(only("greenhouse")); self.sites.has["greenhouse"] = [1]; self.fetch(); a = ident("greenhouse",1)
+        names = ",".join(k for k in job_store.FIELDS["postings"] if k not in ("id","external_id")); self.sql(f"INSERT INTO job_postings(id,external_id,{names}) SELECT 'aaaaaaaaaaaa','x:9',{names} FROM job_postings WHERE id=?",a); self.sql("UPDATE job_postings SET link_status='closed' WHERE id=?",a)
+        self.sites.has["greenhouse"] = [1,4]; self.assertEqual(0,self.fetch()["added"]); self.assertNotIn(4,self.rows())
     def test_the_full_text_is_asked_for_once(self):
         """AGAIN-4. A site whose list has no texts."""
         other = dict(n=2,title="Seed Packer II"); self.ready(only("smartrecruiters")); self.sites.has["smartrecruiters"] = [1,other]; self.fetch(); self.sites.has["smartrecruiters"] = [other]; self.fetch(); self.sites.has["smartrecruiters"] = [other,3]; self.fetch()

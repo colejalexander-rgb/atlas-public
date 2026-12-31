@@ -108,8 +108,25 @@ def next_day(text):
     # The older app let anything be typed as a date.
     try: return date.fromisoformat((text or "")[:10])
     except ValueError: return None
+def lines(same,held):
+    """[(decision, the posting it leads to)] of one job: what was sent, and what was saved after that. same: its postings.
+    Of several decisions the last one counts, and of two made together that of the posting shown for the others."""
+    by_id = {p["id"]:p for p in same}
+    rows = sorted((held[id] for id in by_id if id in held),key=lambda r:(r["updated_at"] or "",not by_id[r["id"]]["duplicate_of"],r["id"]))
+    if not rows or rows[-1]["status"]=="passed": return []
+    last,sent = rows[-1],[r for r in rows if r["status"] in SENT]
+    sent = sorted(sent,key=lambda r:bool(r["applied_at"]) or r["status"]!="closed")[-1:]      # one that only closed was never applied to
+    return [(r,led_to(r,same)) for r in [*sent,*([last] if last["status"] not in SENT else [])]]
+def led_to(row,same):
+    """The posting a decision is about. One that had closed before the owner applied gives way to the one that was listed then (JOB-17)."""
+    own,sent = next(p for p in same if p["id"]==row["id"]),row["applied_at"] if row["status"] in SENT else None
+    # While the posting shown for its repeats is open, it is the one the list shows.
+    if shown := next((p for p in same if p["id"]==own["duplicate_of"] and p["gone"]!="closed"),None): return shown
+    if own["gone"]!="closed" or row["status"] in SENT and (not sent or own["last_seen"]>=sent): return own
+    later = [p for p in same if p["first_seen"]>own["last_seen"] and (not sent or p["first_seen"]<=sent)]
+    return max(later,key=lambda p:(not sent and p["gone"] is None,p["first_seen"],p["id"]),default=own)
 def standings(c,every,day,since):
-    """(applications, saved postings with a next step). A job has one decision, the one the list shows, whichever copy it is on."""
+    """(applications, saved postings with a next step). A job has one line in each, whichever of its postings a decision is on."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
     held = {row["id"]:row for row in job_store.rows(c,"decisions")}
     # The next steps that stand for an interview (JOB-18). One whose day has passed is not late.
@@ -117,13 +134,9 @@ def standings(c,every,day,since):
     for id,steps,yes in c.execute("SELECT id,steps,json_extract(data,'$.offer.accepted') FROM job_talks"):
         talks[id] = json.loads(steps)
         if yes: accepted.add(id)
-    by_id = {p["id"]:p for p in every}
-    heads = {p["id"] for p in every if not p["duplicate_of"]}      # a copy of a copy is on no other line, so it has its own
-    for p in every:
-        row = held.get(p["decided_on"] or p["id"])
-        if p["duplicate_of"] in heads or not row or row["status"]!=p["status"]: continue
-        # Decided about under a later ID, after this one had closed: that posting is the one applied to (JOB-17).
-        if p["gone"]=="closed" and p["decided_on"] and by_id[p["decided_on"]]["first_seen"]>p["last_seen"]: p = by_id[p["decided_on"]]
+    jobs = {}
+    for p in every: jobs.setdefault(p["job"],[]).append(p)
+    for row,p in ((row,p) for same in jobs.values() for row,p in lines(same,held)):
         step = next_day(row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
             talk=[row["next_action"],row["next_action_at"]] in talks.get(row["id"],()) and row["next_action"].startswith(("Interview","Phone screen")),accepted=row["id"] in accepted and row["next_action"] in (None,"","First day","Answer the offer"))

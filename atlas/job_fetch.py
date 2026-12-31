@@ -109,13 +109,9 @@ def sound(job,made):
     """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
     if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
     json.dumps(made,ensure_ascii=False).encode()
-def lead(c,key):
-    """(the posting shown for this job, the ID under which it is listed now or None), or None for a job not held."""
-    found = c.execute("SELECT id FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL ORDER BY active DESC,(SELECT absent FROM job_signs s WHERE s.id=job_postings.id) IS NOT NULL,rowid LIMIT 1",(key,)).fetchone()
-    return found and (found[0],job_store.still_open(c,found[0]))
 def repeat(job,settings):
     """The ID under which this job is listed already, or None."""
-    with store() as c: found = lead(c,posting.job_key(job,settings))      # waits its turn, as a run is in no hurry
+    with store() as c: found = job_store.postings_of(c,posting.job_key(job,settings))      # waits its turn, as a run is in no hurry
     return found and found[1]
 def rows(job,g,place,key,of,now,listed_at_source):
     row = dict(dict.fromkeys(job_records.Posting.model_fields),id=job.id,source=job.source,external_id=job.external_id,company=job.company,title=job.title,url=job.url,location=job.location,
@@ -156,7 +152,7 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
     for id in same: found(c,id)
     for job,g,place in new:
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
-        key = posting.job_key(job,settings); first = lead(c,key)
+        key = posting.job_key(job,settings); first = job_store.postings_of(c,key)
         if first and first[1]: found(c,first[1]); continue      # the same job is listed already
         row,rating = rows(job,g,place,key,first and first[0],now,not gap(site))
         text = row.pop("description"); row["text"] = digest(text) if text else text
