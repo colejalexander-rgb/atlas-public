@@ -118,7 +118,8 @@ class Found:
                         if not job.description and self.site=="jobspy-linkedin": self.details[job.id] = None
                         yield job
                 end = said["end"] if said["end"]!="ok" else self.program.over      # also refused while a posting of this search was read in full
-                if end=="limit" and self.program.asked==asked:      # nothing was asked for it, so its turn is still to come
+                # What a limit cut off comes first next time. Not the run's first search: one too large must not stay in front for good.
+                if end=="limit" and (asked or not self.program.asked):
                     if before is None: del tried[k]
                     else: tried[k] = before
                 read = read or not end or bool(rows)

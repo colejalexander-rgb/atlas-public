@@ -152,12 +152,21 @@ class Words(fetching.Fetching):
         with patch.object(words,"MOST",dict(linkedin=2,indeed=2)):
             for _ in range(5): self.fetch()
         self.assertEqual((names*2)[:9],self.terms()[:9])
+    def test_a_search_cut_off_while_reading_in_full_comes_first(self):
+        """WORDS-6 and WORDS-7. Its list just fits and its postings do not. One that is too large by itself holds up no other."""
+        self.plan({"seed":[],"bulb":[],"nursery":[card(1),card(2,"Seed Packer II")]}); self.ready(lists("seed","bulb","nursery"))
+        with patch.object(words,"MOST",dict(linkedin=3,indeed=3)):
+            self.fetch(); self.assertEqual([],self.views()); self.fetch(); self.assertEqual(["1","2"],self.views()); self.assertEqual("nursery",self.terms()[3])
+        self.plan({"seed":[card(n,f"Seed Packer {n}") for n in range(10,19)],"bulb":[],"nursery":[]}); before = len(self.out())
+        with patch.object(words,"MOST",dict(linkedin=3,indeed=3)):
+            for _ in range(3): self.fetch()
+        self.assertEqual({"seed","bulb","nursery"},set(self.terms(before)))
     def test_an_address_with_the_title_in_it(self):
         """WORDS-4. LinkedIn's other address for the same posting is followed once, and no other."""
-        self.plan([card(n,f"Seed Packer {n}") for n in (1,2,3,4)],full={"1":[301,{"Location":"https://www.linkedin.com/jobs/view/seed-packer-at-far-gardens-1?x=1"}],"2":[301,{"Location":"/jobs/view/seed-packer-9"}],
+        self.plan([card(n,f"Seed Packer {n}") for n in (1,2,3,4)],full={"1":[301,{"Location":"https://www.linkedin.com/jobs/view/login-seed-packer-1?x=1"}],"2":[301,{"Location":"/jobs/view/seed-packer-9"}],
             "3":[302,{"Location":"https://elsewhere.example.invalid/jobs/view/3"}],"4":[302,{"Location":"https://www.linkedin.com/jobs/seed?trk=expired_jd_redirect"}]})
         self.ready(lists("seed",hours_old=100)); said = self.said(self.fetch())["LinkedIn"]
-        self.assertEqual((True,None,1,2),tuple(said[k] for k in ("ok","why","added","skipped"))); self.assertEqual(["1","seed-packer-at-far-gardens-1","2","3","4"],self.views())
+        self.assertEqual((True,None,1,2),tuple(said[k] for k in ("ok","why","added","skipped"))); self.assertEqual(["1","login-seed-packer-1","2","3","4"],self.views())
         self.assertEqual({"www.linkedin.com"},{a["url"].split("/")[2] for a in self.out()}); self.assertIn(ident("linkedin","li-1"),self.postings())
         before = len(self.out()); self.fetch(); self.assertIn("r360000",self.out(before)[0]["url"],"As far back again, as two were not read")
     def test_postings_that_cannot_be_read(self):

@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlsplit
 HOST = dict(linkedin="www.linkedin.com",indeed="apis.indeed.com")
 LARGEST,LONGEST = 12<<20,40      # bytes and seconds of one answer
 REFUSED = (401,403,429,999)      # 999 is LinkedIn's own
-SIGN_IN = ("authwall","/login","/signup","/checkpoint","/uas/")      # where a site sends whom it refuses
+SIGN_IN = ("/authwall","/login","/signup","/checkpoint","/uas/")      # the pages a site sends whom it refuses to
 POSTING = re.compile(r"/jobs/view/(?:[^/]*-)?(\d+)/?")
 KEPT = ("id","title","company","location","date_posted","job_url","job_url_direct","is_remote","description","min_amount","max_amount","currency","interval")
 
@@ -50,7 +50,7 @@ class Door:
         finally: self.last = time.monotonic()
         if got is None: self.shut("unreadable")
         code,to = r.status_code,r.headers.get("location","")
-        if code in REFUSED or code==503 and r.headers.get("retry-after") or 300<=code<400 and any(w in to for w in SIGN_IN):
+        if code in REFUSED or code==503 and r.headers.get("retry-after") or 300<=code<400 and urlsplit(urljoin(url,to)).path.startswith(SIGN_IN):
             self.shut("refused",True)
         if code in (404,410) or 300<=code<400 and "expired_jd_redirect" in to: self.shut("gone")
         if 300<=code<400:
