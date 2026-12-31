@@ -197,6 +197,8 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [JOB-20](process/specs/JOB-20.md) | Where Atlas looks for jobs, changed on the page: employers by their link, and the words for LinkedIn, Indeed and Himalayas | JOB-07, JOB-10, JOB-11, JOB-13, JOB-16. The owner's plan of 30 December |
 | [JOB-21](process/specs/JOB-21.md) | Employers picked by name from a public list, which Atlas gets when the owner asks for it | JOB-20. The owner's plan of 30 December |
 | [JOB-22](process/specs/JOB-22.md) | A second list, of jobs near home, made by Atlas with an hourly floor and a drive of its own | JOB-07, JOB-09, JOB-12. The owner's plan of 30 December |
+| [JOB-24](process/specs/JOB-24.md) | Drafts for an application the owner picks, made from the owner's own facts, with every unsupported claim marked. Off, and the owner sends every application | JOB-09, JOB-14, OWNER-01. The owner's plan of 31 December |
+| [JOB-25](process/specs/JOB-25.md) | A weekly look at the direction of the job hunt, beside the Product Owner's daily one, with a yes of its own. Off | JOB-19, JOB-20, OWNER-01. The owner's plan of 31 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
 | [UPDATE-01](process/specs/UPDATE-01.md) | The installed Atlas follows main by itself while nobody uses it, or at the press of a button, and takes back a version that does not work | DESKTOP-01. Cole's request of 30 December. The owner's yes before it is installed, and again before it is switched on |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |

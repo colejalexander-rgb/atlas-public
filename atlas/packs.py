@@ -6,9 +6,9 @@ It only reads.
 """
 import hashlib, json
 from collections import Counter
-from datetime import datetime, time as clock, timezone
+from datetime import datetime, time as clock, timedelta, timezone
 from zoneinfo import ZoneInfo
-import advisors, briefs, core, job_day, job_list, screen
+import advisors, briefs, core, job_day, job_list, job_places, job_results, screen
 from job_store import lead, words_of
 
 RULE = 1              # raise it when the same fields come to mean more than before
@@ -18,18 +18,24 @@ SHORT = 200           # and of any other field
 MOST = 60_000         # characters of everything about the area
 SKILLS = 40
 AREAS = {"job-search":"Job Search"}
+CAREER = "career"     # what the weekly look at the direction is told (JOB-25). It has a yes of its own and gets no notes
 # area: {part: (what it is, {field: what the owner reads about it})}
 SENT = {"job-search":{
     "numbers":("How many there are",{"new":"new postings worth a look","left_out":"new postings that did not fit in. The best rated go first, and these are not told later","open":"open applications","applied":"applications in all","answered":"applications that got an answer","offers":"offers"}),
     "skills":("Skills summary",{"words":"skills your resume and the postings have in common, as single words or phrases"}),
     "postings":("New postings since the last time",{"title":"title","company":"employer","place":"place","pay":"pay, as your list shows it","mode":"on site, hybrid or remote","seen":"day it was first seen","years":"years of experience it asks for","has":"skills it asks for that you have","lacks":"skills it asks for that you may lack","text":"the first 1,200 characters of its text, except for a job you typed in yourself"}),
     "applications":("Applications and saved postings that are open",{"title":"title","company":"employer","stage":"stage","next_day":"day of the next step","due":"whether something is due","silent":"days without news"}),
-    "chosen":("What the person decided since the last time",{"title":"title","company":"employer","choice":"your choice, without the reason"})}}
+    "chosen":("What the person decided since the last time",{"title":"title","company":"employer","choice":"your choice, without the reason"})},
+  CAREER:{
+    "numbers":("How the applications went",{"sent":"applications in all","old_enough":"applications sent long enough ago to judge","answered":"applications that got an answer","interviews":"applications that led to an interview"}),
+    "applications":("Applications",{"title":"title","company":"employer","stage":"stage","waited":"days until the first answer","resume":"the name of the resume you used"}),
+    "skills":("Skills that good jobs ask for and your resume lacks",{"word":"the skill","jobs":"how many good jobs ask for it","compared":"out of how many"}),
+    "searches":("What Atlas searches for now",{"words":"your search words"})}}
 
 OWN = ("What it wrote itself",["its notes from last time","once a week the titles of its earlier tickets, and whether you approved them"])
 
-def mark(area): return hashlib.sha256(core.stringify([RULE,OWN,SENT[area]]).encode()).hexdigest()[:16]
-def told(area): return [dict(part=what,fields=list(fields.values())) for what,fields in SENT[area].values()]+[dict(part=OWN[0],fields=OWN[1])]
+def mark(area): return hashlib.sha256(core.stringify([RULE,*([] if area==CAREER else [OWN]),SENT[area]]).encode()).hexdigest()[:16]
+def told(area): return [dict(part=what,fields=list(fields.values())) for what,fields in SENT[area].values()]+([] if area==CAREER else [dict(part=OWN[0],fields=OWN[1])])
 def plain(value,most):
     text = briefs.lines(advisors.clean(str(value)))
     if screen.hidden(text): return "(left out: it looks like it holds a password or key)"
@@ -72,7 +78,17 @@ def job_search(c,zone,known,since):
         chosen=list(chosen.values()))
     stand = sorted((a["id"],a["status"],a["next_day"],due.get(a["id"])) for a in running)
     return parts,[p["id"] for p in found],hashlib.sha256(core.stringify(stand).encode()).hexdigest()[:16] if stand else ""
-MAKERS = {"job-search":job_search}
+def career(c,zone,known,since):
+    every,day = job_list.shown(c),today(zone); titles = {p["id"]:p for p in every}
+    sent = job_results.applications(c,every,day,morning(zone)); lacks,compared = job_results.lacking(c,every,datetime.fromtimestamp(core.now(),timezone.utc)-timedelta(days=job_day.LEARNS))
+    lists = job_places.held(c)[1] or dict(companies=[],remote_boards={})
+    waits = [(r,job_results.waited(r)) for r in sent]
+    parts = dict(numbers=[dict(sent=len(sent),old_enough=sum(not r["new"] for r in sent),answered=sum(r["answered"] for r in sent),interviews=sum(r["interview"] for r in sent))] if sent else [],
+        applications=[dict(title=titles[r["id"]]["title"],company=titles[r["id"]]["company"],stage=r["events"][-1]["status"].replace("_"," "),waited=None if d is None else round(d),resume=r["resume"]) for r,d in waits],
+        skills=[dict(word=w,jobs=n,compared=compared) for w,n in lacks],searches=[dict(words=w) for w in dict.fromkeys([*(s["term"] for s in job_places.rows(lists,"searches")),*job_places.rows(lists,"words")])])
+    stand = [bool(sent) and parts["numbers"][0]["old_enough"]>=job_results.FEW,parts["applications"],parts["skills"],parts["searches"]]
+    return parts,[],hashlib.sha256(core.stringify(stand).encode()).hexdigest()[:16] if sent or lacks else ""
+MAKERS = {"job-search":job_search,CAREER:career}
 
 def make(c,area,zone,known,since):
     """The exact text about an area, the things it tells of for the first time, and the mark of how the rest stands."""

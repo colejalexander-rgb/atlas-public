@@ -109,6 +109,11 @@ def show(c,name):
     settings,use = dict(enabled=bool(enabled),**dict(zip(KEEP,keep))),measure(c,name,core.now(),week and week[1])
     return dict(provider=name,revision=revision,**settings,**use,simulated=True,week_began_epoch=week_began(c,name),**decide(settings,
         week,costs.latest(c,name,"short_left_pct","short_resets_at"),use,core.now()))
+def halfway(c,name,keep=50):
+    """Why a text of the owner's own may not go to this provider now, or None: less than keep percent of the week is left, or nobody knows. It counts with the gauge off too."""
+    week = costs.latest(c,name,"allowance_left_pct","resets_at")
+    g = decide(dict(enabled=True,**dict.fromkeys(KEEP,keep)),week,costs.latest(c,name,"short_left_pct","short_resets_at"),measure(c,name,core.now(),week and week[1]),core.now())
+    return None if g["may_start"] else g["why"]
 def view(c): return [show(c,n) for n in Name.__args__]
 def may_run(c,name):
     if not c.execute("SELECT enabled FROM fuel WHERE provider=?",(name,)).fetchone()[0]: return
