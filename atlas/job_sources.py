@@ -3,10 +3,11 @@
 The hosts are fixed here. An address is never taken from an answer, and no redirect is followed. One request goes out
 at a time, with a pause between. Nothing here touches the database, and no problem repeats the address asked.
 """
-import asyncio, contextlib, html, json, math, re, time, urllib.parse
+import contextlib, html, json, math, re, time, urllib.parse
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import httpx
+import outside
 from adapters.jobsearch import gate, posting
 from adapters.jobsearch.posting import HYBRID, ONSITE, REMOTE, Job
 
@@ -108,7 +109,7 @@ class Web:
         time.sleep(wait)
         self.source += 1; self.run += 1
         if workday: self.share += 1; self.workday = True
-        try: return asyncio.run(asyncio.wait_for(fetch(url,params,body,accept,**more),LONGEST))
+        try: return outside.wait(fetch(url,params,body,accept,**more),LONGEST)
         except TimeoutError: raise Trouble("no answer in time") from None
         except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
         finally:
