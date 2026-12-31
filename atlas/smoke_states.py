@@ -104,13 +104,10 @@ def denied(url,api,b):
         api.post(f"identities/{'sample-phone' if width==390 else 'sample-desk'}/revoke"); page.evaluate("checkStatus()"); page.wait_for_timeout(400); picture(page,f"denied-after-{width}")
         expect("synthetic private note" not in page.content(),f"UI-3 denied: private notes stay on the page at {width}"); expect(page.locator("#token").is_visible(),f"UI-2 denied: no way to sign in again at {width}")
         expect("no longer accepted" in text(page,"#ws-message"),f"UI-2 denied: the page says: {text(page,'#ws-message')} {text(page,'#status')}"); page.close()
-    # Atlas gives this sign-in nothing during a stop. The check by itself takes the records away, as Refresh does, and says why.
-    token = api.post("identities",name="sample-tablet",scopes=["read"])["token"]
-    for how in ("checkStatus()","document.querySelector('#connect').click()"):
-        page = b.new_page(); sign_in(page,url,token); section(page,"Records"); page.get_by_text("synthetic private note",exact=False).wait_for()
-        api.post("controls/stop"); page.evaluate(how); page.wait_for_timeout(400); said = text(page,"#ws-message"); expect("stopped by the owner" in said and "cannot be reached" not in page.locator("main").inner_text(),f"UI-2 stopped, {how}: {said}")
-        expect("synthetic private note" not in page.content() and page.locator("#token").is_visible(),f"UI-3 stopped, {how}: private notes stay on the page")
-        api.post("controls/resume",revision=page.evaluate("async t=>(await (await fetch('/v1/overview',{headers:{Authorization:'Bearer '+t}})).json()).controls.revision",TOKEN)); page.fill("#token",token); page.click("#connect"); page.get_by_text("synthetic private note",exact=False).wait_for(state="attached"); page.close()
+    # Stopped work is refused, not unreachable. The page keeps its place and recovers.
+    token = api.post("identities",name="sample-tablet",scopes=["read"])["token"]; page = b.new_page(); sign_in(page,url,token)
+    api.post("controls/stop"); page.evaluate("checkStatus()"); page.wait_for_timeout(300); said = text(page,"#status"); expect("stopped by the owner" in said and "cannot be reached" not in said,f"UI-2 stopped: {said}")
+    api.post("controls/resume",revision=2); page.evaluate("checkStatus()"); page.locator("#status").get_by_text("Alert",exact=False).first.wait_for(); page.close()
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     print("Chromium",b.version,"at",SIZES); api,errors = Api(url),[]; page = b.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url)

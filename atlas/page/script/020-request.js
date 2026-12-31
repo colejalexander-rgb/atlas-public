@@ -48,9 +48,8 @@ async function api(path,body,repeatable=false,seconds=0){
  if(current!==session)throw Error('Session ended')
  if(r.ok)return data
  const why=typeof data.detail==='string'?data.detail:data.detail?.[0]?.msg?'Not accepted. '+String(data.detail[0].loc?.at(-1)??'').replaceAll('_',' ')+': '+data.detail[0].msg:'Request rejected'
- // Access that was withdrawn must not leave private records on the screen. A 403 on the overview refuses this sign-in everything, whoever asked: a press, a refresh or the check.
+ // Access that was withdrawn must not leave private records on the screen. A 403 comes while all work is stopped and passes, so the check only says so.
  if(overview&&r.status===401)leave('This sign-in is no longer accepted. Everything it showed was removed. Sign in again.')
- else if(overview&&r.status===403&&path==='overview')leave(why)
  throw Object.assign(Error(why),{refused:true,status:r.status})
 }
 // What went wrong stands beside the button too, because the usual line at the top is out of view in a long form.
