@@ -102,6 +102,7 @@ SPECS = {
     'process/specs/JOB-15.md': ('ec3899071eca', 'JOB-15 v2', {'GONE-1','GONE-2','GONE-3','GONE-4','GONE-5','GONE-6','GONE-7','GONE-8','GONE-9','GONE-10'}),
     'process/specs/JOB-13.md': ('a5d6e9d223b5', 'JOB-13 v1', {'LIM-1','LIM-2','LIM-3','LIM-4','LIM-5','LIM-6','LIM-7','LIM-8','LIM-9'}),
     'process/specs/JOB-14.md': ('2bad889be350', 'JOB-14 v1', {'APPLY-1','APPLY-2','APPLY-3','APPLY-4','APPLY-5','APPLY-6','APPLY-7','APPLY-8','APPLY-9'}),
+    'process/specs/JOB-16.md': ('1189199e5f6b', 'JOB-16 v1', {'ADD-1','ADD-2','ADD-3','ADD-4','ADD-5','ADD-6','ADD-7','ADD-8'}),
     'process/specs/JOB-11.md': ('3b909e6bb2da', 'JOB-11 v1', {'SITE-1','SITE-2','SITE-3','SITE-4','SITE-5','SITE-6'}),
     'process/specs/JOB-08.md': ('caba55c1e96b', 'JOB-08 v1', {'MATCH-1','MATCH-2','MATCH-3','MATCH-4','MATCH-5','MATCH-6'}),
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),

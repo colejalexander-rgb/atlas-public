@@ -70,9 +70,10 @@ def only_fetched(c):
     added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first
     for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
         if id not in added or id in here or key not in staged: continue
+        yours = c.execute("SELECT 1 FROM job_own WHERE id=? AND seen=0",(id,)).fetchone()      # the owner added it, and no fetch has found it
         # The fetch found this job, so the copy's posting of it was found too, unless Atlas's one was gone before the
         # comparison began: then it was an earlier opening (JOB-08). 3, as the fetch wrote nothing on it.
-        c.execute("""INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=coalesce((SELECT json_extract(data,'$.since') FROM job_fetch),''))
+        if not yours: c.execute("""INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=coalesce((SELECT json_extract(data,'$.since') FROM job_fetch),''))
             ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2""",(staged[key],id))
         c.execute("INSERT INTO job_signs(id,found) SELECT ?,found FROM job_signs WHERE id=? AND found IS NOT NULL ON CONFLICT(id) DO UPDATE SET found=max(coalesce(found,''),excluded.found)",(staged[key],id))
         if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
