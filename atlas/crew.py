@@ -30,8 +30,13 @@ def job(c,id):
     """Which agent must do a task, if any, and how soon it should go."""
     agent,priority = c.execute("SELECT agent,priority FROM tasks WHERE id=?",(id,)).fetchone()
     return dict(agent=agent,priority=priority or 5)
+def is_owner(c,id):
+    """A Product Owner (owners.py) looks after an area. It takes no jobs and checks none."""
+    return bool(c.execute("SELECT 1 FROM owners WHERE agent=?",(id,)).fetchone())
+NO_JOBS = "This agent is a Product Owner. It takes no jobs. Choose another"
 def assign(c,id,agent,priority):
     if agent and not c.execute("SELECT 1 FROM crew WHERE id=?",(agent,)).fetchone(): fail(404,"No such agent")
+    if agent and is_owner(c,agent): fail(409,NO_JOBS)
     c.execute("UPDATE tasks SET agent=?,priority=? WHERE id=?",(agent,priority,id))
 
 class About(Request):
@@ -58,7 +63,8 @@ def used(c,id,tanks):
         n, = c.execute("""SELECT count(*) FROM worker_leases l JOIN attempts a ON a.task=l.task AND a.number=l.attempt
             WHERE a.agent=? AND l.adapter=? AND l.started>=?""",(id,name,began:=week if g["week_began_epoch"] is None else g["week_began_epoch"])).fetchone()
         read, = c.execute("SELECT count(*) FROM task_checks WHERE agent=? AND provider=? AND began>=?",(id,name,began)).fetchone()
-        total += (n+read)*g["job_counts_as_pct"]
+        own, = c.execute("SELECT count(*) FROM owner_runs WHERE agent=? AND provider=? AND began>=?",(id,name,began)).fetchone()
+        total += (n+read+own)*g["job_counts_as_pct"]
     return total
 def closed(c,name,tanks):
     """Why nobody may use this provider now, or None."""
@@ -124,7 +130,7 @@ def choose(c,a,crew,tanks):
     return dict(may_start=True,runs_on=pick,why=why,who=None,until_epoch=None)
 
 def show(c,a,crew,tanks):
-    jobs = dict(c.execute("SELECT provider,count(*) FROM (SELECT provider FROM attempts WHERE agent=? UNION ALL SELECT provider FROM task_checks WHERE agent=?) GROUP BY provider",(a["id"],a["id"])).fetchall())
+    jobs = dict(c.execute("SELECT provider,count(*) FROM (SELECT provider FROM attempts WHERE agent=? UNION ALL SELECT provider FROM task_checks WHERE agent=? UNION ALL SELECT provider FROM owner_runs WHERE agent=?) GROUP BY provider",(a["id"],)*3).fetchall())
     return dict(a,simulated=True,jobs=jobs,used_pct=used(c,a["id"],tanks),**choose(c,a,crew,tanks))
 def view(c):
     crew,tanks = members(c),gauges(c)
@@ -140,6 +146,7 @@ def one(c,id):
     return show(c,a,crew,gauges(c))
 def may_run(c,id,adapter):
     a = one(c,id)
+    if is_owner(c,id): fail(409,NO_JOBS)
     if not a["may_start"]: fail(409,a["why"])
     if a["runs_on"]!=adapter: fail(409,f"{a['name']} runs on {a['runs_on']} now. {a['why']}")
 

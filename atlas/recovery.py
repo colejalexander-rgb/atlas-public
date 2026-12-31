@@ -33,6 +33,8 @@ RESET = dict(
     change_latest="Its last reading of GitHub is not how the changes stand now",
     advisors="An advisor switched off or signed out since the backup would be on again, and questions asked since are not counted",
     advisor_questions="A question still waiting or being asked then could be sent a second time",
+    owners="A yes to what is sent, taken back since the backup, would count again",
+    owner_runs="A run under way then has no worker here, and nobody knows whether it was asked",
     change_public="A project closed since the backup would still count as public",
     task_missing="What a computer could not do then says nothing about now",
     updates="An older yes to update by itself would still count",
@@ -56,6 +58,9 @@ KEEP = dict(
     task_checks="When agents' checks ran. One still open only holds work back, and ends at its own limit",
     opinions="Second opinions and what they said. They change no task, and every agent is off in the copy",
     agent_versions="Written instructions, each with its date. Every agent is off in the copy",
+    owner_notes="What each Product Owner noted, every version. Nothing acts on it",
+    owner_told="Which records a Product Owner was told of. It only keeps it from hearing them twice",
+    tickets="Proposals and what the owner decided. Only the owner makes a job of one",
     results="Diff, test and log of a finished attempt",
     controls="A stop stays in force. When not stopped it admits nobody, as every identity is signed out",
     pool="How many workers may run at once. It admits nobody, as every identity is signed out",
@@ -184,6 +189,8 @@ def check(src,dst):
                 if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
                 if "advisors" in tables: b.execute("UPDATE advisors SET enabled=0,agreed=NULL,signed=NULL,restored=?,revision=revision+1",(datetime.now(timezone.utc).timestamp(),))
                 if "advisor_questions" in tables: b.execute("UPDATE advisor_questions SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state IN ('waiting','asking')")
+                if "owners" in tables: b.execute("UPDATE owners SET agreed=NULL,agreed_to=NULL,revision=revision+1 WHERE agreed IS NOT NULL")
+                if "owner_runs" in tables: b.execute("UPDATE owner_runs SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state='asking'")
                 if "change_public" in tables: b.execute("UPDATE change_public SET public=0")
                 if "task_missing" in tables: b.execute("DELETE FROM task_missing")
                 if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")

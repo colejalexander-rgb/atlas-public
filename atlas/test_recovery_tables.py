@@ -33,6 +33,8 @@ LIVE = dict(
     change_public="INSERT INTO change_public VALUES('a/b',1,1)",
     advisors="UPDATE advisors SET enabled=1,agreed=1,signed=1 WHERE name='astra'",
     advisor_questions="INSERT INTO advisor_questions(advisor,asker,cause,files,about,text,asked,state) VALUES('astra','owner','owner:x','[]','a','x',1,'waiting')",
+    owners="INSERT INTO owners VALUES('a',1,'job-search',6,'UTC',NULL,1,'x','2026-12-28')",
+    owner_runs=f"INSERT INTO owner_runs(agent,kind,day,began,expires,state,worker,claim,provider,new,stand,about,text) VALUES('a','day','2026-12-28',1,{FAR},'asking','w','c','claude','[]','','a','t')",
     task_missing="INSERT INTO task_missing VALUES('t','w','x',1)",
     updates=f"UPDATE updates SET auto=1,asked={FAR},pull='{{}}'",
     passkeys="INSERT INTO passkeys VALUES('p','Phone','k',0,1,NULL,0)",
@@ -42,7 +44,7 @@ NAMES = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sq
 
 # Kept tables that belong to none of the apps. A new table goes in recovery.APPS, or here when it is not an app's.
 NO_APP = set("""job reminders events request_log audit project_memory project_history project_index task_details task_needs task_inputs task_reviews task_checks opinions
-    agent_versions version_models results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
+    agent_versions version_models owner_notes owner_told tickets results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
     pause_log api_rates usage_log alerts notices metric_hours radio_events dns_rules dns_days schema_parts features feature_events services change_projects
     service_days service_slots service_changes chats chat_messages inbox""".split())
 

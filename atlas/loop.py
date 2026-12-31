@@ -86,9 +86,9 @@ class Loop:
         self.checks,self.hold = checks,uuid.uuid4().hex      # hold: what Atlas knows this loop by, so that no other checks the same result meanwhile
         self.now,self.failed = None,{}      # the step under way, and the ones that failed: {(task, revision): (until, why)}
         self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
-        self.owed,self.due,self.count = [],0,""      # what Atlas has not taken yet of an advisor's answer: (path, body, request), not before when, and what to say
+        self.owed,self.due,self.count = [],0,""      # what Atlas has not taken yet of the answer of an advisor or a Product Owner: (path, body, request), not before when, and what to say
         self.told = None                    # what Atlas knows of the jobs that this computer cannot do: {task: why}
-        self.advice,self.c.advice,self.asked = advice,advice,{}      # whether this loop brings questions to Fable, and the causes it has seen to: {cause: not again before}
+        self.advice,self.c.advice,self.asked = advice,advice,{}      # whether this loop brings questions to Fable and runs Product Owners, and the causes it has seen to: {cause: not again before}
         self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
     def turn(self):
         """Do one step. Returns what it was and why."""
@@ -102,7 +102,7 @@ class Loop:
         if self.advice and not d["controls"]["stopped"]:
             if self.owed and self.due<=clock: return self.hand()
             self.wish(d)
-            if not self.owed and (said := self.advise()): return said
+            if not self.owed and (said := self.advise() or self.look()): return said
         lacks = {t["id"]:no for t in d["tasks"] if t["agent"] and t["status"] in ("ready","failed","running") and (no := c.lacks(t))}; self.tell(d["tasks"],lacks)
         what,task,agent,why = pick(d,w if w["active"] else None,time.time(),self.checker,{k:v[1] for k,v in self.failed.items() if v[0]>clock},self.failed,self.checks,lambda t:lacks.get(t["id"]))
         if what=="wait": return what,why
@@ -147,12 +147,23 @@ class Loop:
         except Off: return None      # this computer cannot ask, and nothing was counted
         self.now = f"question {q['question']}",0
         held = c.s.ok(f"advisors/{q['question']}/begin",{"real":True} if c.ways.real else {},token=c.worker); text = c.s.ok(f"advisors/{q['question']}/sent?claim={held['claim']}",token=c.worker)
-        got = asking.ask(fake,text["about"],text["text"],held["model"],c.box,way)
-        stop = got.pop("pause",None); self.count = f"Question {q['question']} for {held['model']}: {got['outcome']}"
-        self.owed = [(path,body,uuid.uuid4().hex) for path,body in (("providers/claude/pause",stop),(f"advisors/{q['question']}/give",dict(claim=held["claim"],**got))) if body]
+        return self.answer(f"advisors/{q['question']}/give",held["claim"],f"Question {q['question']} for {held['model']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way))
+    def look(self):
+        """Bring the next Product Owner what changed in its area, if one may run now (OWNER-01)."""
+        c = self.c; o = c.s.ok("owners/next",token=c.worker)
+        if not o["agent"]: return None
+        try: fake,way = c.ways.fake("claude","owner"),c.ways.gateway("claude",o["model"])
+        except Off: return None
+        self.now = f"owner {o['agent']}",0
+        held = c.s.ok(f"owners/{o['agent']}/begin",dict(provider="claude",**({"real":True} if c.ways.real else {})),token=c.worker); text = c.s.ok(f"owners/runs/{held['run']}/sent?claim={held['claim']}",token=c.worker)
+        return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"]))
+    def answer(self,path,claim,name,got):
+        """Keep what came back until Atlas has it."""
+        stop = got.pop("pause",None); self.count = f"{name}: {got['outcome']}"
+        self.owed = [(p,body,uuid.uuid4().hex) for p,body in (("providers/claude/pause",stop),(path,dict(claim=claim,**got))) if body]
         return self.hand(GIVE)
     def hand(self,tries=1):
-        """Give Atlas what an advisor's question came to. It is kept while Atlas is stopped, busy or away, always as the same request, as the answer cannot be asked for again."""
+        """Give Atlas what a question came to. It is kept while Atlas is stopped, busy or away, always as the same request, as the answer cannot be asked for again."""
         no = None
         while self.owed:
             path,body,rid = self.owed[0]

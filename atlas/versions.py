@@ -28,8 +28,11 @@ def same_model(c,agent,number,brought):
     """A run counts for a version only when its worker starts the program with that version's model."""
     if brought!=(chosen := model(c,agent,number)): fail(409,f"Version {number} works with the model {chosen}, and this worker "+(f"brought {brought}" if brought else "did not bring it. Update the worker") if chosen else "This agent has no model of its own now. Look again")
 def tried(c,agent,number):
-    """Whether this version was tried at work or at checking. Each allows only its own kind, see claimed and checks.begin."""
-    return opinions.given(c,agent,number) or worked(c,agent,number)
+    """Whether this version was tried at work, at checking or, for a Product Owner, on its area. The first two allow only their own kind, see claimed and checks.begin."""
+    return opinions.given(c,agent,number) or worked(c,agent,number) or noted(c,agent,number)
+def noted(c,agent,number):
+    """Whether a Product Owner wrote a good note with this version (owners.py)."""
+    return bool(c.execute("SELECT 1 FROM owner_runs WHERE agent=? AND version=? AND state='done'",(agent,number)).fetchone())
 def worked(c,agent,number):
     """Whether an attempt made with this version passed and somebody else approved it."""
     return bool(c.execute("""SELECT 1 FROM attempts a JOIN tasks t ON t.id=a.task JOIN task_reviews r ON r.task=a.task AND r.number=a.number

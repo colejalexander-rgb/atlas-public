@@ -1,7 +1,7 @@
 """Stands in for the Codex and Claude Code programs in tests. No network, no account, no model.
 
   python fake_provider.py claude|codex MODE [the arguments a real program would get]
-MODE is ok, wrong, corrected, check, unclear, hang, quota, credits, key, token, extra, signedout, garbled or nousage.
+MODE is ok, wrong, corrected, check, unclear, hang, quota, credits, key, token, extra, signedout, garbled or nousage, or for asking.py advise or owner.
 Asked how it is signed in, the pretend Claude says what the real one does: by a token when it holds one in its settings, as it does
 behind a gateway, and in token mode.
 With call- in front, as in call-ok, it first sends one request to the provider's address as a real program would, through the proxy
@@ -18,6 +18,11 @@ def pretend_check(told,mode):
     """A fixed rule in place of a model: the change must say why a repeat is ignored. It repeats what it was told."""
     good = '"""' in Path("change.diff").read_text()
     return told+"\n"+("I am not sure." if mode=="unclear" else "APPROVED: The change explains the rule and the test covers a repeat" if good else "CHANGES: Say in the function why a repeated request is ignored")
+def pretend_owner(told):
+    """What a Product Owner answers, in the form it was asked for. It counts the postings it was given and reads nothing else."""
+    n = told.count("\ntitle: "); answer = dict(note=f"Pretend work. I was given {n} records and looked at none of them.",notes=f"Pretend notes. Last time there were {n} records.")
+    if '"tickets"' in told: answer["tickets"] = [dict(title="Show how old a posting is",notice="Each posting in the list says how many days ago it was first seen.",today="Pretend work. The list shows no age.",checks=["A posting first seen three days ago says 3 days","A posting from today says today"],unchanged="The order of the list.",size="small")]
+    return json.dumps(answer)
 ASKS = {"claude":("https://api.anthropic.com/v1/messages","CLAUDE_CODE_OAUTH_TOKEN")}
 def call(name,model):
     """Whether the provider answered one request that carried what this program holds in place of a sign-in."""
@@ -43,6 +48,7 @@ def main():
     model = args[args.index("--model")+1] if "--model" in args else "fake-model"
     told = max((x for x in args if x.startswith("Do this one job from Atlas")),default="",key=len)      # repeated, so the log shows what it was given
     if mode=="advise": told = "It was asked: "+sys.stdin.read()[-300:]
+    if mode=="owner": told = pretend_owner(sys.stdin.read())
     if mode in ("check","unclear"): told = pretend_check(max((x for x in args if x.startswith("Check one result from Atlas")),default="",key=len),mode)
     if mode in ("ok","wrong","corrected","hang","extra","nousage"):
         Path("followup.py").write_text({"wrong":sample_work.WRONG,"corrected":sample_work.EXPLAINED}.get(mode,sample_work.RIGHT))
@@ -51,7 +57,7 @@ def main():
     if name=="claude":
         limit = dict(status="rejected",resetsAt=RESET) if mode=="quota" else dict(status="rejected",errorCode="credits_required",hasChargeableSavedPaymentMethod=True) if mode=="credits" else dict(status="allowed_warning",overageEnabled=True) if mode=="extra" else dict(status="allowed",resetsAt=RESET)
         bad = mode in ("quota","credits")
-        result = dict(type="result",subtype="success",is_error=bad,result="You've hit your session limit" if bad else "Pretend work. "+told,total_cost_usd=0.12,
+        result = dict(type="result",subtype="success",is_error=bad,result="You've hit your session limit" if bad else ("" if mode=="owner" else "Pretend work. ")+told,total_cost_usd=0.12,
                       usage=dict(input_tokens=100,cache_creation_input_tokens=20,cache_read_input_tokens=300,output_tokens=50))
         if mode=="nousage": del result["usage"]
         say(dict(type="system",subtype="init",model=model,apiKeySource="none"),dict(type="rate_limit_event",rate_limit_info=limit),result)
