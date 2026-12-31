@@ -33,9 +33,9 @@ The bills of [PLAN.md](PLAN.md) are something else. They look back 62 days and s
 - They fall within 5 days of one day of the month, or come every 28 days. After six monthly charges the day may have moved.
 - If all charges of a merchant keep one pace, they are one. Otherwise each price is looked at by itself, and a new price that starts when another ends takes over from it.
 - One new price at a merchant where much else is bought is seen as a rise from its second charge on, not its first.
-- A price that more than doubles or halves is another charge, unless all charges of the merchant keep one pace. Then it may be up to five times as much.
+- A price that more than doubles or halves is another charge, unless all charges of the merchant keep one pace and there are at least six of them, or it is a bill such as electricity. Then it may be up to five times as much.
 - Two that take turns, such as one on the 5th and one on the 20th, are two. A price paid on the 1st and the 16th is therefore two monthly charges.
-- The same price at the same pace again after a break of up to 380 days is the same charge.
+- A monthly or slower charge that had enough charges to be listed is the same one when its price and pace come again after a break of up to 380 days.
 - Groceries, restaurants, drinks and transport count only with a fixed price, not weekly, and after five charges.
 - Work expenses, loans and card payments are not purchases here. A transfer counts when the owner entered it, such as a rent.
 
@@ -45,7 +45,7 @@ A fixed charge has its last price. A charge whose amount goes up and down most t
 
 ## What the owner entered
 
-A commitment names the charges its text finds, also under another name of the merchant. If its amount has to fit as well, only those of about that amount. Of several that fit, the longest text wins, then the nearest amount. A text that is too general, as in PLAN.md, finds nothing. A commitment without a text is found by its name. What an entered loan finds is not listed.
+A commitment names the charges its text finds, also under another name of the merchant. If its amount has to fit as well, a merchant counts once one of its charges is of about that amount. Of several that fit, the longest text wins, then the nearest amount. A text that is too general, as in PLAN.md, finds nothing. A commitment without a text is found by its name. What an entered loan finds is not listed.
 
 ## Easy to have forgotten
 

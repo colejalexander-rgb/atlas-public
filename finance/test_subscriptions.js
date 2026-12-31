@@ -192,6 +192,23 @@ test("SUBS-5 one that paused and came back is one", () => {
     assert.deepEqual([value.listed.map((x) => x.times), value.stopped.length], [[6 + n], 0]);
   }
 });
+test("SUBS-2 what the second review found", () => {
+  const on = (...days) => days.map((d) => row(d, 10, "Kite"));
+  assert.equal(list(on("2026-07-03", "2026-07-10", "2026-12-18", "2026-12-25")).listed.length, 0);
+  assert.equal(list(on("2026-02-05", "2026-03-07", "2026-11-03", "2026-12-06")).listed.length, 0);
+  for (const [n, late] of [[20, [7, 12]], [8, [3, 4]]]) {
+    const rows = Array.from({ length: n }, (_, i) => row(day("2026-12-20", -14 * (n - 1 - i) + (late.includes(i) ? 2 : 0)), 10, "Kite"));
+    assert.deepEqual(list(rows).listed.map((x) => [x.every, x.times, x.perYear, kinds(x).includes("twice")]), [["two_weeks", n, 260, false]]);
+  }
+  assert.equal(list(every("2026-12-05", 91, [20, 60, 250], "Rope")).listed.length, 0);
+  assert.equal(list(monthly("2026-12-05", [10, 10, 45], "Rope")).listed.length, 0);
+});
+test("SUBS-4 an entry whose amount has to fit, under another name and after a rise", () => {
+  const named = work({ rows: [...monthly("2026-09-05", times(6, 9), "KITE CLUB 0042"), ...monthly("2026-12-05", times(3, 9), "Kite Co")], items: [item({ matchAmount: true })] }).value;
+  assert.deepEqual([named.listed.map((x) => x.times), named.stopped.length], [[9], 0]);
+  const rose = work({ rows: monthly("2026-12-05", [...times(5, 7), 9, 9], "Kite Co"), items: [item({ matchAmount: true })] }).value;
+  assert.deepEqual(rose.listed.map((x) => [x.name, x.times, x.rise.from]), [["Kite club", 7, 7]]);
+});
 test("SUBS-6 rows that cannot be right", () => {
   const value = list(monthly("2026-12-05", times(3, 9), "Kite"), monthly("2026-12-05", times(3, "1e307"), "Huge"), monthly("2026-12-05", times(3, 7), "Rope", { counterparty: " " }));
   assert.deepEqual([value.listed.map((x) => x.name), value.totals.all.perYear], [["Kite", "Rope"], 192]);
