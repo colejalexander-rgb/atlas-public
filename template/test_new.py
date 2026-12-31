@@ -28,7 +28,7 @@ class New(unittest.TestCase):
 
     def test_both_kinds_pass_and_hold_what_they_should(self):
         """DEV-17, DEV-19, DEV-20."""
-        both = {".gitattributes",".gitignore",".github/pull_request_template.md","AGENTS.md","CLAUDE.md","DESIGN.md","README.md","SPEC.md","app.py","index.html","test_app.py","tools/files.py","tools/private.py","verify.py"}
+        both = {".gitattributes",".gitignore",".github/pull_request_template.md","AGENTS.md","CLAUDE.md","DESIGN.md","README.md","SPEC.md","app.py","index.html","test_app.py","tools/files.py","tools/private.py","tools/shapes.py","verify.py"}
         for kind,more in (("--public",{".github/workflows/verify.yml",".github/dependabot.yml"}),("--private",set())):
             with self.subTest(kind):
                 folder = self.tmp/kind.strip("-"); done = start(folder,kind)

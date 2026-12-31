@@ -64,6 +64,7 @@ SPECS = {
     'process/specs/TEAM-01.md': ('5b8eb59acc9d', 'TEAM-01 v1', {'TEAM-1','TEAM-2','TEAM-3','TEAM-4','TEAM-5','TEAM-6','TEAM-7','TEAM-8','TEAM-9','TEAM-10'}),
     'process/specs/TEAM-02.md': ('9cc7b66996e3', 'TEAM-02 v1', {'SHOWN-1','SHOWN-2','SHOWN-3','SHOWN-4','SHOWN-5'}),
     'process/specs/ADVISE-01.md': ('5b8eb59acc9d', 'ADVISE-01 v1', {'ADV-1','ADV-2','ADV-3','ADV-4','ADV-5','ADV-6','ADV-7','ADV-8'}),
+    'process/specs/OWNER-01.md': ('e45b2a793cbd', 'OWNER-01 v1', {'POWN-1','POWN-2','POWN-3','POWN-4','POWN-5','POWN-6','POWN-7','POWN-8','POWN-9','POWN-10'}),
     'process/specs/GATE-03.md': ('7538ee3b22cd', 'GATE-03 v2', {'GATE-10','GATE-11','GATE-12','GATE-13'}),
     'process/specs/FIN-01.md': ('ebaecbf3a576', 'FIN-01 v2', {'LEDGER-1','LEDGER-2','LEDGER-3','LEDGER-4','LEDGER-5','LEDGER-6','LEDGER-7','LEDGER-8'}),
     'process/specs/FIN-02.md': ('ebaecbf3a576', 'FIN-02 v1', {'SUM-1','SUM-2','SUM-3','SUM-4','SUM-5','SUM-6','SUM-7','SUM-8'}),

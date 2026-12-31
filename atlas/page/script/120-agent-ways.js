@@ -3,7 +3,7 @@ function waysForm(){
  const box=el('details',''),note=el('p',''),who=el('select',''),how=el('textarea',''),effort=el('select',''),what=el('input',''),model=el('input',''),EFFORT={Low:'low',Medium:'medium',High:'high'}
  let known=[],from=null,sent=null
  box.className='ways';note.role='status';how.rows=8;how.maxLength=4000;what.type='text';what.maxLength=200;model.type='text';model.maxLength=80;model.autocapitalize='none';model.spellcheck=false
- box.append(el('summary','Write how an agent works'),el('p','These words go before every job of this agent, once the version is in use. Atlas keeps each version, and you try it on a job first. The agent that checks results is tried by a second opinion instead. It decides nothing. The pretend AI only repeats these words.'))
+ box.append(el('summary','Write how an agent works'),el('p','These words go before every job of this agent, once the version is in use. Atlas keeps each version, and you try it on a job first. The agent that checks results is tried by a second opinion instead, which decides nothing. A Product Owner is tried on its own area. The pretend AI only repeats these words.'))
  for(const [label,n] of [['Agent to write for',who],['How it works, in your words',how],['Effort',effort],['Model (optional, such as sonnet or opus)',model],['What is new in this version (optional)',what]]){const l=el('label',label);n.className='field';l.append(n);box.append(l)}
  effort.append(...Object.keys(EFFORT).map(t=>el('option',t)))
  const clear=()=>{how.value=what.value=model.value='';effort.value='Medium';from=null;note.textContent=''},typed=()=>from?how.value!==from.instructions||EFFORT[effort.value]!==from.effort||model.value.trim()!==(from.model||'')||!!what.value:!!(how.value.trim()||what.value||model.value.trim())
@@ -33,8 +33,9 @@ function waysForm(){
  return box
 }
 // One state in words for each version. Atlas says whether it was tried, at the kind of work this agent does.
-const isChecker=a=>a.id==='checker',proven=(a,v)=>isChecker(a)?v.opinions.some(o=>['approved','changes'].includes(o.state)):v.worked
+const isChecker=a=>a.id==='checker',proven=(a,v)=>a.looks_after?v.tried:isChecker(a)?v.opinions.some(o=>['approved','changes'].includes(o.state)):v.worked
 function wayState(a,v){
+ if(a.looks_after)return v.in_use?'in use':v.tried?'tried, ready to use':'not tried yet'
  if(isChecker(a)){const last=v.opinions[v.opinions.length-1];return v.in_use?'in use':last?.state==='waiting'?'second opinion asked':proven(a,v)?'tried, ready to use':last?'gave no answer':'not tried yet'}
  const open=openJobs(crew.pick).filter(t=>t.trial===v.number).pop()
  return v.in_use?'in use':v.worked?'tried, ready to use':open?'trial '+jobState(open)[0]:v.trials.length?'not proven yet':'not tried yet'
@@ -56,9 +57,10 @@ function waysList(a){
   const n=v.number,open=crew.read.has(n),row=item('Version '+n,wayState(a,v),(v.note?v.note+' · ':'')+(v.model?v.model+' · ':'')+v.effort+' effort · '+moment(v.at_epoch),open&&v.instructions,...v.opinions.map(o=>opinion(o)))
   row.append(press((open?'Hide':'Read')+' version '+n,'read '+n,()=>{open?crew.read.delete(n):crew.read.add(n);drawTalk()}))
   if(own){
-   if(!isChecker(a)&&!v.worked)row.append(press('Try version '+n,'try '+n,()=>giveBox.children[0].open_for(a,n)))
+   if(!isChecker(a)&&!a.looks_after&&!v.worked)row.append(press('Try version '+n,'try '+n,()=>giveBox.children[0].open_for(a,n)))
    row.append(press('New from '+n,'from '+n,()=>waysBox.children[0].open_for(a,v)))
    if(isChecker(a)&&(o=>o?.state!=='waiting'||o.stuck)(v.opinions[v.opinions.length-1]))row.append(...send(n,'ask '+n,'Ask version '+n+(v.opinions.length?' again':' for a second opinion'),'versions/'+n+'/opinion',{}))
+   if(a.looks_after&&!v.tried)row.append(el('p','To try it, enter this number under Settings of the Product Owner on its app’s page.'))
    if(proven(a,v)&&!v.in_use)row.append(...send(n,'use '+n,'Use version '+n))
   }
   out.push(row)
