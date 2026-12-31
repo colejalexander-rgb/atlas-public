@@ -2,6 +2,10 @@
 
   python job_search_import.py COPY.db                  read the copy, check every row and say what is in it. Changes nothing
   python job_search_import.py COPY.db --url ADDRESS    import into the Atlas at that address, all of it or nothing
+  python job_search_import.py COPY.db --check --url ADDRESS
+                                                       only compare: is everything the owner decided in the older app in
+                                                       Atlas? Changes nothing. Ends with 1 when something is missing. For
+                                                       the last copy, before the older app is switched off
   python job_search_import.py --settings FILE.json     check the private settings, and with --url save them
   python job_search_import.py --settings FILE.json --resume KIND=RESUME.txt... --leave-out WORD...
                                                        first put into FILE's rating part which words each resume has and
@@ -198,6 +202,32 @@ def differences(copy,get,kept=None):
         wrong += [f"{kind}, ID {id} is missing" for id in ours if id not in page["yours"]]
         if kept is not None: kept += [f"{kind}, ID {id}" for id in ours if id in page["yours"]]
     return wrong
+def check(copy,http,token):
+    """JOB-04 STORE-9. Reads only. True when Atlas holds every decision and answer of the copy, or the owner's own change and what this copy says beside it."""
+    def get(path,also): return answer(http.get("/v1/job-search"+path,headers={"Authorization":"Bearer "+token}),also)
+    kept = []
+    try:
+        last = get("",("last_import",))["last_import"]
+        if last and copy.as_of<last["as_of"]: raise Problem(f"Atlas already took a newer copy, of {last['as_of']}. Use the newest one, as this one cannot show what is missing")
+        wrong = differences(copy,lambda path:get("/"+path,("rows","after","yours")),kept)
+        heard = {f"{kind}, ID {row['id']}":row for kind in ("decisions","passes") for row in get(f"/records/{kind}?limit=1",("older",))["older"]}
+    except NO_ANSWER as error: raise lost(error,"Nothing was compared, and nothing was changed") from None
+    copy.unchanged()
+    said = {f"{kind}, ID {row['id']}":row for kind in ("decisions","passes") for row in copy.rows(kind)}
+    # A row the owner changed in Atlas hides what the older app said later, unless Atlas has that too.
+    late = [n for n in kept if n in said and said[n]!=heard.get(n)]; kept = [n for n in kept if n not in late]
+    # Without its posting a decision says nothing. Whatever else differs, such as a rating, is not the owner's word.
+    needed = {f"postings, ID {row.get('job_id',row['id'])} is missing" for row in said.values()}
+    firm = [w for w in wrong if w.startswith(("decisions,","passes,")) or w in needed]
+    print(f"Compared: {copy.counts['decisions']} decisions and {copy.counts['passes']} answers. Nothing was changed")
+    if kept: print(f"{len(kept)} of them you changed in Atlas, or another copy of the same job, and Atlas keeps yours. The filter Differs from the older app shows those the older app changed too:\n"+"\n".join("  "+n for n in kept))
+    if rest := len(wrong)-len(firm): print(f"{rest} postings or ratings differ or are not in Atlas. No decision depends on them")
+    firm += [n+" has a later word of the older app, beside your own change in Atlas" for n in late]
+    if n := copy.left[CONTACT]: print(f"{n} x {CONTACT}, which Atlas does not take. Write down what you need of them first")
+    print("Not looked at: files beside the older app's records, such as drafts and resumes")
+    if firm: print(f"NOT EVERYTHING IS IN ATLAS: {len(firm)}. Import this copy with --update, then check again:\n"+"\n".join("  "+n for n in firm[:20]))
+    else: print("Everything you decided in the older app up to then is in Atlas")
+    return not firm
 def save_settings(given,http,token,replace=False,what="settings"):
     head = {"Authorization":"Bearer "+token}
     try: here = answer(http.get("/v1/job-search/"+what,headers=head),("revision",what))
@@ -343,6 +373,7 @@ def run(chosen):
     if chosen.resume and not chosen.leave_out: raise Problem("Name the words that must not be counted, such as your name and town, with --leave-out")
     if chosen.compare_ratings is not None and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
     if chosen.rarity is not None and (not chosen.copy or chosen.url or chosen.compare_ratings is not None or chosen.update or chosen.replace_settings or chosen.replace_searches): raise Problem("--rarity goes with a copy alone. Save the file afterwards with --settings and --url")
+    if chosen.check and (not chosen.copy or not chosen.url or chosen.update): raise Problem("--check goes with a copy and --url, and without --update")
     if chosen.searches:
         given = private_searches(chosen.searches)
         unread = {}
@@ -372,6 +403,8 @@ def run(chosen):
         for where in copy.told: print(f"  {where}: replaced by a line, as it looks like it holds a password or key")
         if not chosen.url: print("Nothing was imported. Give --url to import"); return
         client,token = reach(chosen.url)
+        if chosen.check:
+            with client as http: return check(copy,http,token)
         with client as http: done = bring(copy,http,token,chosen.update)
     print(f"{done['added']} added, {done['changed']} changed, {done['already']} already there. Every {'other ' if done.get('names') else ''}row was read back and matches")
     if names := done.get("names"):
@@ -382,9 +415,10 @@ def main(argv=None):
     p = argparse.ArgumentParser(description="Bring the older Job Search app's records or the private settings into Atlas")
     what = p.add_mutually_exclusive_group(required=True)
     what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE"); what.add_argument("--searches",metavar="FILE",nargs="+")
-    p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
+    p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--check",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
     p.add_argument("--resume",metavar="KIND=FILE",nargs="+"); p.add_argument("--leave-out",metavar="WORD",nargs="+"); p.add_argument("--compare-ratings",metavar="SETTINGS"); p.add_argument("--rarity",metavar="SETTINGS")
-    try: run(p.parse_args(argv))
+    try:
+        if run(p.parse_args(argv)) is False: return 1
     except httpx.InvalidURL: print("That is not an address",file=sys.stderr); return 1
     except Problem as error: print(error,file=sys.stderr); return 1
     except sqlite3.Error as error: print(trouble(error),file=sys.stderr); return 1
