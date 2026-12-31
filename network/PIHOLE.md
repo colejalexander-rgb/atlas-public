@@ -178,4 +178,4 @@ Before Pi-hole exists, leave out the `dns=` line. The server must not use its ow
 
 ## Upgrades
 
-Change the image tag and digest in `network/compose.yaml` on purpose, after reading the release notes. Upgrade at a time when a few minutes without DNS is acceptable. Do not use an automatic updater.
+Change the image tag and digest in `network/compose.yaml` on purpose, after reading the release notes. Upgrade at a time when a few minutes without DNS is acceptable. GitHub may [propose a newer version](../DEVELOPMENT.md#update-proposals) in a pull request. Merging one changes only the file, not a running Pi-hole. Do not use an automatic updater.

@@ -1,0 +1,2 @@
+# Only for the browser checks. Nothing here goes into Atlas or its image.
+playwright==1.66.1
