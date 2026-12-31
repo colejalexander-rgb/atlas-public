@@ -69,6 +69,7 @@ def alive(folder):
     """Whether the worker that marked this folder still runs, or None if no mark can be read. A job can write marks too, so one that lives is enough."""
     said = []
     for mark in Path(folder).glob("worker*"):
+        if mark.is_symlink() or not mark.is_file(): continue      # reading a named pipe would wait for ever
         try: pid,began = mark.read_text().split(); said.append(birth(pid)==began)
         except (OSError,ValueError): pass
     return any(said) if said else None

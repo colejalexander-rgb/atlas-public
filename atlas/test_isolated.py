@@ -244,6 +244,8 @@ Path.rename = rename; isolated.set_aside(home,home/'test-1'); print('left',sorte
                     r = subprocess.run([sys.executable,"-B","-c",code,str(self.repo),str(home),spoil,str(steps)],cwd=HERE,capture_output=True,text=True); self.assertEqual((r.returncode,r.stderr),(-9,""))
                     if steps==4: self.assertIn("'test', 'worker']",r.stdout); self.assertFalse((home/"worker").exists())
                     self.assertEqual(isolated.tidy(self.repo),["atlas/x"]); self.assertFalse(home.exists())
+    def test_a_mark_that_is_no_plain_file_is_not_read(self):
+        os.mkfifo(self.dir/"worker"); os.symlink("/proc/self/stat",self.dir/"worker-1"); self.assertIsNone(isolated.alive(self.dir))
     def test_a_change_that_takes_too_long_to_search_is_a_recorded_failure(self):
         slow = self.dir/"slow.py"; slow.write_text("import time; time.sleep(60)"); wait = mock.Mock(left=lambda:1.5); start = time.monotonic()
         with mock.patch.object(isolated,"SEARCHER",[sys.executable,str(slow)]):
