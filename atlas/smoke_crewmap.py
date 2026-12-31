@@ -9,6 +9,9 @@ def expect(ok,what): problems.append(what) if not ok else None
 def who(page,name): return page.locator(".who",has=page.get_by_text(name,exact=True))
 def count(page,one,other): return page.locator(f".count[aria-label^='{one} and {other}'],.count[aria-label^='{other} and {one}']")
 def talk(page): return page.locator(".talk").inner_text()
+def drawn(page):
+    """Wait until the page has slid beside the menu after a change of width, and the map stands at its new width."""
+    page.evaluate("Promise.allSettled(document.querySelector('main').getAnimations().map(a=>a.finished))"); comes(lambda:page.evaluate("crew.wide===crewMap.clientWidth"),True); page.wait_for_timeout(60)
 def ready(page): page.locator(".who").first.wait_for()
 # Do any two names or numbers cover each other, or leave the map?
 OVERLAP = """()=>{const m=document.querySelector('.map').getBoundingClientRect(),all=[...document.querySelectorAll('.who,.count span')].map(n=>[n.textContent,n.getBoundingClientRect()]),bad=[]
@@ -87,7 +90,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
         page.get_by_text("Undo my typing",exact=True).click(); expect(page.get_by_label("What it does").input_value()=="From elsewhere" and page.get_by_label("AI provider").input_value()=="codex","undo does not load the new settings"); was = revision(); save(); expect(comes(revision,was+1)==was+1,"the page never shows the saved agent"); page.get_by_text("Switch on Fixer").click(); page.get_by_text("Switch off Fixer").wait_for(); g.s.ok("crew/idle/switch",dict(revision=4,enabled=False))
         count(page,"Builder","Checker").click(); page.locator(".talk .item").first.wait_for()
         for width,theme in looks(page):
-            page.wait_for_timeout(60); expect(not sideways(page),f"{width} {theme} scrolls sideways"); bad = page.evaluate(OVERLAP); expect(not bad,f"{width} {theme}: {bad[:4]}"); picture(page,f"agents-{width}-{theme}")
+            drawn(page); expect(not sideways(page),f"{width} {theme} scrolls sideways"); bad = page.evaluate(OVERLAP); expect(not bad,f"{width} {theme}: {bad[:4]}"); picture(page,f"agents-{width}-{theme}")
         # On a phone the messages are below the map: choosing goes there, and there is a way back.
         page.set_viewport_size(dict(width=390,height=844)); page.wait_for_timeout(100); who(page,"Checker").click(); expect(page.evaluate("document.activeElement.textContent")=="Checker" and page.locator(".talk h3").first.evaluate("n=>n.getBoundingClientRect().top<400"),"a phone does not go to what was chosen")
         page.get_by_text("Back to the map").click(); expect(page.evaluate("document.activeElement.key")=="checker" and who(page,"Checker").evaluate("n=>{const b=n.getBoundingClientRect();return b.top>=0&&b.bottom<innerHeight}"),"no way back to the map")
@@ -105,7 +108,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
         def answer(r): skip = int(r.request.url.split("skip=")[1]); r.fulfill(json=dict(simulated=True,days=7,total=250,messages=lines[skip:skip+100],more=250>skip+100))
         page.route("**/crew/messages*",answer); page.evaluate("loadAgents()"); page.get_by_text("Agent number 7 with",exact=False).first.wait_for()
         for width,theme in looks(page):
-            page.wait_for_timeout(60); bad = page.evaluate(OVERLAP); bad += page.evaluate(HIDDEN); expect(not sideways(page) and not bad,f"30 agents at {width} {theme}: {bad[:4]}"); picture(page,f"agents-many-{width}-{theme}")
+            drawn(page); bad = page.evaluate(OVERLAP); bad += page.evaluate(HIDDEN); expect(not sideways(page) and not bad,f"30 agents at {width} {theme}: {bad[:4]}"); picture(page,f"agents-many-{width}-{theme}")
         expect("too full for" in page.locator("#ws-content").inner_text(),"numbers are left off without saying so")
         page.locator(".who",has_text="Agent number 3 ").click(); page.locator(".talk").get_by_text("Atlas · 1,500",exact=False).or_(page.locator(".talk").get_by_text("Atlas · 1500",exact=False)).click(); page.get_by_text("Show older messages").wait_for(); expect(page.locator(".talk .item").count()==100,"the first hundred")
         page.get_by_text("Show older messages").click(); page.locator(".talk .item").nth(199).wait_for(); links[9]["messages"] = 1501; page.evaluate("loadAgents()"); page.wait_for_timeout(400); expect(page.locator(".talk .item").count()==200,"a check closes the older messages")

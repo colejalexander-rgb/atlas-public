@@ -528,6 +528,63 @@ class Gaps(BankCase):
         self.short = capped; self.assertEqual([44,88],self.last()); self.assertEqual((since,self.day()),(self.reads()[B]["read"],self.reads()[A]["read"])); self.assertIn("Second checking: transactions from before",self.warnings()[0])
         self.assertGreater(self.lost(B),0); self.assertIn(self.day(59),self.held(B))
         self.after(9); self.assertEqual(self.day(),self.reads()[B]["read"]); self.assertIn("Second checking: transactions from Dec 28, 2026 to",self.warnings()[0]); self.assertEqual([44],self.last())      # it can bring no more, so Atlas stops
+    def test_a_shortened_answer_that_does_not_say_so(self):
+        """GAP-1: as above, without a notice."""
+        self.connect(); self.out = {"c2"}; since = self.day(); self.after(81); self.out = set()
+        self.short = lambda start:httpx.Response(200,json=self.said(int(self.clock-60*bank.DAY)))
+        self.assertEqual([44,88],self.last()); self.assertEqual(since,self.reads()[B]["read"]); self.assertIn("Second checking: transactions from before",self.warnings()[0])
+        self.short = None; self.after(1); self.assertEqual((self.day(),0,[]),(self.reads()[B]["read"],self.lost(B),self.warnings()))      # the next day brings the rest
+    def test_an_account_of_an_unknown_kind_does_not_decide(self):
+        """GAP-1: neither an impossible date nor a very old row there hides that the others were shortened."""
+        self.connect(); self.out = {"c2"}; since = self.day(); self.after(81); self.out = set()
+        for posted in (10**15,int(self.clock-88*bank.DAY)):
+            with self.subTest(posted):
+                other = dict(id="z1",conn_id="c1",name="Made up fund",balance="1.00",transactions=[dict(id="z",amount="1.00",posted=posted,description="Made up")])
+                def short(start): said = self.said(int(self.clock-60*bank.DAY)); said["accounts"].append(other); return httpx.Response(200,json=said)
+                self.short = short; bank.save({**bank.load(),"wide":0}); self.assertEqual([44,88],self.last())
+                self.assertEqual(since,self.reads()[B]["read"]); self.assertEqual(1,len(self.warnings())); self.assertIn("Second checking: transactions from before",self.warnings()[0])
+    def late(self,days,quiet=()):
+        """A longer answer in which the second bank gives this many days only, after a break of 70. quiet: days back without a row."""
+        self.connect(); self.out = {"c2"}; self.after(70); self.out = set(); real = self.account
+        def account(id,*more): a = real(id,*more); a["transactions"] = [r for r in a["transactions"] if id!="b1" or not any(x*bank.DAY<=self.clock-r["posted"]<(x+1)*bank.DAY for x in quiet)]; return a
+        self.account = account
+        def short(start):
+            said = self.said(start); b = said["accounts"][1]
+            b["transactions"] = [r for r in b["transactions"] if r["posted"]>=self.clock-days*bank.DAY]
+            return httpx.Response(200,json=said)
+        self.short = short; self.assertEqual([44,77],self.last())
+    def test_one_account_with_fewer_days_than_the_others(self):
+        """GAP-5."""
+        self.late(55); said = self.warnings(); self.assertEqual(1,len(said)); self.assertIn("Second checking: transactions from ",said[0]); self.assertIn("Atlas can no longer get them",said[0])
+        gap = self.reads()[B]["gap"]; self.assertEqual((self.day(70),self.day(54)),tuple(gap[:2])); self.assertEqual([44],self.last()); self.assertEqual(said,self.warnings())
+        self.after(31); self.assertEqual([],self.warnings()); self.assertNotIn("gap",self.reads()[B])
+    def test_a_long_break_and_fewer_days(self):
+        """GAP-5: away for longer than can be asked for, and then with 55 days only."""
+        self.connect(); self.out = {"c2"}; since = self.day(); self.after(96); self.out = set()
+        def short(start): said = self.said(start); b = said["accounts"][1]; b["transactions"] = [r for r in b["transactions"] if r["posted"]>=self.clock-55*bank.DAY]; return httpx.Response(200,json=said)
+        self.short = short; self.out = {"c2"}; bank.save({**bank.load(),"wide":0}); self.last(); self.out = set()
+        self.sql("UPDATE ledger_about SET reads=json_remove(reads,'$.\"simplefin:c1:a1\"')"); self.assertEqual([44,89],self.last())
+        first = min(d for d in self.held(B) if d>since); self.assertEqual([since,first],self.reads()[B]["gap"][:2])
+    def test_a_row_that_came_with_a_problem_does_not_end_the_gap(self):
+        """GAP-5: the bank reports a problem and still sends its rows of the first day, and is then away for long."""
+        self.connect(); since = self.day(); self.quiet,self.broken = {"b1":self.clock+bank.DAY},{"c2"}; self.after(120); self.quiet,self.broken = {},set(); self.last()
+        self.assertEqual(since,self.day(120)); first,end = self.reads()[B]["gap"][:2]; self.assertEqual(self.day(119),first); self.assertEqual(self.day(89),end)
+        self.assertEqual(set(),{d for d in self.held(B) if first<d<end})
+    def test_quiet_accounts_are_not_a_shortened_answer(self):
+        """GAP-1: nothing was bought for weeks, and the answer lacks no row that is held."""
+        self.quiet = {"a1":0,"b1":0}; real = self.account; at = self.clock-20*bank.DAY
+        def account(id,bank_id,name,start): return {**real(id,bank_id,name,start),"transactions":[dict(id=f"{id}-{n}",amount="-3.00",posted=int(t),description="Made up shop") for n,t in enumerate((at,at+32*bank.DAY)) if start<=t<=self.clock]}
+        self.account = account; self.connect(); self.asked.clear(); self.leap(40)
+        self.assertEqual([44,47],self.days()); self.assertEqual((self.day(),[]),(self.reads()[B]["read"],self.warnings())); self.assertEqual([44],self.last())
+    def test_what_counts_as_a_hole(self):
+        feed = lambda days,sent:[(f"2026-{d}","simplefin",sent) for d in days]
+        old,new = feed(("08-01","08-04","08-09"),False),feed(("10-05","10-10","10-17"),True)
+        self.assertEqual(("2026-08-09","2026-10-05"),bank.bank_reads.hole(old+new)); self.assertIsNone(bank.bank_reads.hole(old[:1]+new)); self.assertIsNone(bank.bank_reads.hole(old)); self.assertIsNone(bank.bank_reads.hole([]))
+        self.assertIsNone(bank.bank_reads.hole(feed(("05-01",),False)+old+new)); self.assertIsNotNone(bank.bank_reads.hole([("2026-05-01","history-csv",False)]+old+new))
+    def test_a_pause_that_is_not_unusual_is_not_named(self):
+        self.late(62); self.assertEqual([],self.warnings())
+    def test_an_account_that_often_pauses_is_not_named(self):
+        self.late(55,range(20,38)); self.assertEqual([],self.warnings())
     def test_a_new_connection_does_not_ask_far_again_the_same_day(self):
         """GAP-2."""
         self.connect(); self.out = {"c2"}; self.after(56); self.out = set(); self.short = httpx.Response(500); self.assertEqual(2,len(self.last()))

@@ -6,7 +6,7 @@ from browser_case import TOKEN, browser, comes, looks, picture, section, server,
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
-SMALL = "[...document.querySelectorAll('#jobday button,#jobday summary,#jobday input,#jobday select,#jobday textarea,#jobday a')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent)"
+SMALL = "[...document.querySelectorAll('#jobday button,#jobday summary,#jobday input:not([type=checkbox]),#jobday .tick,#jobday select,#jobday textarea,#jobday a')].filter(n=>n.offsetParent&&n.getBoundingClientRect().height<44).map(n=>n.textContent)"
 CUT = "[...document.querySelectorAll('#jobday *')].filter(n=>n.offsetParent&&!['INPUT','TEXTAREA','SELECT'].includes(n.tagName)&&n.scrollWidth>n.clientWidth+1&&getComputedStyle(n).display!=='inline').map(n=>n.className||n.tagName)"
 at = lambda days:(datetime.now(timezone.utc)-timedelta(days=days)).isoformat(timespec="seconds"); id = lambda n:f"{n:012x}"
 def call(url,path,**body):
@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     s = kept.own(); s["titles"].update(exclude=[],exclude_unless_in_lane=[]); call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(s))
     call(url,"job-search/import",request_id="i1",import_id="a",as_of=at(0),parts=1,counts={k:len(v) for k,v in RECORDS.items()}); call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a")
     # APPLY-1. The closest resume, why, and another choice.
-    sign_in(page,url); section(page,"Apps"); press("Start deciding").click(); press("Get ready to apply").click(); says("The closest of your 3."); says("The posting asks for seedlings, compost, pruning and greenhouse, and this resume has them."); says("price tags (on Shop)"); expect(title()=="Apply: Seed Packer 1" and active()=="title" and box.get_by_role("combobox",name="Resume to send",exact=True).input_value()=="plants","APPLY-1 the page: "+title()+active())
+    sign_in(page,url); section(page,"Apps"); box.locator(".jobline-pick").first.click(); press("Get ready to apply").click(); says("The closest of your 3."); says("The posting asks for seedlings, compost, pruning and greenhouse, and this resume has them."); says("price tags (on Shop)"); expect(title()=="Apply: Seed Packer 1" and active()=="title" and box.get_by_role("combobox",name="Resume to send",exact=True).input_value()=="plants","APPLY-1 the page: "+title()+active())
     box.get_by_role("combobox",name="Resume to send",exact=True).select_option("shop"); says("Less close than Plants."); box.get_by_role("combobox",name="Resume to send",exact=True).select_option(label="Another one"); expect(field("Its name").is_visible() and active()=="resume name","APPLY-1 another name"); field("Its name").fill("Plants, short"); says("Atlas does not know what is in this one.")
     # APPLY-2 and 6. Own answers: none yet, typed, kept while the page reads, saved and copied.
     expect(text().count("No answer yet")==4 and not box.get_by_role("button",name="Copy the answer").count(),"APPLY-2 an empty answer can be copied"); every("steps")
@@ -57,12 +57,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     def other(r): call(url,"job-search/decide",request_id="o",posting=id(1),version=about(1)["version"],change='{"resume_variant":"Other"}'); r.abort()
     page.route("**/job-search/decide",other); ready(); press("I sent the note").click(); says("was not saved. Press again."); page.unroute("**/job-search/decide")
     # Everything about it, and back, without going round for ever.
-    press("Change its stage or next step").click(); hunt = page.locator("#hunt"); hunt.get_by_role("button",name="Back to Decide",exact=True).wait_for(); hunt.get_by_role("button",name="Your application").click(); comes(title,"Your application: Seed Packer 1"); press("Back").click(); hunt.get_by_role("button",name="Back to Decide",exact=True).click()
+    press("Change its stage or next step").click(); hunt = page.locator("#hunt"); hunt.get_by_role("button",name="Back to Today",exact=True).wait_for(); hunt.get_by_role("button",name="Your application").click(); comes(title,"Your application: Seed Packer 1"); press("Back").click(); hunt.get_by_role("button",name="Back to Today",exact=True).click()
     comes(lambda:"Seed Packer 1" not in title(),True); expect(page.evaluate("jobs.view")=="decide","the way back goes round")
     # The quiet application on Today leads here, and one from before has no copy.
-    page.locator(".jobviews button",has_text="Today").click(); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time today")
+    page.locator(".jobviews button",has_text="Today").click(); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time")
     # APPLY-8. A hostile posting is text, and long words fit.
-    box.locator(".day-row",has_text="onerror").click(); press("Get ready to apply").click(); says("not a safe web link"); expect(title()=="Apply: "+EVIL and not page.evaluate("window.ran") and not box.locator("img").count(),"APPLY-8 a hostile title"); every("hostile")
+    box.locator(".jobline-pick",has_text="onerror").click(); press("Get ready to apply").click(); says("not a safe web link"); expect(title()=="Apply: "+EVIL and not page.evaluate("window.ran") and not box.locator("img").count(),"APPLY-8 a hostile title"); every("hostile")
     # The posting page leads here and back.
     press("Open everything about it").click(); hunt = page.locator("#hunt"); hunt.get_by_role("button",name="Get ready to apply").click(); comes(lambda:title(),"Apply: "+EVIL); press("Back").click(); comes(lambda:hunt.get_by_text("What the posting said").count(),1); expect(hunt.get_by_text("What the posting said").count()==1,"the way back to the posting")
     # A later stage without its day, as the older app can have it, is no job to apply for. Nothing to compare: nothing is chosen for the owner.

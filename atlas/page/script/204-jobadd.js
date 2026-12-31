@@ -1,7 +1,7 @@
 // A job the owner adds, by its link or by typing it (JOB-16). job_add.py checks and keeps it. What is typed stays until it is saved or the owner signs out.
 const adding={}
 const ADDFIELDS=[['title','Title','input',300],['company','Employer','input',200],['location','Place, if it says one','input',300],['mode','Where it is done','select'],['pay','Pay, as it is written','input',200],['text','What the posting says','textarea',100000]]
-function openAdd(){const from=jobs.view;turnJobs('add');if(from!=='add')adding.from=from;jobFocus()}
+function openAdd(){if(jobs.view!=='add')adding.from=jobs.view;turnJobs('add');jobFocus()}
 function addBox(){
  if(adding.box)return adding.box
  const box=adding.box=el('div',''),f=adding.fields={},field=(k,name,kind,most)=>{const l=el('label',name),n=el(kind,'');n.className='field';if(most)n.maxLength=most;n.autocomplete='off';n.key='add '+k;if(kind==='textarea')n.rows=8;if(kind==='select')n.append(...[['','It does not say'],['onsite','On site'],['hybrid','Partly at home'],['remote','Remote']].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));l.append(n);f[k]=n;return l}

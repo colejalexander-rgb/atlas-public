@@ -42,7 +42,7 @@ class Real(ApiCase):
             sent = []
             def post(base,token,path,body,*a,**k): sent.append(body); raise isolated.Ended("enough")
             with self.subTest(options), patch.object(isolated,"post",post), patch.object(isolated,"setting",lambda k:"t"), patch.object(isolated,"usable"), patch.object(isolated,"tidy"), patch.object(isolated,"program",lambda *a,**k:["x"]), patch.object(isolated.gate,"key",lambda p:"k"), \
-                 patch.object(isolated.gate,"stand_in",lambda s:s), patch.object(isolated,"sign_in",lambda *a:type("R",(),dict(returncode=0,stdout='{"authMethod": "claude.ai"}',stderr=""))), patch("sys.argv",["isolated.py","t","1","--repo",".","--provider","claude","--test","[]",*options]), self.assertRaises(SystemExit): isolated.main()
+                 patch.object(isolated.gate,"stand_in",lambda s:s), patch.object(isolated,"sign_in",lambda *a:type("R",(),dict(returncode=0,stdout='{"authMethod": "claude.ai"}',stderr=""))), patch("sys.argv",["isolated.py","t","1","--repo",".","--provider","claude","--test","[]","--proof","{}",*options]), self.assertRaises(SystemExit): isolated.main()
             self.assertEqual([b.get("real") for b in sent],[real])
         class S: 
             def ok(self,*a,**k): return dict(model=None)

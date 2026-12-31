@@ -141,8 +141,8 @@ class Copy(Case):
         self.ready(); self.run_once(); self.more(2); self.clock += 7*DAY; self.run_once(answer(tickets=[ticket()])); self.more(3); self.clock += DAY; self.start(); recovery.check(self.path,self.path+".copy"); self.path += ".copy"
         self.assertEqual([(None,None)],self.sql("SELECT agreed,agreed_to FROM owners")); self.assertEqual([(0,)],self.sql(f"SELECT enabled FROM crew WHERE id='{A}'")); self.assertEqual(["done","done","unclear"],[s for s, in self.sql("SELECT state FROM owner_runs ORDER BY seq")]); self.assertEqual((1,1),(len(self.sql("SELECT * FROM owner_notes")),len(self.sql("SELECT * FROM tickets"))))
 
-class Looping(Case):
-    """POWN-9, in the loop with the pretend AI."""
+class Looped(Case):
+    """A loop that talks to this Atlas and asks the pretend AI."""
     def setUp(self):
         super().setUp(); self.scoped("look","read"); self.ready(); case = self
         class S:
@@ -156,6 +156,8 @@ class Looping(Case):
     def turn(self,mode="owner"):
         real = ways.Ways.fake
         with patch.object(ways.Ways,"fake",lambda s,p,m:real(s,p,mode)),patch.object(loop.time,"time",lambda:self.clock),patch.object(loop.time,"sleep",lambda s:None): return self.loop.turn()
+class Looping(Looped):
+    """POWN-9, in the loop with the pretend AI."""
     def test_it_brings_exactly_what_is_kept_and_no_tool(self):
         seen = {}; real = asking.checker.run
         def run(cmd,*a,**k): seen.update(cmd=cmd,told=k.get("told")); return real(cmd,*a,**k)

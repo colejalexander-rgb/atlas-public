@@ -43,7 +43,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
         asked = json.loads(body); model,stream = asked.get("model"),asked.get("stream") is True
         parts = [b for m in asked.get("messages",[]) if m.get("role")=="user" and isinstance(m.get("content"),list) for b in m["content"] if isinstance(b,dict)]
         tool = any(t.get("name")=="Write" for t in asked.get("tools",[])) and not any(b.get("type")=="tool_result" for b in parts)
-        words = "Done. "+" ".join(str(n) for n in range(int(os.environ.get("ATLAS_FAKE_WORDS","20"))))
+        words = "Done. "+" ".join(str(n) for n in range(int(os.environ.get("ATLAS_FAKE_WORDS","20"))))+os.environ.get("ATLAS_FAKE_LAST","")      # the last line, for a checker to find
         wants = dict(file_path="/job/hello.txt",content="hello from the pretend model\n")
         usage = dict(input_tokens=12,cache_creation_input_tokens=0,cache_read_input_tokens=0,output_tokens=7)
         whole = dict(id="msg_pretend",type="message",role="assistant",model=model,stop_reason="tool_use" if tool else "end_turn",stop_sequence=None,usage=usage,

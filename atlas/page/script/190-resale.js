@@ -225,7 +225,7 @@ function drawResale(){
   v=resale.views={note:el('p',''),again:el('button','Read again'),top:el('div',''),answer:el('div',''),check:el('button','Check an item'),form:resaleForm(),usual:resaleUsual(),list:el('div',''),told:el('p','')}
   const split=el('div',''),left=el('div',''),right=el('div','')
   split.className='split';right.className='host';v.check.className='primary check';v.check.type='button';v.check.onclick=()=>v.form.open();v.told.role='status';v.told.tabIndex=-1;v.again.type='button';v.again.onclick=loadResale
-  left.append(v.answer,v.check,v.form.box,v.usual);right.append(el('h3','Items'),v.told,v.list);split.append(left,right);resaleBox.replaceChildren(v.note,v.again,v.top,split)
+  left.append(v.answer,v.check,v.form.box);right.append(el('h3','Items'),v.told,v.list);split.append(left,right);resaleBox.replaceChildren(v.note,v.again,v.top,split)
  }
  v.note.textContent=resale.lost?'Read at '+resale.read+'. Not updated, so this may be old. '+resale.lost:'Your own records, kept in Atlas. Nothing is bought, and Atlas asks no shop or marketplace for anything.'
  v.again.hidden=!resale.lost
@@ -236,6 +236,7 @@ function drawResale(){
  v.usual.draw(d.usual)
  v.form.shops.replaceChildren(...[...new Set(d.items.map(i=>i.place).filter(Boolean))].map(p=>option(p,'')))
  v.list.replaceChildren(...(d.items.length?d.items.map(resaleRow):[el('p','No items yet. In a shop, press Check an item.')]))
+ drawIncomeSet()
 }
 // Coming back from the lookup, and while the form stays open, the minutes move on.
 setInterval(()=>resale.views?.form.tick(),5000)

@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs')
 const data=JSON.parse(fs.readFileSync(0,'utf8'))
 const {libraries,code}=require('./page_parts.cjs')
-function node(tag){return {tag,style:{},children:[],value:'',textContent:'',setAttribute(k,v){this[k]=v},append(...i){this.children.push(...i)},replaceChildren(...i){this.children=i},focus(){}}}
+function node(tag){return {tag,style:{},dataset:{},children:[],value:'',textContent:'',setAttribute(k,v){this[k]=v},classList:{toggle(){},add(){},remove(){}},querySelectorAll:()=>[],contains:()=>false,append(...i){this.children.push(...i)},replaceChildren(...i){this.children=i},focus(){}}}
 const nodes={},$=id=>nodes[id]??=node(id)
 const ctx={$,menu(){},URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:require('node:crypto'),document:{createElement:node,createElementNS:(ns,tag)=>node(tag),addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{toggle(){}}}},
  fetch:async path=>({ok:true,json:()=>data[path.slice(4)]??data[path.slice(4).split('?')[0]]??{}})}
@@ -28,6 +28,9 @@ async function main(){
   for(const v of [...(own?.children[1]?.children||[])]){v.onclick();walk(apps(),seen)}
   const strips=apps().children.flatMap(n=>n.children||[]).find(n=>n.id==='bur')
   for(const v of [...(strips?.children[0]?.children||[])]){v.onclick();walk(apps(),seen)}
+  // These two stand under the settings of Job Search. A browser draws the others, in smoke_jobset.py.
+  const day=apps().children.flatMap(n=>[n,...(n.children||[])]).find(n=>n.id==='jobday')
+  if(day)for(const part of ['owner','fetching']){vm.runInContext('openJobSettings',ctx)(part);await new Promise(r=>setTimeout(r,20));walk(day,seen)}
  }
  press('Services')
  await new Promise(r=>setTimeout(r,20))

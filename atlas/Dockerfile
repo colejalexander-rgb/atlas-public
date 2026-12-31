@@ -11,6 +11,10 @@ WORKDIR /srv/atlas
 COPY atlas/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && mkdir /state && chown 10001 /state
 COPY atlas/*.py atlas/index.html atlas/today.js atlas/chain.js atlas/history.js atlas/loc-baseline.json ./
+# What the loop's container builds the sandbox and the gateway from (agents_home.py). Atlas itself runs none of it.
+COPY atlas/box.Dockerfile atlas/gate.Dockerfile atlas/box-claude.Dockerfile atlas/box-atlas.Dockerfile ./
+COPY atlas/gate ./gate
+COPY atlas/box-claude ./box-claude
 COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
 COPY atlas/page ./page

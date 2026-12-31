@@ -1,7 +1,6 @@
 // Where Atlas looks for jobs (JOB-20): the employers, and the words that LinkedIn, Indeed and Himalayas are asked. job_places.py checks and keeps them.
 // The forms stay as they are while the lists are drawn again, so that nothing typed is lost.
 const seekin={}
-function openPlaces(){const from=jobs.view;turnJobs('places');if(from!=='places')seekin.from=from;loadPlaces();loadKnown();jobFocus()}
 function placeField(label,key,most,more={}){const l=el('label',label),n=el(more.kind||'input','');n.className='field';n.autocomplete='off';if(most)n.maxLength=most;n.key='place '+key;if(more.mode)n.inputMode=more.mode;if(more.hint)n.placeholder=more.hint;if(more.enter)n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();more.enter()}};l.append(n);seekin.fields[key]=n;return l}
 function placeBox(){
  if(seekin.box)return seekin.box
@@ -17,7 +16,8 @@ function placeBox(){
  const row=el('div','');row.className='placerow';row.append(placeField('Words to search for','term',100,{enter:addSearch}),where,near,miles)
  q.list=applyPart('LinkedIn and Indeed',q.searches,row,jobRowOf(jobButton('Add this search',addSearch,'add search')),q.asked)
  q.himalayas=applyPart('Himalayas, remote jobs',q.words,placeField('Words to search for at Himalayas','word',100,{enter:addWord}),jobRowOf(jobButton('Add these words',addWord,'add word')),q.asks)
- const title=jobTitle('Where Atlas looks');box.append(jobButton('Back',()=>{turnJobs(seekin.from||'today');jobFocus()},'places back'),title,q.state,said,add,q.employers,q.list,q.himalayas,q.boards);seekin.body=[said,add,q.employers,q.list,q.himalayas,q.boards]
+ for(const [k,l] of [['employers',[add,q.employers]],['searches',[q.list,q.himalayas,q.boards]]])for(const n of l)n.dataset.part=k
+ box.append(q.state,said,add,q.employers,q.list,q.himalayas,q.boards);seekin.body=[said,add,q.employers,q.list,q.himalayas,q.boards]
  q.state.append(el('p','Reading your lists…'));for(const n of seekin.body)n.hidden=true
  return box
 }
@@ -30,7 +30,7 @@ function knownBox(){
 async function loadKnown(){
  const current=session,k=seekin.known;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||seekin.known!==k)return
- const old=k.data,waits=!k.getting&&(k.lost||old?.getting),again=()=>{if(jobs.view==='places')k.poll=setTimeout(loadKnown,5000)}
+ const old=k.data,waits=!k.getting&&(k.lost||old?.getting),again=()=>{if(jobs.view==='settings'&&jobs.part==='employers')k.poll=setTimeout(loadKnown,5000)}
  if(!d){
   if(old){if(waits)again();return}
   const held=k.by.contains(document.activeElement);k.by.replaceChildren(el('p','The list of employers to pick from could not be read. '+lost),jobRowOf(jobButton('Try again',loadKnown,'known again')));if(held)k.by.querySelector('button').focus({preventScroll:true});return
@@ -87,7 +87,7 @@ function drawPlaces(){
  q.state.replaceChildren(el('p','Atlas reads these from the next fetch on. After a change that fetch looks at every posting again, so it takes longer.'+(d.at?' Last fetched '+bankWhen(d.at)+'.':'')),...(d.fetching?[]:[el('p','Fetching is switched off on the PC, so nothing here is read. HOST.md says how to switch it on.')]))
  const list=d.employers.map((e,n)=>({...e,n})).sort((a,b)=>a.name.localeCompare(b.name)),bad=list.filter(placeBad),good=list.filter(e=>!placeBad(e)),paused=good.filter(e=>!e.on).length
  const all=el('details',''),s=el('summary',many(good.length,'employer')+(bad.length?' without trouble':'')+(paused?', '+paused+' paused':''));s.key='all employers';all.open=open||good.length<=12;all.append(s,...good.map(placeRow))
- q.employers.className='day-card';q.employers.replaceChildren(el('h4','Employers, '+list.length),...(list.length?[]:[el('p','None yet. Add one above by the link of its jobs page.')]),...(bad.length?[el('p',bad.length===1?'One was not read:':bad.length+' were not read:'),...bad.map(placeRow)]:[]),...(good.length?[all]:[]),...(list.some(e=>e.site==='Workday')?[el('p',list.some(e=>e.last?.why===WORKDAY_CHECKS||e.last?.later===WORKDAY_CHECKS)?'Workday checks for automated visitors. Atlas does not try to get past that, so it leaves Workday alone and looks once a month whether the check is gone.':'Workday asks to be read slowly, so its employers are asked about once a day, some in each fetch, and postings there are looked at again when their turn comes.')]:[]),...(list.length?[el('p','A paused employer is not read. What was found there stays under All jobs as it was last seen.')]:[]))
+ q.employers.className='day-card';q.employers.replaceChildren(el('h4','Employers, '+list.length),...(list.length?[]:[el('p','None yet. Add one by the link of its jobs page.')]),...(bad.length?[el('p',bad.length===1?'One was not read:':bad.length+' were not read:'),...bad.map(placeRow)]:[]),...(good.length?[all]:[]),...(list.some(e=>e.site==='Workday')?[el('p',list.some(e=>e.last?.why===WORKDAY_CHECKS||e.last?.later===WORKDAY_CHECKS)?'Workday checks for automated visitors. Atlas does not try to get past that, so it leaves Workday alone and looks once a month whether the check is gone.':'Workday asks to be read slowly, so its employers are asked about once a day, some in each fetch, and postings there are looked at again when their turn comes.')]:[]),...(list.length?[el('p','A paused employer is not read. What was found there stays under All jobs as it was last seen.')]:[]))
  const chips=(kind,rows,name)=>{const c=el('div','');c.className='chips';c.append(...rows.map((r,n)=>{const b=jobButton(name(r),e=>placeOnce(e)&&changePlace({do:'take',kind,n},'Taken away: '+name(r)+'.',{do:'back',kind,n,entry:r.entry}),'take '+kind+' '+n),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+name(r);return b}));return c}
  const sites=k=>{const a=d.asked[k];return a?k+': '+(a.ok?a.found==null?flat(a.why):many(a.found,'posting')+' found last time'+(a.why?', only partly read: '+flat(a.why):''):'not read last time: '+flat(a.why)):''},went=['LinkedIn','Indeed'].map(sites).filter(Boolean)
  q.searches.replaceChildren(el('p',d.asking&&d.fetching?'Each search is asked about once a day.':'Switched off on the PC, so these are not asked yet. HOST.md says how to switch it on.'),chips('searches',d.searches,searchName),...(went.length?[el('p',went.join('. ')+'.')]:[]))
@@ -99,7 +99,7 @@ function drawPlaces(){
 // The focus goes to the same button. After one was taken away it goes to Undo, so that a second press takes nothing else away.
 function placeFocus(key){
  const all=[...seekin.box.querySelectorAll('button,summary')].filter(n=>n.offsetParent!==null),undo=all.find(n=>n.key==='undo')
- ;(key?.startsWith('take ')&&undo||all.find(n=>key&&n.key===key)||undo||seekin.box.querySelector('.jobtitle')).focus({preventScroll:true})
+ ;(key?.startsWith('take ')&&undo||all.find(n=>key&&n.key===key)||undo||jobTop()).focus({preventScroll:true})
 }
 function placeRow(e){
  const r=el('div',''),t=el('div',''),name=flat(e.name),state=el('small',e.site+' · '+placeWent(e)+(e.words.length?' · searched for '+e.words.map(flat).join(', '):''));r.className='placeline';if(placeBad(e))state.className='warn';t.append(el('b',name),state)
