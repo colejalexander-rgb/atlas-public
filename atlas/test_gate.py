@@ -531,7 +531,8 @@ class Jobs(Standing,Worker):
     def test_a_killed_worker_leaves_no_gateway_behind(self):
         self.api("tasks",id=self.id,title="x"); p = self.start("call-hang",wait=False,seconds=5); self.wait(self.busy,"The job did not start")
         os.kill(p.pid,signal.SIGKILL); p.communicate()
-        self.wait(lambda:not d("ps","-q","--filter","label="+gate.label()).stdout.split()+d("ps","-q","--filter","label="+box.label()).stdout.split(),"The gateway or the sandbox outlived the worker")
+        # Also those that have ended (-a): Docker lists one for a moment longer while it removes it, and the sweep leaves the folder of a listed one alone.
+        self.wait(lambda:not d("ps","-aq","--filter","label="+gate.label()).stdout.split()+d("ps","-aq","--filter","label="+box.label()).stdout.split(),"The gateway or the sandbox outlived the worker")
         with patch.object(gate,"LEFT",-1): gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,self.pretend).sweep()      # its folder goes with a later gateway. Here at once, with the wait set aside
         self.api(f"tasks/{self.id}/cancel",revision=2); isolated.tidy(self.repo)
     # The tests of the base class run in its own file.
