@@ -54,7 +54,8 @@ const tests={
   assert.deepEqual(run({},{projects:[p({open:null})]}).changes.unread,['a/b']);assert.equal(run({},{bare:true,projects:[p({open:null,simulated:true})]}).sure,true)},
  'ORB-4 an agent named only when the job was taken is the one at work'(){
   const t=run({tasks:[task('x','running')],crew:[agent('a')],pool:{leases:[lease('x')]},attempts:[{task:'x',number:1,outcome:'running',agent:'a',recorded_at:s}]})
-  assert.deepEqual(t.agents.map(a=>[a.name,a.state]),[['Agent a','working']])},
+  assert.deepEqual(t.agents.map(a=>[a.name,a.state]),[['Agent a','working']])
+  const u=run({tasks:[task('x','review')],crew:[agent('a')],attempts:[{task:'x',number:1,outcome:'passed',agent:'a',recorded_at:s}]},{bare:true});assert.deepEqual(u.needs.map(n=>[n.key,n.agent]),[['task:x','a']]);assert.equal(u.agents[0].state,'needs you')},
 }
 for(const [name,run] of Object.entries(tests)){try{run()}catch(e){console.error('FAILED '+name);throw e}}
 console.log(Object.keys(tests).length+' passed')

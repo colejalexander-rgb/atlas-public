@@ -103,5 +103,11 @@ if __name__=="__main__":
         reader = ask(url,"identities",name="guest",scopes=["read"])["token"]; asked = []; page.on("request",lambda r:asked.append(r.url)); sign_in(page,url,reader,to=None); page.locator(".day-row",has_text="Scout").wait_for()
         expect("Coming up" not in text() and "Cash less cards" not in text() and not any(w in u for u in asked for w in ("job-search","ledger","changes")),"another sign-in asks for the owner's records")
         expect(not errors,f"page errors: {errors}")
+    # An installed Atlas has no Work section, so an agent's finished job is decided beside the agent. A sign-in that may only read gets no dead button.
+    with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":"on","ATLAS_PRACTICE":"off"}) as url, browser() as b:
+        leases,keys = fill(url); done = lambda who,n:ask(url,"workers/finish",keys[who],lease_id=leases[n],outcome="passed",evidence="Sample",result=dict(base="a"*40,commit="b"*40,diff="d",log="l",command="c",exit_code=0)); done("ann",0)
+        page = b.new_page(viewport=dict(width=390,height=844)); sign_in(page,url,to=None); row = page.locator(".day-row",has_text="Sort the new postings").first; row.wait_for(); expect("Simulated" in row.inner_text(),"an installed Atlas does not mark simulated work")
+        page.locator(".hero .solid").click(); accept = page.locator("button:visible",has_text="Accept reviewed result"); accept.click(); expect(comes(lambda:next(t["status"] for t in ask(url,"overview")["tasks"] if t["id"]=="matches"),"accepted")=="accepted","the job cannot be accepted beside its agent")
+        done("ben",1); page.goto("about:blank"); sign_in(page,url,ask(url,"identities",name="guest",scopes=["read"])["token"],to=None); page.locator(".day-row",has_text="Add the filter list").first.wait_for(); expect(not page.locator(".hero .solid").count() and not page.locator("button.day-row",has_text="Add the filter list").count(),"a limited sign-in gets a button that does nothing")
     if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
     print("Today: the order, the counts, the way to each thing, what is unknown, the drawing, 7 widths in 2 themes")

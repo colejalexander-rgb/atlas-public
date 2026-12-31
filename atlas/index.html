@@ -101,7 +101,7 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 .solid{border:0;border-radius:10px;padding:0 20px;min-height:46px;font-weight:600;color:#171a28;background:linear-gradient(120deg,#d0ccff,#adaaff)}
 .motion{position:absolute;right:10px;bottom:8px;width:44px;height:44px;padding:0;border-color:transparent;font-size:0;color:#d1cff5;display:grid;place-items:center}
 .day-cards{display:grid;gap:14px}.day-card{min-width:0;padding:16px 20px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel)}.day-card>.row{min-height:44px}.day-card>.row button{border-color:transparent;color:var(--accent);padding-inline:10px;margin-right:-10px}.much{color:var(--accent);font-size:13px;vertical-align:6px}.day-card .none{margin:0;padding:8px 0;overflow-wrap:anywhere}.sum{display:block;font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1.2}
-.day-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-weight:400}.day-card>.row+.day-row{border-top:0}.day-row>span{flex:1;min-width:0;display:grid;gap:2px}.day-row :is(b,small){overflow-wrap:anywhere}.day-row em{flex:none;max-width:38%;text-align:right;font-style:normal;font-size:13px;color:var(--soft)}.day-row.hot em{color:var(--warn)}.day-row.on em{color:var(--ok)}.day-row:hover b{text-decoration:underline}
+.day-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-weight:400}.day-card>.row+.day-row{border-top:0}.day-row>span{flex:1;min-width:0;display:grid;gap:2px}.day-row :is(b,small){overflow-wrap:anywhere}.day-row em{flex:none;max-width:38%;text-align:right;font-style:normal;font-size:13px;color:var(--soft)}.day-row.hot em{color:var(--warn)}.day-row.on em{color:var(--ok)}button.day-row:hover b{text-decoration:underline}
 .day-row>i{flex:none;display:grid;place-items:center;width:37px;height:37px;border-radius:11px;background:var(--wash);color:var(--accent)}.day-row.hot>i{color:var(--warn)}
 .share{display:flex;align-items:center;gap:10px;margin-top:4px}.share>span{display:flex;gap:2px;flex:0 1 160px}.share i{flex:1;height:5px;border-radius:2px;background:var(--edge);opacity:.45;forced-color-adjust:none}.share .got{background:var(--ok);opacity:1}
 @media(max-width:699px){.hero{min-height:0;margin:4px 0 12px;padding:14px 5%;border-radius:15px}.hero>div{max-width:100%}.hero h1{font-size:clamp(25px,7.4vw,34px);margin:6px 0 2px;max-width:60%}.hero h1 i{display:block}.hero canvas{top:28px;bottom:auto;height:84px;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}.hero p{display:none}.counts{gap:0 14px}.hero .solid{margin-top:4px}.day-card{padding:8px 14px}.motion{bottom:4px;right:4px}}
@@ -1115,7 +1115,7 @@ async function loadWays(){
  }catch(e){if(old())return;ways.error=e.message}
  if(crew.pick===id&&JSON.stringify([ways.versions,ways.error])!==was)drawTalk()
 }
-const openJobs=id=>crew.tasks.filter(t=>t.agent===id&&!['accepted','cancelled'].includes(t.status))
+const openJobs=id=>crew.tasks.filter(t=>(t.agent||overview.attempts.findLast(a=>a.task===t.id)?.agent)===id&&!['accepted','cancelled'].includes(t.status))
 // In words: [state, whether the owner must act, why]. Those that need the owner go first, then the newest.
 const MODES={normal:'Normal',gaming:'Gaming',idle:'Idle',maintenance:'Maintenance'}
 const held=m=>m.held.reduce((n,h)=>n+h.tasks.length,0)
@@ -1175,10 +1175,18 @@ function taskRow(t){
  const [state,,why]=jobState(t),last=overview.attempts.filter(a=>a.task===t.id).at(-1)
  return item(t.title,state,why&&why+'.',last?'Last try '+(last.recorded_at?moment(last.recorded_at):'at an unknown time')+': '+last.evidence:'Not tried yet.',t.id+' · revision '+t.revision)
 }
+// What the owner can decide about a job that waits for them. Used where Work is hidden, so the decision is never out of reach.
+function deciding(t){
+ if(!overview.identity.scopes.includes('owner')||overview.controls?.stopped||!jobState(t)[1])return []
+ const post=(path,more)=>()=>api('tasks/'+t.id+'/'+path,{revision:t.revision,...more}),stop=action('Cancel task',post('cancel'));stop.className=''
+ return [...(t.status==='review'?[action('Accept reviewed result',post('accept'))]:[]),...(t.held&&t.status==='failed'?[action('Let it continue',post('continue'))]:[]),
+  ...(['ready','failed'].includes(t.status)&&t.max_attempts!=null&&t.attempts>=t.max_attempts&&t.max_attempts<20?[action('Allow one more attempt',post('limits',{max_attempts:t.max_attempts+1}))]:[]),stop]
+}
 function jobList(id){
+ const here=!tabs.includes('Work')
  const mine=openJobs(id).reverse().map(t=>[t,...jobState(t)]),rows=[...mine.filter(r=>r[2]),...mine.filter(r=>!r[2])],can=s=>overview.identity.scopes.includes(s)
- return [el('h3','Open jobs'),...rows.slice(0,10).map(([t,state,,why])=>item(t.title,state,t.id+(t.trial?' · trial of version '+t.trial:'')+(t.priority<5?' · before other jobs':t.priority>5?' · after other jobs':''),why&&why+'.')),
-  el('p',!rows.length?'None.':(rows.length>10?'And '+(rows.length-10)+' more. ':'')+(can('owner')?'Accept or cancel them in Work.':can('task')?'Cancel them in Work.':'Work lists every job.'))]
+ return [el('h3','Open jobs'),...rows.slice(0,10).map(([t,state,,why])=>{const box=item(t.title,state,t.id+(t.trial?' · trial of version '+t.trial:'')+(t.priority<5?' · before other jobs':t.priority>5?' · after other jobs':''),why&&why+'.');if(here)box.append(...deciding(t));return box}),
+  el('p',!rows.length?'None.':(rows.length>10?'And '+(rows.length-10)+' more. ':'')+(here?'':can('owner')?'Accept or cancel them in Work.':can('task')?'Cancel them in Work.':'Work lists every job.'))]
 }
 async function loadTalk(more=0){
  const current=session,mine=++crew.asked,key=crew.pick,[one,other]=key.split(' '),old=()=>current!==session||mine!==crew.asked
@@ -3034,10 +3042,12 @@ function goNeed(n){
  if(n.kind==='approval'){const p=[...controlBox.children].find(p=>p.textContent.includes(n.title.replace(/^Allow /,'')));(p?.nextElementSibling||controlBox.firstChild)?.focus();return}
  goTo('Work')
 }
+// Not every sign-in has the section a row would lead to. Then the row only says it.
+const leads=n=>!['task','schedule'].includes(n.kind)||tabs.includes('Work')||!!n.agent&&tabs.includes('Agents'),way=n=>leads(n)?()=>goNeed(n):null
 const NEEDICON={approval:'Agents',feature:'Development',change:'Development',task:'Work',job:'Job Search',schedule:'Records'}
 // One row that leads somewhere: a symbol, what it is, one line about it and its state.
 function dayRow({key,symbol,title,line,state,tone='',go,more}){
- const b=el('button',''),words=el('span',''),s=el('em',state);b.type='button';b.className='day-row '+tone;b.key=key;b.onclick=go
+ const b=el(go?'button':'div',''),words=el('span',''),s=el('em',state);if(go)b.type='button';b.className='day-row '+tone;b.key=key;b.onclick=go
  words.append(el('b',title),...[line,more].filter(Boolean).map(t=>el('small',t)))
  if(symbol){const i=el('i','');i.append(icon(symbol));b.append(i)}
  b.append(words,s);return b
@@ -3070,15 +3080,15 @@ function drawToday(){
  // The briefing: how old this is, what needs a look, and the way to the first of it.
  const date=el('small',now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+(lost?'last read '+daily.read:'read '+daily.read)),h1=el('h1','Good '),i=el('i',greet+'.'),counts=el('div','');h1.append(i);counts.className='counts'
  const count=(text,key,go,tone)=>{const b=el('button',text);b.type='button';b.key=key;b.className=tone||'';b.onclick=go;counts.append(b)}
- const some=t.waiting>4&&!daily.all,list=()=>{daily.all=true;drawToday();const n=dayBox.firstChild?.querySelector?.('.day-row,p');if(n){if(n.tagName==='P')n.tabIndex=-1;n.focus({preventScroll:true});n.scrollIntoView({block:'center'})}}
+ const some=t.waiting>4&&!daily.all,list=()=>{daily.all=true;drawToday();const n=dayBox.firstChild?.querySelector?.('.day-row,p');if(n){if(n.tagName!=='BUTTON')n.tabIndex=-1;n.focus({preventScroll:true});n.scrollIntoView({block:'center'})}}
  count(t.waiting?(t.sure||reading?'':'At least ')+t.waiting+(t.waiting===1?' needs a look':' need a look'):reading?'Reading…':t.sure?'Nothing needs a look':'Unknown what needs a look','count needs',list,t.waiting?'hot':'')
  count(t.working==null?'Agents unknown':many(t.working,'agent')+' working','count agents',()=>goTo(tabs.includes('Agents')?'Agents':'Development'),t.working?'on':'')
  count(t.blocked==null?(wait('features')?'Development…':'Development unknown'):t.blocked?many(t.blocked,'feature')+' blocked':'No feature blocked','count blocked',()=>{const n=[...dayBox.querySelectorAll?.('.day-row')||[]].find(n=>n.key==='progress '+t.features?.[0]?.id);t.blocked&&n?(n.focus({preventScroll:true}),n.scrollIntoView({block:'center'})):goTo('Development')},t.blocked?'hot':'')
  const first=t.needs[0],go=el('button',first?'Start review':'');go.type='button';go.className='solid';go.key='start';go.onclick=()=>goNeed(first)
  const lead=el('p',lost?'Atlas could not be read again. '+failed:first?first.title+(first.line?'. '+first.line:'')+(/[.?!]$/.test(first.line||'')?'':'.'):reading?'Reading what is new.':!t.sure?'A part is not known, so this may not be all.':t.proven?'Last proven: '+t.proven.title+'. '+t.proven.line+' '+when(t.proven.at)+'.':'Nothing waits for you. No proven outcome is recorded yet.')
- heroSaid.replaceChildren(date,h1,counts,lead,...(first?[go]:[]))
+ heroSaid.replaceChildren(date,h1,counts,lead,...(first&&leads(first)?[go]:[]))
  // What needs a look, the most pressing first.
- const needs=dayCard('Needs attention',t.waiting||null,null,...t.needs.slice(0,some?3:undefined).map(n=>dayRow({key:n.key,symbol:NEEDICON[n.kind],title:n.title,line:sample(n)+n.line,state:n.state,tone:n.rank===2||n.late?'hot':'',go:()=>goNeed(n)})),
+ const needs=dayCard('Needs attention',t.waiting||null,null,...t.needs.slice(0,some?3:undefined).map(n=>dayRow({key:n.key,symbol:NEEDICON[n.kind],title:n.title,line:sample(n)+n.line,state:n.state,tone:n.rank===2||n.late?'hot':'',go:way(n)})),
   ...(some?[Object.assign(el('button','Show all '+t.waiting),{type:'button',key:'all needs',onclick:list})]:[]),
   ...(t.waiting?[]:[plainRow(reading?'Reading…':t.sure?'Nothing waits for you.':'Unknown.')]),
   ...(t.sure||reading?[]:[plainRow([lost&&'This is from '+daily.read+'.',...[['features','Features'],['changes','Open changes'],['due','Follow-ups']].map(([k,name])=>daily.why[k]&&name+' could not be read. '+daily.why[k]),t.changes?.unread?.length&&'What is open now is not known for '+t.changes.unread.join(', ')+'.'].filter(Boolean).join(' ')||'A part could not be read.')]))
@@ -3091,7 +3101,7 @@ function drawToday(){
  const development=dayCard('Development',null,['All development',()=>goTo('Development')],
   ...(t.features?t.features.slice(0,shownF).map(featureRow):[plainRow(wait('features')?'Reading the features…':'The features could not be read. '+(daily.why.features||''))]),...(t.features?.length>shownF?[plainRow('And '+many(t.features.length-shownF,'more feature','more features')+'.')]:[]),
   ...(c?.open?[...(t.features?.length?[]:rest.slice(0,4).map(x=>dayRow({key:'open '+x.repo+x.number,title:x.title,line:sample(x)+x.repo+' #'+x.number,state:changeState(x),go:()=>goChange(x)}))),plainRow(many(c.open,'open change')+': '+[c.failed&&c.failed+' failed',c.ready&&c.ready+' ready for you',(c.open-c.failed-c.ready)&&(c.open-c.failed-c.ready)+' waiting or in draft'].filter(Boolean).join(', ')+'.')]:c&&!c.unread.length&&t.features?.length===0?[plainRow('No feature is under way and no change is open.')]:t.features?.length===0?[plainRow(owner&&!c&&!wait('changes')?'No feature is under way. The open changes could not be read.':'No feature is under way.')]:[]))
- const crewCard=dayCard('Agents',null,tabs.includes('Agents')?['All agents',()=>goTo('Agents')]:null,...t.agents.slice(0,5).map(a=>dayRow({key:'agent '+(a.id||a.name),title:a.name,line:agentLine(a),state:AGENT[a.state],tone:{working:'on','needs you':'hot',silent:'hot'}[a.state]||'',more:a.job?.feature&&'For '+a.job.feature,go:()=>a.id&&tabs.includes('Agents')?goAgent(a.id):goTo(tabs.includes('Work')?'Work':'Development')})),
+ const crewCard=dayCard('Agents',null,tabs.includes('Agents')?['All agents',()=>goTo('Agents')]:null,...t.agents.slice(0,5).map(a=>dayRow({key:'agent '+(a.id||a.name),title:a.name,line:agentLine(a),state:AGENT[a.state],tone:{working:'on','needs you':'hot',silent:'hot'}[a.state]||'',more:a.job?.feature&&'For '+a.job.feature,go:a.id&&tabs.includes('Agents')?()=>goAgent(a.id):tabs.includes('Work')?()=>goTo('Work'):null})),
   ...(t.agents.length>5?[plainRow('And '+(t.agents.length-5)+' more.')]:t.agents.length?[]:[plainRow('No agent is added yet.')]),...(lost?[plainRow('Whether one works now is unknown.')]:[]),...(t.agents.length?[plainRow('Simulated: only a pretend AI can run.')]:[]))
  const cards=[needs,development,crewCard]
  if(owner){
@@ -3099,7 +3109,7 @@ function drawToday(){
   cards.push(dayCard('Coming up',null,['Job Search',()=>goApp('Job Search')],...(!d?[plainRow(wait('due')?'Reading the follow-ups…':'The follow-ups could not be read. '+(daily.why.due||''))]:!d.held?[plainRow('Job Search holds no records yet.')]:t.soon.length?t.soon.slice(0,4).map(x=>dayRow({key:'job:'+x.id,symbol:'Job Search',title:x.next_action||'Follow up',line:x.title+' at '+x.company,state:dayText(x.day).replace(/, \d{4}$/,''),go:()=>goNeed({kind:'job',id:x.id})})):[plainRow('No next step is due in the coming week.')])),
    dayCard('Cash less cards',null,['Finance',()=>goApp('Finance')],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
  }
- cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:sample(x)+x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:()=>goNeed(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
+ cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:sample(x)+x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:way(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
  cards.at(-1).classList?.add('wide')
  dayBox.replaceChildren(...cards)
  if(held){const n=[...todayBox.querySelectorAll('button')].find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}

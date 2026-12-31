@@ -319,7 +319,7 @@ This part describes a practice copy, which has all eleven.
 Atlas opens here. It says what needs you, who is working and how far development is.
 
 - **The three counts** at the top say how many things need a look, how many agents work now and how many features are blocked. Press one to go to what it counts. The line above them says when Atlas was last read.
-- **Needs attention** lists what waits for your decision, then follow-ups from Job Search that are due, then what failed. Press a row to go to the thing itself, where its buttons are. **Start review** opens the first one. Today itself decides nothing.
+- **Needs attention** lists what waits for your decision, then follow-ups from Job Search that are due, then what failed. Press a row to go to the thing itself, where its buttons are. **Start review** opens the first one. Today itself decides nothing. In the installed Atlas there is no Work section, so a finished job is accepted or cancelled beside its agent, under **Open jobs**.
 - **Development** shows each feature that is under way: its stage, what is missing next and how many of its agreed checks are proven. A feature counts as **blocked** when a check failed, when the reviewer asked for changes, or when it waits for a review or for you. Below it stand the open changes at GitHub.
 - **Agents** says for each one whether it is working, waiting, idle or off, on what and since when. An agent counts as working only while Atlas holds a running job for it. **No answer** means that its time ran out without a word.
 - **Coming up** has the next steps due within a week, and **Cash less cards** has the figure from Finance with the date of its records. Only your own sign-in sees these two.
