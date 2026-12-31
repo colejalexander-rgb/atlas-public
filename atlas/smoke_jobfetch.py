@@ -139,12 +139,12 @@ with browser() as b:
         call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(kept.own())); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))
         page = b.new_page(viewport=dict(width=390,height=844)); page.on("pageerror",lambda e:errors.append(str(e)))
         part = dict(ok=True,why="the site asked Atlas to slow down",added=0,found=30,closed=0,waiting=14,skipped=0)
-        last = dict(at="2026-12-30T12:00:00+00:00",added=0,sources=[dict(part,name="Alder Parks (workday)"),dict(part,name="Birch Parks (workday)"),dict(name="Remotive",ok=True,why="asked a short time ago",added=0),*(dict(name=f"{n} Parks (workday)",ok=True,why=why,added=0,asked=False) for n,why in (("Cedar","asked in the last day"),("Damson","Workday asked Atlas to slow down"),("Elm","Workday asked Atlas to slow down")))])
+        last = dict(at="2026-12-30T12:00:00+00:00",added=0,sources=[dict(part,name="Alder Parks (workday)"),dict(part,name="Birch Parks (workday)"),dict(name="Remotive",ok=True,why="asked a short time ago",added=0),*(dict(name=f"{n} Parks (workday)",ok=True,why=why,added=0,asked=False,before=before) for n,why,before in (("Cedar","asked in the last day",dict(ok=False,why="there is no such board at this site",at="2026-12-29T12:00:00+00:00")),("Damson","Workday asked Atlas to slow down",dict(ok=True,why=None,found=3,waiting=2,at="2026-12-29T12:00:00+00:00")),("Elm","Workday asked Atlas to slow down",None)))])
         def partly(route):
             answer = route.fetch(); route.fulfill(response=answer,json={**answer.json(),"last":last})
         page.route("**/v1/job-search/fetch",partly); sign_in(page,url); section(page,"Apps"); card = page.locator("#fetch")
-        card.get_by_text("2 sources only partly read: the site asked Atlas to slow down. 1 Workday employer not asked this time: asked in the last day. 2 Workday employers not asked this time: Workday asked Atlas to slow down. 28 postings left for the next fetch.",exact=False).wait_for()      # and FETCH-14
-        expect("failed" not in card.inner_text(),"FETCH-10 a partly read employer is called failed"); every(page,"partly"); page.close()
+        card.get_by_text("2 sources only partly read: the site asked Atlas to slow down. 1 Workday employer not asked this time: asked in the last day. 2 Workday employers not asked this time: Workday asked Atlas to slow down. 30 postings left for a later fetch.",exact=False).wait_for()      # and FETCH-14
+        said = card.inner_text(); expect("1 source failed" in said and "Cedar Parks (workday): there is no such board at this site, asked " in said and said.count(" Parks")==1,"FETCH-10 and 14 which employers are called failed: "+said); every(page,"partly"); page.close()
     # A card opened while a run goes on is asked for at once, not after the run.
     with atlas(True) as url:
         call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(kept.own())); call(url,"job-search/searches",request_id="t",revision=0,searches=json.dumps(lists()))

@@ -69,7 +69,7 @@ SPECS = {
     'process/specs/FIN-02.md': ('ebaecbf3a576', 'FIN-02 v1', {'SUM-1','SUM-2','SUM-3','SUM-4','SUM-5','SUM-6','SUM-7','SUM-8'}),
     'process/specs/FIN-04.md': ('de8945af62fd', 'FIN-04 v1', {'PLANPAGE-1','PLANPAGE-2','PLANPAGE-3','PLANPAGE-4','PLANPAGE-5','PLANPAGE-6'}),
     'process/specs/FIN-03.md': ('795f221f459f', 'FIN-03 v4', {'PLAN-1','PLAN-2','PLAN-3','PLAN-4','PLAN-5','PLAN-6','PLAN-7','PLAN-8'}),
-    'process/specs/JOB-07.md': ('c1763061e1f7', 'JOB-07 v4', {'FETCH-1','FETCH-2','FETCH-3','FETCH-4','FETCH-5','FETCH-6','FETCH-7','FETCH-8','FETCH-9','FETCH-10','FETCH-11','FETCH-12','FETCH-13','FETCH-14'}),
+    'process/specs/JOB-07.md': ('17283124bbd4', 'JOB-07 v4', {'FETCH-1','FETCH-2','FETCH-3','FETCH-4','FETCH-5','FETCH-6','FETCH-7','FETCH-8','FETCH-9','FETCH-10','FETCH-11','FETCH-12','FETCH-13','FETCH-14'}),
     'process/specs/FIN-06.md': ('2b0af2b7b864', 'FIN-06 v1', {'BANK-1','BANK-2','BANK-3','BANK-4','BANK-5','BANK-6','BANK-7'}),
     'process/specs/FIN-07.md': ('be0bc444d35c', 'FIN-07 v1', {'EDIT-1','EDIT-2','EDIT-3','EDIT-4','EDIT-5','EDIT-6','EDIT-7','EDIT-8'}),
     'process/specs/FIN-12.md': ('29e60eb8c170', 'FIN-12 v2', {'GAP-1','GAP-2','GAP-3','GAP-4','GAP-5','GAP-6','GAP-7','GAP-8','GAP-9'}),

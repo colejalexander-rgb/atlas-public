@@ -26,6 +26,7 @@ MOST_WAIT = 60                    # a longer named wait is not waited out
 REST = 6*3600                     # seconds that Workday is left alone after it went on refusing, or longer when it names more
 WARNED_GAP = 3.0                  # seconds between two Workday requests after it first said to slow down
 KEPT = 90                         # seconds an unused connection to it is kept, which is longer than any wait
+DRAIN,DRAINED = 3,64<<10          # seconds and bytes spent on what comes with a refusal, so that the connection can be kept
 WORKDAY_MOST,WORKDAY_TIME = 600,900      # requests and seconds Workday may take of one run, waits included
 SLOWED = "the site asked Atlas to slow down"
 RESTS = "Workday asked Atlas to slow down"      # said of the employers that were not asked because of it
@@ -115,9 +116,14 @@ class Web:
             if workday: self.spent += self.last-now
     def kept(self,*asked):
         """One request over the connection that is kept for Workday, so that it does not meet a new one each time (FETCH-13)."""
-        if not self.line: self.line = asyncio.new_event_loop(),client(limits=httpx.Limits(max_connections=1,max_keepalive_connections=1,keepalive_expiry=KEPT))
+        old = bool(self.line)
+        if not old: self.line = asyncio.new_event_loop(),client(limits=httpx.Limits(max_connections=1,max_keepalive_connections=1,keepalive_expiry=KEPT))
         loop,http = self.line; http.cookies.clear()
-        return outside.wait(answer(http,*asked),LONGEST,loop)
+        try: return outside.wait(answer(http,*asked,rest=drained),LONGEST,loop)
+        except (httpx.RemoteProtocolError,httpx.ReadError,httpx.WriteError):      # the site may have closed the kept one just then
+            if not old: raise
+            self.close(); self.source += 1; self.run += 1; self.share += 1
+            return self.kept(*asked)
     def close(self):
         """The run is over, and so is its connection."""
         if not self.line: return
@@ -136,19 +142,28 @@ async def fetch(url,params,body,accept,visit=None,form=None):
     """answer() over a connection of its own. Cookies are kept only in the visit that a reader gives, and that is over
     with its board."""
     async with client(visit and visit.cookies) as http: return await answer(http,url,params,body,accept,visit,form)
-async def answer(http,url,params,body,accept,visit=None,form=None):
-    """(status, bytes of a good answer, Retry-After)."""
+async def answer(http,url,params,body,accept,visit=None,form=None,rest=None):
+    """(status, bytes of a good answer, Retry-After). rest reads what comes with any other."""
     got = bytearray()
     async with http.stream("GET" if body is None and form is None else "POST",url,params=params,json=body,data=form,headers={"Accept":accept}) as r:
         if visit: visit.cookies = httpx.Cookies(http.cookies); visit.to = r.headers.get("location","")
-        good = r.status_code==200
-        if good and r.headers.get("content-encoding","identity")!="identity": raise Trouble("answer not readable")   # a small packed answer can unpack to a huge one
-        async for part in r.aiter_raw():      # a refusal too, as only a connection that is read to the end can be used again
+        if r.status_code!=200:
+            if rest: await rest(r)
+            return r.status_code,b"",r.headers.get("retry-after","")
+        if r.headers.get("content-encoding","identity")!="identity": raise Trouble("answer not readable")   # a small packed answer can unpack to a huge one
+        async for part in r.aiter_raw():
             got += part
-            if len(got)>LARGEST:
-                if good: raise Trouble("answer too large")
-                break
-    return r.status_code,bytes(got) if good else b"",r.headers.get("retry-after","")
+            if len(got)>LARGEST: raise Trouble("answer too large")
+    return r.status_code,bytes(got),r.headers.get("retry-after","")
+async def drained(r):
+    """Read what comes with a refusal, as only a connection that is read to the end can be used again. Whatever goes wrong here,
+    the refusal itself is known."""
+    size = 0
+    with contextlib.suppress(httpx.HTTPError,OSError,TimeoutError):
+        async with asyncio.timeout(DRAIN),contextlib.aclosing(r.aiter_raw()) as parts:
+            async for part in parts:
+                size += len(part)
+                if size>DRAINED: break
 
 # ---- Text and numbers from strangers
 def word(v): return v if isinstance(v,str) else ""

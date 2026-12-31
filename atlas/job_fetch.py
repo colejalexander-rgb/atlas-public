@@ -223,12 +223,14 @@ def rate_found(only=None):
         with store() as c: keep(c,{**state(c),"rated":basis})
 
 # ─── One run ─────────────────────────────────────────────────────────────────
-def turn(name,cfg): return f"{board('workday',cfg)} {name}"      # two entries can read one board with other words
+def turn(name,cfg): return json.dumps([board("workday",cfg),name,cfg.get("search") or []])      # two entries can read one board with other words
+NEVER = dict(at=0,last=None)
 def in_turn(sources_planned,asked):
     """The sources of one run. The Workday employers stand in the order of their turns, the one asked longest ago first
     (FETCH-11). The other sources keep their places."""
-    workday = iter(sorted((s for s in sources_planned if s[1]=="workday"),key=lambda s:asked.get(turn(s[0],s[2]),0)))
+    workday = iter(sorted((s for s in sources_planned if s[1]=="workday"),key=lambda s:asked.get(turn(s[0],s[2]),NEVER)["at"]))
     return [next(workday) if s[1]=="workday" else s for s in sources_planned]
+def reading(once): return once["last"] and dict(once["last"],at=moment(once["at"]))      # what an employer gave when it was last asked (FETCH-14)
 def not_now(at,tried):
     """Why a Workday employer that was asked at this time is not asked in this run, or None."""
     if 0<=core.now()-at<ONCE: return "asked in the last day"
@@ -258,14 +260,15 @@ def ask_all(web):
     settings,searches = rules[1],searches[1]
     web.slow = {k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+DAY+AHEAD}; results,added = [],0
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
-    those = in_turn(planned(searches),turns); held_now = {turn(name,cfg) for name,site,cfg in those if site=="workday"}
-    data["workday"] = turns = {k:t for k,t in turns.items() if k in held_now and t<=core.now()+AHEAD}
-    for name,site,cfg in those:
+    held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
+    data["workday"] = turns = {k:t for k,t in turns.items() if t["at"]<=core.now()+AHEAD and (k in held_now or core.now()-t["at"]<ONCE)}
+    for name,site,cfg in in_turn(planned(searches),turns):
         boards = data.get("boards",{})
         if 0<=core.now()-boards.get(site,0)<gap(site):
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
-        if site=="workday" and (why_not := not_now(turns.get(turn(name,cfg),0),tried)):
-            results.append(dict(name=name,ok=True,why=why_not,added=0,asked=False)); continue
+        once = turns.get(turn(name,cfg),NEVER) if site=="workday" else None
+        if once and (why_not := not_now(once["at"],tried)):
+            results.append(dict(name=name,ok=True,why=why_not,added=0,asked=False,before=reading(once))); continue
         result,stopped = dict(name=name,ok=False,why=None,added=0),False
         if site in words.SITES:      # when each search was last tried, and last answered with nothing left unread
             before_words = data.get("words",{}).get(site,{})
@@ -300,8 +303,8 @@ def ask_all(web):
             result["why"] = "Atlas could not store what it gave"; print("Job fetch failed:",type(error).__name__,file=sys.stderr)
         if web.gave_up: result.update(requests=web.source,wait=web.named)
         if site=="workday":
-            if web.source: turns[turn(name,cfg)] = core.now(); tried += 1      # also when it gave nothing, so that none holds up the others
-            elif stopped: result.update(ok=True,asked=False)      # not asked is not failed (FETCH-14)
+            if web.source: turns[turn(name,cfg)] = dict(at=core.now(),last={k:result.get(k) for k in ("ok","why","found","waiting","skipped")}); tried += 1      # also when it gave nothing, so that none holds up the others
+            elif stopped: result.update(ok=True,asked=False,before=reading(once))      # not asked is not failed (FETCH-14)
         # A failed request counts too: it was asked. So does how long a site wants to be left alone.
         if site in words.SITES:
             now_in = {words.key(s) for s in cfg["searches"]}; kept = dict(tried=cfg["tried"],whole=cfg["whole"] if result["ok"] else before_words.get("whole",{}))

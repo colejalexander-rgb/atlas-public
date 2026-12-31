@@ -31,7 +31,8 @@ async function loadPlaces(){
 }
 // What Atlas holds now. Changes can be taken back one after another, the newest first, while nothing was changed elsewhere.
 function placeHeld(d){if(d.revision!==seekin.rev)seekin.backs=[];seekin.rev=d.revision;seekin.data=d;drawPlaces()}
-const placeWent=e=>!e.readable?'Atlas cannot read this site yet':!e.on?'Paused':!e.last?'Not read yet':e.last.ok==null?'Read, but another employer has the same name, so not known how it went':!e.last.ok?'Not read last time: '+flat(e.last.why):e.last.found==null&&e.last.why?'Not asked last time: '+flat(e.last.why):many(e.last.found??0,'posting')+' listed'+(e.last.why?', only partly read: '+flat(e.last.why):'')
+const placeWent=e=>!e.readable?'Atlas cannot read this site yet':!e.on?'Paused':!e.last?'Not read yet':e.last.later&&!e.last.at?'Not asked yet: '+flat(e.last.later):placeRead(e)+(e.last.at?', asked '+bankWhen(e.last.at):'')
+const placeRead=e=>e.last.ok==null?'Read, but another employer has the same name, so not known how it went':!e.last.ok?'Not read last time: '+flat(e.last.why):many(e.last.found??0,'posting')+' listed'+(e.last.why?', only partly read: '+flat(e.last.why):'')
 const placeBad=e=>!e.readable||e.on&&e.last?.ok===false
 const searchName=s=>flat(s.term)+', '+(s.remote?'remote':s.location?'within '+many(s.distance,'mile')+' of '+flat(s.location):'anywhere')
 function drawPlaces(){
