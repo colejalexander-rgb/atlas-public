@@ -272,8 +272,9 @@ def loan(files,given):
     if given.id and shape.same({**was,**new},was): return "loan",[]
     return "loan",[(path,[{**was,**new,"updatedAt":stamp()}])]
 def travel(files,given):
-    held(files,(SETTINGS,"profile"),dict)
-    return "travel",[((SETTINGS,"profile","autoWorkTravel"),[not given.spending])]
+    path = (SETTINGS,"profile"); was = held(files,path,dict)
+    # Where no profile is held the whole of it is new, so that undo leaves none behind.
+    return "travel",[((*path,"autoWorkTravel"),[not given.spending]) if was else (path,[dict(autoWorkTravel=not given.spending)])]
 OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel)
 
 class Undo(Request):

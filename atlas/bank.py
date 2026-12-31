@@ -120,6 +120,7 @@ def unanswered(e):
     if isinstance(e,(httpx.ConnectError,httpx.ConnectTimeout)): return "SimpleFIN could not be reached: no connection could be made"
     # asyncio's own TimeoutError is an OSError too.
     if isinstance(e,(httpx.TimeoutException,TimeoutError)): return "SimpleFIN took too long to answer"
+    if isinstance(e,httpx.DecodingError): return "SimpleFIN's answer could not be read"
     if isinstance(e,httpx.TransportError): return "SimpleFIN broke off the connection before its answer was complete"
     print("Bank sync failed:",type(e).__name__,file=sys.stderr)
     return "Atlas could not ask SimpleFIN"

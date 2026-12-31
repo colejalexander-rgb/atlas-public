@@ -365,9 +365,10 @@ function finOld(a){
 function finTravel(f){
  const said=el('p','');said.role='status'
  if(!f.travel)return [el('p','Whether hotels and flights count as spending is not known, because private settings are missing.')]
- const {on,rows,total}=f.travel,b=finButton(on?'Count hotels and flights as spending':'Leave hotels and flights out as work travel','',()=>finSend('change',{change:JSON.stringify({op:'travel',spending:on})},on?'Hotels and flights count as spending now, in past months too.':'Hotels and flights count as work travel now and are out of spending, in past months too.','travel',said))
+ const {on,rows,refunds,total,stray,strayTotal}=f.travel,b=finButton(on?'Count hotels and flights as spending':'Leave hotels and flights out as work travel','',()=>finSend('change',{change:JSON.stringify({op:'travel',spending:on})},on?'Hotels and flights count as spending now, in past months too.':'Hotels and flights count as work travel now and are out of spending, in past months too.','travel',said))
  fin.openers.set('travel',b)
- return [el('p',on?'Every hotel and flight counts as work travel, so it is not in spending. In these records that is '+many(rows,'payment')+', '+dollars(total)+' in all.':'Hotels and flights count as spending. If one was for work, press Change beside it under Transactions and choose “Work expense, not spending”.'),b,said]
+ return [el('p',on?'Every hotel and flight counts as work travel, so it is not in spending. In these records that is '+many(rows,'payment')+', '+dollars(total)+' in all'+(refunds?' after '+many(refunds,'refund'):'')+'.':'Hotels and flights count as spending. If one was for work, press Change beside it under Transactions and choose “Work expense, not spending”.'),
+  ...(stray?[el('p',many(stray,'refund')+', '+dollars(strayTotal)+(on?', would not come off spending by '+(stray===1?'itself':'themselves')+' then':', '+(stray===1?'is':'are')+' not taken off spending')+', but count as income or as an unclassified credit. To take one off, press Change beside it under Transactions and choose “Spending”.')]:[]),b,said]
 }
 function finSpending(f,newest){
  const month=f.today.slice(0,7),before=new Date(Date.UTC(+month.slice(0,4),month.slice(5)-2,1)).toISOString().slice(0,7)

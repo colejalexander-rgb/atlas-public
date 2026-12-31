@@ -1449,9 +1449,14 @@
       totals, sync, failed, old, accountGaps, noAccounts, tooMany, unknownSpending, month, monthDoubts, guessed, spent, review };
   }
 
-  function travelLeftOut(rows, older, settings) {
-    const out = rows.filter((row) => toNumber(row.amount) > 0 && ((found) => found.source === "setup" && found.classification === "reimbursable")(older.classifyTransaction(row, settings)));
-    return { rows: out.length, total: sumCents(out.map((row) => toNumber(row.amount))) };
+  // What the rule for work travel decides, whether it is on or off: the payments it keeps out of spending, less the refunds
+  // that spending would take off, and the refunds that would count as something else once it is off.
+  function travelRows(rows, older, settings) {
+    const under = (on) => ({ ...settings, profile: { ...settings.profile, autoWorkTravel: on } }), on = under(true), off = under(false);
+    const ruled = rows.filter((row) => { const found = older.classifyTransaction(row, on); return found.source === "setup" && found.classification === "reimbursable"; });
+    const spent = ruled.filter((row) => older.classifyTransaction(row, off).classification === "expense"), paid = (row) => toNumber(row.amount) > 0;
+    const stray = ruled.filter((row) => !paid(row) && ["income", "unresolved_credit"].includes(older.classifyTransaction(row, off).classification));
+    return { rows: spent.filter(paid).length, refunds: spent.filter((row) => !paid(row)).length, total: sumCents(spent.map((row) => toNumber(row.amount))), stray: stray.length, strayTotal: sumCents(stray.map((row) => -toNumber(row.amount))) };
   }
 
   function report({ data, now, today, plan, profile, lacks, settings, older, accounts, loans, noLoanWords, noLoanBalance, transactions, estimates, expected, connected,
@@ -1486,8 +1491,8 @@
     return {
       today,
       missing: lacks,
-      // The rule that takes every hotel and flight for work travel: whether it is on, and what it leaves out of spending. Null is not known.
-      travel: lacks.length ? null : { on: settings.profile.autoWorkTravel, ...travelLeftOut(transactions.filter((row) => row.status === "posted" && row.date <= today), older, settings) },
+      // The rule that takes every hotel and flight for work travel: whether it is on, and what it is about. Null is not known.
+      travel: lacks.length ? null : { on: settings.profile.autoWorkTravel, ...travelRows(transactions.filter((row) => row.status === "posted" && row.date <= today), older, settings) },
       refused: Object.values(plan.refused),
       labels: Object.fromEntries(settings.expenseCategories.map((category) => [category.id, category.label])),
       accounts: figure(() => ({ cash: totals.displayed.cash, cardDebt: totals.displayed.cardDebt, position: totals.displayed.position,

@@ -100,7 +100,7 @@ class Changes(Case):
         """TRAVEL-3 and TRAVEL-4: where the older app keeps it, with everything else as it was, and undo also where nothing stood."""
         held = lambda:self.files()[RULES].get("profile")
         self.assertIsNone(held()); self.edit("travel",spending=True); self.assertEqual(dict(autoWorkTravel=False),held()); self.assertEqual("travel",self.screen()["edit"]["undo"]["what"])
-        self.assertEqual(0,self.edit("travel",spending=True)["changed"]); self.undo(); self.assertFalse(held())
+        self.assertEqual(0,self.edit("travel",spending=True)["changed"]); self.undo(); self.assertTrue(shape.same(records(),self.files())); self.assertNotIn("profile",self.files()[RULES])
         files = records(); files[RULES]["profile"] = dict(employerMatch="paper mill",autoWorkTravel=True,reimbursementBelow=10); self.ok("owner","ledger/import",records=shape.write(files),replace=True)
         page = self.screen()["edit"]["version"]; self.edit("travel",spending=True); self.assertEqual(dict(files[RULES]["profile"],autoWorkTravel=False),held())
         self.edit("travel",409,version=page,spending=False); self.edit("travel",spending=False); self.assertEqual(files[RULES]["profile"],held())
