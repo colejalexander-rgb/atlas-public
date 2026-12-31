@@ -178,6 +178,8 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |
 | [DEV-03](process/specs/DEV-03.md) | One command starts a new project with a running page, its rules, the design directive and its checks, public or private | DEV-01. The owner's yes for each new repository |
 | [DEPS-01](process/specs/DEPS-01.md) | GitHub proposes newer versions of the outside code Atlas pins, a few a month, and merges none | Cole's yes of 30 December. The owner's yes for each merge |
+| [TEAM-01](process/specs/TEAM-01.md) | A job names its project, test and details, an agent its model, and the Code Reviewer sees the files around a change | Cole's yes of 30 December. GATE-03. The owner's yes for each first real use |
+| [ADVISE-01](process/specs/ADVISE-01.md) | Agents and the owner ask two costly AIs a few saved questions a week, inside limits the owner sets | Cole's yes of 30 December. TEAM-01, CHAT-01. The owner's sign-in and yes before the first real question |
 
 ## LOC-01 v1
 
