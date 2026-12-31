@@ -77,6 +77,7 @@ div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;al
 .zones{display:grid;gap:8px;align-items:start;margin:8px 0}.zones>*{min-width:0}.dz{margin:0;padding:0 14px}.dz[open]{padding-bottom:12px}.dz>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;min-height:44px;padding:10px 0;list-style:none}.dz>summary::-webkit-details-marker{display:none}.dz>summary>*{overflow-wrap:anywhere;min-width:0}.dz>summary>b{white-space:nowrap}.dz small,.dz .why{grid-column:1/-1}.dz small::after{content:' · more'}.dz[open] small::after{content:' · less'}#bur .fields{margin-top:8px}@media(max-width:379px){#bur .picks{grid-template-columns:minmax(0,1fr)}}.dz .why{font-size:14px;color:var(--soft)}.dz button{margin-top:8px}
 @media(min-width:700px){.zones{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.zones.cols1{grid-template-columns:minmax(0,1fr)}.zones.cols2,.zones.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1100px){.zones.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* The week as one bar. The two parts differ in pattern as well as tone. */
+.loc{position:relative;padding-top:18px}.loc svg{display:block;width:100%;height:150px;overflow:visible;touch-action:pan-y}.loc small{position:absolute;left:0;top:0;font-size:12px;pointer-events:none}.loc .half{top:75px}.loc-grid{stroke:var(--line)}.loc-line{fill:none;stroke:var(--accent);stroke-width:2}.loc-wash{fill:var(--accent);opacity:.1}.loc-cursor{stroke:var(--soft)}.loc line,.loc path{vector-effect:non-scaling-stroke}
 .fuel{background:var(--open);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:8px 0}.kept{max-width:640px}.fuel .state{color:var(--ink)}.week-bar{display:flex;height:12px;margin:10px 0 4px;background:var(--sheet);border:1px solid var(--edge);border-radius:3px;overflow:hidden}.week-bar i{flex:none;forced-color-adjust:none}.week-bar i.kept{background:var(--soft)}.week-bar .usable{background:repeating-linear-gradient(135deg,var(--ok) 0 5px,transparent 5px 9px)}
 /* The chat. The writer stays in reach at the bottom, on a phone above the bottom bar. */
 .chat{display:grid;gap:12px;margin-top:8px}.chat>*{min-width:0}.names{display:grid;gap:2px}.names button{display:grid;align-content:center;gap:2px;text-align:left;border-color:transparent;width:100%}.names span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.names [aria-current=true]{background:var(--open);border-color:var(--accent)}
@@ -384,22 +385,47 @@ function costView(costs,owner){
  return out
 }
 const count=v=>v==null?'unknown':v.toLocaleString()
-function creditView(data){
- if(!data?.trend?.length||!Array.isArray(data.rows))return []
- const total=data.trend.at(-1),percent=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
- const chart=el('div','')
- chart.style.cssText='display:flex;align-items:end;height:72px;gap:1px'
- const peak=Math.max(1,...data.trend)
- for(const n of data.trend.slice(-100)){
-  const bar=el('span','')
-  bar.style.cssText='flex:1;background:currentColor;opacity:.65;height:'+100*n/peak+'%'
-  bar.title=n+' lines'
-  chart.append(bar)
- }
- return [el('h2','Code by model'),el('p',total.toLocaleString()+' lines · main at '+data.revision+' · last '+Math.min(data.trend.length,100)+' commits'),
-  chart,el('p','Estimates from PR tip credits. Includes tests and blank lines. Removed counts deletions made by that group. Retained measures how much of its own work remains.'),
-  ...data.rows.map(([name,added,removed,left])=>item(name,percent(left,total),
-   left.toLocaleString()+' remaining · '+added.toLocaleString()+' added · '+removed.toLocaleString()+' removed · '+percent(left,added)+' retained'))]
+// Lines of code over time (LOC-01). Counted when Atlas was built, so nothing here reads Git.
+const codeFolds=new Set()
+const codeDay=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})
+const atTime=t=>new Date(t*1000).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})
+function codeFold(title,...nodes){const d=el('details','');d.append(el('summary',title),...nodes);d.open=codeFolds.has(title);d.ontoggle=()=>{d.open?codeFolds.add(title):codeFolds.delete(title)};return d}
+// One line, stepping at each merge. Time runs across by date, and the count starts at zero.
+function codeChart(trend){
+ const W=600,H=150,first=trend[0][0],span=Math.max(1,trend.at(-1)[0]-first),peak=Math.max(1,...trend.map(p=>p[1]))
+ const unit=10**Math.floor(Math.log10(peak)),top=Math.ceil(peak/unit)*unit
+ const x=t=>(W*(t-first)/span).toFixed(1),y=n=>(H-H*n/top).toFixed(1)
+ const svg=(tag,set)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in set)n.setAttribute(k,set[k]);return n}
+ const line='M'+x(first)+' '+y(trend[0][1])+trend.slice(1).map(([t,n])=>'H'+x(t)+'V'+y(n)).join('')
+ const plot=svg('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',role:'img',tabindex:'0','aria-label':'Lines of code from '+codeDay(first)+' to '+codeDay(trend.at(-1)[0])+'. Arrow keys read each point.'})
+ const cursor=svg('line',{class:'loc-cursor',x1:W,x2:W,y1:0,y2:H,visibility:'hidden'})
+ plot.append(...[0,.5,1].map(f=>svg('line',{class:'loc-grid',x1:0,x2:W,y1:H*f,y2:H*f})),
+  svg('path',{class:'loc-wash',d:line+'V'+H+'H0Z'}),svg('path',{class:'loc-line',d:line}),cursor)
+ const read=el('p',''),say=i=>atTime(trend[i][0])+' · '+trend[i][1].toLocaleString()+' lines'
+ let at=trend.length-1
+ const show=i=>{at=Math.max(0,Math.min(trend.length-1,i));read.textContent=say(at);cursor.setAttribute('x1',x(trend[at][0]));cursor.setAttribute('x2',x(trend[at][0]));cursor.setAttribute('visibility','visible')}
+ read.textContent=say(at);read.ariaLive='polite'
+ plot.onpointermove=plot.onpointerdown=e=>{const box=plot.getBoundingClientRect(),t=first+span*(e.clientX-box.left)/box.width;show(trend.findLastIndex(p=>p[0]<=t))}
+ plot.onkeydown=e=>{const to={ArrowLeft:at-1,ArrowRight:at+1,Home:0,End:trend.length-1}[e.key];if(to!==undefined){e.preventDefault();show(to)}}
+ const frame=el('div',''),ends=el('div',''),high=el('small',top.toLocaleString()),half=el('small',(top/2).toLocaleString())
+ frame.className='loc';high.className='high';half.className='half';frame.append(plot,high,half)
+ ends.className='row';ends.append(el('small',codeDay(first)),el('small',codeDay(trend.at(-1)[0])))
+ return [frame,ends,read]
+}
+function codeView(data){
+ if(!Array.isArray(data?.trend?.[0])||!Array.isArray(data.rows))return []
+ const trend=data.trend,total=trend.at(-1)[1],percent=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
+ const big=el('strong',total.toLocaleString()+' lines');big.className='big'
+ const utcDay=d=>new Date(d+'T00:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+ const daily=(data.days||[]).map(([d,n],i,all)=>item(utcDay(d),n.toLocaleString(),i?(n<all[i-1][1]?'−':'+')+Math.abs(n-all[i-1][1]).toLocaleString()+' that day':'')).reverse()
+ return [el('h2','Lines of code'),big,
+  el('p','Revision '+data.revision+' of '+atTime(data.at)+'. '+(data.recorded?'This copy could not count its own history, so these are the figures recorded on '+codeDay(data.read)+'.':'Counted '+atTime(data.read)+', when this copy of Atlas was built.')),
+  ...codeChart(trend),
+  el('p','Physical lines of Python, JavaScript, HTML, shell and PowerShell, with tests and blank lines.'+(data.joined?' Up to '+codeDay(data.joined)+' the history comes from the private archive.':'')),
+  codeFold('Lines by day (UTC)',...daily),
+  codeFold('By model',el('p','Estimates from the credit on each pull request. Removed counts deletions made by that model. Retained is how much of its own work remains.'),
+   ...data.rows.map(([name,added,removed,left])=>item(name,percent(left,total),
+    left.toLocaleString()+' remaining · '+added.toLocaleString()+' added · '+removed.toLocaleString()+' removed · '+percent(left,added)+' retained')))]
 }
 // Read only counters. Never send a session identifier, path or ledger row to Atlas.
 function usagePreview(text,ledger){
@@ -467,7 +493,7 @@ function fileUsage(){
  return box
 }
 function usageView(u,owner){
- const out=[...creditView(u.code),el('h2','Usage by task'),el('p','Two separate counts: what you typed in from real sessions, and the simulated ledger. Missing figures read unknown.')]
+ const out=[el('h2','Usage by task'),el('p','Two separate counts: what you typed in from real sessions, and the simulated ledger. Missing figures read unknown.')]
  const line=(g,source)=>item(g.task+' · '+g.provider+(g.model?' · '+g.model:''),source,
   many(g.attempts,'attempt')+' · '+g.passed+' passed · '+g.failed+' failed · '+(g.accepted==null?'acceptance unknown':g.accepted?'accepted':'not accepted'),
   'Input '+count(g.fresh_tokens)+' · Cached '+count(g.cached_tokens)+' · Output '+count(g.output_tokens)+' · Minutes '+(g.duration_ms==null?'unknown':(g.duration_ms/60000).toFixed(1)))
@@ -2961,7 +2987,7 @@ async function refresh(){
  place('Agents')
  ws.append(changesBox)
  if(can('owner'))ws.append(changeFormBox)
- ws.append(featuresBox)
+ ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
  ws.append(el('h2','Simulated AI usage'))
  const fmt=v=>v==null?'unknown':v.toLocaleString()

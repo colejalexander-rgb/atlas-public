@@ -1,31 +1,35 @@
 **
-!atlas/
+# Name files, never folders. The counting stage is handed everything let through here, so a folder
+# would send it the private files beside the code, such as atlas/.env.
 !atlas/*.py
 !atlas/requirements.txt
 !atlas/index.html
-!atlas/adapters/
-!atlas/adapters/jobsearch/
+!atlas/adapters/*.py
 !atlas/adapters/jobsearch/*.py
+!atlas/adapters/jobsearch/README.md
+!atlas/adapters/jobsearch/example_searches.json
 !atlas/adapters/jobsearch/synthetic_jobs.json
 !atlas/adapters/jobsearch/example_settings.json
-!bridge/
 !bridge/bridge.py
 !bridge/sample-GigCheck-shifts.csv
-!finance/
 !finance/finance.py
 !finance/bills.py
 !finance/figures.js
 !finance/plan.js
-!gigcheck/
 !gigcheck/core.js
-!burble/
 !burble/weather.js
-!sdr/
 !sdr/sdr.py
-!media/
 !media/media.py
-!experiments/
 !experiments/lab.py
 !experiments/register.json
 
-!atlas/loc*.json
+!atlas/loc-baseline.json
+# Read while building, to count the lines of code (atlas/Dockerfile). None of it stays in the image.
+# Git's settings are left out, so no credential in them is sent to the build.
+!.git/HEAD
+!.git/objects
+!.git/refs
+!.git/packed-refs
+!.git/shallow
+!process/loc.py
+!process/loc-seed.json

@@ -56,9 +56,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0   # The build counts lines over the whole history (LOC-01).
           persist-credentials: false
       - run: docker compose config --quiet
       - run: docker compose build atlas
+      - name: The image holds a count made from this very commit
+        run: |   # The build never fails over the chart, so this is where a broken count shows.
+          counted=$(docker compose run --rm --no-deps -T atlas python -c 'import json; print(json.load(open("loc.json"))["revision"])' </dev/null)
+          test "$counted" = "$(git rev-parse HEAD | cut -c1-12)"
       - name: Run every Atlas test in the image, a few files at a time
         run: |   # The slowest file goes first. Each group prints its own output in one piece. xargs fails when any group fails.
           set -o pipefail

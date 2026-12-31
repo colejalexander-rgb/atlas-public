@@ -61,10 +61,12 @@ class Image(unittest.TestCase):
         allowed = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").split() if l.startswith("!") and not l.endswith("/")]
         self.assertEqual("**",(ROOT/".dockerignore").read_text(encoding="utf8").split()[0])
         place = "/"
-        for line in (dockerfile or (ROOT/"atlas/Dockerfile").read_text(encoding="utf8")).splitlines():
+        text = dockerfile or (ROOT/"atlas/Dockerfile").read_text(encoding="utf8")
+        # Only the last stage is the image. An earlier one hands it the count of lines, which nothing needs to start.
+        for line in text[text.rindex("\nFROM "):].splitlines():
             if line.startswith("WORKDIR "):
                 place = line.split()[1]
-            if not line.startswith("COPY "):
+            if not line.startswith("COPY ") or line.startswith("COPY --from="):
                 continue
             *sources,target = line.split()[1:]
             to = Path(folder)/posixpath.normpath(posixpath.join(place,target)).lstrip("/")
@@ -87,6 +89,20 @@ class Image(unittest.TestCase):
             done = subprocess.run([sys.executable,"-B","-W","ignore","-c",ASK,data],cwd=self.lay_out(folder,dockerfile),capture_output=True,text=True,
                                   env={k:v for k,v in os.environ.items() if not k.startswith(("ATLAS_","RELAY_"))})
         return json.loads(done.stdout) if done.returncode==0 else done.stderr
+
+    def test_the_build_is_sent_only_named_files(self):
+        """A line that lets a folder through sends everything in it to the build, the owner's .env too."""
+        git = {".git/HEAD",".git/objects",".git/refs",".git/packed-refs",".git/shallow"}   # History alone, to count lines.
+        let = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").splitlines() if l.startswith("!")]
+        named = lambda l: not l.endswith("/") and "." in posixpath.basename(l) and not posixpath.basename(l).startswith(".")
+        self.assertEqual([],[l for l in let if l not in git and not named(l)])
+
+    def test_a_folder_copied_whole_arrives_whole(self):
+        """Atlas reads some of these files while it runs, so one that is not named would go missing in the image alone."""
+        let = [l[1:] for l in (ROOT/".dockerignore").read_text(encoding="utf8").splitlines() if l.startswith("!")]
+        held = [p.relative_to(ROOT).as_posix() for p in (ROOT/"atlas/adapters").rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+        self.assertIn("atlas/adapters/jobsearch/example_searches.json",held)
+        self.assertEqual([],[n for n in held if not any(fnmatch(n,p) and n.count("/")==p.count("/") for p in let)])
 
     @unittest.skipUnless(importlib.util.find_spec("fastapi") and importlib.util.find_spec("httpx"),"Atlas's packages are not installed")
     def test_atlas_answers_with_only_what_the_image_holds(self):

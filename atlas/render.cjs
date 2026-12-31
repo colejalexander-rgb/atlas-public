@@ -3,9 +3,9 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const data=JSON.parse(fs.readFileSync(0,'utf8'))
 const html=fs.readFileSync('index.html','utf8')
 const code=html.slice(html.indexOf("let session=0"),html.lastIndexOf('</script>'))
-function node(tag){return {tag,style:{},children:[],value:'',textContent:'',append(...i){this.children.push(...i)},replaceChildren(...i){this.children=i},focus(){}}}
+function node(tag){return {tag,style:{},children:[],value:'',textContent:'',setAttribute(k,v){this[k]=v},append(...i){this.children.push(...i)},replaceChildren(...i){this.children=i},focus(){}}}
 const nodes={},$=id=>nodes[id]??=node(id)
-const ctx={$,URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:require('node:crypto'),document:{createElement:node,addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{toggle(){}}}},
+const ctx={$,URL,setInterval(){},setTimeout,clearTimeout,AbortSignal,crypto:require('node:crypto'),document:{createElement:node,createElementNS:(ns,tag)=>node(tag),addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{toggle(){}}}},
  fetch:async path=>({ok:true,json:()=>data[path.slice(4)]??data[path.slice(4).split('?')[0]]??{}})}
 vm.createContext(ctx)
 vm.runInContext(fs.readFileSync('../gigcheck/core.js','utf8'),ctx)
