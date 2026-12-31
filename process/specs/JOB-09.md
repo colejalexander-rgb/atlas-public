@@ -1,6 +1,6 @@
 # A rating by rules for postings Atlas finds itself
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## JOB-09 v1
 
@@ -39,3 +39,19 @@
 **Different from the older app, on purpose.** The older app counts how rare a word is over every posting it read. Atlas counts over the postings it holds, which are those that were kept. RATE-7 shows what that changes on the owner's records.
 
 **Rollback target.** As version 1.
+
+## JOB-09 v3
+
+31 December 2026. RATE-7 ran on the owner's records after version 2 was installed. Of the postings that the older app calls "apply", Atlas called only about half "apply". The cause was measured there too: the older app counts how rare a word is over every active posting it knows, many more than Atlas holds. Among the kept ones the words of the owner's trade are common, so they weigh less and every posting looks less close to a resume. With the older app's counts, nine of ten stay "apply". This version adds those counts to the private settings. All else of version 2 holds, and its paragraph "Different from the older app, on purpose" now describes only settings without them.
+
+**Affected files.** jobs/rating.py and its copy in atlas/adapters/jobsearch, atlas/job_fetch.py, atlas/job_search_import.py, jobs/README.md and the tests of these.
+
+**Exclusions.** No change to a rule, a weight or a limit of the rating. No new table, route or outside request. No counts of real postings in Git.
+
+8. RATE-8. As rare as in the older app. The rating part may hold in how many postings of the older app each word stands, and of how many. With it, Atlas and RATE-7 weigh words by it and not by the postings Atlas holds. Without it, all is as in version 2. One that does not fit is refused with the reason, as the rest of the part is.
+9. RATE-9. Made on the owner's computer. A command counts the words in a finished copy of the older app and writes them into the private settings file, in one step or not at all. It keeps the 20,000 words that stand in the most postings, and one figure for all others, so that the settings stay small enough to save. It prints only how many postings and words it counted.
+10. RATE-10. The older app's limits fit. The two limits of the rating's tiers may have a fraction.
+
+**Checks.** jobs/test_rating.py, atlas/test_job_search_import.py and atlas/test_job_rating.py. Before an update of the installed Atlas, RATE-7 runs on the owner's computer with the new counts, and at least 85 of 100 "apply" verdicts have to stay.
+
+**Rollback target.** Revert the implementation commit, after the settings were saved without the counts: an earlier version refuses a rating part that has them, and then rates nothing.
