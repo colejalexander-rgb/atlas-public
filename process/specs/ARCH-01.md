@@ -1,6 +1,8 @@
 # Architecture audit and one duplication removed
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: development.*
 
 ## ARCH-01 v1
 

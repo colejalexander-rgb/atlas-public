@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 After reading this page you will know what Atlas is, how the parts fit together, where your information lives, and what the software deliberately will not do.
 
 **The state today:** Atlas runs on your Windows desktop, and you can open it on your phone. It can keep a copy of your Finance, Job Search and GigCheck records, and can fetch new bank and job information once you switch that on. Your older apps still run, and no home device is connected. No AI works by itself in Atlas yet. Claude did one trial job on 30 December 2026, started by hand with your yes.
@@ -82,7 +84,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
 | `monitoring` | A watcher that notices, from another computer, when Atlas goes silent |
-| `process` | The working rules, agreed specifications and list of requirements |
+| `process` | The working rules, agreed specifications and the list of what is built |
 | `burble` | Burble: weather scores for a drop zone. The page in Atlas uses them |
 | `experiments` | Ideas for earning money, their limits and the rules for stopping. The Income experiments page uses them |
 | `template` | Starts a new software project with its rules and checks in place |
@@ -109,7 +111,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 ## What Atlas does not do
 
-- It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
+- It does not control a real light, plug, TV or computer. In the Atlas on your desktop, the buttons change your real records there. In a practice copy they only change made-up ones.
 - Its agents do not run Claude, ChatGPT or any paid service by themselves. A pretend program stands in for them. Your own chat with ChatGPT, and two advisors you can ask a hard question, are built and off until you switch them on.
 - It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
 - It can ring on your iPhone when something breaks, once you turn that on. It sends no email itself. An outside service can send you one when the desktop is off, [once that is set up](4-Home-Setup.md#when-the-desktop-is-off).

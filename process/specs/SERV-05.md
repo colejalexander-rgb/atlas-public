@@ -1,6 +1,8 @@
 # Atlas's own timed jobs on Services
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for the four jobs seen over a night off.*
 
 ## SERV-05 v1
 

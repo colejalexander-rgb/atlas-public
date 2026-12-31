@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: practice. Waits for a first real run, to see it marked as real.*
+
 ## TEAM-02 v1
 
 31 December 2026. Found at the first real job (GATE-03): Atlas stored it like a sample. Refines TEAM-01, CHECK-01 and FUEL-02. It has to be in before any agent runs unattended. Owner acceptance is pending.

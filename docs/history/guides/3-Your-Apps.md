@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
 **What you can try on this page uses made-up data.** In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Atlas connects to your bank only if you switch that on, and to nothing in your home. Words you do not know are in the [glossary](8-Glossary.md).
@@ -44,7 +46,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 You can search and read all postings, ratings and decisions copied from your older app, change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself every 12 hours, from company job boards, more employers' own hiring sites and remote job boards. It keeps or drops and rates each one by the older app's rules, without AI. While it fetches, new postings stand first in the list of all jobs, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging. [Using Atlas](2-Using-Atlas.md#apps) has the steps.
 
-**LinkedIn and Indeed.** Atlas can search these by words too, but this is off, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others, so it is locked in a place of its own. It cannot see your records or sign-ins, or reach anything but the one site it reads. Until you switch it on, your older app is the one that looks there.
+**LinkedIn and Indeed.** Atlas searches these by words too, as a trial since 31 December 2026. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others, so it is locked in a place of its own. It cannot see your records or sign-ins, or reach anything but the one site it reads.
 
 **Not yet.** It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
@@ -130,7 +132,7 @@ It should say the pretend screen is awake and playing Sample Film. Change the la
 
 It should print the message, with `"copies": 3` and `"minutes": 15`. This is a made-up weekly test, not an alert.
 
-**Not yet.** No receiver is connected and it has never heard a real broadcast. **Never use it as your warning system.** No alert on the page does not mean there is no danger.
+**Not yet.** No receiver is connected and it has never heard a real broadcast. Never use it as your warning system. No alert on the page does not mean there is no danger.
 
 ## Home and voice scenes
 
@@ -162,11 +164,11 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it can do today.** The settings file and an install guide are ready, and the settings have started a real Pi-hole once, in a throwaway test in the cloud. Atlas's **Network** section can display Pi-hole readings and practise changes, but it sends nothing to a Pi-hole.
 
-**Try it.** There is no practice version. Read [the guide](../network/PIHOLE.md), and do not run its commands to experiment. They need a computer that is always on.
+**Try it.** There is no practice version. Read [the guide](../../../network/PIHOLE.md), and do not run its commands to experiment. They need a computer that is always on.
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
 
-**Instead: NextDNS.** An outside service that does the same job without a computer at home. It sees which names your devices look up. A small program is ready to show its counts in Atlas, and it waits for your yes. [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) has the steps.
+**Instead: NextDNS.** An outside service that does the same job without a computer at home. It sees which names your devices look up. A small program is ready to show its counts in Atlas, and it waits for your yes. [HOST.md section 12](../../../HOST.md#12-show-what-nextdns-blocked) has the steps.
 
 ## Income experiments
 
@@ -178,7 +180,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it is for.** Scoring the weather at a drop zone for skydiving.
 
-**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. **It is weather arithmetic, not a safety decision.**
+**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. It is weather arithmetic, not a safety decision.
 
 **In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
 
@@ -192,7 +194,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 ## Parked projects
 
-**What they are for.** Pilot Dashboard, Verbal Dashboard and a GPS device are older ideas on hold. The [parked notes](../parked/README.md) say what is known.
+**What they are for.** Pilot Dashboard, Verbal Dashboard and a GPS device are older ideas on hold. The [parked notes](../../../parked/README.md) say what is known.
 
 **What it can do today.** Only one small file check exists, for the GPS idea.
 
@@ -214,7 +216,8 @@ These may still run on your Windows desktop. Each keeps its own data.
 | Job Search | Its postings, ratings and decisions can be copied over, with pages from the daily picks to an offer. A look-only check says whether anything you decided there is missing |
 | GigCheck | Its shifts and settings can be copied over, and a full page |
 | Burble | Its settings and drop zone list can be copied over, and a page with the weather scores. Weather fetching is off until you switch it on |
-| Host Metrics, Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
+| Host Metrics | None of its code or records. Atlas keeps its own history of the computer |
+| Gig Gateway, Pilot Dashboard, the old controller | Nothing. Nobody working on Atlas has read their code |
 | Harness | Nothing. You decided not to bring it over |
 
 **Atlas does not replace any of them yet.** Keep using them. Do not delete, move or copy over them because something here has the same name. [Home setup](4-Home-Setup.md) explains how each is saved and checked first.

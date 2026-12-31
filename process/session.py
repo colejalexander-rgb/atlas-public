@@ -15,25 +15,17 @@ def fields(body):
 
 
 def resume(sha, files, topic=''):
-    revision, accepted, checkpoint, notes = memory.inspect(files)
-    if len({key.casefold() for key in notes}) != len(notes):
-        raise ValueError("Handoff IDs collide on a case-insensitive filesystem.")
-    report = dict(commit=sha, revision=revision, checkpoint=checkpoint,
-                  checkpoint_differs=checkpoint != sha, brief=files[memory.BRIEF],
-                  pending=[], historical_or_stale=[], proposals_for_review=[])
-    for key, base in sorted(notes.items()):
-        note = fields(files[memory.FOLDER + key + '.md'])
-        if key == accepted:
-            report['accepted'] = note
-        elif base > revision:
-            raise ValueError('Future handoff base. Check the branch and brief together.')
-        elif base < revision:
-            report['historical_or_stale'].append(key)
-        else:
-            report['pending'].append(key)
-            if topic.strip() and topic.strip().casefold() in ' '.join(note.values()).casefold():
-                report['proposals_for_review'].append(note)
-    return report
+    """The open notes, by ID, and those that hold the phrase in full."""
+    opened = memory.inspect(files)
+    notes = [fields(files[memory.FOLDER + key + '.md']) for key in opened]
+    phrase = topic.strip().casefold()
+    return dict(commit=sha, open=opened, matching=[n for n in notes if phrase and phrase in ' '.join(n.values()).casefold()])
+
+
+def taken(files, key):
+    """The note that already has this ID, open or archived, in any capitals."""
+    names = {p.casefold(): p for p in files}
+    return next((names[n] for n in ((f + key + '.md').casefold() for f in (memory.FOLDER, memory.ARCHIVE)) if n in names), None)
 
 
 def check(sha, files, expected, body):
@@ -43,16 +35,13 @@ def check(sha, files, expected, body):
     import screen
     if screen.secret(body):
         raise ValueError('Review the draft privately. Possible credential.')
-    revision, _, _, _ = memory.inspect(files)
-    key = fields(body).get('ID', '')
-    path = memory.FOLDER + key + '.md'
-    candidate = {**files, path: body}
-    _, _, _, notes = memory.inspect(candidate)
-    if path not in files and any(p.casefold() == path.casefold() for p in files):
-        return 'conflict'
-    if path in files:
-        return 'duplicate' if fields(files[path]) == fields(body) else 'conflict'
-    if expected != sha or notes[key] != revision:
+    key = memory.fields(body)['ID']
+    memory.inspect({memory.FOLDER + key + '.md': body})
+    memory.inspect(files)
+    if prior := taken(files, key):
+        same = prior.endswith('/' + key + '.md') and fields(files[prior]) == fields(body)
+        return 'duplicate' if same else 'conflict'
+    if expected != sha:
         return 'stale'
     if not re.search(r'-[0-9]{8}$', key):
         raise ValueError('Use an ID ending in -YYYYMMDD.')
@@ -67,7 +56,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ref', default='origin/main')
     group = parser.add_mutually_exclusive_group()
-    group.add_argument('--topic', default='', help='Literal search in pending handoffs')
+    group.add_argument('--topic', default='', help='Show the open notes that hold this phrase')
     group.add_argument('--check', metavar='START_SHA', help='Read a technical draft from stdin')
     args = parser.parse_args()
     try:
@@ -83,7 +72,7 @@ def main():
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(str(error) if isinstance(error, ValueError) and not isinstance(error, UnicodeError)
               else 'Cannot read the pinned revision.', file=sys.stderr)
-        print('Stop writes. Open process/BRIEF.md and its handoff at the same GitHub commit.',
+        print('Stop writes. Read process/handoffs at the same GitHub commit.',
               file=sys.stderr)
         return 2
 

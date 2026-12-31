@@ -1,7 +1,7 @@
 """Every Markdown file says when it was last edited, because a reader cannot see Git's dates.
 
   python process/dates.py          list files with no date or an old one. Exit code 1 if there are any
-  python process/dates.py --write  put today's date on the files this branch changed, then join the guide again
+  python process/dates.py --write  put today's date on the files this branch changed, then build the guide and the list of states again
 
 The line sits under the title: *Last edited 29 December 2026.* A change to that line alone is not an edit.
 Without Git history, as in the hosted check, only missing dates are found.
@@ -16,9 +16,8 @@ from copies import ROOT, files
 MONTHS = "January February March April May June July August September October November December".split()
 LINE = re.compile(r"(?m)^(?:\*|<!-- )Last edited (\d{1,2}) ("+"|".join(MONTHS)+r") (\d{4})\.?(?:\*| -->)$\n*")
 OWNER = timezone(timedelta(hours=-5))   # the owner's day, also when the computer runs on UTC
-BRIEF = "process/BRIEF.md"              # has its own Date field, and changes only with a new revision
-NOTES = "process/handoffs/"             # never edited after they are added, so the date is in the name
-JOINED = "Human Read-Me/Complete-Guide.md"   # combine.py gives it the newest date of its pages
+NOTES = ("process/handoffs/","docs/history/handoffs/")   # never edited after they are added, so the date is in the name
+BUILT = ("process/STATUS.md","atlas/SWITCHES.md")          # a program sets the date of these
 HIDDEN = ".github/pull_request_template.md"  # a visible line would end up in every pull request
 
 
@@ -79,17 +78,15 @@ def problems(root=ROOT, today=None):
             if not re.search(r"20\d{6}",name): out.append(f"{name} needs a date in its name, such as topic-20261229.md")
             continue
         text = (root/name).read_text("utf8")
-        if name==BRIEF:
-            if not re.search(r"(?m)^Date \d{4}-\d\d-\d\d$",text): out.append(f"{name} has no Date field")
-        elif not (when := day(text)): out.append(f"{name} does not say when it was last edited. Run python process/dates.py --write")
-        elif name!=JOINED and name in changed and when<changed[name]:
+        if not (when := day(text)): out.append(f"{name} does not say when it was last edited. Run python process/dates.py --write")
+        elif name not in BUILT and name in changed and when<changed[name]:
             out.append(f"{name} was edited after the date it shows. Run python process/dates.py --write")
     return out
 
 
 def write(root=ROOT, today=None):
     root,today = Path(root),today or datetime.now(OWNER).date()
-    names = [n for n in named(root) if n not in (BRIEF,JOINED) and not n.startswith(NOTES)]
+    names = [n for n in named(root) if n not in BUILT and not n.startswith(NOTES)]
     changed = edited(root,set(names),today)
     for name in names:
         text = (root/name).read_text("utf8")
@@ -102,6 +99,7 @@ if __name__=="__main__":
     if sys.argv[1:]==["--write"]:
         write()
         subprocess.run([sys.executable,str(ROOT/"Human Read-Me"/"combine.py"),"--write"],check=True)
+        subprocess.run([sys.executable,str(ROOT/"process"/"status.py"),"--write"],check=True)
     elif sys.argv[1:]: sys.exit(__doc__)
     late = problems()
     print("\n".join(late) or "Every Markdown file shows its date")

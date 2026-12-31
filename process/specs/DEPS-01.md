@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: development. Waits for a first monthly round.*
+
 ## DEPS-01 v1
 
 30 December 2026. The owner agreed to it that day, together with its settings file at GitHub. Owner acceptance is pending.

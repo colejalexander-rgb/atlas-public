@@ -2,11 +2,13 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 This page shows where Atlas is going, in what order, and what is waiting for you.
 
 ## Where it is heading
 
-One private page that you open on your phone or computer, which takes over from your older apps one at a time. The five goals, and what "finished" means, are in [GOALS.md](../GOALS.md).
+One private page that you open on your phone or computer, which takes over from your older apps one at a time. The five goals, and what "finished" means, are in [GOALS.md](../../../GOALS.md).
 
 The limits you set stay in place: no extra spending without your yes, existing apps and data stay safe, and essential home controls do not depend on AI.
 
@@ -18,10 +20,10 @@ None of these is urgent.
 |---|---|---|
 | Set your monthly limit on the Budget card in Finance | "Left per day" stays empty without it | 1 minute |
 | Use Job Search and Finance in Atlas for a normal week, and say what is missing | It decides whether they can take over from the older apps | A few minutes a day |
-| Turn on alerts on your iPhone, if you have not yet: [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) | Atlas can then tell you when a backup, the bank or the job search stops | 5 minutes |
+| Turn on alerts on your iPhone, if you have not yet: [HOST.md section 10](../../../HOST.md#10-alerts-on-your-iphone) | Atlas can then tell you when a backup, the bank or the job search stops | 5 minutes |
 | Shut the desktop down for one night, when it suits you | It shows that everything missed catches up by itself | None of yours |
-| Finish what is still open in steps 6, 7 and 9 of [HOME.md](../HOME.md). An assistant can guide you | No older app is replaced before step 7 has passed | About two hours, in parts |
-| Answer the open rule questions, under [Waiting on a decision](../ROADMAP-STATUS.md#waiting-on-a-decision) | Each keeps its current behaviour until you say | A few minutes |
+| Finish what is still open in steps 6, 7 and 9 of [HOME.md](../../../HOME.md). An assistant can guide you | No older app is replaced before step 7 has passed | About two hours, in parts |
+| Answer the open rule questions, under [Waiting on a decision](../../../ROADMAP-STATUS.md#waiting-on-a-decision) | Each keeps its current behaviour until you say | A few minutes |
 
 ## Ready, and off until you say yes
 
@@ -29,19 +31,17 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 
 | What | What it gives you | What it needs from you |
 |---|---|---|
-| [An email when the desktop is off](../HOST.md#11-an-email-when-this-computer-is-off) | You hear of it by day after about 20 minutes. A night off stays quiet | A free account at Healthchecks.io |
-| [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | A new password that only you keep, and a Google connection of your own |
-| [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
-| [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
-| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Your yes to switch it on as a trial, as a step of its own |
+| [An encrypted copy in Google Drive](../../../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | Set aside for now. Later a new password that only you keep, and a Google connection of your own |
+| [AI allowance read by itself](../../../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
+| [NextDNS counts](../../../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
 | [Surplus auctions](2-Using-Atlas.md#apps) | A second income experiment to look at | A free key, typed into its page |
 
 The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.
 
 ## Optional, whenever you like
 
-- See the first Job Search demonstration and say yes or no: [HOME.md, line B](../HOME.md#b-see-the-job-search-demo).
-- Test whether each assistant can pick up the work: [HOME.md, line A](../HOME.md#a-can-each-assistant-pick-up-the-thread).
+- See the first Job Search demonstration and say yes or no: [HOME.md, line B](../../../HOME.md#b-see-the-job-search-demo).
+- Test whether each assistant can pick up the work: [HOME.md, line A](../../../HOME.md#a-can-each-assistant-pick-up-the-thread).
 - Have the browser checks run on your computer. They pass on Linux but have never run on Windows.
 - Ask ChatGPT for a second opinion. The assistant that wrote a fix should not be the only one to check it. A request to copy:
 
@@ -55,17 +55,17 @@ There are seven milestones. Each is done only when you can see the result yourse
 |---|---|
 | 1. **Safe to rely on.** You can get everything back, even without this computer | Built and on your desktop. A night off, sleep and wake are still to be tried |
 | 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built and on your desktop. One normal week decides |
-| 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is ready and not set up |
+| 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is set up |
 | 4. **Older apps retired**, one at a time, Job Search first | Not started. It follows milestone 2 |
 | 5. **Agents do real work**, inside limits you set | One trial job ran, started by hand. The first two agents are built and work with the pretend AI only |
 | 6. **Home and network.** One lamp, and ad blocking | Nothing is connected. NextDNS is chosen for ad blocking |
 | 7. **An income experiment** with a clear answer, on paper first | The page is built. No real item has been looked up |
 
-[The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done. What has been proved on your own desktop is in your private notes.
+[The roadmap](../../../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../../../ROADMAP-STATUS.md#milestones) says when each is done. What has been proved on your own desktop is in your private notes.
 
 ## Decisions that can wait
 
-Each has a safe default, so doing nothing is fine. The full table is in [HOME.md](../HOME.md#decisions).
+Each has a safe default, so doing nothing is fine. The full table is in [HOME.md](../../../HOME.md#decisions).
 
 | Decision | If you do nothing |
 |---|---|
@@ -76,4 +76,4 @@ Each has a safe default, so doing nothing is fine. The full table is in [HOME.md
 
 ## Where this comes from
 
-The technical status is in [ROADMAP-STATUS.md](../ROADMAP-STATUS.md). Use the GitHub project brief for current decisions. Older wording is kept in [docs/history](../docs/history/ROADMAP-2026-12-28.md).
+The technical status is in [ROADMAP-STATUS.md](../../../ROADMAP-STATUS.md). Use the GitHub project brief for current decisions. Older wording is kept in [docs/history](../ROADMAP-2026-12-28.md).

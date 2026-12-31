@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: practice. Waits for the first real jobs. The Software Architect, Test Engineer and release step come later.*
+
 ## LINE-01 v1
 
 31 December 2026. The owner asked for "a main sdlc flow of connected agents" and, on 31 December, for full steam ahead without a trial week. This is its first part. It refines TEAM-01 and AGENT-01. Owner acceptance is pending.

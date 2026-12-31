@@ -1,6 +1,8 @@
 # Agents with switches and a changeable provider
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for the owner's decision on the shares.*
 
 ## CREW-01 v1
 

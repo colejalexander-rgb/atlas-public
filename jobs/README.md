@@ -1,19 +1,30 @@
-# Job Search — overnight standalone reference implementation
+# Job Search rules and records
 
 *Last edited 31 December 2026.*
 
-27 December 2026. Synthetic fixtures only; no live app or original source changes.
-Run with Python 3.10+ standard library: `python -B -m unittest -v`; `python jobsearch.py screen synthetic_jobs.json`; or pass `--config preferences.json` after the screen file. Inspect output by lanes, evidence, warnings and component score (decision aid, not offer odds).
-Defaults are made up: current OH eligibility, possible TX relocation, $60k target / $50k floor, ≤40-minute one-way actual-site commute, remote preferred but not required, sales roles left out (`avoid_roles`). Put real preferences in a private file outside this repository and pass it with `--config`. An employer's hiring rule needs dated evidence, never a guess. Unknown data is held for review. Configure relocation approval separately.
-Workflow: `python jobsearch.py import synthetic_jobs.json --date 2026-12-27`, then `python jobsearch.py event "fictionalworks|req|p1" synthetic-request-1 applied 2026-12-27 --resume-version DEMO --next-action 2027-01-04`; `python jobsearch.py summary 2027-01-04`. Commands only record local facts; never submit applications. A follow-up stays due when the stage changes. Give a new --next-action date to move it, or --next-action done to clear it. A second applied event is blocked for the same canonical company+req. Without req ID title/location fallback may need human merge. Import does not infer applied status. Synthetic sample uses example.invalid; no live openings, files or applications.
-Source: private planning notes kept outside this repository. No resumes or personal identifying data stored.
-Integration next: inspect existing Job Search application API and DB; map fields, use backup and test duplicate reconciliation on a disposable copy, resolve historical application receipts before adding real rows. Verify live links, work-state approvals, salary and commutes with dated employer evidence before setting statuses. Missing sources/credentials and app source aren't blockers for this isolated prototype but block deployment. No scraping, remote outreach, data sync, purchases or network calls.
+The rules that read, rate and filter job postings, and how the older Job Search app's records come into Atlas. Nothing in this folder fetches postings or submits applications. Atlas fetches ([JOB-07](../process/specs/JOB-07.md)). Put real preferences, resumes and settings in private files outside this repository.
 
-**Use the screen to decide what deserves a closer read.** Compare two similar titles using their actual day-to-day duties. Check location eligibility, required systems, schedule and pay separately. Keep missing evidence visible. A promising title alone cannot settle fit. The useful output is a reason, a question to verify and the next follow-up. Keep personal filters outside Git.
+## The offline screen
+
+jobsearch.py judges facts a person has already checked against dated evidence. Unknown data is held for review, and an employer's hiring rule needs dated evidence, never a guess. With Python 3.10 or newer, in this folder:
+
+```
+python -B -m unittest -v
+python jobsearch.py screen synthetic_jobs.json                 add --config preferences.json for your own
+python jobsearch.py import synthetic_jobs.json --date 2026-12-27
+python jobsearch.py event "fictionalworks|req|p1" synthetic-request-1 applied 2026-12-27 --resume-version DEMO --next-action 2027-01-04
+python jobsearch.py summary 2027-01-04
+```
+
+- The defaults are made up: eligible in OH, may move to TX, pay target $60,000 and floor $50,000, one-way commute at most 40 minutes, sales roles left out (`avoid_roles`). Approval to move is checked separately.
+- Commands only record local facts. A follow-up stays due through stage changes until you give a new `--next-action` date or `done`.
+- A second "applied" for the same company and requisition ID is refused. Without an ID the title and location are matched, so you may need to merge by hand.
+
+The score helps you decide what to read closely. It is not the odds of an offer. Compare the real duties, location rules, required systems, schedule and pay, because a promising title alone settles nothing.
 
 ## Rules for raw postings
 
-posting.py and gate.py hold the rules of the older Job Search app, agreed in [JOB-03](../process/specs/JOB-03.md). They read a posting as a site gives it, and say which job it is, where it is worked from, and whether it is kept or dropped and why. The screen in jobsearch.py comes later: it judges facts a person has already checked against dated evidence. Nothing in this folder fetches postings. Atlas does ([JOB-07](../process/specs/JOB-07.md)), with these rules and with lists shaped as example_searches.json, and keeps them, see below.
+posting.py and gate.py hold the older app's rules ([JOB-03](../process/specs/JOB-03.md)). They say which job a posting is, where it is worked from, and whether it is kept or dropped and why.
 
 ```python
 from datetime import datetime, timezone
@@ -23,27 +34,15 @@ j = posting.Job("greenhouse","1","Acme","Seed Packer","https://example.invalid/1
 gate.gate(j,s,posting.where(j,s),datetime.now(timezone.utc))
 ```
 
-For real use copy example_settings.json to a private place outside this repository and change every part. posting.settings refuses a file with a missing or unknown part, no towns, no job families, an empty entry, a stray space, or a pattern that matches any title, and names the part. Drive times and limits are whole minutes. Rules that can be switched off: an empty `conflict.name` (an employer to watch for), an empty list of licenses, excluded titles, aliases or places to move to, and 0 for `max_age_days`. With `senior_max_years` 0 every senior title is dropped.
+For real use copy example_settings.json to a private place and change every part. posting.settings refuses a bad file and names the part. Drive times and limits are whole minutes. To switch a rule off, leave `conflict.name` empty, empty the list of licenses, excluded titles, aliases or places to move to, or set `max_age_days` to 0. With `senior_max_years` 0 every senior title is dropped.
 
-rule-cases.json holds made-up postings and what the older app's own code answers, after only the names and lists written into that code were replaced by the example ones. What was changed on purpose:
+rule-cases.json holds made-up postings and the older app's answers. Changed on purpose: the owner's facts are settings, the time is given, terms and signs such as "c++" are found in any case, a list of at least two states is read whole, and very long text is cut at a whole sentence (the posting is then kept with "text was cut, read the original"). Taking a town from the title is not done here yet.
 
-- The owner's facts are settings, and names that held the home state say "home".
-- The pay range in the "compromise pay" label follows the settings, and a few reasons are worded for any employer.
-- The time is given instead of read from the clock.
-- Context terms are found in any case. Before, a term with a capital letter was never found.
-- A phrase that begins or ends with a sign, such as "c++", is found.
-- Since 30 December 2026 a short list of states is read whole. In "These states: OH, TX, FL." the older app missed the first one, because only a colon was before it. Now it counts when the list names at least two, so "State: OH" changes nothing. This only ever keeps more: a home state listed first is no longer dropped. Where the whole list speaks against the home state and the older app kept the posting, it is still kept, with eligibility "unstated" and the label "seems not open to" that state.
-- Hostile text can no longer hold the rules up. A gap of more than eight spaces is shortened. Text far longer than a real posting is cut after a whole sentence: 1,000 characters of a title or employer, 20,000 of a place, 200,000 of a description. Years are read from the first 200 mentions, with 5,000 characters on each side. When anything was left out, the posting is always kept with "text was cut, read the original" first, followed by what the rules found, and one with a cut place, title or employer is never taken for another job.
-- Taking a town from the title, when a board gives no place, belongs to fetching and is not here yet. Neither is skipping the list of states when the title already fails, which only saved time.
-
-Kept as it was, and worth knowing:
-
-- A listed town whose name is part of a longer one also matches the longer one, so the shorter drive wins.
-- The `not_followed_by` words match the start of a word, so "corner" also covers "corners".
+Kept as it was: a listed town whose name is part of a longer one also matches the longer one, so the shorter drive wins. `not_followed_by` words match the start of a word, so "corner" also covers "corners".
 
 ## The older app's records in Atlas
 
-atlas/job_store.py keeps them, atlas/job_search_import.py sends them from the copy and atlas/job_copy.py takes them in, agreed in [JOB-04](../process/specs/JOB-04.md). Make a finished copy with the older app's own backup command. Then, in atlas/:
+atlas/job_search_import.py sends them ([JOB-04](../process/specs/JOB-04.md)). Make a finished copy with the older app's own backup command, never use the file of a running app. Then, in atlas/:
 
 ```
 python job_search_import.py COPY.db                  check every row and say what would be taken and left out
@@ -52,49 +51,31 @@ python job_search_import.py COPY.db --check --url ADDRESS   only compare: is eve
 python job_search_import.py --settings FILE.json --url ADDRESS
 ```
 
-Taken are the postings the older app kept that are active and repeat no other, those its second list of local jobs accepted, and every posting with a decision or a "not interested" answer. Decisions and answers all come. The command counts the rest by reason. Contact details on a decision, the older app's other files and any resume stay where they are.
+Taken are the postings the older app kept that are active and repeat no other, those its list of local jobs accepted, and every posting with a decision or a "not interested" answer, with all decisions and answers. The rest are counted by reason. Contact details, resumes and other files stay where they are.
 
-- The import is all or nothing. Until its last step Atlas shows what it showed before.
-- Run it again at any time. The same copy adds nothing. A later copy that differs is refused until --update is given, and an older one always.
-- Decisions and answers are taken only for postings the owner has not touched in Atlas, with and without --update. The command counts and names those it kept ([JOB-06](../process/specs/JOB-06.md)). If the older app changed it too, the page shows both. Undoing the changes in Atlas takes the older app's.
-- A posting that a later copy no longer brings was closed or screened out in the older app. Atlas keeps it with its history and stops offering it, unless you decided about it ([JOB-15](../process/specs/JOB-15.md)). The filter "Left the older app's copy" and the search still find it. It returns by itself when a later copy or a fetch has it again. One that a fetch found in the two days before the copy, or since, stays.
-- When a copy lacks more than a third of the open postings you have not decided about, and at least five, or all of them, it may be incomplete. Then all of them stay and the command says so. If the copy is right, give the same command with --accept-missing.
-- Before the older app is switched off: stop deciding in it, make a last copy, back Atlas up, import with --update, then run --check with the same copy. It changes nothing. It ends well only when every decision and answer is in Atlas, and names what is not. Keep that copy, because the postings Atlas leaves out are only there. The way back is Atlas's backup and the older app, which stays as it was. Drafts, resumes and contact details are not looked at.
+- The import is all or nothing. Run it again at any time. The same copy adds nothing. A later copy that differs is refused until `--update` is given, and an older one always.
+- Decisions and answers are taken only for postings you have not touched in Atlas. The command names those it kept, and the page shows both if the older app changed one too ([JOB-06](../process/specs/JOB-06.md)). Undoing the changes in Atlas takes the older app's.
+- A posting a later copy no longer brings is kept with its history and no longer offered, unless you decided about it ([JOB-15](../process/specs/JOB-15.md)). The filter "Left the older app's copy" finds it. It returns when a later copy or a fetch has it again.
+- If a copy lacks more than a third of the open postings you have not decided about, and at least five, or all of them, all stay and the command says so. If the copy is right, run it again with `--accept-missing`.
 - Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.
+
+**Before switching the older app off.** Stop deciding in it, make a last copy, back Atlas up, import with `--update`, then run `--check` with the same copy. It ends well only when every decision and answer is in Atlas, and names what is not. Keep that copy, because the postings Atlas leaves out are only there. Drafts, resumes and contact details are not checked. To go back, use Atlas's backup and the older app, which stays as it was.
 
 ## When a posting is no longer listed
 
-A company board that was read whole closes what it no longer lists at once. One that is searched by words, or was not read whole, proves nothing with one reading. A posting that a fetch once found there is closed after 30 different days on which the board was read without it. Days without a reading do not count, so a week with the computer off closes nothing. If the older app saw it meanwhile, that counts as seen. On the remote boards, LinkedIn and Indeed it is 30 days since it was last seen.
-
-What a fetch closed stays closed when a copy still calls it active, unless the older app saw it later. A fetch that finds it again opens it.
+A company board read whole closes what it no longer lists at once. After a search by words, or a partial reading, a posting is closed only after 30 different days on which the board was read without it. Days without a reading do not count, and being seen by the older app counts. On the remote boards, LinkedIn and Indeed it is 30 days since last seen. A copy that still calls it active does not reopen it unless the older app saw it later. A fetch that finds it again does.
 
 ## When Workday says to slow down
 
-All Workday employers answer behind one front door, so they share one limit ([JOB-07](../process/specs/JOB-07.md), version 4). They are asked over one kept connection, about once a day each and at most 13 in one fetch. The one asked longest ago goes first, however it went then.
-
-- Atlas waits as long as Workday says, or 5, 10, 20 and 30 seconds when it says nothing, and asks again, at most 4 times. After that it leaves Workday alone for 6 hours.
-- A wait of more than a minute is not sat out. Workday is then left alone for 6 hours, or for as long as it said when that is longer.
-- When Workday answers with a check for automated visitors, Atlas does not try to get past it. It leaves Workday alone for 30 days and then looks once whether the check is gone. The older app goes on reading those employers, so it cannot retire yet.
-- After the first warning there are at least 3 seconds between two Workday requests.
-- Workday gets at most 600 requests or 15 minutes of a run, so the other sources are still read.
-- Postings read before a refusal or a limit are kept. The rest come next time, and nothing of that employer is marked as closed.
-- Employers that were not asked are not counted as failed. The page says how many, and why.
+All Workday employers share one limit, so each is asked about once a day, at most 13 in one fetch ([JOB-07](../process/specs/JOB-07.md), version 4). Atlas waits as told and then leaves Workday alone for 6 hours or longer. On a check for automated visitors it does not try to get past it: it waits 30 days and looks once, and the older app keeps reading those employers, so it cannot retire yet. Postings already read are kept, nothing of that employer is closed, and the page says how many were not asked and why.
 
 ## Compared with the older app
 
-While Atlas fetches, a card under New postings says what each app found, agreed in [JOB-08](../process/specs/JOB-08.md). It decides when the older app can go.
-
-- It counts jobs first seen after Atlas's first finished fetch and up to the older app's last copy. A job found under two IDs, or listed twice, counts once. An opening last seen before Atlas began to look does not hold a later one out.
-- Found by both, only by Atlas, or only by the older app. A posting of the older app that a fetch marked as no longer listed, without ever seeing it, was not found by Atlas.
-- A job on a board that Atlas reads is compared only if Atlas read that board while the older app listed it, from the first time to the last time that app saw it. Otherwise, as when a site refused Atlas, it is counted apart as not read, never as missed. The same holds while the lists are missing.
-- Only by Atlas can hold postings that the older app found and screened out, as its copy leaves those out. It can also hold some that were there before Atlas began, where a source failed in the first fetch or had more postings than one run reads.
-- Atlas keeps the first and last time of each day that it read a board. A posting listed for only part of a day can move from missed back to not read.
-- Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs while Atlas's settings have no `local` part, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it.
-- Under three days of cover it is too early to tell.
+A card under New postings shows what each app found ([JOB-08](../process/specs/JOB-08.md)), to decide when the older app can go. A job on a board Atlas did not read while the older app listed it counts as not read, never as missed. "Only by Atlas" can include postings the older app screened out. Each job only the older app found has a reason, and "Atlas did not bring it" is the one to look into. Under three days of cover it is too early to tell.
 
 ## Searches for LinkedIn and Indeed
 
-LinkedIn and Indeed are searched by words, once the owner switches that on ([JOB-10](../process/specs/JOB-10.md)). The lists then have a third part, with the older app's own names. This one is made up:
+Switched on by the owner ([JOB-10](../process/specs/JOB-10.md)). The lists, shaped as example_searches.json, then take a third part with the older app's names. A made-up one:
 
 ```json
 "jobspy": {
@@ -106,24 +87,25 @@ LinkedIn and Indeed are searched by words, once the owner switches that on ([JOB
 }
 ```
 
-A search gives at most 50 postings from LinkedIn and 100 from Indeed, whatever the list says. A search for remote jobs placed in the home state marks what it finds as likely open to that state, unless another search found the same posting first.
+A search gives at most 50 postings from LinkedIn and 100 from Indeed. A remote search placed in the home state marks its finds as likely open to that state, unless another search found them first.
 
 ## A rating for what Atlas finds
 
-Atlas rates the postings its fetch added, by the rules the older app uses without AI, agreed in [JOB-09](../process/specs/JOB-09.md). Nothing is asked outside.
+Atlas rates the postings it fetched by the older app's rules without AI ([JOB-09](../process/specs/JOB-09.md)). Nothing is asked outside.
 
-- The settings need a `rating` part. Make it from the one in example_settings.json, change every value, and save it with `python job_search_import.py --settings FILE.json --url ADDRESS --replace-settings`. Without it Atlas rates nothing, and the card under New postings says so.
-- Add `--resume KIND=RESUME.txt... --leave-out WORD...` to that command to put into FILE which words each resume has and how often, never its text. Without these counts a rating leaves out closeness to a resume, experience gaps and missing skills, and the posting says so.
-- `python job_search_import.py COPY.db --rarity FILE.json` puts into FILE in how many of the older app's active postings each word stands. Atlas then weighs words as that app does. Without these counts it weighs them by the postings it holds, which were all kept for being near the owner's trade, so closeness to a resume comes out too low. Then run the `--resume` line again. With these counts in FILE it also notes in one number how much of each resume was left out. Without that number every posting reads a little too close. Save FILE afterwards as above.
-- A posting is rated by the end of the run that brought it, and one without a rating in the next run. After a change of the settings or of an answer "Needs experience I don't have", the next run rates all of Atlas's own again. What is kept or dropped does not change.
-- When a copy of the older app brings the same posting, that app's rating takes the place of Atlas's. Where the copy has none, the posting has none.
-- `python job_search_import.py COPY.db --compare-ratings FILE.json` rates the copy's postings beside the older app's rating by rules and prints counts only. It sends and saves nothing.
+1. Make a `rating` part from the one in example_settings.json, change every value, and save it with `python job_search_import.py --settings FILE.json --url ADDRESS --replace-settings`. Without it nothing is rated.
+2. To weigh words as the older app does, run `python job_search_import.py COPY.db --rarity FILE.json`. Without it closeness to a resume comes out too low.
+3. Then add `--resume KIND=RESUME.txt... --leave-out WORD...` to the command of step 1. It puts into FILE which words each resume has and how often, never its text. Name every word not to count, such as your name and town. Without these counts a rating leaves out closeness to a resume, experience gaps and missing skills. Save FILE with step 1 again.
+
+Each posting is rated by the end of the run that brought it, or in the next one. After a change of settings or an answer "Needs experience I don't have", the next run rates Atlas's own again. Keeping and dropping do not change. The older app's rating replaces Atlas's when a copy brings the same posting, and where the copy has none, the posting has none.
+
+`python job_search_import.py COPY.db --compare-ratings FILE.json` rates the copy beside the older app's rating and prints counts only. It sends and saves nothing.
 
 ## Local jobs
 
-local.py keeps a second list, agreed in [JOB-22](../process/specs/JOB-22.md): jobs near home that would bring in money soon, by the rules of the older app's list of local jobs. local-cases.json holds what that app's own code answers for 47 made-up postings, and test_local.py compares.
+local.py keeps a second list of jobs near home that would bring money soon, by the older app's rules ([JOB-22](../process/specs/JOB-22.md)).
 
-- The settings need a `local` part. The page starts and changes one, under Settings, Local jobs (JOB-26). `python job_search_import.py --settings FILE.json --local PROFILE.yaml...` takes it from the older app's own profile files: its config/profile.example.yaml first, then the owner's profile. It needs PyYAML, prints counts only and sends nothing. Then save FILE as usual. Without the part Atlas makes no such list.
-- A posting that the main rules keep is never on it. The rest come on it by title, drive, hourly pay and hours. "Local jobs" in the status filter shows them, and among the day's picks they stand last. The picks keep to the main limits for them too.
-- A drive longer than the main limit is not local either, whatever the part says. The command says so when the part allows more.
-- The older app's own searches for such jobs on Indeed are not taken over. Add the words in Job Search, under Settings, Searches.
+- The settings need a `local` part. The page starts and changes one, under **Settings**, **Local jobs** (JOB-26). `python job_search_import.py --settings FILE.json --local PROFILE.yaml...` takes it from the older app's profile files, config/profile.example.yaml first and then your profile. It needs PyYAML, prints counts only and sends nothing. Save FILE afterwards. Without the part there is no list.
+- A posting the main rules keep is never on it. The rest come on by title, drive, hourly pay and hours. "Local jobs" in the status filter shows them. Among the day's picks they stand last, under the main limits.
+- A drive over the main limit is not local either. The command says so when the part allows more.
+- The older app's own Indeed searches for such jobs are not taken over. Add the words in Job Search under **Settings**, **Searches**.

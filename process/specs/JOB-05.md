@@ -1,6 +1,8 @@
 # The Job Search screen
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## JOB-05 v2
 

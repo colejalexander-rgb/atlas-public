@@ -1,6 +1,8 @@
 # How often each app is used
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for one real app that uses it.*
 
 ## SERV-04 v1
 

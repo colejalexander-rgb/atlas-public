@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a look at its first real run, then a week beside the older app.*
+
 ## JOB-10 v1
 
 31 December 2026. Follows [JOB-07](JOB-07.md), whose rules for fetching hold here too where this spec names no other. Requested by the owner on 30 December 2026: "Take in job spy for sure and queue it all", and the same evening a yes to building it left switched off. Refines CONTINUITY-01. Owner acceptance is pending.

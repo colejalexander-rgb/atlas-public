@@ -1,6 +1,8 @@
 # The chat's page
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: off. Waits for the owner's own sign-in and one made-up message.*
 
 ## CHAT-02 v1
 

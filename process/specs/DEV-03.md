@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: development. Waits for the first real project.*
+
 ## DEV-03 v1
 
 30 December 2026. Phase P5 of [DEV-01](DEV-01.md). The owner agreed to it that evening, ahead of P3 and P4, which it does not need. Owner acceptance is pending.

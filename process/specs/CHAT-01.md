@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for the owner's own sign-in and one made-up message. Claude waits for Anthropic.*
+
 ## CHAT-01 v1
 
 30 December 2026. The owner asked for one private conversation in Atlas that can move between ChatGPT and Claude (issue 120). A feasibility check found an official route for ChatGPT and an open question for Claude. The owner then approved building the real thing, without a demonstration on a pretend AI first.

@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## FIN-10 v1
 
 31 December 2026. Requested by the owner on 30 December 2026 as the step after [FIN-09](FIN-09.md). It uses the rules of [FIN-08](FIN-08.md) for what is money out and money in. Owner acceptance is pending.

@@ -1,8 +1,8 @@
-> **Historical snapshot from 27 December 2026.** Shift IDs were added later, see [gigcheck/README.md](../gigcheck/README.md#shift-ids). For the current state see [ROADMAP-STATUS.md](../ROADMAP-STATUS.md).
+> **Historical snapshot from 27 December 2026.** Shift IDs were added later, see [gigcheck/README.md](../../gigcheck/README.md#shift-ids). For the current state see [STATUS.md](../../process/STATUS.md).
 
 # Finance ↔ GigCheck actual-shift bridge
 
-*Last edited 28 December 2026.*
+*Last edited 31 December 2026.*
 
 Standalone proof, 27 December 2026. No bank or live application changes.
 

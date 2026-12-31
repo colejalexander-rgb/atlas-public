@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for the owner's yes, a key and one task.*
+
 ## NET-02 v1
 
 30 December 2026. The owner chose NextDNS for ad blocking, because it does not need a computer that is always on, and agreed the same evening that Atlas shows its counts. Extends NET-01, whose Pi-hole part waits. Owner acceptance is pending.

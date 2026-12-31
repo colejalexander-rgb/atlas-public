@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a real night off that stays quiet.*
+
 ## ALERT-02 v1
 
 30 December 2026. Requested by the owner on 30 December 2026: an alert when the desktop itself is off, ready except for the account. The desktop is sometimes off at night on purpose, and that has to be allowed for. Refines NET-01 and ALERT-01. Owner acceptance is pending.

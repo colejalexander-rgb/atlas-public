@@ -1,6 +1,8 @@
 # Signing in with a passkey
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## SIGN-01 v1
 

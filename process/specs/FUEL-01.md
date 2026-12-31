@@ -1,6 +1,8 @@
 # Fuel gauge for the weekly allowance
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice. Waits for the owner's decision on the percentages, then a real account.*
 
 ## FUEL-01 v1
 

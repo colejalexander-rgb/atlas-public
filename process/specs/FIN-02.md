@@ -1,6 +1,8 @@
 # What is owed, owned and spent
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## FIN-02 v1
 

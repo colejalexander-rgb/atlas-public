@@ -1,12 +1,12 @@
 # Run Atlas on a Linux computer
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
-**Not part of the current plan.** Atlas runs on the Windows desktop, and [HOME.md](../HOME.md) is the order to follow there. This guide keeps a move to another computer possible. Do not run its installer on the desktop.
+**Not part of the current plan.** Atlas runs on the Windows desktop, and [HOME.md](../HOME.md) is the order to follow there. This guide keeps a move to another computer possible. Never run its installer on the desktop.
 
-It takes a 64-bit computer from empty to a running Atlas with Ubuntu Server 26.04 LTS, Docker Engine, Tailscale and encrypted backups. Allow about half a day, plus the time to save old files. Steps 1 and 2 change nothing, and step 4 erases the disk. If the computer already runs Linux with Docker, start at step 10.
+It takes a 64-bit computer from empty to a running Atlas with Ubuntu Server 26.04 LTS, Docker Engine, Tailscale and encrypted backups, in about half a day. Steps 1 and 2 change nothing, and **step 4 erases the disk**. If the computer already runs Linux with Docker, start at step 10.
 
-What it needs:
+It was followed on a simulated computer on 29 December 2026. Real hardware, the lid, power loss, the router, disk encryption, Tailscale, Wi-Fi and the Windows steps in step 12 are untried.
 
 | Part | At least | Better |
 |---|---|---|
@@ -14,79 +14,62 @@ What it needs:
 | Memory | 4 GB for Atlas, its reporters and backups | 8 GB, which also allows Home Assistant and Jellyfin |
 | Disk | A healthy 120 GB SSD | 240 GB, under 50% worn |
 | Network | A cable, or a USB adapter that Linux detects | Built-in Ethernet |
-| Condition | Stays on for 15 minutes under load. No swollen battery: if there is one, stop and do not charge it | A firmware that starts by itself after a power cut |
+| Condition | Stays on for 15 minutes under load. **A swollen battery: stop and do not charge it** | A firmware that starts by itself after a power cut |
 
-`sudo bash readiness.sh` in this folder checks most of this and changes nothing.
+`sudo bash readiness.sh` in this folder checks most of this and changes nothing. A result that says unknown is not a pass.
 
-Type steps 5 and 6 at the server's own keyboard. From step 7 on, work from the desktop, where you can copy and paste. The first `sudo` in a window asks for the server's password, and nothing shows while you type it.
-
-Words in capitals, such as `USER` and `SERVER_IP`, are yours to replace. Never put passwords, tokens, recovery keys or addresses in Git or shared notes.
-
-**What was checked.** On 28 December 2026 the Docker package steps, SSH settings and update defaults were run in an Ubuntu 26.04 container, and the backup and restore commands were run against an Atlas container. The schedule files for the backup and the status reporter passed systemd's own check. On 29 December 2026 steps 4, 5, 7 to 10, 12 and 13 were followed on a simulated computer in the cloud, from the real 26.04.1 installer. Atlas came back after a restart with nobody signed in, and a backup to a pretend desktop passed its restore test, failed clearly with that desktop off and ran as the nightly job does. The status reporter ran on its timer. The full update in step 5 was cut short to a few system packages, and the list of extra snaps did not appear. Real hardware, the lid, power loss, the router, disk encryption, Tailscale and Wi-Fi are still untried. The Windows desktop steps in step 12 have not been run on real computers.
+Type steps 5 and 6 at the server's own keyboard, and the rest from the desktop, where you can paste. Nothing shows while you type a password. Words in capitals, such as `USER` and `SERVER_IP`, are yours to replace. Never put passwords, tokens, recovery keys or addresses in Git or shared notes.
 
 ## 1. Save the old files
 
-1. If the computer has been used before, turn it on normally. Sign in to every account on it and look in Desktop, Documents, Downloads, Pictures and any extra drives.
-2. Connect an external drive with enough free space. In PowerShell, copy each account's folder. Change the paths. The first line makes the folder, because robocopy stops if it cannot write its log there:
+1. Look through every account on the computer and any extra drives.
+2. Connect an external drive with enough space. In PowerShell copy each account's folder, with your own paths. The first line makes the folder, because robocopy stops if it cannot write its log there:
 
        mkdir "F:\Old files"
        robocopy "C:\Users\NAME" "F:\Old files\NAME" /E /XJ /R:1 /W:1 /LOG:"F:\Old files\copy-log NAME.txt"
 
 3. Read the end of the log. The FAILED column must be 0, or you must know what each failure was.
-4. Export browser passwords and bookmarks if they are not synced. Note software licences. Sign out of services that limit devices.
+4. Export browser passwords and bookmarks that are not synced. Note software licences.
 5. If the disk uses BitLocker, save its recovery key somewhere other than this computer.
-6. Plug the external drive into **another computer**. Open at least ten files of different types, including the oldest and the largest.
+6. Plug the drive into **another computer**. Open at least ten files of different types, including the oldest and the largest.
 
-**Stop here** unless the files open on another computer. Keep that drive unplugged until setup is finished.
+**Stop here** unless the files open there. Keep that drive unplugged until setup is finished.
 
 ## 2. Decide on disk encryption before the wipe
 
 | | Off | On (LUKS) |
 |---|---|---|
 | After a power cut or update | The server starts by itself | Someone must type the passphrase at its keyboard |
-| If it is stolen | Anyone can read its disk, including Atlas's database and any saved keys | The disk is unreadable without the passphrase |
-| Suits | A server nobody is home to unlock | A computer holding private records |
+| If it is stolen | Anyone can read its disk, including Atlas's database and saved keys | The disk is unreadable without the passphrase |
 
 Changing this later means reinstalling. Backups are encrypted either way.
 
 ## 3. Make the installer
 
-1. On Windows, download `ubuntu-26.04.1-live-server-amd64.iso`, or the newer 26.04 point release if there is one, from [releases.ubuntu.com/26.04](https://releases.ubuntu.com/26.04/).
+1. On Windows download `ubuntu-26.04.1-live-server-amd64.iso`, or a newer 26.04 one, from [releases.ubuntu.com/26.04](https://releases.ubuntu.com/26.04/).
 2. Check it. The result must match the line for that file in [SHA256SUMS](https://releases.ubuntu.com/26.04/SHA256SUMS):
 
        Get-FileHash .\ubuntu-26.04.1-live-server-amd64.iso -Algorithm SHA256
 
-3. Write it to an empty USB stick of 4 GB or more with balenaEtcher or Rufus. This erases the stick. See [Ubuntu's instructions](https://ubuntu.com/tutorials/create-a-usb-stick-on-windows).
+3. Write it to an empty USB stick of 4 GB or more with balenaEtcher or Rufus, which erases the stick. See [Ubuntu's instructions](https://ubuntu.com/tutorials/create-a-usb-stick-on-windows).
 
-To test the hardware first, start an **Ubuntu Desktop** stick, choose Try Ubuntu, copy this folder over, and run the lines below. The Desktop image is larger than 4 GB, so that stick needs 8 GB. You can use the same stick for the Server installer afterwards.
+To test the hardware first, start an **Ubuntu Desktop** stick of 8 GB, choose Try Ubuntu, copy this folder over and run these lines. Nothing is installed on the computer's disk:
 
     sudo apt update && sudo apt install -y smartmontools
     sudo bash readiness.sh
 
-Nothing is installed on the computer's disk by doing this. Results that say unknown are not passes.
-
 ## 4. Confirm the right disk, then install
 
-1. Unplug every external drive except the installer. Connect Ethernet and the charger.
+1. Unplug every external drive except the installer. Connect Ethernet and the charger. [Ubuntu's guide](https://ubuntu.com/server/docs/tutorial/basic-installation/) shows the screens.
 2. Start from the USB stick. The boot menu key is usually F12, F9, F10 or Esc.
-3. There is no mouse. Move with Tab and the arrow keys, tick a box with Space, and press Enter on **Done**. Choose your language and keyboard. If it offers a newer installer, continue without updating. Then keep what these screens already show:
-
-   | Screen | Keep |
-   |---|---|
-   | Type of installation | Ubuntu Server, not the minimized one |
-   | Network | Ethernet shows an address by itself |
-   | Proxy | Empty |
-   | Mirror | As it is. Wait for "This mirror location passed tests" |
-
-4. At storage, choose **Use an entire disk**. **Read the disk's model and size on screen** and compare them with the readiness report. The installer stick is the small one.
-5. Encryption is the LUKS option on this screen. Choose what you decided in step 2. If you turn it on, store the passphrase in your password manager before continuing.
+3. There is no mouse. Move with Tab and the arrow keys, tick with Space, and press Enter on **Done**. If it offers a newer installer, continue without updating. Keep Ubuntu Server, not the minimized one, the network and an empty proxy as they are. At the mirror wait for "This mirror location passed tests".
+4. At storage choose **Use an entire disk**. **Read the disk's model and size on screen** and compare them with the readiness report. The installer stick is the small one.
+5. LUKS on this screen is the encryption of step 2. If you turn it on, store the passphrase in your password manager first.
 6. The storage summary is the last safe point. **Confirming "destructive action" erases the disk.** If the model or size is not what you expect, go back or switch the computer off.
-7. Fill in the profile screen. **Save the username and password in your password manager.** The username is `USER` in this guide, in small letters. The server asks for the password at its own keyboard and after `sudo`. For your server's name choose something plain such as `atlas`. It becomes part of the Tailscale address, which can appear in public certificate records.
-8. At Ubuntu Pro, keep **Skip for now**.
-9. Tick **Install OpenSSH server**. It is not ticked by itself, and step 7 needs it. If a list of extra snaps appears, skip all of it, including Docker. This guide uses Docker's own packages.
-10. The end of the installation downloads updates, which can look stuck for several minutes. Wait until the button says **Reboot Now**, choose it, remove the USB stick when asked and press Enter.
-
-Guide: [Ubuntu Server basic installation](https://ubuntu.com/server/docs/tutorial/basic-installation/).
+7. Fill in the profile. **Save the username and password in your password manager.** The username is `USER` in this guide. Give the server a plain name such as `atlas`, because it becomes part of the Tailscale address, which can appear in public certificate records.
+8. At Ubuntu Pro keep **Skip for now**.
+9. Tick **Install OpenSSH server**, which step 7 needs. Skip any list of extra snaps, including Docker. This guide uses Docker's own packages.
+10. The end downloads updates and can look stuck for minutes. Wait for **Reboot Now**, choose it, and remove the stick when asked.
 
 ## 5. Update and use the whole disk
 
@@ -104,11 +87,11 @@ Set the time zone, then check that it is right and synchronized:
     sudo timedatectl set-timezone America/YOUR_CITY
     timedatectl
 
-[Security updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/) install by themselves each day, but the server does not restart by itself. Check for `/var/run/reboot-required` weekly. Docker and Tailscale are not covered. Update those by hand with `apt`.
+[Security updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/) install by themselves each day, but the server does not restart by itself. Look for `/var/run/reboot-required` weekly. Update Docker and Tailscale by hand with `apt`.
 
 ## 6. Give it a fixed address
 
-In your router, reserve the server's current address for its **Ethernet** connection. Routers call this a DHCP reservation or static lease. The hardware address is on the `link/ether` line of `ip link`. Keep it private. Restart it and confirm with `ip -brief address` that the address is the same. Do not open or forward any router port.
+In your router reserve the server's current address for its **Ethernet** connection, a DHCP reservation or static lease. The hardware address is on the `link/ether` line of `ip link`. Restart the server and see with `ip -brief address` that the address is the same. Never open or forward a router port.
 
 ## 7. Sign in with a key
 
@@ -124,38 +107,35 @@ Keep that session **open**. Only if the key worked, turn password sign-in off:
     sudo sshd -t && sudo systemctl restart ssh
     sudo sshd -T | grep -E '^(passwordauthentication|permitrootlogin)'
 
-Both must say `no`. Open a **second** window and sign in again before closing the first. If that fails, delete the file in the first window and restart ssh. The server's own keyboard always works as a way back in.
+Both must say `no`. Sign in again in a **second** window before closing the first. If that fails, delete the file in the first window and restart ssh. The server's own keyboard always works.
 
-Then allow only SSH through the firewall:
+Then allow only SSH through the firewall. It warns that connections may be disrupted. Answer **y**:
 
     sudo ufw allow OpenSSH
     sudo ufw enable
 
-It warns that existing connections may be disrupted. Answer **y**. Check with `sudo ufw status`: it must say active and list OpenSSH.
-
-Published Docker ports [bypass ufw](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw). That is why Atlas is published on `127.0.0.1` only. Keep it that way.
+`sudo ufw status` must say active and list OpenSSH. Published Docker ports [bypass ufw](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw), so keep Atlas on `127.0.0.1` only.
 
 ## 8. Lid, sleep and power loss
 
-The lid lines matter only for a portable computer, and do no harm on another. Turn sleep off:
+Turn sleep off. The lid lines do no harm on a computer without one:
 
     sudo mkdir -p /etc/systemd/logind.conf.d
     printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHandleLidSwitchDocked=ignore\n' | sudo tee /etc/systemd/logind.conf.d/60-atlas.conf
     sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
     sudo reboot
 
-After the restart leave it alone for an hour, with the lid closed if there is one, and check that SSH still answers. Settings: [logind.conf](https://manpages.ubuntu.com/manpages/resolute/man5/logind.conf.5.html). Leave space around the vents, and do not stack anything on it.
+Leave it alone for an hour, with the lid closed if there is one, and check that SSH still answers.
 
 For a power cut:
 
-1. In the firmware settings, look for a name like Power On with AC, Wake on AC or AC Recovery and turn it on. Not every computer has one.
-2. If there is a battery charge limit, set it near 80%. A battery held at 100% for years is more likely to swell. Check its shape monthly.
-3. Test it. Shut down cleanly, unplug the charger, wait a minute and plug it in again. Record whether it starts.
-4. If it does not start by itself, someone has to press the power button after a cut that outlasts the battery. Write that down as a known limit.
+1. In the firmware settings turn on Power On with AC, Wake on AC or AC Recovery. Not every computer has one.
+2. If there is a battery charge limit, set it near 80%, because a battery held at 100% for years is more likely to swell. Check its shape monthly.
+3. Test it. Shut down cleanly, unplug the charger, wait a minute and plug it in again. If it does not start, someone has to press the power button after a long cut.
 
 ## 9. Docker Engine
 
-From [Docker's Ubuntu page](https://docs.docker.com/engine/install/ubuntu/), which lists 26.04 as supported. On a new install the first command may say nothing is installed.
+From [Docker's Ubuntu page](https://docs.docker.com/engine/install/ubuntu/). Paste without the leading spaces: the closing `EOF` must start its line. The first command may say nothing is installed.
 
     sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc docker-buildx podman-docker containerd runc | cut -f1)
     sudo apt install -y ca-certificates curl
@@ -174,18 +154,16 @@ From [Docker's Ubuntu page](https://docs.docker.com/engine/install/ubuntu/), whi
     sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
     sudo docker run --rm hello-world
 
-Paste these without the leading spaces. The closing `EOF` must start its line.
-
 Keep logs from filling the disk:
 
     echo '{"log-driver": "local"}' | sudo tee /etc/docker/daemon.json
     sudo systemctl restart docker
 
-The `docker` group is [the same as root](https://docs.docker.com/engine/install/linux-postinstall/). This guide keeps typing `sudo` instead.
+The `docker` group is [the same as root](https://docs.docker.com/engine/install/linux-postinstall/), so this guide keeps typing `sudo` instead.
 
 ## 10. Atlas
 
-On the desktop, in PowerShell, bring the Atlas checkout from HOME.md step 1 up to date and pack it into one file. The server then needs no GitHub login. If that folder is gone, download it again with the first command in HOME.md:
+On the desktop, in PowerShell, update the checkout from HOME.md step 1 and pack it into one file, so that the server needs no GitHub login. If that folder is gone, download it again with the first command in HOME.md:
 
     cd C:\Atlas-check
     git pull --ff-only
@@ -202,17 +180,15 @@ On the server:
     sudo docker compose up --build -d --wait
     curl -f http://127.0.0.1:8876/v1/health
 
-The long code from `git rev-parse` must be the same on both computers. Copy the token from `.env` into your password manager. Git ignores that file. If it already exists, the line that makes it refuses to replace it. Use synthetic data only at this stage.
+The long code from `git rev-parse` must be the same on both computers. Copy the token from `.env` into your password manager. The line that makes `.env` refuses to replace an existing one, because that would lose its token. Use made-up data only for now.
 
-To see Atlas before Tailscale is set up, run this on the desktop, leave the window open and visit http://127.0.0.1:8877 there. Port 8877 is used in case the rehearsal still runs on the desktop's 8876:
+To see Atlas before Tailscale is set up, run this on the desktop, leave the window open and visit http://127.0.0.1:8877 there:
 
     ssh -L 8877:127.0.0.1:8876 USER@SERVER_IP
 
-Continue with step 11.
-
 ## 11. Tailscale
 
-The [Linux installer](https://tailscale.com/docs/install/linux) sets up Tailscale's own package source. Download it, look at it, then run it:
+Download the [Linux installer](https://tailscale.com/docs/install/linux), look at it, then run it:
 
     curl -fsSL https://tailscale.com/install.sh -o tailscale-install.sh
     less tailscale-install.sh
@@ -221,26 +197,26 @@ The [Linux installer](https://tailscale.com/docs/install/linux) sets up Tailscal
     tailscale status
 
 1. Open the printed link and sign in. A free personal plan is enough. Do not start a trial or paid plan.
-2. In the admin console, open this machine and [disable key expiry](https://tailscale.com/kb/1028/key-expiry), or it will drop off the network in some months. Remove it there if the computer is ever lost.
+2. In the admin console open this machine and [disable key expiry](https://tailscale.com/kb/1028/key-expiry), or it drops off the network in some months. Remove it there if the computer is ever lost.
 3. Tell Atlas the server's full Tailscale name, as the admin console shows it, or it refuses the phone. In the `atlas` folder:
 
        echo 'ATLAS_TS_HOST=atlas.example.ts.net' >> .env
        sudo docker compose up -d --wait
 
-4. Set up HTTPS and Serve by following [HOST.md section 4](../HOST.md#4-tailscale-serve-and-client-recovery). Atlas already runs here, so skip section 3 except its Linux commands to issue and revoke the phone's identity. Never turn on Funnel.
-5. That trial ends when its window closes. Once it has passed, `sudo tailscale serve --bg --https=443 http://127.0.0.1:8876` keeps it on, also after a restart. `sudo tailscale serve --https=443 off` stops it.
+4. Follow [HOST.md section 4](../HOST.md#4-tailscale-serve-and-client-recovery). Of its section 3 use only the Linux commands that issue and revoke the phone's sign-in. Never turn on Funnel.
+5. Once that trial has passed, `sudo tailscale serve --bg --https=443 http://127.0.0.1:8876` keeps it on, also after a restart. `sudo tailscale serve --https=443 off` stops it.
 
 ## 12. Encrypted backup and a restore test
 
-**Not on the first day.** Go on to step 13 and come back here once the server has run well for a few days. Until this step is done, losing the server's disk loses everything in Atlas, so keep only synthetic or replaceable data there.
+**Not on the first day.** Do step 13 first and come back once the server has run well for a few days. Until then, losing its disk loses everything in Atlas, so keep only made-up or replaceable data there.
 
-**This guide uses a Windows computer on the same network, called the desktop here, as the first destination.** That covers losing the server or its disk. It does not cover theft, fire or malware that reaches both computers, and it is not a second copy of the desktop's own files. Move to an external drive that is unplugged between backups, or another separate device, when you have one. The steps from "Create the settings file" on are the same for a drive mounted at `/mnt/backup`.
+The first destination is a Windows computer on the same network, called the desktop here. That covers losing the server, not theft, fire or malware that reaches both. An external drive that is unplugged between backups is better. Mounted at `/mnt/backup`, it follows the same steps from "The first backup" on.
 
 ### On the desktop
 
-Choose a healthy internal drive with free space. Use only a disk whose health you have checked. In the router, reserve the desktop's address as you did for the server in step 6. In Windows, set the home network to **Private**.
+Choose a drive whose health you have checked. In the router reserve the desktop's address as in step 6. In Windows set the home network to **Private**.
 
-Open PowerShell **as administrator**. Change `D:\AtlasBackup` if you chose another drive, and replace `SERVER_ADDRESS`. Make a long random password in your password manager for the new account. Enter one line at a time, because the second asks for that password:
+Open PowerShell **as administrator**. Change `D:\AtlasBackup` if you chose another drive, and replace `SERVER_ADDRESS`. Make a long random password for the new account in your password manager. Enter one line at a time, because the second asks for it:
 
     $folder = "D:\AtlasBackup"
     New-LocalUser atlas-backup -Password (Read-Host "Password for atlas-backup" -AsSecureString) -PasswordNeverExpires
@@ -251,11 +227,11 @@ Open PowerShell **as administrator**. Change `D:\AtlasBackup` if you chose anoth
     Get-SmbShare
     Get-SmbShareAccess AtlasBackup
 
-The last command must list only `atlas-backup`. Do not add that account to any group. `Get-SmbShare` lists every shared folder: any other one that allows Everyone is open to this account too, so remove or restrict it. Never forward port 445 in the router. From now on only an administrator window can open the folder, also for the plan in install/README.md.
+The last command must list only `atlas-backup`. Do not add that account to any group. `Get-SmbShare` lists every shared folder. Remove or restrict any other that allows Everyone, because this account can open it too. Never forward port 445 in the router. From now on only an administrator window can open the folder, also for the plan in install/README.md.
 
 ### On the server
 
-Install [restic](https://restic.readthedocs.io/en/stable/) and the Windows share support, then store the backup password. It is the one you saved in your password manager for the plan. If you have none yet, make a long random one there first. It is not the Windows account's password, and nothing shows while you paste it. Enter one line at a time, or the question can take the next line as its answer:
+Install [restic](https://restic.readthedocs.io/en/stable/) and the support for Windows shares, then store the backup password. Use the one you saved for the plan, or make a long random one in your password manager first. It is not the Windows account's password. Enter one line at a time, or a question takes the next line as its answer:
 
     sudo apt install -y restic cifs-utils
     sudo install -d -m 700 /root/atlas-backup
@@ -263,9 +239,9 @@ Install [restic](https://restic.readthedocs.io/en/stable/) and the Windows share
     printf '%s\n' "$BACKUP_PASS" | sudo sh -c 'umask 077; cat > /root/atlas-backup/password'
     unset BACKUP_PASS
 
-**Without that password the backup cannot be opened by anyone.** The restore on the desktop below proves that the saved one is right.
+**Without that password nobody can open the backup.**
 
-Save the Windows account's sign-in. It asks for the password without showing it. Again one line at a time:
+Save the Windows account's sign-in, again one line at a time:
 
     read -r -s -p 'Password for atlas-backup: ' WINPASS; echo
     printf 'username=atlas-backup\npassword=%s\n' "$WINPASS" | sudo sh -c 'umask 077; cat > /root/atlas-backup/desktop'
@@ -280,7 +256,7 @@ Connect the folder. Replace `DESKTOP_ADDRESS`. It connects when it is used, so t
     sudo ls /mnt/backup
     findmnt -t cifs
 
-`findmnt` must show the desktop's folder. If not, stop here and fix that first. To undo it, delete that one line from `/etc/fstab` and run `sudo systemctl daemon-reload`.
+**Stop if** `findmnt` does not show the desktop's folder, and fix that first. To undo it, delete that one line from `/etc/fstab` and run `sudo systemctl daemon-reload`.
 
 ### The first backup
 
@@ -293,32 +269,30 @@ Create the settings file. `FOLDER` is the full path of your `atlas` folder:
      "state": "/var/lib/atlas-backup"}
     EOF
 
-As each app moves here, add its settings folder to the same file, for example `"include": {"homeassistant": "/srv/ha-config"}`. Stop that app for the backup or point at its own export, because copying files that are being written may not restore cleanly. Leave media out.
+As each app moves here, add its settings folder to the same file, for example `"include": {"homeassistant": "/srv/ha-config"}`. Stop that app for the backup or point at its own export, because files copied while they are written may not restore cleanly. Leave media out.
 
-Then create the repository, take the first backup and prove it can be restored. Atlas keeps running throughout:
+Then create the repository, take the first backup and prove that it can be restored. Atlas keeps running:
 
     sudo python3 linux/backup.py init
     sudo python3 linux/backup.py run
     sudo python3 linux/backup.py drill
     sudo python3 linux/backup.py status
 
-The restore test reads every stored byte, restores the newest copy to a temporary folder, compares it with what was backed up and opens it. Both dates are kept in `/var/lib/atlas-backup/status.json`.
-
-restic [advises against](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html) Windows shares because of a fault in older Linux kernels. Ubuntu 26.04 is recent, and `drill` reads everything back, so rely on that result. If it ever reports damage, stop and use an external drive.
+`drill` reads every stored byte, restores the newest copy and compares it. restic [advises against](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html) Windows shares because of older Linux kernels, so if `drill` ever reports damage, stop and use an external drive.
 
 ### Two more checks
 
-**Restore without the server.** On the desktop, in PowerShell as administrator. Type the password from your password manager:
+**Restore without the server.** On the desktop, in PowerShell as administrator:
 
     winget install --exact --id restic.restic
 
-Open a new administrator window, then:
+Open a new administrator window, and type the password from your password manager:
 
     restic -r D:\AtlasBackup\atlas restore latest --target C:\atlas-restore-test
     Get-ChildItem C:\atlas-restore-test -Recurse -Filter atlas.db | Get-FileHash
     Get-ChildItem C:\atlas-restore-test -Recurse -Filter facts.json | Get-Content
 
-The hash must match the `sha256` value in facts.json (capitals do not matter). Then delete `C:\atlas-restore-test`, because it holds an unencrypted copy.
+The hash must match the `sha256` value in facts.json. Capitals do not matter. Then delete `C:\atlas-restore-test`, because it holds an unencrypted copy.
 
 **Fail clearly.** Shut the desktop down, wait ten minutes, then on the server:
 
@@ -340,33 +314,31 @@ Turn it on only after all of that passes. It backs up at **20:00** each night an
     sudo systemctl enable --now atlas-backup.timer atlas-backup-drill.timer
     systemctl list-timers 'atlas-*'
 
+The schedule runs as root, so it uses a copy that belongs to root: whoever can edit your own `atlas` folder could otherwise become root. Repeat the first two commands after each reviewed update.
+
 Then let Atlas show the backup age: repeat the reporter's `--units` command from step 13 without `--no-backup`, then `sudo systemctl daemon-reload`.
 
-The schedule runs as root, so it must not run code from your own `atlas` folder: anything that can edit that folder could then become root. The copy belongs to root. Repeat the first two commands after each reviewed update.
-
-Good to know:
-
-- It keeps the last copy of each of the seven newest days and the four newest weeks, and touches only its own copies.
-- If the desktop is off or asleep at that time, the run fails and says so, and the next try is the following night. It never writes to the server's own disk instead. Run `sudo python3 linux/backup.py run` by hand when the desktop is back. Atlas flags a backup older than 48 hours. A run missed because the server was off starts at its next boot.
-- It covers **only Atlas's own data**, plus any folder you name under `include`. Home Assistant, Jellyfin settings and each other app need their own backup and restore test before they move here. Leave out media that can be replaced.
+- It keeps seven daily and four weekly copies. Atlas flags a backup older than 48 hours.
+- If the desktop is off at that time, the run fails, and the next try is the following night. Run `sudo python3 linux/backup.py run` by hand when it is back. A run missed because the server was off starts at its next boot.
+- It covers **only Atlas's own data** and the folders under `include`. Every other app needs its own backup and restore test before it moves here.
 - It cannot tell a second partition on the server's own disk from a separate drive. Check with `lsblk`.
-- To use the data: `sudo python3 linux/backup.py restore NEW_FILE`. Every identity in that file is signed out on purpose, so issue new ones. Included folders, if you named any, are written to `NEW_FILE-folders` with the owner and group numbers they had. Copy them back by hand with the app stopped, using `cp -a` so the owners stay, for example `sudo cp -a NEW_FILE-folders/homeassistant/. /srv/ha-config/`. Restore to a Linux disk, because a Windows share cannot hold those owners. If a restore fails part-way it removes what it wrote, so the same command can be run again.
-- Once a month, repeat `drill` with the password from your password manager, not the file. That proves you could recover without this server.
+- To use the data: `sudo python3 linux/backup.py restore NEW_FILE`. Every sign-in in that file is signed out on purpose, so issue new ones. Included folders are written to `NEW_FILE-folders`. Copy them back with the app stopped, with `cp -a` so that the owners stay, for example `sudo cp -a NEW_FILE-folders/homeassistant/. /srv/ha-config/`. Restore to a Linux disk.
+- Once a month do "Restore without the server" again, with the password from your password manager. It proves that you could recover.
 
 ## 13. Show the server's status in Atlas
 
-The reporter reads CPU, memory, disk, temperature, uptime and the backup dates once a minute. It cannot change anything, and its credential can only send readings. First look at what it would send:
+The reporter reads CPU, memory, disk, temperature, uptime and the backup dates once a minute. It can only send readings. First look at what it would send:
 
     python3 linux/reporter.py --print
 
-Give it its own identity. From the `atlas` folder, this stores the credential without showing it:
+Give it its own sign-in. From the `atlas` folder, this stores the token without showing it:
 
     set -a; . ./.env; set +a
     sudo install -d -m 700 /etc/atlas-reporter
     curl -sSf -H @<(printf 'Authorization: Bearer %s' "$ATLAS_OWNER_TOKEN") -H 'Content-Type: application/json' -d '{"name":"host-reporter-1","request_id":"issue-host-reporter-1","scopes":["report"]}' http://127.0.0.1:8876/v1/identities | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' | sudo sh -c 'umask 077; cat > /etc/atlas-reporter/token'
     unset ATLAS_OWNER_TOKEN
 
-Install and schedule it. It runs as a temporary user with no access to home folders:
+Install and schedule it:
 
     sudo install -D -m 644 linux/reporter.py /usr/local/lib/atlas/reporter.py
     sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --no-backup
@@ -374,9 +346,9 @@ Install and schedule it. It runs as a temporary user with no access to home fold
     sudo systemctl enable --now atlas-reporter.timer
     systemctl status atlas-reporter.service
 
-The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal, because the reporter runs for a few seconds each minute and stops. If Atlas shows docker as unknown, do step 5's updates and restart the server.
+The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal, because the reporter stops between runs. If Atlas shows docker as unknown, do step 5's updates and restart the server.
 
-`--no-backup` makes Atlas show backups as "not set up". After doing step 12, run the second command again without it, then the third. Keep `--live` in it if you had it.
+`--no-backup` makes Atlas show backups as "not set up". After step 12 run the second command again without it, then the third. Keep `--live` in it if you had it.
 
 Open Atlas on the phone. The server shows first, marked as sample data. To mark its readings as real, in the `atlas` folder:
 
@@ -385,11 +357,11 @@ Open Atlas on the phone. The server shows first, marked as sample data. To mark 
     sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --no-backup --live
     sudo systemctl daemon-reload
 
-Within a minute the server is no longer marked as sample data. The label at the top of the page stays, because the rest is still a sandbox, and the box under it keeps saying that the Windows desktop does not report yet. If the reporter stops, Atlas shows unknown after five minutes.
+If the reporter stops, Atlas shows unknown after five minutes.
 
 ## If something goes wrong
 
 - **No network after a change:** use the server's own screen and keyboard.
 - **A bad configuration file:** delete the one file that step created, then restart that service or the server.
 - **Atlas will not start:** `sudo docker compose ps` and `sudo docker compose logs --tail 50 atlas`. Read them privately.
-- **Start again:** reinstalling is safe as long as step 1 was finished. It also erases everything in Atlas unless you have a tested backup (step 12).
+- **Start again:** reinstalling is safe only if step 1 was finished. It also erases everything in Atlas unless you have a tested backup (step 12).

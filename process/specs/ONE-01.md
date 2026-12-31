@@ -1,6 +1,8 @@
 # Bringing back one app from a backup
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for a rehearsal on Windows, on a copy of the installed database.*
 
 ## ONE-01 v1
 

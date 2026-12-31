@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a look at the first update it makes by itself.*
+
 ## UPDATE-01 v1
 
 30 December 2026. Requested by the owner on 30 December 2026: main should always run live, updating only while no client is open, or at the press of a "Pull from main" button in the page. The owner accepts that a bad merge can reach the installed copy, because there are backups. Refines DESKTOP-01. Installing it and switching it on each need the owner's yes. Owner acceptance is pending.

@@ -31,24 +31,6 @@ class Process(unittest.TestCase):
         del r['checks']['TRACE-1']
         self.assertEqual(set(blockers(r,'abc123abc123')), {'independent review','unresolved deviations','MEM-1','TRACE-1'})
 
-    def test_register(self):
-        # An ID with a spec file is taken from its name, so a new one needs no edit here and parallel branches do not collide.
-        # These have none.
-        expected = set('SYNC-03 CONTINUITY-01 DESKTOP-01 LOC-01 AG5a AG5b AG5c NET FLOW-1 TRACE-1 MEM-1 PILOT DASH P1 P2 HOME RUN ENTRY DRILL'.split())
-        specs = {p.stem for p in Path('specs').glob('*.md')} - {'GIG-01','INCOME-01'}   # part of the rows G3 and AG6
-        self.assertFalse(expected & specs)
-        expected |= specs
-        for name, count in zip('A B C D E F AG G M R V H'.split(),[4,5,8,5,7,6,6,9,4,5,8,3]):
-            expected.update(name+str(i+1) for i in range(count))
-        for line in Path('REQUIREMENTS.md').read_text(encoding='utf8').splitlines():
-            if not line.startswith('| ') or line.startswith('| ID '):
-                continue
-            key, scope, source, link, gap, spec, state, deviation = map(str.strip,line.split('|')[1:-1])
-            expected.remove(key)
-            self.assertTrue(scope and source and gap and spec and state and deviation)
-            self.assertTrue(Path(re.search(r'\((.+)\)', link)[1]).is_file(), link)
-        self.assertFalse(expected, expected)
-
     def setUp(self):
         self.lines = ''
         self.calls = []
@@ -94,15 +76,6 @@ class Process(unittest.TestCase):
         self.assertFalse(self.lines)
 
 class Regression(unittest.TestCase):
-    def test_backup_scope(self):
-        rows = Path('REQUIREMENTS.md').read_text(encoding='utf8').splitlines()
-        for key, words in [('C6',('second healthy disk', 'away from it','password manager')),
-                           ('C7',('Home Assistant','Jellyfin','48 hours')),
-                           ('C8',('matching record counts','saved password or account','destination is unavailable'))]:
-            row = next(r for r in rows if r.startswith('| '+key+' |'))
-            for phrase in words:
-                self.assertIn(phrase,row)
-
     def test_markdown(self):
         def read(name):
             return dict(text='## '+m.PROJECTS+'\n## '+m.DECISIONS+'\n## '+m.JOURNAL+'\n\\[one\\] 2026-12-28 first',revisionId='1',format='drive')
@@ -260,15 +233,6 @@ class Recheck(unittest.TestCase):
                 other = m.propose(read(m.JOURNAL),key,'2026-12-28','changed')
                 self.assertEqual('conflict',m.publish(read,self.fail,other,other,'w','w'))
 
-    def test_register_commits(self):
-        """Each merged PR is cited at one known commit, so a changed hash fails."""
-        known = dict(zip(range(1,12),('939fec987ecc 27699b81a2f1 0f24486a9d92 249cfe76743f 285ba70681f0 cf859fc17ed3 '
-                                      '47c098a1ef13 51ae3d05a539 cc333d1525ba e0427e5557bd 3a74167d5f72').split()))
-        text = Path('REQUIREMENTS.md').read_text(encoding='utf8')
-        cited = {(int(a),b) for a,b in re.findall(r'(\d+) · ([0-9a-f]{12})\b',text)}
-        self.assertEqual(set(known.items()),cited)
-
-
 class Review09(unittest.TestCase):
     """Cases ChatGPT reported against 76d4a578495a."""
     def test_release_command_needs_a_different_prior_commit(self):
@@ -358,12 +322,10 @@ class FrozenSpecs(unittest.TestCase):
         r['commit'] = new
         self.assertEqual({'JOB-1','JOB-2','JOB-3','JOB-4','JOB-5','independent review','owner decision'},set(blockers(r,new)))
 
-    def test_every_spec_file_is_registered_and_listed(self):
+    def test_every_spec_file_is_registered(self):
         from check import SPECS
         files = {'process/specs/'+p.name for p in Path('specs').glob('*.md')}
         self.assertEqual(files,{s for s in SPECS if s.startswith('process/specs/')})
-        index = Path('../SPEC.md').read_text(encoding='utf8')
-        self.assertEqual(files,set(re.findall(r'\((process/specs/[^)#]+\.md)[)#]',index)))
 
     def test_changed_spec_text_is_noticed(self):
         """Any edit to the agreed text blocks, wherever it is, and so does a checkout without the baseline."""

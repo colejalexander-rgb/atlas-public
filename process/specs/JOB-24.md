@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for the first real job and the owner's yes.*
+
 ## JOB-24 v2
 
 31 December 2026. Version 2 adds the loop's step (DRAFT-11), now that [TEAM-03](TEAM-03.md) gives the loop its one connection. The owner accepted a plan by which Atlas prepares everything up to Submit, and chose to have its first two parts built switched off. This is the first. Follows [JOB-09](JOB-09.md), [JOB-14](JOB-14.md), [ADVISE-01](ADVISE-01.md) and [OWNER-01](OWNER-01.md). Refines G2. Owner acceptance is pending.
