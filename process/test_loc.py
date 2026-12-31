@@ -95,6 +95,10 @@ class Credits(unittest.TestCase):
         self.assertLessEqual(len(data['trend']), loc.POINTS)
         self.assertEqual([n for _, n in data['days']], [12*day for day in range(1, 51)])
         self.assertEqual(data['days'][:2], [('1970-01-01', 12), ('1970-01-02', 24)])
+        # The areas are thinned with the trend, so each point keeps its own.
+        self.assertEqual([sum(x) for x in data['split']], [n for _, n in data['trend']])
+        old = loc.report([], dict(commit='s', added={}, removed={}, trend=[[1,1]], files={'a.py':[['A',1]]}))
+        self.assertEqual([k for k in ('areas','split') if k in old], [], 'A kept history without areas shows the chart alone')
 
     def test_full_git_walk(self):
         import json

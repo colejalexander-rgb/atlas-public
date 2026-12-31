@@ -254,7 +254,7 @@ Check with linux/test_changes_reader.py, atlas/test_usage.py and atlas/test_ui.c
 - The areas are Tests, Atlas core, Documentation, Job Search, Finance, Income experiments, Burble, GigCheck, and Tools and setup. A file is placed by its path alone, by the rule in process/loc.py. A test is Tests whatever it tests. A file the rule cannot place is shown as Not sorted yet, and process/test_loc.py fails while the repository holds one.
 - The total above the chart still counts code only, as v2 says, and every area except Documentation adds up to it. Documentation is the lines of Markdown, leaving out the joined guide, which repeats its chapters. Shares are of code and documentation together, and the page says so.
 - Settings and data files are not counted. The owner's records are not in the repository, so databases have no row of their own: the code that stores them counts with its area.
-- The split is shown over the same time as the chart. For the time before the public copy, process/loc-seed.json keeps the areas of each step, counted once from the files of the private archive. Only numbers are kept.
+- The split is shown over the same time as the chart. For the time before the public copy, process/loc-seed.json keeps the areas of each step, counted once from the files of the private archive, with folders that have since been renamed counted where they are now. Only numbers are kept.
 - A count without areas, such as the recorded figures or one from an older reader, shows the chart as before.
 
 Check with process/test_loc.py, atlas/test_usage.py, atlas/test_ui.cjs and linux/test_changes_reader.py, and a look at the page at phone and desktop widths.

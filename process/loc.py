@@ -123,8 +123,8 @@ def report(rows, seed=None):
         if 'split' in seed:
             split = [dict(zip(seed['areas'], x)) for x in seed['split']]
             docs = split[-1].get('Documentation', 0)
-        else:
-            split = [{}]*len(trend)
+    # A kept history without its areas cannot say how much documentation there was, so the chart then stands alone.
+    sorted_by_area = not seed or 'split' in seed
     for pr, model, sha, patches, when, *more in rows:
         # Pull requests 1 and 2 of the first history were imports. The seed already counts them.
         group = 'Initial imports' if not seed and pr in ('#1', '#2') else model
@@ -149,20 +149,21 @@ def report(rows, seed=None):
                 elif line.startswith(' '):
                     pos += 1
         trend.append([when, sum(map(len, files.values()))])
-        docs += more[0] if more else 0
-        now = Counter({'Documentation': docs})
-        for path, lines in files.items():
-            now[area(path)] += len(lines)
-        split.append(now)
+        if sorted_by_area:
+            docs += more[0] if more else 0
+            now = Counter({'Documentation': docs})
+            for path, lines in files.items():
+                now[area(path)] += len(lines)
+            split.append(now)
     remaining = Counter(x for lines in files.values() for x in lines)
     joined = dict(joined=seed['trend'][-1][0]) if seed else {}
     # Each day's last total, taken before thinning, which may drop it.
     days = {time.strftime('%Y-%m-%d', time.gmtime(t)): total for t, total in trend}
     # Thinned with the trend, so that each point keeps its own areas.
-    points = thin([[*point, parts] for point, parts in zip(trend, split)])
-    names = [name for name in NAMES if any(parts.get(name) for _, _, parts in points)]
-    return dict(revision=sha[:12], at=when, **joined, trend=[point[:2] for point in points], days=sorted(days.items()),
-                areas=names, split=[[parts.get(name, 0) for name in names] for _, _, parts in points], rows=[
+    points = thin([[*point, parts] for point, parts in zip(trend, split if sorted_by_area else [None]*len(trend))])
+    names = [name for name in NAMES if sorted_by_area and any(parts.get(name) for _, _, parts in points)]
+    where = dict(areas=names, split=[[parts.get(name, 0) for name in names] for _, _, parts in points]) if sorted_by_area else {}
+    return dict(revision=sha[:12], at=when, **joined, trend=[point[:2] for point in points], days=sorted(days.items()), **where, rows=[
         [g, added[g], removed[g], remaining[g]]
         for g in sorted(added.keys() | removed.keys(), key=lambda g: (-remaining[g], g))])
 
