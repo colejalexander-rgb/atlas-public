@@ -227,7 +227,7 @@ def begin(seq:int,req:Begin,authorization:str|None=Header(None)):
         if r["state"]!="waiting": fail(409,"This draft does not wait for a worker")
         if why := ready(c,r): fail(409,why)
         claim,at = secrets.token_hex(8),core.now()
-        set_(c,seq,state="asking",began=at,expires=at+LONGEST,worker=actor,claim=claim,real=req.real)
+        set_(c,seq,state="asking",why=None,began=at,expires=at+LONGEST,worker=actor,claim=claim,real=req.real)
         return dict(draft=seq,claim=claim,model=r["model"],effort="medium",expires_epoch=at+LONGEST)
     return mutate(authorization,"worker",f"job-search:draft-begin:{seq}",req,op)
 def held(c,seq,actor,claim):
@@ -325,8 +325,8 @@ def give(seq:int,req:Give,authorization:str|None=Header(None)):
     def op(c,actor):
         r = held(c,seq,actor,req.claim)
         def end(state,why=None,**more): set_(c,seq,state=state,why=why,ended=core.now(),claim=None,answered_by=req.model,**more); return dict(draft=seq,state=state)
-        if req.outcome=="unsent" and runs(c,"job=? AND seq<>? AND state IN ('waiting','asking')",r["job"],seq): c.execute("DELETE FROM draft_runs WHERE seq=?",(seq,)); return dict(draft=seq,state="withdrawn")      # it took so long that the owner asked again
-        if req.outcome=="unsent": set_(c,seq,state="waiting",began=None,expires=None,worker=None,claim=None,real=None); return dict(draft=seq,state="waiting")
+        if req.outcome=="unsent" and any(state(x) in ("waiting","asking") for x in runs(c,"job=? AND seq<>?",r["job"],seq)): c.execute("DELETE FROM draft_runs WHERE seq=?",(seq,)); return dict(draft=seq,state="withdrawn")      # it took so long that the owner asked again
+        if req.outcome=="unsent": set_(c,seq,state="waiting",why="The last try did not get as far as Claude. "+screen.tidy(screen.cover(req.text)[0])[:250],began=None,expires=None,worker=None,claim=None,real=None); return dict(draft=seq,state="waiting")
         if req.outcome=="limit":
             pauses.pause(c,PROVIDER,pauses.Pause(reason="quota",detail="A draft of an application found the allowance used up",resets_at=req.resets_at if req.resets_at and req.resets_at>core.now() else None))
             return end("failed","The allowance is used up")
@@ -343,7 +343,7 @@ def is_ready(p):
     return bool(final) and LEFT not in final and (p["settled"] or not p["marks"])      # a gap is no answer, whoever confirmed it
 def shown(c,r):
     s,parts = state(r),json.loads(r["parts"]) if r["parts"] else []
-    why = ready(c,r) if s=="waiting" else r["why"] if s==r["state"] else "No answer came back in time. It may still have used the allowance"
+    why = ready(c,r) or r["why"] if s=="waiting" else r["why"] if s==r["state"] else "No answer came back in time. It may still have used the allowance"
     return dict(draft=r["seq"],revision=r["revision"],state=s,why=why,at_epoch=r["at"],ended_epoch=r["ended"],resume=r["resume"],model=r["model"],answered_by=r["answered_by"],simulated=not r["real"],
         parts=[dict(p,n=n,ready=is_ready(p)) for n,p in enumerate(parts)],lacks=json.loads(r["lacks"]) if r["lacks"] else [],older=r["facts"]!=standing(c))
 @router.get("")

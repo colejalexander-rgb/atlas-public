@@ -51,7 +51,7 @@ class Looping(test_job_drafts.Case):
     def test_one_that_never_left_counts_nothing_and_waits(self):
         n = self.ask(); self.assertIn("unsent",self.turn("signedout")[1]); self.assertEqual((["waiting"],"billing"),(self.state(),self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0])); self.assertIn("paused",self.one(n)["why"]); self.sql("UPDATE providers SET paused=NULL"); self.loop.rest.clear()
         with patch.object(asking.checker,"run",side_effect=OSError("Docker is busy")): self.assertIn("unsent",self.turn()[1])
-        self.assertEqual(["waiting"],self.state())
+        self.assertEqual(["waiting"],self.state()); self.assertIn("Docker is busy",self.one(n)["why"])
         with patch.object(self.loop,"look",lambda:("question","the Product Owner")): self.assertEqual("the Product Owner",self.turn()[1])
     def test_a_refusal_to_begin_stops_nothing_else(self):
         self.ask(); self.s.no = "/begin"; self.assertRaisesRegex(RuntimeError,"409: No",self.turn)
@@ -65,6 +65,19 @@ class Looping(test_job_drafts.Case):
         self.s.call = call; self.turn(); self.assertEqual((["done"],[1]),(self.state(),lost))
     def test_one_that_comes_back_late_makes_no_second_draft(self):
         n = self.ask(); r = self.begin_(n); self.clock += 1000; self.reading(); self.assertEqual("unclear",self.one(n)["state"]); m = self.ask(); self.ok("w",f"{test_job_drafts.B}/runs/{n}/give",claim=r["claim"],outcome="unsent",text="Stopped"); self.assertEqual([(m,"waiting")],self.sql("SELECT seq,state FROM draft_runs"))
+    def test_one_that_never_left_stays_beside_a_dead_one(self):
+        n = self.ask(); self.begin_(n); self.clock += 1000; self.reading(); m = self.ask(); self.turn("signedout"); self.assertEqual([(n,"asking"),(m,"waiting")],self.sql("SELECT seq,state FROM draft_runs"))
+    def test_an_atlas_away_right_before_it_leaves(self):
+        for wrong in (OSError(),OSError("away"),ValueError("half an answer")):
+            with self.subTest(repr(wrong)):
+                self.sql("DELETE FROM draft_runs"); self.ask(); self.loop.rest.clear(); real,seen = self.s.call,[]
+                def call(path,*a,**k):
+                    if "/sent?" in path:
+                        seen.append(1)
+                        if len(seen)==2: raise wrong
+                    return real(path,*a,**k)
+                with patch.object(self.s,"call",call): self.assertIn("unsent",self.turn()[1])
+                self.assertEqual(["waiting"],self.state())
     def test_an_odd_time_does_not_cost_the_pause(self):
         self.ask(); real = asking.PROVIDERS["claude"].read
         with patch.object(asking.PROVIDERS["claude"],"read",lambda *a:dataclasses.replace(real(*a),resets_at=1.8e12)): self.turn("quota")

@@ -184,14 +184,14 @@ class Loop:
         c,rid = self.c,uuid.uuid4().hex; body = dict(provider="claude",**({"real":True} if c.ways.truly else {}))
         def call(path,*a,**k):
             try: return c.s.call(path,*a,token=c.worker,**k)
-            except OSError as e: return 503,dict(detail=str(e))
+            except (OSError,ValueError) as e: return 503,dict(detail=str(e))      # ValueError: half an answer, or a page of another program
         rest = lambda:self.rest.update({kind:time.monotonic()+SKIP})      # left alone for a while, so that the other steps get their turn
         code,held = call(begin,body,rid=rid)
         if code>=500: code,held = call(begin,body,rid=rid)      # the same request, so one that did arrive is not begun twice
         if code!=200: rest(); raise RuntimeError(f"{code}: {held.get('detail')}")
         path,name = named(held)
         def sent(): return call(f"{path}/sent?claim={held['claim']}")
-        def still(): code,said = sent(); return None if code==200 else str(said.get("detail"))      # a yes taken back while the program got ready
+        def still(): code,said = sent(); return None if code==200 else str(said.get("detail") or "Atlas did not say yes")      # a yes taken back while the program got ready
         code,text = sent()
         if code!=200: got = dict(outcome="unsent",text=str(text.get("detail"))[:300])      # so that the run is not held against it
         else: got = asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"],c.over,still,early)
