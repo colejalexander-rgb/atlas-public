@@ -8,18 +8,21 @@ ATLAS_PROJECTS names a JSON file that only the person at this computer writes:
               "tests": {"unit": ["python3", "-B", "-m", "unittest"]}, "protect": ["tests", ".github"]}}
 A pass needs the proof that the tests ran. unittest and pytest are known. For another test program, "proof" says what it prints at the end, with one
 group around the number of tests, and it can ask for more than one test: "proof": {"unit": {"says": "^([0-9]+) checks passed$", "least": 12}}
+"named" protects files by a rule for their names, wherever they lie, such as "named": ["test_*.py"]. It is worked out from each copy, so a test that is
+new on the branch is protected as soon as the copy has it.
 refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
 over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import isolated, proof
 from isolated import Ended, git, inside
 from settings import setting
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
-FIELDS = {"from","branch","folder","tests","protect","copy","proof"}
+RULE = re.compile(r"[A-Za-z0-9_.-]*\*?[A-Za-z0-9_.-]+\*?[A-Za-z0-9_.-]*")      # so never only a star
+FIELDS = {"from","branch","folder","tests","protect","named","copy","proof"}
 
 class Unknown(Exception):
     """This computer cannot do a job for that project or test. The words say what is missing."""
@@ -33,6 +36,7 @@ class Project:
     tests:dict          # each name with its command, as a list
     proof:dict          # what each test must print to count (proof.py)
     protect:tuple       # paths that no job may change
+    named:tuple         # rules for the names of more such files, with * for any part of a name
     copy:Path|None      # what agents work from, or None before the first refresh
 
 def where():
@@ -56,8 +60,10 @@ def one(name,said):
     if not (isinstance(protect,list) and protect and all(map(words,protect))): raise Unknown(f"Say which files of {name} no job may change, its tests first of all")
     try: protect = tuple(inside(p) for p in protect)
     except Ended as e: raise Unknown(f"{name}: {e}") from None
-    if any(re.search(r"[*?\[\\]|^:",p) for p in protect): raise Unknown(f"Name the protected files and folders of {name} in full. A pattern protects nothing")
-    return Project(name,source,branch,Path(folder),{k:list(v) for k,v in tests.items()},shows,protect,Path(copy) if copy else None)
+    if any(re.search(r"[*?\[\\]|^:",p) for p in protect): raise Unknown(f"Name the protected files and folders of {name} in full. A pattern protects nothing here. It belongs under named")
+    named = said.get("named",[])
+    if not isinstance(named,list) or not all(words(x) and RULE.fullmatch(x) for x in named): raise Unknown(f"A rule under named in {name} is the name of a file, with * for any part of it, such as test_*.py")
+    return Project(name,source,branch,Path(folder),{k:list(v) for k,v in tests.items()},shows,protect,tuple(named),Path(copy) if copy else None)
 def read():
     try: said = json.loads(where().read_text(encoding="utf-8"))
     except (OSError,ValueError,RecursionError): raise Unknown("The list of this computer's projects cannot be read") from None
@@ -70,7 +76,15 @@ def find(name,test):
     p = one(name,said[name])
     if test not in p.tests: raise Unknown(f"The project {name} has no test called {test} on this computer")
     if p.copy is None or not p.copy.is_dir(): raise Unknown(f"The project {name} has no copy on this computer yet. Run projects_here.py refresh {name}")
-    return p,p.tests[test],p.proof[test]
+    return replace(p,protect=p.protect+meant(p,p.copy)),p.tests[test],p.proof[test]
+def meant(p,copy):
+    """The files that the rules for names mean in this copy. A rule that fits none is a mistake, as it would protect nothing."""
+    files = [f for f in git(copy,"ls-files","-z").split("\0") if f] if p.named else []; out = []
+    for rule in p.named:
+        fits = re.compile(".*".join(map(re.escape,rule.split("*"))),re.I); found = [f for f in files if fits.fullmatch(f.rsplit("/",1)[-1])]
+        if not found: raise Unknown(f"No file of {p.name} is called {rule}, so that rule protects nothing. Correct the list")
+        out += found
+    return tuple(f for f in dict.fromkeys(out) if not any(f==x or f.startswith(x+"/") for x in p.protect))
 
 def commit(copy): return git(copy,"rev-parse","HEAD").strip()
 def refresh(name):
@@ -88,7 +102,7 @@ def refresh(name):
         if r.returncode: raise Unknown(f"{name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
         git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true")
         if gone := [x for x in p.protect if not (made/x).exists()]: raise Unknown(f"{name} has no {gone[0]}, so naming it protects nothing. Correct the list")
-        if x := isolated.linked(made,p.protect): raise Unknown(f"{name}: {isolated.LINKED.format(x)}")
+        if x := isolated.linked(made,p.protect+meant(p,made)): raise Unknown(f"{name}: {isolated.LINKED.format(x)}")
         head = commit(made); n = 1
         # A copy that no longer stands on its own commit is left alone, and the new one gets a number.
         while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and commit(copy)!=head: n += 1

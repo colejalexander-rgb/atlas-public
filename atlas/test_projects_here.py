@@ -19,7 +19,7 @@ class Projects(unittest.TestCase):
         with patch.dict(os.environ,{"ATLAS_PROJECTS":""}): self.assertIn("Set ATLAS_PROJECTS",self.why())
     def test_a_list_that_is_not_right_starts_nothing(self):
         for bad in ({"from":""},{"from":"--upload-pack=x"},{"from":"ext::sh -c x"},{"folder":"copies"},{"copy":"copies/x"},{"branch":"--x"},{"branch":"a..b"},{"tests":{}},{"tests":{"unit":"python3"}},{"tests":{"unit":[]}},{"tests":{"Unit":["x"]}},{"tests":{"unit":["a\0"]}},
-                    {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":["*"]},{"protect":[":(exclude)x"]},{"protect":"tests"},{"more":1},{"proof":[]},{"proof":{"other":{}}},{"proof":{"unit":{"says":"("}}},{"proof":{"unit":{"says":"ran"}}},{"proof":{"unit":{"says":"(x*)"}}},{"proof":{"unit":{"least":0}}},{"proof":{"unit":{"least":True}}},{"proof":{"unit":{"more":1}}},{"proof":{"unit":None}}):
+                    {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":["*"]},{"protect":[":(exclude)x"]},{"protect":"tests"},{"named":"test_*.py"},{"named":["*"]},{"named":[""]},{"named":["a/test_*.py"]},{"named":["**"]},{"named":[1]},{"named":["[ab].py"]},{"more":1},{"proof":[]},{"proof":{"other":{}}},{"proof":{"unit":{"says":"("}}},{"proof":{"unit":{"says":"ran"}}},{"proof":{"unit":{"says":"(x*)"}}},{"proof":{"unit":{"least":0}}},{"proof":{"unit":{"least":True}}},{"proof":{"unit":{"more":1}}},{"proof":{"unit":None}}):
             with self.subTest(bad): self.put(**bad); self.why()
         for text in ("","[]","{","["*5000): self.file.write_text(text); self.why()
         self.file.write_text(json.dumps({"sample":[]})); self.why()
@@ -56,6 +56,17 @@ class Projects(unittest.TestCase):
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_the_person_says_what_a_test_prints(self):
         sample_work.make(self.d/"source"); self.put(proof={"unit":{"says":"^([0-9]+) checks$","least":3}}); here.refresh("sample"); self.assertEqual({"says":"^([0-9]+) checks$","least":3},here.find("sample","unit")[2])
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_files_protected_by_a_rule_for_their_names(self):
+        source = sample_work.make(self.d/"source"); git = lambda *a:subprocess.run(["git","-C",str(source),"-c","user.name=S","-c","user.email=s@example.invalid",*a],check=True)
+        (source/"deep"/"er").mkdir(parents=True); (source/"deep/er/Test_more.py").write_text(""); (source/"deep/contest_x.py").write_text(""); git("add","-A"); git("commit","-qm","x")
+        self.put(protect=["followup.py"],named=["test_*.py","*.md"])
+        with self.assertRaisesRegex(here.Unknown,r"called \*\.md, so that rule protects nothing"): here.refresh("sample")
+        self.put(protect=["followup.py"],named=["test_*.py"]); here.refresh("sample"); self.assertEqual({"followup.py","test_followup.py","deep/er/Test_more.py"},set(here.find("sample","unit")[0].protect))
+        (source/"test_new.py").write_text(""); git("add","-A"); git("commit","-qm","y"); here.refresh("sample"); self.assertIn("test_new.py",here.find("sample","unit")[0].protect); self.assertEqual(json.loads(self.file.read_text())["sample"]["protect"],["followup.py"],"the list keeps the rule and not what it meant once")
+        (source/"test_link.py").symlink_to("followup.py"); git("add","-A"); git("commit","-qm","z")
+        (source/"followup.py").rename(source/"moved.py"); (source/"test_link.py").unlink(); (source/"test_link.py").symlink_to("moved.py"); git("add","-A"); git("commit","-qm","z"); self.put(protect=["test_new.py"],named=["test_*.py"])
+        with self.assertRaisesRegex(here.Unknown,"goes through a link"): here.refresh("sample")
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_a_link_protects_nothing(self):
         for n,(made,protect,fine) in enumerate((("ln -s real.py t.py; touch real.py",["t.py"],False),("mkdir real; ln -s real t; touch real/a.py",["t/a.py"],False),("mkdir t; touch real.py; ln -s ../real.py t/a.py",["t"],False),("mkdir t; ln -s /etc/hosts t/a",["t"],False),

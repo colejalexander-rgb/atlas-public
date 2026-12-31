@@ -84,6 +84,7 @@ class Claude:
         for x in limits:
             if x.get("status")=="rejected": return Run("quota","The subscription's allowance is used up",x.get("resetsAt"))
         if last is None: return Run("failed",f"Claude Code stopped with exit {code} and no result")
+        if last.get("api_error_status")==401: return Run("billing","Claude did not take the sign-in. Make a new one, then resume Claude in Atlas")      # it pauses like billing: only a person can put it right
         if last.get("is_error") or code: return stopped(str(last.get("result"))) or Run("failed",f"Claude Code reported an error, exit {code}")
         n = counts(last.get("usage"),"input_tokens","cache_creation_input_tokens","cache_read_input_tokens","output_tokens")
         if n is None: return Run("billing","The output does not say how much was used")
