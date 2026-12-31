@@ -54,6 +54,7 @@ if __name__ == "__main__":
         gates.append(("atlas",[python,"-B","smoke_pace.py"]))
         gates.append(("atlas",[python,"-B","smoke_loans.py"]))
         gates.append(("atlas",[python,"-B","smoke_updates.py"]))      # on a line of its own, so that changes made at the same time do not collide
+        gates.append(("atlas",[python,"-B","smoke_subscriptions.py"]))
     sys.path.insert(0,str(root/"process"))
     from copies import differences
     if drift := differences(): sys.exit("Copied files need attention:\n"+"\n".join(drift))
