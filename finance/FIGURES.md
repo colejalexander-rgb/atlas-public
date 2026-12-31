@@ -1,6 +1,6 @@
 # Finance figures
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 figures.js works out what is owed, owned and spent from the records Atlas keeps. The arithmetic is the older finance app's own, so the answers are equal to the cent. A copy in Python would have to repeat how JavaScript rounds halves and orders equal rows. It works in Node and in a page. Run `node test_figures.js` for the checks.
 

@@ -1,6 +1,6 @@
 # Start a new project
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 One command makes a small project that already runs and passes its own checks ([DEV-03](../process/specs/DEV-03.md)). It needs Python 3.12 and Git, and sends nothing anywhere.
 
