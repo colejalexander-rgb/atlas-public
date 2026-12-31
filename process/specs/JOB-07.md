@@ -1,6 +1,6 @@
 # Atlas fetches new job postings
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## JOB-07 v2
 
@@ -56,3 +56,31 @@ v2 follows a review of the first build on the same day. It says which boards cou
 
 **Rollback target.** Revert the implementation commit. The stored order of employers can stay unused.
 
+## JOB-07 v4
+
+31 December 2026. From the first automatic fetches on the owner's computer: Workday answered a handful of requests and then refused every one for minutes, so no Workday employer was ever read in full. The older app reads them from the same home address at a quicker pace, with the same questions. What differs is that Atlas opened a new connection for every request, and that each run began again with the same employers. v4 keeps one connection, spreads the employers over the day and rests longer after a refusal. It does not go around the site's limit, and Atlas does not say that it is a browser or the older app. FETCH-9 and FETCH-11 are changed, FETCH-13 and FETCH-14 are new, and the rest is as in version 3. Outcome, exclusions and sources are those of version 2.
+
+**Starting point.** Code: 0e71f46.
+
+**Affected files.** atlas/job_sources.py, atlas/job_fetch.py, two page scripts, their tests, jobs/README.md.
+
+1. FETCH-1. Off until the owner switches it on with `ATLAS_JOB_FETCH=on`. Off, or without the owner's lists or rules, Atlas asks nothing outside. Only the owner's sign-in reads or starts anything here.
+2. FETCH-2. The lists of employers and searches are private. They come from a file of the owner's through the importer and are kept only in the database. A wrong value is refused by name, and the example is refused as the owner's. An employer on a site Atlas cannot read is counted and named by site, not left out silently.
+3. FETCH-3. Fixed hosts. Atlas talks https to the hosts of those sources only, follows no redirect, takes no address to ask from an answer, and limits the time, the size and the number of requests. It asks one thing at a time with a pause between, one source after another, in one run at a time, and never holds up the rest of Atlas.
+4. FETCH-4. All or nothing for each source. A source that fails changes no record and is told on the page in plain words. The others go on. One posting that cannot be read or stored is left out and counted, and the rest of its source is kept. Only https links are kept. Workday is different in one case, FETCH-10.
+5. FETCH-5. A posting is kept when the rules keep it, with their labels and no score. One ID rule holds for both apps, so a posting that the copy and the fetch both bring is one posting with one decision, in either order. The same job under a second ID, as the older app counts two postings as one job, is not listed a second time. The daily import goes on working, with and without --update, and no fetch or import changes what the owner decided in Atlas.
+6. FETCH-6. A company board that was read in full and no longer lists a posting marks it as no longer listed. A board searched by words, or one that gives fewer postings than it counts, was not read in full. A board that answers with nothing marks nothing. A posting that Atlas fetched from a remote board is marked after 30 days unseen.
+7. FETCH-7. Atlas fetches every 12 hours while on, and when the owner presses Fetch now, at most once in 15 minutes and 8 times in a day. A remote board is asked at most once in 6 hours, whether or not it answered.
+8. FETCH-8. The page shows when it last fetched, how many postings are new, what failed and Fetch now. At 320, 390, 768 and 1440 pixels in both themes nothing scrolls sideways, and every control has a label and is at least 44 pixels high.
+9. FETCH-9. Workday slows down. All Workday employers share one limit. After a 429 from Workday, or a 503 that names a time, Atlas waits the time the site names, or 5, 10, 20 and then 30 seconds when it names none, and asks the same thing again, at most 4 times. A named time over 60 seconds is not waited out. When the employer is still refused, or the named time is over 60 seconds, Atlas asks Workday nothing more in that run, and no Workday employer is asked for 6 hours, or for the time the site named when that is longer, up to a day. Waits and repeats count against the run's limits, and Workday stops after 600 requests or 15 minutes, so the sources after it are still read. A refused source records how many requests it made and the wait the site named.
+10. FETCH-10. What was read counts. When a Workday employer's list was read and only full postings are refused, or a limit is reached while they are read, the postings read are kept and the rest wait for the next run, like those beyond the 40. Nothing of that employer is marked as no longer listed in that run, and the comparison of JOB-08 does not take that run as having read its board. The page says how many employers were only partly read, and why. This changes FETCH-4 for Workday.
+11. FETCH-11. Spread out. A Workday employer is asked about once a day: not again within 20 hours of when it was last asked, whether or not it answered. One run asks at most 13 of them, the one asked longest ago first, and one never asked before all others. An employer that a run did not come to keeps its place in this order, also when a run stops half way. The other sources keep their places.
+12. FETCH-12. Slower after a warning. After the first refusal, at least 3 seconds pass between two Workday requests for the rest of the run.
+13. FETCH-13. One connection. All Workday requests of a run go through one kept connection for each address, as any ordinary reader does, instead of a new one each time. No cookie is kept between two requests. Atlas goes on saying what it is by the same honest name.
+14. FETCH-14. Not asked is not failed. A Workday employer that a run did not ask, because its turn comes later or because Workday had asked Atlas to slow down, is not counted as failed. The page says how many were not asked and why, once for all of them, and under Where Atlas looks each says it for itself.
+
+**Checks.** atlas/test_job_fetch.py for FETCH-1 to FETCH-14 with pretend sites and a pretend clock, and for FETCH-13 also a small server on this computer that counts its connections. atlas/smoke_jobfetch.py and atlas/smoke_jobplaces.py for what the page says.
+
+**Not known until it runs on the owner's computer.** Whether Workday then answers. The cause is a finding by comparison, not yet a proof. If Workday still refuses, what remains is the owner's choice.
+
+**Rollback target.** Revert the implementation commit. A note of when each employer was asked stays unused.
