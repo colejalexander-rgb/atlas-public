@@ -56,7 +56,7 @@
     const just = (item, start) => paid.get(item).length > 0 && paid.get(item)[paid.get(item).length - 1].date >= start;
     const cameBack = (item, n, start) => { const list = paid.get(item); for (let i = list.length - 1; i >= 0 && list[i].date >= start; i--) if (list[i].cents === -n) return true; return false; };
     // A charge pays one commitment: first one not paid in these days, then one with about this amount, then the nearest day and amount.
-    const kindOf = (row) => { const { classification: kind, source } = older.classifyTransaction(row, settings); return { kind, guessed: source === "automatic" }; };
+    const kindOf = (row) => { const { classification: kind, source } = older.classifyTransaction(row, settings); return { kind, guessed: source === "automatic", pay: source === "setup" && kind === "income" }; };
     const lent = [];   // the loan payments so far
     const best = (fits, n, date, start = shiftIsoDate(date, -EARLY_DAYS)) => fits.length < 2 ? fits[0] || null : fits.map((item) => ({ item, order: [just(item, start) ? 1 : 0, near(n, item) ? 0 : 1, daysFromDue(item, date), Math.abs(n - item.amount * 100)] }))
       .sort((a, b) => { const i = a.order.findIndex((value, at) => value !== b.order[at]); return i < 0 ? 0 : a.order[i] - b.order[i]; })[0].item;
@@ -336,21 +336,24 @@
   // Why a month cannot be judged, or "" for a whole one. In a month without one row the records have a hole, and nobody
   // knows where in the months beside it the hole starts and ends. An account can have rows only from later on: then its pay
   // or its purchases are missing before that, and what the other accounts show is weighed to tell.
-  function gapsOf(months, rows, started, cards, newest) {
+  function gapsOf(months, rows, started, cards) {
     const posted = rows.filter((entry) => entry.posted), empty = months.map((one) => !posted.some((entry) => entry.date >= one.from && entry.date <= one.to));
-    const brought = new Map(), sum = (list, of) => total(list, (entry) => Math.abs(of(entry)));
-    for (const { where, row, cents: n } of posted) if (where === "in") brought.set(row.accountId, (brought.get(row.accountId) || 0) + Math.abs(n));
-    const all = total([...brought.values()], (n) => n);
-    // What an account that brings a tenth or more of the money in brings in a month.
-    const payers = [...brought].filter(([, n]) => n * 10 >= all).map(([id, n]) => ({ id, day: started.get(id), monthly: n / Math.max(1, daysBetween(started.get(id), newest) / 30.4) }));
+    const brought = new Map(), sum = (list) => total(list, (entry) => Math.abs(entry.cents));
+    for (const entry of posted) if (entry.where === "in") {
+      const { row: { accountId: id }, date } = entry, of = brought.get(id) || brought.set(id, { all: 0, pay: false, by: new Map() }).get(id), n = Math.abs(entry.cents);
+      of.all += n; of.pay ||= entry.pay; of.by.set(date.slice(0, 7), (of.by.get(date.slice(0, 7)) || 0) + n);
+    }
+    const all = total([...brought.values()], (of) => of.all), middle = (list) => list.sort((x, y) => x - y)[Math.floor((list.length - 1) / 2)];
+    // An account that brings a tenth or more of the money in, in two months at least or as pay by the employer's name. One gift is no pay.
+    const payers = [...brought].filter(([, of]) => of.all * 10 >= all && (of.pay || of.by.size > 1)).map(([id, of]) => ({ id, day: started.get(id), monthly: middle([...of.by.values()]) }));
     return months.map((one, i) => {
       if (empty[i]) return "empty";
       if (empty[i - 1] || empty[i + 1]) return "beside";
       const inside = posted.filter((entry) => entry.date >= one.from && entry.date <= one.to), late = payers.filter(({ day }) => day > one.from);
-      const others = sum(inside.filter((entry) => entry.where === "in" && !late.some(({ id }) => id === entry.row.accountId)), (entry) => entry.cents);
+      const others = sum(inside.filter((entry) => entry.where === "in" && !late.some(({ id }) => id === entry.row.accountId)));
       if (late.some(({ monthly }) => others * 2 < monthly)) return "unpaid";
       // Payments to cards that are much more than the cards here bought, while a card has rows only from later on.
-      const paid = sum(inside.filter((entry) => entry.where === "card" && !entry.away && entry.cents > 0), (entry) => entry.cents), bought = sum(inside.filter((entry) => cards.has(entry.row.accountId) && entry.kind === "expense" && entry.cents > 0), (entry) => entry.cents);
+      const paid = sum(inside.filter((entry) => entry.where === "card" && !entry.away && entry.cents > 0)), bought = sum(inside.filter((entry) => cards.has(entry.row.accountId) && !["debt_payment", "transfer"].includes(entry.kind) && entry.cents > 0));
       return [...cards].some((id) => started.get(id) > one.from) && bought * 2 < paid ? "unbought" : "";
     });
   }
@@ -361,7 +364,7 @@
     let month = over ? newest.slice(0, 7) : addMonthsIso(newest.slice(0, 7), -1);
     for (; months.length <= RECORD_MONTHS && month >= startsAt; month = addMonthsIso(month, -1)) months.push(sumOf(rows, `${month}-01`, monthEnd(month)));
     // One month more is looked at than is shown, for a hole beside the oldest.
-    const why = gapsOf(months, rows, started, cards, newest), cut = months.length > RECORD_MONTHS, held = months.map((one, i) => ({ ...one, why: why[i] })).slice(0, RECORD_MONTHS);
+    const why = gapsOf(months, rows, started, cards), cut = months.length > RECORD_MONTHS, held = months.map((one, i) => ({ ...one, why: why[i] })).slice(0, RECORD_MONTHS);
     const last = held.filter((one) => !one.why).slice(0, RATE_MONTHS), into = total(last, (one) => one.in), out = total(last, (one) => one.out);
     const shown = ({ from, to, in: came, out: went, net, why: gap }) => ({ month: from.slice(0, 7), from, to, in: gap === "empty" || gap === "unpaid" ? null : dollars(came), out: gap === "empty" || gap === "unbought" ? null : dollars(went), kept: ["empty", "unpaid", "unbought"].includes(gap) ? null : dollars(net) });
     const open = over ? null : sumOf(rows, [`${newest.slice(0, 7)}-01`, first].sort()[1], newest);

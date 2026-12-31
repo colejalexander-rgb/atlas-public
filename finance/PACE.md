@@ -67,8 +67,10 @@ Each figure has the doubts of figures.js for its own period. Further doubts are:
 - `soFar` is the month after it, up to the newest row. It has no rate, because the pay may still be to come.
 - `rate` is what was kept as a share of the money in, in tenths of a percent. A month without money in has none.
 - `together` adds up the last 12 whole months. Its rate comes from the sums, so a month with much pay weighs more.
-- `why` marks a month that cannot be judged. It has no rate and `together` leaves it out: `empty` is a month without a single row, `beside` is one next to such a month, because nobody knows where the hole starts, `unpaid` is one that starts before the first row of an account that brings a tenth or more of the money in, when the other accounts brought less than half of what it brings in a month, and `unbought` is one that starts before the first row of a card, when cards were paid more than twice what the cards here bought.
+- `why` marks a month that cannot be judged. It has no rate and `together` leaves it out: `empty` is a month without a single row, `beside` is one next to such a month, because nobody knows where the hole starts, `unpaid` is one that starts before the first row of an account that brings a tenth or more of the money in, when the other accounts brought less than half of what it brings in its middle month. It has to bring money in two months at least, or pay by the employer's name, so one large gift marks nothing, and `unbought` is one that starts before the first row of a card, when cards were paid more than twice what the cards here bought.
 - More than 14 days in a row without a posted row are a doubt.
 - `cut` says that there are older months than the 24.
 
 A loan payment is money out in full, also the part that pays off the loan. So the savings rate is lower than the growth of the net worth would say. A refund to a bank account is money in, as on the Spending card.
+
+The records must not be changed between a call of `pace` and one of `record` with the same `now`, because the second uses what the first read.

@@ -442,3 +442,11 @@ test("RECORD-4 a card whose feed leaves purchases out, and a text that fits ever
   const wide = monthly({ rows: [START, row("z", "300.00", "Purchase harbour", "2026-10-05"), row("y", "300.00", "Purchase lamp", "2026-11-05")], items: [item({ match: "purchase" })] });
   assert.ok(wide.doubts.some((text) => /more than one merchant/.test(text)), wide.doubts.join());
 });
+test("RECORD-1 good months stay whole beside a gift, a new account or work expenses on a card", () => {
+  const gift = (date) => monthly({ accounts: [account("a", "1.00"), account("s", "9.00", { subtype: "savings" })], rows: [START, ...PAID, row("g", "-9000.00", "Harbour gift", date, { accountId: "s" })] }).value.months.map((one) => one.why);
+  for (const date of ["2026-11-28", "2026-12-05"]) assert.deepEqual(gift(date), ["", "", "", "", ""], date);
+  const accounts = [account("a", "1.00"), card("c", "-1.00", { institution: ISSUER }), card("n", "-1.00")];
+  const works = MONTHS.map((month) => row(`w${month}`, "675.00", "Kite club", `2026-${month}-22`, { accountId: "c" })), buys = MONTHS.map((month) => row(`b${month}`, "225.00", "Lamp shop", `2026-${month}-21`, { accountId: "c" })), pays = MONTHS.map((month) => row(`k${month}`, "900.00", `${ISSUER} payment thank you`, `2026-${month}-25`));
+  const f = monthly({ accounts, rows: [START, { ...START, id: "o2", accountId: "c" }, ...PAID, ...works, ...buys, ...pays, row("n", "20.00", "Lamp shop", "2026-11-09", { accountId: "n" })], settings: { overrides: Object.fromEntries(works.map((one) => [one.id, "reimbursable"])) } });
+  assert.deepEqual(f.value.months.map((one) => one.why), ["", "", "", "", ""]);
+});
