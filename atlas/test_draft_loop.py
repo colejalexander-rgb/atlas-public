@@ -1,5 +1,5 @@
 """DRAFT-11: the agents' loop brings a draft that the owner asked for to the pretend AI, and its answer back. The owner of this test is made up."""
-import unittest
+import dataclasses, unittest
 from unittest.mock import patch
 import asking, loop, test_job_drafts, ways
 
@@ -37,8 +37,38 @@ class Looping(test_job_drafts.Case):
         n = self.ask(); self.s.no = "/sent?"; self.assertEqual(("question",f"Draft {n}: unsent"),self.turn()); self.assertEqual((["waiting"],2),(self.state(),self.see()["left"]["today"])); self.s.no = None
         with patch.object(self.loop,"look",lambda:("question","the Product Owner")): self.assertEqual("the Product Owner",self.turn()[1])      # it is left alone for a while, and the others go on
         self.assertEqual(["waiting"],self.state()); self.loop.rest.clear(); self.turn(); self.assertEqual(["done"],self.state())
-    def test_the_yes_taken_back_in_between(self):
-        self.ask(); self.agree(False); self.assertEqual("wait",self.turn()[0]); self.assertEqual(["waiting"],self.state()); self.agree(); self.turn(); self.assertEqual(["done"],self.state())
+    def test_a_yes_taken_back_before_and_while_the_program_gets_ready(self):
+        self.ask(); self.agree(False); self.assertEqual("wait",self.turn()[0]); self.assertEqual(["waiting"],self.state()); self.agree(); real = asking.checker.run
+        for no,yes in ((lambda:self.agree(False),self.agree),(lambda:self.provider(False),self.provider)):
+            told = []
+            def run(cmd,*a,**k):
+                told.append(k.get("told")); got = real(cmd,*a,**k)
+                if len(told)==1: no()      # the sign-in was looked at, and the text has not gone yet
+                return got
+            with patch.object(asking.checker,"run",run): self.assertIn("unsent",self.turn()[1])
+            self.assertEqual(([None],["waiting"],2),(told,self.state(),self.see()["left"]["today"])); yes(); self.loop.rest.clear()
+        self.turn(); self.assertEqual(["done"],self.state())
+    def test_one_that_never_left_counts_nothing_and_waits(self):
+        n = self.ask(); self.assertIn("unsent",self.turn("signedout")[1]); self.assertEqual((["waiting"],"billing"),(self.state(),self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0])); self.assertIn("paused",self.one(n)["why"]); self.sql("UPDATE providers SET paused=NULL"); self.loop.rest.clear()
+        with patch.object(asking.checker,"run",side_effect=OSError("Docker is busy")): self.assertIn("unsent",self.turn()[1])
+        self.assertEqual(["waiting"],self.state())
+        with patch.object(self.loop,"look",lambda:("question","the Product Owner")): self.assertEqual("the Product Owner",self.turn()[1])
+    def test_a_refusal_to_begin_stops_nothing_else(self):
+        self.ask(); self.s.no = "/begin"; self.assertRaisesRegex(RuntimeError,"409: No",self.turn)
+        with patch.object(self.loop,"look",lambda:("question","the Product Owner")): self.assertEqual("the Product Owner",self.turn()[1])
+    def test_a_lost_reply_to_begin_is_no_second_begin(self):
+        self.ask(); real,lost = self.s.call,[]
+        def call(path,*a,**k):
+            got = real(path,*a,**k)
+            if path.endswith("/begin") and not lost: lost.append(1); raise OSError("cut off")
+            return got
+        self.s.call = call; self.turn(); self.assertEqual((["done"],[1]),(self.state(),lost))
+    def test_one_that_comes_back_late_makes_no_second_draft(self):
+        n = self.ask(); r = self.begin_(n); self.clock += 1000; self.reading(); self.assertEqual("unclear",self.one(n)["state"]); m = self.ask(); self.ok("w",f"{test_job_drafts.B}/runs/{n}/give",claim=r["claim"],outcome="unsent",text="Stopped"); self.assertEqual([(m,"waiting")],self.sql("SELECT seq,state FROM draft_runs"))
+    def test_an_odd_time_does_not_cost_the_pause(self):
+        self.ask(); real = asking.PROVIDERS["claude"].read
+        with patch.object(asking.PROVIDERS["claude"],"read",lambda *a:dataclasses.replace(real(*a),resets_at=1.8e12)): self.turn("quota")
+        self.assertEqual((["failed"],"quota"),(self.state(),self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0]))
     def test_atlas_away_and_a_stop(self):
         n = self.ask(); self.s.down = 99; asked = []; real = asking.ask
         def ask(*a): asked.append(1); return real(*a)
@@ -49,7 +79,7 @@ class Looping(test_job_drafts.Case):
     def test_a_stop_before_it_left_counts_nothing(self):
         self.ask()
         with patch.object(self.loop.c,"over",lambda:"All work was stopped"): self.turn()
-        self.assertEqual(["waiting"],self.state())
+        self.assertEqual((["waiting"],2),(self.state(),self.see()["left"]["today"]))
     def test_it_ends_well_when_the_program_does_not(self):
         for n,(mode,paused) in enumerate((("quota","quota"),("credits","billing"),("ok",None)),1):
             with self.subTest(mode): self.ask(n); self.turn(mode); self.assertEqual(("failed",paused),(self.state()[-1],self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0])); self.sql("UPDATE providers SET paused=NULL")

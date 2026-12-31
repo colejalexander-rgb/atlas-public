@@ -325,6 +325,7 @@ def give(seq:int,req:Give,authorization:str|None=Header(None)):
     def op(c,actor):
         r = held(c,seq,actor,req.claim)
         def end(state,why=None,**more): set_(c,seq,state=state,why=why,ended=core.now(),claim=None,answered_by=req.model,**more); return dict(draft=seq,state=state)
+        if req.outcome=="unsent" and runs(c,"job=? AND seq<>? AND state IN ('waiting','asking')",r["job"],seq): c.execute("DELETE FROM draft_runs WHERE seq=?",(seq,)); return dict(draft=seq,state="withdrawn")      # it took so long that the owner asked again
         if req.outcome=="unsent": set_(c,seq,state="waiting",began=None,expires=None,worker=None,claim=None,real=None); return dict(draft=seq,state="waiting")
         if req.outcome=="limit":
             pauses.pause(c,PROVIDER,pauses.Pause(reason="quota",detail="A draft of an application found the allowance used up",resets_at=req.resets_at if req.resets_at and req.resets_at>core.now() else None))

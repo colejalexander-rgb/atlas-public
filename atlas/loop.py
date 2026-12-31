@@ -169,8 +169,7 @@ class Loop:
         try: fake,way = c.ways.fake("claude","owner"),c.ways.gateway("claude",o["model"])
         except Off: return None
         self.now = f"owner {o['agent']}",0
-        held = c.s.ok(f"owners/{o['agent']}/begin",dict(provider="claude",**({"real":True} if c.ways.truly else {})),token=c.worker)
-        return self.bring("owner",f"owners/runs/{held['run']}",held,f"{o['agent']}, run {held['run']}",fake,way)
+        return self.bring("owner",f"owners/{o['agent']}/begin",lambda held:(f"owners/runs/{held['run']}",f"{o['agent']}, run {held['run']}"),fake,way)
     def draft(self):
         """Bring the draft of an application that the owner asked for, if one may go now (JOB-24)."""
         if time.monotonic()<self.rest.get("draft",0): return None
@@ -179,14 +178,24 @@ class Loop:
         try: fake,way = c.ways.fake("claude","draft"),c.ways.gateway("claude",d["model"])
         except Off: return None
         self.now = f"draft {d['draft']}",0; path = f"job-search/drafts/runs/{d['draft']}"
-        return self.bring("draft",path,c.s.ok(path+"/begin",dict(provider="claude",**({"real":True} if c.ways.truly else {})),token=c.worker),f"Draft {d['draft']}",fake,way)
-    def bring(self,kind,path,held,name,fake,way):
-        """Ask with the text that Atlas hands out for a run that has begun."""
-        c = self.c
-        try: code,text = c.s.call(f"{path}/sent?claim={held['claim']}",token=c.worker)
-        except OSError as e: code,text = 503,dict(detail=str(e))
-        if code!=200: got = dict(outcome="unsent",text=str(text.get("detail"))[:300]); self.rest[kind] = time.monotonic()+SKIP      # so that the run is not held against it
-        else: got = asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"],c.over)
+        return self.bring("draft",path+"/begin",lambda held:(path,f"Draft {d['draft']}"),fake,way,"unsent")
+    def bring(self,kind,begin,named,fake,way,early="failed"):
+        """Begin a run, ask with the text that Atlas hands out for it, and bring the answer. named: from what began, its path and what to call it."""
+        c,rid = self.c,uuid.uuid4().hex; body = dict(provider="claude",**({"real":True} if c.ways.truly else {}))
+        def call(path,*a,**k):
+            try: return c.s.call(path,*a,token=c.worker,**k)
+            except OSError as e: return 503,dict(detail=str(e))
+        rest = lambda:self.rest.update({kind:time.monotonic()+SKIP})      # left alone for a while, so that the other steps get their turn
+        code,held = call(begin,body,rid=rid)
+        if code>=500: code,held = call(begin,body,rid=rid)      # the same request, so one that did arrive is not begun twice
+        if code!=200: rest(); raise RuntimeError(f"{code}: {held.get('detail')}")
+        path,name = named(held)
+        def sent(): return call(f"{path}/sent?claim={held['claim']}")
+        def still(): code,said = sent(); return None if code==200 else str(said.get("detail"))      # a yes taken back while the program got ready
+        code,text = sent()
+        if code!=200: got = dict(outcome="unsent",text=str(text.get("detail"))[:300])      # so that the run is not held against it
+        else: got = asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"],c.over,still,early)
+        if got["outcome"]=="unsent": rest()
         return self.answer(path+"/give",held["claim"],name,got)
     def answer(self,path,claim,name,got):
         """Keep what came back until Atlas has it."""
