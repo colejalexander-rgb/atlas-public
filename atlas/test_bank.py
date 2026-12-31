@@ -189,6 +189,62 @@ class Failures(BankCase):
     def test_an_answer_that_empties_the_records(self):
         with patch.object(bank.bank_merge,"merge",lambda files,*a:({shape.RECORDS:dict(accounts={},transactions={})},{})): self.failed("would empty")
 
+class Onward(BankCase):
+    """FIN-15. SimpleFIN sends Atlas to its own accounts address again while the data is not ready."""
+    WAITING = dict(errlist=[],accounts=[],connections=[],**{"x-api-message":["Response not ready yet."]})
+    def setUp(self):
+        super().setUp(); self.connect(); self.asked.clear()
+        for p in (patch.object(bank,"PAUSES",(0,0,0,0)),): p.start(); self.addCleanup(p.stop)
+    def then(self,*locations,after=None):
+        left = list(locations)
+        self.given = lambda r:httpx.Response(307,headers={"Location":left.pop(0)},json=self.WAITING) if left else after or httpx.Response(200,json=answer("-4.50","-2.00"))
+    def went(self,*locations):
+        self.asked.clear(); self.then(*locations); return self.sync()["last_try"]
+    def test_it_asks_again_until_the_data_is_there(self):
+        """ONWARD-1 and ONWARD-2."""
+        beta = "beta-bridge.simplefin.org"; path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"
+        for places in ([f"{path}?version=2&pending=1"],[path,"accounts?more=x"],[f"https://{beta}{path}?start-date=1&version=1"],[f"https://other:sign-in@{HOST}{path}/part-2"],[path]*4):
+            with self.subTest(places):
+                tried = self.went(*places); self.assertTrue(tried["ok"],tried["why"]); self.assertEqual(len(places)+1,len(self.asked))
+                first = self.asked[0]
+                for r in self.asked:
+                    self.assertEqual(first.headers["authorization"],r.headers["authorization"]); self.assertEqual("https",r.url.scheme); self.assertIn(r.url.host,(HOST,beta))
+                    self.assertEqual(dict(first.url.params),{k:v for k,v in r.url.params.items() if k!="more"}); self.assertEqual(len(r.url.params.multi_items()),len(r.url.params))
+        self.assertEqual(2,len(self.records()["finance-data"]["transactions"]))
+    def test_the_sign_in_goes_nowhere_else(self):
+        """ONWARD-1 and ONWARD-5."""
+        path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; before = self.records()
+        for place,says in ((f"https://evil.example{path}?k=hush","evil.example/"),(f"//evil.example{path}","evil.example/"),(f"http://{HOST}{path}","without a secure connection"),(f"https://{HOST}:8443{path}",":8443/"),
+                ("/",HOST+"/,"),("/login",HOST+"/login"),(path+"/../../login?next=hush",HOST+"/"),(path+"/%2e%2e/x","…"),(path+"x",HOST+"/"),(f"https://{HOST}.evil.example{path}","evil.example"),(f"https://{HOST}@evil.example{path}","evil.example/"),
+                (f"https://evil.example\\@{HOST}{path}","sent Atlas on"),("https://[bad","cannot read"),("https://evil.example/Secret0123456789/"+PASSWORD+"/"+USER,"evil.example/…/…/…"),(f"https://{USER.lower()}.evil.example/",""),("ftp://evil.example/x","without a secure")):
+            with self.subTest(place):
+                tried = self.went(place); self.assertFalse(tried["ok"]); self.assertEqual(1,len(self.asked)); self.assertIn(says,tried["why"]); self.assertIn("(307)",tried["why"])
+                for private in (*SECRETS,"hush","Secret","?","://"): self.assertNotIn(private,tried["why"])
+                bank.save({k:v for k,v in bank.load().items() if k!="times"})
+        self.assertEqual(before,self.records())
+    def test_not_for_ever(self):
+        """ONWARD-3 and ONWARD-4."""
+        path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; before = self.records()
+        tried = self.went(*[path]*9); self.assertIn("still getting your bank data ready",tried["why"]); self.assertEqual(5,len(self.asked)); self.assertEqual(before,self.records())
+        self.asked.clear(); self.then(path)
+        with patch.object(bank,"PAUSES",(30,)),patch.object(bank,"TOGETHER",20): self.assertIn("still getting",self.sync()["last_try"]["why"])
+        self.assertEqual(1,len(self.asked))
+        self.then(after=httpx.Response(200,json=self.WAITING)); self.assertIn("still getting",self.sync()["last_try"]["why"]); self.assertEqual(before,self.records())
+    def test_each_question_counts_for_the_day(self):
+        path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; n = len(bank.times(bank.load()))
+        self.went(path,path); self.assertEqual(n+3,len(bank.times(bank.load())))
+        bank.save({**bank.load(),"times":[self.clock-1000]*(bank.A_DAY-2)})
+        self.assertIn("still getting",self.went(path,path)["why"]); self.assertEqual(2,len(self.asked)); self.assertEqual(bank.A_DAY,len(bank.times(bank.load())))
+    def test_a_disconnect_in_the_pause_ends_it(self):
+        path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; self.then(path,path); before = self.records(); self.clock += bank.PAUSE
+        with patch.object(bank.time,"sleep",lambda s:self.http.post("/v1/bank/disconnect",headers={"Authorization":"Bearer "+self.tokens["owner"]},json={})): self.act("sync")
+        self.assertEqual(1,len(self.asked)); self.assertEqual((False,None),(self.bank()["connected"],self.bank()["last_try"])); self.assertEqual(before,self.records())
+    def test_a_setup_token_goes_nowhere_else(self):
+        self.act("disconnect"); self.clock += bank.PAUSE; self.asked.clear()
+        for place in (f"https://beta-bridge.simplefin.org/","/simplefin/claim/"+CLAIM.rsplit("/",1)[1]):
+            self.claimed = httpx.Response(302,headers={"Location":place}); says = self.connect(422)["detail"]; self.assertIn("setup token does not go there (302)",says); self.assertNotIn(CLAIM.rsplit("/",1)[1],says)
+        self.assertEqual(["POST"]*2,[r.method for r in self.asked])
+
 class Private(BankCase):
     def test_no_secret_anywhere(self):
         """BANK-2."""
