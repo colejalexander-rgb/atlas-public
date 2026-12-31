@@ -25,3 +25,21 @@
 9. GAP-9. Kept safe. The days are in the database beside the records and change only together with them. A backup, a full restore and bringing back Finance alone carry them. An older copy without them works. Disconnect keeps them with the records. No account name or ID of them reaches a log or the audit.
 
 **Rollback target.** Revert the implementation commit. The added column can stay unused.
+
+## FIN-12 v2
+
+31 December 2026. Before the first use of version 1 an independent reader tried it on made-up records. An export can give the day of a purchase and the bank the day it was booked, more than 3 days later. The longer look then added such a purchase although the export had brought it. Outcome, exclusions, data and rollback target are those of version 1.
+
+**Affected files.** atlas/bank_merge.py and its tests.
+
+1. GAP-1. As version 1.
+2. GAP-2. As version 1.
+3. GAP-3. As version 1.
+4. GAP-4. As version 1.
+5. GAP-5. As version 1.
+6. GAP-6. As version 1, but an imported row counts as the same purchase within 10 days instead of 3. A row whose number the bank changed still counts within 3. The nearest day counts first. So does the difference that shows throughout, which may be up to 10 days for an export. A row from outside the days of the export is still added, unless a held row of its amount is left for it at a distance that at least two rows inside those days showed too. What is not added is listed as before.
+7. GAP-7. As version 1.
+8. GAP-8. As version 1.
+9. GAP-9. As version 1.
+
+**Known limits.** A second purchase of the same amount, within 10 days of an imported one that the bank itself no longer gives, is left out. So is one just after the end of an export when equal amounts come every week and the bank's answer begins late, because that looks like an export that is a week off. The list on the bank card shows them. An export that is off by more than 10 days, or by other days near its first and last day, can still count twice.
