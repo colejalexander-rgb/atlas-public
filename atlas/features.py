@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import APIRouter, Header
 import app   # first, because app.py and core.py import each other
-import core, rules, usage
+import core, rules, usage, workflow
 from core import Request, authenticate, fail, mutate, store, stringify
 
 router = APIRouter(prefix="/v1/features")
@@ -89,21 +89,29 @@ def stage(r,history,stops):
     return "waiting for review" if waiting=={"reviewer"} else "waiting for the owner" if waiting=={"owner"} else "in progress"
 def history_version(history): return max(e["version"] for e in history)
 
+def outdated(c,tasks):
+    """The jobs whose last try was made from a result that is not the accepted one any more. What was approved after them rests on it too."""
+    known = [t for t in tasks if c.execute("SELECT 1 FROM tasks WHERE id=? AND status<>'cancelled'",(t,)).fetchone()]
+    return [t for t in known if any(not i["current"] for i in workflow.details(c,t)["inputs"])]
+def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: made from a result that was opened again or replaced since",who="implementer")
+
 def show(c,id,attempts,typed):
-    history = events(c,id); r = record(history); stops = judge(r); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")
-    told = [dict(zip(("text","who"),explain(r,name)),name=name) for name in stops]
-    order = ["implementer","reviewer","owner"]; turn = min(told,key=lambda b:(b["name"]=="owner decision",order.index(b["who"]))) if told else None
+    history = events(c,id); r = record(history); stops = judge(r); late = outdated(c,r["tasks"]); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")
+    told = [dict(zip(("text","who"),explain(r,name)),name=name) for name in stops]+([told_late(late)] if late else [])
+    order = ["implementer","reviewer","owner"]; turn = min(told,key=lambda b:(b["name"]=="owner decision",order.index(b["who"]),b["name"] not in ("outdated inputs","implementation"),(r["checks"].get(b["name"]) or {}).get("status")!="failed",b["name"] not in r["criteria"])) if told else None
     mine = [a for a in attempts if a["task"] in r["tasks"]]; owner = next((e for e in reversed(history) if e["kind"]=="owner"),None)
+    at = stage(r,history,stops)
+    if late: at = "reopened" if at in ("accepted","complete","reopened") else "in progress"
     total = lambda rows,key: None if not rows or any(a[key] is None for a in rows) else sum(a[key] for a in rows)
     return dict(id=id,revision=c.execute("SELECT revision FROM features WHERE id=?",(id,)).fetchone()[0],title=agreed["title"],version=agreed["version"],simulated=agreed.get("simulated",True),
-        branch=agreed.get("branch"),pr=agreed.get("pr"),stage=stage(r,history,stops),blockers=told,next=f"{WHO[turn['who']]}: {turn['text']}" if turn else "Nothing blocks completion",
+        branch=agreed.get("branch"),pr=agreed.get("pr"),stage=at,outdated=late,blockers=told,next=f"{WHO[turn['who']]}: {turn['text']}" if turn else "Nothing blocks completion",
         criteria=[dict(id=k,expected=v,result=r["checks"].get(k),counts=k not in stops) for k,v in r["criteria"].items()],
         **{k:r[k] for k in ("request","scope","exclusions","spec","baseline","tasks","rollback_plan","author","commit","review","deviations","demo","handoff")},
         owner=owner and dict(decision=owner["decision"],commit=owner["commit"],at=owner["at"],counts=r["owner_accepted_commit"]==r["commit"]),
         deployment=r.get("deployment"),rollback=r.get("rollback"),release_blockers=[b for b in judge(r,True) if b not in stops or b in r["criteria"]],
         attempts=[{k:a[k] for k in ("task","number","provider","model","effort","outcome","evidence","commit","duration_ms","recorder")} for a in mine],
         usage=dict(simulated_attempts=len(mine),**{k:total(mine,k) for k in usage.TOKENS},typed_entries=sum(e["task"] in r["tasks"] for e in typed),estimate_cents=None,observed_cost_cents=None),
-        history=[dict(seq=e["seq"],at=e["at"],actor=e["actor"],kind=e["kind"],version=e["version"],commit=e["commit"],about=e.get("criterion") or e.get("decision") or e.get("status")) for e in history])
+        history=[dict(seq=e["seq"],at=e["at"],actor=e["actor"],kind=e["kind"],version=e["version"],commit=e["commit"],about=e.get("criterion") or e.get("decision") or e.get("status"),**{k:e[k] for k in ("status","actual","evidence","approved") if k in e}) for e in history])
 
 ATTEMPT = ("task","number","provider","model","effort","outcome","evidence","fresh_tokens","cached_tokens","output_tokens","duration_ms","commit","recorder")
 @router.get("")

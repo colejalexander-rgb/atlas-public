@@ -65,6 +65,7 @@ div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;al
 @media(min-width:700px){.decision fieldset{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.decision legend,.decision fieldset>p{grid-column:1/-1}.sift{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.sift label:first-child{grid-column:auto}}
 @media(min-width:1100px){#hunt:not(.reading) .post{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2px 24px}#hunt:not(.reading) .post>*{margin:0;grid-column:1}#hunt:not(.reading) .post>.money{grid-area:1/2}#hunt:not(.reading) .post>.stage{grid-area:2/2}#hunt.reading .sift{display:grid}#hunt.reading .tally{display:block}#hunt.reading div.told{display:flex}#hunt:not(.reading) .job-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:center}#hunt:not(.reading) .quick{justify-content:end}#hunt:not(.reading) .quick{padding:10px 12px}#hunt.reading .listed{display:block}#hunt.reading .panes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}#hunt.reading .posting{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;margin:0}}
 .views{display:flex;gap:8px;margin:8px 0}.views [aria-pressed=true]{border-color:var(--accent);background:var(--open)}.agent-find{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:0 12px;margin-bottom:8px}.agent-find .field,.agent-find .period{width:100%;min-width:0;min-height:44px}
+.feature>summary,.feature>summary .week{text-align:left}.feature>summary{grid-template-columns:minmax(0,1fr) fit-content(45%)}.feature>summary .week{grid-column:1/-1}.chain{display:none}.chain-note{display:none}.stages{list-style:none;margin:8px 0;padding:0}.stage{border-top:1px solid var(--line);padding:2px 0}.stage>summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:44px;list-style:none;cursor:pointer}.stage>summary::-webkit-details-marker{display:none}.stage>summary span{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}.stage>summary em,.node small{font-style:normal;font-size:13px;color:var(--soft)}.stage>summary strong{flex:0 0 100%;font-size:13px;font-weight:500;color:var(--warn)}.stage.on em,.node.on small{color:var(--ok)}.stage.hot em,.node.hot small{color:var(--warn)}.stage[open]{padding-bottom:12px}.stage h4{margin:12px 0 0;font-size:14px}.stage-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.stage-links button{margin:0;min-height:44px;text-align:left;overflow-wrap:anywhere}@media(min-width:1150px){.chain{display:grid;position:relative;gap:26px;align-items:center;overflow-x:auto;padding:6px 2px 30px;margin:8px 0}.chain svg{position:absolute;left:0;top:0;pointer-events:none}.chain path{fill:none;stroke:var(--edge,var(--soft));stroke-width:1.5}.chain path.old{stroke:var(--warn);stroke-dasharray:4 4}.chain path.back{stroke:var(--warn);stroke-dasharray:2 4}.chain>div{display:grid;gap:14px;position:relative;min-width:0}.chain-note{display:block;font-size:13px;color:var(--soft)}.node{display:grid;gap:2px;text-align:left;margin:0;width:100%;min-width:0;min-height:58px;padding:8px 10px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;font-size:13px;overflow-wrap:anywhere}.node b{font-weight:600}.node.hot{border-color:var(--warn)}.node:hover{border-color:var(--accent)}}
 .topics{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}.topics-none{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px 10px}.topic{margin:0;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel);padding:4px 16px 8px}.topic.none{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:0;background:none}.topic h3{margin:10px 0;min-width:0;overflow-wrap:anywhere}.topic>p{margin:10px 0}
 .agent-card{position:relative;border-top:1px solid var(--line);padding:8px 0}.agent-card.here{box-shadow:inset 3px 0 var(--accent);padding-left:12px}.agent-card .row{align-items:center}.agent-card .row button{min-width:0;border:0;background:none;padding:0;min-height:44px;margin:0;font-size:16px;text-align:left;overflow-wrap:anywhere}.agent-card .row button::after{content:'';position:absolute;inset:0}.agent-card .row button:hover{text-decoration:underline}.agent-card em{flex:none;font-style:normal;font-size:13px;color:var(--soft)}.agent-card.hot em{color:var(--warn)}.agent-card.on em{color:var(--ok)}.agent-card p{margin:0 0 6px;overflow-wrap:anywhere}
 /* Finance: two cards side by side where there is room. */
@@ -180,6 +181,7 @@ body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-
 /*PLAN*/
 /*BURBLE*/
 /*TODAY*/
+/*CHAIN*/
 // The system's setting decides until the button is pressed. That choice is kept in this browser.
 // The older relayTheme value was saved without anyone choosing it, so it is not read.
 const systemLight=matchMedia('(prefers-color-scheme:light)')
@@ -394,14 +396,14 @@ function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
  showStatus(null,why);showLive(null,why);showFuel(null,null,null,why);forgetFound()
  servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why)
- wm.textContent='Not updated. '+e.message;failed=e.message;drawOld();if(tab==='Today')drawToday()
+ wm.textContent='Not updated. '+e.message;failed=e.message;drawFeatures();drawOld();if(tab==='Today')drawToday()
 }
 // A page left open must not keep an old all-clear on screen.
 let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text.
@@ -1307,27 +1309,53 @@ function criterion(x,f){
  if(r){const p=el('p','Evidence: ');p.append(proof(r.evidence));box.append(p)}
  return box
 }
-function featureView(f,owner){
- const box=el('details',''),v=f.review,o=f.owner,u=f.usage,n=x=>x==null?'unknown':x.toLocaleString()
- box.className='host';box.feature=f.id;box.open=opened.has(f.id);box.ontoggle=()=>{box.open?opened.add(f.id):opened.delete(f.id)}
- box.append(el('summary',f.id+' · '+f.title+' · '+f.stage+(bare&&f.simulated?' · sample data':'')),el('p','Next: '+f.next+(f.next.endsWith('.')?'':'.')))
- if(f.blockers.length)box.append(el('h3','What blocks completion'),...f.blockers.map(b=>item(b.text,b.who==='implementer'?'implementer':b.who)))
- box.append(el('h3','Agreed'),el('p',f.scope),el('p','Not included: '+f.exclusions),facts([['Request',f.request],['Spec',f.spec+', version '+f.version],['Spec commit',f.baseline],['Branch',said(f.branch)],
-  ['Author',f.author||'nobody yet'],['Current commit',short(f.commit)],['Reviewer',v.by||'nobody yet'],['Reviewed commit',short(v.commit)]]))
- if(f.pr){const p=el('p','Pull request: ');p.append(proof(f.pr,f.pr.replace(/^.*\/pull\//,'number ')));box.append(p)}
- box.append(el('h3','Checks'),...f.criteria.map(x=>criterion(x,f)))
- for(const d of f.deviations)box.append(item('Deviation '+d.number+': '+d.reason,d.owner_accepted_commit===f.commit?'accepted by the owner':'open','Evidence: '+d.evidence))
- box.append(el('h3','Decisions'),item('Independent review',!v.by?'missing':v.commit!==f.commit?'out of date':v.approved?'approved':'changes requested',v.evidence?'Evidence: '+v.evidence:''),
-  item('Owner decision',!o?'missing':o.counts?'accepted':o.decision==='rejected'?'rejected':'out of date',o?'For commit '+short(o.commit)+' on '+new Date(o.at*1000).toLocaleString():''),
-  item('Deployment',f.deployment?'recorded':'not deployed',f.deployment?'Commit '+short(f.deployment.commit):f.simulated===false?'Acceptance is not a release.':'Acceptance on sample data is not a release.'),
-  item('Rollback',f.rollback?'recorded':'not tried live','Plan: '+f.rollback_plan))
- box.append(el('h3','Demonstration and handoff'),el('p','Demonstration: '+said(f.demo)),el('p','Handoff: '+said(f.handoff)))
- box.append(el('h3','Attempts'),...f.attempts.map(a=>item(a.task+' · attempt '+a.number,a.outcome,a.evidence,(a.provider||'unknown')+' · model '+(a.model||'unknown')+' · effort '+(a.effort||'unknown')+' · commit '+short(a.commit))))
- if(!f.attempts.length)box.append(el('p','No attempts are linked.'))
- box.append(el('h3','Usage and cost'),facts([['Simulated attempts',u.simulated_attempts],['Typed-in entries',u.typed_entries],['Fresh tokens',n(u.fresh_tokens)],['Output tokens',n(u.output_tokens)],
-  ['Estimated cost',u.estimate_cents==null?'unknown':usd(u.estimate_cents)],['Observed cost',u.observed_cost_cents==null?'unknown':usd(u.observed_cost_cents)]]),el('p','Subscriptions are not split by feature, so cost here stays unknown.'))
- const log=el('details','');log.append(el('summary','History, '+many(f.history.length,'entry','entries')),...f.history.map(e=>item(e.seq+' · '+e.kind+(e.about?' · '+e.about:''),e.actor,'Spec version '+e.version+' · commit '+short(e.commit)+' · '+new Date(e.at*1000).toLocaleString())))
- box.append(log)
+// One stage in the list: who, how often, what came out, what it was made from and what follows. It says all that the drawing shows.
+const stageKey=(f,id)=>'stage '+f.id+' '+id,INPUT=x=>x.current===null?'':x.current?', the accepted one':', opened again or replaced since'
+function showStage(f,id){
+ opened.add(stageKey(f,id));const box=[...featuresBox.querySelectorAll('.stages details')].find(n=>n.key===stageKey(f,id));if(!box)return
+ box.open=true;box.firstChild.focus({preventScroll:true});box.scrollIntoView({block:'nearest'})
+}
+function stageView(f,s,n){
+ const li=el('li',''),box=el('details',''),top=el('summary',''),state=el('em',s.state),key=stageKey(f,s.id),go=(label,x)=>{const b=el('button',label+x.title+(x.attempt?', try '+x.attempt:'')+INPUT(x));b.type='button';b.className='wrap';b.key=key+' '+x.id;b.onclick=()=>showStage(f,x.id);return b}
+ box.key=key;top.key=key+' top';box.className='stage '+(s.outdated?'hot':s.tone);box.open=opened.has(key);box.ontoggle=()=>{if(!box.isConnected)return;box.open?opened.add(key):opened.delete(key)}
+ top.append(el('span',n+'. '+s.title),state);if(s.outdated)top.append(el('strong','Made from an outdated result'))
+ box.append(top,facts([['Who',s.actor],...(s.kind==='job'?[['Tries',s.tries+(s.max?' of '+s.max:'')]]:[['Does',s.duty]]),...(s.since?[['Started',when(s.since)]]:[]),['Last update',s.at?when(s.at):s.since?'none since it started':'none yet'],['Outcome',s.outcome],['Next',s.next]]))
+ if(s.why&&s.next!==s.why)box.append(el('p',s.why+(s.why.endsWith('.')?'':'.')))
+ if(s.evidence){const p=el('p','Evidence: ');p.append(proof(s.evidence));box.append(p)}
+ for(const r of s.rows){const line=item(r.id+' · '+r.text,r.state,r.actual?'Actual: '+r.actual:'');if(r.evidence){const p=el('p','Evidence: ');p.append(proof(r.evidence));line.append(p)}box.append(line)}
+ if(s.back.length)box.append(el('h4','What went back'),...s.back.map(b=>item(b.text,b.at?when(b.at):'at an unknown time',b.evidence)))
+ const links=el('div','');links.className='stage-links';links.append(...s.from.map(x=>go('Made from: ',x)),...s.to.map(id=>go('Goes to: ',{id,title:s.names[id],current:null})));if(links.children.length)box.append(links)
+ for(const x of s.outside)box.append(el('p','Made from “'+x.title+'”, which belongs to another feature'+INPUT(x)+'.'))
+ if(s.task&&tabs.includes('Work')){const b=el('button','Go to this job');b.type='button';b.key=key+' job';b.onclick=()=>goNeed({kind:'task',id:s.task});box.append(b)}
+ li.append(box);return li
+}
+// The same as a drawing, for a wide screen. Lines are measured from the boxes, so they follow any width and text size.
+const SVG=(tag,set)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in set)n.setAttribute(k,set[k]);return n}
+function chainDrawing(f,c){
+ const box=el('div',''),lines=SVG('svg',{'aria-hidden':'true'}),at=new Map();box.className='chain';box.style.gridTemplateColumns='repeat('+c.columns.length+',minmax(96px,1fr))'
+ box.append(lines,...c.columns.map(list=>{const col=el('div','');col.append(...list.map(s=>{const b=el('button','');b.type='button';b.className='node '+(s.outdated?'hot':s.tone);b.key=stageKey(f,s.id)+' node';b.append(el('b',s.title),el('small',s.outdated?'outdated':s.state));b.ariaLabel=s.title+', '+s.state+(s.outdated?', made from an outdated result':'')+'. Show it in the list';b.onclick=()=>showStage(f,s.id);at.set(s.id,b);return b}));return col}))
+ const draw=()=>{
+  if(!box.offsetWidth)return
+  const o=box.getBoundingClientRect(),spot=id=>{const r=at.get(id).getBoundingClientRect(),dx=box.scrollLeft-o.left,dy=box.scrollTop-o.top;return {l:r.left+dx,r:r.right+dx,m:(r.top+r.bottom)/2+dy,b:r.bottom+dy,x:(r.left+r.right)/2+dx}},out=[]
+  lines.setAttribute('width',box.scrollWidth);lines.setAttribute('height',box.scrollHeight)
+  for(const s of c.stages)for(const x of s.from){const a=spot(x.id),b=spot(s.id),w=Math.max(12,(b.l-a.r)/2),old=x.current===false||s.outdated&&c.outdated.includes(x.id);out.push(SVG('path',{d:`M${a.r} ${a.m}C${a.r+w} ${a.m} ${b.l-w} ${b.m} ${b.l} ${b.m}M${b.l-6} ${b.m-4}L${b.l} ${b.m}L${b.l-6} ${b.m+4}`,class:old?'old':''}))}
+  for(const x of c.returns){const a=spot(x.from),b=spot(x.to),y=Math.max(a.b,b.b)+22;out.push(SVG('path',{d:`M${a.x} ${a.b}C${a.x} ${y} ${b.x} ${y} ${b.x} ${b.b}M${b.x-4} ${b.b+6}L${b.x} ${b.b}L${b.x+4} ${b.b+6}`,class:'back'}))}
+  lines.replaceChildren(...out)
+ }
+ if(typeof ResizeObserver==='function')new ResizeObserver(draw).observe(box)
+ return box
+}
+const chainOf=f=>{const o=asRead();return AtlasChain.chain(f,{tasks:o.tasks||[],attempts:o.attempts||[],leases:o.pool?.leases||[],state:jobState,name:id=>(o.crew||[]).find(a=>a.id===id)?.name||id,lost:!!failed,now:Date.now()})}
+function featureView(f,owner,c){
+ const box=el('details',''),top=el('summary',''),state=el('span',f.stage),more=el('details',''),v=f.review,o=f.owner,u=f.usage,n=x=>x==null?'unknown':x.toLocaleString(),good=f.criteria.filter(x=>x.counts).length,stuck=AtlasToday.blocked(f),news=AtlasChain.changed(f)
+ box.className='host service feature';box.feature=f.id;box.open=opened.has(f.id);box.ontoggle=()=>{if(!box.isConnected)return;box.open?opened.add(f.id):opened.delete(f.id)}
+ state.className='state'+(stuck?' stopped':'');top.key=f.id;const line=t=>{const s=el('span',t);s.className='week';return s},dot=t=>t+(t.endsWith('.')?'':'.')
+ top.append(el('h3',f.id+' · '+f.title),state,line([f.outdated.length?'0 of '+many(f.criteria.length,'criterion','criteria')+' proven now, '+good+' before an input changed':good+' of '+many(f.criteria.length,'criterion','criteria')+' proven',c.working.length?c.working.join(', ')+' working now':failed?'':'nobody is working on it now',news&&news.text+' '+when(news.at),f.simulated&&'sample data'].filter(Boolean).join(' · ')),line(dot((stuck?'Blocked: '+stuck+'. ':'')+'Next: '+f.next)))
+ box.append(top,el('p',f.scope))
+ if(f.blockers.length)box.append(el('h3','What blocks completion'),...f.blockers.map(b=>item(b.text,b.who)))
+ const list=el('ol','');list.className='stages';for(const s of c.stages)s.names=Object.fromEntries(c.stages.map(x=>[x.id,x.title]));list.append(...c.stages.map((s,i)=>stageView(f,s,i+1)))
+ const legend=el('p','A dashed line is work that went back, or a result that is outdated. Choose a box to read it in the list.');legend.className='chain-note'
+ box.append(el('h3','How it hangs together'),chainDrawing(f,c),legend,list)
  // Atlas checks every one of these again. A button is only left out when it would be refused.
  const act=(label,path,more)=>action(label,()=>api('features/'+f.id+'/'+path,{revision:f.revision,commit:f.commit,...more}))
  if(owner&&f.commit){
@@ -1336,16 +1364,52 @@ function featureView(f,owner){
   if(!['accepted','complete'].includes(f.stage)&&!(o&&o.decision==='rejected'&&o.commit===f.commit))box.append(act('Reject this commit','decide',{decision:'rejected',source:'Atlas page'}))
   if(f.stage==='accepted')box.append(act('Mark complete','complete',{}))
  }
+ // The made-up workers of the walkthrough take one step at a press. The decision stays the owner's.
+ const step=f.id!=='recipe-filters'||!owner||bare||o||f.outdated.length?'':f.criteria.some(x=>x.result?.status==='failed'&&x.result.commit===f.commit)?'Next made-up step: correct what failed':f.stage==='waiting for review'?'Next made-up step: have it reviewed':''
+ if(step)box.append(action(step,()=>api('features/walkthrough',{})))
+ const key='all '+f.id;more.open=opened.has(key);more.ontoggle=()=>{if(!more.isConnected)return;more.open?opened.add(key):opened.delete(key)};const head=el('summary','Everything recorded');head.key=key;more.append(head);box.append(more)
+ more.append(el('h3','Agreed'),el('p',f.scope),el('p','Not included: '+f.exclusions),facts([['Request',f.request],['Spec',f.spec+', version '+f.version],['Spec commit',f.baseline],['Branch',said(f.branch)],
+  ['Author',f.author||'nobody yet'],['Current commit',short(f.commit)],['Reviewer',v.by||'nobody yet'],['Reviewed commit',short(v.commit)]]))
+ if(f.pr){const p=el('p','Pull request: ');p.append(proof(f.pr,f.pr.replace(/^.*\/pull\//,'number ')));more.append(p)}
+ more.append(el('h3','Checks'),...f.criteria.map(x=>criterion(x,f)))
+ for(const d of f.deviations)more.append(item('Deviation '+d.number+': '+d.reason,d.owner_accepted_commit===f.commit?'accepted by the owner':'open','Evidence: '+d.evidence))
+ more.append(el('h3','Decisions'),item('Independent review',!v.by?'missing':v.commit!==f.commit?'out of date':v.approved?'approved':'changes requested',v.evidence?'Evidence: '+v.evidence:''),
+  item('Owner decision',!o?'missing':o.counts?'accepted':o.decision==='rejected'?'rejected':'out of date',o?'For commit '+short(o.commit)+' on '+new Date(o.at*1000).toLocaleString():''),
+  item('Deployment',f.deployment?'recorded':'unknown',f.deployment?'Commit '+short(f.deployment.commit):f.simulated===false?'Acceptance is not a release.':'Acceptance on sample data is not a release.'),
+  item('Rollback',f.rollback?'recorded':'not tried live','Plan: '+f.rollback_plan))
+ more.append(el('h3','Demonstration and handoff'),el('p','Demonstration: '+said(f.demo)),el('p','Handoff: '+said(f.handoff)))
+ more.append(el('h3','Attempts'),...f.attempts.map(a=>item(a.task+' · attempt '+a.number,a.outcome,a.evidence,(a.provider||'unknown')+' · model '+(a.model||'unknown')+' · effort '+(a.effort||'unknown')+' · commit '+short(a.commit))))
+ if(!f.attempts.length)more.append(el('p','No attempts are linked.'))
+ more.append(el('h3','Usage and cost'),facts([['Simulated attempts',u.simulated_attempts],['Typed-in entries',u.typed_entries],['Fresh tokens',n(u.fresh_tokens)],['Output tokens',n(u.output_tokens)],
+  ['Estimated cost',u.estimate_cents==null?'unknown':usd(u.estimate_cents)],['Observed cost',u.observed_cost_cents==null?'unknown':usd(u.observed_cost_cents)]]),el('p','Subscriptions are not split by feature, so cost here stays unknown.'))
+ more.append(el('h3','History, '+many(f.history.length,'entry','entries')),...f.history.map(e=>item(e.seq+' · '+AtlasChain.told(e),e.actor,e.actual||'','Spec version '+e.version+' · commit '+short(e.commit)+' · '+new Date(e.at*1000).toLocaleString())))
  return box
 }
+const growth={data:null,cards:new Map(),here:new Map(),asked:0}
+function drawFeatures(){
+ if(!growth.data||!overview)return
+ const owner=overview.identity.scopes.includes('owner'),held=featuresBox.contains?.(document.activeElement)?document.activeElement.key:null,cards=new Map()
+ for(const f of growth.data){
+  const c=chainOf(f),key=stageKey(f,c.here)
+  // The stage where it stands is open from the start, and again when it moves on.
+  if(growth.here.get(f.id)!==key){growth.here.set(f.id,key);opened.add(key)}
+  const now=JSON.stringify([f,c,owner,bare,!!failed,tabs.includes('Work')]),was=growth.cards.get(f.id);cards.set(f.id,was?.said===now?was:{said:now,node:featureView(f,owner,c)})
+ }
+ const list=JSON.stringify([owner,bare,...[...cards].map(([id,c])=>[id,c.said])]);growth.cards=cards
+ if(growth.drawn===list&&featuresBox.children.length>1)return
+ growth.drawn=list;const has=id=>growth.data.some(f=>f.id===id)
+ featuresBox.replaceChildren(el('h2','Features'),el('p',(bare?'':'Sample data. ')+'Nothing here merges or deploys. Atlas refuses completion until every check, the review and your decision are in.'),...[...cards.values()].map(c=>c.node),
+  ...(growth.data.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!bare?[...(has('JOB-02')?[]:[action('Add the JOB-02 sample',()=>api('features/sample',{}))]),...(has('recipe-filters')?[]:[action('Add a made-up feature to follow',()=>api('features/walkthrough',{}))])]:[]))
+ if(held)[...featuresBox.querySelectorAll('button,summary')].find(n=>n.key===held)?.focus({preventScroll:true})
+}
+function forgetFeatures(){growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
 async function loadFeatures(){
- const current=session,owner=overview.identity.scopes.includes('owner')
+ const current=session,mine=++growth.asked,old=()=>current!==session||mine!==growth.asked
  let d
  if(!featuresBox.children.length)featuresBox.replaceChildren(el('p','Loading features…'))
- try{d=await api('features')}catch(e){if(current===session)featuresBox.replaceChildren(el('p','Features are unavailable. '+e.message));return}
- if(current!==session)return
- featuresBox.replaceChildren(el('h2','Features'),el('p',(bare?'':'Sample data. ')+'Nothing here merges or deploys. Atlas refuses completion until every check, the review and your decision are in.'),...d.features.map(f=>featureView(f,owner)),
-  ...(d.features.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!bare&&!d.features.some(f=>f.id==='JOB-02')?[action('Add the JOB-02 sample',()=>api('features/sample',{}))]:[]))
+ try{d=await api('features',undefined,false,10)}catch(e){if(!old()){forgetFeatures();featuresBox.replaceChildren(el('p','Features are unavailable. '+e.message))}return}
+ if(old())return
+ growth.data=d.features;drawFeatures()
 }
 // Open pull requests, as a reader outside Atlas last saw them. Titles, branches and names can come from strangers, so they are only ever text.
 const NEEDS=[['failed','Checks failed'],['ready','Ready for your decision'],['waiting','Waiting'],['draft','Drafts']]
@@ -3098,7 +3162,7 @@ hero.append(mesh,heroSaid,pause);todayBox.append(hero,dayBox)
 const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),sameDay=t=>new Date(t*1000).toDateString()===new Date().toDateString(),when=t=>t==null?'at an unknown time':sameDay(t)?'at '+clock(t):moment(t)
 const lastOf=id=>[...ws.children].find(n=>n.task===id)?.previousElementSibling
 function goApp(name,then){goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b})}
-function goFeature(id){opened.add(id);goTo('Development',()=>[...featuresBox.children].find(n=>n.feature===id)?.firstChild)}
+function goFeature(id){opened.add(id);goTo('Development',()=>{const n=[...featuresBox.children].find(n=>n.feature===id);if(n)n.open=true;return n?.firstChild})}
 // Each row leads to the thing itself, where its buttons are. Today decides nothing.
 function goNeed(n){
  if(n.kind==='feature')return goFeature(n.id)
@@ -3832,7 +3896,7 @@ async function openFind(keys){
  if(current!==session||mine!==asking||!find.open)return
  find.loading=false
  if(s.value)things.push(...s.value.services.map(x=>({name:x.name,kind:'service · '+x.state+(x.simulated?' · sample data':''),extra:x.group,trouble:x.state!=='running',run:()=>{opened.add('service '+x.id);goTo('Services',()=>[...servicesBox.children].find(n=>n.service===x.id)?.firstChild)}})))
- if(f.value)things.push(...f.value.features.map(x=>({name:x.id+' · '+x.title,kind:'feature · '+x.stage+(bare&&x.simulated?' · sample data':''),extra:'',run:()=>{opened.add(x.id);goTo('Development',()=>[...featuresBox.children].find(n=>n.feature===x.id)?.firstChild)}})))
+ if(f.value)things.push(...f.value.features.map(x=>({name:x.id+' · '+x.title,kind:'feature · '+x.stage+(bare&&x.simulated?' · sample data':''),extra:'',run:()=>goFeature(x.id)})))
  if(g.value)things.push(...g.value.changes.map(x=>({name:x.title,kind:'change · '+changeState(x)+(x.mine?'':' · from someone else')+(x.simulated?' · sample data':''),extra:x.repo+' '+x.number+' '+(x.task?.id||''),trouble:x.need==='failed'||x.need==='ready',run:()=>goChange(x)})))
  if(m.value)things.push(...m.value.nodes.filter(n=>n.agent).map(n=>({name:n.name,kind:'agent · '+stand(n.agent)[1],extra:n.id+' '+n.agent.duty,trouble:stand(n.agent)[1]==='waiting',run:()=>goAgent(n.id)})))
  const lost=[s.value?'':'services',g.value?'':'open changes',f.value?'':'features',m.value?'':'agents'].filter(Boolean)
@@ -3873,7 +3937,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.model=null;crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
+ $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();forgetFeatures();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.model=null;crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')

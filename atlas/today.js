@@ -8,12 +8,13 @@ const AtlasToday=(()=>{
  function blocked(f){
   if(CLOSED.includes(f.stage))return ''
   if(f.stage.startsWith('waiting for'))return f.stage
+  if(f.outdated?.length)return 'made from a result that was opened again'
   // A result for an older commit says nothing about this one.
   const failed=f.criteria.filter(x=>x.result?.status==='failed'&&x.result.commit===f.commit).map(x=>x.id)
   if(failed.length)return failed.join(', ')+' failed'
   return f.review&&f.review.commit===f.commit&&!f.review.approved?'the reviewer asked for changes':''
  }
- const proven=f=>f.criteria.filter(x=>x.counts).length
+ const proven=f=>f.outdated?.length?0:f.criteria.filter(x=>x.counts).length
  /* o: the overview. features, changes, due: lists, or null when they could not be read. projects: whose changes are read, and how.
     state(task): [words, whether the owner is needed, why]. lost: the last refresh failed. now: milliseconds. bare: the practice parts are left out. */
  function today({o,features=null,changes=null,projects=[],due=null,state,lost=false,now,bare=false,owner=true}){

@@ -1,6 +1,7 @@
 """DASH-01. The development history: shown truthfully, removable, and kept apart from everything else."""
 import json, os, sqlite3, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 from api_case import ApiCase
 import app, features, recovery
 
@@ -141,6 +142,27 @@ class Steps(ApiCase):
         self.check("JOB-1",commit=B); self.check("JOB-1",commit=B,evidence="no/such/file.py")
         with app.db(False) as c: r = features.record(features.events(c,"F"))
         self.assertNotIn("JOB-1",features.judge(r)); self.assertIn("JOB-1",check.blockers(r,B))
+
+class Walkthrough(ApiCase):
+    """ORB-12. The made-up feature goes through the same rules as a real one."""
+    def feature(self): return next(f for f in self.get("owner","features")["features"] if f["id"]=="recipe-filters")
+    def tasks(self): return {t["id"]:t for t in self.get("owner","overview")["tasks"]}
+    def press(self,code=200): r = self.post("owner","features/walkthrough"); self.assertEqual(r.status_code,code,r.text); return r.json()
+    def test_from_the_plan_to_a_decision_and_back(self):
+        self.scoped("phone","read"); self.refused(403,"phone","features/walkthrough"); self.assertEqual(self.press()["did"],"start"); f = self.feature(); self.assertTrue(f["simulated"])
+        self.assertEqual([(x["id"],x["counts"]) for x in f["criteria"]],[("RF-1",True),("RF-2",True),("RF-3",False)]); t = self.tasks(); self.assertEqual({k:v["status"] for k,v in t.items() if k.startswith("recipe")},{"recipe-plan":"accepted","recipe-names":"accepted","recipe-list":"failed","recipe-photos":"running"})
+        self.assertTrue(all(i["current"] for x in t.values() for i in x["inputs"])); self.assertEqual(len(t["recipe-list"]["inputs"]),2)
+        self.assertEqual([e["about"] for e in f["history"] if e.get("status")=="failed"],["RF-3"]); self.assertEqual(next(e["actual"] for e in f["history"] if e.get("status")=="failed"),"An empty page without a word")
+        self.press(); f = self.feature(); self.assertEqual((f["stage"],[b["name"] for b in f["blockers"]]),("waiting for review",["independent review","owner decision"])); self.press(); self.assertEqual(self.feature()["stage"],"waiting for the owner"); self.press(409)
+        self.ok("owner","features/recipe-filters/decide",revision=f["revision"]+1,commit=f["commit"],decision="accepted",source="Test"); f = self.feature(); self.assertEqual((f["stage"],f["deployment"],f["outdated"]),("accepted",None,[])); self.press(409)
+        # An accepted result it rests on is opened again: nothing after it is current, and nothing is completed on it.
+        self.ok("owner","tasks/recipe-plan/reopen",revision=self.tasks()["recipe-plan"]["revision"]); f = self.feature(); self.assertEqual((f["stage"],f["outdated"]),("reopened",["recipe-names","recipe-list","recipe-photos"])); self.assertIn("opened again",f["next"])
+        self.refused(409,"owner","features/recipe-filters/complete",revision=f["revision"],commit=f["commit"]); self.press(409)
+    def test_the_running_job_ends_by_itself(self):
+        self.press(); self.clock += 901; self.assertTrue(self.get("owner","overview")["pool"]["leases"][0]["expired"])
+    def test_an_installed_copy_has_none(self):
+        with patch.dict(os.environ,ATLAS_PRACTICE="off"): self.press(409)
+        self.assertEqual(self.get("owner","features")["features"],[])
 
 class Schema(ApiCase):
     """DASH-1, on a database written by PR 1."""

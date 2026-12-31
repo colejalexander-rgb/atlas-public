@@ -9,7 +9,7 @@ from fastapi import APIRouter, Header
 from pydantic import Field
 import rules, screen
 from core import Request, Rev, fail, mutate
-from features import add, current, evidence, events, explain, history_version, judge, record, stage
+from features import add, current, evidence, events, explain, history_version, judge, outdated, record, stage, told_late
 
 router = APIRouter(prefix="/v1/features")
 Id = r'^[A-Za-z0-9_.-]+$'
@@ -75,6 +75,9 @@ def step(scope,kind,id,req,authorization,work):
         history = events(c,id); r = record(history); stops = judge(r)
         return dict(id=id,revision=req.revision+1,stage=stage(r,history,stops),blockers=stops)
     return mutate(authorization,scope,f"feature-{kind}:{id}",req,op)
+def rests(c,r,what):
+    """Nothing is accepted or completed on a result that was opened again since."""
+    if late := outdated(c,r["tasks"]): fail(409,what+": "+told_late(late)["text"])
 def refuse(r,stops,what): fail(409,what+": "+"; ".join(explain(r,b)[0] for b in stops))
 def worked(history,actor): return any(rules.person(e["actor"])==rules.person(actor) for e in history if e["kind"] in ("work","check","demo","deviation"))
 
@@ -127,10 +130,12 @@ def decide(id:str,req:Decide,authorization:str|None=Header(None)):
     def work(c,actor,history,r,given):
         left = [b for b in judge(r) if b!="owner decision"]
         if given["decision"]=="accepted" and left: refuse(r,left,"Not ready to accept")
+        if given["decision"]=="accepted": rests(c,r,"Not ready to accept")
     return step("owner","owner",id,req,authorization,work)
 @router.post("/{id}/complete")
 def complete(id:str,req:Work,authorization:str|None=Header(None)):
     def work(c,actor,history,r,given):
         if left := judge(r): refuse(r,left,"Not complete")
+        rests(c,r,"Not complete")
         if stage(r,history,[])=="complete": fail(409,"This commit is already complete")
     return step("task","completed",id,req,authorization,work)
