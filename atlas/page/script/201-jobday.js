@@ -3,7 +3,7 @@
 const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',goal:5,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:''}
 jobDay.id='jobday';allJobs.append(fetchBox,huntBox)
 const JOBVIEWS={today:'Today',decide:'Decide',applied:'Applied',all:'All jobs'}
-const LEFTOUT={pay:'pays no more than a job you refused for its pay',too_senior:'is marked senior',location:'is in a place you refused',work:'is a kind of work you refused three times'}
+const LEFTOUT={pay:'pays no more than a job you refused for its pay',too_senior:'is marked senior',location:'is in a place you refused',work:'is a kind of work you refused three times',limit_pay:'pays less than your lowest',limit_years:'asks for more years than your limit',limit_drive:'is further away than your limit',limit_title:'has a title you leave out'}
 const jobMoney=v=>'$'+Math.round(v).toLocaleString('en-US')
 const daysAgo=t=>{const d=new Date(t),now=new Date();d.setHours(0,0,0,0);now.setHours(0,0,0,0);return Math.round((now-d)/864e5)}
 const inWeek=()=>{const d=new Date();d.setDate(d.getDate()+7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -47,13 +47,14 @@ function drawJobs(fresh){
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
- if(jobs.view!=='all'){
+ if(jobs.view==='limits')body.push(limitBox())
+ else if(jobs.view!=='all'){
   if(jobs.lost)body.push(el('p',(d?'Not updated. This was read at '+jobs.read+'. ':'Your jobs for today could not be read. ')+jobs.lost),jobButton('Try again',()=>loadJobs()))
   if(d)body.push(...jobAge(d),...{today:jobToday,decide:jobDecide,applied:jobApplied}[jobs.view](d))
   else if(!jobs.lost)body.push(el('p','Looking for today’s jobs…'))
  }
- row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));jobs.parts.body.replaceChildren(...body)
- if(held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobDay.querySelector('.jobtitle');to?.focus({preventScroll:true})}
+ row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(jobs.view!=='limits'||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
+ if(held&&document.activeElement!==held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobDay.querySelector('.jobtitle');to?.focus({preventScroll:true})}
 }
 // back is the posting that was open, when this is the way back from it.
 function turnJobs(view,back){
@@ -78,7 +79,7 @@ function jobStep(s){
 }
 function jobCard(title,...lines){const c=el('div',''),h=el('h3',title);c.className='day-card';c.append(h,...lines);return c}
 // Why nothing is picked, without saying more than is known.
-const jobNone=d=>(d.way.worth?'The jobs that are worth a look are left out because of your earlier answers.':'No job that waits for your decision has a rating that makes it worth a look. Weak matches and jobs without a rating are under All jobs.')+(seek.data?.on&&!seek.data.problem?' New ones come with the next fetch.':'')
+const jobNone=d=>(d.way.worth?'The jobs that are worth a look are left out because of your limits or earlier answers.':'No job that waits for your decision has a rating that makes it worth a look. Weak matches and jobs without a rating are under All jobs.')+(seek.data?.on&&!seek.data.problem?' New ones come with the next fetch.':'')
 // Old records say so on every view, because a job may be gone by now.
 function jobAge(d){
  const out=[],old=t=>t&&daysAgo(t)>=3
@@ -88,8 +89,8 @@ function jobAge(d){
 }
 function jobLeft(d){
  const out=Object.entries(d.left_out||{});if(!out.length)return []
- const box=el('details',''),s=el('summary',many(out.reduce((n,[,v])=>n+v,0),'job')+' left out because of your earlier answers'),u=el('ul','');s.key='left out'
- u.append(...out.map(([k,n])=>el('li',n+(n===1?' ':', each of which ')+LEFTOUT[k])));box.append(s,u,el('p','An answer counts for 90 days, or until you take it back. These jobs are still under All jobs.'));return [box]
+ const box=el('details',''),s=el('summary',many(out.reduce((n,[,v])=>n+v,0),'job')+' left out because of '+(out.every(([k])=>k.startsWith('limit'))?'your limits':out.some(([k])=>k.startsWith('limit'))?'your limits and earlier answers':'your earlier answers')),u=el('ul','');s.key='left out'
+ u.append(...out.map(([k,n])=>el('li',n+(n===1?' ':', each of which ')+LEFTOUT[k])));box.append(s,u,el('p',(out.every(([k])=>k.startsWith('limit'))?'':'An answer counts for 90 days, or until you take it back. ')+'These jobs are still under All jobs.'),jobButton('Change your limits',openLimits,'limits left'));return [box]
 }
 // Nearer to the middle is a better rating. The list beside it says the same, so the drawing is for the eye and the mouse only.
 function jobMap(picks){
@@ -109,7 +110,8 @@ const jobMore=()=>{jobs.goal=jobs.data.decided+5;jobs.told={};jobs.view='decide'
 function jobToday(d){
  const n=d.picks.length,top=el('div',''),words=el('div',''),title=el('h3',n?many(n,'job')+' worth your time today':d.decided?'Done for today':'No new job is worth your time today');top.className='jobtop';words.className='jobwords';title.className='jobtitle';title.tabIndex=-1;title.key='title'
  words.append(title,el('p',n?'Nearer to you is a better match, larger is better pay, hollow is pay unknown and green was found today.':d.decided?'You decided about '+many(d.decided,'job')+'. '+(d.waiting?many(d.waiting,'more is','more are')+' worth a look.':'Nothing else is worth a look right now.'):jobNone(d)))
- const go=n?jobButton(d.decided?'Go on deciding':'Start deciding',()=>{turnJobs('decide');jobFocus()},'start'):d.waiting?jobButton('Show five more',jobMore,'more'):null;if(go){go.className='solid';words.append(go)}
+ const go=n?jobButton(d.decided?'Go on deciding':'Start deciding',()=>{turnJobs('decide');jobFocus()},'start'):d.waiting?jobButton('Show five more',jobMore,'more'):null;const row=el('div','');row.className='jobgo';if(go){go.className='solid';row.append(go)}
+ row.append(jobButton('Your limits',openLimits,'limits'));words.append(row)
  top.append(words);if(n)top.append(jobMap(d.picks))
  const way=el('dl','');way.className='jobway'
  for(const [k,name] of [['found','held'],['worth','worth a look'],['applied','applied'],['answered','answered'],['offers',d.way.offers===1?'offer':'offers']]){const x=el('div',''),v=el('dd',d.way[k].toLocaleString('en-US'));x.append(el('dt',name),v);way.append(x)}
@@ -214,4 +216,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
