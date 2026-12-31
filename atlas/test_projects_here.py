@@ -53,5 +53,13 @@ class Projects(unittest.TestCase):
         second,new = here.refresh("sample"); self.assertTrue(new); self.assertNotEqual(second.copy,first.copy); self.assertEqual(here.commit(second.copy),start); self.assertEqual(here.refresh("sample")[0].copy,second.copy)
         self.put(protect=["gone.py"])
         with self.assertRaisesRegex(here.Unknown,"protects nothing"): here.refresh("sample")
+    def test_a_link_protects_nothing(self):
+        for n,(made,protect,fine) in enumerate((("ln -s real.py t.py; touch real.py",["t.py"],False),("mkdir real; ln -s real t; touch real/a.py",["t/a.py"],False),("mkdir t; touch real.py; ln -s ../real.py t/a.py",["t"],False),("mkdir t; ln -s /etc/hosts t/a",["t"],False),
+            ("mkdir t; touch t/b.py; ln -s b.py t/a.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s o.py free.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s ../o.py t/a.py",["t","o.py"],True))):
+            with self.subTest(made):
+                tree = self.d/f"tree{n}"; tree.mkdir(); subprocess.run(["sh","-c",made],cwd=tree,check=True); self.assertEqual(None if fine else protect[0],here.isolated.linked(tree,protect))
+        sample_work.make(self.d/"source"); git = lambda *a:subprocess.run(["git","-C",str(self.d/"source"),"-c","user.name=S","-c","user.email=s@example.invalid",*a],check=True)
+        (self.d/"source"/"linked.py").symlink_to("followup.py"); git("add","-A"); git("commit","-qm","x"); self.put(protect=["linked.py"])
+        with self.assertRaisesRegex(here.Unknown,"goes through a link"): here.refresh("sample")
 
 if __name__=="__main__": unittest.main()

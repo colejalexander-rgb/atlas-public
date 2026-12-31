@@ -240,6 +240,9 @@ def ask(req:Ask,authorization:str|None=Header(None)):
     if (req.kind is None)!=(req.task is None): fail(422,"Name the job and why it asks together")
     kept = Kept(request_id=req.request_id,advisor=req.advisor,kind=req.kind,task=req.task,text=written(req))
     def op(c,actor):
+        if req.kind and actor!="owner":      # else any limited sign-in could use up the week with other agents' jobs
+            core.task(c,req.task)
+            if not c.execute("SELECT 1 FROM worker_leases WHERE task=? AND actor=?",(req.task,actor)).fetchone(): fail(403,"Only the sign-in that did this job may ask about it")
         if req.kind: return caused(c,actor,req.advisor,req.kind,req.task,req)
         if actor!="owner": fail(403,"Only the owner asks without a cause")
         return add(c,actor,req.advisor,"owner:"+req.request_id,req)

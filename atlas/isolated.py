@@ -22,6 +22,8 @@ WHOLE = 4<<20    # characters of a change that are searched for secrets. That le
 SEARCH = 20      # and the seconds that may take
 LOUD = 32<<20    # bytes a program may print before it is ended, so that it cannot fill the disk
 
+LINKED = "The protected path {} goes through a link, so protecting it means nothing. Name the files themselves"
+
 class Ended(Exception): pass
 class Refused(Ended): """Git would not do something."""
 
@@ -66,6 +68,17 @@ def inside(path):
     p = posixpath.normpath(path)
     if not path or p.startswith(("/","../")) or p=="..": raise Ended("A protected path must be inside the repository")
     return p
+def linked(tree,protect):
+    """The first protected path that a link leads to or away from, or None. Behind a link other files count, and a job may change those."""
+    tree = Path(tree)
+    def safe(link):
+        at = Path(os.path.normpath(link.parent/os.readlink(link)))
+        return any(p==at or p in at.parents for p in (tree/x for x in protect))
+    for name in protect:
+        at = tree/name
+        if any(p.is_symlink() for p in (at,*at.parents) if p!=tree and tree in p.parents): return name
+        for folder,dirs,files in os.walk(at):
+            if any((p := Path(folder)/x).is_symlink() and not safe(p) for x in dirs+files): return name
 def alive(folder):
     """Whether the worker that marked this folder still runs, or None if no mark can be read. A job can write marks too, so one that lives is enough."""
     said = []
@@ -338,6 +351,7 @@ def work(a,token,repo,lease,folder):
         absent = left_out(given,merged(tree,given["inputs"]) if given["workflow"] else ())
         base = build_on(tree,given,folder,lease) or base
         with plain(repo,folder) as g: lay_out(g,base,tree)      # the files go in as they will be recorded, or converted line endings would look like the worker's change
+        if name := linked(tree,a.protect): raise Unfit(LINKED.format(name[:200]))
         home = Path(folder)/"home"; home.mkdir()
         env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
         progress = (Inside if a.box else Progress)(lease,folder,given["checkpoint"]) if a.can_yield else None

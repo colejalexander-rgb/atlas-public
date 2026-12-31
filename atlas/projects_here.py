@@ -81,6 +81,7 @@ def refresh(name):
         if r.returncode: raise Unknown(f"{name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
         git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true")
         if gone := [x for x in p.protect if not (made/x).exists()]: raise Unknown(f"{name} has no {gone[0]}, so naming it protects nothing. Correct the list")
+        if x := isolated.linked(made,p.protect): raise Unknown(f"{name}: {isolated.LINKED.format(x)}")
         head = commit(made); n = 1
         # A copy that no longer stands on its own commit is left alone, and the new one gets a number.
         while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and commit(copy)!=head: n += 1

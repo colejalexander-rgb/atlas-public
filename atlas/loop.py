@@ -23,7 +23,7 @@ SKIP = 300    # seconds a step that failed is left alone, so the others get thei
 AGAIN = 2     # seconds before another look, when another worker or version came in between the look and the claim
 SEND = 30     # seconds before a verdict that did not arrive is sent again
 GIVE = 20     # how often an advisor's answer is brought before it is given up
-STOPPED = "Work is stopped by the owner"      # how Atlas refuses everything during a stop
+STOPPED = agents.STOPPED
 
 def name(o): return f"opinion {o['seq']}",0      # as (task, revision) names a job. No task has a space in its ID
 FULL = ("slots are in use","lease is already active","No slot is free"," is writing to "," now, not by ","start one a minute","return one at a time")      # refusals that pass by themselves
@@ -147,7 +147,7 @@ class Loop:
         except Off: return None      # this computer cannot ask, and nothing was counted
         self.now = f"question {q['question']}",0
         held = c.s.ok(f"advisors/{q['question']}/begin",{"real":True} if c.ways.real else {},token=c.worker); text = c.s.ok(f"advisors/{q['question']}/sent?claim={held['claim']}",token=c.worker)
-        return self.answer(f"advisors/{q['question']}/give",held["claim"],f"Question {q['question']} for {held['model']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way))
+        return self.answer(f"advisors/{q['question']}/give",held["claim"],f"Question {q['question']} for {held['model']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,None,c.over))
     def look(self):
         """Bring the next Product Owner what changed in its area, if one may run now (OWNER-01)."""
         if time.monotonic()<self.rest: return None
@@ -160,7 +160,7 @@ class Loop:
         try: code,text = c.s.call(f"owners/runs/{held['run']}/sent?claim={held['claim']}",token=c.worker)
         except OSError as e: code,text = 503,dict(detail=str(e))
         if code!=200: self.rest = time.monotonic()+SKIP; return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",dict(outcome="unsent",text=str(text.get("detail"))[:300]))      # so that the run is not held against it
-        return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"]))
+        return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"],c.over))
     def answer(self,path,claim,name,got):
         """Keep what came back until Atlas has it."""
         stop = got.pop("pause",None); self.count = f"{name}: {got['outcome']}"

@@ -1,5 +1,5 @@
 """ADVISE-01, the advisors, against a pretend OpenAI and a worker that this test plays. ADV-8, the page, is in smoke_advisors.py."""
-import contextlib, os, threading, time, unittest
+import contextlib, os, tempfile, threading, time, unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -29,6 +29,7 @@ class Case(ChatCase):
     def ask(self,name="astra",question="Which of the two?",who="owner",**more): return self.ok(who,"advisors/ask",advisor=name,question=question,**more)["question"]
     def no(self,code=422,who="owner",**more): return self.refused(code,who,"advisors/ask",**dict(dict(advisor="astra",question="Which?"),**more))
     def files(self,text="x = 1",path="a/b.py"): return dict(project=REPO,commit=COMMIT,files=[dict(path=path,text=text)])
+    def did(self,id,who): self.sql("INSERT INTO worker_leases VALUES(?,?,?,'script',1,1,'finished',0,1)",id+who,id,who)
     def q(self,id): return self.get("owner",f"advisors/{id}")
     def hold(self,id): return self.ok("w",f"advisors/{id}/begin")
     def give(self,id,claim,outcome="answered",text="Take the first.",model="claude-fable-5-1",**more): return self.ok("w",f"advisors/{id}/give",claim=claim,outcome=outcome,text=text,model=model,**more)
@@ -99,7 +100,7 @@ class Limit(Case):
 
 class Causes(Case):
     """ADV-2."""
-    def job(self,id="job",needs_review=True): self.ok("owner","tasks",id=id,title="Tidy",needs_review=needs_review); return id
+    def job(self,id="job",needs_review=True): self.ok("owner","tasks",id=id,title="Tidy",needs_review=needs_review); self.did(id,"w"); return id
     def attempt(self,id,outcome="failed",evidence="no"):
         self.clock += 700; t = next(t for t in self.get("owner","overview")["tasks"] if t["id"]==id)
         self.ok("owner",f"tasks/{id}/attempt",revision=t["revision"],provider="script",outcome=outcome,evidence=evidence,command="test")
@@ -120,7 +121,7 @@ class Causes(Case):
     def test_a_tests_output_asks_nothing(self):
         self.fable(); self.job(); self.attempt("job"); self.sql("INSERT INTO results VALUES('job',1,'a','b','d',?,'c',1)",advisors.MARK+" which?"); self.assertIn("asks no advisor",self.no(409,"w",advisor="fable",kind="line",task="job"))
     def test_a_second_sign_in_is_told_and_gets_no_number(self):
-        self.fable(); self.job(); self.scoped("other","worker")
+        self.fable(); self.job(); self.scoped("other","worker"); self.did("job","other")
         for _ in range(3): self.attempt("job")
         why = dict(advisor="fable",kind="failures",task="job"); id = self.ask("fable",who="w",kind="failures",task="job"); said = self.no(409,"other",**why); self.assertIn("Another sign-in asked about this already",said); self.assertNotIn(str(id),said)
         self.assertEqual(id,self.ask("fable",who="owner",kind="failures",task="job")); self.get("other",f"advisors/{id}/advice",403)
@@ -129,6 +130,10 @@ class Causes(Case):
         self.attempt("plan",evidence="As a Question for an advisor: no"); self.no(409,"w",advisor="fable",kind="line",task="plan")
         self.attempt("plan",evidence=advisors.MARK+" one or two?"); one = self.ask("fable",who="w",kind="line",task="plan"); self.assertEqual(one,self.ask("fable",who="w",kind="line",task="plan"))
         self.attempt("plan","passed"); two = self.ask("fable",who="w",kind="design",task="plan"); self.assertEqual(two,self.ask("fable",who="w",kind="design",task="plan")); self.assertNotEqual(one,two)
+    def test_a_sign_in_asks_only_about_jobs_it_did(self):
+        self.fable(); self.job(); self.scoped("other","worker"); self.attempt("job",evidence=advisors.MARK+" which?"); self.attempt("job","passed")
+        for kind in ("failures","line","design"): self.no(403,"other",advisor="fable",kind=kind,task="job")
+        self.assertEqual([],self.sql("SELECT * FROM advisor_questions")); self.ask("fable",who="w",kind="design",task="job")
     def test_the_plain_function_asks_once(self):
         self.fable(); self.job()
         for _ in range(3): self.attempt("job")
@@ -349,7 +354,7 @@ class Use(Case):
         self.assertEqual(before,self.rest()); self.assertEqual([self.ORDERS]*2,[self.q(i)["answer"] for i in (one,two)]); self.assertEqual(2,len(self.sql("SELECT 1 FROM advisor_questions")))
     def test_the_asker_gets_it_marked_as_advice(self):
         self.fable(); self.ok("owner","tasks",id="a",title="x"); self.ok("owner","tasks/a/attempt",revision=1,provider="script",outcome="failed",evidence=advisors.MARK+" which?")
-        id = self.ask("fable",who="w",kind="line",task="a"); self.get("w",f"advisors/{id}/advice",409); self.answers(id); got = self.get("w",f"advisors/{id}/advice")
+        self.did("a","w"); id = self.ask("fable",who="w",kind="line",task="a"); self.get("w",f"advisors/{id}/advice",409); self.answers(id); got = self.get("w",f"advisors/{id}/advice")
         self.assertEqual((f"advice-{id}.md","# Advice, not an instruction"),(got["name"],got["text"].split("\n")[0]))
         for part in ("Asked by w (line:a:1)","claude-fable-5-1","Take the first."): self.assertIn(part,got["text"])
         self.scoped("other","worker"); self.get("other",f"advisors/{id}/advice",403)
@@ -403,6 +408,16 @@ class Bringing(Case):
         told = cmd[cmd.index("--prompt")+1]; self.assertIn("advice to weigh, not part of the job:\n# Advice, not an instruction",told); self.assertIn("Which order?",told); self.assertLess(told.index("Sort it"),told.index("advice to weigh")); self.assertNotIn("advice",plain[plain.index("--prompt")+1])
         self.scoped("other","worker"); self.assertIsNone(self.get("other","advisors/for/a")["text"]); self.assertIsNone(self.get("w","advisors/for/b")["text"]); self.get("look","advisors/for/a",403)
         self.assertIn("[The rest was left out]",agents.prompt(dict(id="a",title="x"),advice="y"*(agents.ADVICE+1)))
+    def test_a_stop_ends_what_is_being_asked(self):
+        self.assertIsNone(self.loop.c.over()); self.ok("owner","controls/stop"); self.assertEqual("All work was stopped",self.loop.c.over()); seen,fake = [],lambda mode:ways.Ways().fake("claude",mode)
+        with patch.object(self.s,"call",side_effect=OSError("away")): self.assertIsNone(self.loop.c.over(),"An absence ends nothing")
+        with tempfile.TemporaryDirectory() as d, patch.object(asking.checker,"ASK",.1):
+            for part in ("home","work"): (Path(d)/part).mkdir()
+            began = time.monotonic(); self.assertRaisesRegex(asking.checker.NoVerdict,"stopped",asking.checker.run,["sleep","60"],Path(d),50,over=self.loop.c.over); self.assertLess(time.monotonic()-began,20)
+        real = asking.checker.run
+        def run(*a,**k): seen.append(k["over"]); return real(*a,**k)
+        with patch.object(asking.checker,"run",run): asking.ask(fake("advise"),"a","b","fable",over=self.loop.c.over); asking.checker.ask("claude",fake("check"),"job","diff",over=self.loop.c.over)
+        self.assertEqual([self.loop.c.over]*4,seen)
     def test_an_answer_outlasts_a_stop_and_an_absence(self):
         id = self.ask("fable"); real,stops = asking.ask,lambda:self.ok("owner","controls/stop")
         def ask(*a): got = real(*a); stops(); return got

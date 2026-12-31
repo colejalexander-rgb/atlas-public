@@ -13,6 +13,8 @@ import ways as routes
 from providers import Off, fits
 from settings import NEW, OLD
 
+STOPPED = "Work is stopped by the owner"      # how Atlas refuses every limited sign-in during a stop
+
 HERE = Path(__file__).resolve().parent
 PROVIDER = "claude"
 
@@ -95,6 +97,11 @@ class Coordinator:
     advice = False        # whether an advisor's answer is looked up for a job's next attempt
     box = None            # the sandbox image that every program and test runs in
     checks = "check"      # how the pretend checker behaves
+    def over(self):
+        """Why what is being read or asked must end now, or None. While the owner has stopped all work Atlas refuses every limited sign-in. An Atlas that is away ends nothing."""
+        try: _,said = self.s.call("workers/status",token=self.worker)
+        except OSError: return None
+        return "All work was stopped" if said.get("detail")==STOPPED else None
     def bring(self,job,number):
         """What a reader is given: the change, the job's details and the project around it."""
         got = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer); said = self.s.ok(f"tasks/{job}/details")
@@ -105,7 +112,7 @@ class Coordinator:
         diff,more,around = brought or self.bring(job,number); own = self.own(agent,version)
         text = screen.tidy(title)+(f"\n\n{more}" if more else "")
         if checker.hidden(title) or more and checker.hidden(more): text = "The text of this job is not shown."
-        try: verdict,why = checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"],around)
+        try: verdict,why = checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"],around,over=self.over)
         except checker.Paused as e: self.s.ok(f"providers/{provider}/pause",e.pause,token=self.worker); raise
         return verdict,(f"Read without {len(around.left)} files of the project, such as {screen.tidy(around.left[0])[:80]}. " if around and around.left else "")+why
     def judge(self,task,a,note="",agent=None,provider="codex",version=None,brought=None):

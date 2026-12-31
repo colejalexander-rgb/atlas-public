@@ -36,16 +36,20 @@ def complete(diff):
     if CUT in diff: raise NoVerdict("The change is too long to be read in one piece, so a person must review it")
     if any(line.startswith("Binary files ") for line in diff.split("\n")): raise NoVerdict("Part of the change cannot be shown as text, so a person must review it")
 
-def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None):
-    """Run a program in its own folder and group, and end all of it at the limit. Its events are on standard output alone. told is what it reads on its input."""
+ASK = 2      # seconds between two looks at whether it may go on
+def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None,over=lambda:None):
+    """Run a program in its own folder and group, and end all of it at the limit or once over() gives a reason. Its events are on standard output alone. told is what it reads on its input."""
     with tempfile.TemporaryFile() as out, (tempfile.TemporaryFile() if told is not None else contextlib.nullcontext()) as given:
         if given: given.write(told.encode()); given.seek(0)
         p = subprocess.Popen(box.command(cmd,hears=given is not None) if box else cmd,cwd=cwd/"work",env=quiet() if box else clean(cwd/"home"),stdin=given or subprocess.DEVNULL,stdout=out,stderr=errors,start_new_session=True)
         try:
-            until = time.monotonic()+seconds
+            until = time.monotonic()+seconds; look = time.monotonic()+ASK
             while p.poll() is None:
                 if time.monotonic()>until: raise NoVerdict("The checker ran out of time")
                 if os.fstat(out.fileno()).st_size>LOUD: raise NoVerdict("The checker printed too much")
+                if time.monotonic()>look:
+                    if why := over(): raise NoVerdict(why)
+                    look = time.monotonic()+ASK
                 time.sleep(.02)
         finally:
             try: os.killpg(p.pid,signal.SIGKILL)
@@ -53,7 +57,7 @@ def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None):
             p.wait()
         out.seek(0); return out.read(LOUD).decode(errors="replace"),p.returncode
 
-def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=None,way=None,model=None,around=None):
+def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=None,way=None,model=None,around=None,over=lambda:None):
     """What the agent says about a result: (verdict, reason). way makes the gateway that the program reaches its provider through (gate.py)."""
     complete(diff)
     if way and not image: raise Off("A gateway is for a program in a sandbox, so the check needs a sandbox image too")
@@ -69,9 +73,9 @@ def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=N
             if fake is not None and g is not None and g.pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program")
             with (Box(image,g) if image else contextlib.nullcontext()) as box:
                 if box: box.put(folder/"work")
-                said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box)
+                said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box,over=over)
                 if not chosen.included(code,said,gated=g is not None): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))
-                said,code = run([*stand_in,*chosen.command(prompt(instructions,around),effort,look=True,model=model)[1:]],folder,seconds,box=box)
+                said,code = run([*stand_in,*chosen.command(prompt(instructions,around),effort,look=True,model=model)[1:]],folder,seconds,box=box,over=over)
     seen = chosen.read(code,said)
     if seen.state in ("quota","billing"): raise Paused(seen)
     if seen.state!="ok": raise NoVerdict(seen.detail)
