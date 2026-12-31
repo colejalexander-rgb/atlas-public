@@ -140,8 +140,8 @@ A task made with `needs_review` waits for an approval from an identity with the 
 
 - **Color.** Cole approved a grey design and asked for less flashy colors, then set the DESIGN.md palette. Since the Orbit redesign of 30 December 2026 Atlas has its own palette, described at the top of DESIGN.md, with the lavender accent only on what is selected, links and focus. Green, amber and red mark a state, and red also marks the dangerous buttons.
 - **Light theme.** DESIGN.md gives dark values only. The light values here were chosen to match, and smoke_layout.py checks the contrast of both.
-- **Font.** Inter or Geist is used if the device has it, otherwise the system font. No font file is downloaded or shipped.
-- **Moving around.** Below 700px wide, four sections and More sit at the bottom. From 1100px the sections are a menu at the left that can be hidden. In between they are a row. Status and the stop switch are above every section at every size.
+- **Font.** The page uses the device's own fonts, Segoe UI first and Georgia for the large lines. No font file is downloaded or shipped.
+- **Moving around.** Below 700px wide, four sections and More sit at the bottom. From 700px the sections stand at the left. They fold to symbols in an app, below 1100px and when the owner folds them. Status and the stop switch are above every section at every size.
 - **Services.** One row each, trouble first in its group, with the last 24 hours as 48 half-hour marks. A missing reading and an unknown number of opens are never drawn as zero opens or as up.
 - **Search and shortcuts.** Ctrl K or / searches sections, services, apps, features and agents. It only moves around the page. The single keys can be switched off, because they can clash with speech input. smoke_search.py checks both.
 - **Agents.** Cole is at the top of the map, Atlas at the bottom and the agents down both sides, so a line never runs behind a name it does not belong to. A dashed outline is an experiment. The messages stand beside the map from 1100px and below it otherwise. smoke_crewmap.py checks it with up to 30 agents.

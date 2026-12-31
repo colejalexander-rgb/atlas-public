@@ -1,7 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel=manifest href="/manifest.webmanifest"><title>Atlas · Home lab</title>
 <style>
 /* Orbit's tokens, see DESIGN.md. Greys carry the page. Lavender marks what is selected or in focus; mint, amber and red only mean a state. */
-body{--bg:#0b0d14;--sheet:#121620;--open:#191e2c;--wash:#24263d;--line:#242a39;--edge:#69718f;--ink:#f5f6ff;--soft:#a6aec2;--accent:#b8b3ff;--on:#171a28;--ok:#80e1c4;--warn:#ffbe96;--bad:#ff8f96;--stop:#a8323c;--radius:9px;--panel:15px;--side:211px;
+body{--bg:#0b0d14;--sheet:#121620;--open:#191e2c;--wash:#24263d;--line:#242a39;--edge:#69718f;--ink:#f5f6ff;--soft:#a6aec2;--accent:#b8b3ff;--on:#171a28;--ok:#80e1c4;--warn:#ffbe96;--bad:#ff8f96;--stop:#a8323c;--radius:9px;--panel:15px;--nav:211px;--inset:env(safe-area-inset-left,0px);--under:env(safe-area-inset-bottom,0px);--over:env(safe-area-inset-top,0px);--side:calc(var(--nav) + var(--inset));
 --sans:"Segoe UI",Inter,system-ui,sans-serif;--mono:Consolas,"JetBrains Mono",ui-monospace,monospace;--serif:Georgia,"Times New Roman",serif;color-scheme:dark}
 body.light{--bg:#f1f1f7;--sheet:#f9f9fd;--open:#fff;--wash:#e6e4fa;--line:#d8d9e6;--edge:#767d97;--ink:#171a28;--soft:#515870;--accent:#5145b8;--on:#fff;--ok:#17694f;--warn:#874e12;--bad:#a92f3a;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -97,12 +97,12 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 #old{position:fixed;z-index:1;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--open);border:1px solid var(--warn);border-radius:var(--radius)}#old[hidden]{display:none}#old p{margin:0;font-size:14px;color:var(--ink)}#old button{flex:none}
 .icon{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 #menu,.more,#crumb{display:none}header button,#tabs button,#apps button,#workspace>.row button{display:inline-flex;align-items:center;justify-content:center;gap:10px}
-#home{padding:0 6px 0 0;border:0;font-size:20px;font-weight:600;letter-spacing:-.6px}#home .icon{width:26px;height:26px;fill:var(--accent);stroke:none}
+#home{padding:0 6px 0 0;border:0;font-size:20px;font-weight:600;letter-spacing:-.6px}#home:disabled{opacity:1;color:var(--ink);cursor:default}#home .icon{width:26px;height:26px;fill:var(--accent);stroke:none}
 body:not(.signed) .tag{margin-right:auto}body.signed #control>summary,body.signed main>hr{display:none}body.signed #workspace{padding:0;margin:0;border:0;background:none}
 body.signed #tabs button{border-color:transparent;color:var(--soft)}body.signed #tabs [aria-current=true]{color:var(--accent);background:var(--wash)}body.signed #tabs button:hover:not([aria-current=true]){color:var(--ink);background:var(--open);border-color:transparent}
-/* The state of the computers stays on the first screen of every section, as one quiet line until something is wrong. */
-body.signed #status article{border-radius:12px;margin:0;padding:9px 14px}body.signed #status article h2{font-size:15px}body.signed #status article p{font-size:13px}body.signed #status:not(:empty){margin:0}body.signed #status article:not(.attention){background:var(--sheet);border-color:var(--line)}
-body.signed:not(.atstatus) #status .quiet{display:none}#controls .primary.danger{border-radius:12px}
+/* The state of the computers stays on the first screen of every section, with every line that says what is wrong or unknown. */
+body.signed #status article{border-radius:12px;margin:0;padding:9px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}body.signed #status article>*{margin:1px 0;min-width:0;overflow-wrap:anywhere}body.signed #status article h2{font-size:15px}body.signed #status article p{font-size:13px}body.signed #status:not(:empty){margin:0}body.signed #status article:not(.attention){background:var(--sheet);border-color:var(--line)}
+#controls .primary.danger{border-radius:12px}
 /* The apps, one press apart. */
 #apps{display:flex!important;flex-wrap:wrap;gap:4px}#apps button{padding:8px 14px;color:var(--soft);border-color:transparent}#apps [aria-current=true]{color:var(--accent)}
 @media(max-width:699px){
@@ -116,32 +116,38 @@ body.signed main{padding:0 max(12px,env(safe-area-inset-right)) calc(140px + env
 body.signed #workspace{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start}body.signed #workspace>*{grid-column:1/-1}body.signed #status{grid-column:1}body.signed #controls{grid-column:2}body.signed #controls .primary{margin:0!important;padding-inline:12px}
 body.signed #status:has(+#controls p){grid-column:1/-1}body.signed #controls:has(p){grid-column:1/-1}body.signed #controls:has(p) .primary{margin:4px 8px 4px 0!important}
 body.signed #workspace>.row{order:1;justify-content:flex-start;margin-top:18px}body.signed #ws-message{font-size:12px;margin:4px 2px 0}
-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 2px;line-height:1.2;padding-block:max(6px,env(safe-area-inset-top)) 6px}#home{grid-area:1/1/3/2;justify-self:start;align-items:flex-start;padding-top:3px;min-height:46px}header .tag{grid-area:2/1;font-size:11px;padding:0 0 4px 36px;pointer-events:none}body.inapp #crumb{display:block;grid-area:1/1;margin-left:92px;padding-top:5px;pointer-events:none;font-size:16px;color:var(--soft);white-space:nowrap}body.inapp #crumb b{color:var(--ink)}#crumb .root{display:none}header>#search,header>#theme{grid-row:1/3;width:44px;padding:0;border:0;color:var(--soft);font-size:0;gap:0}#theme{grid-column:3}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(30px,auto) auto;gap:0 2px;line-height:1.2;padding-block:max(6px,env(safe-area-inset-top)) 6px}#home{grid-area:1/1/3/2;place-self:start;align-items:flex-start;padding-top:3px;min-height:46px}header .tag{grid-area:2/1;align-self:start;font-size:11px;padding:0 0 4px 36px;pointer-events:none}body.inapp #crumb{display:block;grid-area:1/1;margin-left:92px;padding-top:5px;pointer-events:none;font-size:16px;color:var(--soft);white-space:nowrap}body.inapp #crumb b{color:var(--ink)}#crumb .root{display:none}header>#search,header>#theme{grid-row:1/3;width:44px;padding:0;border:0;color:var(--soft);font-size:0;gap:0}#theme{grid-column:3}
 }
-@media(max-width:339px){body.signed #tabs>*{font-size:10px;letter-spacing:-.1px}}@media(max-width:259px){body.signed #tabs>*{flex-basis:30%}}
+@media(max-width:359px){body.signed #tabs>*{flex:1 1 auto;font-size:10px;letter-spacing:-.1px}}@media(max-width:259px){body.signed #tabs>*{flex-basis:30%}}
 #tabs .icon{width:20px;height:20px}
 /* Wider: the sections stand at the left. rail folds them to their symbols, as in an app or where there is little room. */
 @media(min-width:700px){
-body.rail{--side:68px}#tabs .more{display:none!important}#old{bottom:16px;left:calc(var(--side) + 12px)}
-body.signed header,body.signed main{max-width:none;margin:0 0 0 var(--side);padding-inline:clamp(18px,2.6vw,44px);transition:margin .32s cubic-bezier(.2,.8,.25,1)}body.signed main{padding-bottom:96px}
-body.signed header{min-height:60px;padding-block:8px;font-size:14px;flex-wrap:nowrap}body.signed #crumb{display:block;color:var(--soft);font-weight:400;white-space:nowrap}body.signed #crumb b{color:var(--ink)}body.signed .tag{font-size:12px;margin-left:auto;text-align:right}
+body.rail{--nav:68px}#tabs .more{display:none!important}#old{bottom:16px;left:calc(var(--side) + 12px)}
+body.signed header,body.signed main{max-width:none;margin:0 0 0 var(--side);padding-inline:clamp(18px,2.6vw,44px) max(clamp(18px,2.6vw,44px),env(safe-area-inset-right,0px));transition:margin .32s cubic-bezier(.2,.8,.25,1)}body.signed main{padding-bottom:calc(96px + var(--under))}
+body.signed header{min-height:60px;padding-block:calc(8px + var(--over)) 8px;font-size:14px;flex-wrap:nowrap}body.signed #crumb{display:block;color:var(--soft);font-weight:400;white-space:nowrap}body.signed #crumb b{color:var(--ink)}body.signed .tag{font-size:12px;margin-left:auto;text-align:right}
 /* The side is one surface: the name and the search above, the sections, then what is about this screen. */
 body.signed::before{content:"";position:fixed;z-index:2;inset:0 auto 0 0;width:var(--side);background:var(--sheet);border-right:1px solid var(--line);transition:width .32s cubic-bezier(.2,.8,.25,1)}
 body.signed :is(#home,#search,#menu,#theme,#tabs,#workspace>.row){position:fixed;z-index:3;margin:0}
-body.signed #home{left:22px;top:18px}body.signed #search{left:17px;top:74px;width:calc(var(--side) - 34px);justify-content:flex-start;padding:0 10px;border-color:var(--line);color:var(--soft);font-weight:400}
-body.signed #tabs{left:12px;top:132px;bottom:66px;width:calc(var(--side) - 24px);display:flex;flex-direction:column;align-items:stretch;gap:2px;overflow-y:auto;scrollbar-width:thin}body.signed #tabs button{flex:none;min-height:44px;justify-content:flex-start!important;gap:14px!important;padding:0 12px;font-weight:400}#tabs [aria-current=true]{font-weight:600}
-body.signed :is(#theme,#menu,#workspace>.row button){width:44px;padding:0;border-color:transparent;color:var(--soft);font-size:0;gap:0}body.signed #theme{left:12px;bottom:11px}body.signed #workspace>.row{left:58px;bottom:11px;gap:2px}
-body.rail :is(#home,#search){font-size:0;gap:0;padding:0;justify-content:center;width:44px;left:12px}body.rail #search{border-color:transparent}body.rail #search kbd{display:none}
-body.rail #tabs{bottom:150px}body.rail #tabs button{font-size:0;gap:0!important;padding:0;justify-content:center!important;min-height:44px}
-body.rail #workspace>.row{left:12px;bottom:55px;flex-direction:column;gap:0}
+body.signed #home{left:calc(22px + var(--inset));top:calc(18px + var(--over))}body.signed #search{left:calc(17px + var(--inset));top:calc(74px + var(--over));width:calc(var(--nav) - 34px);justify-content:flex-start;padding:0 10px;border-color:var(--line);color:var(--soft);font-weight:400}
+body.signed #tabs{left:calc(12px + var(--inset));top:calc(132px + var(--over));bottom:calc(66px + var(--under));width:calc(var(--nav) - 24px);display:flex;flex-direction:column;align-items:stretch;gap:2px;overflow-y:auto;scrollbar-width:thin}body.signed #tabs button{flex:none;min-height:44px;justify-content:flex-start!important;gap:14px!important;padding:0 12px;font-weight:400}#tabs [aria-current=true]{font-weight:600}
+body.signed :is(#theme,#menu,#workspace>.row button){width:44px;padding:0;border-color:transparent;color:var(--soft);font-size:0;gap:0}body.signed #theme{left:calc(12px + var(--inset));bottom:calc(11px + var(--under))}body.signed #workspace>.row{left:calc(58px + var(--inset));bottom:calc(11px + var(--under));gap:2px}
+body.rail :is(#home,#search){font-size:0;gap:0;padding:0;justify-content:center;width:44px;left:calc(12px + var(--inset))}body.rail #search{border-color:transparent}body.rail #search kbd{display:none}
+body.rail #tabs{bottom:calc(150px + var(--under))}body.rail #tabs button{font-size:0;gap:0!important;padding:0;justify-content:center!important;min-height:44px}
+body.rail #workspace>.row{left:calc(12px + var(--inset));bottom:calc(55px + var(--under));flex-direction:column;gap:0}
 body.signed #workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);column-gap:14px;align-items:start}body.signed #workspace>*{grid-column:1/-1}
 body.signed #status{grid-column:1}body.signed #controls{grid-column:2;max-width:420px}body.signed #controls .primary{margin:0 0 4px!important}
 /* With requests or a stop to explain, the controls get a full row under the status. */
 body.signed #status:has(+#controls p),body.signed #controls:has(p){grid-column:1/-1;max-width:none}body.signed #controls:has(p) .primary{margin:4px 8px 4px 0!important}
 body.signed #ws-message{font-size:12px;margin:6px 2px 0}body.signed #ws-content,body.signed #chat{margin-top:8px}
 }
+/* A short window, as a phone on its side: the side keeps only the name and the sections. The rest goes to the line above and the end of the page. */
+@media(min-width:700px) and (max-height:620px){
+body.signed :is(#search,#theme){position:static!important;order:2;width:44px;padding:0;justify-content:center;border-color:transparent;font-size:0;gap:0}body.signed #search kbd{display:none}
+body.signed #tabs,body.rail #tabs{top:calc(68px + var(--over));bottom:calc(8px + var(--under))}
+body.signed #workspace>.row{position:static!important;flex-direction:row;justify-content:flex-start;order:1;margin-top:18px}
+}
 @media(min-width:1100px){
-body.signed #menu{display:inline-flex;left:calc(var(--side) - 52px);top:15px}body.rail #menu{position:static!important;order:-1}
+body.signed #menu{display:inline-flex;left:calc(var(--side) - 52px);top:calc(15px + var(--over))}body.rail #menu{position:static!important;order:-1}
 body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:8px}
 .chat{grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}.chats{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
@@ -149,7 +155,7 @@ body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-
 @media(min-width:1700px){body.signed #ws-content,body.signed #chat{max-width:1500px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
-<header><button id=menu data-do="menu" aria-controls="tabs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 4v16"/></svg><span>Fold menu</span></button><button id=home data-do="home"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q12 12 2 12Q12 12 12 22Q12 12 22 12Q12 12 12 2Z"/></svg>Atlas</button><span id=crumb></span><span class=tag>Sandbox · Sample data</span><button id=search data-do="search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Search <kbd>Ctrl K</kbd></button><button id=theme data-do="theme"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>Light mode</span></button></header>
+<header><button id=menu data-do="menu" aria-controls="tabs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 4v16"/></svg><span>Fold menu</span></button><button id=home data-do="home" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q12 12 2 12Q12 12 12 22Q12 12 22 12Q12 12 12 2Z"/></svg>Atlas</button><span id=crumb></span><span class=tag>Sandbox · Sample data</span><button id=search data-do="search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Search <kbd>Ctrl K</kbd></button><button id=theme data-do="theme"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>Light mode</span></button></header>
 <nav></nav><main><details id="control" open><summary>Workspace</summary><section id="workspace"><div id="status" aria-live="polite"></div><div id="controls"></div><div id="tabs" class="tabs" role="navigation" aria-label="Sections"></div><div id="hosts"></div><div id="signin"><h2>Sign in</h2><p>The credential stays in page memory. No real devices are connected, and agents run on a pretend AI.</p><div id="passkey" hidden><button id="passkey-in" class="primary" type="button">Sign in with Face ID or Windows Hello</button><details id="passkey-new"><summary>Add this device</summary><p>On a device that is signed in, open Records and press Make a code. Type it here.</p><label for="passkey-code">Code</label><input id="passkey-code" class="field" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><label for="passkey-name">Name for this device</label><input id="passkey-name" class="field" type="text" maxlength="40" autocomplete="off"><button id="passkey-add" type="button">Add this device</button></details><p>Or use a credential:</p></div><label for="token">Sandbox credential</label><input id="token" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div class="row"><button id="connect" type="button" title="Refresh"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Connect / refresh</button><button id="disconnect" type="button" title="Sign out"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Disconnect</button><button id="show-token" type="button" aria-label="Show sign-in">Show</button></div><p id="ws-message" role="status"></p><div id="ws-content"></div><div id="chat" hidden></div><div id="old" role="status" hidden></div></section></details><div id=view></div><p id=msg role=status></p><hr><div class=row id=demo-row><small>Home lab / 01</small><button data-do="reset">Reset demo</button></div></main>
 <dialog id="find" aria-label="Search Atlas"><div class="row"><input id="find-text" class="field" type="text" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" aria-label="Find a section, service, app or feature" placeholder="Find a section, service, app or feature" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="find-close" type="button">Close</button></div><div id="found" role="listbox" aria-label="Results"></div><p id="find-note" role="status"></p><details id="keys"><summary>Keyboard shortcuts</summary><p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens this. On a Mac, <kbd>⌘ K</kbd>.</p><p id="keys-ten"><kbd>1</kbd> to <kbd>9</kbd> and <kbd>0</kbd> open the ten sections in order.</p><p id="keys-shown" hidden>The number keys open the sections in order.</p><p><kbd>?</kbd> shows this list. <kbd>Esc</kbd> closes it.</p><label class="tick"><input id="single" type="checkbox"> Use the single keys: / ? and 0 to 9</label></details></dialog>
 <script>
@@ -305,21 +311,19 @@ function desktopUnknown(d){
 // Current readings that are a confirmed problem. An old one reads unknown instead.
 const desktopProblems=d=>[d.state==='frozen'&&'Desktop Windows is frozen',d.power.signals.network.value==='down'&&'Desktop network is down'].filter(Boolean)
 const shownDevice=d=>d.practice===false?null:d.device
-// What is only unknown is told in words under Status. Elsewhere the headline says it, and a problem is always told in full.
-const quiet=t=>{const p=el('p',t);p.className='quiet';return p}
 function showStatus(s,problem,device){
  const seen=!problem&&device&&device.power,missing=seen?desktopUnknown(device):[],wrong=seen?desktopProblems(device):[]
  const box=el('article',''),known=s&&headline[s.overall]?s.overall:'unknown',state=wrong.length?'attention':known==='ok'&&missing.length?'unknown':known
  box.className=state
  box.append(el('h2',headline[state]))
  if(problem)box.append(el('p',problem))
- else if(!s||(!s.sources.length&&!s.alerts.length))box.append(quiet('No host has reported yet.'))
+ else if(!s||(!s.sources.length&&!s.alerts.length))box.append(el('p','No host has reported yet.'))
  else{
-  if(bare&&!s.sources.length)box.append(quiet('No host has reported yet.'))
-  for(const a of s.alerts)box.append(a.level==='problem'?el('p','Alert: '+a.text):quiet('Unknown: '+a.text))
+  if(bare&&!s.sources.length)box.append(el('p','No host has reported yet.'))
+  for(const a of s.alerts)box.append(a.level==='problem'?el('p','Alert: '+a.text):el('p','Unknown: '+a.text))
  }
  for(const w of wrong)box.append(el('p','Alert: '+w))
- if(missing.length)box.append(quiet('Unknown: No current desktop reading for '+missing.join(', ')))
+ if(missing.length)box.append(el('p','Unknown: No current desktop reading for '+missing.join(', ')))
  const cards=problem||!s?[]:s.sources.map(h=>{
   const card=el('div',''),facts=el('dl','')
   card.className='host';facts.className='facts'
@@ -807,7 +811,7 @@ function openMore(open){
 document.addEventListener('click',e=>{if(!e.target.closest('#tabs'))openMore(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tabs').className!=='tabs'){openMore(false);$('#tabs .more').focus()}})
 // The chosen section can be behind More on a phone, or in a hidden menu on a desktop. Then the button that opens it takes the focus.
-const focusTab=()=>[...document.querySelectorAll?.('#tabs [aria-current=true],#tabs .here')||[]].concat($('#menu')).find(n=>n?.offsetParent)?.focus()
+const focusTab=()=>[...document.querySelectorAll?.('#tabs [aria-current=true],#tabs .here')||[]].concat($('#menu')).find(n=>n?.getClientRects?.().length)?.focus()
 function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
  const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs'
@@ -819,6 +823,7 @@ function showTab(name){
  more.className=main.includes(tab)?'more':'more here';more.onclick=()=>openMore($('#tabs').className==='tabs')
  $('#tabs').replaceChildren(...tabs.map(t=>{const n=withIcon(el('button',t));n.ariaCurrent=String(t===tab);if(!main.includes(t))n.className='extra';n.onclick=()=>{openMore(false);showTab(t);focusTab();globalThis.scrollTo?.(0,0)};return n}),more)
  openMore(open);drawOld();showFrame()
+ const list=$('#tabs'),mark=[...list.children].find(n=>n.ariaCurrent==='true');if(mark&&list.scrollHeight>list.clientHeight)list.scrollTop=mark.offsetTop-(list.clientHeight-mark.offsetHeight)/2
  if(held)[...$('#tabs').children].find(n=>n.textContent===held)?.focus?.()
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
@@ -831,7 +836,7 @@ function showFrame(){
  if(inApp!==(tab==='Apps')){inApp=tab==='Apps';appMenu=false}
  if(typeof menu==='function')menu()
  const where=el('b',inApp&&appOpen||tab);const root=el('span','Atlas');root.className='root';$('#crumb').replaceChildren(root,' / ',where)
- document.body.classList.toggle('inapp',inApp);document.body.classList.toggle('atstatus',tab==='Status')
+ document.body.classList.toggle('inapp',inApp)
 }
 function item(title,value,...lines){
  const box=el('div',''),row=el('div','');box.className='item';row.className='row'
@@ -3550,7 +3555,7 @@ function fixedThings(){
  return [...tabs.map((t,i)=>row(t,'section '+(i+1),()=>goTo(t),about[t])),
   ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Resale test']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===a);if(b&&b.ariaCurrent!=='true')b.click();return b}))),
   row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();$('#theme').focus()},'theme'),
-  ...($('#menu').offsetParent?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
+  ...($('#menu').getClientRects().length?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
   ...[...controlBox.children].filter(b=>/^(Stop all|Resume) work$/.test(b.textContent)).map(b=>row('Go to '+b.textContent,'button',()=>[...controlBox.children].find(x=>x.textContent===b.textContent)?.focus(),'emergency'))]
 }
 // keep holds on to the chosen result when the list grows, and is left out when the words change.
@@ -3617,7 +3622,7 @@ document.addEventListener('keydown',e=>{
 const practice=['nav','#view','#demo-row','#msg']
 function signedIn(yes){
  $('#signin').hidden=$('#show-token').hidden=yes;showToken(false)
- document.body.classList.toggle('signed',!!yes)
+ document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''

@@ -95,9 +95,7 @@ with tempfile.TemporaryDirectory() as d:
             go("Home")
             page.get_by_text("Practice: pretend to be the sensors").click()
             page.get_by_text("Windows is running",exact=True).click()
-            # Every section says that something is unknown. Status says what.
-            page.locator("#status").get_by_text("Status unknown").wait_for(); go("Status")
-            page.locator("#status").get_by_text("No current desktop reading for network",exact=False).wait_for(); go("Home")
+            page.locator("#status").get_by_text("No current desktop reading for network",exact=False).wait_for()
             page.get_by_text("Network is up",exact=True).click()
             page.get_by_text("All reporting and healthy").wait_for()
             # A confirmed desktop problem replaces the all-clear, and clears with the next good reading.

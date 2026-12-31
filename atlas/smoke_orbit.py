@@ -24,8 +24,30 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for width in (700,840,1024,1099):
         page.set_viewport_size(dict(width=width,height=800)); expect(comes(lambda:side()<60,True),f"{width}: the sections are not folded"); expect(not sideways(page),f"{width} scrolls sideways")
         bad = page.evaluate("[...document.querySelectorAll('#tabs button:not(.more)')].filter(n=>!n.querySelector('svg')||!n.title).map(n=>n.textContent)"); expect(not bad,f"{width}: no symbol or label on {bad}")
+    # A short window, as a phone on its side: most of the side is for the sections, and the one in use is in view.
+    for width,height in ((844,390),(720,422),(844,340),(1280,360)):
+        page.set_viewport_size(dict(width=width,height=height)); tab(page,"Records").click(); box = page.locator("#tabs").bounding_box(); on = page.locator("#tabs [aria-current=true]").bounding_box()
+        expect(box["height"]>height*.7 and box["y"]+box["height"]<=height,f"{width}x{height}: the sections get {box['height']:.0f} px"); expect(on["y"]>=box["y"] and on["y"]+on["height"]<=box["y"]+box["height"]+1,f"{width}x{height}: the section in use is out of view")
+        expect(page.locator("#search").is_visible() and page.locator("#theme").is_visible() and not sideways(page),f"{width}x{height}: search, theme or width")
+    # Nothing to press stands under the notch or the home line of a phone on its side.
+    page.set_viewport_size(dict(width=844,height=390)); device = page.context.new_cdp_session(page); device.send("Emulation.setSafeAreaInsetsOverride",dict(insets=dict(left=47,right=47,bottom=21))); picture(page,"orbit-notch-844")
+    under = page.evaluate("[...document.querySelectorAll('button')].map(n=>[n.textContent,n.getBoundingClientRect(),getComputedStyle(n).position]).filter(([,b])=>b.width&&(b.left<47||b.right>innerWidth-47)).map(x=>x[0])"); expect(not under,f"under the notch: {under}")
+    low = page.evaluate("document.querySelector('#tabs').getBoundingClientRect().bottom"); expect(low<=390-21,f"the sections reach under the home line: {low}")
+    device.send("Emulation.setSafeAreaInsetsOverride",dict(insets={}))
+    # What is wrong and what is unknown are both told in words, in every section.
+    page.set_viewport_size(dict(width=1440,height=900)); tab(page,"Work").click()
+    page.evaluate("showStatus({overall:'attention',sources:[],alerts:[{level:'problem',text:'backup-box: disk is 97% full'},{level:'unknown',text:'No current reading from sample-pc'}]},null,null)")
+    said = page.locator("#status").inner_text(); expect("Alert: backup-box: disk is 97% full" in said and "Unknown: No current reading from sample-pc" in said and page.locator("#status p").last.is_visible(),f"Work says only: {said}")
+    # Search offers the menu's command, whichever way the menu stands.
+    for word in ("Fold menu","Unfold menu"):
+        page.keyboard.press("Control+k"); page.fill("#find-text","fold menu"); expect(page.locator("#found").get_by_text(word,exact=True).count()==1,f"search does not offer {word}"); page.keyboard.press("Enter")
+    comes(lambda:page.evaluate("performance.now()-shutAt>500"),True)      # a click right after search closes is ignored on purpose
     # A phone: the bar below, and the name above leads back from an app.
     page.set_viewport_size(dict(width=390,height=844)); section(page,"Apps","Finance"); expect("Finance" in crumb() and page.locator("#crumb").is_visible(),"the phone does not name the app"); picture(page,"orbit-app-390")
+    # The line that says what is real is never drawn over the name.
+    for width in (320,390):
+        page.set_viewport_size(dict(width=width,height=844)); page.evaluate("()=>{document.querySelector('.tag').textContent='Live readings · Controls simulated · Chat is real · and more, on three lines at least'}"); high = page.evaluate("[document.querySelector('.tag').getBoundingClientRect().top,(r=>{r.selectNodeContents(document.querySelector('#home'));return Math.max(...[...r.getClientRects()].map(b=>b.bottom))})(document.createRange())]")
+        expect(high[0]>=high[1]-1,f"{width}: the header's line starts at {high[0]:.0f}, the name ends at {high[1]:.0f}"); picture(page,f"orbit-tag-{width}")
     page.click("#home"); expect(comes(lambda:page.evaluate("tab"),first)==first,"the phone's name does not lead back")
     # ORB-3 and ORB-16: nothing of the frame that names a place stays after signing out.
     section(page,"Apps","Finance"); page.click("#disconnect"); expect(not page.locator("#tabs button").count() and crumb()=="" and page.evaluate("!document.body.classList.contains('inapp')"),"the frame stays after signing out")
