@@ -72,6 +72,7 @@ SPECS = {
     'process/specs/FIN-08.md': ('df4a2a3a749e', 'FIN-08 v2', {'PACE-1','PACE-2','PACE-3','PACE-4','PACE-5','PACE-6','PACE-7'}),
     'process/specs/FIN-09.md': ('73c79275828f', 'FIN-09 v1', {'PACEVIEW-1','PACEVIEW-2','PACEVIEW-3','PACEVIEW-4','PACEVIEW-5','PACEVIEW-6'}),
     'process/specs/SUBS-01.md': ('90c26f90de82', 'SUBS-01 v2', {'SUBS-1','SUBS-2','SUBS-3','SUBS-4','SUBS-5','SUBS-6','SUBS-7'}),
+    'process/specs/SUBS-02.md': ('e84a4f2e9130', 'SUBS-02 v1', {'SUBSVIEW-1','SUBSVIEW-2','SUBSVIEW-3','SUBSVIEW-4','SUBSVIEW-5','SUBSVIEW-6','SUBSVIEW-7'}),
     'process/specs/FIN-05.md': ('ebaecbf3a576', 'FIN-05 v1', {'FINVIEW-1','FINVIEW-2','FINVIEW-3','FINVIEW-4','FINVIEW-5','FINVIEW-6','FINVIEW-7'}),
     'process/specs/SIGN-01.md': ('ebaecbf3a576', 'SIGN-01 v1', {'SIGN-1','SIGN-2','SIGN-3','SIGN-4','SIGN-5','SIGN-6'}),
     'process/specs/CHAT-01.md': ('ebaecbf3a576', 'CHAT-01 v1', {'CHAT-1','CHAT-2','CHAT-3','CHAT-4','CHAT-5','CHAT-6','CHAT-7'}),

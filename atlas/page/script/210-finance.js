@@ -106,7 +106,7 @@ function drawFin(){
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
  const copy=el('p',''),about=facts([['Brought into Atlas',d.imported?new Date(d.imported).toLocaleString():'not known'],['That app’s last bank update',synced?dayText(synced)+', '+oldText(synced):'not known'],['Newest transaction',newest?dayText(newest):'none']]);top.append(big,copy,about);fin.copy=[copy,about.children[1]?.children[0],true];finCopy()
  if(refused)top.append(el('p','Your private settings are not used, because one cannot be read. '+refused))
- finBox.replaceChildren(fin.note,finTold(),top,...finPace(f,newest),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
+ finBox.replaceChildren(fin.note,finTold(),top,...finPace(f,newest),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest),finSubs(newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
  if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
  if(at)[...finSpots()].find(([,key])=>key===at)?.[0].focus({preventScroll:true})
 }

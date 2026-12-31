@@ -51,9 +51,9 @@
 
   // ---- Which rows ----
 
-  const merchantOf = (row) => merchantKey({ counterparty: normalizeText(row.counterparty), description: row.description });
+  const merchantOf = (row) => merchantKey({ counterparty: normalizeText(row.counterparty), description: row.description }).trim();
 
-  function readCharges({ older, settings, transactions, today }, items, loans, dismissed, never) {
+  function readCharges({ older, settings, transactions, today }, items, loans, never) {
     const learned = older.buildLearnedCategoryRules(transactions, settings), groups = new Map(), refunds = [];
     const texts = [...new Set(items.filter((item) => !item.matchAmount).map((item) => normalizeText(item.match)))].filter((text) => text && !isTooGeneral(text)).sort((a, b) => b.length - a.length);
     const isLoan = (cents, text) => loans.some((item) => (item.matchAmount || !isTooGeneral(normalizeText(item.match))) && commitmentMatches(item, normalizeText(item.match), cents / 100, text));
@@ -65,7 +65,7 @@
       const entered = cents > 0 && kind === "transfer" && items.some((item) => commitmentMatches(item, normalizeText(item.match), cents / 100, text));   // such as a rent
       if (cents > 0 && (kind !== "expense" && !entered || isLoan(cents, text))) continue;
       if (!merchant) { if (cents > 0) nameless++; continue; }
-      if (dismissed.has(merchant) || NEVER.test(merchant) || never?.test(merchant)) continue;
+      if (NEVER.test(merchant) || never?.test(merchant)) continue;
       // What the owner entered finds its charges also under another name of the merchant.
       const found = texts.find((one) => text.includes(one)), key = found ? `=${found}` : merchant;
       if (cents < 0) { refunds.push({ key, cents: -cents, date: row.date }); continue; }
@@ -279,7 +279,7 @@
       perYear: dollars(cents * pace.times), perMonth: dollars(Math.round(cents * pace.times / 12)),
       changes: changes.map((change) => ({ date: change.date, from: dollars(change.from), to: dollars(change.to) })),
       rise: rose ? { from: dollars(before.cents), to: dollars(last.cents), since: up?.date || last.date, percent: percent(before.cents, last.cents), perYear: dollars((last.cents - before.cents) * pace.times) } : null,
-      entered: item ? { name: item.name, amount: item.amount, decision: item.decision } : bill ? { name: bill.name, amount: bill.amount, decision: "keep" } : null,
+      entered: item ? { name: item.name, amount: item.amount, everyMonths: item.everyMonths, decision: item.decision } : bill ? { name: bill.name, amount: bill.amount, everyMonths: 1, decision: "keep" } : null,
       ids: charges.map((charge) => charge.id), reasons: [] } };
   }
 
@@ -320,8 +320,10 @@
     const unknown = [...unknownSpending, ...(unknownSpending.length || through ? [] : ["No posted transaction is here."])], doubts = [...old, ...tooMany];
 
     const work = () => {
-      const { groups, nameless } = readCharges(base, items, entered.filter((item) => item.kind === "loan"), dismissed, lists.neverBills);
-      const all = [...groups.values()].flatMap(seriesOf).map((series) => describe(series, items, bills, through))
+      const { groups, nameless } = readCharges(base, items, entered.filter((item) => item.kind === "loan"), lists.neverBills);
+      const all = [...groups.values()].flatMap(seriesOf)
+        // One charge can have had several names. The owner leaves it out by any of them.
+        .filter(({ charges }) => !charges.some((charge) => dismissed.has(charge.merchant))).map((series) => describe(series, items, bills, through))
         .sort((a, b) => b.value.perYear - a.value.perYear || a.value.name.localeCompare(b.value.name) || a.value.id.localeCompare(b.value.id));
       findReasons(all, base, first, through);
       if (nameless) doubts.push(issue("nameless", `${nameless} purchase(s) have no name and cannot be told apart.`));
