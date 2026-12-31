@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-Eleven tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Eight look after an installed Atlas:
+Twelve tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Nine look after an installed Atlas:
 
 | Program | What it does | Exact lines |
 |---|---|---|
@@ -14,6 +14,7 @@ Eleven tools. One reads the Windows desktop and says what is ready. One rehearse
 | desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off. A night off stays quiet | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
 | nextdns_reporter.py | Sends NextDNS's lookup and blocked counts to the Network page, with a sign-in that can only send readings | [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) |
 | allowance_reader.py | Reads what is left of the Claude and Codex allowance from their own programs and sends it to the fuel gauge | [HOST.md section 14](../HOST.md#14-read-the-ai-allowance-by-itself) |
+| updater.py | Installs a newer version of main after a backup and a trial on a copy, and goes back if it does not work. At a press, or by itself once the owner allows it | [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) |
 
 None installs anything on a real computer.
 
@@ -77,7 +78,7 @@ Whether a stutter was felt and the 48 hours of normal use still need a person.
 
 ## Follow main by itself
 
-`updater.py` keeps the installed Atlas on the newest main, once the owner allows it. How to set it up, what it leaves to you and how to remove it is in HOST.md section 14. test_updater_docker.py does real updates of a made-up Atlas, with `ATLAS_NEEDS_UPDATES=1` and Docker.
+`updater.py` keeps the installed Atlas on the newest main, once the owner allows it. How to set it up, what it leaves to you and how to remove it is in [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main). test_updater_docker.py does real updates of a made-up Atlas, with `ATLAS_NEEDS_UPDATES=1` and Docker.
 
 ## If something stops half way
 
