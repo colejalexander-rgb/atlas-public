@@ -129,7 +129,7 @@ What to press, once Serve runs and the phone's identity exists (section 3):
 Off by default. It works only at the https address, never at 127.0.0.1. Try it with sample data first, and switch it on for real use only with the owner's yes.
 
 1. In the PowerShell window that starts Atlas, enter `$env:ATLAS_PASSKEYS = "on"` after the lines for the owner token and the Tailscale name. On Linux, and in the installed copy of section 6, add the line `ATLAS_PASSKEYS=on` to .env in the atlas folder instead, so that it is still set after an update. Then start with the same `docker compose` line as before, ending in `up --build -d --wait`. `restart` is not enough: it keeps the old settings. `http://127.0.0.1:8876/v1/passkeys/ready` then says true.
-2. On the desktop, open the https address and sign in with the owner token. Open **Records**, name the desktop under **Devices that can sign in** and press **Add this device**. Windows Hello asks for you.
+2. On the desktop, open the https address and sign in with the owner token. Open **Settings**, name the desktop under **Devices that can sign in** and press **Add this device**. Windows Hello asks for you.
 3. Press **Make a code for another device**. On the phone, open the same address, choose **Add this device**, and type the code and a name. Face ID asks for you.
 4. From now on press **Sign in with Face ID or Windows Hello**. Reloading the page asks again.
 
@@ -169,7 +169,7 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 
 Once Atlas runs, the owner can also change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** there downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. It is in no backup, and deleting it does no harm.
 
-For the list of local jobs (JOB-22) the settings need a `local` part. In atlas/, run `python job_search_import.py --settings FILE.json --local EXAMPLE.yaml PROFILE.yaml`, with the older app's config/profile.example.yaml and then the owner's profile.yaml. It needs PyYAML (`python -m pip install pyyaml`), only reads those two and writes the part into FILE. Then save FILE with `--settings FILE.json --url ADDRESS --replace-settings`. Before going back to a version older than JOB-22, save the settings without that part: such a version refuses settings that have it, and then fetches nothing. The local jobs Atlas found stay. If the older app's next copy is then refused because of them, run it once with `--update`.
+For the list of local jobs (JOB-22) the settings need a `local` part. The owner can start and change one on the page, in Job Search under **Settings**, **Local jobs** (JOB-26). To take the older app's own instead, in atlas/, run `python job_search_import.py --settings FILE.json --local EXAMPLE.yaml PROFILE.yaml`, with the older app's config/profile.example.yaml and then the owner's profile.yaml. It needs PyYAML (`python -m pip install pyyaml`), only reads those two and writes the part into FILE. Then save FILE with `--settings FILE.json --url ADDRESS --replace-settings`. Before going back to a version older than JOB-22, save the settings without that part: such a version refuses settings that have it, and then fetches nothing. The local jobs Atlas found stay. If the older app's next copy is then refused because of them, run it once with `--update`.
 
 Atlas then fetches every 12 hours. An employer on Workday is asked about once a day. To switch it off, remove the line and use the same `up` line. What was fetched stays.
 
@@ -383,7 +383,7 @@ After the owner says yes, the installed Atlas can show the real state of the des
 
 For 15 minutes after a start, a service that does not run yet is left out instead of being called stopped. Atlas also waits a quarter of an hour after its own start, or after the computer wakes, before it tells of a reading that stopped while it was off or asleep. After a shutdown with Fast Startup, Windows says it has been up since before the night, and the program then takes a pause of over 15 minutes between its runs as the start.
 
-To switch it off: `Disable-ScheduledTask "Atlas status"`, or `Unregister-ScheduledTask "Atlas status"` to remove it. To take its access away too, revoke status-reporter-1 under **List identities**, and remove desktop on **Status**, or it stays there with no current reading. After a restore the reporter needs a new sign-in with a new name, because a restore signs every one of them out: repeat step 2 with `status-reporter-2`. Its log says so.
+To switch it off: `Disable-ScheduledTask "Atlas status"`, or `Unregister-ScheduledTask "Atlas status"` to remove it. To take its access away too, revoke status-reporter-1 under **List identities** in **Settings**, and remove desktop on **Status**, or it stays there with no current reading. After a restore the reporter needs a new sign-in with a new name, because a restore signs every one of them out: repeat step 2 with `status-reporter-2`. Its log says so.
 
 ## 10. Alerts on your iPhone
 
@@ -391,7 +391,7 @@ Atlas can ring on the iPhone when something breaks. It needs iOS 18.4 or later, 
 
 1. In Safari on the iPhone open Atlas's https address. Press Share, which may be behind the three dots, then **Add to Home Screen**. If it shows **Open as Web App**, leave that on.
 2. Open Atlas from the new icon and sign in there. That sign-in is separate from Safari's. If Face ID is refused, add the phone again there with a code from another device, as under [Face ID and Windows Hello](#face-id-and-windows-hello).
-3. On **Status**, under **Alerts on this phone**, press **Turn on alerts** and allow it.
+3. In **Settings**, under **Alerts on this phone**, press **Turn on alerts** and allow it.
 4. Press **Send a test alert**. It should arrive within seconds, also with the phone locked.
 
 A new problem rings within about a minute of being noticed. What is over, or no longer checked, arrives without a sound. Several at once are one message. If Apple cannot be reached, Atlas tries for six hours. An older notice is not sent, so after a night off there is no pile of old ones. What was told about sample data never rings.
@@ -560,5 +560,21 @@ Atlas's fuel gauge believes a reading of the Claude or Codex allowance for one h
    `$HOME\AtlasAllowance\log.txt` has one line for each run, with the reason when something could not be read. After an hour without a reading the gauge, when it is on, holds agents back and says that its reading is old. You can still type one in.
 
 To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, and revoke allowance-reader-1 under **List identities**. After a restore repeat step 2 with a new name, such as `allowance-reader-2`.
+
+## 15. Let agents work with Claude
+
+After the owner says yes, a Software Developer and a Code Reviewer can do small jobs on Atlas's own code with the real Claude, inside your plan. One program does the whole setup in one sitting of about half an hour, most of it waiting. It says each step first and asks before anything is switched on. The rules are in [TEAM-03](process/specs/TEAM-03.md).
+
+1. In Docker Desktop open Settings, Resources, set **Memory limit** to **4 GB** and press **Apply & restart**. Wait until Atlas opens again.
+2. Open `C:\Atlas\install` and double-click **Connect-Agents.cmd**. The first time it builds the sandbox, which can take a quarter of an hour.
+3. When it shows an address, open it, sign in with the Claude subscription, allow it, and paste the code back into the window. Nobody else types that code.
+4. If Claude Code is not on Windows yet it asks to install it, and then opens the browser for a second sign-in. The first sign-in can only ask Claude. The second lets Atlas see how much of your week is left, and without that figure nothing real starts. Compare the figure it shows with your usage page.
+5. Check that extra paid usage is off in the account's settings, then type `yes`. The first job starts by itself. Watch it under **Agents**.
+
+If it stops, it says what is missing. Put that right and double-click it again: what is done stays done. After a restore do the same, because a restore signs the loop out. It asks for your `yes` again. When Atlas says that Claude did not take the sign-in, `python install/connect_agents.py --sign-in` makes a new one.
+
+`python install/connect_agents.py --look` says how things stand, also when an update of Atlas needs step 2 once more. **Stop all work** in Atlas ends what runs at once. `python install/connect_agents.py --off` takes everything back. To end the sign-in at Claude as well, remove it in the account's settings on claude.ai.
+
+Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

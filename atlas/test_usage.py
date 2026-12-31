@@ -95,6 +95,12 @@ class Lines(ApiCase):
         with patch.object(usage,"built_snapshot",return_value=built):
             self.assertEqual((self.code()["revision"],self.code()["built"]),(made["revision"],"b"*12))
         with patch.object(usage,"built_snapshot",return_value=dict(built,at=made["at"]+1)): self.assertEqual(self.code()["revision"],"b"*12)
+    def test_the_areas_arrive_only_when_they_fit_the_trend(self):
+        self.send(areas=["Tests","Atlas core"],split=[[0,0],[3,4]])
+        self.assertEqual((self.code()["areas"],self.code()["split"]),(["Tests","Atlas core"],[[0,0],[3,4]]))
+        for bad in (dict(areas=["Tests"]),dict(split=[[0],[1]]),dict(areas=["Tests"],split=[[1]]),dict(areas=["Tests"],split=[[1,2],[1,2]]),
+                    dict(areas=["<b>"],split=[[0],[1]]),dict(areas=["Tests"],split=[[0],["7"]]),dict(areas=["Tests"]*21,split=[[0]*21]*2)):
+            self.send(code=422,**bad)
     def test_only_a_reader_with_live_readings_on_and_only_numbers(self):
         self.send("maker",403)
         for bad in (dict(revision="main"),dict(trend=[]),dict(trend=[[0,"7"]]),dict(trend=[[0,1]]*201),dict(rows=[["<b>",1,1,1]]),dict(at=5_000_000_000),dict(extra=1),dict(days=[["9999-99-99",1]])):

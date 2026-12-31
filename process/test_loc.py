@@ -39,6 +39,48 @@ class Credits(unittest.TestCase):
         self.assertEqual(kept, seed['trend'][-1][1])
         self.assertEqual(kept, sum(seed['added'].values()) - sum(seed['removed'].values()))
 
+    def test_a_file_is_placed_by_its_path(self):
+        places = {'Tests':('atlas/test_bank.py','atlas/smoke_fuel.py','atlas/api_case.py','finance/test_plan.js','gigcheck/browser-test.js','monitoring/test.mjs'),
+            'Documentation':('SPEC.md','atlas/README.md','Human Read-Me/1-What-Is-Atlas.md','process/specs/DEV-02.md'),
+            'Atlas core':('atlas/app.py','atlas/gate.py','atlas/page/script/110-agent-job.js','atlas/page/style/100-charts.css'),
+            'Job Search':('atlas/job_fetch.py','jobs/local.py','atlas/page/script/203-jobapply.js','atlas/adapters/jobsearch/gate.py'),
+            'Finance':('atlas/bank.py','finance/plan.js','atlas/page/script/216-loans.js','atlas/page/style/070-finance.css'),
+            'Income experiments':('atlas/income.py','experiments/lab.py','atlas/page/script/195-income.js'),
+            'Burble':('atlas/burble_weather.py','burble/weather.js'),'GigCheck':('atlas/gig.py','atlas/page/script/240-forecast.js'),
+            'Tools and setup':('install/updater.py','process/loc.py','verify.py','.github/x.sh'),
+            'Not sorted yet':('newapp/main.py','loose.py')}
+        for name, paths in places.items():
+            for path in paths:
+                self.assertEqual(loc.area(path), name, path)
+
+    def test_every_file_of_the_repository_has_a_place(self):
+        import subprocess
+        root = loc.Path(__file__).resolve().parents[1]
+        if not (root/'.git').exists():
+            self.skipTest('needs a checkout')
+        paths = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().split('\0')
+        counted = [p for p in paths if p.endswith(loc.KINDS) and not p.startswith('Human Read-Me/') or p.endswith('.md')]
+        self.assertEqual([p for p in counted if loc.area(p) == loc.UNSORTED], [],
+                         'Add the folder of each to AREAS in process/loc.py, under the area it belongs to')
+
+    def test_each_point_has_its_areas(self):
+        seed = dict(commit='s', added={'A':2}, removed={'A':0}, trend=[[5,0],[10,2]], files={'atlas/a.py':[['A',2]]},
+                    areas=['Atlas core','Documentation'], split=[[0,0],[2,7]])
+        data = loc.report([('#1','B','b',[('finance/plan.js','@@ -0,0 +1 @@\n+x'),('atlas/test_a.py','@@ -0,0 +1,3 @@\n+x\n+y\n+z')],20,5),
+                           ('#2','B','c',[('finance/plan.js','rename from atlas/a.py')],30,-2)], seed)
+        self.assertEqual(data['areas'], ['Tests','Documentation','Finance','Atlas core'])
+        self.assertEqual(data['split'], [[0,0,0,0],[0,7,0,2],[3,12,1,2],[3,10,2,0]])
+        # Everything but the documentation adds up to the total above the chart.
+        self.assertEqual([sum(x)-x[1] for x in data['split']], [n for _, n in data['trend']])
+
+    def test_the_kept_areas_add_up(self):
+        import json
+        seed = json.loads(loc.SEED.read_text(encoding='utf8'))
+        self.assertEqual(len(seed['split']), len(seed['trend']))
+        self.assertLessEqual(set(seed['areas']), set(loc.NAMES))
+        docs = seed['areas'].index('Documentation')
+        self.assertEqual([sum(x)-x[docs] for x in seed['split']], [n for _, n in seed['trend']])
+
     def test_long_histories_stay_small(self):
         trend = [[n, n] for n in range(5000)]
         short = loc.thin(trend)
@@ -53,6 +95,10 @@ class Credits(unittest.TestCase):
         self.assertLessEqual(len(data['trend']), loc.POINTS)
         self.assertEqual([n for _, n in data['days']], [12*day for day in range(1, 51)])
         self.assertEqual(data['days'][:2], [('1970-01-01', 12), ('1970-01-02', 24)])
+        # The areas are thinned with the trend, so each point keeps its own.
+        self.assertEqual([sum(x) for x in data['split']], [n for _, n in data['trend']])
+        old = loc.report([], dict(commit='s', added={}, removed={}, trend=[[1,1]], files={'a.py':[['A',1]]}))
+        self.assertEqual([k for k in ('areas','split') if k in old], [], 'A kept history without areas shows the chart alone')
 
     def test_full_git_walk(self):
         import json
@@ -87,3 +133,15 @@ class Credits(unittest.TestCase):
                     kept.write_text(json.dumps(dict(seed, commit=commit)))
                     with patch.object(loc, 'SEED', kept):
                         self.assertEqual(loc.count()['rows'], rows)
+            # Documentation is added up merge by merge. The joined guide repeats its chapters, so it is left out.
+            Path(tmp, 'Human Read-Me').mkdir()
+            Path(tmp, 'notes.md').write_text('a\nb\nc\n')
+            Path(tmp, 'Human Read-Me', 'Complete-Guide.md').write_text('a\n')
+            run('add', '.')
+            run('commit', '-qm', 'notes')
+            Path(tmp, 'notes.md').write_text('a\n')
+            run('commit', '-qam', 'shorter')
+            with patch.object(loc, 'git', run), patch.object(loc, 'SEED', Path(tmp, 'none')):
+                data = loc.count()
+                self.assertEqual([row[-1] for row in loc.history('HEAD')], [0, 0, 0, 3, -2])
+                self.assertEqual((data['areas'][-2:], data['split'][-1][-2:], data['trend'][-1][1]), (['Documentation', 'Not sorted yet'], [1, 2], 2))

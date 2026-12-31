@@ -223,7 +223,7 @@ def apply(result,start_day,at,zone,hide,second=False,short=None):
         if lost := shape.emptied(files,new)[0]: raise shape.Problem(f"The bank's answer would empty what Atlas holds: {', '.join(lost)}")
         reads = bank_reads.load(about(c)[1],day(at))
         answered = bank_reads.full(files,result,start_day,day(at),reads,not second)
-        reads,said,left = bank_reads.settle(files,new,result,answered,start_day,day(at),reads,bank_reads.reach(result,start_day) if second else start_day,
+        reads,said,left = bank_reads.settle(files,new,result,answered,start_day,day(at),reads,bank_reads.reach(files,result,start_day,answered) if second else start_day,
             summary.pop("left",()),summary.pop("double",()))
         if short: said.append(f"Asking the bank further back did not work. {short}")
         ledger.keep(c,rows,kept)

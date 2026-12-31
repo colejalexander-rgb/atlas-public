@@ -54,6 +54,10 @@ def browser(safari=False):
         finally: b.close()
 
 PATIENCE = 20      # seconds. GitHub's computers can stand still for longer than eight
+# What is wrong on a page of Job Search: buttons and fields under 44 px, words that are cut off, and controls without a name.
+SMALL = "[...document.querySelectorAll('#jobday button,#jobday summary,#jobday a,#jobday input,#jobday select,#hunt button,#hunt summary')].filter(n=>n.checkVisibility()&&(n.type==='checkbox'?n.closest('label'):n).getBoundingClientRect().height<43.5).map(n=>n.textContent||n.key)"
+CUT = "[...document.querySelectorAll('#jobday *,#hunt *')].filter(n=>n.checkVisibility()&&!n.closest('.jobline')&&n.scrollWidth>n.clientWidth+1&&!['inline','list-item'].includes(getComputedStyle(n).display)&&!['INPUT','SELECT','svg'].includes(n.tagName)).map(n=>n.className||n.tagName)"
+NAMELESS = "[...document.querySelectorAll('#jobday :is(input,select,textarea,button)')].filter(n=>n.checkVisibility()&&!n.labels?.length&&!n.ariaLabel&&!n.textContent.trim()).map(n=>n.key||n.tagName)"
 def comes(read,want,seconds=PATIENCE):
     """What read gives, once it is what is wanted or the time is up. For a page that is still redrawing."""
     end = time.time()+seconds
@@ -74,18 +78,29 @@ def looks(page,widths=WIDTHS):
     for width in widths:
         page.set_viewport_size({"width":width,"height":844})
         for theme in ("light","dark"):
-            if page.locator("body.light").count()!=(theme=="light"): page.click("#theme")
+            if page.locator("body.light").count()!=(theme=="light"): page.evaluate("does.theme()")      # its button is behind the menu in an app
             yield width,theme
 
 def tab(page,name):
     """The button for a section. On a phone some of them are behind More."""
     button = page.locator("#tabs").get_by_text(name,exact=True)
-    if not button.is_visible(): page.locator("#tabs .more").click()
+    if not button.is_visible(): page.click("#menu" if page.locator("#menu").is_visible() else "#tabs .more")
     return button
 
 def section(page,name,app=None):
     tab(page,name).click()
-    if app: page.locator("#apps").get_by_text(app,exact=True).click()
+    if app: open_app(page,app)
+
+def open_app(page,name):
+    """Another app, from the list under the name of the open one (FRAME-01)."""
+    page.locator("#apps").wait_for(state="attached")
+    if not page.locator("#apps").is_visible(): page.click("#apps-open")
+    page.locator("#apps").get_by_text(name,exact=True).click()
+
+def sign_out(page):
+    """In an app on a wide window it is behind the Atlas menu."""
+    if not page.locator("#disconnect").is_visible(): page.click("#menu")
+    page.click("#disconnect")
 
 def all_jobs(page):
     """Job Search's list of every posting. It opens on Today once it holds any."""

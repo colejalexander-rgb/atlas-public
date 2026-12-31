@@ -63,7 +63,7 @@ def applications(c,every,day,since):
         # Choosing "applied" again after another stage is how the owner corrects one.
         last = max((n for n,e in enumerate(a["events"]) if e["status"]=="applied"),default=0); events = [e for n,e in enumerate(a["events"]) if n>=last or e["status"]=="applied"]; reached = {e["status"] for e in events}
         answered,first = any(s in reached for s in ANSWERS),events[0]; new = first["sure"] and when(first["at"])>when(since)-timedelta(days=EARLY-1)
-        rows.append(dict(events=events,first_seen=seen,answered=answered,interview=bool(reached&{"interview","offer"}),new=new,early=new and not answered and a["open"],
+        rows.append(dict(id=a["id"],events=events,first_seen=seen,answered=answered,interview=bool(reached&{"interview","offer"}),new=new,early=new and not answered and a["open"],
             source="Jobs you added" if own&set(ids) else BOARDS.get(source) or ("Employers’ own sites" if source in job_sources.COMPANY else "Other sites"),
             resume=resumes.get(p["decided_on"] or p["id"]) or "",family=next((f for i in [a["id"],*ids] if (f:=known[i]["family"])),"")))
     return rows

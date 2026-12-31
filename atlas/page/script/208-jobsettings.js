@@ -3,7 +3,10 @@
 const setting={}
 const SETPARTS={
  limits:['Your limits','Pay, drive, years and titles',()=>limitBox(),()=>readLimits()],
+ towns:['Drive to each town','Minutes, and towns that are missing',()=>optBox('towns'),()=>loadOptions('towns')],
+ local:['Local jobs','Pay by the hour, and kinds of work',()=>optBox('local'),()=>loadOptions('local')],
  employers:['Employers','Whose jobs pages Atlas reads',()=>placesOf('employers'),()=>{loadPlaces();loadKnown()}],
+ hidden:['Hidden employers','Whose jobs are never picked',()=>hiddenBox(),()=>loadHidden()],
  searches:['Searches','Words for LinkedIn, Indeed and remote boards',()=>placesOf('searches'),()=>loadPlaces()],
  fetching:['Fetching','When Atlas looked, and what failed',()=>fetchBox,()=>loadFetch()],
  answers:['Answers for applying','What forms ask, and the follow-up note',()=>answerBox(),()=>loadAnswers()],

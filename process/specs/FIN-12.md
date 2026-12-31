@@ -43,3 +43,21 @@
 9. GAP-9. As version 1.
 
 **Known limits.** A second purchase of the same amount, within 10 days of an imported one that the bank itself no longer gives, is left out. So is one just after the end of an export when equal amounts come every week and the bank's answer begins late, because that looks like an export that is a week off. The list on the bank card shows them. An export that is off by more than 10 days, or by other days near its first and last day, can still count twice.
+
+## FIN-12 v3
+
+31 December 2026. The first long look on real records worked. It showed two ways in which days could be missing without a word. SimpleFIN says that an answer for more than 45 days may be cut short one day, and Atlas noticed that only if the answer said so. And a bank may keep fewer days for one account than for the others. Outcome, exclusions, data and rollback target are those of version 1.
+
+**Affected files.** atlas/bank_reads.py and the tests of atlas/bank.py.
+
+1. GAP-1. As version 1, but the longer answer counts as far back as its oldest row also without a notice, if that is more than a week after the day asked for and Atlas holds posted rows of the feed from between the two days.
+2. GAP-2. As version 1.
+3. GAP-3. As version 1.
+4. GAP-4. As version 1.
+5. GAP-5. As version 1. Also, when the longer answer begins later for one account than Atlas holds rows for, the days between are named for 30 days if there are more than 10 of them and more than in any other pause of that account. Atlas needs five days with rows to judge that. A pause between the end of an import and the start of the feed does not count. It does not ask for them again, because the bank has just been asked. When a break was longer than Atlas can ask for, the days named end where the account's rows begin again. If some rows came in between, the longest stretch without one is named.
+6. GAP-6. As version 2.
+7. GAP-7. As version 1.
+8. GAP-8. As version 1.
+9. GAP-9. As version 1.
+
+**Known limits.** An account that was simply not used for unusually long is named too. A hole from before this version is not looked for.

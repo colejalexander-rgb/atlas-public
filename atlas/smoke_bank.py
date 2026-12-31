@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.clock.set_fixed_time("2026-12-30T17:00:00Z"); sign_in(page,url)
     card,fin = page.locator("#bank"),page.locator("#fin"); text = lambda:card.inner_text() if card.is_visible() else ""; button = lambda name:card.get_by_role("button",name=name,exact=True); token = card.get_by_label("Setup token")
     again = lambda:(section(page,"Apps","Job Search"),section(page,"Apps","Finance"))
+    view = lambda name:page.locator(".apptabs").get_by_text(name,exact=True).click()
     def shows(words):
         ok = comes(lambda:words in text(),True); expect(ok,f"not shown: {words!r} in {text()!r}")
     def every(name,ready=lambda:None):
@@ -58,15 +59,15 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         page.set_viewport_size(dict(width=390,height=844)); expect(not page.evaluate(NAMELESS),f"{name}: a field without a label")
     def reached(*names):
         """Each of these gets the keyboard by Tab alone."""
-        page.locator("#apps button",has_text="Finance").focus(); seen = []
+        page.locator(".apptabs button",has_text="Settings").focus(); seen = []
         for _ in range(12): page.keyboard.press("Tab"); seen.append(page.evaluate("document.activeElement.labels?.[0]?.firstChild.textContent||document.activeElement.textContent"))
         expect(all(n in seen for n in names),f"the keyboard does not reach {names}: {seen}")
 
     # The bank's status cannot be read: the page is as before.
     bank.down = True; section(page,"Apps","Finance"); fin.get_by_text("No finance records are in Atlas yet").wait_for(); page.wait_for_timeout(300); expect(not card.is_visible() and "Connect your bank" not in fin.inner_text(),"a failed status shows: "+text())
     # A new owner, with no records yet.
-    bank.down = False; again(); shows("It cannot move money."); expect(token.get_attribute("type")=="password" and token.get_attribute("autocomplete")=="one-time-code","the token field")
-    comes(lambda:"Connect your bank above" in fin.inner_text(),True); expect("Connect your bank above" in fin.inner_text(),"the empty page: "+fin.inner_text())
+    bank.down = False; again(); page.locator(".apptabs").get_by_text("Settings",exact=True).click(); shows("It cannot move money."); expect(token.get_attribute("type")=="password" and token.get_attribute("autocomplete")=="one-time-code","the token field")
+    comes(lambda:"Connect your bank under Settings" in fin.inner_text(),True); expect("Connect your bank under Settings" in fin.inner_text(),"the empty page: "+fin.inner_text())
     link = card.get_by_role("link"); expect(link.get_attribute("href")=="https://bridge.simplefin.org" and link.get_attribute("rel")=="noopener noreferrer" and link.get_attribute("target")=="_blank","the link")
     every("not-connected"); reached("Open SimpleFIN Bridge","Setup token","Connect")
     button("Connect").click(); shows("Paste the setup token first."); expect(not bank.sent,"an empty token is sent")
@@ -80,16 +81,16 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     start,before = len(bank.gets),len(screens); page.wait_for_timeout(5000); seen = bank.gets[start:]; expect(2<=len(seen)<=3 and all(1.8<y-x<3 for x,y in zip(seen,seen[1:])),f"not every 2 seconds: {[round(y-x,2) for x,y in zip(seen,seen[1:])]}"); expect(len(screens)==before,"records are read while the sync runs")
     # Done: the records are read once.
     send(url,"ledger/import",request_id="one",records=json.dumps(RECORDS)); bank.state = joined(); shows("Bank data from 11:14 AM today"); shows("Last sync: 2 accounts, 14 new, 3 changed, 1 removed.")
-    fin.get_by_text("Paper Shop").first.wait_for(); seen = len(bank.gets); page.wait_for_timeout(2600); expect(len(screens)==before+1 and len(bank.gets)==seen,f"after the sync: {len(screens)-before} reads of the records, {len(bank.gets)-seen} of the status")
+    view("Overview"); fin.get_by_text("Paper Shop").first.wait_for(); seen = len(bank.gets); page.wait_for_timeout(2600); expect(len(screens)==before+1 and len(bank.gets)==seen,f"after the sync: {len(screens)-before} reads of the records, {len(bank.gets)-seen} of the status")
     expect("Atlas adds to these records from your bank." in fin.inner_text() and "does not update by itself" not in fin.inner_text(),"the line on where the records come from: "+fin.inner_text()[:300])
-    every("connected"); reached("Sync now","Disconnect")
+    view("Settings"); every("connected"); reached("Sync now","Disconnect")
     # A sync brings a row while something is typed in the search: the text and the keyboard stay.
     bank.sent.clear(); button("Sync now").click(); shows("Getting your bank data…"); expect(bank.sent[0][0]=="/sync" and button("Sync now").get_attribute("aria-disabled")=="true","the sync button")
     button("Sync now").click(force=True); expect(len(bank.sent)==1,"a second sync is asked for")
-    find = fin.get_by_label("Search by name",exact=False); find.fill("lantern"); find.focus(); more.append(1); bank.state = joined(); comes(lambda:"Lantern Fair" in fin.inner_text(),True)
+    view("Overview"); find = fin.get_by_label("Search by name",exact=False); find.fill("lantern"); find.focus(); more.append(1); bank.state = joined(); comes(lambda:"Lantern Fair" in fin.inner_text(),True)
     expect("Lantern Fair" in fin.inner_text() and find.input_value()=="lantern" and page.evaluate("document.activeElement.type")=="search",f"a redraw loses what was typed: {find.input_value()!r}")
     # A half typed token stays through a look at the status.
-    bank.state = status(); again(); token.fill("half"); token.focus(); page.evaluate("loadBank()"); page.wait_for_timeout(400); expect(token.input_value()=="half" and page.evaluate("document.activeElement.type")=="password","a redraw loses the typed token"); token.fill("")
+    view("Settings"); bank.state = status(); again(); token.fill("half"); token.focus(); page.evaluate("loadBank()"); page.wait_for_timeout(400); expect(token.input_value()=="half" and page.evaluate("document.activeElement.type")=="password","a redraw loses the typed token"); token.fill("")
     # Not yet allowed to sync again, warnings, and a refusal.
     bank.state = joined(sync_from="2026-12-30T17:03:00Z",summary=dict(accounts=3,added=0,changed=0,removed=0,missing=1,unsupported=1,warnings=["Example Bank asks you to sign in again at its own site. "+"x"*120,"One account was left out.","Second Checking: transactions from Dec 28, 2026 to Jan 8, 2027 may be missing."])); again(); shows("Sync can be used again at 12:03 PM."); shows("1 account missing, 1 not supported"); shows("Warning: One account was left out."); shows("Warning: Second Checking: transactions from Dec 28, 2026 to Jan 8, 2027 may be missing.")
     expect(button("Sync now").get_attribute("aria-disabled")=="true","sync before its time"); every("warnings")

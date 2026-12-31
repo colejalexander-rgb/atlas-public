@@ -83,5 +83,13 @@ class Syntax(unittest.TestCase):
         self.assertEqual(("none","10003:10003","atlas-atlas","never",True,["ALL"],["no-new-privileges:true"]),tuple(w[k] for k in ("network_mode","user","image","pull_policy","read_only","cap_drop","security_opt")))
         self.assertEqual([("words","/words")],[(v["source"],v["target"]) for v in w["volumes"]]); self.assertNotIn("made-up-",json.dumps(w))
         for k in ("environment","env_file","ports","privileged","devices","cap_add","pid","ipc"): self.assertFalse(w.get(k),k)
+    def test_the_loop_is_apart_and_only_there_when_named(self):
+        """TEAM-03, REAL-7."""
+        atlas = HERE.parent/"atlas"; files = (atlas/"compose.yaml","-f",str(atlas/"compose.desktop.yaml"),"-f",str(atlas/"compose.installed.yaml")); env = dict(whole=True,ATLAS_OWNER_TOKEN="made-up-"*5)
+        off,on = config(*files,**env),config(*files,"-f",str(atlas/"compose.agents.yaml"),**env); self.assertNotIn("agents",json.dumps(off)); self.assertNotIn("docker.sock",json.dumps(off))
+        self.assertEqual({"atlas","agents"},set(on["services"])); self.assertEqual(off["services"]["atlas"],on["services"]["atlas"],"nothing about Atlas's own container changes"); a = on["services"]["agents"]
+        self.assertEqual([("bind","/var/run/docker.sock",False),("volume","/work",False),("volume","/keys",True)],[(v["type"],v["target"],v.get("read_only",False)) for v in a["volumes"]]); self.assertEqual({"agents-keys":"atlas_agents-keys","agents-work":"atlas_agents-work","state":"atlas_state"},{k:v["name"] for k,v in on["volumes"].items()})
+        self.assertEqual(("atlas-agents","never",True,["ALL"],["no-new-privileges:true"]),tuple(a[k] for k in ("image","pull_policy","read_only","cap_drop","security_opt"))); self.assertNotIn("made-up-",json.dumps(a)); self.assertLessEqual(int(a["mem_limit"]),512*2**20)
+        for k in ("env_file","ports","privileged","devices","cap_add","pid","ipc","network_mode","depends_on"): self.assertFalse(a.get(k),k)
 
 if __name__=="__main__": unittest.main()

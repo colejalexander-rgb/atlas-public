@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
         page.on("pageerror",lambda e:errors.append(str(e))); page.on("console",lambda m:logged.append(m.text))
         def new(): page.phones.append(Phone(f"phone{len(page.phones)}{time.time_ns()}")); return page.phones[-1].keys()
         if agent==AGENT: page.expose_function("newKeys",new); page.add_init_script(f"({IPHONE})({json.dumps([home,able])})")
-        sign_in(page,url); page.card = page.locator("#push"); page.card.locator("h2").wait_for(); return page
+        sign_in(page,url,to="Settings"); page.card = page.locator("#push"); page.card.locator("h2").wait_for(); return page
     def shows(page,words):
         text = lambda:page.card.inner_text() if page.card.count() else ""
         ok = comes(lambda:words in text(),True); expect(ok,f"not shown: {words!r} in {text()!r}")
@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
 
     # On, by one press, with nothing sent from before.
     tell("From before is stopped"); page = device(); shows(page,"A lock screen shows the name of what broke"); every(page,"off")
-    press(page,"Turn on alerts"); shows(page,"Alerts are on. Send a test alert to see one."); page.get_by_text("Problems ring on your phone").wait_for(); expect(page.evaluate("window.pressed"),"the phone was not asked straight from the press")
+    press(page,"Turn on alerts"); shows(page,"Alerts are on. Send a test alert to see one."); section(page,"Status"); page.get_by_text("Problems ring on your phone").wait_for(); section(page,"Settings"); expect(page.evaluate("window.pressed"),"the phone was not asked straight from the press")
     expect(page.evaluate("window.given")==[True,list(push.unb64(push.public()))],"the key given to the phone"); [made] = push.status()["devices"]; phone = page.phones[-1]
     expect(made["id"]==page.evaluate("async e=>pushId({endpoint:e})",phone.endpoint)==push.name(phone.endpoint),"the phone and Atlas work out another id")
     expect(comes(lambda:page.evaluate("document.activeElement!==document.body"),True),"the keyboard lost its place")
@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
     # A real notice rings by itself, and the page says that it did.
     before = len(apple.asked); tell("Backup is stopped"); expect(comes(lambda:len(apple.asked),before+1)==before+1,"the notice was not sent")
     got = phone.open(apple.asked[-1].content)["notification"]; expect(got==dict(title="Atlas: a problem",body="Backup is stopped",navigate=f"https://{HOST}/",silent=False),f"the message {got}")
-    comes(lambda:bool(push.sent()),True); page.click("#connect"); page.get_by_text("Sent to 1 phone").wait_for(); expect(page.get_by_text("Shown here only",exact=True).count()==1,"the older notice was not sent")
+    comes(lambda:bool(push.sent()),True); page.click("#connect"); section(page,"Status"); page.get_by_text("Sent to 1 phone").wait_for(); expect(page.get_by_text("Shown here only",exact=True).count()==1,"the older notice was not sent"); section(page,"Settings")
     pc.click("#connect"); shows(pc,"iPhone"); shows(pc,"last sent"); every(pc,"computer-on")
 
     # Apple refuses: the reason, in words, and it goes on by itself.
@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
     late = []; idle.route("**/v1/push",lambda r:late.append((r,r.fetch())) if not late else r.continue_()); idle.evaluate("void showPush()"); comes(lambda:idle.evaluate("1") and bool(late),True)
     press(idle,"Turn on again"); shows(idle,"Alerts are on."); late[0][0].fulfill(response=late[0][1]); idle.wait_for_timeout(1000); shows(idle,"Send a test alert"); expect("no longer" not in idle.card.inner_text(),"a late answer was drawn"); idle.unroute("**/v1/push")
     # The session ends while a press waits. After signing in again the card is there.
-    held = []; idle.route("**/v1/push/test",held.append); press(idle,"Send a test alert"); comes(lambda:idle.evaluate("1") and bool(held),True); idle.click("#disconnect"); idle.fill("#token",TOKEN); idle.click("#connect"); idle.get_by_text("Signed in to Atlas").wait_for(); section(idle,"Status")
+    held = []; idle.route("**/v1/push/test",held.append); press(idle,"Send a test alert"); comes(lambda:idle.evaluate("1") and bool(held),True); idle.click("#disconnect"); idle.fill("#token",TOKEN); idle.click("#connect"); idle.get_by_text("Signed in to Atlas").wait_for(); section(idle,"Settings")
     held[0].abort(); shows(idle,"Send a test alert"); expect(idle.card.locator("button:disabled").count()==0,"dead buttons"); press(idle,"Turn off"); shows(idle,"Alerts are off on this phone.")
     # Atlas made itself a new key while the card was open: the next press uses the new one.
     kept = push.load(); push.file().unlink(); fresh = push.public(); push.save({**kept,"key":push.load()["key"]}); idle.clock.fast_forward(31000); idle.wait_for_timeout(500); press(idle,"Turn on alerts"); shows(idle,"Alerts are on.")

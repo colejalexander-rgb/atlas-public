@@ -2,7 +2,7 @@
 import json, re, os, shutil, sys, subprocess, tempfile, urllib.request
 from playwright.sync_api import sync_playwright
 from acceptance import serve
-from browser_case import tab
+from browser_case import tab, open_app
 HOST="atlas.example.ts.net"
 def private_view(pw):
     """The phone's private page, with the Tailscale name and headers simulated."""
@@ -139,7 +139,7 @@ with tempfile.TemporaryDirectory() as d:
             page.get_by_role("heading",name="Job Search",exact=True).wait_for()
             def every_app(page,*apps):
                 for name,seen in apps:
-                    page.locator("#apps").get_by_text(name,exact=True).click()
+                    open_app(page,name)
                     page.locator("#ws-content").get_by_text(seen).first.wait_for()
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), name+" scrolls sideways"
             every_app(page,("GigCheck","Check an offer"),("Finance","No finance records are in Atlas yet."),("Burble","No drop zones are in Atlas yet."),("Job Search","Atlas holds no Job Search records yet."))
@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory() as d:
             page.get_by_text("Create task that waits for the last one").click()
             page.get_by_text("Waiting for "+newest,exact=False).wait_for()
             # A limited sign-in is made on the page, shown once and works.
-            go("Records")
+            go("Settings")
             page.get_by_text("Add a limited sign-in").click()
             page.get_by_label("Name",exact=True).fill("sample-tablet")
             page.get_by_text("read: see status and records").click()

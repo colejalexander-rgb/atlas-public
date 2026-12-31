@@ -49,6 +49,8 @@ function showStatus(s,problem,device){
   return card
  })
  if(!problem&&device&&device.power)cards.push(desktopCard(device))
+ // An open app shows this as one word in its bar.
+ const chip=$('#state-open');chip.className=state;$('#state-now').textContent=headline[state]==='All reporting and healthy'?'Healthy':headline[state];chip.title=[...box.children].map(n=>n.textContent).join('\n')
  // Screen readers are told of every change here, so it is only drawn again when it says something else.
  const said=JSON.stringify([state,...[...box.children].map(n=>n.textContent)])
  if(statusBox.said!==said){statusBox.said=said;statusBox.replaceChildren(box)}
