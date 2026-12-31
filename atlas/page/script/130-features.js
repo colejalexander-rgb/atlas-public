@@ -105,7 +105,7 @@ function drawFeatures(always){
  if(held)[...featuresBox.querySelectorAll('button,summary')].find(n=>n.key===held)?.focus({preventScroll:true})
 }
 function dropFeatures(){growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
-function forgetFeatures(){dropFeatures();growth.busy=0;opened.clear()}
+function forgetFeatures(){dropFeatures();growth.busy=0;opened.clear();backForms.clear()}
 async function loadFeatures(){
  const current=session,mine=++growth.asked,old=()=>current!==session||mine!==growth.asked
  let d

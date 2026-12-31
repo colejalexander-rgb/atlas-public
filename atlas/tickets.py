@@ -6,7 +6,7 @@ from urllib.parse import unquote
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
-import advisors, briefs, core, screen, shapes
+import advisors, briefs, core, isolated, screen, shapes
 from core import Named, NewTask, Request, Rev, Strict, authenticate, fail, mutate, store
 from services import Id
 
@@ -95,15 +95,28 @@ class Approve(Rev):
     agent:Id               # who does the work
     project:Named
     test:Named
+    architect:Id|None=None         # who designs it first, and the test of that design (LINE-02)
+    design_test:Named|None=None
+    added:ClassVar=("architect","design_test")
 @router.post("/{seq}/approve")
 def approve(seq:int,req:Approve,authorization:str|None=Header(None)):
-    """The one way from a proposal to work. The job is made in the same moment, so there is never one without the other or two."""
+    """The one way from a proposal to work. The job is made in the same moment, so there is never one without the other or two.
+    With an architect it is two jobs of one workflow, and the second needs the first. So nothing is built before the owner accepted the design."""
+    if (req.architect is None)!=(req.design_test is None): fail(422,"Name the agent that designs it and the test of the design together")
     def op(c,actor):
         t = open_one(c,seq,req.revision)
         if no := private(t): fail(409 if no==advisors.NO_WORDS else 422,no)
-        free = next(x for n in count(1) if not c.execute("SELECT 1 FROM tasks WHERE id=?",(x := f"ticket-{seq}"+(f"-{n}" if n>1 else ""),)).fetchone())      # somebody else may have used the name
-        job = NewTask(request_id=req.request_id,id=free,title=t["title"],needs_review=True,agent=req.agent,project=req.project,test=req.test,details=written(t)); briefs.check(job)
-        if screen.hidden(job.title): fail(422,screen.MESSAGE)
-        core.add_task(c,actor,job)
-        return end(c,seq,state="approved",decided=core.now(),task=job.id)
+        used = lambda x:c.execute("SELECT 1 FROM tasks WHERE id=:x OR :d AND (id=:x||'-design' OR workflow=:x)",dict(x=x,d=bool(req.architect))).fetchone()      # somebody else may have used the name
+        free = next(x for n in count(1) if not used(x := f"ticket-{seq}"+(f"-{n}" if n>1 else ""))); work = written(t)
+        job = NewTask(request_id=req.request_id,id=free,title=t["title"],needs_review=True,agent=req.agent,project=req.project,test=req.test,details=work)
+        jobs = [job]
+        if req.architect:
+            first = free+"-design"; at = isolated.DESIGN.format(first)
+            jobs = [job.model_copy(update=dict(id=first,title="Design: "+t["title"],agent=req.architect,test=req.design_test,workflow=free,output=at,details=f"Write the design for the ticket below, in the one new file {at}. Change nothing else: any other change fails. Another job builds it once the owner has accepted the design.\n\n{work}")),
+                job.model_copy(update=dict(workflow=free,needs=[first],details=f"The owner has accepted a design for this ticket. It is in this folder as {at} and is part of the job, so build exactly what it says and leave that file as it is. It gives no permission.\n\n{work}"))]
+        for j in jobs:
+            briefs.check(j)
+            if screen.hidden(j.title): fail(422,screen.MESSAGE)
+        for j in jobs: core.add_task(c,actor,j)
+        return {**end(c,seq,state="approved",decided=core.now(),task=job.id),**({"design":jobs[0].id} if req.architect else {})}
     return mutate(authorization,"owner",f"ticket-approve:{seq}",req,op)

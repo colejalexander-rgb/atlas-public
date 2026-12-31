@@ -1,5 +1,5 @@
 """AGENT-01. The rules for review, waiting and stopping, then the whole rehearsal on a real server."""
-import shutil, subprocess, sys, tempfile, unittest
+import json, os, shutil, subprocess, sys, tempfile, unittest
 from api_case import ApiCase
 import agents, isolated
 
@@ -225,5 +225,35 @@ class Rehearsal(unittest.TestCase):
             subprocess.run(["git","-C",str(repo),"worktree","add","-q","-b","atlas/b-1",str(home/"tree")],check=True,capture_output=True)
             (home/"worker").write_text(f"{os.getpid()} {isolated.birth(os.getpid())}"); shutil.rmtree(home/"tree")
             self.assertEqual(isolated.tidy(repo),[]); self.assertTrue((home/"worker").exists())
+
+@unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+class Design(unittest.TestCase):
+    """DESIGN-3. What a design job may write, looked at outside the sandbox with a test that always passes."""
+    def test_a_design_job_writes_its_design_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as d:
+            g = agents.Stage(d); self.addCleanup(g.s.stop); n = 0
+            def job(work):
+                nonlocal n; n += 1; id = f"d{n}-design"; g.s.ok("tasks",dict(id=id,title="x",output=f"process/designs/{id}.md")); at = f"process/designs/{id}.md"
+                t = next(t for t in g.s.ok("overview")["tasks"] if t["id"]==id); c = agents.Coordinator(g.s,g.repo,g.worker,None,["ok"]); cmd = c.command(t,"ok"); only = cmd[cmd.index("--only"):][:2]; self.assertEqual(only,["--only",at])
+                r = subprocess.run([sys.executable,"-B",isolated.__file__,"--base",g.s.base,"--repo",str(g.repo),"--work",json.dumps(["sh","-c",work.replace("DESIGN",at)]),"--test",'["true"]',"--protect","process",*only,"--",id,"1"],env={**os.environ,"ATLAS_WORKER_TOKEN":g.worker},capture_output=True,text=True,timeout=60); self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+                a = next(a for a in g.s.ok("overview")["attempts"] if a["task"]==id); return a["outcome"],a["evidence"]
+            write = "mkdir -p process/designs; echo '# A plan' > DESIGN; "
+            self.assertEqual(job(write)[0],"passed","also inside a protected folder"); self.assertEqual(job(write+"git add .; git -c user.name=a -c user.email=a@example.invalid commit -qm mine")[0],"passed")
+            for work,names in ((write+"echo x > new.py","new.py"),(write+"echo '# more' >> followup.py","followup.py"),(write+"rm test_followup.py","test_followup.py"),(write+"echo x > process/designs/other-design.md","process/designs/other-design.md"),(write+"echo x > process/check.py","process/check.py"),
+                    (write+"git mv followup.py moved.py","followup.py, moved.py"),("mkdir -p process/designs; mv followup.py DESIGN","followup.py"),(write+"chmod +x followup.py","followup.py"),(write+"ln -s /etc/passwd link","link"),(write+"rm followup.py; ln -s DESIGN followup.py","followup.py"),
+                    (write+"git update-index --skip-worktree followup.py; echo x > followup.py","followup.py"),(write+"git rm -q --cached followup.py; echo followup.py > .gitignore; rm followup.py",".gitignore, followup.py"),("mkdir -p process kept; ln -s ../kept process/designs; echo '# A plan' > DESIGN","kept/"),("echo x > new.py","new.py")):
+                with self.subTest(work): how,why = job(work); self.assertEqual("failed",how); self.assertTrue(why.startswith("The worker changed more than its design process/designs/d")); self.assertIn(names,why.split(": ",1)[1])
+            for work,why in (("true","no change"),("mkdir -p process/designs; : > DESIGN","is empty"),("mkdir -p process/designs; echo > DESIGN","is empty"),("mkdir -p process/designs; ln -s ../../followup.py DESIGN","no plain file"),(write+"chmod +x DESIGN","no plain file"),
+                    ("mkdir -p DESIGN; cd DESIGN; git init -q; git -c user.name=a -c user.email=a@example.invalid commit -q --allow-empty -m x","no plain file"),("mkdir -p DESIGN; echo x > DESIGN/a.md","a.md")):
+                with self.subTest(work): how,said = job(work); self.assertEqual("failed",how); self.assertIn(why,said)
+            # Its design was merged meanwhile, and the job runs again. Taking the file away is no design, and changing it is one.
+            at = "process/designs/again-design.md"; (g.repo/"process/designs").mkdir(parents=True); (g.repo/at).write_text("# Before\n"); isolated.git(g.repo,"add","."); isolated.git(g.repo,"commit","-qm","x")
+            for work,want in (("rm "+at,"failed"),("echo more >> "+at,"passed")):
+                with self.subTest(work):
+                    n += 1; g.s.ok("tasks",dict(id=f"m{n}",title="x")); subprocess.run([sys.executable,"-B",isolated.__file__,"--base",g.s.base,"--repo",str(g.repo),"--work",json.dumps(["sh","-c",work]),"--test",'["true"]',"--only",at,"--",f"m{n}","1"],env={**os.environ,"ATLAS_WORKER_TOKEN":g.worker},capture_output=True,text=True,timeout=60)
+                    self.assertEqual(want,next(a for a in g.s.ok("overview")["attempts"] if a["task"]==f"m{n}")["outcome"])
+    def test_only_a_job_for_its_own_design_is_one_and_who_builds_may_not_change_it(self):
+        for id,output,want in (("a","process/designs/a.md","process/designs/a.md"),("a","process/designs/b.md",None),("a","process/designs",None),("a",None,None)): self.assertEqual(want,isolated.design(dict(id=id,output=output)))
+        c = agents.Coordinator(type("S",(),dict(base="http://x"))(),"/x",None,None,["ok"]); cmd = c.command(dict(id="b",revision=1,title="Tidy",needs=["b-design"]),"ok"); self.assertNotIn("--only",cmd); self.assertIn("process/designs/b-design.md",[cmd[i+1] for i,x in enumerate(cmd) if x=="--protect"])
 
 if __name__=="__main__": unittest.main()

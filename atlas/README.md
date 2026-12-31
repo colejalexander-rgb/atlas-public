@@ -40,6 +40,8 @@ The loop also brings Fable's questions to the pretend Claude (`asking.py`, [ADVI
 
 The loop also runs the Product Owner of Job Search (`owners.py`, [OWNER-01](../process/specs/OWNER-01.md)), at most once a day and only when something changed or its weekly look is due. It gets the text that `packs.py` makes from a fixed list of fields, on its input and without tools, and answers with a note, its own notes and, once a week, up to two tickets. A ticket becomes a job only when the owner approves it on the page (`tickets.py`), and only after a check against the private word list.
 
+A large ticket can become two jobs of one workflow ([LINE-02](../process/specs/LINE-02.md)): one writes a design, and one builds from it after the owner accepted it. A design job is one whose `output` is `process/designs/ID.md` with its own ID. `isolated.py --only` then fails every result that touches anything else, by what Git recorded and whatever the test says. The owner can also send a result back with words, which the next try is told (`reviews.py`, `agents.py`).
+
 The same agent can look at the direction of the job hunt once a week ([JOB-25](../process/specs/JOB-25.md)), which has a yes of its own. `job_drafts.py` keeps the drafts of an application ([JOB-24](../process/specs/JOB-24.md)): the owner asks for one, a worker would bring its text to the AI, and `claims.py` marks what the owner's own lines do not say. The loop does not fetch drafts yet. On the page, `210-jobdrafts.js` shows both: the draft where the owner applies, its facts and its yes under **Drafting** in Job Search's Settings, and the weekly look above what gets answers.
 
     python sample_work.py make /tmp/sample-repo

@@ -6,7 +6,7 @@ with the review scope cannot also hold task or worker, and the owner decides but
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
-import checks, core, rules, screen
+import briefs, checks, core, rules, screen
 from core import Hold, Request, Rev, add_columns, fail, match, mutate, stamp, task
 
 router = APIRouter(prefix="/v1/tasks")
@@ -18,6 +18,7 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS task_reviews(task TEXT NOT NULL, number INTEGER NOT NULL, reviewer TEXT NOT NULL, verdict TEXT NOT NULL,
         commit_id TEXT, evidence TEXT NOT NULL, at TEXT NOT NULL, epoch REAL NOT NULL, PRIMARY KEY(task,number))""")
     add_columns(c,"task_reviews",agent="TEXT")
+    c.execute("CREATE TABLE IF NOT EXISTS task_returns(task TEXT NOT NULL, number INTEGER NOT NULL, text TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(task,number))")      # the owner's words on a try (LINE-02)
 
 def setup(c,id,needed,wait):
     if wait and not needed: fail(422,"Only a task that asks for review waits between retries")
@@ -29,15 +30,18 @@ def verdict(c,id,number):
     row = c.execute("SELECT verdict FROM task_reviews WHERE task=? AND number=?",(id,number)).fetchone()
     return row and row[0]
 
+def returned(c,id):
+    """Whether the owner sent back the last try that ended."""
+    return bool(c.execute("SELECT 1 FROM task_returns WHERE task=:t AND number=(SELECT max(number) FROM attempts WHERE task=:t AND outcome NOT IN ('running','paused'))",dict(t=id)).fetchone())
 def details(c,id):
     """What stands between this task and its next step, worked out from the stored attempts and reviews."""
     needed,wait,cleared,ended,status = c.execute("SELECT needs_review,retry_wait,cleared,ended_reason,status FROM tasks WHERE id=?",(id,)).fetchone()
-    out = dict(needs_review=bool(needed),review=None,failures=0,retry_at=None,held=None,ended_reason=ended)
+    out = dict(needs_review=bool(needed),review=None,failures=0,retry_at=None,held=None,ended_reason=ended,sent_back=returned(c,id))
     if not needed or status=="cancelled": return out
     rows = c.execute("""SELECT a.number,a.outcome,a.recorded_at,CASE WHEN l.id IS NULL THEN 0 ELSE a.duration_ms END,r.verdict,r.epoch FROM attempts a
         LEFT JOIN worker_leases l ON l.task=a.task AND l.attempt=a.number   -- a typed-in attempt is recorded when it ends, and its duration is only a claim
         LEFT JOIN task_reviews r ON r.task=a.task AND r.number=a.number WHERE a.task=? AND a.outcome NOT IN ('running','paused') ORDER BY a.number DESC""",(id,)).fetchall()
-    if rows: out["review"] = rows[0][4] or ("waiting" if rows[0][1]=="passed" else None)
+    if rows and not out["sent_back"]: out["review"] = rows[0][4] or ("waiting" if rows[0][1]=="passed" else None)
     last = None
     for number,outcome,began,took,said,reviewed in rows:
         if number<=(cleared or 0) or (outcome=="passed" and said!="changes"): break
@@ -85,6 +89,21 @@ def review(id:str,req:Review,authorization:str|None=Header(None)):
         return task(c,id)
     return mutate(authorization,"review",f"review:{id}",req,op)
 
+class Back(Rev):
+    words:str=Field(min_length=1,max_length=1000)
+    digested:ClassVar=("words",)      # kept once, beside the try they are about
+@router.post("/{id}/send-back")
+def send_back(id:str,req:Back,authorization:str|None=Header(None)):
+    """The owner says what should be different in a result that waits, reviewed or not. The next try is told it. It is no failure: the owner has just looked, so nothing is held and nobody waits. The attempt limit still holds."""
+    text = briefs.lines(req.words)
+    if screen.hidden(req.words) or screen.secret(text): fail(422,screen.MESSAGE)
+    if not text: fail(422,"Say what should be different")
+    def op(c,actor):
+        if match(c,id,req.revision)["status"]!="review": fail(409,"Only a result that waits for a decision can be sent back")
+        c.execute("INSERT INTO task_returns SELECT task,max(number),?,? FROM attempts WHERE task=?",(text,core.now(),id))
+        c.execute("UPDATE tasks SET revision=revision+1,status='failed' WHERE id=?",(id,))      # a check still under way names the revision before, so its verdict is refused
+        return task(c,id)
+    return mutate(authorization,"owner",f"send-back:{id}",req,op)
 @router.post("/{id}/continue")
 def go_on(id:str,req:Rev,authorization:str|None=Header(None)):
     """The owner looked at a held task and lets it try again. The attempt limit still holds."""

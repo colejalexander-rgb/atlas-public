@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     task("passed","passed"); task("checked","passed",needs_review=True); task("closed"); send("tasks/closed/cancel",dict(revision=1)); task("fresh")
     page = b.new_page(viewport=dict(width=390,height=844)); errors = []; page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url); section(page,"Work")
     def rows(p): return {i.locator("span").first.inner_text():(i.locator("b").first.inner_text(),i.inner_text()) for i in p.locator("#ws-content .item:visible").all() if i.locator("span").first.inner_text()!="Automatic hold for games"}
-    seen = rows(page); want = {"Sample passed":("waits for you","Accept it or cancel it."),"Sample spent":("out of tries, needs you","1 try used. Allow one more or cancel it."),
+    seen = rows(page); want = {"Sample passed":("waits for you","Accept it, send it back or cancel it."),"Sample spent":("out of tries, needs you","1 try used. Allow one more or cancel it."),
         "Sample fresh":("not started","Not tried yet."),"Sample checked":("waits for a check","Someone else has to check it"),"Sample later":("last try failed","It can be tried again after "),"Sample retry":("last try failed","It can be tried again. 2 tries left."),"Sample closed":("cancelled","Not tried yet.")}
     expect(list(seen)==list(want),f"the order: {list(seen)}")
     for name,(state,why) in want.items(): expect(seen[name][0]==state and why in seen[name][1],f"{name}: {seen[name]}")
