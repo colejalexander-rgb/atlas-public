@@ -48,7 +48,7 @@ Paper prices are not sales. The test does not show how long an item sits, how of
 
 ## Rules for every experiment
 
-1. `lab.py` allows one experiment at the paper stage in the register.
+1. On paper at once: one that needs your time, and up to two that do not. The register in this folder holds only one.
 2. Question, continue rule and stop rule are written before the first number.
 3. A stopped experiment keeps its result. A clear no is worth having.
 4. There is no live stage. Real money, even a little, needs a new decision by Cole and a change to this folder.
