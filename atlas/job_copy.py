@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
-import core, job_records, screen
+import core, job_list, job_records, screen
 from core import Request, Strict, digest, fail, mutate
 from job_decisions import mine, touched
 from job_records import KINDS, PART, Moment
@@ -89,8 +89,11 @@ def left_the_copy(c,as_of,sure):
     # Before there was job_signs only last_seen says when a fetch saw it. It can be the older app's own, which waits two days at most.
     lost = [id for id, in c.execute(f"""SELECT p.id FROM job_postings p LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_signs s ON s.id=p.id
         WHERE coalesce(f.added,0)<>1 AND s.absent IS NULL AND coalesce(s.found,CASE f.added WHEN 0 THEN p.last_seen END,'')<? AND p.id NOT IN ({here})""",(since,))]
-    brought = c.execute(f"SELECT count(*) FROM ({here})").fetchone()[0]
-    if lost and not sure and (not brought or len(lost)>=FEW and 3*len(lost)>brought+len(lost)): return 0,back,len(lost)
+    if lost and not sure:
+        # Only an open posting without a decision can be hidden by mistake, so only those are counted, on both sides.
+        offered = {p["id"] for p in job_list.shown(c) if job_list.undecided(p) and not p["gone"]}
+        held = {id for id, in c.execute(here)}; hidden,brought = len(offered.intersection(lost)),len(offered&held)
+        if not held or hidden and not brought or hidden>=FEW and 3*hidden>brought+hidden: return 0,back,hidden or len(lost)
     c.executemany("INSERT INTO job_signs(id,absent) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET absent=excluded.absent",[(id,as_of) for id in lost])
     return len(lost),back,0
 
@@ -134,9 +137,14 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         only_fetched(c)
         ours,jobs,news,kept,both = mine(c),touched(c),not latest or as_of>=latest[0],0,0
         added,changed,first = 0,dict.fromkeys(KINDS,0),""
+        closed = dict(c.execute("SELECT id,closed FROM job_signs WHERE closed IS NOT NULL"))
         for kind,names in FIELDS.items():
             for id,data in c.execute("SELECT id,data FROM job_staged WHERE kind=? ORDER BY rowid",(kind,)):
-                new = json.loads(data); row = tuple(new[n] for n in names)
+                new = json.loads(data)
+                if kind=="postings" and new["active"] and id in closed:      # a fetch closed it. Open again only if the older app saw it later
+                    if new["last_seen"]<=closed[id]: new["active"] = 0
+                    else: c.execute("UPDATE job_signs SET closed=NULL WHERE id=?",(id,))
+                row = tuple(new[n] for n in names)
                 here = c.execute(f"SELECT {','.join(names)} FROM job_{kind} WHERE id=?",(id,)).fetchone()
                 # The older app's word counts only for a posting the owner has not touched in Atlas.
                 if (kind,id) in ours or kind in ("decisions","passes") and about(c,kind,new) in jobs:

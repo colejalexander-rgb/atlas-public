@@ -66,6 +66,17 @@ class Copies(ApiCase):
         said = self.bring(1,2,3,at=26,then=dict(accept_missing=True)); self.assertEqual((9,None),(said["left"],said.get("missing"))); self.assertEqual(([1,2,3],0),(self.seen(),self.find()["missing"]))
         said = self.bring(*range(1,13),at=27); self.assertEqual(9,said["back"]); self.assertEqual(4,self.bring(*range(1,9),at=28)["left"],"Four of twelve may go")
         self.send({},as_of="2026-12-29T10:00:00+00:00"); self.assertEqual(8,self.finish()["missing"]); self.assertEqual(8,len(self.seen()))
+    def test_decided_ones_do_not_hide_a_half_empty_copy(self):
+        """GONE-6. The example: 40 are decided and 20 open, and the copy lacks all 20."""
+        said = [decided(n,status="passed") for n in range(1,41)]
+        def copy(*held,at): self.send(dict(postings=many(*held),ratings=[fit(n) for n in held],decisions=said),as_of=day(at)); return self.finish(update=True)
+        copy(*range(1,61),at=25); self.assertEqual(20,copy(*range(1,41),at=26)["missing"]); self.assertEqual(20,len(self.picks()))
+        self.assertEqual(8,copy(*range(1,53),at=27)["missing"],"8 of 20 are too many")
+        self.assertEqual(6,copy(*range(1,55),at=28)["left"]); self.assertEqual(14,len(self.picks()))
+    def test_closed_ones_leave_with_the_copy_and_are_not_counted(self):
+        """GONE-4 and GONE-6. Ten were closed by a fetch, so nothing open is lost when the copy lacks them."""
+        self.bring(*range(1,13)); self.sql("UPDATE job_postings SET active=0 WHERE id>?",id(2)); self.assertEqual(12,len(self.seen())); self.assertEqual(10,self.bring(1,2,at=26)["left"])
+        self.assertEqual([1,2],self.seen()); self.assertEqual(("closed",day(26)),tuple(self.row(3)[k] for k in ("gone","absent"))); self.assertEqual([3],self.seen(words="garden 3"))
     def test_an_empty_copy_of_few(self):
         """GONE-6. A copy without any posting is never believed by itself, however few there were."""
         self.bring(1,2); self.send({},as_of=day(26)); self.assertEqual(2,self.finish()["missing"]); self.assertEqual([1,2],self.seen())
@@ -149,6 +160,38 @@ class Fetched(fetching.Fetching):
         for _ in range(job_fetch.ABSENT-1): self.fetch(86400); self.assertEqual(1,self.active(2))
         self.fetch(3600); self.assertEqual(1,self.active(2),"Twice on one day is one day"); self.fetch(86400); self.assertEqual((1,0),(self.active(1),self.active(2)))
         self.sites.has["workday"] = [1,dict(n=2,title="Seed Packer II")]; self.fetch(); self.assertEqual(1,self.active(2),"Listed again")
+    def theirs(self,seen,at=None):
+        """The older app's daily copy still calls the posting of the board searched by words active, and saw it last then."""
+        return self.brought(self.old(ident("workday",2),"sampleville:/job/2",source="workday",company="Sampleville Parks",title="Seed Packer II",dedupe_key="sampleville parks|seed packer ii|exampleton",
+            url="https://sampleville.wd5.myworkdayjobs.com/External/job/2",last_seen=job_fetch.moment(seen)),self.other(),at=at or self.clock+60)
+    def test_a_copys_older_date_closes_nothing_a_fetch_saw_yesterday(self):
+        """GONE-7. The example, on a board searched by words and on a remote one."""
+        old = self.clock-5*86400; self.theirs(old,self.clock); self.words(); self.sites.has["workday"] = [1,dict(n=2,title="Seed Packer II")]
+        for _ in range(job_fetch.ABSENT+1): self.fetch(86400); self.theirs(old)
+        self.sites.has["workday"] = [1]; self.fetch(86400); self.assertEqual(1,self.active(2)); self.assertEqual(job_fetch.moment(old),self.postings()[ident("workday",2)]["last_seen"],"The copy's date is kept as it was given")
+        for _ in range(job_fetch.ABSENT-2): self.theirs(old); self.fetch(86400)
+        self.assertEqual(1,self.active(2)); self.fetch(86400); self.assertEqual(0,self.active(2))
+    def test_the_same_on_a_remote_board(self):
+        far = lambda:self.brought(self.old(ident("jobicy",2),"2",source="jobicy",company="Far Nursery",title="Seed Packer II",dedupe_key="x",last_seen=T1),self.other(),at=self.clock+60)
+        far(); self.sites.has["jobicy"] = [1,dict(n=2,title="Seed Packer II")]; self.ready(only("jobicy")); self.fetch(40*86400); far()
+        self.sites.has["jobicy"] = [1]; self.fetch(86400); self.assertEqual(1,self.postings()[ident("jobicy",2)]["active"]); self.fetch(job_fetch.UNSEEN); self.assertEqual(0,self.postings()[ident("jobicy",2)]["active"])
+    def test_what_a_fetch_closed_stays_closed(self):
+        """GONE-10. The older app goes on calling it active, day after day, and saw it last before all those readings."""
+        old = self.clock; self.words(); self.theirs(old)
+        for _ in range(job_fetch.ABSENT): self.fetch(86400)
+        self.assertEqual(0,self.active(2))
+        for _ in range(3):
+            said = self.theirs(old); self.assertEqual((0,0),(self.active(2),said["changed"])); self.bring(); self.fetch(86400); self.assertEqual((0,0),(self.active(2),self.by(self.fetch())["Sampleville Parks (workday)"]["closed"]))
+        with contextlib.redirect_stdout(io.StringIO()),contextlib.closing(imp.Copy(self.copy)) as copy: self.assertTrue(imp.check(copy,self.http,OWNER)); self.assertEqual([],imp.differences(copy,lambda path:self.get("owner","job-search/"+path)))
+        self.sql("UPDATE job_postings SET title='Other' WHERE id=?",ident("workday",2))
+        with contextlib.closing(imp.Copy(self.copy)) as copy: self.assertEqual([f"postings, ID {ident('workday',2)} differs"],imp.differences(copy,lambda path:self.get("owner","job-search/"+path)),"Anything else still counts")
+        self.theirs(self.clock-86400); self.assertEqual(1,self.active(2),"The older app saw it after the first of those readings"); self.fetch(86400); self.assertEqual(1,self.active(2),"And so it stays open")
+    def test_closed_by_a_board_read_whole(self):
+        """GONE-10. Only a sight after that reading opens it, and so does a fetch."""
+        first = ident("greenhouse",1); state = lambda:self.postings()[first]["active"]; copy = lambda seen:self.brought(self.old(last_seen=job_fetch.moment(seen)),self.other(),at=self.clock+7200)
+        copy(self.clock); self.ready(only("greenhouse")); self.fetch(); self.sites.has["greenhouse"] = [dict(n=9,title="Head Seed Packer")]; self.fetch(); self.assertEqual(0,state()); shut = self.clock
+        copy(shut-3600); self.assertEqual(0,state()); copy(shut+3600); self.assertEqual(1,state()); self.fetch(86400); self.assertEqual(0,state())
+        self.sites.has["greenhouse"] = [1]; self.fetch(); self.assertEqual(1,state()); copy(shut); self.assertEqual(1,state(),"Found again, so it is no longer held closed")
     def test_only_days_with_a_reading_count(self):
         """GONE-7. A year without a reading closes nothing, nor do failed readings, empty ones and many on one day."""
         self.words(); self.fetch(365*86400); self.assertEqual(1,self.active(2))

@@ -199,7 +199,8 @@ def differences(copy,get,kept=None):
         ours,after = {row["id"]:mark(held(row)) for row in copy.rows(kind)},0
         while after is not None:
             page = get(f"records/{kind}?after={after}"); after = page["after"]
-            differ = [r["id"] for r in page["rows"] if ours.pop(r["id"],None) not in (None,mark(r))]
+            shut = set(page.get("closed",()))      # Atlas's fetch closed these, and a copy that still calls them active is no difference
+            differ = [r["id"] for r in page["rows"] if (said := ours.pop(r["id"],None)) not in (None,mark(r)) and not (r["id"] in shut and said==mark({**r,"active":1}))]
             wrong += [f"{kind}, ID {id} differs" for id in differ if id not in page["yours"]]
             if kept is not None: kept += [f"{kind}, ID {id}" for id in differ if id in page["yours"]]
         wrong += [f"{kind}, ID {id} is missing" for id in ours if id not in page["yours"]]

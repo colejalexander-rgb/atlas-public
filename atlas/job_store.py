@@ -25,8 +25,10 @@ def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS job_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, at TEXT NOT NULL, what TEXT NOT NULL, rows TEXT NOT NULL, undone TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
     c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py saw or closed (JOB-07, JOB-08). What 0 to 3 mean stands there, in apply
-    # found: when a fetch last found this job. absent: the date of the first copy that no longer held a posting an earlier one gave (JOB-15).
-    c.execute("CREATE TABLE IF NOT EXISTS job_signs(id TEXT PRIMARY KEY, found TEXT, absent TEXT)")
+    c.execute("CREATE INDEX IF NOT EXISTS job_postings_by_job ON job_postings(dedupe_key)")
+    # found: when a fetch last found this job. absent: the date of the first copy that no longer held a posting an earlier one gave.
+    # closed: a fetch closed it, and only who saw it later than this says that it is open (JOB-15).
+    c.execute("CREATE TABLE IF NOT EXISTS job_signs(id TEXT PRIMARY KEY, found TEXT, absent TEXT, closed TEXT)")
 
 def saved(c):
     """(revision, settings, what is wrong with them). Never the example, which would judge real postings by made-up facts."""

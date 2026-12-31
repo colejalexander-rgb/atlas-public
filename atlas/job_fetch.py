@@ -127,7 +127,7 @@ def add(c,kind,row):
     c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",[row[n] for n in names])
 def there(c,id):
     """Note when a fetch found this job, on this posting and the one shown for it. What had left the older app's copy is back (JOB-15)."""
-    c.execute("INSERT INTO job_signs(id,found) SELECT id,? FROM job_postings WHERE id=? OR id=(SELECT duplicate_of FROM job_postings WHERE id=?) ON CONFLICT(id) DO UPDATE SET found=excluded.found,absent=NULL",(moment(),id,id))
+    c.execute("INSERT INTO job_signs(id,found) SELECT id,? FROM job_postings WHERE id=? OR id=(SELECT duplicate_of FROM job_postings WHERE id=?) ON CONFLICT(id) DO UPDATE SET found=excluded.found,absent=NULL,closed=NULL",(moment(),id,id))
 def saw(c,id):
     """Note that a fetch has seen this posting listed and marked it as seen."""
     there(c,id)
@@ -139,7 +139,7 @@ def found(c,id):
     c.execute("INSERT INTO job_fetched SELECT id,3 FROM job_postings WHERE id=? ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2",(id,))
 def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
     """Store what one source gave. Nothing of the owner's is written: no decision, answer or change. What it did not list
-    has closed if the reading proves that, or if it was last seen before long_ago, which can be None."""
+    has closed if the reading proves that, or if it was last seen by either app before long_ago, which can be None."""
     now,added,closed = moment(),0,0
     # In job_fetched, 1: the fetch added it and no copy has held it. 0: a copy holds it and a fetch saw it listed.
     # 2: a fetch closed a copy's posting that it never saw listed. 3: see found().
@@ -162,10 +162,11 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
     if listed and (proves or long_ago):      # a board that answers with nothing may be broken, so it closes nothing
         column,start = ("id","") if gap(site) else sources.scope(cfg)
         # Without proof only what a fetch once found there: the rest is the older app's to follow.
-        late,args = ("",()) if proves else (" AND last_seen<? AND id IN (SELECT id FROM job_fetched WHERE added<3)",(long_ago,))
+        late,args = ("",()) if proves else (" AND max(last_seen,coalesce((SELECT found FROM job_signs s WHERE s.id=job_postings.id),''))<? AND id IN (SELECT id FROM job_fetched WHERE added<3)",(long_ago,))
         gone = [id for id, in c.execute(f"SELECT id FROM job_postings WHERE active=1 AND source=? AND substr({column},1,?)=?{late}",(site,len(start),start,*args)) if id not in listed]
     for id in gone:
         c.execute("UPDATE job_postings SET active=0 WHERE id=?",(id,)); wrote(id,2); closed += 1
+        c.execute("INSERT INTO job_signs(id,closed) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed",(id,now if proves else long_ago))
         c.execute("UPDATE job_fetched SET added=0 WHERE id=? AND added=3",(id,))      # found before, and now written on
     c.executemany("INSERT OR REPLACE INTO job_dropped VALUES(?,?)",[(id,core.now()) for id in out])
     return added,closed
