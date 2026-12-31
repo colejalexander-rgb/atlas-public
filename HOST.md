@@ -237,8 +237,8 @@ install/offsite_backup.py sends each finished copy from `D:\AtlasBackup` to Goog
 
         New-Item -ItemType Directory -Force $HOME\AtlasOffsite | Out-Null
         $id = Read-Host "Client ID"
-        $second = Read-Host "Client secret"
-        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$second" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
+        $word = Read-Host "Client secret"
+        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$word" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
 
 5. **First copy.** In `C:\Atlas`. `init` asks for the password twice: copy it from the password manager both times. The first `run` can take a while. `drill` with `--ask` brings the copy back from Google with the password you paste, and must say `"matches": true`.
 
@@ -401,7 +401,7 @@ Atlas cannot tell you that its own computer is off, and its iPhone alerts stop w
 So a power cut in the evening or at night is told only the next day. Switching off on purpose during the day sends one email, and another when the computer is back. So does a computer that goes to sleep by itself during the day. To change the hours, add for example `--day 9 18` to both the test and the task.
 
 1. Make a free account at healthchecks.io with the email address you read on the phone. Add one check, or use the one that is already there. Name it Desktop, choose the **Simple** schedule, and set **Period** to 16 hours and **Grace Time** to 20 minutes. Both matter: with other values a night off sends an email, or a daytime failure waits.
-2. Copy the check's address, which begins with https://hc-ping.com/. Treat it as a password: whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas, enter these one at a time. Paste the address only after the second line has asked for it, because PowerShell keeps a history of what is typed as a command:
+2. Copy the check's address, which begins with https://hc-ping.com/. Treat it like a password, because whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas, enter these one at a time. Paste the address only after the second line has asked for it, because PowerShell keeps a history of what is typed as a command:
 
         New-Item -ItemType Directory -Force $HOME\AtlasCheckin | Out-Null
         "server=" + (Read-Host "Paste the check's address").Trim() | Set-Content $HOME\AtlasCheckin\address -Encoding ascii
