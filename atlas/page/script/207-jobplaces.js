@@ -1,7 +1,7 @@
 // Where Atlas looks for jobs (JOB-20): the employers, and the words that LinkedIn, Indeed and Himalayas are asked. job_places.py checks and keeps them.
 // The forms stay as they are while the lists are drawn again, so that nothing typed is lost.
 const seekin={}
-function openPlaces(){const from=jobs.view;turnJobs('places');if(from!=='places')seekin.from=from;loadPlaces();jobFocus()}
+function openPlaces(){const from=jobs.view;turnJobs('places');if(from!=='places')seekin.from=from;loadPlaces();loadKnown();jobFocus()}
 function placeField(label,key,most,more={}){const l=el('label',label),n=el(more.kind||'input','');n.className='field';n.autocomplete='off';if(most)n.maxLength=most;n.key='place '+key;if(more.mode)n.inputMode=more.mode;if(more.hint)n.placeholder=more.hint;if(more.enter)n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();more.enter()}};l.append(n);seekin.fields[key]=n;return l}
 function placeBox(){
  if(seekin.box)return seekin.box
@@ -25,25 +25,27 @@ function placeBox(){
 function knownBox(){
  const k=seekin.known={box:el('div',''),said:el('p',''),list:el('div',''),by:el('div',''),asked:0,data:null};k.box.className='placeknown';k.said.role='status';k.list.className='placelist'
  k.label=placeField('Find an employer by name','known',200);seekin.fields.known.type='search';seekin.fields.known.oninput=()=>{clearTimeout(k.timer);k.timer=setTimeout(findKnown,300)};seekin.fields.known.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(k.timer);findKnown()}}
- k.label.hidden=true;k.box.append(k.label,k.said,k.list,k.by);loadKnown();return k.box
+ k.label.hidden=true;k.box.append(k.label,k.said,k.list,k.by);return k.box
 }
 async function loadKnown(){
- const current=session,k=seekin.known;let d;try{d=await api('job-search/known',undefined,false,15)}catch{return}
+ const current=session,k=seekin.known;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||seekin.known!==k)return
- k.data=d;drawKnown()
+ if(!d){if(!k.data)k.by.replaceChildren(el('p','The list of employers to pick from could not be read. '+lost),jobRowOf(jobButton('Try again',loadKnown,'known again')));return}
+ if(k.data?.getting&&!d.getting&&!k.getting)k.said.textContent=d.day?'The list is here. Type a part of a name.':''
+ k.data=d;drawKnown();if(d.getting&&!k.getting&&jobs.view==='places')k.poll=setTimeout(loadKnown,5000)      // it was begun elsewhere, or its answer was lost
 }
 function drawKnown(){
- const k=seekin.known,d=k.data,busy=k.getting||d.getting,held=k.by.contains(document.activeElement),a=el('a','Open the employer registry of career-ops'),p=el('p',''),from=el('p','')
- a.href='https://github.com/career-ops-hq/career-ops';a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.className='away';from.append(a);k.label.hidden=!d.day
+ const k=seekin.known,d=k.data,busy=k.getting||d.getting,held=k.by.contains(document.activeElement),a=el('a','Open the employer registry of career-ops'),b=el('a','Read the license'),p=el('p',''),from=el('p','')
+ a.href='https://github.com/career-ops-hq/career-ops';a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.className=b.className='away';b.href='https://creativecommons.org/licenses/by/4.0/';b.target='_blank';b.rel='noopener noreferrer';b.referrerPolicy='no-referrer';from.append(a,' ',b);k.label.hidden=!d.day
  const get=jobButton(busy?'Getting the list…':d.day?'Get it again':'Get the list',getKnown,'get known');get.ariaDisabled=String(!!busy)
  if(d.day)p.append(many(d.employers,'employer').replace(/^\d+/,d.employers.toLocaleString('en-US'))+' from the employer registry by the career-ops contributors, under CC BY 4.0. Atlas keeps the names and links it can read. Got on '+dayText(d.day)+'.')
  else p.append('To find employers by name, Atlas can get a public list of about 36,000: the employer registry by the career-ops contributors, under CC BY 4.0. It is about 35 MB from GitHub, and nothing about you is sent.')
  k.by.replaceChildren(p,from,...(d.fetching?[jobRowOf(get)]:d.day?[]:[el('p','Fetching is switched off on the PC, so Atlas gets nothing from outside.')]));if(held)k.by.querySelector('button')?.focus({preventScroll:true})
 }
 async function getKnown(){
- const k=seekin.known,current=session;if(k.getting)return
+ const k=seekin.known,current=session;if(k.getting||k.data.getting)return
  k.getting=true;k.said.textContent='Getting the list. This can take some minutes.';drawKnown();let d=null,failed=''
- try{d=await api('job-search/known/get',{},true)}catch(e){failed=e.lost?'Atlas did not answer. It may still be getting the list. Look again in a minute.':e.message}
+ try{d=await api('job-search/known/get',{},true)}catch(e){failed=e.lost?'Atlas did not answer. It may still be getting the list. This page looks again by itself.':e.message}
  if(current!==session||seekin.known!==k)return
  k.getting=false;k.said.textContent=failed||'The list is here. Type a part of a name.';await loadKnown();if(d&&seekin.known===k&&(document.activeElement===document.body||k.by.contains(document.activeElement)))seekin.fields.known.focus()
 }
@@ -55,8 +57,8 @@ async function findKnown(){
  k.list.replaceChildren(...(d?.rows||[]).map((r,n)=>{const b=jobButton('',()=>pickKnown(r),'known '+n);b.className='placepick';b.append(el('b',flat(r.name)),el('small',r.site+(r.held?' · on your list':'')));return b}))
 }
 function pickKnown(r){
- const f=seekin.fields;if(placeWaits())return
- seekin.known.list.replaceChildren();seekin.known.said.textContent='';f.known.value='';f.link.value=r.link;f.titles.value='';f.town.value='';f.name.value=flat(r.name);seekin.looked=r.link;lookPlace()
+ const f=seekin.fields,k=seekin.known;if(placeWaits())return
+ clearTimeout(k.timer);k.asked++;f.link.focus();seekin.known.list.replaceChildren();seekin.known.said.textContent='';f.known.value='';f.link.value=r.link;f.titles.value='';f.town.value='';f.name.value=flat(r.name);seekin.looked=r.link;lookPlace()
 }
 function placeSay(k,text){const n=seekin.parts?.[k];if(!n)return;n.textContent=text||'';if(k==='said')seekin.parts.saidrow.className='jobtold'+(text?'':' quiet')}
 async function loadPlaces(){
@@ -148,4 +150,4 @@ async function addWord(){
  if(!term){placeSay('asks','The words are missing.');f.word.focus();return}
  const n=seekin.data.words.length;if(await changePlace({do:'word',term},'Added: '+term+'.',n?{do:'take',kind:'words',n}:undefined,'asks')){f.word.value='';f.word.focus()}
 }
-function forgetPlaces(){clearTimeout(seekin.known?.timer);const asked=(seekin.asked||0)+1;seekin.box?.replaceChildren();for(const k in seekin)delete seekin[k];seekin.asked=asked}
+function forgetPlaces(){clearTimeout(seekin.known?.timer);clearTimeout(seekin.known?.poll);const asked=(seekin.asked||0)+1;seekin.box?.replaceChildren();for(const k in seekin)delete seekin[k];seekin.asked=asked}
