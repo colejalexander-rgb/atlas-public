@@ -162,6 +162,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [INCOME-02](process/specs/INCOME-02.md) | The resale test on a page: one item in a few fields, the answer at once, and the verdict after 20 | INCOME-01. Cole's choice of 30 December |
 | [INCOME-03](process/specs/INCOME-03.md) | What every income experiment shares: limits, rules that lock, records and one verdict | INCOME-01. The owner's request of 30 December |
 | [INCOME-04](process/specs/INCOME-04.md) | Atlas keeps the owner's income experiments: written, started when complete, recorded and ended with an outcome | INCOME-03. The owner's yes to the plan, 30 December |
+| [INCOME-05](process/specs/INCOME-05.md) | Atlas collects open government surplus auctions in the states the owner names, and shortlists them by plain rules | INCOME-04. Off until the owner types a free key |
 | [ORBIT-01](process/specs/ORBIT-01.md) | The Orbit redesign: what needs the owner, the agents and development progress on one first page, and the apps inside the same frame | Cole's request of 30 December. The owner's yes before it is installed |
 | [PAGE-01](process/specs/PAGE-01.md) | On an installed Atlas the owner sees only real things, and reaches the apps with one tap on a phone | Cole's request of 30 December |
 | [SAFE-01](process/specs/SAFE-01.md) | Status shows the desktop and the age of its backup, a missed night is caught up, and a rebuild can be tried beside the running Atlas | Cole's request of 30 December. The owner's yes before its tasks run on the desktop |
