@@ -1,6 +1,6 @@
 # Automatic readings of the weekly allowance
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 ## FUEL-03 v1
 
