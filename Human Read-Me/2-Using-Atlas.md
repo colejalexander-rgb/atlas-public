@@ -263,7 +263,7 @@ Press a **line**, or the number on it, to read the messages between those two, n
 
 ### Development
 
-**Atlas's own version** comes first. It says which version runs here and what is newer on GitHub. **Pull from main** installs the newest one: a backup and a trial on a copy come first, Atlas is away for about half a minute, and the version before comes back if the new one does not work. This needs a small program on the desktop that is not installed yet. Until then the page says so, and an assistant installs new versions by hand after your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
+**Atlas's own version** comes first. It says which version runs here and what is newer on GitHub. **Pull from main** installs the newest one: a backup and a trial on a copy come first, Atlas is away for about half a minute, and the version before comes back if the new one does not work. A small program on the desktop does this. A version that changes your data, Atlas's settings or a program on the computer always waits for your press, and the page names which. If the program is missing the page says so. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
 
 **Open changes** come next. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
