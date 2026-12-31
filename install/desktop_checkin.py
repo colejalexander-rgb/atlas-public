@@ -39,11 +39,10 @@ def options(argv):
     p.add_argument("--file",default=str(Path.home()/"AtlasCheckin"/"address"),help="the file with the secret address")
     p.add_argument("--day",nargs=2,type=int,metavar=("FROM","TO"),default=[8,20],help="the hours in which silence is a fault, such as 8 20")
     p.add_argument("--print",action="store_true",help="say what would be sent without sending it")
-    a = p.parse_args(argv)
-    if not all(0<=h<=24 for h in a.day) or a.day[0]==a.day[1]: p.error("--day takes two different hours from 0 to 24")
-    return a
+    return p.parse_args(argv)
 def work(a):
     """One run. Gives the line for the log."""
+    if not all(0<=h<=24 for h in a.day) or a.day[0]==a.day[1]: sys.exit("--day takes two different hours from 0 to 24")
     try: url = address(dns_reporter.secret(a.file,"address"))
     except SystemExit as e: sys.exit(str(e.code).replace("AtlasReader","AtlasCheckin"))      # it names the other reader's folder
     except ValueError as e: sys.exit(str(e))
@@ -52,7 +51,7 @@ def work(a):
     if a.print: print(f"Would check in {kind}"); return None
     # The first ends what the last run started, and tells the service that the computer is back. Only then can the next begin.
     for step in ("","/start") if day else ("",):
-        if why := checkin.checkin(url+step): sys.exit(f"Not checked in: {why}")
+        if why := checkin.checkin(url+step): sys.exit(("Checked in, but silence would not be told soon: " if step else "Not checked in: ")+why)
     return f"Checked in {kind}"
 def main(argv=None):
     a = options(argv)

@@ -48,7 +48,7 @@ class CheckIn(unittest.TestCase):
         code,asked = self.run_it(12)
         self.assertIn("does not know this address",code); self.assertEqual(["well"],asked); self.assertIn("Failed: Not checked in",self.log)
         self.web.answers = [(200,"OK"),(200,"OK (rate limited)")]
-        self.assertIn("did not accept it",self.run_it(12)[0])
+        code,_ = self.run_it(12); self.assertIn("did not accept it",code); self.assertIn("Checked in, but",code)
         self.web.answers = [(500,"")]; self.assertEqual((None,["well","well","/start"]),self.run_it(12),"a passing fault is tried again")
     def test_a_wrong_file_is_refused_without_showing_it(self):
         for bad in ("",self.url,f"atlas={self.url}",f"server={self.url}\natlas={self.url}2",f"server={self.url}/",f"server={self.url}/start",
@@ -59,6 +59,7 @@ class CheckIn(unittest.TestCase):
     def test_a_file_others_can_read_is_refused(self):
         self.file.chmod(0o644); self.assertIn("Other users can read the address",self.run_it(12)[0]); self.assertEqual([],self.web.seen)
     def test_hours_that_make_no_sense_are_refused(self):
-        for bad in (("8","8"),("8","25"),("-1","20")): self.assertEqual("2",self.run_it(12,"--day",*bad)[0])
+        for bad in (("8","8"),("8","25"),("-1","20")): 
+            code,asked = self.run_it(12,"--day",*bad); self.assertIn("two different hours",code); self.assertEqual([],asked); self.assertIn("two different hours",self.log)
 
 if __name__=="__main__": unittest.main()

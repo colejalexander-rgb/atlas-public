@@ -344,10 +344,10 @@ Atlas cannot tell you that its own computer is off, and its iPhone alerts stop w
 | From 8:00 to 20:00 | About 20 minutes later |
 | From 20:00 to 8:00 | 16 hours and 20 minutes later. Off at 23:00 and on again by 15:00 the next day sends nothing |
 
-So a power cut in the evening or at night is told only the next day. Switching off on purpose during the day sends one email, and another when the computer is back. To change the hours, add for example `--day 9 18` to both the test and the task.
+So a power cut in the evening or at night is told only the next day. Switching off on purpose during the day sends one email, and another when the computer is back. So does a computer that goes to sleep by itself during the day. To change the hours, add for example `--day 9 18` to both the test and the task.
 
 1. Make a free account at healthchecks.io with the email address you read on the phone. Add one check, or use the one that is already there. Name it Desktop, choose the **Simple** schedule, and set **Period** to 16 hours and **Grace Time** to 20 minutes. Both matter: with other values a night off sends an email, or a daytime failure waits.
-2. Copy the check's address, which begins with https://hc-ping.com/. Treat it as a password: whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas:
+2. Copy the check's address, which begins with https://hc-ping.com/. Treat it as a password: whoever has it can fake a check-in. Keep it out of chats and Git. In PowerShell, as the Windows user who runs Atlas, enter these one at a time. Paste the address only after the second line has asked for it, because PowerShell keeps a history of what is typed as a command:
 
         New-Item -ItemType Directory -Force $HOME\AtlasCheckin | Out-Null
         "server=" + (Read-Host "Paste the check's address").Trim() | Set-Content $HOME\AtlasCheckin\address -Encoding ascii
