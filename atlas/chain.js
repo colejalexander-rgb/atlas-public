@@ -34,7 +34,7 @@ const AtlasChain=(()=>{
    // Only a result can be outdated. A cancelled job, or one that never delivered, is not. Whether the commit still stands is Atlas’s own answer.
    const again=stale.includes(id)&&x?.outcome==='passed'&&['ready','failed'].includes(t?.status),given=t?.status!=='cancelled'&&['passed','failed'].includes(x?.outcome)
    s.outdated=given&&(again||inputs.some(i=>!i.current))
-   s.why=!s.outdated?s.why:inputs.some(i=>!i.current)?'It was made from a result that was opened again or replaced since':'It was opened again after this result'
+   s.why=!s.outdated?s.why:inputs.some(i=>!i.current)?'It was made from a result that was opened again or replaced since':'It was opened again or sent back after this result'
   }
   const total=f.criteria.length,good=f.criteria.filter(x=>x.counts).length,failed=f.criteria.filter(x=>x.result?.status==='failed'&&x.result.commit===f.commit),builder=f.author||'the implementer'
   const depthOf=()=>Math.max(...stages.map(s=>s.depth))+1

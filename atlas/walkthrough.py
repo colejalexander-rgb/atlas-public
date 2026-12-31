@@ -62,7 +62,7 @@ def walkthrough(req:Next,authorization:str|None=Header(None)):
         if not sections.practice(): fail(409,"The walkthrough is made up, so only a practice copy has it")
         if not c.execute("SELECT 1 FROM features WHERE id=?",(ID,)).fetchone(): done = "start"
         else:
-            history = events(c,ID); r = record(history); done = step(r,history,outdated(c,r)) or fail(409,"The next step is yours")
+            history = events(c,ID); r = record(history); done = step(r,history,outdated(c,r,history)) or fail(409,"The next step is yours")
         if done!=req.step: fail(409,"This moved on. Refresh first")
         STEPS[done](c)
         return dict(id=ID,did=done)

@@ -396,7 +396,7 @@ function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
  showStatus(null,why);showLive(null,why);showFuel(null,null,null,why);forgetFound()
  servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why)
- wm.textContent='Not updated. '+e.message;failed=e.message;drawFeatures();drawOld();if(tab==='Today')drawToday()
+ wm.textContent='Not updated. '+e.message;failed=e.message;drawFeatures(true);drawOld();if(tab==='Today')drawToday()
 }
 // A page left open must not keep an old all-clear on screen.
 let checks=0
@@ -1358,7 +1358,7 @@ function featureView(f,owner,c){
  box.append(el('h3','How it hangs together'),chainDrawing(f,c),legend,list)
  // Atlas checks every one of these again. A button is only left out when it would be refused.
  // While one is under way nothing is drawn anew, so that it stays pressed and keeps the keyboard.
- const press=(label,work)=>{const b=action(label,async()=>{growth.busy++;try{await work()}finally{growth.busy--}});b.key=f.id+' '+label;return b}
+ const press=(label,work)=>{const b=action(label,async()=>{const current=session;growth.busy++;try{await work()}finally{if(current===session)growth.busy--}});b.key=f.id+' '+label;return b}
  const act=(label,path,more)=>press(label,()=>api('features/'+f.id+'/'+path,{revision:f.revision,commit:f.commit,...more}))
  if(owner&&f.commit){
   for(const d of f.deviations)if(d.owner_accepted_commit!==f.commit)box.append(act('Accept deviation '+d.number,'settle',{number:d.number}))
@@ -1388,8 +1388,8 @@ function featureView(f,owner,c){
  return box
 }
 const growth={data:null,cards:new Map(),here:new Map(),asked:0,busy:0}
-function drawFeatures(){
- if(!growth.data||!overview||growth.busy)return
+function drawFeatures(always){
+ if(!growth.data||!overview||growth.busy&&!always)return
  const owner=overview.identity.scopes.includes('owner'),held=featuresBox.contains?.(document.activeElement)?document.activeElement.key:null,cards=new Map()
  for(const f of growth.data){
   const c=chainOf(f),key=stageKey(f,c.here)
@@ -1404,7 +1404,7 @@ function drawFeatures(){
   ...(growth.data.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!bare?[...(has('JOB-02')?[]:[action('Add the JOB-02 sample',()=>api('features/sample',{}))]),...(has('recipe-filters')?[]:[action('Add a made-up feature to follow',()=>api('features/walkthrough',{step:'start'}))])]:[]))
  if(held)[...featuresBox.querySelectorAll('button,summary')].find(n=>n.key===held)?.focus({preventScroll:true})
 }
-function forgetFeatures(){growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
+function forgetFeatures(){growth.data=null;growth.drawn='';growth.busy=0;growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
 async function loadFeatures(){
  const current=session,mine=++growth.asked,old=()=>current!==session||mine!==growth.asked
  let d

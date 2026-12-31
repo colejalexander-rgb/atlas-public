@@ -89,25 +89,31 @@ def stage(r,history,stops):
     return "waiting for review" if waiting=={"reviewer"} else "waiting for the owner" if waiting=={"owner"} else "in progress"
 def history_version(history): return max(e["version"] for e in history)
 
-def outdated(c,r):
-    """The jobs behind the current commit whose result it was is not the accepted state of things any more: the job was opened or
-    tried again since, or something it was made from was. The proof and approvals for that commit rest on it.
-    A try that names the commit made it. Where none does, nothing says which result it came from, so every job of the
-    feature counts, but only by how it stands now."""
+def outdated(c,r,history):
+    """The jobs of the feature whose result is not the accepted state of things any more, so that no proof or approval of the
+    current commit rests on it: opened again, sent back, tried again since that commit was recorded, or made from a result that was.
+    A job counts when a passed try of it names a commit of this feature. Where no try names the current one, nothing says
+    which job made it, so each of them counts. Recording a new commit, or passing again with the same one, settles it."""
     if not r["commit"]: return []
-    marks = ",".join("?"*len(r["tasks"])); status = dict(c.execute(f"SELECT id,status FROM tasks WHERE id IN ({marks}) AND status<>'cancelled'",r["tasks"]).fetchall())
-    made = dict(c.execute(f"SELECT task,max(number) FROM attempts WHERE commit_id=? AND task IN ({marks}) GROUP BY task",(r["commit"],*r["tasks"])).fetchall())
-    def old(t):
-        number = made.get(t) or c.execute("SELECT max(number) FROM attempts WHERE task=? AND outcome='passed'",(t,)).fetchone()[0]
-        if not number: return False
-        passed = c.execute("SELECT outcome FROM attempts WHERE task=? AND number=?",(t,number)).fetchone()[0]=="passed"
-        return passed and (status[t] in ("ready","failed","running") or bool(made) and c.execute("SELECT 1 FROM attempts WHERE task=? AND number>?",(t,number)).fetchone() is not None) \
-            or any(not i["current"] for i in workflow.pinned(c,t,number))
-    return [t for t in r["tasks"] if t in status and (t in made or not made) and old(t)]
-def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: opened or tried again, or made from a result that was, since this commit",who="implementer")
+    work = [e for e in history if e["kind"]=="work"]; since = work[-1]["at"]; commits = {e["commit"] for e in work}; found = {}
+    names = lambda commit,full: bool(commit) and len(commit)>=7 and full.startswith(commit)
+    for t in r["tasks"]:
+        job = c.execute("SELECT status FROM tasks WHERE id=?",(t,)).fetchone()
+        if job: found[t] = job[0],c.execute("SELECT number,outcome,commit_id,recorded_at FROM attempts WHERE task=? ORDER BY number",(t,)).fetchall()
+    known = any(names(h,r["commit"]) for _,tries in found.values() for _,_,h,_ in tries)
+    def old(status,tries,t):
+        passed = [(n,h,at) for n,o,h,at in tries if o=="passed"]; mine = [n for n,h,_ in passed if any(names(h,x) for x in commits)]
+        now = [n for n,_,h,_ in tries if names(h,r["commit"])]
+        if status=="cancelled": return bool(set(now)&set(mine))      # an accepted job cannot be cancelled, so its result was taken back
+        if known and not mine and not now: return False      # a branch of its own
+        before = [n for n,_,at in passed if at is None or at<=since]; base = max([*mine,*before],default=None) or max([n for n,_,_ in passed],default=None)
+        if base is None: base = max(now,default=None); return base is not None and any(not i["current"] for i in workflow.pinned(c,t,base))
+        return status in ("ready","failed","running") or any(n>base and at is not None and at>since for n,_,_,at in tries) or any(not i["current"] for i in workflow.pinned(c,t,base))
+    return [t for t,(status,tries) in found.items() if old(status,tries,t)]
+def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: opened again, tried again or sent back, or made from a result that was. Record the new commit once that is done",who="implementer")
 
 def show(c,id,attempts,typed):
-    history = events(c,id); r = record(history); stops = judge(r); late = outdated(c,r); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")
+    history = events(c,id); r = record(history); stops = judge(r); late = outdated(c,r,history); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")
     told = [dict(zip(("text","who"),explain(r,name)),name=name) for name in stops]+([told_late(late)] if late else [])
     order = ["implementer","reviewer","owner"]; turn = min(told,key=lambda b:(b["name"]=="owner decision",order.index(b["who"]),b["name"] not in ("outdated inputs","implementation"),(r["checks"].get(b["name"]) or {}).get("status")!="failed",b["name"] not in r["criteria"])) if told else None
     mine = [a for a in attempts if a["task"] in r["tasks"]]; owner = next((e for e in reversed(history) if e["kind"]=="owner"),None)
