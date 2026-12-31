@@ -5,6 +5,7 @@ drawn for show. Each press does the next thing its made-up workers would do. Wha
 the owner, and nothing here is ever released, so its deployment stays unknown.
 """
 import uuid
+from typing import Literal
 from fastapi import APIRouter, Header
 import core, limits, sections, workflow
 from core import Request, fail, mutate, stamp
@@ -47,20 +48,22 @@ def correct(c):
 def approve(c):
     add(c,ID,REVIEWER,"review",1,B,approved=True,evidence=SPEC)
     c.execute("INSERT INTO task_reviews(task,number,reviewer,verdict,commit_id,evidence,at,epoch) VALUES('recipe-list',2,?,'approved',?,'All three checks hold for this commit',?,?)",(REVIEWER,B,stamp(),core.now()))
-STEPS = {"correct":("Correct what failed",correct),"approve":("Have it reviewed",approve)}
+STEPS = dict(start=start,correct=correct,approve=approve)
 def step(r,history,late):
     """The next thing the made-up workers would do, or None when it is the owner's turn or nothing is left."""
     if late or any(e["kind"]=="owner" for e in history): return None
     return "correct" if r["commit"]==A else "approve" if judge(r)==["independent review","owner decision"] and not r["review"] else None
 
+class Next(Request): step:Literal["start","correct","approve"]      # what the button said, so an old page never does more than it showed
 @router.post("/walkthrough")
-def walkthrough(req:Request,authorization:str|None=Header(None)):
+def walkthrough(req:Next,authorization:str|None=Header(None)):
     def op(c,actor):
         current(c)
         if not sections.practice(): fail(409,"The walkthrough is made up, so only a practice copy has it")
-        if not c.execute("SELECT 1 FROM features WHERE id=?",(ID,)).fetchone(): start(c); done = "start"
+        if not c.execute("SELECT 1 FROM features WHERE id=?",(ID,)).fetchone(): done = "start"
         else:
-            history = events(c,ID); r = record(history); done = step(r,history,outdated(c,r["tasks"])) or fail(409,"The next step is yours")
-            STEPS[done][1](c)
+            history = events(c,ID); r = record(history); done = step(r,history,outdated(c,r)) or fail(409,"The next step is yours")
+        if done!=req.step: fail(409,"This moved on. Refresh first")
+        STEPS[done](c)
         return dict(id=ID,did=done)
     return mutate(authorization,"owner","feature-walkthrough",req,op)

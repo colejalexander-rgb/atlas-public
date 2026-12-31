@@ -77,7 +77,7 @@ def step(scope,kind,id,req,authorization,work):
     return mutate(authorization,scope,f"feature-{kind}:{id}",req,op)
 def rests(c,r,what):
     """Nothing is accepted or completed on a result that was opened again since."""
-    if late := outdated(c,r["tasks"]): fail(409,what+": "+told_late(late)["text"])
+    if late := outdated(c,r): fail(409,what+": "+told_late(late)["text"])
 def refuse(r,stops,what): fail(409,what+": "+"; ".join(explain(r,b)[0] for b in stops))
 def worked(history,actor): return any(rules.person(e["actor"])==rules.person(actor) for e in history if e["kind"] in ("work","check","demo","deviation"))
 

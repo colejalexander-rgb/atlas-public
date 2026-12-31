@@ -1350,14 +1350,16 @@ function featureView(f,owner,c){
  const box=el('details',''),top=el('summary',''),state=el('span',f.stage),more=el('details',''),v=f.review,o=f.owner,u=f.usage,n=x=>x==null?'unknown':x.toLocaleString(),good=f.criteria.filter(x=>x.counts).length,stuck=AtlasToday.blocked(f),news=AtlasChain.changed(f)
  box.className='host service feature';box.feature=f.id;box.open=opened.has(f.id);box.ontoggle=()=>{if(!box.isConnected)return;box.open?opened.add(f.id):opened.delete(f.id)}
  state.className='state'+(stuck?' stopped':'');top.key=f.id;const line=t=>{const s=el('span',t);s.className='week';return s},dot=t=>t+(t.endsWith('.')?'':'.')
- top.append(el('h3',f.id+' · '+f.title),state,line([f.outdated.length?'0 of '+many(f.criteria.length,'criterion','criteria')+' proven now, '+good+' before an input changed':good+' of '+many(f.criteria.length,'criterion','criteria')+' proven',c.working.length?c.working.join(', ')+' working now':failed?'':'nobody is working on it now',news&&news.text+' '+when(news.at),f.simulated&&'sample data'].filter(Boolean).join(' · ')),line(dot((stuck?'Blocked: '+stuck+'. ':'')+'Next: '+f.next)))
+ top.append(el('h3',f.id+' · '+f.title),state,line([f.outdated.length?'0 of '+many(f.criteria.length,'criterion','criteria')+' proven now, '+good+' before a job behind it changed':good+' of '+many(f.criteria.length,'criterion','criteria')+' proven',c.working.length?c.working.join(', ')+' working now':failed||c.unknown?'who works on it now is unknown':'nobody is working on it now',news&&news.text+' '+when(news.at),f.simulated&&'sample data'].filter(Boolean).join(' · ')),line(dot((stuck?'Blocked: '+stuck+'. ':'')+'Next: '+f.next)))
  box.append(top,el('p',f.scope))
  if(f.blockers.length)box.append(el('h3','What blocks completion'),...f.blockers.map(b=>item(b.text,b.who)))
  const list=el('ol','');list.className='stages';for(const s of c.stages)s.names=Object.fromEntries(c.stages.map(x=>[x.id,x.title]));list.append(...c.stages.map((s,i)=>stageView(f,s,i+1)))
  const legend=el('p','A dashed line is work that went back, or a result that is outdated. Choose a box to read it in the list.');legend.className='chain-note'
  box.append(el('h3','How it hangs together'),chainDrawing(f,c),legend,list)
  // Atlas checks every one of these again. A button is only left out when it would be refused.
- const act=(label,path,more)=>action(label,()=>api('features/'+f.id+'/'+path,{revision:f.revision,commit:f.commit,...more}))
+ // While one is under way nothing is drawn anew, so that it stays pressed and keeps the keyboard.
+ const press=(label,work)=>{const b=action(label,async()=>{growth.busy++;try{await work()}finally{growth.busy--}});b.key=f.id+' '+label;return b}
+ const act=(label,path,more)=>press(label,()=>api('features/'+f.id+'/'+path,{revision:f.revision,commit:f.commit,...more}))
  if(owner&&f.commit){
   for(const d of f.deviations)if(d.owner_accepted_commit!==f.commit)box.append(act('Accept deviation '+d.number,'settle',{number:d.number}))
   if(f.stage==='waiting for the owner'&&f.blockers.every(b=>b.name==='owner decision'))box.append(act('Accept this commit','decide',{decision:'accepted',source:'Atlas page'}))
@@ -1365,8 +1367,8 @@ function featureView(f,owner,c){
   if(f.stage==='accepted')box.append(act('Mark complete','complete',{}))
  }
  // The made-up workers of the walkthrough take one step at a press. The decision stays the owner's.
- const step=f.id!=='recipe-filters'||!owner||bare||o||f.outdated.length?'':f.criteria.some(x=>x.result?.status==='failed'&&x.result.commit===f.commit)?'Next made-up step: correct what failed':f.stage==='waiting for review'?'Next made-up step: have it reviewed':''
- if(step)box.append(action(step,()=>api('features/walkthrough',{})))
+ const step=f.id!=='recipe-filters'||!owner||bare||o||f.outdated.length?'':f.criteria.some(x=>x.result?.status==='failed'&&x.result.commit===f.commit)?['correct','correct what failed']:f.stage==='waiting for review'?['approve','have it reviewed']:''
+ if(step)box.append(press('Next made-up step: '+step[1],()=>api('features/walkthrough',{step:step[0]})))
  const key='all '+f.id;more.open=opened.has(key);more.ontoggle=()=>{if(!more.isConnected)return;more.open?opened.add(key):opened.delete(key)};const head=el('summary','Everything recorded');head.key=key;more.append(head);box.append(more)
  more.append(el('h3','Agreed'),el('p',f.scope),el('p','Not included: '+f.exclusions),facts([['Request',f.request],['Spec',f.spec+', version '+f.version],['Spec commit',f.baseline],['Branch',said(f.branch)],
   ['Author',f.author||'nobody yet'],['Current commit',short(f.commit)],['Reviewer',v.by||'nobody yet'],['Reviewed commit',short(v.commit)]]))
@@ -1385,9 +1387,9 @@ function featureView(f,owner,c){
  more.append(el('h3','History, '+many(f.history.length,'entry','entries')),...f.history.map(e=>item(e.seq+' · '+AtlasChain.told(e),e.actor,e.actual||'','Spec version '+e.version+' · commit '+short(e.commit)+' · '+new Date(e.at*1000).toLocaleString())))
  return box
 }
-const growth={data:null,cards:new Map(),here:new Map(),asked:0}
+const growth={data:null,cards:new Map(),here:new Map(),asked:0,busy:0}
 function drawFeatures(){
- if(!growth.data||!overview)return
+ if(!growth.data||!overview||growth.busy)return
  const owner=overview.identity.scopes.includes('owner'),held=featuresBox.contains?.(document.activeElement)?document.activeElement.key:null,cards=new Map()
  for(const f of growth.data){
   const c=chainOf(f),key=stageKey(f,c.here)
@@ -1399,7 +1401,7 @@ function drawFeatures(){
  if(growth.drawn===list&&featuresBox.children.length>1)return
  growth.drawn=list;const has=id=>growth.data.some(f=>f.id===id)
  featuresBox.replaceChildren(el('h2','Features'),el('p',(bare?'':'Sample data. ')+'Nothing here merges or deploys. Atlas refuses completion until every check, the review and your decision are in.'),...[...cards.values()].map(c=>c.node),
-  ...(growth.data.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!bare?[...(has('JOB-02')?[]:[action('Add the JOB-02 sample',()=>api('features/sample',{}))]),...(has('recipe-filters')?[]:[action('Add a made-up feature to follow',()=>api('features/walkthrough',{}))])]:[]))
+  ...(growth.data.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!bare?[...(has('JOB-02')?[]:[action('Add the JOB-02 sample',()=>api('features/sample',{}))]),...(has('recipe-filters')?[]:[action('Add a made-up feature to follow',()=>api('features/walkthrough',{step:'start'}))])]:[]))
  if(held)[...featuresBox.querySelectorAll('button,summary')].find(n=>n.key===held)?.focus({preventScroll:true})
 }
 function forgetFeatures(){growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}

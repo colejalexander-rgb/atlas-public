@@ -585,7 +585,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p>Each feature says, before you open it, its stage, how many of its agreed checks are proven, who works on it, what changed last, what blocks it and who acts next. Open it to see <strong>How it hangs together</strong>: the agreed plan, each job, the checks, the independent review, your decision and the deployment. On a wide screen this is also a drawing, and pressing a box opens it in the list. Each stage says who did it, how many tries it took, what came out, the evidence, what it was made from and where it goes next.</p>
 <ul>
 <li><strong>What went back</strong> keeps every failed try and check, also after the correction.</li>
-<li><strong>Made from an outdated result</strong> means that something it rests on was opened again. Its proof and approvals no longer count.</li>
+<li><strong>Made from an outdated result</strong> means that something it rests on was opened again. When a job behind the current commit is opened or tried again, the proof and approvals for that commit no longer count until a new commit is recorded.</li>
 <li><strong>Deployment</strong> stays <strong>unknown</strong> until somebody has recorded evidence. Accepting a feature does not install it.</li>
 <li><strong>Everything recorded</strong> holds the agreement, the decisions, the use of tokens and the whole history.</li>
 </ul>
@@ -1720,4 +1720,4 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Worker.</strong> A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.</p>
 <p><strong>Worktree.</strong> A second working folder for the same repository, so that a worker's changes stay apart from yours.</p>
 </main><a class="top" href="#contents">Contents</a></body></html>
-<!-- made from 2869d9a05eb12e09aaadabff81c958a1326fbbfe136de6ba9f82e566576d0995 -->
+<!-- made from 30dead193993ce9d55f3bc7b534b5edf75f520db2f88c29b21b2495413c8726f -->

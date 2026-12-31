@@ -147,21 +147,32 @@ class Walkthrough(ApiCase):
     """ORB-12. The made-up feature goes through the same rules as a real one."""
     def feature(self): return next(f for f in self.get("owner","features")["features"] if f["id"]=="recipe-filters")
     def tasks(self): return {t["id"]:t for t in self.get("owner","overview")["tasks"]}
-    def press(self,code=200): r = self.post("owner","features/walkthrough"); self.assertEqual(r.status_code,code,r.text); return r.json()
+    def press(self,step="approve",code=200): r = self.post("owner","features/walkthrough",step=step); self.assertEqual(r.status_code,code,r.text); return r.json()
     def test_from_the_plan_to_a_decision_and_back(self):
-        self.scoped("phone","read"); self.refused(403,"phone","features/walkthrough"); self.assertEqual(self.press()["did"],"start"); f = self.feature(); self.assertTrue(f["simulated"])
+        self.scoped("phone","read"); self.refused(403,"phone","features/walkthrough",step="start"); self.assertEqual(self.press("start")["did"],"start"); f = self.feature(); self.assertTrue(f["simulated"])
         self.assertEqual([(x["id"],x["counts"]) for x in f["criteria"]],[("RF-1",True),("RF-2",True),("RF-3",False)]); t = self.tasks(); self.assertEqual({k:v["status"] for k,v in t.items() if k.startswith("recipe")},{"recipe-plan":"accepted","recipe-names":"accepted","recipe-list":"failed","recipe-photos":"running"})
         self.assertTrue(all(i["current"] for x in t.values() for i in x["inputs"])); self.assertEqual(len(t["recipe-list"]["inputs"]),2)
         self.assertEqual([e["about"] for e in f["history"] if e.get("status")=="failed"],["RF-3"]); self.assertEqual(next(e["actual"] for e in f["history"] if e.get("status")=="failed"),"An empty page without a word")
-        self.press(); f = self.feature(); self.assertEqual((f["stage"],[b["name"] for b in f["blockers"]]),("waiting for review",["independent review","owner decision"])); self.press(); self.assertEqual(self.feature()["stage"],"waiting for the owner"); self.press(409)
-        self.ok("owner","features/recipe-filters/decide",revision=f["revision"]+1,commit=f["commit"],decision="accepted",source="Test"); f = self.feature(); self.assertEqual((f["stage"],f["deployment"],f["outdated"]),("accepted",None,[])); self.press(409)
+        self.press("approve",409); self.press("correct"); f = self.feature(); self.assertEqual((f["stage"],[b["name"] for b in f["blockers"]]),("waiting for review",["independent review","owner decision"])); self.press(); self.assertEqual(self.feature()["stage"],"waiting for the owner"); self.press(code=409)
+        self.ok("owner","features/recipe-filters/decide",revision=f["revision"]+1,commit=f["commit"],decision="accepted",source="Test"); f = self.feature(); self.assertEqual((f["stage"],f["deployment"],f["outdated"]),("accepted",None,[])); self.press(code=409)
         # An accepted result it rests on is opened again: nothing after it is current, and nothing is completed on it.
-        self.ok("owner","tasks/recipe-plan/reopen",revision=self.tasks()["recipe-plan"]["revision"]); f = self.feature(); self.assertEqual((f["stage"],f["outdated"]),("reopened",["recipe-names","recipe-list","recipe-photos"])); self.assertIn("opened again",f["next"])
-        self.refused(409,"owner","features/recipe-filters/complete",revision=f["revision"],commit=f["commit"]); self.press(409)
+        self.ok("owner","tasks/recipe-plan/reopen",revision=self.tasks()["recipe-plan"]["revision"]); f = self.feature(); self.assertEqual((f["stage"],f["outdated"]),("reopened",["recipe-list"])); self.assertIn("opened or tried again",f["next"])
+        self.refused(409,"owner","features/recipe-filters/complete",revision=f["revision"],commit=f["commit"]); self.press(code=409)
+        # A new try does not bring the old proof back, whether it runs, fails or passes. Only a new commit starts again.
+        for id in ("recipe-plan","recipe-names"): self.redo(id); self.ok("owner",f"tasks/{id}/accept",revision=self.tasks()[id]["revision"])
+        self.assertEqual(self.feature()["outdated"],["recipe-list"]); self.ok("owner","tasks/recipe-list/limits",revision=self.tasks()["recipe-list"]["revision"],max_attempts=9)
+        for outcome in ("failed","passed"): self.redo("recipe-list",outcome); f = self.feature(); self.assertEqual((f["stage"],f["outdated"]),("reopened",["recipe-list"]),outcome); self.refused(409,"owner","features/recipe-filters/complete",revision=f["revision"],commit=f["commit"])
+        self.scoped("maker","task"); self.ok("maker","features/recipe-filters/commit",revision=f["revision"],commit="c3"*20); f = self.feature(); self.assertEqual((f["outdated"],[x["counts"] for x in f["criteria"]]),([],[False]*3))
+    def redo(self,id,outcome="passed"): self.clock += 3600; self.ok("owner",f"tasks/{id}/attempt",revision=self.tasks()[id]["revision"],provider="claude",outcome=outcome,evidence="Made again",command="sample")
+    def test_the_job_that_made_the_commit_is_opened_again(self):
+        """Its own reopening counts, not only that of an input, and a branch of its own does not."""
+        self.press("start"); self.press("correct"); self.press("approve"); self.ok("owner","tasks/recipe-list/accept",revision=self.tasks()["recipe-list"]["revision"]); self.assertEqual(self.feature()["outdated"],[])
+        self.ok("owner","tasks/recipe-photos/cancel",revision=self.tasks()["recipe-photos"]["revision"]); self.assertEqual((self.feature()["outdated"],self.feature()["stage"]),([],"waiting for the owner"))
+        self.ok("owner","tasks/recipe-list/reopen",revision=self.tasks()["recipe-list"]["revision"]); f = self.feature(); self.assertEqual((f["outdated"],f["stage"]),(["recipe-list"],"in progress")); self.refused(409,"owner","features/recipe-filters/decide",revision=f["revision"],commit=f["commit"],decision="accepted",source="Test")
     def test_the_running_job_ends_by_itself(self):
-        self.press(); self.clock += 901; self.assertTrue(self.get("owner","overview")["pool"]["leases"][0]["expired"])
+        self.press("start"); self.clock += 901; self.assertTrue(self.get("owner","overview")["pool"]["leases"][0]["expired"])
     def test_an_installed_copy_has_none(self):
-        with patch.dict(os.environ,ATLAS_PRACTICE="off"): self.press(409)
+        with patch.dict(os.environ,ATLAS_PRACTICE="off"): self.press(code=409)
         self.assertEqual(self.get("owner","features")["features"],[])
 
 class Schema(ApiCase):

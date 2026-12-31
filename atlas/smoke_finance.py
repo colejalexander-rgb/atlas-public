@@ -132,7 +132,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # A few thousand rows on a slow phone.
     bring(made_up(5000),"--replace"); slow = page.context.new_cdp_session(page); slow.send("Emulation.setCPUThrottlingRate",dict(rate=4)); took = 99
     for _ in range(2):      # GitHub's computers are shared. Only what is slow twice is slow.
-        if took>=3: started = time.time(); again(); fin.get_by_text("5003 transactions",exact=False).wait_for(timeout=30000); took = time.time()-started
+        if took>=3: started = time.time(); again(); fin.get_by_text("5003 transactions",exact=False).wait_for(timeout=30000); took = time.time()-started; print(f"{took:.1f} s")
     print(f"5,000 transactions in {took:.1f} s, four times slower"); expect(took<3,f"FINVIEW-7 5,000 transactions take {took:.1f} s")
     find.fill("harbour 0"); started = time.time(); comes(lambda:"5003" in count(),False); expect(time.time()-started<1.5,"the search is slow"); slow.send("Emulation.setCPUThrottlingRate",dict(rate=1))
     # Nothing of it is kept or sent, and signing out removes it.

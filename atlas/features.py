@@ -89,14 +89,25 @@ def stage(r,history,stops):
     return "waiting for review" if waiting=={"reviewer"} else "waiting for the owner" if waiting=={"owner"} else "in progress"
 def history_version(history): return max(e["version"] for e in history)
 
-def outdated(c,tasks):
-    """The jobs whose last try was made from a result that is not the accepted one any more. What was approved after them rests on it too."""
-    known = [t for t in tasks if c.execute("SELECT 1 FROM tasks WHERE id=? AND status<>'cancelled'",(t,)).fetchone()]
-    return [t for t in known if any(not i["current"] for i in workflow.details(c,t)["inputs"])]
-def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: made from a result that was opened again or replaced since",who="implementer")
+def outdated(c,r):
+    """The jobs behind the current commit whose result it was is not the accepted state of things any more: the job was opened or
+    tried again since, or something it was made from was. The proof and approvals for that commit rest on it.
+    A try that names the commit made it. Where none does, nothing says which result it came from, so every job of the
+    feature counts, but only by how it stands now."""
+    if not r["commit"]: return []
+    marks = ",".join("?"*len(r["tasks"])); status = dict(c.execute(f"SELECT id,status FROM tasks WHERE id IN ({marks}) AND status<>'cancelled'",r["tasks"]).fetchall())
+    made = dict(c.execute(f"SELECT task,max(number) FROM attempts WHERE commit_id=? AND task IN ({marks}) GROUP BY task",(r["commit"],*r["tasks"])).fetchall())
+    def old(t):
+        number = made.get(t) or c.execute("SELECT max(number) FROM attempts WHERE task=? AND outcome='passed'",(t,)).fetchone()[0]
+        if not number: return False
+        passed = c.execute("SELECT outcome FROM attempts WHERE task=? AND number=?",(t,number)).fetchone()[0]=="passed"
+        return passed and (status[t] in ("ready","failed","running") or bool(made) and c.execute("SELECT 1 FROM attempts WHERE task=? AND number>?",(t,number)).fetchone() is not None) \
+            or any(not i["current"] for i in workflow.pinned(c,t,number))
+    return [t for t in r["tasks"] if t in status and (t in made or not made) and old(t)]
+def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: opened or tried again, or made from a result that was, since this commit",who="implementer")
 
 def show(c,id,attempts,typed):
-    history = events(c,id); r = record(history); stops = judge(r); late = outdated(c,r["tasks"]); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")
+    history = events(c,id); r = record(history); stops = judge(r); late = outdated(c,r); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")
     told = [dict(zip(("text","who"),explain(r,name)),name=name) for name in stops]+([told_late(late)] if late else [])
     order = ["implementer","reviewer","owner"]; turn = min(told,key=lambda b:(b["name"]=="owner decision",order.index(b["who"]),b["name"] not in ("outdated inputs","implementation"),(r["checks"].get(b["name"]) or {}).get("status")!="failed",b["name"] not in r["criteria"])) if told else None
     mine = [a for a in attempts if a["task"] in r["tasks"]]; owner = next((e for e in reversed(history) if e["kind"]=="owner"),None)

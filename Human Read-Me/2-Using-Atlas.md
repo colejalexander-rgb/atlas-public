@@ -272,7 +272,7 @@ The changes are sorted by what they need:
 Each feature says, before you open it, its stage, how many of its agreed checks are proven, who works on it, what changed last, what blocks it and who acts next. Open it to see **How it hangs together**: the agreed plan, each job, the checks, the independent review, your decision and the deployment. On a wide screen this is also a drawing, and pressing a box opens it in the list. Each stage says who did it, how many tries it took, what came out, the evidence, what it was made from and where it goes next.
 
 - **What went back** keeps every failed try and check, also after the correction.
-- **Made from an outdated result** means that something it rests on was opened again. Its proof and approvals no longer count.
+- **Made from an outdated result** means that something it rests on was opened again. When a job behind the current commit is opened or tried again, the proof and approvals for that commit no longer count until a new commit is recorded.
 - **Deployment** stays **unknown** until somebody has recorded evidence. Accepting a feature does not install it.
 - **Everything recorded** holds the agreement, the decisions, the use of tokens and the whole history.
 

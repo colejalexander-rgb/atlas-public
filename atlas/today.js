@@ -8,7 +8,7 @@ const AtlasToday=(()=>{
  function blocked(f){
   if(CLOSED.includes(f.stage))return ''
   if(f.stage.startsWith('waiting for'))return f.stage
-  if(f.outdated?.length)return 'made from a result that was opened again'
+  if(f.outdated?.length)return 'a job behind it was opened or tried again'
   // A result for an older commit says nothing about this one.
   const failed=f.criteria.filter(x=>x.result?.status==='failed'&&x.result.commit===f.commit).map(x=>x.id)
   if(failed.length)return failed.join(', ')+' failed'
