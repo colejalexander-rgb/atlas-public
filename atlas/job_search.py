@@ -72,6 +72,7 @@ class Find(Request):
     words:str=Field(default="",max_length=200)
     status:Literal[("",*STATUSES,"hidden","none","differs")]=""
     order:Literal["best","newest"]="best"
+    weak:bool=True         # False leaves out what is rated "skip" or was dropped, unless something is looked for (JOB-12)
     start:int=Field(default=0,ge=0,le=1_000_000,strict=True)
 
 class Undo(Request):
@@ -226,6 +227,7 @@ def reasons(c,p):
         # A label of the pay settings at the fetch would say the opposite of a rating made with today's.
         if p["by"]=="atlas" and "pay meets your target" in p["why"]: p["flags"] = [f for f in p["flags"] if not f.startswith("compromise pay")]
     return p
+def is_weak(p): return p["status"]=="none" and (p["verdict"]=="skip" or p["dropped"])
 @router.post("/find")
 def find(req:Find,authorization:str|None=Header(None)):
     """A page of the list. It changes nothing. It is a POST so that what is searched for is in no address and no log."""
@@ -235,11 +237,13 @@ def find(req:Find,authorization:str|None=Header(None)):
         statuses = {}
         for p in every: statuses[p["status"]] = statuses.get(p["status"],0)+1
         found = [p for p in every if (not req.status or (p["differs"] if req.status=="differs" else p["status"]==req.status)) and all(w in f"{p['title']} {p['company']} {p['location'] or ''}".casefold() for w in typed)]
+        weak = sum(map(is_weak,found)) if not (req.weak or typed or req.status not in ("","none")) else 0
+        if weak: found = [p for p in found if not is_weak(p)]
         found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True)
         if req.order=="best": found.sort(key=lambda p:-1 if p["rank"] is None else p["rank"],reverse=True)
         last = c.execute("SELECT as_of,finished FROM job_import WHERE one=2").fetchone()
         hiding = hidings(c)
-        return dict(held=len(every),found=len(found),start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,differs=sum(p["differs"] for p in every),
+        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,differs=sum(p["differs"] for p in every),
             newest=max((p["first_seen"] for p in every),default=None),as_of=last and last[0],finished=last and last[1])
 
 # ---- What the owner changes (JOB-06)
