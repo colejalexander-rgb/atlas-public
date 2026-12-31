@@ -7,6 +7,9 @@ sign-in. Each request is printed as one line of JSON that says what came, never 
 
 With ATLAS_FAKE_PLAYS=anthropic it also plays the part of a model for the real Claude Code program (GATE-02): to a message it answers
 the way Anthropic's servers do, first by asking for the tool that writes a file, then with ATLAS_FAKE_WORDS words. It thinks nothing.
+
+With ATLAS_FAKE_OPEN=443 it also answers on that port for whoever comes straight to it, and prints that someone came (GATE-03): a
+server that merely carries a provider's name. A gateway that leads out must not believe it.
 """
 import http.server, json, os, socket, ssl, subprocess, sys, tempfile, threading
 
@@ -65,6 +68,12 @@ def carry(a,b):
         for s in (a,b):
             try: s.shutdown(socket.SHUT_RDWR)
             except OSError: pass
+def straight(port):
+    """Whoever comes to this port is carried to the pretend provider, with nothing asked. That someone came is printed."""
+    with socket.create_server(("0.0.0.0",port)) as listener:
+        while True:
+            client,_ = listener.accept(); say(came_straight=True); server = socket.create_connection(("127.0.0.1",SERVER))
+            threading.Thread(target=carry,args=(client,server),daemon=True).start(); threading.Thread(target=carry,args=(server,client),daemon=True).start()
 def way_out():
     """Every CONNECT ends at the pretend provider here, whatever name it asks for. The name is printed."""
     with socket.create_server(("0.0.0.0",PROXY)) as listener:
@@ -87,6 +96,8 @@ def main():
         print(certificates(names,Path(d)),flush=True)
         server = http.server.ThreadingHTTPServer(("127.0.0.1",SERVER),Provider)
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); tls.load_cert_chain(d+"/server.pem",d+"/server.key"); server.socket = tls.wrap_socket(server.socket,server_side=True)
-    threading.Thread(target=server.serve_forever,daemon=True).start(); say(ready=True); way_out()
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    if os.environ.get("ATLAS_FAKE_OPEN"): threading.Thread(target=straight,args=(int(os.environ["ATLAS_FAKE_OPEN"]),),daemon=True).start()
+    say(ready=True); way_out()
 
 if __name__=="__main__": main()

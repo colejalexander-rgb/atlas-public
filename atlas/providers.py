@@ -1,5 +1,6 @@
-"""One interface for Codex and Claude Code. Real programs are switched off: only fake_provider.py can run.
-Allowing a real one is a reviewed code change, not a setting.
+"""One interface for Codex and Claude Code. A provider's own program runs only where REAL names it, and only in a sandbox
+with a gateway (gate.py, GATE-03). Everywhere else only fake_provider.py can run. Allowing a real one is a reviewed code change,
+not a setting.
 
 Each adapter answers the same questions: how to check the sign-in, how to ask for work, and what came back.
 Work pauses unless the output positively shows it was covered by a subscription. The formats follow the
@@ -97,12 +98,19 @@ class Codex:
 
 PROVIDERS = {p.name:p for p in (Claude(),Codex())}
 
-def program(name,fake):
-    """The command to run instead of the provider's own program."""
+REAL = {"claude":"claude"}      # the providers whose own program may run, and what it is called in its sandbox image (box-claude.Dockerfile)
+
+def program(name,fake,gated=False):
+    """The command to run: fake_provider.py in place of the provider's own program, or with no fake that program itself.
+    gated says the caller runs it in a sandbox with a gateway. Nothing real runs anywhere else."""
     found = [k for k in PROVIDERS[name].keys if os.getenv(k)]
     if found: raise Off(f"{found[0]} is set, so work could be billed. Remove it first")
+    if fake is None:
+        if name not in REAL: raise Off(f"{name}'s own program is switched off in this version. Only fake_provider.py can run for it")
+        if not gated: raise Off(f"{name}'s own program runs only in a sandbox with a gateway. See ACTIVATION.md")
+        return [REAL[name]]
     stand_in = Path(__file__).resolve().parent/"fake_provider.py"
     if not (isinstance(fake,list) and len(fake)>1 and all(isinstance(x,str) for x in fake)
             and Path(fake[0]).name.startswith("python") and Path(fake[1]).resolve()==stand_in):
-        raise Off("Real providers are switched off in this version. Only fake_provider.py can run")
+        raise Off("That is not fake_provider.py. Only fake_provider.py can run in place of a provider's program")
     return list(fake)

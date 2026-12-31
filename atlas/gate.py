@@ -6,7 +6,8 @@ in it and nothing else. The program inside holds a placeholder in place of the s
 only the provider's own through, and puts the real sign-in on it on the way out. The sign-in goes to the gateway on its
 input and is never in the sandbox, in a setting of either container, or in a log.
 
-Real providers are switched off in this version, as in providers.py: a gateway only leads to a stand-in (fake_upstream.py).
+A gateway leads to a stand-in (fake_upstream.py), or, for a provider whose row names a network, to that provider itself (GATE-03).
+The second needs what only the owner can put on a computer: a subscription's sign-in in its file, and that network.
 """
 import json, os, re, subprocess, threading, time, uuid
 from datetime import datetime
@@ -33,14 +34,18 @@ class Route:
     most:int = 400       # requests one gateway lets through, so that a job gone wrong cannot use up the week
     reads:str|None = None      # how each request is read before it goes out (gatekeeper.READS). None: only its host, method and path count
     drops:str|None = None      # a pattern for the names of headers that are taken off each request
+    out:str|None = None        # the Docker network by which a gateway to the real provider leaves. None: this provider is off, only a stand-in
+    signs:str|None = None      # what a real sign-in for it looks like, whole. Anything else in the file is refused
 
 # One row per provider. Adding a provider is a row here and its own supervised trial (ACTIVATION.md), not new machinery.
 # Claude Code: a sign-in made with `claude setup-token` goes out as a bearer token, and model requests go to /v1/messages
 # (code.claude.com/docs/en/network-config and /authentication, read 30 December 2026). Never tried with a real account.
+# Its sign-in begins sk-ant-oat01-, and an ordinary paid key begins otherwise, so such a key in the file is refused. Other kinds of
+# sign-in begin the same way, so this does not show who pays: how the owner made the sign-in does, and the account's usage page.
 # Not /v1/messages/batches: one such request holds thousands and runs on after the sandbox is gone.
 ROUTES = {"claude":Route(("api.anthropic.com:443",),(("POST","/v1/messages"),("POST","/v1/messages/count_tokens")),
     {"CLAUDE_CODE_OAUTH_TOKEN":PLACEHOLDER,"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"1","DISABLE_AUTOUPDATER":"1"},reads="anthropic-messages",
-    drops=r"anthropic-(?!version$|beta$|dangerous-direct-browser-access$).*")}      # so a request cannot name another workspace or another payer in a header. The third says what kind of client asks and names nobody
+    drops=r"anthropic-(?!version$|beta$|dangerous-direct-browser-access$).*",out="atlas-gate-out",signs=r"sk-ant-oat01-[A-Za-z0-9_-]{40,1000}")}      # so a request cannot name another workspace or another payer in a header. The third says what kind of client asks and names nobody
 
 def quiet():
     """The environment for Docker's own program: what the person has, without Atlas's settings."""
@@ -81,16 +86,21 @@ def stand_in(said):
     return said
 
 class Gate:
-    """with Gate(image, route, sign_in, stand_in) as g: Box(image, g). It lasts as long as its worker holds its input open."""
+    """with Gate(image, route, sign_in, stand_in) as g: Box(image, g). It lasts as long as its worker holds its input open.
+    Without a stand-in it leads to the provider itself, where the provider's row allows that."""
     def __init__(self,image,route,sign_in,pretend=None):
         if not re.fullmatch(r"[a-z0-9][A-Za-z0-9._/:@-]{0,199}",image or ""): raise Off("That is not the name of a gateway image")
         if not isinstance(route,Route): raise Off("There is no route to that provider")
-        # The one switch, beside the one in providers.py. Taking it out is a reviewed change and needs the owner's written yes.
-        if not pretend: raise Off("Real providers are switched off in this version, so a gateway only leads to a stand-in. See ACTIVATION.md")
-        # A stand-in could be made to pass requests on, whatever its network. So it never gets a sign-in that a real provider would take.
-        if not str(sign_in).startswith(MADE_UP): raise Off(f"Real providers are switched off in this version, so a gateway takes only a made-up sign-in, one that begins with {MADE_UP}. See ACTIVATION.md")
+        # The switch, beside the one in providers.py: a row that names no network and no kind of sign-in leads only to a stand-in.
+        # Naming them for a provider is a reviewed change and needs the owner's written yes.
+        if pretend is not None:      # one that is named but empty or broken is refused below. It is never taken for none
+            # A stand-in could be made to pass requests on, whatever its network. So it never gets a sign-in that a real provider would take.
+            if not str(sign_in).startswith(MADE_UP): raise Off(f"A stand-in gets only a made-up sign-in, one that begins with {MADE_UP}. See ACTIVATION.md")
+        elif not (route.out and route.signs): raise Off("This provider is switched off in this version, so its gateway only leads to a stand-in. See ACTIVATION.md")
+        elif not re.fullmatch(route.signs,str(sign_in)):      # an ordinary paid key would be billed for every request, and the program inside could not tell
+            raise Off("The sign-in in the gateway's file is not the kind a subscription gives, so nothing starts. An ordinary paid key is never used. See ACTIVATION.md")
         if held := [k for k,v in route.inside.items() if v==PLACEHOLDER and os.getenv(k)]: raise Off(f"{held[0]} is set where the worker runs. Remove it: a sign-in belongs in its file and nowhere else")
-        self.image,self.route,self.sign_in,self.pretend = image,route,sign_in,stand_in(pretend)
+        self.image,self.route,self.sign_in,self.pretend = image,route,sign_in,stand_in(pretend) if pretend is not None else None
         self.name,self.gone,self.said,self.p,self.ended,self.closing,self.ear = "atlas-gate-"+uuid.uuid4().hex,None,[],None,None,False,None
         self.ready = threading.Event()
     env = property(lambda self:{**self.route.inside,**{k:f"http://127.0.0.1:{PORT}" for k in ("HTTPS_PROXY","HTTP_PROXY","https_proxy","http_proxy")},"NO_PROXY":"","no_proxy":"",
@@ -100,13 +110,15 @@ class Gate:
         if docker("image","inspect",self.image).returncode: raise Off(f"The gateway {self.image} is missing or Docker is not running, so nothing starts. See atlas/gate.Dockerfile")
         # A stand-in belongs on a Docker network that leads nowhere else. That keeps a test from reaching outside by mistake. It is not what
         # keeps a sign-in from a real provider: a proxy on the computer itself could pass requests on. The made-up sign-in is.
-        if docker("network","inspect","--format","{{.Internal}}",self.pretend["network"]).stdout.decode().strip()!="true": raise Off("A stand-in must be on a Docker network that leads nowhere else (docker network create --internal), so nothing starts")
+        if self.pretend is not None and docker("network","inspect","--format","{{.Internal}}",self.pretend["network"]).stdout.decode().strip()!="true": raise Off("A stand-in must be on a Docker network that leads nowhere else (docker network create --internal), so nothing starts")
+        # The way to the provider itself is a network that the owner made on this computer by hand. Atlas never makes it.
+        if self.pretend is None and docker("network","inspect",self.route.out).returncode: raise Off(f"The network by which this gateway leaves is not on this computer, so nothing starts. Its owner makes it once: docker network create {self.route.out}. See ACTIVATION.md")
         self.sweep()
         if docker("volume","create","--label",label(),self.name).returncode: raise Off("The gateway's folder could not be made, so nothing starts")
         try:
             self.p = subprocess.Popen(["docker","run","-i","--rm","--pull","never","--log-driver","none","--name",self.name,"--label",label(),*LIMITS,
-                "--network",self.pretend["network"],"-v",f"{self.name}:{FOLDER}",self.image],env=quiet(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
-            first = dict(hosts=list(self.route.hosts),allow=[list(a) for a in self.route.allow],most=self.route.most,key=self.sign_in,parent=self.pretend["proxy"],authority=self.pretend["authority"],
+                "--network",self.pretend["network"] if self.pretend is not None else self.route.out,"-v",f"{self.name}:{FOLDER}",self.image],env=quiet(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
+            first = dict(hosts=list(self.route.hosts),allow=[list(a) for a in self.route.allow],most=self.route.most,key=self.sign_in,**(dict(parent=self.pretend["proxy"],authority=self.pretend["authority"]) if self.pretend is not None else dict(signs=self.route.signs)),
                          **({"reads":self.route.reads} if self.route.reads else {}),**({"drops":self.route.drops} if self.route.drops else {}))
             self.ear = threading.Thread(target=self.listen,daemon=True); self.ear.start()
             self.p.stdin.write(json.dumps(first).encode()+b"\n"); self.p.stdin.flush()

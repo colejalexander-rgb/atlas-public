@@ -39,6 +39,13 @@ class Adapters(unittest.TestCase):
                     ["claude",str(HERE/"fake_provider.py")],[sys.executable,"/tmp/fake_provider.py"]):
             with self.assertRaises(providers.Off,msg=bad): providers.program("claude",bad)
         self.assertEqual(providers.program("claude",fake("claude","ok")),fake("claude","ok"))
+        # GATE-10: Claude's own program may be named only by a caller that holds a gateway. Codex's may not be named at all.
+        self.assertEqual(providers.program("claude",None,gated=True),["claude"]); self.assertEqual(providers.REAL,{"claude":"claude"})
+        self.assertRaisesRegex(providers.Off,"only in a sandbox with a gateway",providers.program,"claude",None)
+        for gated in (False,True): self.assertRaisesRegex(providers.Off,"switched off",providers.program,"codex",None,gated=gated)
+        for bad in ([],["claude"],["env","claude"]):
+            with self.assertRaises(providers.Off,msg=bad): providers.program("claude",bad,gated=True)
+        with patch.dict(os.environ,{"ANTHROPIC_API_KEY":"x"}): self.assertRaisesRegex(providers.Off,"could be billed",providers.program,"claude",None,gated=True)
     def test_an_api_key_in_the_environment_stops_everything(self):
         for name,key in (("claude","ANTHROPIC_API_KEY"),("claude","ANTHROPIC_AUTH_TOKEN"),("claude","CLAUDE_CODE_USE_BEDROCK"),("codex","OPENAI_API_KEY"),("codex","CODEX_API_KEY")):
             with patch.dict(os.environ,{key:"x"}), self.assertRaises(providers.Off): providers.program(name,fake(name,"ok"))

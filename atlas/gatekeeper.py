@@ -26,7 +26,7 @@ def plan(first):
     """Check the first line: hosts, the requests allowed there, how many, and the sign-in."""
     try: said = json.loads(first)
     except (ValueError,RecursionError): raise Bad("The first line is not JSON") from None
-    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","reads","drops","parent","authority"}: raise Bad("The first line has a field that does not belong there")
+    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","reads","drops","parent","authority","signs"}: raise Bad("The first line has a field that does not belong there")
     hosts,allow,most,key = said.get("hosts"),said.get("allow"),said.get("most"),said.get("key")
     if not (isinstance(hosts,list) and hosts and all(isinstance(h,str) and HOST.fullmatch(h) for h in hosts)): raise Bad("Name each host in full with its port, such as api.example.com:443")
     if not (isinstance(allow,list) and allow and all(isinstance(a,list) and len(a)==2 and a[0] in METHODS and isinstance(a[1],str) and PATH.fullmatch(a[1]) for a in allow)): raise Bad("Each allowed request is a method and a plain path")
@@ -38,7 +38,11 @@ def plan(first):
     parent,authority = said.get("parent"),said.get("authority")
     if (parent is None)!=(authority is None) or parent is not None and not (isinstance(parent,str) and re.fullmatch(r"http://[a-z0-9.-]+:[0-9]{1,5}",parent) and isinstance(authority,str) and "BEGIN CERTIFICATE" in authority):
         raise Bad("A stand-in needs both its address and its certificate")
-    if parent is not None and not key.startswith(MADE_UP): raise Bad("A stand-in gets only a made-up sign-in")
+    if parent is not None and (not key.startswith(MADE_UP) or "signs" in said): raise Bad("A stand-in gets only a made-up sign-in")
+    if parent is None:      # the provider itself: only the kind of sign-in that the worker named, whole, and never a made-up one
+        try: real = isinstance(said.get("signs"),str) and len(said["signs"])<=200 and re.fullmatch(said["signs"],key) and not key.startswith(MADE_UP)
+        except re.error: real = False
+        if not real: raise Bad("A provider itself gets only the kind of sign-in its row names")
     return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,reads=said.get("reads"),drops=drops,parent=parent,authority=authority)
 
 # What a request to Anthropic's messages may hold beside its tools and messages: the fields that only shape the answer, as its

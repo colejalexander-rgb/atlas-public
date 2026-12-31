@@ -1418,7 +1418,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **Prompt.** What you write to an assistant.
 
-**Provider.** A company whose AI could do work through Atlas. All real providers are switched off.
+**Provider.** A company whose AI could do work through Atlas. No real one has done any yet. Claude can be given one job by hand, on a computer you have set up for it. Everything else is switched off.
 
 **Pull request.** A proposed change on GitHub, waiting for review and your decision. Often shortened to PR.
 

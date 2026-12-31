@@ -281,6 +281,11 @@ def sign_in(box,cmd,way=None):
     if box:
         with (way() if way else contextlib.nullcontext()) as g, Box(box,g) as b: return subprocess.run(b.command(cmd),env=quiet(),stdin=subprocess.DEVNULL,capture_output=True,text=True,errors="replace",timeout=20)
     with tempfile.TemporaryDirectory() as home: return subprocess.run(cmd,cwd=home,env=clean(home),capture_output=True,text=True,timeout=20)
+def named(text):
+    """What an option names, as JSON. Nothing is not a value: an option that is given says something, and one left out says it by being left out."""
+    value = json.loads(text)
+    if value is None: raise argparse.ArgumentTypeError("null names nothing. Leave the option out instead")
+    return value
 def main():
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("task"); p.add_argument("revision",type=int)
@@ -288,15 +293,15 @@ def main():
     p.add_argument("--repo",required=True)
     kind = p.add_mutually_exclusive_group(required=True)
     kind.add_argument("--work",type=json.loads,help='the worker command as a JSON list')
-    kind.add_argument("--provider",choices=sorted(PROVIDERS),help="use a provider adapter. Only fake programs can run")
+    kind.add_argument("--provider",choices=sorted(PROVIDERS),help="use a provider adapter. With --fake a made-up program runs. Without it the provider's own, which only Claude has and only behind a gateway")
     p.add_argument("--agent",help="whose job this is. Atlas then checks that agent's switch and provider")
     p.add_argument("--version",type=int,help="which version of that agent. Atlas refuses any but the one that applies now")
     p.add_argument("--prompt",default="Finish the task")
     p.add_argument("--effort",choices=["low","medium","high"],help="left out, the provider decides and Atlas shows unknown")
     p.add_argument("--box",metavar="IMAGE",help="run the work and its test in this sandbox image. See box.Dockerfile")
     p.add_argument("--gate",metavar="IMAGE",help="give the provider's program a gateway to its provider from this image. See gate.Dockerfile. Needs --box and --provider")
-    p.add_argument("--stand-in",type=json.loads,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Real providers are switched off")
-    p.add_argument("--fake",type=json.loads,help="the fake provider command as a JSON list")
+    p.add_argument("--stand-in",type=named,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Without it the gateway leads to the provider itself, for the provider's own program alone")
+    p.add_argument("--fake",type=named,help="the fake provider command as a JSON list. Without it the provider's own program runs, which needs --box and --gate")
     p.add_argument("--test",type=json.loads,required=True,help='the test command as a JSON list')
     p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
     p.add_argument("--ttl",type=int,default=30)
@@ -309,12 +314,13 @@ def main():
         a.way,a.secrets = None,[]
         if a.gate:
             if not (a.box and a.provider): raise Off("A gateway is for a provider's program in a sandbox, so it needs --box and --provider")
-            signed,pretend = gate.key(a.provider),gate.stand_in(a.stand_in) if a.stand_in else None
+            signed,pretend = gate.key(a.provider),gate.stand_in(a.stand_in) if a.stand_in is not None else None      # one that is named but empty is refused, never taken for none
+            if a.fake is not None and pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
             a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend)),[signed]
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
-            chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake)
+            chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake,gated=bool(a.way))      # with no --fake: the provider's own program, which needs the gateway
             a.work = [*stand_in,*chosen.command(a.prompt,a.effort)[1:]]
             r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]],a.way)      # also so that nothing is claimed without a working gateway
             if not chosen.included(r.returncode,r.stdout+r.stderr,gated=bool(a.way)):
