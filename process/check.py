@@ -76,8 +76,10 @@ SPECS = {
     'process/specs/ORBIT-01.md': ('4cd93c7a30b6', 'ORBIT-01 v1', {'ORB-1','ORB-2','ORB-3','ORB-4','ORB-5','ORB-6','ORB-7','ORB-8','ORB-9','ORB-10','ORB-11','ORB-12','ORB-13','ORB-14','ORB-15','ORB-16','ORB-17'}),
     'process/specs/PAGE-01.md': ('caba55c1e96b', 'PAGE-01 v1', {'REAL-1','REAL-2','REAL-3','REAL-4','REAL-5','REAL-6','REAL-7','REAL-8'}),
     'process/specs/SAFE-01.md': ('caba55c1e96b', 'SAFE-01 v1', {'SAFE-1','SAFE-2','SAFE-3','SAFE-4','SAFE-5','SAFE-6','SAFE-7','SAFE-8'}),
+    'process/specs/JOB-12.md': ('9b2eb2b2e556', 'JOB-12 v1', {'DAY-1','DAY-2','DAY-3','DAY-4','DAY-5','DAY-6','DAY-7','DAY-8','DAY-9','DAY-10','DAY-11'}),
     'process/specs/JOB-08.md': ('caba55c1e96b', 'JOB-08 v1', {'MATCH-1','MATCH-2','MATCH-3','MATCH-4','MATCH-5','MATCH-6'}),
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),
+    'process/specs/DEPS-01.md': ('9d8545a7911b', 'DEPS-01 v1', {'UPD-1','UPD-2','UPD-3','UPD-4','UPD-5','UPD-6'}),
     'process/specs/DEV-02.md': ('f163fa9014a7', 'DEV-02 v1', {'DEV-10','DEV-11','DEV-12','DEV-13','DEV-14','DEV-15','DEV-16'}),
 }
 

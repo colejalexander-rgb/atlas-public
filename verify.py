@@ -58,6 +58,8 @@ if __name__ == "__main__":
     if late := outdated(): sys.exit("\n".join(late))
     from dates import problems
     if undated := problems(): sys.exit("\n".join(undated))
+    from updates import gaps
+    if unwatched := gaps(): sys.exit("\n".join(unwatched))
     # Slowest first, so nothing long is left waiting at the end.
     gates = share(gates,part,parts)
     if not gates: sys.exit("This share is empty. Use fewer parts.")
