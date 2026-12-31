@@ -70,6 +70,7 @@ SPECS = {
     'process/specs/CHAT-02.md': ('ebaecbf3a576', 'CHAT-02 v1', {'CHAT-8','CHAT-9','CHAT-10','CHAT-11'}),
     'process/specs/DEV-01.md': ('be231c65a972', 'DEV-01 v2', {'DEV-1','DEV-2','DEV-3','DEV-4','DEV-5','DEV-6','DEV-7','DEV-8','DEV-9'}),
     'process/specs/ALERT-01.md': ('d5d612fdf4e2', 'ALERT-01 v1', {'PUSH-1','PUSH-2','PUSH-3','PUSH-4','PUSH-5','PUSH-6','PUSH-7','PUSH-8'}),
+    'process/specs/ALERT-02.md': ('d594122a7c44', 'ALERT-02 v1', {'OFF-1','OFF-2','OFF-3','OFF-4','OFF-5','OFF-6','OFF-7'}),
     'process/specs/SERV-05.md': ('d5d612fdf4e2', 'SERV-05 v1', {'KEEP-1','KEEP-2','KEEP-3','KEEP-4','KEEP-5','KEEP-6'}),
     'process/specs/JOB-09.md': ('4182880bb0b3', 'JOB-09 v2', {'RATE-1','RATE-2','RATE-3','RATE-4','RATE-5','RATE-6','RATE-7'}),
     'process/specs/INCOME-02.md': ('d5d612fdf4e2', 'INCOME-02 v1', {'RESALE-1','RESALE-2','RESALE-3','RESALE-4','RESALE-5','RESALE-6','RESALE-7','RESALE-8'}),
