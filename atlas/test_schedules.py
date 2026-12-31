@@ -2,7 +2,7 @@
 import unittest
 from datetime import datetime, timezone
 from test_pool import Pool as Base
-import app, recovery
+import app, storage, recovery
 
 DAY = 86400
 class Schedules(Base):
@@ -16,7 +16,7 @@ class Schedules(Base):
 
     def test_each_time_gets_one_job_however_often_it_is_asked(self):
         self.put(); self.assertEqual(self.run_due(),dict(added=[],held=[])); self.clock += 3600; a, = self.run_due()["added"]; self.assertEqual(self.run_due()["added"],[]); self.done(a)
-        app._initialized = None; self.assertEqual(self.run_due()["added"],[]); self.clock += DAY; rows = self.together(*(lambda:self.post("phone","schedules/run") for _ in range(3)))
+        storage._initialized = None; self.assertEqual(self.run_due()["added"],[]); self.clock += DAY; rows = self.together(*(lambda:self.post("phone","schedules/run") for _ in range(3)))
         self.assertEqual(sum(len(r.json()["added"]) for r in rows),1); self.assertEqual((len(self.jobs()),self.one()["missed"]),(2,0))
     def test_after_a_gap_only_the_latest_is_made_up_for(self):
         self.put(); self.clock += 3600; self.done(self.run_due()["added"][0]); self.clock += 5*DAY+60; added = self.run_due()["added"]; self.assertEqual((len(added),self.one()["missed"]),(1,4))

@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 import httpx
 from api_case import ApiCase, lasting
-import app, bank, recovery
+import bank, recovery, storage
 import ledger_shape as shape
 
 HOST = "bridge.simplefin.org"
@@ -340,7 +340,7 @@ class Gaps(BankCase):
         with bank.store() as c:
             files = bank.ledger.held(c); files[shape.RECORDS]["accounts"]["simplefin:c9:o1"] = dict(id="simplefin:c9:o1",name="Older app's",source="simplefin",connectionId="c9",type="depository",subtype="checking",ledger="1",updatedAt="2025-01-01T00:00:00.000Z",syncMissing=True)
             bank.ledger.keep(c,*shape.lay(files)); c.execute("ALTER TABLE ledger_about DROP COLUMN reads")
-        app._initialized = None      # as at the first start of the new version
+        storage._initialized = None      # as at the first start of the new version
         self.assertEqual([44,89],self.last()); self.assertEqual((0,0,[]),(self.lost(A),self.lost(B),self.warnings())); self.assertEqual([44],self.last()); self.assertEqual({A,B},set(self.reads()))
     def test_a_bank_that_already_failed_at_the_update(self):
         """GAP-3 and 5: Atlas never saw it answer in full, so its newest row says how far it goes."""

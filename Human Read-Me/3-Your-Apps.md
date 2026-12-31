@@ -1,6 +1,6 @@
 # Your apps
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
@@ -144,7 +144,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **Try it.** Open `dashboard.html` in the `monitoring` folder. Change **Scenario** from Mixed state to Known outage and see how the cards change.
 
-**Not yet.** The page never refreshes and watches nothing real. `watch.py` is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, `checkin.py`, lets a free outside service email you when Atlas goes silent. It is made for Linux so far, and it would also write whenever you switch the desktop off.
+**Not yet.** The page never refreshes and watches nothing real. `watch.py` is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, `checkin.py`, lets a free outside service email you when Atlas goes silent. It is made for Linux. The desktop has one of its own: see [When the desktop is off](4-Home-Setup.md#when-the-desktop-is-off).
 
 ## Pi-hole home DNS
 

@@ -2,7 +2,7 @@
 import os, shutil, tempfile, unittest
 from pathlib import Path
 from test_pool import Pool as Base
-import app, isolated, recovery, results, sample_work, screen
+import app, storage, isolated, recovery, results, sample_work, screen
 
 RESULT = dict(base="a"*40,commit="b"*40,diff="d",log="l",command="c",exit_code=0)
 class Flow(Base):
@@ -18,7 +18,7 @@ class Flow(Base):
     def test_the_last_job_waits_for_both_whatever_the_order(self):
         self.report(); a = self.lease("ann","a",adapter="isolated"); self.make("ben","b","from b"); self.held("Waiting for a, b","cat","c"); self.accept("b"); self.held("Waiting for a","cat","c")
         self.ok("ann","workers/finish",lease_id=a,outcome="passed",evidence="x",result=dict(RESULT,diff="from a")); self.held("Waiting for a","cat","c")      # passed is not accepted
-        self.accept("a"); app._initialized = None; rows = self.together(lambda:self.claim("cat","c"),lambda:self.claim("dan","c"))
+        self.accept("a"); storage._initialized = None; rows = self.together(lambda:self.claim("cat","c"),lambda:self.claim("dan","c"))
         self.assertEqual(sorted(r.status_code for r in rows),[200,409]); self.assertEqual(self.outcomes("c"),["running"])
         won = next(r for r in rows if r.status_code==200).json(); given = self.inputs(won["actor"],won["lease_id"])
         self.assertEqual([(i["task"],i["attempt"],i["diff"]) for i in given["inputs"]],[("a",1,"from a"),("b",1,"from b")])

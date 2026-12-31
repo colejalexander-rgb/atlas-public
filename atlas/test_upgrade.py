@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from isolation import isolate
 from old_database import SQL
-import app, recovery
+import app, recovery, storage
 
 OWNER = "upgrade-owner-token-"*2
 
@@ -69,7 +69,7 @@ class Upgrade(unittest.TestCase):
     def test_opening_twice_changes_nothing(self):
         self.http.get("/v1/overview")
         first = "\n".join(sqlite3.connect(self.path).iterdump())
-        app._initialized = None
+        storage._initialized = None
         self.http.get("/v1/overview")
         self.assertEqual(first,"\n".join(sqlite3.connect(self.path).iterdump()))
 

@@ -3,7 +3,7 @@ import io, json, os, sqlite3, threading, time, unittest, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from unittest.mock import patch
-import api_case, app, test_worker, worker
+import api_case, storage, test_worker, worker
 
 def http_error(code):
     return urllib.error.HTTPError('http://localhost',code,'x',{},io.BytesIO(b'{}'))
@@ -42,7 +42,7 @@ class Busy(unittest.TestCase):
         self.assertLess(time.monotonic()-start,2)
 
     def test_write_wait_is_limited(self):
-        with patch('app.WRITE_WAIT',0.1), closing(sqlite3.connect(os.environ['ATLAS_DB'])) as c:
+        with patch('storage.WRITE_WAIT',0.1), closing(sqlite3.connect(os.environ['ATLAS_DB'])) as c:
             c.execute('BEGIN IMMEDIATE')
             start=time.monotonic()
             r=self.post('tasks',dict(id='z',title='t',request_id='z'))
@@ -50,7 +50,7 @@ class Busy(unittest.TestCase):
         self.assertLess(time.monotonic()-start,2)
 
     def test_a_write_that_waits_for_another_here_is_limited_too(self):
-        with app.db(), patch('app.WRITE_WAIT',.1), ThreadPoolExecutor(1) as pool:
+        with storage.db(), patch('storage.WRITE_WAIT',.1), ThreadPoolExecutor(1) as pool:
             r=pool.submit(self.post,'tasks',dict(id='z',title='t',request_id='z')).result()
         self.assertEqual((r.status_code,r.headers['retry-after']),(503,'1'))
         self.assertEqual(self.post('tasks',dict(id='z',title='t',request_id='z')).status_code,200)
@@ -65,16 +65,16 @@ class Busy(unittest.TestCase):
         done=[]
         def write(i):
             for _ in range(3):
-                with app.db(): done.append(i)
+                with storage.db(): done.append(i)
         def asked(n):
-            while len(app._turn.waiting)<n: time.sleep(.001)
-        with patch('app.WRITE_WAIT',60), ThreadPoolExecutor(8) as pool:
-            with app.db():
+            while len(storage._turn.waiting)<n: time.sleep(.001)
+        with patch('storage.WRITE_WAIT',60), ThreadPoolExecutor(8) as pool:
+            with storage.db():
                 for i in range(8): pool.submit(write,i); asked(i+2)     # the one that writes now is in the line too
         self.assertEqual((24,list(range(8))),(len(done),done[:8]))
 
     def test_one_that_gave_up_leaves_the_line(self):
-        line=app.Line(); self.assertTrue(line.acquire(1)); self.assertFalse(line.acquire(.01)); line.release()
+        line=storage.Line(); self.assertTrue(line.acquire(1)); self.assertFalse(line.acquire(.01)); line.release()
         self.assertTrue(line.acquire(1)); line.release(); self.assertEqual(0,len(line.waiting))
 
     def lease(self,seconds):
