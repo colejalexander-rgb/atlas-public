@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: practice. Waits for a real provider, after the steps in atlas/ACTIVATION.md.*
+*State: installed.*
 
 ## AGENT-01 v1
 

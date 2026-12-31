@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: practice. Waits for the first real jobs. The design is LINE-02. The Test Engineer and release step come later.*
+*State: installed. Waits for a real job that is sent back.*
 
 ## LINE-01 v1
 

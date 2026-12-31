@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: off. Waits for the owner's setup, sign-in and yes at the computer.*
+*State: installed. Waits for more real jobs than the first.*
 
 ## TEAM-03 v1
 
