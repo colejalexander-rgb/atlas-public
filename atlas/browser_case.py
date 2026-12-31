@@ -6,6 +6,31 @@ from acceptance import serve
 
 TOKEN = "test-browser-case-owner-"*2
 WIDTHS = (360,390,768,1440)
+# Runs in the page. Returns what is wrong with the visible workspace.
+CHECK = """(phone)=>{
+ const bad=[], root=document.documentElement
+ if(root.scrollWidth>innerWidth)bad.push('scrolls sideways: '+root.scrollWidth+' > '+innerWidth)
+ const rgb=s=>{const m=s.match(/[\\d.]+/g).map(Number);return m.length<4?[...m,1]:m}
+ const over=(a,b)=>[0,1,2].map(i=>a[i]*a[3]+b[i]*(1-a[3])).concat(1)
+ const behind=n=>{const layers=[];for(;n;n=n.parentElement){const s=getComputedStyle(n);if(s.backgroundImage!=='none')return null;const c=rgb(s.backgroundColor);if(c[3])layers.push(c);if(c[3]===1)break}
+  return layers.reverse().reduce((b,c)=>over(c,b),[255,255,255,1])}
+ const light=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b}
+ for(const n of document.querySelectorAll('body *')){
+  const box=n.getBoundingClientRect(),s=getComputedStyle(n)
+  if(!box.width||!box.height||s.visibility==='hidden')continue
+  const text=[...n.childNodes].filter(x=>x.nodeType===3).map(x=>x.data).join('').trim(),name=n.tagName+' "'+(text||n.id).slice(0,40)+'"'
+  if(box.right>innerWidth+1||box.left<-1)if(!n.closest('pre,svg'))bad.push(name+' leaves the screen')
+  if(text&&!n.closest('svg')){
+   const back=behind(n);if(back){const fore=over(rgb(s.color),back),[a,b]=[light(fore),light(back)].sort((x,y)=>y-x),ratio=(a+.05)/(b+.05)
+    const large=parseFloat(s.fontSize)>=24||(parseFloat(s.fontSize)>=18.66&&s.fontWeight>=700)
+    if(ratio<(large?3:4.5))bad.push(name+' contrast '+ratio.toFixed(2))}}
+  // Tapping the words beside a tick box ticks it, so its label is what a finger has to hit.
+  const target=n.type==='checkbox'&&n.closest('label')||n,tall=target.getBoundingClientRect().height
+  if(phone&&n.matches('button,input,select,summary')&&tall<40)bad.push(name+' is only '+Math.round(tall)+' px high')
+  if(n.matches('input,select')&&!n.labels.length&&!n.ariaLabel)bad.push(name+' has no label')
+ }
+ return [...new Set(bad)]
+}"""
 
 @contextmanager
 def server(folder,token=TOKEN,settings=None):
@@ -15,9 +40,10 @@ def server(folder,token=TOKEN,settings=None):
     finally: p.terminate(); p.wait(timeout=10)
 
 @contextmanager
-def browser():
+def browser(safari=False):
+    """Chromium, or WebKit, which is the engine of Safari. WEBKIT_PATH names another copy than Playwright's own."""
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox"])
+        b = pw.webkit.launch(executable_path=os.getenv("WEBKIT_PATH")) if safari else pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox"])
         try: yield b
         finally: b.close()
 

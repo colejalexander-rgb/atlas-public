@@ -1,0 +1,59 @@
+"""Every section and app in WebKit, the engine of Safari, at iPhone size in both themes, with made-up records. SAFE-02.
+
+WebKit on Linux is not an iPhone. It shows how Safari lays out and draws the page. It cannot show the phone's own
+keyboard, pickers, notch, toolbars or fonts, or Atlas opened from the Home Screen.
+"""
+import json, sys, tempfile
+from browser_case import CHECK, browser, comes, picture, section, server, sideways, sign_in, tab
+from smoke_today import ask, fill, post
+
+# Each section with words that are there once it is drawn and its folds are open.
+SECTIONS = {"Today":"Needs attention","Development":"What blocks completion","Agents":"Which agent","Status":"Notices","Services":"Add or change a service","Work":"Tasks","Usage":"Assistant used","Home":"Desktop power","Network":"Domain","Records":"Create sign-in"}
+APPS = {"Job Search":"Seed Packer","GigCheck":"Shifts","Finance":"Paper shop","Burble":"Settings","Resale test":"Check an item"}
+LEDGER = {"finance-data":dict(accounts={"a":dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="1200.50",balanceDate="2026-12-20")},
+    transactions={"t":dict(id="t",accountId="a",amount="42.10",date="2026-12-20",description="Paper shop",status="posted")})}
+# What Safari does its own way. A list keeps the phone's grey and height unless the page draws it, and a field with
+# letters under 16 pixels makes an iPhone zoom in when it is tapped.
+OWN_WAY = """()=>[...document.querySelectorAll('input:not([type=checkbox],[type=radio]),select,textarea')].filter(n=>n.checkVisibility()).flatMap(n=>{
+ const s=getComputedStyle(n),name=n.tagName+' '+(n.ariaLabel||n.labels?.[0]?.textContent||n.id).slice(0,40),high=n.getBoundingClientRect().height,bad=[]
+ if(parseFloat(s.fontSize)<16)bad.push(name+' makes the phone zoom in: '+s.fontSize)
+ if(n.tagName==='SELECT'&&(s.appearance!=='none'||high>46))bad.push(name+' is drawn by Safari, '+high+' px high')
+ return bad})"""
+UNFOLD = "([name,words])=>{const n=document.querySelector('#ws-content');n.querySelectorAll('details').forEach(d=>{d.open=true});return tab===name&&n.innerText.includes(words)}"
+# Every button of the bottom bar can be pressed: nothing lies over it.
+COVERED = """()=>[...document.querySelectorAll('#tabs button')].filter(n=>n.offsetParent).filter(n=>{const b=n.getBoundingClientRect();return !n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}).map(n=>n.textContent+' is covered')"""
+
+problems = []
+def note(where,found): problems.extend(f"{where}: {x}" for x in found)
+
+with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":"on"}) as url, browser(safari=True) as b:
+    fill(url); post(url,"services/sample"); ask(url,"ledger/import",records=json.dumps(LEDGER)); ask(url,"gig/shifts",id="s",day="2026-12-20",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
+    errors = []; seen = 0
+    def fresh(**size):
+        page = b.new_page(color_scheme="dark",reduced_motion="reduce",**size); page.on("pageerror",lambda e:errors.append(str(e)))
+        page.on("console",lambda m:errors.append(m.text) if m.type=="error" and "Failed to load" not in m.text else None); return page
+    phone = fresh(viewport=dict(width=393,height=659),is_mobile=True,has_touch=True); phone.goto(url); note("signed out",phone.evaluate(CHECK,True)+phone.evaluate(OWN_WAY)); sign_in(phone,url,to=None)
+    def look(where):
+        global seen; seen += 1; note(where,phone.evaluate(CHECK,True)+phone.evaluate(OWN_WAY)+phone.evaluate(COVERED)); picture(phone,"safari-"+where.replace(" ","-"))
+    for theme in ("dark","light"):
+        if (phone.locator("body.light").count()==1)!=(theme=="light"): phone.click("#theme")
+        for name,words in SECTIONS.items():
+            tab(phone,name).click()
+            if not comes(lambda:phone.evaluate(UNFOLD,[name,words]),True): problems.append(f"{name} {theme}: never shows {words}")
+            look(f"{name} {theme}")
+        for app,words in APPS.items():
+            section(phone,"Apps",app); phone.locator("#ws-content").get_by_text(words).locator("visible=true").first.wait_for(); look(f"{app} {theme}")
+        # The agents beside an app, and the search, are dialogs. Safari has its own rules for those.
+        phone.locator("#dock-open").click(); phone.locator("#dock[open]").wait_for(); note(f"agents' panel {theme}",phone.evaluate(OWN_WAY)+["scrolls sideways"]*sideways(phone)); picture(phone,f"safari-panel-{theme}"); phone.locator("#dock").get_by_text("Close",exact=True).click()
+        phone.click("#search"); phone.fill("#find-text","finance"); phone.locator(".hit").first.wait_for(); note(f"search {theme}",phone.evaluate(OWN_WAY)); picture(phone,f"safari-search-{theme}"); phone.click("#find-close"); phone.wait_for_timeout(600)
+    # A message about something saved stays under the bottom bar when both are in one place.
+    section(phone,"Apps","Finance"); phone.locator("#fin").wait_for()
+    phone.evaluate("()=>{const n=document.createElement('div');n.className='told';n.textContent='Saved.';n.style.cssText='height:300px;margin-top:-150px';document.querySelector('#ws-content').prepend(n);scrollTo(0,0);n.style.marginTop=(innerHeight-150-n.getBoundingClientRect().top-150)+'px'}")
+    note("a message over the bar",phone.evaluate(COVERED)); picture(phone,"safari-message"); phone.close()
+    # Safari puts the cursor at the start of a box that was hidden for a moment.
+    wide = fresh(viewport=dict(width=1440,height=900)); sign_in(wide,url); section(wide,"Apps","Finance"); wide.locator("#dock-open").click(); wide.keyboard.press("Control+k"); wide.keyboard.type("st")
+    wide.set_viewport_size(dict(width=1000,height=800)); comes(lambda:wide.evaluate("document.querySelector('#dock').matches(':modal')"),True); wide.keyboard.type("a")
+    if (typed := wide.locator("#find-text").input_value())!="sta": problems.append(f"the search turned round what was typed: {typed}")
+    note("page errors",errors)
+if problems: print("\n".join(problems[:60])); sys.exit(f"{len(problems)} problems in Safari's engine")
+print(f"{seen} screens at iPhone size hold in WebKit on Linux. That is not a real iPhone")
