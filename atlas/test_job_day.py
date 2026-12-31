@@ -14,8 +14,8 @@ class Day(ApiCase):
     begin,send,finish,about,decide,undo = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide","undo"))
     # The tests of the base class run in their own file.
     def hold(self,**records): self.send(records); self.finish()
-    def day(self,more=0): return self.get("owner",TODAY+f"&more={more}")
-    def picks(self,more=0): return [int(p["id"],16) for p in self.day(more)["picks"]]
+    def day(self,goal=5): return self.get("owner",TODAY+f"&goal={goal}")
+    def picks(self,goal=5): return [int(p["id"],16) for p in self.day(goal)["picks"]]
     def test_which_are_picked(self):
         """DAY-1, by hand: 1 apply, then by rating. The rest each fail one condition."""
         self.hold(postings=many(1,2,3)+many(4,active=0)+many(5,link_status="closed")+many(6,7,8)+many(9,duplicate_of=id(1))+[one(10,company="Garden 2"),one(11,company="Garden 11")],
@@ -28,7 +28,7 @@ class Day(ApiCase):
         self.decide(1,status="applied"); self.assertEqual((2,[3,4,5]),(self.day()["decided"],self.picks()),"A second change to one job is no second decision")
         self.undo(2); self.assertEqual([2,3,4,5],self.picks(),"Taking it back frees the place")
         self.decide(2,status="passed",reasons=[]); [self.decide(n,status="shortlisted") for n in (3,4,5)]
-        self.assertEqual(([],[6,7,8,9,10]),(self.picks(),self.picks(1))); self.clock += 86400
+        self.assertEqual(([],[6,7,8,9,10]),(self.picks(),self.picks(10))); self.clock += 86400
         self.assertEqual(5,len(self.get("owner","job-search/day?day=2026-12-29&since=2026-12-29T06:00:00%2B00:00")["picks"]),"A new day has five again")
     def test_pay_teaches(self):
         """DAY-2. The highest pay refused is 52,000. By the hour, 25 is 52,000 and 26 is more. Unknown pay is no reason."""
@@ -72,6 +72,22 @@ class Day(ApiCase):
         # A change made in Atlas has its own day, and one that was undone is not a stage.
         self.decide(2,status="recruiter_screen"); self.decide(2,status="interview"); self.undo(2)
         self.assertEqual([("applied",True),("recruiter_screen",True)],[(e["status"],e["sure"]) for e in next(a for a in self.day()["applications"] if a["id"]==id(2))["events"]])
+    def test_the_older_apps_stages_are_kept(self):
+        """What the older app said stays on the line, with its own day, whatever the owner does after it."""
+        at = "2026-12-20T20:00:00+00:00"; old = lambda n,status,**more:blank("decisions",id=id(n),status=status,updated_at=at,**more)
+        self.hold(postings=many(1,2,3,4,5,6),decisions=[old(1,"interview",applied_at=T1),old(2,"offer"),old(3,"shortlisted"),old(4,"closed")])
+        line = lambda n:next(([(e["status"],e["sure"]) for e in a["events"]] for a in self.day()["applications"] if a["id"]==id(n)),None)
+        self.decide(1,note="Called"); self.assertIn(dict(status="interview",at=at,sure=False),next(a for a in self.day()["applications"] if a["id"]==id(1))["events"],"A note is no new stage")
+        self.decide(1,status="withdrawn"); self.decide(2,status="closed"); self.decide(3,status="closed")
+        self.assertEqual([[("applied",True),("interview",False),("withdrawn",True)],[("offer",False),("closed",True)],None,None],[line(n) for n in (1,2,3,4)],"3 and 4 were never applied to")
+        self.assertEqual((2,2,1),tuple(self.day()["way"][k] for k in ("applied","answered","offers")))
+        for status in ("applied","interview","applied"): self.decide(5,status=status); self.clock += 60
+        self.assertEqual([("applied",True),("interview",True),("applied",True)],line(5)); self.decide(6,status="interview"); self.decide(6,status="applied"); self.assertEqual([("interview",True),("applied",True)],line(6))
+    def test_copies_of_one_job(self):
+        """The list shows what is decided on the posting shown for the others. So does this."""
+        copy = lambda n,of:one(n,company=f"Garden {of}",duplicate_of=id(of)); write = dict(next_action="Write",next_action_at="2026-12-20")
+        self.hold(postings=many(1,2,3)+[copy(11,1),copy(12,2),copy(13,3)],decisions=[decided(1,status="passed"),decided(11),decided(2),decided(12,status="shortlisted",**write),decided(13,next_action="Call",next_action_at="20261229")])
+        d = self.day(); self.assertIn((id(3),"2026-12-29",1),[(s["id"],s["next_day"],s["days"]) for s in d["steps"]],"A date without dashes comes out with them"); self.assertEqual({id(2),id(3)},{a["id"] for a in d["applications"]}); self.assertNotIn("Write",[s["next_action"] for s in d["steps"]])
     def test_silence_counts_the_owners_days(self):
         """T is 03:00 UTC on the 22nd, which is still the 21st where the owner is: seven days."""
         self.hold(postings=many(1),decisions=[decided(1,applied_at="2026-12-22T03:00:00+00:00",updated_at="2026-12-22T03:00:00+00:00")]); self.assertEqual((7,True),tuple(self.day()["applications"][0][k] for k in ("silent","quiet")))
@@ -91,6 +107,6 @@ class Day(ApiCase):
         self.assertEqual(401,self.http.get("/v1/"+TODAY).status_code)
         tables = [t for t, in self.sql("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'job\\_%' ESCAPE '\\'")]; held = lambda:[self.sql(f"SELECT * FROM {t}") for t in tables]
         was = held(); self.day(); self.assertEqual(was,held())
-        for wrong in ("day?day=2026-12-28","day?day=x&since="+T3.replace("+","%2B"),"day?day=2026-12-28&since=2026-12-28","day?day=2026-11-01&since=2026-11-01T06:00:00%2B00:00"): self.get("owner","job-search/"+wrong,422)
+        for wrong in ("day?day=2026-12-28","day?day=x&since="+T3.replace("+","%2B"),"day?day=2026-12-28&since=2026-12-28","day?day=2020-01-01&since=2026-12-28T06:00:00%2B00:00","day?day=2026-11-01&since=2026-11-01T06:00:00%2B00:00"): self.get("owner","job-search/"+wrong,422)
 
 if __name__=="__main__": unittest.main()

@@ -32,7 +32,10 @@ def facts(c):
     cursor = c.execute(FACTS); names = [n for n,*_ in cursor.description]
     return {r[0]:dict(zip(names,r)) for r in cursor}
 
-def place(text): return " ".join((text or "").casefold().split())
+def place(r):
+    """Where a job is, or nothing for one that is done from home: refusing that would refuse them all."""
+    said = " ".join((r["location"] or "").casefold().split())
+    return "" if r["work_mode"]=="remote" or said.startswith("remote") else said
 def lessons(c,known):
     """What the owner's reasons of the last 90 days say about other postings."""
     since = datetime.fromtimestamp(core.now(),timezone.utc)-timedelta(days=LEARNS)
@@ -42,16 +45,17 @@ def lessons(c,known):
         if not at or at<since: continue
         senior = senior or "too_senior" in given
         if not (r := known.get(job)): continue
-        if "pay" in given: pay = max(pay,paid(r) or 0)
-        if "location" in given and place(r["location"]) and r["work_mode"]!="remote": places.add(place(r["location"]))
-        if "work" in given and r["family"]: kinds.setdefault(r["family"],set()).add(lead(c,job))
+        first = lead(c,job)      # a repeat can lack what the posting shown for it says
+        if "pay" in given: pay = max(pay,paid(r) or paid(known[first]) or 0)
+        if "location" in given and place(r): places.add(place(r))
+        if "work" in given and r["family"]: kinds.setdefault(r["family"],set()).add(first)
     kinds = {k for k,jobs in kinds.items() if len(jobs)>=SAME_WORK}
     def against(r):
         """The first of the owner's reasons that holds for this posting too, or None."""
         most = paid(r)
         if pay and most and most<=pay: return "pay"
         if senior and r["senior"]: return "too_senior"
-        if place(r["location"]) in places and r["work_mode"]!="remote": return "location"
+        if place(r) in places: return "location"
         if r["family"] in kinds: return "work"
     return against
 
@@ -81,35 +85,38 @@ def few(found,most):
 
 def stages(c,row):
     """What is known of one application, in order. sure is False for a day that only says when the older app last changed it."""
-    known = [dict(status="applied",at=row["applied_at"],sure=True)] if row["applied_at"] else []
-    for at,what in c.execute("SELECT at,what FROM job_changes WHERE job_id=? AND undone IS NULL ORDER BY id",(row["id"],)):
-        before,after,*_ = json.loads(what)
-        if after!=before and after in SENT and not (after=="applied" and known): known.append(dict(status=after,at=at,sure=True))
-    if not known or known[-1]["status"]!=row["status"]: known.append(dict(status=row["status"],at=row["updated_at"],sure=False))
-    return sorted(known,key=lambda e:when(e["at"]) or datetime.min.replace(tzinfo=timezone.utc))
-def left_until(text,day):
+    changes = [(at,json.loads(what),next((r for r in json.loads(done) if r[0]=="decisions"),None)) for at,what,done in c.execute("SELECT at,what,rows FROM job_changes WHERE job_id=? AND undone IS NULL ORDER BY id",(row["id"],))]
+    changes = [change for change in changes if change[2]]
+    # What stood before the owner's first change here is what the older app said.
+    was = changes[0][2][2] if changes else row
+    known = [dict(status="applied",at=was["applied_at"],sure=True)] if was and was["applied_at"] else []
+    if was and was["status"] in SENT and not (was["status"]=="applied" and known): known.append(dict(status=was["status"],at=was["updated_at"],sure=False))
+    return known+[dict(status=after,at=at,sure=True) for at,(before,after,*_),_ in changes if after!=before and after in SENT]
+def next_day(text):
     # The older app let anything be typed as a date.
-    try: return (date.fromisoformat((text or "")[:10])-day).days
+    try: return date.fromisoformat((text or "")[:10])
     except ValueError: return None
-def applications(c,day,since):
-    found,seen,ahead = [],set(),datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
-    # Two copies of one posting can each have a decision. The one that was changed last is the application.
-    for row in job_search.rows(c,"decisions",f"status IN ({','.join('?'*len(SENT))}) ORDER BY updated_at DESC,id",*SENT):
-        if (job := lead(c,row["id"])) in seen: continue
-        seen.add(job)
-        title,company = c.execute("SELECT title,company FROM job_postings WHERE id=?",(row["id"],)).fetchone()
-        events,days = stages(c,row),left_until(row["next_action_at"],day)
-        last = max(filter(None,(when(row["updated_at"]),*(when(e["at"]) for e in events))),default=None)
-        silent = max(0,(day-(last+ahead).date()).days) if last else 0
-        found.append(dict(id=row["id"],title=title,company=company,status=row["status"],open=row["status"] in OPEN,events=events,next_action=row["next_action"],next_day=(row["next_action_at"] or "")[:10] if days is not None else None,days=days,
-            silent=silent,quiet=row["status"]=="applied" and silent>=QUIET and (days is None or days<0)))
-    found.sort(key=lambda a:a["events"][0]["at"],reverse=True); found.sort(key=lambda a:not a["open"])
-    return found
-def steps(c,applied,day):
-    """What to do next. Saved postings can have a step too."""
-    rows = [dict(a,saved=False) for a in applied if a["open"]]
-    for id,title,company,step,at in c.execute("SELECT d.id,p.title,p.company,d.next_action,d.next_action_at FROM job_decisions d JOIN job_postings p ON p.id=d.id WHERE d.status IN ('shortlisted','ready_to_apply') AND d.next_action_at<>'' ORDER BY d.id"):
-        rows.append(dict(id=id,title=title,company=company,next_action=step,next_day=at[:10],days=left_until(at,day),status="shortlisted",quiet=False,silent=0,saved=True))
+def standings(c,every,day,since):
+    """(applications, saved postings with a next step). A job has one decision, the one the list shows, whichever copy it is on."""
+    applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
+    held = {row["id"]:row for row in job_search.rows(c,"decisions")}
+    for p in every:
+        row = held.get(p["decided_on"] or p["id"])
+        if p["duplicate_of"] or not row or row["status"]!=p["status"]: continue
+        step = next_day(row["next_action_at"])
+        a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False)
+        if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
+        if row["status"] not in SENT: continue
+        events = stages(c,row)
+        # A posting that only closed was never applied to.
+        if not row["applied_at"] and all(e["status"]=="closed" for e in events): continue
+        last = max(filter(None,(when(row["updated_at"]),*(when(e["at"]) for e in events))))
+        silent = max(0,(day-(last+ahead).date()).days)
+        applied.append(dict(a,open=row["status"] in OPEN,events=events,silent=silent,quiet=row["status"]=="applied" and silent>=QUIET and (a["days"] is None or a["days"]<0)))
+    applied.sort(key=lambda a:a["id"]); applied.sort(key=lambda a:a["events"][0]["at"],reverse=True); applied.sort(key=lambda a:not a["open"])
+    return applied,saved
+def steps(rows):
+    """What to do next."""
     found = []
     for r in rows:
         days = r["days"]
@@ -119,23 +126,24 @@ def steps(c,applied,day):
     return sorted(found,key=lambda s:(order.index(s["kind"]),s["days"] or 0,-s["silent"],s["id"]))
 
 @router.get("/day")
-def the_day(day:date,since:Moment,more:int=Query(0,ge=0,le=20),authorization:str|None=Header(None)):
-    """day is the owner's own date and since the moment it began, because Atlas does not know where the owner is."""
+def the_day(day:date,since:Moment,goal:int=Query(GOAL,ge=1,le=1000),authorization:str|None=Header(None)):
+    """day is the owner's own date and since the moment it began, because Atlas does not know where the owner is.
+    goal is how many to decide about today. For five more, the page asks for five above what is decided."""
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2): fail(422,"The day on this device is not today's")
+        if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
         every,known = job_search.shown(c),facts(c)
         found,left = candidates(c,every,known); decided = decided_since(c,since)
         _,own,problem = job_search.saved(c); own = own or {}
         picks,hiding = [],job_search.hidings(c)
-        for p in few(found,max(0,GOAL*(more+1)-decided)):
+        for p in few(found,max(0,goal-decided)):
             r = known[p["id"]]
             picks.append(dict(job_search.reasons(c,p),version=job_search.standing(c,p,hiding)["version"],new=p["first_seen"]>=since,yearly=paid(r),years=r["yoe"],mode=r["work_mode"],
                 commute=r["near_min"] if p["local"] else r["commute_min"],have=words_of(r["kw_hits"]),missing=words_of(r["kw_missing"]),compared=r["kw_missing"] is not None))
-        applied = applications(c,day,since)
+        applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])
         last = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),goal=GOAL*(more+1),decided=decided,picks=picks,waiting=len(found),left_out=left,problem=problem,
+        return dict(held=len(every),goal=goal,decided=decided,picks=picks,waiting=len(found),left_out=left,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
             way=dict(found=len(every),worth=len(found)+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
-            steps=steps(c,applied,day),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))
+            steps=steps([a for a in applied if a["open"]]+saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))
