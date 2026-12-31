@@ -33,7 +33,7 @@ Identify the decision the service improves, the existing owner of the data and w
 
 ## Packages without a service
 
-jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
+jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration, template and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
 
 GigCheck's shift log is the first of four exceptions. atlas/gig.py keeps the owner's own records in atlas.db, and nothing but the owner's sign-in reads them.
 

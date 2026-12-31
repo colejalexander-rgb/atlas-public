@@ -10,7 +10,7 @@ import ipaddress, os, re, sys
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from copies import ROOT, files
+from files import ROOT, files
 
 MADE_UP = re.compile(r"(^|\.)(example(\.(com|org|net))?|invalid|test|localhost)$|^(noreply\.github|users\.noreply\.github|anthropic|evil|hc-ping)\.com$",re.I)
 ADDRESSES = {"192.168.1.50","192.168.7.7"}   # the two made-up ones in the guides and tests

@@ -87,6 +87,7 @@ SPECS = {
     'process/specs/DEPS-01.md': ('9d8545a7911b', 'DEPS-01 v1', {'UPD-1','UPD-2','UPD-3','UPD-4','UPD-5','UPD-6'}),
     'process/specs/REF-01.md': ('6801a4c6a4b9', 'REF-01 v1', {'REF-1','REF-2','REF-3','REF-4','REF-5'}),
     'process/specs/DEV-02.md': ('f163fa9014a7', 'DEV-02 v1', {'DEV-10','DEV-11','DEV-12','DEV-13','DEV-14','DEV-15','DEV-16'}),
+    'process/specs/DEV-03.md': ('3d2af021011e', 'DEV-03 v1', {'DEV-17','DEV-18','DEV-19','DEV-20','DEV-21','DEV-22','DEV-23'}),
 }
 
 
