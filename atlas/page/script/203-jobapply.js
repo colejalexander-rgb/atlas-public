@@ -19,6 +19,7 @@ async function loadApply(){
  const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked
  try{
   const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return
+  if(applySentOff(d.decision)){d.talk=await talkRead(id);if(old())return}
   if(jobs.told.unread)applySay('')
   const seen=JSON.stringify(d);if(seen===applying.seen)return
   applying.data=d;applying.seen=seen;drawApply()
@@ -43,7 +44,7 @@ function drawApply(){
  const sent=applySentOff(d.decision),two=el('div',''),place=el('p',jobMeta(d));two.className='applytwo'
  two.append(...(sent?applySent(d):applySteps(d)),applyAnswers(d))
  applying.box.replaceChildren(applyBack(),jobTitle((sent?'Your application: ':'Apply: ')+d.title),place,two)
- if(held||applying.form?.box.contains(on)){const to=on.isConnected&&applying.box.contains(on)?on:[...applying.box.querySelectorAll('button,input,select,textarea,summary,h3')].find(n=>n.key===held)||applying.box.querySelector('.jobtitle');to.focus({preventScroll:true});if(mark&&to.setSelectionRange)to.setSelectionRange(...mark)}
+ if(held||applying.form?.box.contains(on)||talking.form?.box.contains(on)){const to=on.isConnected&&applying.box.contains(on)?on:[...applying.box.querySelectorAll('button,input,select,textarea,summary,h3')].find(n=>n.key===held)||applying.box.querySelector('.jobtitle');to.focus({preventScroll:true});if(mark&&to.setSelectionRange)to.setSelectionRange(...mark)}
 }
 const UNNAMED='\u0000other'
 function applySteps(d){
@@ -72,8 +73,8 @@ function applySteps(d){
   applyPart('2. Send it yourself',el('p','Atlas never applies for you. The answers to copy are on this page.'),original(d.url),jobRowOf(went,jobButton('Open everything about it',()=>showJob(d.id))))]
 }
 function applySent(d){
- const n=d.decision,open=['applied','recruiter_screen','interview','offer'].includes(n.status),out=[]
- if(open){
+ const n=d.decision,open=['applied','recruiter_screen','interview','offer'].includes(n.status),out=talkParts(d)
+ if(open&&!d.talk?.offer&&!d.talk?.talks.some(t=>t.day>=today())){
   const box=el('textarea',''),label=el('label','Follow-up note'),own=applyOwn(),fill={title:flat(d.copy?.title||d.title),company:flat(d.copy?.company||d.company),day:n.applied_at?dayOf(n.applied_at):''}
   box.className='field';box.rows=9;box.key='note';box.value=own.note??(n.applied_at?d.note:d.note.replace(/ on \{day\}/g,'')).replace(/\{(title|company|day)\}/g,(_,k)=>fill[k]);box.oninput=()=>{own.note=box.value};label.append(box)
   const went=jobButton('I sent the note',()=>{const day=inWeek();return doJob(d,{note:'Sent a follow-up.',day:today(),next_action:'Follow up',next_action_at:day},'Noted. The next follow-up is on '+dayOf(day+'T12:00')+'.')},'note sent'),copy=jobButton('Copy the note',()=>applyCopy(box.value,box,'The note'),'copy note');copy.className='solid'

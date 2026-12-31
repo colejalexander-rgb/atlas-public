@@ -112,12 +112,15 @@ def standings(c,every,day,since):
     """(applications, saved postings with a next step). A job has one decision, the one the list shows, whichever copy it is on."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
     held = {row["id"]:row for row in job_store.rows(c,"decisions")}
+    # The next steps that stand for an interview (JOB-18). One whose day has passed is not late.
+    talks = {id:json.loads(step) for id,step in c.execute("SELECT id,step FROM job_talks WHERE step IS NOT NULL")}
     heads = {p["id"] for p in every if not p["duplicate_of"]}      # a copy of a copy is on no other line, so it has its own
     for p in every:
         row = held.get(p["decided_on"] or p["id"])
         if p["duplicate_of"] in heads or not row or row["status"]!=p["status"]: continue
         step = next_day(row["next_action_at"])
-        a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False)
+        a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
+            talk=talks.get(row["id"])==[row["next_action"],row["next_action_at"]] and row["next_action"].startswith(("Interview","Phone screen")))
         if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
         if row["status"] not in SENT: continue
         events = stages(c,row)
@@ -133,9 +136,9 @@ def steps(rows):
     found = []
     for r in rows:
         days = r["days"]
-        kind = "late" if days is not None and days<0 else "offer" if r["status"]=="offer" and days is None else "today" if days==0 else "quiet" if r["quiet"] else "soon" if days is not None and days<=SOON else None
+        kind = "after" if r["talk"] and days<0 else "late" if days is not None and days<0 else "offer" if r["status"]=="offer" and days is None else "today" if days==0 else "quiet" if r["quiet"] else "soon" if days is not None and days<=SOON else None
         if kind: found.append(dict({k:r[k] for k in ("id","title","company","status","next_action","next_day","days","silent")},kind=kind))
-    order = ("late","offer","today","quiet","soon")
+    order = ("after","late","offer","today","quiet","soon")
     return sorted(found,key=lambda s:(order.index(s["kind"]),s["days"] or 0,-s["silent"],s["id"]))
 
 @router.get("/day")
