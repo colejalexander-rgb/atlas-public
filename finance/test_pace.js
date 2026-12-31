@@ -2,7 +2,7 @@
 "use strict";
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), { test } = require("node:test"), { spawnSync } = require("node:child_process");
 const read = (name) => fs.readFileSync(path.join(__dirname, name), "utf8"), json = (name) => JSON.parse(read(name)), copy = (x) => JSON.parse(JSON.stringify(x));
-const { pace } = require("./pace.js"), { figures } = require("./figures.js"), OWNER = json("owner.sample.json"), OLDER = json("older-records.json"), NOW = new Date("2026-12-30T18:00:00Z");
+const { pace, record } = require("./pace.js"), { figures } = require("./figures.js"), OWNER = json("owner.sample.json"), OLDER = json("older-records.json"), NOW = new Date("2026-12-30T18:00:00Z");
 const CASES = [...json("figures-cases.json").cases.map(({ files }) => ({ files, now: json("figures-cases.json").now })), ...json("plan-cases.json").cases];
 const LENDER = OWNER.words.lenders[0], ISSUER = OWNER.words.cardIssuers[0].words[0], PAY = OWNER.profile.employerMatch, GAPS = `Made-up Card (${OWNER.plan.unlistedCards[0].replace(/\*/g, "")})`;
 const freeze = (x) => { if (x && typeof x === "object") Object.values(Object.freeze(x)).forEach(freeze); return x; };
@@ -331,4 +331,51 @@ test("PACE-7 it loads in a page after the other two, reaches nothing and changes
   for (const { now, files } of [{ now: +NOW, files: OLDER }, ...CASES]) assert.deepEqual(copy(run(JSON.stringify(files), JSON.stringify(OWNER), now)), copy(work(freeze(copy(files)), OWNER, new Date(now))));
   assert.doesNotMatch(read("pace.js").replace('factory(require("./figures.js"), require("./plan.js"))', ""), /new Date\(\)|Date\.now|require\(|fetch|XMLHttp|import\(|process\.|localStorage/);
   assert.throws(() => pace(set(), OWNER), /time/);
+});
+
+const monthly = (options, owner = OWNER, now = NOW) => record(set(options), owner, { now }).record;
+const PAID = MONTHS.map((month) => row(`p${month}`, "-2000.00", PAY, `2026-${month}-15`)), START = row("o", "1.00", "Paper shop", "2026-07-01");
+test("RECORD-1, 2 and 3 whole months, what was kept, and the month so far", () => {
+  const f = monthly({ rows: [...PAID, row("l", "200.00", LENDER, "2026-10-20"), row("j", "1.00", "Paper shop", "2026-06-20"), row("x", "2500.00", "Kite club", "2026-09-10")] }), { months, soFar, together, starts } = f.value;
+  assert.deepEqual(months.map(({ month, in: came, out, kept, rate: share }) => [month, came, out, kept, share]), [["2026-07", 2000, 305, 1695, 84.8], ["2026-08", 2000, 305, 1695, 84.8], ["2026-09", 2000, 2805, -805, -40.3], ["2026-10", 2000, 505, 1495, 74.8], ["2026-11", 2000, 305, 1695, 84.8]]);
+  assert.equal(starts, "2026-06-20");   // June is left out
+  assert.deepEqual(soFar, { month: "2026-12", from: "2026-12-01", to: "2026-12-29", in: 2000, out: 305, kept: 1695 });
+  assert.deepEqual(together, { months: 5, in: 10000, out: 4225, kept: 5775, rate: 57.8 });
+});
+test("RECORD-1 which month is whole", () => {
+  const spans = (dates, now) => { const v = monthly({ base: dates.map((date, i) => row(`d${i}`, "1.00", "Paper shop", date)), items: [] }, OWNER, new Date(`${now}T18:00:00Z`)).value; return v && [v.months.map((one) => one.month), v.soFar?.month ?? null]; };
+  assert.deepEqual(spans(["2026-10-01", "2026-11-05", "2026-11-30"], "2026-11-30"), [["2026-10", "2026-11"], null]);
+  assert.deepEqual(spans(["2026-10-01", "2026-11-05", "2026-11-29"], "2026-12-02"), [["2026-10"], "2026-11"]);
+  assert.deepEqual(spans(["2026-10-02", "2026-11-05", "2026-12-01"], "2026-12-02"), [["2026-11"], "2026-12"]);
+  assert.equal(spans(["2026-11-02", "2026-11-30"], "2026-11-30"), null);
+  assert.equal(monthly({ base: Array.from({ length: 40 }, (_, i) => row(`y${i}`, "1.00", "Paper shop", `${2023 + Math.floor(i / 12)}-${String(1 + i % 12).padStart(2, "0")}-01`)), items: [] }, OWNER, new Date("2026-04-02T18:00:00Z")).value.months.length, 24);
+});
+test("RECORD-3 a month without money in has no rate, and a hole in the records is no month of 0", () => {
+  const f = monthly({ base: [...STEADY, ...ROOM].filter((one) => !one.date.startsWith("2026-09")), rows: [START, ...PAID.filter((one) => one.id === "p10")] });
+  assert.deepEqual(f.value.months.map((one) => one.rate), [null, null, null, 84.8, null]);
+  assert.deepEqual([f.value.months[2].in, f.value.months[2].out, f.value.together.months], [null, null, 4]);
+  assert.ok(f.doubts.includes("No posted transaction is in 2026-09."));
+});
+test("RECORD-4 what is missing is said", () => {
+  const none = record(set(), null, { now: NOW });
+  assert.equal(none.record.value, null); assert.ok(none.record.unknown.length && none.missing.length);
+  assert.deepEqual(monthly({ base: [] }).unknown, ["No transactions are here."]);
+  assert.match(monthly({ base: [row("n", "1.00", "Paper shop", "2026-12-20")] }).unknown[0], /start on 2026-12-20 and hold no whole month/);
+  assert.deepEqual(monthly({ rows: [START] }).doubts, []);
+  // The room is missing in four months of five: three are named. In the month so far it may still come.
+  assert.deepEqual(monthly({ base: STEADY, rows: [START, ROOM[0]] }).doubts, ["Room is not counted, so the money out may be too low: in 2026-11, in 2026-10, in 2026-09 and in 1 more."]);
+  // A doubt of this month is still a doubt.
+  assert.deepEqual(monthly({ rows: [START, row("w", "80.00", "Kite club", "2026-12-12")], settings: { overrides: { w: "debt_payment" } } }).doubts, ["Debt payments that could be for a loan or for a card are not counted: $80.00 in 2026-12."]);
+});
+test("RECORD-2 the run rate and this record count the same money", () => {
+  const day = new Date("2026-12-01T18:00:00Z"), early = (one) => one.date <= "2026-11-29";   // through 30 November: calendar months on both sides
+  const records = set({ base: [...STEADY, ...ROOM].filter(early), rows: [START, ...PAID.filter(early), row("end", "4.00", "Paper shop", "2026-11-30")] });
+  const a = pace(records, OWNER, { now: day }).runRate.value.months, b = record(records, OWNER, { now: day }).record.value.months.slice(-4);
+  assert.deepEqual(a.map((one) => [one.from, one.to, one.in, one.out, one.net]), b.map((one) => [one.from, one.to, one.in, one.out, one.kept]));
+});
+test("RECORD-6 many rows", () => {
+  const rows = Array.from({ length: 20000 }, (_, i) => row(`v${i}`, "1.00", `Kite club ${"(".repeat(i % 50)} insurance`, `${2025 + i % 2}-${MONTHS[i % 6]}-${String(1 + i % 28).padStart(2, "0")}`)), items = Array.from({ length: 100 }, (_, i) => item({ id: `i${i}`, name: `Item ${i}`, match: i % 2 ? "kite club" : `thing ${i}` }));
+  const files = freeze(set({ rows, items })), at = Date.now();
+  record(files, OWNER, { now: NOW });
+  assert.ok(Date.now() - at < 10000, `${Date.now() - at} ms`);
 });

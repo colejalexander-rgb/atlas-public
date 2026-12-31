@@ -1,6 +1,6 @@
 # Run rate and daily spending
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 pace.js works out what a month costs and brings in, which way that is heading, what each day cost and how much is left per day until the month is over. It uses figures.js for what each row counts as and plan.js for the commitments. In a page load those two first, in that order. Run `node test_pace.js` for the checks. These rules are Atlas's own, so there is no answer of the older app to compare with. No page shows them yet.
 
@@ -57,3 +57,15 @@ Each figure has the doubts of figures.js for its own period. Further doubts are:
 - a commitment that was due and has not come, or that has no date to keep it back for or no text to find it by
 
 **No doubt is no promise.** Not noticed are a single large purchase that makes one month unlike the others, and a purchase the bank has not sent yet.
+
+## The record by month
+
+`record(records, owner, { now })` gives one figure of the same form, `record`. It counts money out and money in as the run rate does, but by calendar month, so the two agree only when the run rate ends on the last day of a month.
+
+- `months` holds up to 24 whole months, the oldest first, each with `in`, `out`, `kept` and `rate`. A month is whole when the records start on its first day or before and hold a posted row on its last day or later. If the first row of a feed is from the 2nd, that month is left out, because nothing tells whether the 1st is missing.
+- `soFar` is the month after it, up to the newest row. It has no rate, because the pay may still be to come.
+- `rate` is what was kept as a share of the money in, in tenths of a percent. A month without money in has none.
+- `together` adds up the last 12 whole months. Its rate comes from the sums, so a month with much pay weighs more.
+- A month without a single row is a hole in the records. Its amounts are unknown, it is a doubt, and `together` leaves it out.
+
+A loan payment is money out in full, also the part that pays off the loan. So the savings rate is lower than the growth of the net worth would say. A refund to a bank account is money in, as on the Spending card.
