@@ -3,7 +3,7 @@ const controlBox=$('#controls'),SAMPLE='Sandbox · Sample data',LIVE='Live readi
 const MARKED=/· (includes )?sample data/
 const marked=()=>[statusBox,$('#hosts'),...ws.children].some(n=>!n.hidden&&MARKED.test(n.textContent))
 // GigCheck, Job Search, Finance and Burble hold the owner's own records. The header must not call those sample data either.
-function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',(resale.data?.items.length||resale.data?.usual.revision>1)&&'Resale test',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
+function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(marked()?' · some samples':'');return}const d=gig.data,own=[d&&(d.count||d.removed.length||d.settings.revision>1)&&'GigCheck',(hunt.data?.held||daily.parts.due?.held)&&'Job Search',(fin.data?.records||daily.parts.money?.held)&&'Finance',bur.data?.places.length&&'Burble',incomeHolds()&&'Income experiments',overview?.real_changes&&'pull requests'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');$('.tag').textContent=(live?LIVE:SAMPLE)+(own?(live?' · Your own ':', except ')+own:'')+(tabs.includes('Chat')?' · Chat is real':'')}
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)
@@ -33,7 +33,7 @@ if(globalThis.MutationObserver)new MutationObserver(()=>{if(bare&&overview)showT
 setInterval(()=>(newDay(),checkStatus()),30000)
 document.addEventListener('visibilitychange',()=>{checkStatus();if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview)loadGig()})
 // After midnight the week may be a new one, so an open page reads it again.
-function newDay(){if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview&&gig.data&&gig.data.today!==today())loadGig()}
+function newDay(){if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview&&gig.data&&gig.data.today!==today())loadGig();if(!document.hidden&&hunt.shown&&tab==='Apps'&&credential&&overview&&jobs.data&&jobs.day!==today())loadJobs()}
 async function sampleReadings(){
  const t=new Date().toISOString(),old=new Date(Date.now()-5*3600000).toISOString()
  const base={kind:'host',simulated:true,mode:'active',last_attempt:'success',last_attempt_at:t,last_success_at:t,max_age_minutes:5}
@@ -59,7 +59,7 @@ function goNeed(n){
  if(n.kind==='change')return goChange(n.change)
  if(n.kind==='task'&&!tabs.includes('Work'))return n.agent&&tabs.includes('Agents')?goAgent(n.agent):null
  if(n.kind==='task')return goTo('Work',()=>{const r=lastOf(n.id);if(r)r.tabIndex=-1;return r})
- if(n.kind==='job')return goApp('Job Search',()=>{if(!hunt.parts)return null;openPosting(n.id);return hunt.parts.posting.querySelector('button')})
+ if(n.kind==='job')return goApp('Job Search',()=>{if(!hunt.parts)return null;showJob(n.id);return hunt.parts.posting.querySelector('button')})
  if(n.kind==='approval'){const p=[...controlBox.children].find(p=>p.textContent.includes(n.title.replace(/^Allow /,'')));(p?.nextElementSibling||controlBox.firstChild)?.focus();return}
  goTo('Work')
 }

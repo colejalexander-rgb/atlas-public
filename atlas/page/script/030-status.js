@@ -72,10 +72,11 @@ let readAt='',failed='',moved=false
 const workNow=d=>JSON.stringify([d.tasks,d.reviews,(d.attempts||[]).length,d.controls?.stopped,d.controls?.heavy,d.modes,d.pool?.slots,d.pool?.heavy,(d.pool?.leases||[]).map(l=>[l.task,l.worker,l.expired]),d.schedules,d.presence&&[d.presence.enabled,d.presence.seen,d.presence.holds,d.presence.returns_epoch]])
 // told: something else has just been read out with the same words.
 function drawOld(told){
- const box=$('#old'),said=!overview?'':failed?'Read at '+readAt+', so this may be old. '+failed:moved&&tab==='Work'?'Work has changed since '+readAt+'.':''
+ const box=$('#old'),said=!overview?'':failed?'Read at '+readAt+', so this may be old. '+failed:updateSeen!==updateFirst?'Atlas was updated after this page was opened. Load it again to get the new page, and sign in again.':moved&&tab==='Work'?'Work has changed since '+readAt+'.':''
  if(box.said===said)return
  box.said=said
- box.ariaLive=told?'off':null;const held=box.contains?.(document.activeElement),b=el('button','Refresh');b.onclick=()=>again(b)
+ box.ariaLive=told?'off':null
+ const held=box.contains?.(document.activeElement),fresh=overview&&!failed&&updateSeen!==updateFirst,b=el('button',fresh?'Load the new page':'Refresh');b.onclick=()=>fresh?location.reload():again(b)
  box.hidden=!said;box.replaceChildren(...(said?[el('p',said),b]:[]))
  if(held)said?b.focus():focusTab()
 }
@@ -89,7 +90,7 @@ async function again(b){
 function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
  showStatus(null,why);showLive(null,why);showFuel(null,null,null,why);forgetFound()
- servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why);loseDock(why)
+ servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why);lostUpdates(why);loseDock(why)
  wm.textContent='Not updated. '+e.message;failed=e.message;drawFeatures(true);drawOld();if(tab==='Today')drawToday()
 }
 // A page left open must not keep an old all-clear on screen.
@@ -97,7 +98,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();loadUpdates();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text. A character that cannot be seen, or that turns the

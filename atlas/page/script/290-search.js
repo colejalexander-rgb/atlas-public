@@ -1,5 +1,5 @@
 // Search. It only moves around the page: nothing it lists changes, starts or stops anything on the server.
-const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisions agents working blocked briefing',Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}
+const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisions agents working blocked briefing',Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'pull from main updates update newest version features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory sign-ins projects',Chat:'chatgpt claude conversation message ask'}
 let things=[],hits=[],picked=0,asking=0,going=0,shutAt=-1e9,outside=false,single=true
 try{single=(localStorage.atlasSingleKeys??localStorage.relaySingleKeys)!=='off'}catch{}
 // The second press of a double tap, or a held Enter, must not reach what was under the search. That could be the stop switch.
@@ -25,7 +25,7 @@ function goAgent(id){
 function fixedThings(){
  const row=(name,kind,run,extra='')=>({name,kind,run,extra})
  return [...tabs.map((t,i)=>row(t,'section '+(i+1),()=>goTo(t),about[t])),
-  ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Resale test']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goApp(a))),
+  ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Income experiments']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goApp(a))),
   row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();$('#theme').focus()},'theme'),
   ...($('#menu').getClientRects().length?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
   ...[...controlBox.children].filter(b=>/^(Stop all|Resume) work$/.test(b.textContent)).map(b=>row('Go to '+b.textContent,'button',()=>[...controlBox.children].find(x=>x.textContent===b.textContent)?.focus(),'emergency'))]
@@ -94,7 +94,7 @@ document.addEventListener('keydown',e=>{
 })
 const practice=['nav','#view','#demo-row','#msg']
 // Each area clears what it holds and shows. smoke_ownapps.py looks for anything that is left, in memory too.
-const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetFeatures,forgetChanges,forgetServices,forgetApps,forgetGig,forgetResale,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
+const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetFeatures,forgetChanges,forgetServices,forgetApps,forgetUpdates,forgetGig,forgetResale,forgetIncome,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
 function signedIn(yes){
  $('#signin').hidden=$('#show-token').hidden=yes;showToken(false)
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes

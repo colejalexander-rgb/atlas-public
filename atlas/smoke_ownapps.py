@@ -2,7 +2,7 @@
 After signing out nothing that was read or typed is left, from any section or app."""
 import json, re, sys, tempfile, urllib.request
 import job_records
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, all_jobs, browser, comes, looks, picture, section, server, sideways, sign_in
 from smoke_today import fill
 
 problems = []
@@ -29,6 +29,9 @@ LEAVES = """names=>{const seen=new Set(),out={},todo=Object.entries(names)
  return out}"""
 # Not of any person: names of fields, counts of what was asked, the time of a press, how far the page was scrolled, the drawing, folds with fixed names and the last word.
 KEPT = re.compile(r"(.*\.called: .*|(.*\.)?(asks|checks|drawn|session|going|asking|listed|changeAsked|pushAsks|asked|compared|view|n|y): \d+|(shutAt|hidAt): [\d.]+|spin\..*|codeFolds\..*|wm\.0\.data: Disconnected)",re.S)
+# Opens every fold in view and types in every box.
+TYPE = """()=>{for(const n of document.querySelectorAll('#ws-content details'))if(n.checkVisibility())n.open=true
+ for(const n of document.querySelectorAll('#ws-content input:not([type=checkbox],[type=file]),#ws-content textarea'))if(n.checkVisibility()&&!n.disabled){n.value=n.type==='number'?'77123':n.type==='date'?'2031-03-04':n.type==='datetime-local'?'2031-03-04T05:06':'zz typed';n.dispatchEvent(new Event('input',{bubbles:true}))}}"""
 def leaves(page):
     cdp = page.context.new_cdp_session(page); names = cdp.send("Runtime.globalLexicalScopeNames")["names"]; cdp.detach()
     return page.evaluate(f"({LEAVES})({{{','.join(names)}}})")
@@ -43,7 +46,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # There and back, twice: each app shows its own records only, and is never called sample data.
     for turn in range(2):
         for app,own in (("Job Search","Lamp Tester"),("Finance","Paper shop"),("GigCheck","Your own records, kept in Atlas")):
-            section(page,"Apps",app); there(own); seen = whole()
+            section(page,"Apps",app); app=="Job Search" and all_jobs(page); there(own); seen = whole()
             expect("Sample data." not in seen and not any(s in seen for s in SAMPLES.values()),f"{app}, turn {turn}: made-up records under the owner's"); expect(not page.get_by_text("Check sample workflows").is_visible(),f"{app}: the sample button is offered")
             expect(page.locator("#hunt").count()+page.locator("#fin").count()+page.locator("#gig").count()==1,f"{app}: two apps at once")
     expect(tag()=="Sandbox · Sample data, except GigCheck, Job Search and Finance","the line at the top: "+tag())
@@ -69,15 +72,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         section(page,"Apps",app); there(sample); seen = whole(); expect("Sample data. Only the owner’s sign-in shows the real records." in seen and not any(w in seen for w in OWN),f"another sign-in, {app}: {seen[:200]}")
     expect(page.get_by_text("Check sample workflows").is_visible() and tag()=="Sandbox · Sample data","another sign-in: "+tag()); expect(not any(w in u for u in asked for w in ("ledger","job-search","/gig")),f"another sign-in asks for the owner's records: {asked}")
     # Another sign-in put in the place of the owner's, without signing out first, and its answer slow.
-    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); there("Lamp Tester"); held = []; page.route("**/v1/overview",lambda r:held.append(r))
+    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); all_jobs(page); there("Lamp Tester"); held = []; page.route("**/v1/overview",lambda r:held.append(r))
     page.evaluate("t=>{document.querySelector('#token').value=t;document.querySelector('#connect').onclick()}",phone); page.wait_for_timeout(300); left = page.evaluate("[hunt.data,fin.data,gig.data,huntBox.children.length,finBox.children.length]")
     expect(left==[None,None,None,0,0] and not any(w in page.evaluate("document.querySelector('main').textContent") for w in OWN),f"a new sign-in keeps the owner's records: {left}"); [r.continue_() for r in held]; page.unroute("**/v1/overview"); page.locator("body.signed").wait_for()
     section(page,"Apps","Finance"); there("Calculated balance"); expect(not any(w in whole() for w in OWN),"a new sign-in sees the owner's records")
     # The owner again: both are read anew.
-    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); there("Lamp Tester"); expect(tag().endswith("except Job Search and Finance"),"the line at the top after signing in again: "+tag()); expect(not errors,str(errors))
+    page.click("#disconnect"); sign_in(page,url); section(page,"Apps","Finance"); there("Paper shop"); section(page,"Apps","Job Search"); all_jobs(page); there("Lamp Tester"); expect(tag().endswith("except Job Search and Finance"),"the line at the top after signing in again: "+tag()); expect(not errors,str(errors))
 # Nothing that was read or typed is left anywhere in the page after signing out, whatever section or app it belongs to.
 with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":"on"}) as url, browser() as b:
     fill(url); call(url,"ledger/import",records=json.dumps(LEDGER)); call(url,"gig/shifts",id="s",day="2026-12-20",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
+    wishes = dict(minimumCeilingFt=8000,maximumWindKt=18,maximumPrecipChance=30,minimumVisibilitySm=5)
+    call(url,"burble/import",replace=True,places=json.dumps([dict(name="ZZ field",dzId=1,lat=12.5,lon=-30.2)]),settings=json.dumps(dict(homeLat=12.3456,homeLon=-30.4567,maxDistanceMi=175,preferences=wishes,boards=[],hiddenDzIds=[],dzOverrides={})))
     call(url,"memory",revision=1,project="ZZNOTE",note="zz private note"); call(url,"services",id="zz-service",name="ZZ service",group="Apps",address=None,host="zz-host"); call(url,"services/sample"); call(url,"features/walkthrough",step="start")
     clean = b.new_page(); clean.set_default_timeout(8000); clean.goto(url); clean.wait_for_load_state("networkidle"); before = leaves(clean); expect(len(before)>300,f"the check sees only {len(before)} things")
     sign_in(clean,url,to=None); clean.locator(".hero h1").wait_for()
@@ -85,9 +90,14 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
         section(clean,name); clean.wait_for_load_state("networkidle")
         for button in ("History of ZZ service","List identities","View recent events (owner)","View denied requests (owner)"):
             if clean.get_by_text(button,exact=True).count() and clean.get_by_text(button,exact=True).first.is_visible(): clean.get_by_text(button,exact=True).first.click()
-        clean.evaluate("""()=>{for(const n of document.querySelectorAll('#ws-content details'))if(n.checkVisibility())n.open=true
-         for(const n of document.querySelectorAll('#ws-content input:not([type=checkbox],[type=file]),#ws-content textarea'))if(n.checkVisibility()&&!n.disabled){n.value=n.type==='number'?'77123':n.type==='date'?'2031-03-04':n.type==='datetime-local'?'2031-03-04T05:06':'zz typed';n.dispatchEvent(new Event('input',{bubbles:true}))}}""")
-    for app in clean.evaluate("[...document.querySelectorAll('#apps button')].map(n=>n.textContent)"): section(clean,"Apps",app); clean.wait_for_load_state("networkidle")
+        clean.evaluate(TYPE)
+    seen = set()
+    for app in clean.evaluate("[...document.querySelectorAll('#apps button')].map(n=>n.textContent)"):
+        section(clean,"Apps",app); clean.wait_for_load_state("networkidle"); views = clean.locator("#ws-content [role=group]:not(#apps):visible button"); names = views.all_inner_texts()
+        for view in names or [None]:
+            if view and views.get_by_text(view,exact=True).count(): views.get_by_text(view,exact=True).first.click(); clean.wait_for_load_state("networkidle")
+            clean.evaluate(TYPE); seen.add((app,view))
+    expect({("Income experiments","Surplus auctions"),("Job Search","All jobs"),("Burble","Settings"),("GigCheck","Shifts")}<=seen,f"not every view of the apps was opened: {seen}")
     clean.click("#dock-open"); clean.wait_for_load_state("networkidle"); clean.keyboard.press("Escape"); section(clean,"Agents"); clean.get_by_label("Agent, feature or task").fill("s"); clean.locator(".agent-card button").first.click(); clean.click("#search"); clean.fill("#find-text","zz"); clean.locator("#found .hit").first.wait_for(); clean.click("#find-close")
     clean.wait_for_load_state("networkidle"); expect("zz private note" in leaves(clean),"the check does not see the records"); clean.wait_for_timeout(600); clean.click("#disconnect"); clean.locator("#token").wait_for(); clean.wait_for_timeout(300); left = [f"{way}: {x[:60]}" for x,way in leaves(clean).items() if x not in before]; left = [x for x in left if not KEPT.fullmatch(x)]
     expect(not left,f"signing out leaves {len(left)} things in the page: {sorted(left)[:60]}"); clean.close()

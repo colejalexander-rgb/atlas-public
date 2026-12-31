@@ -37,7 +37,7 @@ async function refresh(first){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox)
  place('Agents')
- ws.append(changesBox)
+ ws.append(updateBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
@@ -180,7 +180,7 @@ async function refresh(first){
  const ready=showTab(tab)
  signedIn(true);if(first)wm.textContent='Signed in to Atlas'
  if(can('owner')&&passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
- await ready
+ await Promise.all([loadUpdates(),ready])
  if(old())return
  if(can('worker'))try{
   const w=await api('workers/status')

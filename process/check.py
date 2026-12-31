@@ -10,6 +10,7 @@ import rules
 from rules import identity, mapping
 
 ROOT = Path(__file__).resolve().parent.parent
+# A new spec goes beside the others of its kind, here and in the tables of SPEC.md and REQUIREMENTS.md, not at the end. Then two branches can each add one.
 SPECS = {
     'process/specs/POOL-01.md': ('ebaecbf3a576', 'POOL-01 v1', {'W1','W2','W3','W4','W5','W6','G1','G2','G3','G4','D1','D2','D3'}),
     'SPEC.md#p0-v1--28-december-2026': ('ebaecbf3a576', 'P0 v1', {'FLOW-1','TRACE-1','MEM-1'}),
@@ -29,6 +30,7 @@ SPECS = {
     'process/specs/GIG-01.md': ('ebaecbf3a576', 'GIG-01 v1', {'GIG-1','GIG-2','GIG-3'}),
     'process/specs/BURBLE-01.md': ('ebaecbf3a576', 'BURBLE-01 v2', {'JUMP-1','JUMP-2','JUMP-3','JUMP-4','JUMP-5'}),
     'process/specs/BURBLE-03.md': ('59a120715498', 'BURBLE-03 v2', {'DZVIEW-1','DZVIEW-2','DZVIEW-3','DZVIEW-4','DZVIEW-5','DZVIEW-6','DZVIEW-7','DZVIEW-8'}),
+    'process/specs/BURBLE-04.md': ('ed3f9d89bfaf', 'BURBLE-04 v1', {'BOARD-1','BOARD-2','BOARD-3','BOARD-4','BOARD-5','BOARD-6'}),
     'process/specs/BURBLE-02.md': ('ab8131d0517d', 'BURBLE-02 v4', {'SKY-1','SKY-2','SKY-3','SKY-4','SKY-5','SKY-6','SKY-7'}),
     'process/specs/GIG-03.md': ('ebaecbf3a576', 'GIG-03 v1', {'SCREEN-1','SCREEN-2','SCREEN-3','SCREEN-4','SCREEN-5','SCREEN-6'}),
     'process/specs/GIG-02.md': ('ebaecbf3a576', 'GIG-02 v1', {'SHIFT-1','SHIFT-2','SHIFT-3','SHIFT-4','SHIFT-5'}),
@@ -48,6 +50,7 @@ SPECS = {
     'process/specs/CREW-02.md': ('ebaecbf3a576', 'CREW-02 v1', {'CREW-7','CREW-8','CREW-9'}),
     'process/specs/CHECK-01.md': ('ebaecbf3a576', 'CHECK-01 v1', {'CHECK-1','CHECK-2','CHECK-3','CHECK-4'}),
     'process/specs/FUEL-02.md': ('ebaecbf3a576', 'FUEL-02 v1', {'FUEL-10','FUEL-11','FUEL-12'}),
+    'process/specs/FUEL-03.md': ('defeff22920c', 'FUEL-03 v1', {'FUEL-20','FUEL-21','FUEL-22','FUEL-23','FUEL-24'}),
     'process/specs/GIVE-01.md': ('ebaecbf3a576', 'GIVE-01 v1', {'GIVE-1','GIVE-2','GIVE-3'}),
     'process/specs/READ-01.md': ('ebaecbf3a576', 'READ-01 v1', {'READ-1','READ-2','READ-3'}),
     'process/specs/OWN-01.md': ('ebaecbf3a576', 'OWN-01 v1', {'OWN-1','OWN-2','OWN-3','OWN-4','OWN-5'}),
@@ -68,7 +71,9 @@ SPECS = {
     'process/specs/FIN-06.md': ('2b0af2b7b864', 'FIN-06 v1', {'BANK-1','BANK-2','BANK-3','BANK-4','BANK-5','BANK-6','BANK-7'}),
     'process/specs/FIN-07.md': ('be0bc444d35c', 'FIN-07 v1', {'EDIT-1','EDIT-2','EDIT-3','EDIT-4','EDIT-5','EDIT-6','EDIT-7','EDIT-8'}),
     'process/specs/FIN-08.md': ('df4a2a3a749e', 'FIN-08 v2', {'PACE-1','PACE-2','PACE-3','PACE-4','PACE-5','PACE-6','PACE-7'}),
+    'process/specs/FIN-09.md': ('73c79275828f', 'FIN-09 v1', {'PACEVIEW-1','PACEVIEW-2','PACEVIEW-3','PACEVIEW-4','PACEVIEW-5','PACEVIEW-6'}),
     'process/specs/SUBS-01.md': ('90c26f90de82', 'SUBS-01 v2', {'SUBS-1','SUBS-2','SUBS-3','SUBS-4','SUBS-5','SUBS-6','SUBS-7'}),
+    'process/specs/SUBS-02.md': ('e84a4f2e9130', 'SUBS-02 v1', {'SUBSVIEW-1','SUBSVIEW-2','SUBSVIEW-3','SUBSVIEW-4','SUBSVIEW-5','SUBSVIEW-6','SUBSVIEW-7'}),
     'process/specs/FIN-05.md': ('ebaecbf3a576', 'FIN-05 v1', {'FINVIEW-1','FINVIEW-2','FINVIEW-3','FINVIEW-4','FINVIEW-5','FINVIEW-6','FINVIEW-7'}),
     'process/specs/SIGN-01.md': ('ebaecbf3a576', 'SIGN-01 v1', {'SIGN-1','SIGN-2','SIGN-3','SIGN-4','SIGN-5','SIGN-6'}),
     'process/specs/CHAT-01.md': ('ebaecbf3a576', 'CHAT-01 v1', {'CHAT-1','CHAT-2','CHAT-3','CHAT-4','CHAT-5','CHAT-6','CHAT-7'}),
@@ -82,6 +87,7 @@ SPECS = {
     'process/specs/INCOME-03.md': ('210b83bd4e8f', 'INCOME-03 v1', {'SHARE-1','SHARE-2','SHARE-3','SHARE-4','SHARE-5','SHARE-6'}),
     'process/specs/INCOME-04.md': ('03c204900f32', 'INCOME-04 v1', {'STORE-1','STORE-2','STORE-3','STORE-4','STORE-5','STORE-6','STORE-7'}),
     'process/specs/INCOME-05.md': ('970b98937c4a', 'INCOME-05 v1', {'AUCTION-1','AUCTION-2','AUCTION-3','AUCTION-4','AUCTION-5','AUCTION-6','AUCTION-7'}),
+    'process/specs/INCOME-06.md': ('17305f0678db', 'INCOME-06 v1', {'EXP-1','EXP-2','EXP-3','EXP-4','EXP-5','EXP-6','EXP-7','EXP-8'}),
     'process/specs/ORBIT-01.md': ('4cd93c7a30b6', 'ORBIT-01 v1', {'ORB-1','ORB-2','ORB-3','ORB-4','ORB-5','ORB-6','ORB-7','ORB-8','ORB-9','ORB-10','ORB-11','ORB-12','ORB-13','ORB-14','ORB-15','ORB-16','ORB-17'}),
     'process/specs/PAGE-01.md': ('caba55c1e96b', 'PAGE-01 v1', {'REAL-1','REAL-2','REAL-3','REAL-4','REAL-5','REAL-6','REAL-7','REAL-8'}),
     'process/specs/SAFE-01.md': ('caba55c1e96b', 'SAFE-01 v1', {'SAFE-1','SAFE-2','SAFE-3','SAFE-4','SAFE-5','SAFE-6','SAFE-7','SAFE-8'}),
@@ -93,6 +99,7 @@ SPECS = {
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),
     'process/specs/SAFARI-01.md': ('c740b48f55b8', 'SAFARI-01 v1', {'SAF-1','SAF-2','SAF-3','SAF-4','SAF-5','SAF-6'}),
     'process/specs/DEPS-01.md': ('9d8545a7911b', 'DEPS-01 v1', {'UPD-1','UPD-2','UPD-3','UPD-4','UPD-5','UPD-6'}),
+    'process/specs/UPDATE-01.md': ('5dbb9aadb2cb', 'UPDATE-01 v1', {'FRESH-1','FRESH-2','FRESH-3','FRESH-4','FRESH-5','FRESH-6','FRESH-7','FRESH-8','FRESH-9'}),
     'process/specs/REF-01.md': ('6801a4c6a4b9', 'REF-01 v1', {'REF-1','REF-2','REF-3','REF-4','REF-5'}),
     'process/specs/DEV-02.md': ('f163fa9014a7', 'DEV-02 v1', {'DEV-10','DEV-11','DEV-12','DEV-13','DEV-14','DEV-15','DEV-16'}),
     'process/specs/DEV-03.md': ('3d2af021011e', 'DEV-03 v1', {'DEV-17','DEV-18','DEV-19','DEV-20','DEV-21','DEV-22','DEV-23'}),

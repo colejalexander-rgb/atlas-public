@@ -53,7 +53,7 @@ function showTab(name){
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
  been()
- return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):fin.shown?againFin():bur.shown?loadBur():null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs()]):fin.shown?againFin():bur.shown?loadBur():null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 // Where the owner is, above the page, and the side folded while an app is open.
 let appOpen='',inApp=false,appMenu=false

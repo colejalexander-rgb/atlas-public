@@ -1,6 +1,6 @@
-// The resale test on the owner's own records (INCOME-02). Atlas does every sum, with the rules of experiments/lab.py, and words each
+// The retail arbitrage test, inside Income experiments (195-income.js), on the owner's own records (INCOME-02). Atlas does every sum, with the rules of experiments/lab.py, and words each
 // answer. The page keeps what is being typed and times the lookup. It asks no marketplace for anything: the link is the owner's to press.
-const resaleBox=el('div',''),resale={data:null,lost:'',read:'',asked:0,shown:false,views:null,answer:'',open:new Set()}
+const resaleBox=el('div',''),resale={data:null,lost:'',read:'',asked:0,views:null,answer:'',open:new Set()}
 resaleBox.id='resale'
 const soldItems=words=>'https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(words)+'&LH_Sold=1&LH_Complete=1'
 const RESALE_COSTS=[['tax','Sales tax, %'],['shipping','Shipping, $'],['packaging','Packaging, $'],['travel','Travel, $'],['returns','Return allowance, $'],['handling','Handling minutes']]
@@ -219,7 +219,7 @@ function resaleRow(i){
 }
 function drawResale(){
  const d=resale.data
- if(!d){resaleBox.replaceChildren(el('p',resale.lost?'Your resale test could not be read. '+resale.lost:'Loading your resale test…'),...(resale.lost?[action('Try again',loadResale)]:[]));return}
+ if(!d){resaleBox.replaceChildren(el('p',resale.lost?'Your retail arbitrage test could not be read. '+resale.lost:'Loading your retail arbitrage test…'),...(resale.lost?[action('Try again',loadResale)]:[]));return}
  let v=resale.views
  if(!v){
   v=resale.views={note:el('p',''),again:el('button','Read again'),top:el('div',''),answer:el('div',''),check:el('button','Check an item'),form:resaleForm(),usual:resaleUsual(),list:el('div',''),told:el('p','')}
@@ -240,4 +240,4 @@ function drawResale(){
 // Coming back from the lookup, and while the form stays open, the minutes move on.
 setInterval(()=>resale.views?.form.tick(),5000)
 document.addEventListener('visibilitychange',()=>resale.views?.form.tick())
-function forgetResale(){resale.shown=false;resale.asked++;resaleBox.replaceChildren();Object.assign(resale,{data:null,read:'',lost:'',views:null,answer:'',open:new Set()})}
+function forgetResale(){resale.asked++;resaleBox.replaceChildren();Object.assign(resale,{data:null,read:'',lost:'',views:null,answer:'',open:new Set()})}
