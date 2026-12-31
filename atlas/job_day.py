@@ -146,13 +146,16 @@ def steps(rows):
     order = ("after","late","offer","today","quiet","soon")
     return sorted(found,key=lambda s:(order.index(s["kind"]),s["days"] or 0,-s["silent"],s["id"]))
 
+def own_day(day,since):
+    """Refuse a day that cannot be today where the owner is."""
+    if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
 @router.get("/day")
 def the_day(day:date,since:Moment,goal:int=Query(GOAL,ge=1,le=1000),authorization:str|None=Header(None)):
     """day is the owner's own date and since the moment it began, because Atlas does not know where the owner is.
     goal is how many to decide about today. For five more, the page asks for five above what is decided."""
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
+        own_day(day,since)
         every,known = job_list.shown(c),facts(c)
         _,own,problem = job_store.saved(c); own = own or {}
         found,left = candidates(c,every,known,own); decided = decided_since(c,since)

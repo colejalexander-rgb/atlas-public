@@ -47,7 +47,7 @@ function drawJobs(fresh){
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
- const own={limits:limitBox,apply:applyBox,add:addBox}[jobs.view]      // these keep their fields while the rest is drawn again
+ const own={limits:limitBox,apply:applyBox,add:addBox,results:resultBox}[jobs.view]      // these keep their fields while the rest is drawn again
  if(own)body.push(own())
  else if(jobs.view!=='all'){
   if(jobs.lost)body.push(el('p',(d?'Not updated. This was read at '+jobs.read+'. ':'Your jobs for today could not be read. ')+jobs.lost),jobButton('Try again',()=>loadJobs()))
@@ -215,11 +215,11 @@ function jobApplied(d){
  card.append(title,el('p',d.applications.length?'Each line runs from the day you applied to today, over the last four weeks. Open one to change its stage or next step.':'When you apply, press I applied. Then its line starts here.'))
  if(open.length){const ends=el('div','');ends.className='jobends';ends.setAttribute('aria-hidden','true');ends.append(el('span','4 weeks ago'),el('span','2 weeks'),el('span','today'));card.append(ends,...open.map(jobRow))}
  if(over.length){const box=el('details',''),s=el('summary',many(over.length,'application')+' ended');s.key='ended';box.open=!!jobs.ended;box.ontoggle=()=>{jobs.ended=box.open};box.append(s,...over.map(jobRow));card.append(box)}
- return [card]
+ card.append(jobRowOf(jobButton('What gets answers',openResults,'results')));return [card]
 }
 document.addEventListener('keydown',e=>{
  if(!hunt.shown||tab!=='Apps'||jobs.view!=='decide'||jobs.busy||!single||find.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest?.('input,select,textarea,[contenteditable],dialog'))return
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetTalk();forgetAdd();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetTalk();forgetResults();forgetAdd();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,all:false,data:null,lost:'',read:'',view:'today',goal:5,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
