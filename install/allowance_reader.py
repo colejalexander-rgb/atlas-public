@@ -155,7 +155,9 @@ def read(name):
     # A limit that reset while the question was under way is no longer this one.
     soon = datetime.now(timezone.utc)+timedelta(minutes=1)
     if got["resets_at"]<=soon: raise Unread("the week has just reset or is about to")
-    if "short_resets_at" in got and got["short_resets_at"]<=soon: del got["short_left_pct"],got["short_resets_at"]
+    if "short_resets_at" in got and got["short_resets_at"]<=soon:
+        if not got["short_left_pct"]: raise Unread("its five-hour limit is used up and about to reset")
+        del got["short_left_pct"],got["short_resets_at"]
     return {k:v.isoformat() if isinstance(v,datetime) else v for k,v in dict(observed_at=at,**got).items()}
 
 # ─── One run ─────────────────────────────────────────────────────────────────

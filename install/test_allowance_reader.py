@@ -128,6 +128,7 @@ class Runs(unittest.TestCase):
         self.assertIn("the owner has not named this sign-in",self.run_it("--provider","codex")[1])
         self.plays("",codex(window(5,10080,NOW+timedelta(seconds=20)))); self.assertIn("reset",self.run_it("--provider","codex")[1])
         self.plays("",codex(window(5,300,NOW+timedelta(seconds=20)),window(5,10080,LATER))); self.refuse.clear(); self.assertIsNone(self.run_it("--provider","codex")[1]); self.assertNotIn("short_left_pct",self.sent[-1][2])
+        self.plays("",codex(window(100,300,NOW+timedelta(seconds=20)),window(5,10080,LATER))); self.assertIn("used up and about to reset",self.run_it("--provider","codex")[1])
         self.token.chmod(0o644); self.sent.clear(); self.assertIn("Other users can read",self.run_it()[1]); self.assertEqual([],self.sent)
 
 if __name__=="__main__": unittest.main()
