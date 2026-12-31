@@ -2,9 +2,9 @@
 const trail={s:0,n:0,y:0,quiet:0,left:new Map(),app:null},hist=globalThis.history
 // Atlas stopped answering: a state read before is not shown as now.
 function loseDock(why){side.asked++;side.data=null;side.why=why;if(dock.open)drawDock()}
-const layers=()=>[...(dock.open?['dock']:[]),...($('#tabs').className==='tabs open'?['more']:[]),...(find.open?['find']:[])]
+const layers=()=>[...(dock.open?['dock']:[]),...($('#tabs').className==='tabs open'?['more']:[]),...(flap?[flap]:[]),...(find.open?['find']:[])]
 const placeNow=()=>({tab,app:tab==='Apps'?trail.app?.name||appOpen:'',layers:layers()}),alike=(a,b)=>!!a&&a.tab===b.tab&&a.app===b.app&&String(a.layers)===String(b.layers)
-const spotNow=()=>{const n=document.activeElement;return {y:trail.y,held:n&&n!==document.body&&!n.closest('#tabs,dialog')?n:null}}
+const spotNow=()=>{const n=document.activeElement;return {y:trail.y,held:n&&n!==document.body&&!n.closest('#tabs,#apps,header,dialog')?n:null}}
 function been(){
  const want=trail.app?.name;if(want&&(tab==='Apps'?appOpen===want:hist?.state?.atlas?.app===want))trail.app=null
  if(trail.quiet||!overview||!hist?.pushState)return
@@ -30,6 +30,7 @@ globalThis.addEventListener?.('popstate',async e=>{
  try{
   if(find.open&&!want.includes('find'))shut()
   if(!want.includes('more'))openMore(false)
+  if(!want.includes(flap))showFlap('')
   if(dock.open&&!want.includes('dock'))shutDock()
   if(one){trail.n++;hist.pushState({atlas:{s:trail.s,n:trail.n,...placeNow()}},'');return}
   if(to.tab!==tab){going++;const ready=showTab(to.tab);if(to.tab==='Apps'&&!appsLoaded)await ready}

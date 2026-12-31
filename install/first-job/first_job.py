@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as d:
         api("providers/claude/switch",revision=1,enabled=True); api("tasks",id=TASK,title="The first real job")
         repo = sample_work.make(Path(d)/"repo")
         cmd = [sys.executable,str(HERE/"isolated.py"),TASK,"1","--base",base,"--repo",str(repo),"--protect","test_followup.py","--box","atlas-box-claude","--gate","atlas-gate",
-               "--provider","claude","--prompt",PROMPT,"--effort","low","--test",json.dumps(["python3","-B","test_followup.py"]),"--ttl","60",*(["--stand-in",STAND_IN] if STAND_IN else [])]
+               "--provider","claude","--prompt",PROMPT,"--effort","low","--test",json.dumps(["python3","-B","test_followup.py"]),"--proof","{}","--ttl","60",*(["--stand-in",STAND_IN] if STAND_IN else [])]
         started = time.time()
         try: r = subprocess.run(cmd,env={**env,"ATLAS_WORKER_TOKEN":token,"ATLAS_GATE_KEYS":KEYS},capture_output=True,text=True,timeout=900); code,said = r.returncode,r.stdout+r.stderr
         except subprocess.TimeoutExpired as e: code,said = "timed out after 900 seconds",str(e.stdout or "")+str(e.stderr or "")

@@ -2,7 +2,7 @@
 import contextlib, io, json, os, sys, tempfile
 from datetime import date, timedelta
 from pathlib import Path
-from browser_case import browser, comes, looks, picture, section, server, sideways, sign_in, TOKEN
+from browser_case import browser, comes, looks, picture, section, server, sideways, sign_in, sign_out, TOKEN
 import ledger_import
 
 problems = []
@@ -58,6 +58,6 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     phone = b.new_context(viewport=dict(width=390,height=844),has_touch=True,is_mobile=True).new_page(); phone.clock.set_fixed_time("2026-12-30T17:00:00"); sign_in(phone,url); section(phone,"Apps","Finance"); plot = phone.locator("#fin .balance svg"); plot.wait_for(); plot.scroll_into_view_if_needed(); box = plot.bounding_box()
     phone.touchscreen.tap(box["x"]+1,box["y"]+40); expect(phone.locator("#fin .balance .reading").inner_text().startswith("Dec 1, 2026"),"ORB-13 by touch: "+phone.locator("#fin .balance .reading").inner_text())
     # Signing out leaves nothing of it (ORB-16).
-    page.set_viewport_size(dict(width=1440,height=900)); page.click("#disconnect"); comes(lambda:page.locator("#fin").count() and page.locator("#fin").inner_text() or "","")
+    page.set_viewport_size(dict(width=1440,height=900)); sign_out(page); comes(lambda:page.locator("#fin").count() and page.locator("#fin").inner_text() or "","")
     expect("10,878" not in page.content() and not errors,f"ORB-16 after signing out: {errors}")
 print("\n".join(problems) or "The balance over time reads as agreed."); sys.exit(bool(problems))

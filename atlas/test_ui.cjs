@@ -10,7 +10,7 @@ const asked=[]
 let tick
 const limits=[]   // Each time limit set on a request. fire() stands in for the seconds passing.
 const timeLimit={timeout(ms){const s={ms,aborted:false,stop(){},fire(){s.aborted=true;s.stop()}};limits.push(s);return s}}
-const ctx={$,menu(){},AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
+const ctx={$,menu(){},chosen:'',themeOfSystem(){},theme(){},AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
 vm.runInNewContext(libraries.join('\n')+'\n'+code,ctx)
 async function test(){
  // With Gaming on by hand, the automatic hold must not say that heavy jobs may start.
@@ -170,6 +170,8 @@ async function test(){
  for(const l of home)assert.ok(seen.includes(l),l+' missing for home')
  for(const l of ownerOnly)assert.ok(!seen.includes(l),l+' offered to home')
  seen=await offered(owner.scopes)
+ // Who can sign in is under Settings, which is drawn when it is opened (FRAME-01).
+ $('#tabs').children.find(n=>n.textContent==='Settings').onclick();seen=labels()
  for(const l of [...home,...ownerOnly])assert.ok(seen.includes(l),l+' missing for owner')
  // A blocked action has its reason in place of the button. While all work is stopped nothing in Home is offered.
  data.overview.device.power.refused={start:'The desktop already answers'}
