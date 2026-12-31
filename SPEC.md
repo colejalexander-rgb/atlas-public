@@ -211,6 +211,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [OWNER-01](process/specs/OWNER-01.md) | A Product Owner for Job Search keeps notes, says each day what to look at first, and proposes improvements that the owner approves | Cole's yes of 30 December. TEAM-01, ADVISE-01, JOB-12. The owner's yes to what it sends before the first real run |
 | [PROOF-01](process/specs/PROOF-01.md) | A job passes only when its tests show that they ran to their end | TEAM-01, GATE-03. Before the loop starts a real AI |
 | [TEAM-03](process/specs/TEAM-03.md) | On a computer its owner has set up, the loop gives small jobs on Atlas to the real Claude, inside the plan's limits. Everywhere else nothing real starts | Cole's words of 31 December, "full steam ahead". PROOF-01, FUEL-03. The owner's own sign-in and last yes at the computer |
+| [LINE-01](process/specs/LINE-01.md) | When a job is sent back by its test or by the Code Reviewer, the next try is told why and sees what was made before | Cole's request of 30 December for connected agents. TEAM-01, AGENT-01 |
 | [SAFARI-01](process/specs/SAFARI-01.md) | Every section and app holds in Safari's engine at iPhone size, dark and light, and a check on each pull request keeps it so. It is not a real iPhone | The owner's look on the iPhone |
 | [SPEED-01](process/specs/SPEED-01.md) | Atlas opens and saves as quickly after years of use as in its first month: the page gets every open job and only the newest closed ones, and the rest at a press | The owner's agreement of 30 December |
 
