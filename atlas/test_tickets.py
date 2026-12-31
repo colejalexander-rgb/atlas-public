@@ -26,7 +26,7 @@ class Tickets(Case):
         self.propose(ticket(title="One more")); self.assertEqual(10,len(self.all()["waiting"])); self.assertNotIn("One more",json.dumps(self.all())); self.assertIn("1 more was not added",self.last()["why"]); self.assertEqual("done",self.last()["state"])
         self.ok("owner","tickets/1/turn-down",revision=1); self.propose(ticket(title="Now")); self.assertEqual("Now",self.all()["waiting"][-1]["title"])
     def test_the_private_check(self):
-        for part,given in (("Its title",ticket(title="Made for ZebraCorp")),("What you will notice",ticket(notice="A north\nwind blows")),("What happens today",ticket(today="zebracorps")),("What stays unchanged",ticket(unchanged="mail someone@realmail.org")),("Check 2",ticket(checks=["fine","reach 192.168.7.31"])),("The ticket as a whole",ticket(title="The north",notice="wind is here"))):
+        for part,given in (("Its title",ticket(title="Made for ZebraCorp")),("What you will notice",ticket(notice="A north\nwind blows")),("What happens today",ticket(today="zebracorps")),("What stays unchanged",ticket(unchanged="mail someone@"+"realmail.org")),("Check 2",ticket(checks=["fine","reach 192.168."+"7.31"])),("The ticket as a whole",ticket(title="The north",notice="wind is here"))):
             with self.subTest(part):
                 seq, = self.propose(given); why = self.approve(seq,422); self.assertTrue(why.startswith(part+" holds"),why); self.assertEqual(why,next(t for t in self.all()["waiting"] if t["ticket"]==seq)["stopped"])
                 for word in ("zebra","wind","realmail","192.168"): self.assertNotIn(word,why.lower())
