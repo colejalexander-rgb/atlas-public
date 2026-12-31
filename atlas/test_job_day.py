@@ -88,6 +88,9 @@ class Day(ApiCase):
         copy = lambda n,of:one(n,company=f"Garden {of}",duplicate_of=id(of)); write = dict(next_action="Write",next_action_at="2026-12-20")
         self.hold(postings=many(1,2,3)+[copy(11,1),copy(12,2),copy(13,3)],decisions=[decided(1,status="passed"),decided(11),decided(2),decided(12,status="shortlisted",**write),decided(13,next_action="Call",next_action_at="20261229")])
         d = self.day(); self.assertIn((id(3),"2026-12-29",1),[(s["id"],s["next_day"],s["days"]) for s in d["steps"]],"A date without dashes comes out with them"); self.assertEqual({id(2),id(3)},{a["id"] for a in d["applications"]}); self.assertNotIn("Write",[s["next_action"] for s in d["steps"]])
+    def test_a_copy_of_a_copy_keeps_its_application(self):
+        self.hold(postings=many(3)+[one(1,company="Garden 3",duplicate_of=id(3)),one(2,company="Garden 3",duplicate_of=id(1))],decisions=[decided(2)])
+        self.assertEqual([id(2)],[a["id"] for a in self.day()["applications"]])
     def test_silence_counts_the_owners_days(self):
         """T is 03:00 UTC on the 22nd, which is still the 21st where the owner is: seven days."""
         self.hold(postings=many(1),decisions=[decided(1,applied_at="2026-12-22T03:00:00+00:00",updated_at="2026-12-22T03:00:00+00:00")]); self.assertEqual((7,True),tuple(self.day()["applications"][0][k] for k in ("silent","quiet")))

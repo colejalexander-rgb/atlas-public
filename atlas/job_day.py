@@ -100,9 +100,10 @@ def standings(c,every,day,since):
     """(applications, saved postings with a next step). A job has one decision, the one the list shows, whichever copy it is on."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
     held = {row["id"]:row for row in job_search.rows(c,"decisions")}
+    heads = {p["id"] for p in every if not p["duplicate_of"]}      # a copy of a copy is on no other line, so it has its own
     for p in every:
         row = held.get(p["decided_on"] or p["id"])
-        if p["duplicate_of"] or not row or row["status"]!=p["status"]: continue
+        if p["duplicate_of"] in heads or not row or row["status"]!=p["status"]: continue
         step = next_day(row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False)
         if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
