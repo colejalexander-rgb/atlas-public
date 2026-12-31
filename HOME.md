@@ -1,6 +1,6 @@
 # Home checklist
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 Atlas runs on the owner's Windows desktop, beside the older apps. This page is the one order to follow, from the first look to real data. A step counts as done only when its **See** line has been seen on the real devices. Results on the owner's own computers are recorded in the private memory repository. This page has only a short summary at the end.
 

@@ -1,6 +1,6 @@
 # Your apps
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
