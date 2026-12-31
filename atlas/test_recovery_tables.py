@@ -33,6 +33,7 @@ LIVE = dict(
     change_public="INSERT INTO change_public VALUES('a/b',1,1)",
     advisors="UPDATE advisors SET enabled=1,agreed=1,signed=1 WHERE name='astra'",
     advisor_questions="INSERT INTO advisor_questions(advisor,asker,cause,files,about,text,asked,state) VALUES('astra','owner','owner:x','[]','a','x',1,'waiting')",
+    task_missing="INSERT INTO task_missing VALUES('t','w','x',1)",
     updates=f"UPDATE updates SET auto=1,asked={FAR},pull='{{}}'",
     passkeys="INSERT INTO passkeys VALUES('p','Phone','k',0,1,NULL,0)",
     passkey_code=f"INSERT INTO passkey_code VALUES(1,'x',{FAR},0)",

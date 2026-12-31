@@ -521,7 +521,7 @@ class Jobs(Standing,Worker):
         boxes = d("ps","-q","--filter","label="+box.label()).stdout.split()
         return bool(self.attempts()) and len(d("ps","-q","--filter","label="+gate.label()).stdout.split())==1 and len(boxes)==1 and "fake_provider" in d("top",boxes[0]).stdout
     def wait(self,true,why):
-        for _ in range(400):
+        for _ in range(1200):
             if true(): return
             time.sleep(.05)
         self.fail(why)
@@ -535,6 +535,29 @@ class Jobs(Standing,Worker):
         self.wait(lambda:not d("ps","-aq","--filter","label="+gate.label()).stdout.split()+d("ps","-aq","--filter","label="+box.label()).stdout.split(),"The gateway or the sandbox outlived the worker")
         with patch.object(gate,"LEFT",-1): gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,self.pretend).sweep()      # its folder goes with a later gateway. Here at once, with the wait set aside
         self.api(f"tasks/{self.id}/cancel",revision=2); isolated.tidy(self.repo)
+    # TEAM-1 to TEAM-3, TEAM-6, TEAM-8 and TEAM-9: the loop itself, with a sandbox and a gateway for every step.
+    def test_the_loop_hands_out_the_gateway_and_leaves_nothing_behind(self):
+        import asking, loop, projects_here, sample_work, ways
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,ATLAS_PROJECTS=folder+"/projects.json",ATLAS_GATE_KEYS=self.keys):
+            Path(folder,"projects.json").write_text(json.dumps({"sample":{"from":str(sample_work.make(folder+"/source")),"folder":folder+"/copies","tests":{"unit":["python3","-B","test_followup.py"]},"protect":["test_followup.py"]}})); copy = projects_here.refresh("sample")[0].copy
+            for id in ("dev","checker"): self.api("crew",id=id,name=id.title(),duty="x",part="staff",provider="claude"); self.api(f"crew/{id}/switch",revision=1,enabled=True)
+            self.api("crew/dev/versions",revision=2,instructions="Keep it short",model="sonnet"); self.api("tasks",id=self.id,title="Sort it",agent="dev",trial=1,project="sample",test="unit",details="First.\nSecond.",needs_review=True,retry_wait=1)
+            read,review = (self.api("identities",name=self.id+n,scopes=s)["token"] for n,s in (("-loop",["read"]),("-judge",["read","review"])))
+            way = ways.chosen([],BOX,GATE,self.pretend); before = len(self.came()); l = loop.Loop(loop.Atlas(self.base,read),None,self.token,review,["call-hang","call-corrected"],ttl=5,box=BOX,way=way); l.c.checks = "call-check"
+            # Killed in the middle: the worker is gone at once, and the next turns do the job once.
+            first = []; t = threading.Thread(target=lambda:first.append(self.quietly(l.turn)),daemon=True); t.start(); self.wait(self.busy,"The job did not start"); mine = d("top",d("ps","-q","--filter","label="+box.label()).stdout.split()[0]).stdout; self.assertIn("--model sonnet",mine)
+            mine = subprocess.run(["pgrep","-P",str(os.getpid()),"-f","isolated.py"],capture_output=True,text=True).stdout.split(); self.assertEqual(len(mine),1); os.kill(int(mine[0]),signal.SIGKILL); t.join(30)
+            self.wait(lambda:not d("ps","-q","--filter","label="+box.label()).stdout.split()+d("ps","-q","--filter","label="+gate.label()).stdout.split(),"The sandbox or the gateway outlived its worker")
+            steps = []; end = time.monotonic()+90; l.failed.clear()
+            while time.monotonic()<end and next(t for t in self.api("overview")["tasks"] if t["id"]==self.id)["review"]!="approved": steps.append(self.quietly(l.turn)); time.sleep(.5)
+            tries = self.attempts(); self.assertEqual([a["outcome"] for a in tries],["interrupted","passed"],[steps[-3:],self.result(2)["log"][-2500:]]); self.assertEqual({a["simulated"] for a in tries},{1})
+            log = self.result(2)["log"]; self.assertIn("allowed, ",log); self.assertIn("for claude-sonnet-5",log); self.assertIn("More about the job",log)
+            self.assertEqual({c["sign_in"] for c in self.came(before) if "request" in c},{"real"}); self.assertEqual(len(isolated.git(copy,"worktree","list").splitlines()),1)
+            got = asking.ask(way.fake("claude","call-advise"),"You advise.","Which order?","fable",BOX,way.gateway("claude","fable")); self.assertEqual((got["outcome"],got["model"]),("answered","fable"),got); self.assertIn("You advise.\n\nWhich order?",got["text"])
+            with patch.object(gate,"LEFT",-1): gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,self.pretend).sweep()
+    def quietly(self,do):
+        try: return do()
+        except Exception as e: return f"{type(e).__name__}: {e}"
     # The tests of the base class run in its own file.
     for name in [n for n in dir(Worker) if n.startswith("test_")]: locals()[name] = None
     del name

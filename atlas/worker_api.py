@@ -65,7 +65,8 @@ class Claim(Rev):
     can_yield:bool|None=None                                      # whether it can save its state and stop when asked
     brief:str|None=Field(default=None,pattern=r'^[0-9a-f]{16}$')    # the mark of the project, test and details that it read
     model:str|None=Field(default=None,min_length=1,max_length=80)     # the one it starts the program with, where the version names one
-    added:ClassVar=("agent","version","can_yield","brief","model")
+    real:Literal[True]|None=None      # the provider's own program is about to run, not the pretend one
+    added:ClassVar=("agent","version","can_yield","brief","model","real")
 class Usage(Strict):
     model:str|None=Field(default=None,max_length=100)
     fresh_tokens:int|None=Field(default=None,ge=0)
@@ -93,6 +94,7 @@ def fenced(c,actor,lease_id):
 @worker_router.post("/claim")
 def claim(req:Claim,authorization:str|None=Header(None)):
     ended=False
+    pauses.really(req,req.adapter)
     if req.agent and req.adapter not in PROVIDERS: fail(422,"An agent works through a provider")
     def op(c,actor):
         nonlocal ended
@@ -114,7 +116,7 @@ def claim(req:Claim,authorization:str|None=Header(None)):
         created=now()
         row=(uuid.uuid4().hex,req.task_id,actor,req.adapter,t["revision"]+1,created+min(req.ttl,t["max_seconds"]),"active",attempt,created)
         c.execute("INSERT INTO worker_leases VALUES(?,?,?,?,?,?,?,?,?)",row)
-        c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence,simulated,recorder,recorded_at,agent) VALUES(?,?,?,'running','Awaiting simulated adapter result',1,?,?,?)",(req.task_id,attempt,req.adapter if req.adapter in PROVIDERS else "script",actor,created,req.agent))
+        c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence,simulated,recorder,recorded_at,agent) VALUES(?,?,?,'running',?,?,?,?,?)",(req.task_id,attempt,req.adapter if req.adapter in PROVIDERS else "script","Waiting for the result" if req.real else "Awaiting simulated adapter result",not req.real,actor,created,req.agent))
         workflow.pin(c,req.task_id,attempt); modes.claimed(c,row[0],req.can_yield)
         if req.agent: versions.claimed(c,req.task_id,attempt,req.agent,req.version,req.model)
         c.execute("UPDATE tasks SET revision=revision+1,status='running' WHERE id=?",(req.task_id,))

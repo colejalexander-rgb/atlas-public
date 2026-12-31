@@ -4,8 +4,8 @@ Only what a check may use is decided here. Who may review is decided in reviews.
 """
 from fastapi import APIRouter, Header
 from pydantic import Field
-from typing import ClassVar
-import core, crew, opinions, rules, versions
+from typing import ClassVar, Literal
+import core, crew, opinions, pauses, rules, versions
 from core import Hold, Rev, fail, match, mutate
 from isolated import CUT
 from pauses import Name
@@ -16,7 +16,7 @@ HELD = "Another checker holds this"
 OF = "task=? AND number=? AND opinion IS NULL"      # the checks of one attempt. Those of an opinion are opinion=?
 
 def tables(c): c.execute("""CREATE TABLE IF NOT EXISTS task_checks(seq INTEGER PRIMARY KEY, task TEXT NOT NULL, number INTEGER NOT NULL, agent TEXT NOT NULL,
-    provider TEXT NOT NULL, reviewer TEXT NOT NULL, began REAL NOT NULL, expires REAL NOT NULL, ended REAL)"""); core.add_columns(c,"task_checks",version="INTEGER",opinion="INTEGER",hold="TEXT")      # opinion: a second one, see opinions.py. hold: which checker, see take
+    provider TEXT NOT NULL, reviewer TEXT NOT NULL, began REAL NOT NULL, expires REAL NOT NULL, ended REAL)"""); core.add_columns(c,"task_checks",version="INTEGER",opinion="INTEGER",hold="TEXT",real="INTEGER")      # opinion: a second one, see opinions.py. hold: which checker, see take
 
 def count(c,where,args):
     """Starts that went without a verdict. One that ended in a pause of its provider was not the result's fault."""
@@ -48,9 +48,11 @@ class Check(Rev):
     version:int|None=Field(default=None,ge=1)      # of the agent's instructions, or None for the fixed words
     hold:Hold|None=None
     model:str|None=Field(default=None,min_length=1,max_length=80)
-    added:ClassVar=("version","hold","model")
+    real:Literal[True]|None=None      # the provider's own program does it
+    added:ClassVar=("version","hold","model","real")
 @router.post("/{id}/check")
 def begin(id:str,req:Check,authorization:str|None=Header(None)):
+    pauses.really(req,req.provider)
     def op(c,actor):
         if actor=="owner": fail(403,"Use a separate reviewer identity. The owner decides afterwards")
         t = match(c,id,req.revision)
@@ -62,6 +64,6 @@ def begin(id:str,req:Check,authorization:str|None=Header(None)):
         if n>=MOST: fail(409,f"{n} checks of this result began and none has given a verdict. Another reviewer can read it, or the owner can cancel the task")
         crew.may_run(c,req.agent,req.provider); versions.agree(crew.one(c,req.agent)["version"],req.version); versions.same_model(c,req.agent,req.version,req.model)
         if req.version and not opinions.given(c,req.agent,req.version): fail(409,f"Version {req.version} has not given an opinion yet. Ask for one on a checked result first")
-        now = core.now(); c.execute("INSERT INTO task_checks(task,number,agent,provider,reviewer,began,expires,version,hold) VALUES(?,?,?,?,?,?,?,?,?)",(id,req.number,req.agent,req.provider,actor,now,now+t["max_seconds"],req.version,req.hold))
-        return dict(task=id,number=req.number,agent=req.agent,provider=req.provider,version=req.version,expires_epoch=now+t["max_seconds"],simulated=True)
+        now = core.now(); c.execute("INSERT INTO task_checks(task,number,agent,provider,reviewer,began,expires,version,hold,real) VALUES(?,?,?,?,?,?,?,?,?,?)",(id,req.number,req.agent,req.provider,actor,now,now+t["max_seconds"],req.version,req.hold,req.real))
+        return dict(task=id,number=req.number,agent=req.agent,provider=req.provider,version=req.version,expires_epoch=now+t["max_seconds"],simulated=not req.real)
     return mutate(authorization,"review",f"check:{id}",req,op)
