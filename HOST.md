@@ -259,16 +259,16 @@ install/offsite_backup.py sends each finished copy from `D:\AtlasBackup` to Goog
         $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\offsite_backup.py" drill --every 6.5'
         Register-ScheduledTask "Atlas encrypted copy test" -Action $do -Trigger (New-ScheduledTaskTrigger -Daily -At 1pm) -Settings $can -Force
 
-8. **On Status.** Add `--offsite` to the end of the arguments of the task in section 9 step 4. Status then lists `encrypted-copy`, and it becomes a problem when nothing new has arrived for 48 hours a restore test failed, or none has passed for two weeks.
+8. **On Status.** Add `--offsite` to the end of the arguments of the task in section 9 step 4. Status then lists `encrypted-copy`, and it becomes a problem when nothing new has arrived for 48 hours, a restore test failed, or none has passed for two weeks.
 9. **Only after a week without a problem, and with the owner's yes,** end the unencrypted folder in Google Drive. In the Drive app's settings stop syncing `D:\AtlasBackup` first. Check that the copies are still on D:. Then delete the folder under **Computers** on the website, and empty the trash there.
 
 `python install/offsite_backup.py status` lists the copies in Google. `$HOME\AtlasOffsite\log.jsonl` says how each run ended. What is removed after four weeks stays in Google Drive's trash for 30 days and counts towards its space until then. If the log says that Google no longer accepts the connection, run `rclone config reconnect atlas-drive: --config $HOME\AtlasOffsite\rclone.conf`.
 
 **When this computer is lost.** You need the Google sign-in and the password, nothing else from the old computer.
 
-1. On the new one install Git, Python 3.12 or later, Docker Desktop and restic. Download and unpack `AtlasEncrypted` and run the `fetch` line, as in step 6 above, but from the new clone of the next step.
-2. Install Atlas as in section 6, steps 1 to 3, with a new owner token. In `C:\Atlas\atlas` enter `docker compose down`.
-3. In `C:\Atlas` enter `python install/desktop_backup.py restore $HOME\AtlasRebuild`. Then `docker compose up -d --wait` in `C:\Atlas\atlas`.
+1. On the new one install Git, Python 3.12 or later, Docker Desktop and restic. Install Atlas as in section 6, steps 1 to 3, with a new owner token.
+2. Download and unpack `AtlasEncrypted` and run the `fetch` line in `C:\Atlas`, as in step 6 above. It must say `"matches": true`.
+3. In `C:\Atlas\atlas` enter `docker compose down`. In `C:\Atlas` enter `python install/desktop_backup.py restore $HOME\AtlasRebuild`. Then `docker compose up -d --wait` in `C:\Atlas\atlas`.
 4. Open Atlas, sign in with the new owner token and look through your records. Only then delete `AtlasRebuild` and the zip.
 5. To send copies from the new computer: steps 2 and 4 above with the **same** client ID and secret from the password manager, then `init`. It must say `connected to the copies already there`. If it says that a new place will be made, stop with Ctrl and C.
 
