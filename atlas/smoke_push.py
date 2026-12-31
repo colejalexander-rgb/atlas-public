@@ -100,7 +100,7 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test
     late = []; idle.route("**/v1/push",lambda r:late.append((r,r.fetch())) if not late else r.continue_()); idle.evaluate("void showPush()"); comes(lambda:idle.evaluate("1") and bool(late),True)
     press(idle,"Turn on again"); shows(idle,"Alerts are on."); late[0][0].fulfill(response=late[0][1]); idle.wait_for_timeout(1000); shows(idle,"Send a test alert"); expect("no longer" not in idle.card.inner_text(),"a late answer was drawn"); idle.unroute("**/v1/push")
     # The session ends while a press waits. After signing in again the card is there.
-    held = []; idle.route("**/v1/push/test",held.append); press(idle,"Send a test alert"); comes(lambda:idle.evaluate("1") and bool(held),True); idle.click("#disconnect"); idle.fill("#token",TOKEN); idle.click("#connect"); idle.get_by_text("Signed in to Atlas").wait_for()
+    held = []; idle.route("**/v1/push/test",held.append); press(idle,"Send a test alert"); comes(lambda:idle.evaluate("1") and bool(held),True); idle.click("#disconnect"); idle.fill("#token",TOKEN); idle.click("#connect"); idle.get_by_text("Signed in to Atlas").wait_for(); section(idle,"Status")
     held[0].abort(); shows(idle,"Send a test alert"); expect(idle.card.locator("button:disabled").count()==0,"dead buttons"); press(idle,"Turn off"); shows(idle,"Alerts are off on this phone.")
     # Atlas made itself a new key while the card was open: the next press uses the new one.
     kept = push.load(); push.file().unlink(); fresh = push.public(); push.save({**kept,"key":push.load()["key"]}); idle.clock.fast_forward(31000); idle.wait_for_timeout(500); press(idle,"Turn on alerts"); shows(idle,"Alerts are on.")
