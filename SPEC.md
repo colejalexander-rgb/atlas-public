@@ -1,6 +1,6 @@
 # Portable integration acceptance
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Scope follows development roadmap v9. Record the commit, environment and evidence for each release. Use live pass, simulated pass, failed or blocked per check.
 

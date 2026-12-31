@@ -1,6 +1,6 @@
 # Roadmap v11 priorities and status
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## Milestones
 
