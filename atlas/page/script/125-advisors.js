@@ -118,7 +118,7 @@ function drawAdvisors(){
  p.form.renew()
  if(now!==advisors.drawn){
   advisors.drawn=now
-  const held=p.list.contains(document.activeElement)&&document.activeElement.key,shown=advisors.older?all:all.filter((q,i)=>i<5||q.state==='waiting'||advisors.open.has(q.question))
+  const held=p.list.contains?.(document.activeElement)&&document.activeElement.key,shown=advisors.older?all:all.filter((q,i)=>i<5||q.state==='waiting'||advisors.open.has(q.question))
   const older=el('button',advisors.older?'Show fewer questions':'Show older questions ('+(all.length-shown.length)+')');older.key='older';older.onclick=()=>{advisors.older=!advisors.older;drawAdvisors()}
   p.list.replaceChildren(el('h3','Questions'),...shown.map(questionRow),...(all.length?[]:[el('p','Nothing is asked yet.')]),...(advisors.older&&all.length>5||shown.length<all.length?[older]:[]))
   if(held){const n=[...p.list.querySelectorAll('button,pre')];(n.find(x=>x.key===held)||n.find(x=>x.key==='read '+held.split(' ')[1])||n[0])?.focus({preventScroll:true})}
