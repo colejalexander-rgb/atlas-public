@@ -51,6 +51,10 @@ def section(page,name,app=None):
     tab(page,name).click()
     if app: page.locator("#apps").get_by_text(app,exact=True).click()
 
+def all_jobs(page):
+    """Job Search's list of every posting. It opens on Today once it holds any."""
+    page.locator(".jobviews").get_by_text("All jobs",exact=True).click()
+
 def sideways(page): return page.evaluate("document.documentElement.scrollWidth>innerWidth")
 
 def picture(page,name):

@@ -24,7 +24,7 @@ async function loadHunt(focus){
  const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder()
  if(q){q.count.textContent='Looking…';q.order.value=order}
  try{
-  const d=await api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start:hunt.start},true,10)
+  const d=await api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start:hunt.start,weak:!!hunt.weak},true,10)
   if(old())return
   // The list can have become shorter than the page that was asked for.
   if(d.start&&!d.rows.length){hunt.start=0;return loadHunt(focus)}
@@ -34,7 +34,7 @@ async function loadHunt(focus){
  if(focus&&!hunt.lost)(hunt.parts.list.children[0]?.post||hunt.parts.count).focus()
 }
 function huntParts(){
- const q={note:el('div',''),sift:el('form',''),count:el('p',''),listed:el('div',''),list:el('div',''),turn:el('div',''),posting:el('div',''),panes:el('div','')}
+ const q={note:el('div',''),sift:el('form',''),count:el('p',''),listed:el('div',''),list:el('div',''),turn:el('div',''),weak:el('div',''),posting:el('div',''),panes:el('div','')}
  q.sift.className='sift';q.count.className='tally';q.listed.className='listed';q.turn.className='turn';q.panes.className='panes';q.posting.className='posting host';q.count.role='status';q.count.tabIndex=-1
  const put=(label,n)=>{const l=el('label',label);n.className='field';l.append(n);q.sift.append(l);return n}
  q.told=el('div','');q.told.className='told'
@@ -44,7 +44,7 @@ function huntParts(){
  q.order.value=huntOrder()
  const again=()=>{clearTimeout(q.idle);hunt.start=0;loadHunt()}
  q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
- q.listed.append(q.list,q.turn);q.panes.append(q.listed,q.posting)
+ q.listed.append(q.list,q.turn,q.weak);q.weak.className='turn';q.panes.append(q.listed,q.posting)
  return q
 }
 function postRow(p){
@@ -71,19 +71,21 @@ function drawHunt(){
  q.list.replaceChildren(...d.rows.map(postRow))
  // The same button again, or the posting when its button is gone.
  if(held){const row=[...q.list.children].find(r=>r.post.posting===held);([...(row?.querySelectorAll('.quick button')||[])].find(b=>name&&b.stage===name)||row?.post)?.focus({preventScroll:true})}
+ if(d.weak||hunt.weak){const b=el('button',d.weak?'Show '+many(d.weak,'weak match','weak matches')+' too':'Hide weak matches');b.type='button';b.onclick=()=>{hunt.weak=!hunt.weak;hunt.start=0;loadHunt(true)};q.weak.replaceChildren(b)}else q.weak.replaceChildren()
  const go=(name,start,on)=>{const b=el('button',name);b.type='button';b.disabled=!on;b.onclick=()=>{hunt.start=start;loadHunt(true)};return b}
  q.turn.replaceChildren(...(d.found>d.size?[go('Previous '+d.size,Math.max(0,d.start-d.size),d.start>0),go('Next '+d.size,d.start+d.size,last<d.found)]:[]))
 }
 function closePosting(){
  const id=hunt.open;hunt.open='';hunt.view++;tidyHunt();huntBox.className='';hunt.body=null;hunt.parts.posting.replaceChildren()
  for(const {post:b} of hunt.parts.list.children){b.ariaCurrent='false';if(b.posting===id)b.focus()}
+ if(jobs.from){turnJobs(jobs.from,id);jobs.from='';return}
  if(document.activeElement===document.body)hunt.parts.words.focus()
 }
 // What is typed about a posting is kept while others are read. A form with nothing typed is let go.
 function tidyHunt(){for(const [id,f] of hunt.forms)if(!f.mine().length)hunt.forms.delete(id)}
 // pass: open it at the reasons for not being interested.
 async function openPosting(id,pass){
- const current=session,mine=++hunt.view,q=hunt.parts,body=el('div',''),back=el('button','Back to the list');back.type='button';back.onclick=closePosting
+ const current=session,mine=++hunt.view,q=hunt.parts,body=el('div',''),back=el('button',jobs.from?'Back to '+JOBVIEWS[jobs.from]:'Back to the list');back.type='button';back.onclick=closePosting
  tidyHunt();hunt.open=id;hunt.body=body;hunt.past=false;if(hunt.told.id!==id)tellHunt();huntBox.className='reading';for(const {post:b} of q.list.children)b.ariaCurrent=String(b.posting===id)
  body.append(el('p','Loading the posting…'));q.posting.replaceChildren(back,body);q.posting.scrollTop=0;back.focus({preventScroll:true});back.scrollIntoView?.({block:'nearest'})
  try{const d=await api('job-search/postings/'+encodeURIComponent(id),undefined,false,10);if(current===session&&mine===hunt.view){drawPosting(body,d);if(pass)hunt.forms.get(id).pass()}}
@@ -118,7 +120,7 @@ function drawFetch(){
  put(u.now,!d.on?'Off. Atlas asks no job board anything. The owner can switch this on, and HOST.md says how.':d.running?'Fetching now. This can take some minutes.':d.problem?'Not ready. '+flat(d.problem)+'.':!last?'Not fetched yet.':'Last fetched '+bankWhen(last.at)+'. '+many(last.added,'new posting')+'.'+(bad.length?' '+many(bad.length,'source')+' failed and changed nothing:':''))
  u.failed.replaceChildren(...(d.on&&!d.running&&!d.problem?bad:[]).map(s=>el('li',flat(s.name)+': '+flat(s.why))));u.failed.hidden=!u.failed.children.length
  const unread=Object.entries(d.lists?.unread||{}).map(([site,n])=>many(n,'employer')+' on '+site)
- put(u.about,!d.on||!d.lists?'':'Reads '+many(d.lists.employers,'employer')+' and '+many(d.lists.boards,'remote board')+'.'+(unread.length?' Not read by Atlas yet: '+unread.join(', ')+'.':'')+(part.length?' '+many(part.length,'employer')+' only partly read: '+[...new Set(part.map(s=>flat(s.why)))].join(', ')+'.':'')+(left?' '+many(left,'posting')+' left for the next fetch.':'')+(odd?' '+many(odd,'posting')+' could not be read and '+(odd===1?'was':'were')+' left out.':''))
+ put(u.about,!d.on||!d.lists?'':'Reads '+many(d.lists.employers,'employer')+' and '+many(d.lists.boards,'remote board')+'.'+(unread.length?' Not read by Atlas yet: '+unread.join(', ')+'.':'')+(part.length?' '+many(part.length,'source')+' only partly read: '+[...new Set(part.map(s=>flat(s.why)))].join(', ')+'.':'')+(left?' '+many(left,'posting')+' left for the next fetch.':'')+(odd?' '+many(odd,'posting')+' could not be read and '+(odd===1?'was':'were')+' left out.':''))
  put(u.unrated,d.on&&d.unrated?flat(d.unrated)+'. Ratings made before stay.':'')
  u.go.hidden=!d.on||!!d.problem;u.go.ariaDisabled=String(seek.busy||d.running||wait>0)
  put(u.note,d.on&&!d.running&&wait>0?'Fetch now can be used again at '+new Date(d.fetch_from).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'')
@@ -132,7 +134,7 @@ function takeFetch(d){
  clearTimeout(seek.timer);if(d.running&&hunt.shown)seek.timer=setTimeout(pollFetch,3000)
  drawFetch()
  // A run that ended since the last look may have brought postings. The list's order and first lines depend on the switch.
- if(before&&before.running&&!d.running||!before&&d.on&&(hunt.shown||hunt.data))loadHunt()
+ if(before&&before.running&&!d.running||!before&&d.on&&(hunt.shown||hunt.data)){loadHunt();if(before)loadJobs()}
  // While a run goes on the card keeps what it showed.
  if(d.on&&(!d.running||!seek.versus))loadCompare();else drawCompare()
 }
@@ -235,7 +237,7 @@ async function huntDo({id,title,path,body,done,stands}){
  if(d&&hunt.open===id)drawPosting(hunt.body,d)
  else if(d&&hunt.open){const other=hunt.open,o=await postingOf(other).catch(()=>null);if(current!==session)return;if(o&&hunt.open===other)drawPosting(hunt.body,o)}
  tellHunt({id,text,undo,title})
- if(d)await loadHunt()
+ if(d){loadJobs();await loadHunt()}
  // The row can be gone from a filtered list, and the keyboard must not be lost with it.
  if(current===session&&from!==document.body&&(!document.activeElement||document.activeElement===document.body))(inside?hunt.said:hunt.parts.told.querySelector('button')||hunt.parts.count).focus({preventScroll:true})
 }
@@ -273,7 +275,7 @@ function huntForm(id){
   f.version=d.change.version;names.replaceChildren(...d.change.resumes.map(r=>{const o=el('option','');o.value=r;return o}));looks()}
  f.pass=()=>{f.more.open=true;status.value='passed';looks();ticks[0].focus({preventScroll:true});f.more.scrollIntoView?.({block:'nearest'})}
  const send=async()=>{
-  const current=session,mine=f.mine(),redraw=d=>{if(hunt.open===id)drawPosting(hunt.body,d);loadHunt()}
+  const current=session,mine=f.mine(),redraw=d=>{if(hunt.open===id)drawPosting(hunt.body,d);loadHunt();loadJobs()}
   if(!mine.length){const d=await postingOf(id);redraw(d);return 'Nothing was changed. This shows what Atlas holds now.'}
   const change=Object.assign({},...mine.map(u=>u.put()))
   if(passed()&&(units[0].mine()||units[5].mine()))Object.assign(change,{status:'passed',reasons:picked()},ticks[0].checked?{detail:oneLine(detail.value)}:{})
@@ -314,4 +316,4 @@ function huntDecision(d){
  if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
  return box
 }
-function forgetHunt(){forgetFetch();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false,picked:''})}
+function forgetHunt(){forgetFetch();forgetJobs();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,shown:false,lost:'',start:0,parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false})}

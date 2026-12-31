@@ -54,7 +54,7 @@ function goNeed(n){
  if(n.kind==='change')return goChange(n.change)
  if(n.kind==='task'&&!tabs.includes('Work'))return n.agent&&tabs.includes('Agents')?goAgent(n.agent):null
  if(n.kind==='task')return goTo('Work',()=>{const r=lastOf(n.id);if(r)r.tabIndex=-1;return r})
- if(n.kind==='job')return goApp('Job Search',()=>{if(!hunt.parts)return null;openPosting(n.id);return hunt.parts.posting.querySelector('button')})
+ if(n.kind==='job')return goApp('Job Search',()=>{if(!hunt.parts)return null;showJob(n.id);return hunt.parts.posting.querySelector('button')})
  if(n.kind==='approval'){const p=[...controlBox.children].find(p=>p.textContent.includes(n.title.replace(/^Allow /,'')));(p?.nextElementSibling||controlBox.firstChild)?.focus();return}
  goTo('Work')
 }
