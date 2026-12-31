@@ -186,7 +186,7 @@ class NextDns(Dns):
             mine,theirs = (json.dumps(self.get(who,path)) for who in ("owner","phone"))
             for figure in ("77123","33456","991234"): self.assertIn(figure,mine); self.assertNotIn(figure,theirs)
     def test_an_older_database_gains_the_columns_and_keeps_its_pihole(self):
-        import app
+        import storage
         self.report()
         for name in ("kind","queries_month"): self.sql(f"ALTER TABLE resolvers DROP COLUMN {name}")
         storage._initialized = None

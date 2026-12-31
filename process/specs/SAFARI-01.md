@@ -1,6 +1,6 @@
 # The page in Safari's engine
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## SAFARI-01 v1
 

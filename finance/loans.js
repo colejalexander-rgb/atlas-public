@@ -78,7 +78,7 @@
     const nothing = balanceKnown && loan.startingBalance === 0;
     if (!nothing && !(isAmount(raw.apr) && toNumber(raw.apr) >= 0 && toNumber(raw.apr) <= 100)) lack("has no interest rate that can be right.");
     const { currentBalance: balance, lastPaymentDate, paymentsApplied } = applyPaymentsToLoan(loan, payments), latest = payments[payments.length - 1], paid = latest ? roundCents(toNumber(latest.amount)) : 0;
-    const payment = loan.monthlyPayment || paid, entered = String(raw.monthlyPayment ?? "").trim() !== "";
+    const payment = loan.monthlyPayment || paid, entered = String(raw.monthlyPayment ?? "").trim() !== "" && !(isAmount(raw.monthlyPayment) && toNumber(raw.monthlyPayment) === 0);
     const dueDay = loan.dueDay || (latest ? Number(latest.date.slice(8, 10)) : null);
     if (balance > 0) {
       if (!payment) lack(`has no monthly payment${entered ? " that can be right" : ""}, and no payment was seen.`);
@@ -225,5 +225,25 @@
     return { ...result, cash: figure(() => cash, unknownCash, cashDoubts) };
   }
 
-  return { loans, larger };
+  /**
+   * Which payments out a loan would get if it were stored as `loan`, for the form that adds or changes one. Another loan of
+   * the same ID is left out. Null when a private setting it needs is missing.
+   * holds     the payments out whose text holds one of its texts
+   * taken     those that are matched to it, `after` of them later than the day of its balance, so that they come off it
+   * spending  those of the taken ones that a choice, a rule or the setup still counts as something else than a loan payment
+   * shared    those that fit another loan as well, and so are matched to neither
+   * other     those that hold a text and are neither taken nor shared
+   */
+  function claimed(records, owner, { now, loan } = {}) {
+    const { older, settings, transactions, today, lacks, loans: list } = prepared(records, owner, now), [draft] = sanitizeManualLoans([loan]);
+    if (!draft || lacks.includes("words.cardNames") || lacks.includes("words.loanNames")) return null;
+    const paid = transactions.filter((row) => row.status === "posted" && isIsoDate(row.date) && row.date <= today && toNumber(row.amount) > 0), ambiguous = [];
+    const taken = older.matchTransactionsToLoans(paid, [...list.filter((entry) => entry.id !== draft.id), draft], ambiguous).get(draft.id);
+    const shared = new Set(ambiguous.filter((entry) => entry.loanIds.includes(draft.id)).map((entry) => entry.transaction)), mine = new Set(taken), terms = loanMatchTerms(draft);
+    const holds = paid.filter((row) => { const text = transactionText(row); return terms.some((term) => text.includes(term)); });
+    return { holds: holds.length, taken: taken.length, after: draft.balanceAsOf ? taken.filter((row) => row.date > draft.balanceAsOf).length : 0, shared: shared.size,
+      spending: taken.filter((row) => older.classifyTransaction({ ...row, recognizedLoanPayment: true }, settings).classification !== "debt_payment").length, other: holds.filter((row) => !mine.has(row) && !shared.has(row)).length };
+  }
+
+  return { loans, larger, claimed };
 }));

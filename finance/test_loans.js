@@ -2,7 +2,7 @@
 "use strict";
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), { test } = require("node:test"), { spawnSync } = require("node:child_process");
 const read = (name) => fs.readFileSync(path.join(__dirname, name), "utf8"), json = (name) => JSON.parse(read(name)), copy = (x) => JSON.parse(JSON.stringify(x));
-const { loans, larger } = require("./loans.js"), { figures } = require("./figures.js"), { plan } = require("./plan.js"), OWNER = json("owner.sample.json"), OLDER = json("older-records.json"), NOW = new Date("2026-12-30T18:00:00Z");
+const { loans, larger, claimed } = require("./loans.js"), { figures } = require("./figures.js"), { plan } = require("./plan.js"), OWNER = json("owner.sample.json"), OLDER = json("older-records.json"), NOW = new Date("2026-12-30T18:00:00Z");
 const freeze = (x) => { if (x && typeof x === "object") Object.values(Object.freeze(x)).forEach(freeze); return x; };
 
 const row = (id, amount, description, date = "2026-12-28", more = {}) => ({ id, accountId: "a", amount, date, description, counterparty: description, category: "uncategorized", status: "posted", ...more });
@@ -300,4 +300,21 @@ test("LOAN-8 100 loans over 20,000 rows", () => {
   const list = Array.from({ length: 100 }, (_, i) => loan({ id: `l${i}`, name: `Loan ${i}`, matchText: `lender ${i} harbour`, lender: "", apr: 5, startingBalance: 90000 })), items = Array.from({ length: 100 }, (_, i) => item({ id: `i${i}`, name: `Item ${i}`, match: `lender ${i} harbour` }));
   const files = freeze(set({ rows, list, items })), at = Date.now(), f = loans(files, OWNER, { now: NOW });
   console.log(`${Date.now() - at} ms`); assert.ok(f.loans.value && f.cash.value); assert.ok(Date.now() - at < 10000, `${Date.now() - at} ms`);
+});
+
+test("LOANEDIT-3 what a loan would get is what the figures give it", () => {
+  const rows = [row("x1", "100.00", "Example Lender", "2026-12-10"), row("x2", "100.00", "Example Lender", "2026-12-22"), row("x3", "100.00", "Example Lender", "2026-12-28")], draft = loan({ id: "new" });
+  const ask = (options, more) => claimed(set({ list: [], rows, ...options }), OWNER, { now: NOW, loan: { ...draft, ...more } });
+  assert.deepEqual(ask(), { holds: 3, taken: 3, after: 2, spending: 0, shared: 0, other: 0 });
+  assert.deepEqual(ask({}, { accountId: "b" }), { holds: 3, taken: 0, after: 0, spending: 0, shared: 0, other: 3 });
+  assert.deepEqual(ask({ list: [loan({ monthlyPayment: 0 })] }), { holds: 3, taken: 0, after: 0, spending: 0, shared: 3, other: 0 });
+  assert.deepEqual(ask({ list: [loan({ id: "new" })] }).taken, 3);
+  assert.equal(ask({ settings: { overrides: { x2: "expense" } } }).spending, 1);
+  assert.deepEqual(ask({ rows: rows.map((x) => ({ ...x, loanId: "l" })), list: [loan({ matchText: "" })] }), { holds: 3, taken: 0, after: 0, spending: 0, shared: 0, other: 3 });
+  assert.deepEqual(ask({ data: { accounts: { a: account("a", "5000.00", { type: "credit", subtype: "credit_card" }) } } }), { holds: 3, taken: 0, after: 0, spending: 0, shared: 0, other: 3 });
+  const stored = work({ list: [loan({ monthlyPayment: 100 })], rows }).loans.value.rows[0].value; assert.equal(stored.balance, 800);
+  assert.equal(claimed(set({ rows }), null, { now: NOW, loan: draft }), null); assert.equal(ask({}, { name: "" }), null);
+});
+test("LOANEDIT-1 a monthly payment of 0 is one that was not entered", () => {
+  const f = first({ monthlyPayment: 0 }, []); assert.ok(f.unknown.some((text) => /has no monthly payment, and no payment was seen/.test(text)), f.unknown.join());
 });
