@@ -20,6 +20,8 @@
 !burble/weather.js
 !sdr/sdr.py
 !media/media.py
+!experiments/lab.py
+!experiments/register.json
 
 !atlas/loc-baseline.json
 # Read while building, to count the lines of code (atlas/Dockerfile). None of it stays in the image.

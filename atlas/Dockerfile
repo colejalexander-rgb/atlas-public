@@ -19,6 +19,7 @@ COPY gigcheck/core.js /srv/gigcheck/
 COPY burble/weather.js /srv/burble/
 COPY sdr/sdr.py /srv/sdr/
 COPY media/media.py /srv/media/
+COPY experiments/lab.py experiments/register.json /srv/experiments/
 USER 10001
 ENV ATLAS_DB=/state/atlas.db
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health',timeout=3).close()"

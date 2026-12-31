@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py) and job boards (job_sources.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
 import asyncio, importlib, os, sqlite3
 from pathlib import Path
 from contextlib import contextmanager
@@ -21,7 +21,7 @@ from time import monotonic
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = ("worker_api","pool","workflow","modes","presence","schedules","monitor","controls","limits","results","reviews","pauses","costs","fuel","alerts","power","metrics","appviews",
-           "usage","radio","compare","projects","resolver","features","feature_steps","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_fetch","ledger","ledger_edit","bank","burble")
+           "usage","radio","compare","projects","resolver","features","feature_steps","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_fetch","ledger","ledger_edit","bank","burble","resale","push")
 
 _init_lock = Lock()
 
@@ -89,14 +89,15 @@ def db(write=True,wait=None):
 
 @asynccontextmanager
 async def lifespan(app):
-    import alerts, bank, chat, denials, job_fetch, upkeep
+    import alerts, bank, chat, denials, job_fetch, push, upkeep
     with db(False):
         pass
     chat.sweep()
     checks,banking = asyncio.create_task(alerts.forever()),asyncio.create_task(bank.forever())
     hunting,upkeeping = asyncio.create_task(job_fetch.forever()),asyncio.create_task(upkeep.forever())
+    ringing = asyncio.create_task(push.forever())
     yield
-    checks.cancel(); banking.cancel(); hunting.cancel(); upkeeping.cancel()
+    checks.cancel(); banking.cancel(); hunting.cancel(); upkeeping.cancel(); ringing.cancel()
     denials.flush()
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -109,7 +110,7 @@ SCRIPT = base64.b64encode(hashlib.sha256(re.search(r"<script>([\s\S]*?)</script>
 HEADERS = {
     "Cache-Control":"no-store",
     "Content-Security-Policy":f"default-src 'none'; script-src 'sha256-{SCRIPT}'; style-src 'unsafe-inline'; "
-                              "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                              "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"}
 
 # The most a request may send. Only the owner's imports may be long, and their text may need two characters for each of its own.

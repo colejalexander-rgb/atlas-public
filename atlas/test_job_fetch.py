@@ -122,10 +122,10 @@ class Fetching(ApiCase):
         self.assertEqual({"https"},{u.scheme for u in self.sites.asked}); self.assertEqual(set(HOSTS),{u.host for u in self.sites.asked})
         for site in ("smartrecruiters","workable","workday"):
             one = self.get("owner","job-search/postings/"+ident(site,1))
-            self.assertIn("Pack seeds",one["posting"]["text"],site); self.assertTrue(one["fetched"]); self.assertIsNone(one["rating"]["rank"]); self.assertIn("salary unknown",one["rating"]["reasons"])
+            self.assertIn("Pack seeds",one["posting"]["text"],site); self.assertFalse(one["fetched"]); self.assertIsNotNone(one["rating"]["rank"]); self.assertIn("salary unknown",one["rating"]["reasons"])
         full = [u for u in self.sites.asked if u.path.endswith(("/S2","/W2","/job/2"))]
         self.assertEqual([],full,"A posting that the rules drop is not read in full")
-        shown = self.ok("owner","job-search/find",order="newest")["rows"]; self.assertEqual({"none"},{p["status"] for p in shown}); self.assertEqual({None},{p["rank"] for p in shown})
+        shown = self.ok("owner","job-search/find",order="newest")["rows"]; self.assertEqual({"none"},{p["status"] for p in shown}); self.assertEqual({"atlas"},{p["by"] for p in shown})
         before = len(self.sites.asked); again = self.fetch()
         self.assertEqual((0,10),(again["added"],len(self.postings())))
         self.assertFalse([u for u in self.sites.asked[before:] if "/job/" in u.path or "/S1" in u.path or "/accounts/" in u.path and "v2" in u.path],"Nothing held is read in full again")

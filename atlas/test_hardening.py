@@ -23,7 +23,7 @@ class Hardening(unittest.TestCase):
         script,=re.findall(r'<script>([\s\S]*?)</script>',r.text)
         expected=base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         self.assertEqual(policy['script-src'],f"'sha256-{expected}'")
-        self.assertEqual((policy['default-src'],policy['connect-src']),("'none'","'self'"))
+        self.assertEqual((policy['default-src'],policy['connect-src'],policy['manifest-src']),("'none'","'self'","'self'"))
     @unittest.skipIf(os.name=='nt','POSIX permissions')
     def test_recovery_copy_is_private_and_noted(self):
         source=Path(os.environ['ATLAS_DB']); copy=source.with_suffix('.restored')

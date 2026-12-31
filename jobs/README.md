@@ -81,3 +81,13 @@ While Atlas fetches, a card under New postings says what each app found, agreed 
 - Atlas keeps the first and last time of each day that it read a board. A posting listed for only part of a day can move from missed back to not read.
 - Each job that only the older app found has one reason: Atlas does not read that site, the employer is not on the owner's list, it is only on the older app's list of local jobs, or it is on the owner's list and Atlas did not bring it. The last one is the one worth looking into. It can also mean that Atlas's rules dropped it.
 - Under three days of cover it is too early to tell.
+
+## A rating for what Atlas finds
+
+Atlas rates the postings its fetch added, by the rules the older app uses without AI, agreed in [JOB-09](../process/specs/JOB-09.md). Nothing is asked outside.
+
+- The settings need a `rating` part. Make it from the one in example_settings.json, change every value, and save it with `python job_search_import.py --settings FILE.json --url ADDRESS --replace-settings`. Without it Atlas rates nothing, and the card under New postings says so.
+- Add `--resume KIND=RESUME.txt... --leave-out WORD...` to that command to put into FILE which words each resume has and how often, never its text. Without these counts a rating leaves out closeness to a resume, experience gaps and missing skills, and the posting says so.
+- A posting is rated by the end of the run that brought it, and one without a rating in the next run. After a change of the settings or of an answer "Needs experience I don't have", the next run rates all of Atlas's own again. What is kept or dropped does not change.
+- When a copy of the older app brings the same posting, that app's rating takes the place of Atlas's. Where the copy has none, the posting has none.
+- `python job_search_import.py COPY.db --compare-ratings FILE.json` rates the copy's postings beside the older app's rating by rules and prints counts only. It sends and saves nothing.

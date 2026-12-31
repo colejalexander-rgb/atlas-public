@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 29 December 2026.*
+*Last edited 30 December 2026.*
 
 A place to try ways of earning money, cheaply and honestly. An experiment starts on paper, has a rule for continuing and a rule for stopping, and leaves a result either way.
 
@@ -8,7 +8,7 @@ A place to try ways of earning money, cheaply and honestly. An experiment starts
 
 | Experiment | Stage | What happens next |
 |---|---|---|
-| Retail arbitrage, on paper | **paper**, the one to do now | Cole looks up 20 items. Nothing is bought |
+| Retail arbitrage, on paper | **paper**, the one to do now | Cole enters 20 items in Atlas, under Apps > Resale test. Nothing is bought |
 | One small, useful tool or guide | waiting | Starts after the first result, if Cole approves a page for it |
 | Grok Bot templates | parked | Read the terms again in March 2027 |
 
@@ -18,14 +18,16 @@ Why this order: [IDEAS.md](IDEAS.md). The exact rules: [register.json](register.
 
 The question is whether buying discounted goods in shops and reselling them would pay a fair hourly rate. You can find out without buying anything.
 
-1. Copy `arbitrage.csv` to `my-arbitrage.csv`, which Git ignores, and open the copy in Excel or Google Sheets. Keep the first row. `sample-arbitrage.csv` shows filled rows with made-up items.
-2. Pick an item that is on clearance and that you could really buy today. Include the ones that look bad. Leaving them out makes the answer too rosy.
-3. On eBay, search for the exact model and turn on the **Sold items** filter. Do this yourself: eBay's rules ban automated tools without its permission, so an assistant must not do it for you.
-4. For **Sale price**, type a low recent price for the same condition, with shipping included. Not the best one, and not an asking price.
-5. Count how many sold in the last 14 days.
-6. Fill in the costs. Type 0 when there is none. An empty cell means "not known yet", and the item waits.
-7. Write down the minutes honestly. **Lookup** is the time you just spent. **Handling** is your guess for buying, photographing, listing, packing and posting it.
-8. Send the sheet to an assistant, or run `python lab.py my-arbitrage.csv` in this folder.
+The way in is the page in Atlas: **Apps > Resale test**. It does the typing and the sums with the same rules, `lab.py`, so there is no sheet to fill.
+
+1. Set your usual costs once: sales tax in percent, shipping, packaging, travel, return allowance and handling minutes. Type 0 when there is none. An empty field means "not known yet", and the item waits.
+2. In the shop, pick an item that is on clearance and that you could really buy today. Include the ones that look bad. Leaving them out makes the answer too rosy.
+3. Press **Check an item** and type its name, condition, shop and price.
+4. Press **See what it sold for**. It opens eBay's sold items for those words, and keeps what you typed as a not finished item, in case the phone reloads Atlas meanwhile. Look them up yourself: eBay's rules ban automated tools without its permission, so neither Atlas nor an assistant does it for you.
+5. Type a low recent price for the same condition, with shipping included. Not the best one, and not an asking price. Then type how many sold in the last 14 days.
+6. Press **Save item**. The answer shows at once. Change any cost that differs for this item, and correct the lookup minutes if the clock ran while you did something else.
+
+A sheet still works. Copy `arbitrage.csv` to `my-arbitrage.csv`, which Git ignores, fill a row for each item and run `python lab.py my-arbitrage.csv` in this folder. `sample-arbitrage.csv` shows filled rows with made-up items. The page and a sheet do not share items, so use one of them for the test.
 
 An item passes when all three are true:
 
@@ -66,6 +68,6 @@ When one ends, add a line to its `results` in register.json, such as `{"date": "
 
 ## Later
 
-If a paper test succeeds, the next step is one tiny real trial with its own limit. Only after something earns money by hand is it worth letting an assistant run parts of it, and showing the results in Atlas.
+If a paper test succeeds, the next step is one tiny real trial with its own limit. Only after something earns money by hand is it worth letting an assistant run parts of it.
 
 **Decide whether another hour is worthwhile.** Compare proceeds after costs, time spent and cash tied up against an ordinary shift using the same time horizon. Count unsuccessful attempts. Choose a stopping condition before the paper trial. An attractive estimate is a reason to check the assumptions. Spending and external actions require separate authorization.
