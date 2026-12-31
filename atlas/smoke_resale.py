@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         opened.value.wait_for_load_state(); return opened.value
     tab = pressed(); expect(sent and "referer" not in sent[0].headers and tab.evaluate("window.opener")is None,"RESALE-3 the new tab learns where it came from"); tab.close()
     # RESALE-7. The press also keeps the item, so a reload of Atlas while the lookup is open loses nothing.
-    said("Close, keep in the list"); kept = held(url)["items"]; expect([(i["name"],i["price"],i["finished"]) for i in kept]==[("Made-up game & more","20.00",False)],f"RESALE-7 the press did not keep the item: {kept}")
+    said("Close, keep in the list"); comes(lambda:len(held(url)["items"]),1); kept = held(url)["items"]; expect([(i["name"],i["price"],i["finished"]) for i in kept]==[("Made-up game & more","20.00",False)],f"RESALE-7 the press did not keep the item: {kept}")
     # RESALE-5. The minutes run while the form is open.
     page.clock.fast_forward("03:30"); expect(comes(lambda:field("Lookup minutes").input_value(),"4")=="4","RESALE-5 the clock: "+field("Lookup minutes").input_value())
     fill(Low_sold_price="55.00",Sold_in_14_days="3"); expect(box.locator("form").first.get_by_label("Shipping, $",exact=True).input_value()=="8.00","RESALE-2 the usual cost is not filled in")
