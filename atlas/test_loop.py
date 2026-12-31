@@ -193,13 +193,13 @@ class Running(unittest.TestCase):
                     def job(id,project,test="unit",**more): g.s.ok("tasks",dict(id=id,title="Do it",agent="builder",trial=1,needs_review=True,project=project,test=test,**more))
                     job("good","one",details="First.\n--Second; $(rm -rf /)"); job("guarded","two"); job("nowhere","three"); job("untested","one","slow")
                     l = loop.Loop(g.s,None,g.worker,g.reviewer,["corrected"]); real = agents.checker.ask
-                    def ask(*a,**k): asked.append((a[2],a[-1])); return real(*a,**k)
+                    def ask(*a,**k): asked.append((a[2],a[-2],sorted(a[-1].files))); return real(*a,**k)
                     with patch.object(agents.checker,"ask",ask):
                         for _ in range(3): l.turn()
                     o = g.s.ok("overview"); seen = {t["id"]:t for t in o["tasks"]}; tries = {a["task"]:a for a in o["attempts"]}
                     self.assertEqual({k:t["status"] for k,t in seen.items()},{"good":"review","guarded":"failed","nowhere":"ready","untested":"ready"}); self.assertEqual(seen["good"]["review"],"approved")
                     self.assertIn("protected file: followup.py",tries["guarded"]["evidence"])
-                    self.assertEqual(asked,[("Do it\n\nFirst.\n--Second; $(rm -rf /)","gpt-6-astra")])
+                    self.assertEqual(asked,[("Do it\n\nFirst.\n--Second; $(rm -rf /)","gpt-6-astra",["after/followup.py","after/test_followup.py","before/followup.py","before/test_followup.py","files.txt"])])
                     self.assertEqual([seen["nowhere"]["missing"][0]["why"],seen["untested"]["missing"][0]["why"]],["The project three is not set up on this computer","The project one has no test called slow on this computer"])
                     self.assertEqual(seen["good"]["missing"],[])
                     command = l.c.command(seen["good"],"ok"); self.assertEqual((command[command.index("--model")+1],command[command.index("--repo")+1]),("sonnet",str(projects_here.find("one","unit")[0].copy)))

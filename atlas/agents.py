@@ -8,7 +8,7 @@ It decides nothing about permission: Atlas refuses what an identity may not do. 
 import json, os, re, shutil, signal, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
 from pathlib import Path
-import checker, projects_here, screen
+import checker, projects_here, reading, screen
 import ways as routes
 from providers import Off, fits
 from settings import NEW, OLD
@@ -94,12 +94,15 @@ class Coordinator:
     checks = "check"      # how the pretend checker behaves
     def read(self,job,number,title,provider,agent=None,version=None,seconds=600):
         """Have an agent read a result, and return its verdict and reason. Sends nothing, except that a provider must pause."""
-        diff = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer)["diff"]
-        own,more = self.own(agent,version),self.s.ok(f"tasks/{job}/details")["details"]
+        got = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer); diff = got["diff"]
+        own,said = self.own(agent,version),self.s.ok(f"tasks/{job}/details"); more = said["details"]
+        checker.complete(diff)      # nothing else is worth reading then
+        around = reading.around(self.place(said)[0],got["base"],got["commit"],diff) if said["project"] else None
         text = screen.tidy(title)+(f"\n\n{more}" if more else "")
         if checker.hidden(title) or more and checker.hidden(more): text = "The text of this job is not shown."
-        try: return checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"])
+        try: verdict,why = checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"],around)
         except checker.Paused as e: self.s.ok(f"providers/{provider}/pause",e.pause,token=self.worker); raise
+        return verdict,(f"Read without {len(around.left)} files of the project, such as {screen.tidy(around.left[0])[:80]}. " if around and around.left else "")+why
     def judge(self,task,a,note="",agent=None,provider="codex",version=None):
         """Have the result read and make up the review of it, without sending it."""
         verdict,said = self.read(task["id"],a["number"],task["title"],provider,agent,version,task["max_seconds"])
