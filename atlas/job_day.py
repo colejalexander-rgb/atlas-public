@@ -10,11 +10,10 @@ from adapters.jobsearch import gate
 from adapters.jobsearch.posting import company_key
 from core import authenticate, fail, store
 from job_records import Moment
-from job_store import lead, words_of
+from job_store import SENT, lead, words_of
 
 router = APIRouter(prefix="/v1/job-search")
 GOAL,LEARNS,QUIET,SOON,SAME_WORK = 5,90,7,7,3        # picks a day, days a reason counts, days without an answer, days ahead, refusals of one kind
-SENT = ("applied","recruiter_screen","interview","offer","rejected","withdrawn","closed")
 OPEN = SENT[:4]
 ANSWERS = ("recruiter_screen","interview","offer","rejected")     # as in JOB-01
 
@@ -60,7 +59,7 @@ def lessons(c,known):
         if r["family"] in kinds: return "work"
     return against
 
-def worth(p): return p["status"]=="none" and not p["duplicate_of"] and not p["gone"] and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
+def worth(p): return p["status"]=="none" and p["stands"] and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
 def decided_since(c,since):
     """Jobs that had no decision before today and have one now. Adding a job is not deciding about one (JOB-16)."""
     first = {}
@@ -110,18 +109,14 @@ def next_day(text):
     try: return date.fromisoformat((text or "")[:10])
     except ValueError: return None
 def standings(c,every,day,since):
-    """(applications, saved postings with a next step). A job has one decision, the one the list shows, whichever copy it is on."""
+    """(applications, saved postings with a next step), each with the posting it leads to."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
-    held = {row["id"]:row for row in job_store.rows(c,"decisions")}
     # The next steps that stand for an interview (JOB-18). One whose day has passed is not late.
     talks,accepted = {},set()
     for id,steps,yes in c.execute("SELECT id,steps,json_extract(data,'$.offer.accepted') FROM job_talks"):
         talks[id] = json.loads(steps)
         if yes: accepted.add(id)
-    heads = {p["id"] for p in every if not p["duplicate_of"]}      # a copy of a copy is on no other line, so it has its own
-    for p in every:
-        row = held.get(p["decided_on"] or p["id"])
-        if p["duplicate_of"] in heads or not row or row["status"]!=p["status"]: continue
+    for row,p in job_list.lines(c,every):
         step = next_day(row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
             talk=[row["next_action"],row["next_action_at"]] in talks.get(row["id"],()) and row["next_action"].startswith(("Interview","Phone screen")),accepted=row["id"] in accepted and row["next_action"] in (None,"","First day","Answer the offer"))

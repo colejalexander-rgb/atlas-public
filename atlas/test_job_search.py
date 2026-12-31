@@ -46,9 +46,9 @@ class Kept(ApiCase):
         self.send(dict(postings=[one(1),one(2,duplicate_of=k(1)),one(3,duplicate_of=k(2)),one(4,duplicate_of=k(5)),one(5),one(7,company="Demo Nursery"),one(6,title="Other",salary_text="$20 an hour",salary_min=41600)],
             decisions=[decided(2),decided(4,status="shortlisted")],passes=[refusal(1),refusal(2,job_id=k(6),company=None,reasons='["pay"]')],ratings=[rated(1),rated(5,passed=0)],locals=[nearby(3),nearby(5)])); self.finish()
         with storage.db(False) as c:
-            every = job_list.shown(c); self.assertEqual({k(1):"applied",k(2):"applied",k(3):"none",k(4):"shortlisted",k(5):"shortlisted",k(6):"passed",k(7):"hidden"},{p["id"]:p["status"] for p in every})
+            every = job_list.shown(c); self.assertEqual({k(1):"applied",k(2):"applied",k(3):"applied",k(4):"shortlisted",k(5):"shortlisted",k(6):"passed",k(7):"hidden"},{p["id"]:p["status"] for p in every})
             for p in every: self.assertEqual(p,job_list.listed(c,p["id"])); self.assertNotIn("pay",p)
-            plan = " ".join(r[3] for r in c.execute("EXPLAIN QUERY PLAN "+job_list.SHOWN+" WHERE p.id=:lead OR p.duplicate_of=:lead",dict(lead=k(1)))); self.assertNotIn("SCAN",plan)
+            plan = " ".join(r[3] for r in c.execute("EXPLAIN QUERY PLAN "+job_list.SHOWN+" WHERE p.id IN (SELECT value FROM json_each(?))",(json.dumps([k(1)]),)) if "json_each" not in r[3]); self.assertNotIn("SCAN",plan)
         rows = {p["id"]:p for p in self.ok("owner","job-search/find",weak=True)["rows"]}; self.assertEqual("from $41,600 a year, worked out from hourly pay",rows[k(6)]["pay"]); self.assertFalse(set(job_list.RAW)&set(rows[k(6)]))
     def test_what_is_due_for_today(self):
         """ORB-5: late and coming steps by the owner's own date. No ended application, no date that is none, and nobody else's."""

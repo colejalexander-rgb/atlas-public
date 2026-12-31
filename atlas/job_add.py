@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-import core, job_decisions, job_fetch, job_records, job_sources as sources, job_store, screen
+import core, job_decisions, job_fetch, job_list, job_records, job_sources as sources, job_store, screen
 from adapters.jobsearch import gate, posting
 from core import Request, Strict, authenticate, digest, fail, mutate, store
 
@@ -89,14 +89,21 @@ def paid(text):
         if 15000<=n<=600000: low = high = n
     return low,high
 def here(c,job,key):
-    """The posting that is this job already, or None. The one shown for its repeats."""
-    if row := c.execute("SELECT id FROM job_postings WHERE id=? OR source=? AND external_id=? COLLATE NOCASE ORDER BY id<>? LIMIT 1",(job.id,job.source,job.external_id,job.id)).fetchone(): return job_store.lead(c,row[0])
+    """The posting that is this job already, or None. The one shown for its repeats, or where the job is listed now (JOB-17)."""
+    def now(id):
+        id = job_store.lead(c,id); of = c.execute("SELECT nullif(dedupe_key,'') FROM job_postings WHERE id=?",(id,)).fetchone(); same = of and of[0] and job_store.postings_of(c,of[0])
+        return same and same[1] or id
+    if row := c.execute("SELECT id FROM job_postings WHERE id=? OR source=? AND external_id=? COLLATE NOCASE ORDER BY id<>? LIMIT 1",(job.id,job.source,job.external_id,job.id)).fetchone(): return now(row[0])
     if link := plain_link(job.url):
         # One page can list several jobs under one address, so the link alone does not say that it is the same.
         for id,url,title in c.execute("SELECT id,url,title FROM job_postings WHERE url<>'' ORDER BY active DESC,rowid"):
-            if plain_link(url)==link and posting.title_key(title)==posting.title_key(job.title): return job_store.lead(c,id)
-    first = job_fetch.lead(c,key)
-    return first[0] if first and first[1] else None
+            if plain_link(url)==link and posting.title_key(title)==posting.title_key(job.title): return now(id)
+    first = job_store.postings_of(c,key)
+    return first and first[1]
+def again(c,key):
+    """The closed posting of which a new one is another listing, or None (JOB-17). One the owner decided about keeps that, and the added job stands alone."""
+    first = job_store.postings_of(c,key)
+    return first[0] if first and job_list.undecided(job_list.listed(c,first[0])) else None
 # What it returns is written to the audit list. The ID is a digest and says nothing of the job.
 @router.post("")
 def add(req:Add,authorization:str|None=Header(None)):
@@ -113,7 +120,7 @@ def add(req:Add,authorization:str|None=Header(None)):
         key = posting.job_key(job,settings)
         if held := here(c,job,key): return dict(added=0,id=held)
         place,now = posting.where(job,settings),job_store.moment()
-        row,rating = job_fetch.rows(job,gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place,key,None,now,False)
+        row,rating = job_fetch.rows(job,gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place,key,again(c,key),now,False)
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
         job_fetch.add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); job_fetch.add(c,"ratings",rating)

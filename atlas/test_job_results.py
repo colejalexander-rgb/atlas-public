@@ -40,7 +40,7 @@ class Results(ApiCase):
         w = self.way("resume"); self.assertEqual(([["new",18,0,0],["old",12,8,0]],None),(w["lines"],w["best"])); self.assertEqual(18,self.page()["early"])
     def test_copies_and_corrections(self):
         """RESULT-1, 2 and 4: the first copy says where and when, another "applied" takes a stage back, and catching up takes no time."""
-        self.hold(postings=many(1,first_seen=at(20))+many(2,duplicate_of=id(1),source="jobspy-linkedin",first_seen=at(1))+many(3,source="jobspy-glassdoor")+many(4),ratings=[fit(2,family="grounds")],decisions=[sent(1,"applied",15),blank("decisions",id=id(4),status="applied",updated_at=at(27))])
+        self.hold(postings=many(1,first_seen=at(20),last_seen=at(27))+many(2,duplicate_of=id(1),source="jobspy-linkedin",first_seen=at(1),last_seen=at(27))+many(3,source="jobspy-glassdoor")+many(4),ratings=[fit(2,family="grounds")],decisions=[sent(1,"applied",15),blank("decisions",id=id(4),status="applied",updated_at=at(27))])
         d = self.page(); self.assertEqual([["Employers’ own sites",1,0,0],["LinkedIn",1,0,0]],self.way("source",d)["lines"]); self.assertEqual([["Later",1,0,0]],self.way("soon",d)["lines"]); self.assertEqual([["",1,0,0],["grounds",1,0,0]],self.way("family",d)["lines"]); self.assertEqual(1,d["early"],"The day of 4 is not known")
         self.decide(3,status="applied"); self.clock += 20; self.decide(3,status="interview"); d = self.page(); self.assertEqual((1,1),(d["answered"],d["interviews"])); self.assertIn(["Other sites",1,1,1],self.way("source",d)["lines"])
         self.decide(3,status="applied"); d = self.page(); self.assertEqual((0,0),(d["answered"],d["interviews"]))

@@ -53,11 +53,13 @@ def waited(r):
 def applications(c,every,day,since):
     known,own,rows = job_day.facts(c),{id for id, in c.execute("SELECT id FROM job_own")},[]
     # Where a job came from and when is what the first of its copies says, whichever copy the list shows.
+    # One that had closed before is an earlier opening (JOB-17).
     copies,resumes = {},dict(c.execute("SELECT id,resume_variant FROM job_decisions"))
-    for id,of,source,seen in c.execute("SELECT id,coalesce(duplicate_of,id),source,first_seen FROM job_postings"): copies.setdefault(of,[]).append((when(seen) or datetime.max.replace(tzinfo=timezone.utc),id!=of,id,source,seen))
+    sources = dict(c.execute("SELECT id,source FROM job_postings"))
+    for p in every: copies.setdefault(p["job"],[]).append((p["last_seen"],when(p["first_seen"]) or datetime.max.replace(tzinfo=timezone.utc),bool(p["duplicate_of"]),p["id"],sources[p["id"]],p["first_seen"]))
     by_id = {p["id"]:p for p in every}
     for a in job_day.standings(c,every,day,since)[0]:
-        p = by_id[a["id"]]; mine = sorted(copies.get(a["id"]) or [next(x for x in copies[p["duplicate_of"]] if x[2]==a["id"])]); _,_,_,source,seen = mine[0]; ids = [m[2] for m in mine]
+        p = by_id[a["id"]]; mine = sorted(m[1:] for m in copies[p["job"]] if m[0]>=p["first_seen"] or m[3]==p["id"]); _,_,_,source,seen = mine[0]; ids = [m[2] for m in mine]
         # Choosing "applied" again after another stage is how the owner corrects one.
         last = max((n for n,e in enumerate(a["events"]) if e["status"]=="applied"),default=0); events = [e for n,e in enumerate(a["events"]) if n>=last or e["status"]=="applied"]; reached = {e["status"] for e in events}
         answered,first = any(s in reached for s in ANSWERS),events[0]; new = first["sure"] and when(first["at"])>when(since)-timedelta(days=EARLY-1)
@@ -76,8 +78,11 @@ def lacking(c,every,cut):
     """(skill, good jobs that ask for it), and how many good jobs were compared."""
     asked,n = Counter(),0
     missing = dict(c.execute("SELECT id,kw_missing FROM job_ratings WHERE kw_missing IS NOT NULL"))
+    first = {}
+    for p in every: first.setdefault(p["job"],p) if not p["duplicate_of"] else None
+    others = {p["id"] for p in every if first.get(p["job"]) is not p}      # another posting of the same job
     for p in every:
-        if p["duplicate_of"] or p["dropped"] or p["verdict"] not in ("apply","maybe") or p["id"] not in missing or not when(p["first_seen"]) or when(p["first_seen"])<cut: continue
+        if p["id"] in others or p["dropped"] or p["verdict"] not in ("apply","maybe") or p["id"] not in missing or not when(p["first_seen"]) or when(p["first_seen"])<cut: continue
         n += 1; asked.update({w.casefold() for w in job_store.words_of(missing[p["id"]])})
     return sorted(((w,k) for w,k in asked.items() if k>=3),key=lambda g:(-g[1],g[0]))[:5],n
 
