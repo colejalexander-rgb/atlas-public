@@ -15,7 +15,7 @@ LINKS = {       # a link: (site, how the board is known there, a guess at the na
     f"https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid={ID}&ccId=19000101_000001&lang=en_US":("adp",f"https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid={ID}&ccId=19000101_000001",""),
     f"https://recruiting.paylocity.com/recruiting/jobs/All/{ID}/Fern-Co":("paylocity",f"https://recruiting.paylocity.com/Recruiting/Jobs/All/{ID}",""),
     "https://ats.rippling.com/en-GB/fern/jobs/1":("rippling","fern","Fern"),"https://www.governmentjobs.com/careers/Exampleton/jobs/1/clerk":("neogov","exampleton","Exampleton"),
-    "https://phe.tbe.taleo.net/phe01/ats/careers/v2/searchResults?org=FERN&cws=40":("taleo_tbe","https://phe.tbe.taleo.net/phe01/ats/careers/v2/searchResults?org=FERN&cws=40","Fern")}
+    "https://phe.tbe.taleo.net/phe01/ats/careers/v2/viewRequisition?org=FERN&cws=40&rid=12":("taleo_tbe","https://phe.tbe.taleo.net/phe01/ats/careers/v2/searchResults?org=FERN&cws=40","Fern")}
 WORDS = dict(sites=["linkedin"],results_wanted=20,hours_old=48,searches=[dict(term="seed packer",location="Exampleton, OH",distance=25),dict(term="gardener",remote=True,sites=["indeed"])])
 class Places(jobs.Fetching):
     def now(self): return self.get("owner","job-search/places")
@@ -55,7 +55,17 @@ class Change(Places):
         self.full(); self.do(do="search",term="bulb sorter",remote=False,location="Exampleton, OH",distance=15); self.do(do="search",term="bulb sorter",remote=True)
         self.assertEqual([("bulb sorter",False,"Exampleton, OH",15,[]),("bulb sorter",True,None,40,[])],[tuple(s[k] for k in ("term","remote","location","distance","sites")) for s in self.saved()["jobspy"]["searches"][-2:]]); self.assertEqual((20,48,["linkedin"]),tuple(self.saved()["jobspy"][k] for k in ("results_wanted","hours_old","sites")))
         for says,more in (("already",dict(term="BULB sorter",remote=True)),("needs a place",dict(term="x",remote=False)),("miles",dict(term="x",remote=False,location="Exampleton",distance=900)),("words",dict(term=" ",remote=True)),("cannot be used",dict(term="x",remote=True,more=1))): self.assertIn(says,self.do(422,do="search",**more))
-        self.assertIn("already",self.do(422,do="word",term="Plant care"))
+        self.assertIn("already",self.do(422,do="word",term="Plant care")); self.do(do="search",term="bulb sorter",remote=False,location="Demoville, OH")
+        for _ in range(95): self.do(do="search",term=f"x{_}",remote=True)
+        self.assertEqual(100,len(self.saved()["jobspy"]["searches"])); self.do(422,do="search",term="one too many",remote=True)
+    def test_how_it_went_is_of_this_employer(self):
+        """PLACE-1. Two of one name are not told apart, and a new one does not get what an earlier one gave."""
+        s = jobs.only("lever"); s["companies"] += [{**s["companies"][0],"slug":"other"}]; self.ready(s); self.fetch(); self.assertEqual([None,None],[e["last"]["ok"] for e in self.now()["employers"]])
+        self.ready(jobs.only("lever","greenhouse")); self.fetch(); n = next(n for n,e in enumerate(self.now()["employers"]) if e["site"]=="Lever"); self.assertTrue(self.now()["employers"][n]["last"]["ok"]); self.do(do="take",kind="employers",n=n); self.do(do="employer",link="https://jobs.lever.co/other",name="Demo Nursery"); self.assertIsNone(self.now()["employers"][-1]["last"])
+    def test_lists_that_no_longer_fit(self):
+        self.full()
+        with sources_db() as c: c.execute("UPDATE job_searches SET data='{\"companies\":4}'")
+        self.assertIn("no longer fit",self.now()["problem"]); self.assertIn("no longer fit",self.do(409,do="word",term="x")); self.assertIn("no longer fit",self.look("https://jobs.lever.co/x",409)["detail"])
     def test_from_nothing(self):
         """The first entry needs no file."""
         self.assertEqual((0,None,[]),tuple(self.now()[k] for k in ("revision","problem","employers"))); self.do(do="search",term="seed packer",remote=True); self.do(do="word",term="orchard"); self.do(do="employer",link="https://jobs.lever.co/fern-co",name="Fern & Co")
@@ -80,7 +90,7 @@ class AddOne(Places):
     def test_other_links(self):
         """PLACE-3."""
         self.full(); asked = len(self.sites.asked)
-        for link,says in (("https://jobs.example.invalid/fern","cannot tell"),("https://boards.greenhouse.io","cannot tell"),("https://boards.greenhouse.io.example.invalid/fern","cannot tell"),("https://apply.workable.com/j/ABC","cannot tell"),(f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/12","cannot tell"),("https://www.icims.com/x","cannot tell"),
+        for link,says in (("https://jobs.example.invalid/fern","cannot tell"),("https://boards.greenhouse.io","cannot tell"),("https://boards.greenhouse.io.example.invalid/fern","cannot tell"),("https://apply.workable.com/j/ABC","cannot tell"),(f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/12","cannot tell"),("https://www.icims.com/x","cannot tell"),("https://jobs.smartrecruiters.com/ni/FernCo/1","cannot tell"),("https://www.governmentjobs.com/careers/home/index","cannot tell"),("https://"+"a"*600+".wd1.myworkdayjobs.com/x","cannot tell"),
             ("https://www.linkedin.com/company/fern","cannot tell"),("https://jobs.lever.co/..","cannot tell"),("http://jobs.lever.co/fern","https"),("https://me:hunter22x@a.example.invalid/fern","sign-in"),("https://jobs.lever.co:8443/fern/x y","https")):
             with self.subTest(link): self.assertIn(says,self.look(link,422)["detail"]); self.assertIn(says,self.do(422,do="employer",link=link,name="Fern"))
         self.assertEqual(asked,len(self.sites.asked))
@@ -91,6 +101,12 @@ class AddOne(Places):
         with patch.object(job_fetch,"_running",True): self.assertIn("fetch is running",self.look("https://jobs.lever.co/fern-co")["why"])
         with places.job_add._one: self.look("https://jobs.lever.co/fern-co",409)
         os.environ.pop("ATLAS_JOB_FETCH"); self.assertIn("switched off",self.look("https://jobs.lever.co/fern-co")["why"]); self.assertEqual(n,len(self.sites.asked))
+    def test_no_fetch_meanwhile(self):
+        """PLACE-4. A fetch keeps notes of its own of which site wants rest, and would write over what the look learned."""
+        self.full(); self.clock += job_fetch.BOARD_GAP; says = []
+        def read(e,web): says.append(self.refused(409,"owner","job-search/fetch")); job_fetch.tick(); says.append(job_fetch._running); return [],True,{}
+        with patch.dict(sources.COMPANY,lever=read): self.assertEqual(0,self.look("https://jobs.lever.co/fern-co")["found"])
+        self.assertIn("reading a link",says[0]); self.assertFalse(says[1]); self.assertTrue(self.fetch(60)["sources"])
     def test_a_site_that_asked_for_rest(self):
         """PLACE-4. It is left alone by the page and by the next fetch."""
         self.full(); self.sites.broken["lever"] = (429,b"",{"Retry-After":"7200"}); self.assertIn("slow down",self.look("https://jobs.lever.co/fern-co")["why"]); del self.sites.broken["lever"]; n = len(self.sites.asked); self.assertIn("slow down",self.look("https://jobs.lever.co/fern-co")["why"]); self.assertEqual(n,len(self.sites.asked))
@@ -103,11 +119,14 @@ class AddOne(Places):
         self.full(); self.do(do="employer",link=f"https://recruiting.paylocity.com/Recruiting/Jobs/All/{ID}",name="Fern"); asked = len(self.sites.asked)
         for link,name in (("https://boards.greenhouse.io/SampleGardens","Sample Gardens"),("https://sampleville.wd5.myworkdayjobs.com/en-US/external","Sampleville Parks"),(f"https://recruiting.paylocity.com/recruiting/jobs/All/{ID.upper()}/x","Fern")):
             with self.subTest(link): self.assertEqual(name,self.look(link)["held"]); self.assertIn(name,self.do(422,do="employer",link=link,name="Another"))
-        self.assertEqual(asked,len(self.sites.asked)); self.do(do="employer",link=f"https://recruiting.paylocity.com/Recruiting/Jobs/All/{ID[:-1]}2",name="Fern")
+        self.assertEqual(asked,len(self.sites.asked)); self.do(do="employer",link=f"https://recruiting.paylocity.com/Recruiting/Jobs/All/{ID[:-1]}2",name="Fern again"); eu = "https://jobs.eu.lever.co/demonursery"; self.assertIsNone(self.look(eu)["held"])
+        taleo,adp = "https://phe.tbe.taleo.net/phe01/ats/careers/v2/searchResults?org=FERN&cws=",f"https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid={ID}&ccId="
+        for n in "12": self.do(do="employer",link=taleo+n,name="Taleo "+n); self.do(do="employer",link=adp+n,name="Adp "+n)
+        self.assertIn("Adp 2",self.do(422,do="employer",link=adp+"2",name="Else")); self.assertIn("a name of its own",self.do(422,do="employer",link=taleo+"3",name="taleo 1"))
     def test_words_for_workday(self):
         """PLACE-6."""
         self.full(); self.assertTrue(self.look("https://fern.wd5.myworkdayjobs.com/External")["words"]); self.do(do="employer",link="https://fern.wd5.myworkdayjobs.com/External",name="Fern",words=["seed"," bulb "]); self.assertEqual(["seed","bulb"],self.saved()["companies"][-1]["search"])
-        self.assertIn("Only a Workday",self.do(422,do="employer",link="https://jobs.lever.co/fern",name="Fern",words=["seed"])); self.assertIn("name",self.do(422,do="employer",link="https://jobs.lever.co/fern",name=" "))
+        self.assertIn("Only a Workday",self.do(422,do="employer",link="https://jobs.lever.co/fern",name="Fern",words=["seed"])); self.assertIn("name",self.do(422,do="employer",link="https://jobs.lever.co/fern",name=" ")); self.assertIn("The titles cannot",self.do(422,do="employer",link="https://fern2.wd5.myworkdayjobs.com/External",name="F",words=["x"*101]))
 def sources_db():
     from core import store
     return store()

@@ -19,7 +19,7 @@ UNKNOWN = "Atlas cannot tell from this link which employer's jobs to read. Use t
 # ─── Which employer a link belongs to ────────────────────────────────────────
 SHORT = {**{host:site for host,(site,_) in job_add.BOARDS.items()},"jobs.smartrecruiters.com":"smartrecruiters","careers.smartrecruiters.com":"smartrecruiters","apply.workable.com":"workable",
     "ats.rippling.com":"rippling","www.governmentjobs.com":"neogov"}
-NOBODY = {"embed","j","api","oneclick-ui","search","careers","jobs"}      # what stands first in a path there and is no employer
+NOBODY = {"embed","j","api","ni","home","oneclick-ui","search","careers","jobs"}      # what stands first in a path there and is no employer
 def by_name(u):
     """An employer at a site that knows it by a short name."""
     parts,site = [p for p in u.path.split("/") if p],SHORT.get(u.hostname)
@@ -30,9 +30,11 @@ def by_name(u):
     return dict(ats=site,slug=parts[0].lower() if site in ("greenhouse","neogov") else parts[0],**(dict(region="eu") if u.hostname=="jobs.eu.lever.co" else {})),parts[0]
 def by_address(u):
     """An employer at a site that knows it by its address. Only what names the board is kept of the link."""
-    e = dict(url=urllib.parse.urlunsplit(("https",u.netloc.lower(),u.path,u.query,"")))
+    path = re.sub(r"(/ats/careers/v2/)\w+$",r"\1searchResults",u.path)      # one job at Taleo names its board too
+    if u.hostname.endswith(".myworkdayjobs.com"): path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/(?!job/|jobs/|details/|login)(?=.)","/",path)      # a language
+    e = dict(url=urllib.parse.urlunsplit(("https",u.netloc.lower(),path,u.query,"")))
     if (at := sources.workday_board(e["url"])) and at[2]!="wday": return dict(ats="workday",url=f"https://{at[0]}/{at[2]}"),at[1]
-    if (host := sites.icims_host(e)) and host.split(".")[0] not in ("www","login"): return dict(ats="icims",url="https://"+host),re.sub(r"^(careers|jobs)-","",host.split(".")[0])
+    if (host := sites.icims_host(e)) and host.split(".")[0] not in ("www","login","community"): return dict(ats="icims",url="https://"+host),re.sub(r"^(careers|jobs)-","",host.split(".")[0])
     if at := sites.ultipro_board(e): return dict(ats="ultipro",url=at),""
     if at := sites.oracle_board(e): return dict(ats="oracle",url=sites.oracle_page(*at).removesuffix("/job/")),""
     if at := sites.adp_ids(e): return dict(ats="adp",url=f"{sites.ADP}mdf/recruitment/recruitment.html?cid={at[0]}&ccId={at[1]}"),""
@@ -42,12 +44,15 @@ def by_address(u):
 def at_link(link):
     """(the employer as the lists hold it, without its name, a guess at the name or ""), or a refusal."""
     u = job_add.safe(link)
+    if len(link)>500: fail(422,UNKNOWN)      # as long as the lists hold one
     if not (found := by_name(u) or by_address(u)): fail(422,UNKNOWN)
     return found[0]," ".join(re.sub(r"[-_.]+"," ",found[1]).split()).title()
 def same(e):
     """What two entries for one board have in common, or None for one that cannot be read."""
     if not sources.readable(e): return None
     if sources.kind(e)=="paylocity": return "paylocity",sites.paylocity_id(e).lower()      # its scope is the name the owner gave
+    if sources.kind(e)=="taleo_tbe": return "taleo_tbe",*sites.taleo_board(e)
+    if sources.kind(e)=="adp": return "adp",*sites.adp_ids(e)      # two with one ID can be two careers pages
     return e["ats"],sources.scope(e)[1].casefold(),e.get("region") or ""
 def listed(raw,e):
     """The name under which this board is on the list already, or None."""
@@ -83,12 +88,13 @@ def changed(raw,text):
     """The lists with one change, checked by the rules that a fetch uses."""
     try: do = CHANGE.validate_json(text)
     except ValidationError as error:
-        first = error.errors()[0]; name = dict(term="words",location="place",distance="miles").get(first["loc"][-1],first["loc"][-1]) if first["loc"] else "change"
+        first = error.errors()[0]; at = next((p for p in reversed(first["loc"]) if isinstance(p,str)),"change"); name = dict(term="words",words="titles",location="place",distance="miles").get(at,at)
         raise ValueError(f"The {name} cannot be used: {first['msg']}") from None
     if do.do=="employer":
         e = job_records.Employer.model_validate({**at_link(do.link)[0],"name":do.name,"search":do.words,"place":do.place or None}).model_dump()
         if other := listed(raw,e): raise ValueError(f"These jobs are on your list already, as “{other}”.")
         if do.words and e["ats"]!="workday": raise ValueError("Only a Workday employer is searched by words.")
+        if any(o["name"].casefold()==do.name.casefold() and o["ats"]==e["ats"] for o in raw["companies"]): raise ValueError(f"Another employer at {SITES[e['ats']]} has this name already. Give this one a name of its own.")
         raw["companies"].append(e)
     elif do.do=="search":
         if not do.remote and not do.location: raise ValueError("A search needs a place, or it is for remote work.")
@@ -118,9 +124,9 @@ def shown(c):
     if problem: return out
     last = (job_fetch.state(c).get("last") or {}); results = last.get("sources",[])
     def went(name):
-        """How the last fetch went, when only one source had this name."""
+        """How the last fetch went. When several sources had this name, only that it was asked is known."""
         mine = [r for r in results if r["name"]==name]
-        return {k:mine[0].get(k) for k in ("ok","why","found")} if len(mine)==1 else None
+        return None if not mine else {k:mine[0].get(k) for k in ("ok","why","found")} if len(mine)==1 else dict(ok=None,why=None,found=None)
     def employer(entry):
         e = job_records.Employer.model_validate(entry).model_dump(); kind = sources.kind(e)
         return dict(name=e["name"],site=SITES.get(kind,e["ats"]),on=e["enabled"],readable=sources.readable(e),words=e["search"],place=e["place"],last=went(f"{e['name']} ({e['ats']})"),entry=entry)
@@ -152,8 +158,9 @@ def look(req:Look,authorization:str|None=Header(None)):
     out = dict(site=SITES[e["ats"]],words=e["ats"]=="workday",name=name,held=listed(raw,e),found=None,whole=False,why=None)
     if out["held"]: return out
     if not job_fetch.allowed(): return dict(out,why="Fetching is switched off, so Atlas did not ask the site")
-    if job_fetch._running: return dict(out,why="A fetch is running, so Atlas did not ask the site too")
-    if not job_add._one.acquire(blocking=False): fail(409,"Atlas is reading another link")
+    with job_fetch._lock:      # so that no fetch begins in between
+        if job_fetch._running: return dict(out,why="A fetch is running, so Atlas did not ask the site too")
+        if not job_fetch.looking.acquire(blocking=False): fail(409,"Atlas is reading another link")
     try:
         web = sources.Web(READ,{k for k,t in later.items() if core.now()<t<=core.now()+job_fetch.DAY+job_fetch.AHEAD})
         try: jobs,whole,_ = sources.COMPANY[e["ats"]](e,web); out.update(found=len(jobs),whole=whole)
@@ -162,7 +169,7 @@ def look(req:Look,authorization:str|None=Header(None)):
         if web.asked:
             with store() as c:
                 data = job_fetch.state(c); data.setdefault("later",{}).update({k:core.now()+s for k,s in web.asked.items()}); job_fetch.keep(c,data)
-    finally: job_add._one.release()
+    finally: job_fetch.looking.release()
     return out
 @router.post("")
 def change(req:Change,authorization:str|None=Header(None)):
@@ -170,8 +177,12 @@ def change(req:Change,authorization:str|None=Header(None)):
         revision,raw,problem = held(c)
         if problem: fail(409,problem)
         if revision!=req.revision: fail(409,"The lists were changed elsewhere")
+        before = len(raw["companies"])
         try: raw = changed(raw,req.change)
         except (ValueError,RecursionError) as error: fail(422,str(error))
+        if len(raw["companies"])>before:      # one that is new under an earlier name was not read yet
+            new,data = raw["companies"][-1],job_fetch.state(c); last = data.get("last") or {}
+            if json.loads(req.change)["do"]=="employer" and last: job_fetch.keep(c,{**data,"last":{**last,"sources":[r for r in last["sources"] if r["name"]!=f"{new['name']} ({new['ats']})"]}})
         c.execute("INSERT OR REPLACE INTO job_searches VALUES(1,?,?,?)",(revision+1,json.dumps(raw),core.now()))
         return dict(revision=revision+1)
     return mutate(authorization,"owner","job-search:places",req,op)
