@@ -6,8 +6,8 @@ function openResults(){const from=jobs.view;turnJobs('results');if(from!=='resul
 function resultBox(){if(!outcome.box){outcome.box=el('div','');outcome.box.className='jobresults';outcome.box.append(resultBack(),jobTitle('What gets answers'),el('p','Adding it up…'))}return outcome.box}
 const resultBack=()=>jobButton('Back',()=>{turnJobs(outcome.from||'applied');jobFocus()},'results back')
 async function loadResults(){
- const current=session,mine=outcome.asked=(outcome.asked||0)+1,box=resultBox(),began=new Date();began.setHours(0,0,0,0);let d,lost=''
- try{d=await api('job-search/results?day='+today()+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00'),undefined,false,15)}catch(e){lost=e.message}
+ const current=session,mine=outcome.asked=(outcome.asked||0)+1,box=resultBox(),began=new Date();began.setHours(0,0,0,0);const utc=d=>encodeURIComponent(d.toISOString().slice(0,19)+'+00:00'),weeks=[6,13,20,27].map(n=>'&week='+utc(new Date(began.getFullYear(),began.getMonth(),began.getDate()-n))).join('');let d,lost=''
+ try{d=await api('job-search/results?day='+today()+'&since='+utc(began)+weeks,undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||mine!==outcome.asked)return
  if(!lost)outcome.data=d
  const held=box.contains(document.activeElement)&&document.activeElement.key,again=lost?[el('p',(outcome.data?'Not updated. ':'This could not be read. ')+lost),jobButton('Try again',loadResults,'again')]:[]
@@ -21,7 +21,7 @@ function resultHead(d){
 }
 function resultParts(d){
  if(!d.sent)return [el('p','After you apply, this shows which applications were answered: by where the job came from, the resume you sent, how soon you applied and the kind of work.'),...resultLearn(d)]
- const said=[(d.ways.some(w=>w.best!=null)?d.answered+' of '+many(d.sent,'application')+' were answered. ':'')+(d.interviews?many(d.interviews,'application')+' reached an interview. ':'')+(d.early?(d.early===1?'1 is':d.early+' are')+' less than two weeks old, so an answer can still come. ':'')+(d.takes!=null?'An answer usually took '+(d.takes<1?'less than a day':many(d.takes,'day'))+'.':'')].filter(t=>t.trim()),two=el('div','')
+ const said=[(d.ways.some(w=>w.best!=null)?d.answered+' of '+many(d.sent,'application')+' were answered. ':'')+(d.interviews?many(d.interviews,'application')+' reached an interview. ':'')+(d.answered?'A no counts as an answer too. ':'')+(d.early?(d.early===1?'1 is':d.early+' are')+' less than two weeks old, so an answer can still come. ':'')+(d.takes!=null?'From when you marked them, an answer usually took '+(d.takes<1?'less than a day':many(d.takes,'day'))+'.':'')].filter(t=>t.trim()),two=el('div','')
  two.className='resulttwo';two.append(...d.ways.filter(w=>w.lines.length).map(resultWay),resultWeeks(d),...resultLearn(d))
  return [...said.map(t=>el('p',t.trim())),...(d.few?[el('p','That is few, so read these as hints. From 15 applications on they say more.')]:[]),two]
 }
@@ -37,7 +37,7 @@ function resultWeeks(d){
 }
 function resultLearn(d){
  const out=[]
- if(d.refused.length){const u=el('ul','');u.append(...d.refused.map(([k,n])=>el('li',REFUSED[k]+': '+many(n,'job'))));out.push(jobCard('Why you said no',el('p','Your reasons of the last 90 days.'),u,...(d.refused.some(([k])=>RESULTLIMITS.includes(k))?[el('p','With tighter limits such jobs are no longer picked for you.'),jobRowOf(jobButton('Change your limits',openLimits,'limits'))]:[])))}
+ if(d.refused.length){const u=el('ul','');u.append(...d.refused.map(([k,n])=>el('li',REFUSED[k]+': '+many(n,'job'))));out.push(jobCard('Why you said no',el('p','Your reasons of the last 90 days, without closed jobs and “Something else”.'),u,...(d.refused.some(([k])=>RESULTLIMITS.includes(k))?[el('p','With tighter limits such jobs are no longer picked for you.'),jobRowOf(jobButton('Change your limits',openLimits,'limits'))]:[])))}
  if(d.skills.length){const u=el('ul','');u.append(...d.skills.map(([w,n])=>el('li',w+': '+many(n,'job'))));out.push(jobCard('What good jobs ask for',el('p','Of '+many(d.compared,'good match','good matches')+' found in the last 90 days, these ask for something your resumes do not say. If you have it, add it to your resume.'),u))}
  return out
 }
