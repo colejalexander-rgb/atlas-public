@@ -87,6 +87,8 @@ def refresh(name):
         new = not copy.exists()
         if new: os.rename(made,copy)
     isolated.usable(copy)
+    # Results that wait in the older copy come along, so that the next job of their workflow can still be built on them.
+    if p.copy and p.copy!=copy and p.copy.is_dir(): git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(p.copy),"+refs/heads/atlas/*:refs/heads/atlas/*")
     file,said = where().resolve(),read()      # read again, so that a change made meanwhile is kept
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     said[name]["copy"] = str(copy)

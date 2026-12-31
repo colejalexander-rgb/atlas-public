@@ -59,7 +59,7 @@ function drawTopics(){
  if(!crew.data||crew.view!=='topics'||!overview)return
  const agents=crewModel(),groups=AtlasToday.group(agents,crew.data.topics||[],crew.find),said=JSON.stringify([groups,crew.pick,crew.find,daily.why.features])
  findNote.textContent=daily.why.features?'The features could not be read, so no card names one. '+daily.why.features:'';findNote.hidden=!findNote.textContent
- crewNote.textContent=agents.length?many(agents.length,'agent')+' · '+['working','needs you','waiting'].map(s=>[s,agents.filter(a=>a.state===s).length]).filter(([s,n])=>n||s==='working').map(([s,n])=>n+' '+(s==='needs you'?n===1?'needs you':'need you':s)).join(' · ')+'. Simulated: only a pretend AI can run.':'No agent is set up yet. '+(overview.identity.scopes.includes('owner')?'You add one below.':'The owner adds one.')
+ crewNote.textContent=agents.length?many(agents.length,'agent')+' · '+['working','needs you','waiting'].map(s=>[s,agents.filter(a=>a.state===s).length]).filter(([s,n])=>n||s==='working').map(([s,n])=>n+' '+(s==='needs you'?n===1?'needs you':'need you':s)).join(' · ')+'.'+aiNote():'No agent is set up yet. '+(overview.identity.scopes.includes('owner')?'You add one below.':'The owner adds one.')
  if(said===crew.said&&topicBox.children.length)return
  crew.said=said
  const options=(n,all)=>{const now=JSON.stringify(all);if(n.said===now)return;n.said=now;const v=n.value;n.replaceChildren(...all.map(([v,t])=>option(v,t)));n.value=all.some(o=>o[0]===v)?v:''}
@@ -100,7 +100,7 @@ function drawMap(){
  }
  redraw(crewMap,parts)
  const agents=nodes.filter(n=>n.agent).map(n=>n.agent),ready=agents.filter(a=>a.may_start).length
- crewNote.textContent=crew.wait?'Loading the messages of this period…':many(agents.length,'agent')+' · '+ready+' may work now · '+many(all.reduce((n,l)=>n+l.messages,0),'message')+'. Simulated: only a pretend AI can run.'+(left?' The map is too full for '+many(left,'number')+'. Choose an agent to see its own.':'')
+ crewNote.textContent=crew.wait?'Loading the messages of this period…':many(agents.length,'agent')+' · '+ready+' may work now · '+many(all.reduce((n,l)=>n+l.messages,0),'message')+'.'+aiNote()+(left?' The map is too full for '+many(left,'number')+'. Choose an agent to see its own.':'')
 }
 function pickOn(key){
  crew.pick=key;crew.talk=null;crew.asked++;drawCrew();drawTalk()

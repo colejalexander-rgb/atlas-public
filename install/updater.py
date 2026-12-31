@@ -26,7 +26,7 @@ JOBS = ("portable","docker","browser")
 WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
 # What runs on the computer itself, outside the container. test_updater.py fails when one of these uses a file that is not here.
-PROGRAMS = re.compile(r"(install|linux)/([^/]+/)*(?!test_)[^/]+\.(py|ps1|sh)|atlas/(acceptance|agents|box|checker|gate|gate_relay|gatekeeper|isolated|loop|providers|recovery|sample_work|screen|settings|trial|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+")
+PROGRAMS = re.compile(r"(install|linux)/([^/]+/)*(?!test_)[^/]+\.(py|ps1|sh)|atlas/(acceptance|agents|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+")
 SETTINGS = re.compile(r"(atlas/)?compose[^/]*\.ya?ml|atlas/Dockerfile")
 
 # Both run on the volume while Atlas is stopped, in the image that ran before. The word they get names this one update.

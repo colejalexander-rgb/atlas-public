@@ -63,12 +63,12 @@ function fileUsage(){
  return box
 }
 function usageView(u,owner){
- const out=[el('h2','Usage by task'),el('p','Two separate counts: what you typed in from real sessions, and the simulated ledger. Missing figures read unknown.')]
+ const out=[el('h2','Usage by task'),el('p','Two separate counts: what you typed in from real sessions, and what agents did here. Missing figures read unknown.')]
  const line=(g,source)=>item(g.task+' · '+g.provider+(g.model?' · '+g.model:''),source,
   many(g.attempts,'attempt')+' · '+g.passed+' passed · '+g.failed+' failed · '+(g.accepted==null?'acceptance unknown':g.accepted?'accepted':'not accepted'),
   'Input '+count(g.fresh_tokens)+' · Cached '+count(g.cached_tokens)+' · Output '+count(g.output_tokens)+' · Minutes '+(g.duration_ms==null?'unknown':(g.duration_ms/60000).toFixed(1)))
- out.push(...u.typed.map(g=>line(g,'typed in')),...u.ledger.map(g=>line(g,'simulated')))
- if(overview.older_tasks)out.push(el('p','The simulated count by task leaves out '+many(overview.older_tasks,'older job')+'. The totals by provider hold every one.'))
+ out.push(...u.typed.map(g=>line(g,'typed in')),...u.ledger.map(g=>line(g,g.simulated?'not a real AI':'real AI')))
+ if(overview.older_tasks)out.push(el('p','The count by task leaves out '+many(overview.older_tasks,'older job')+'. The totals by provider hold every one.'))
  if(!u.typed.length&&!u.ledger.length)out.push(el('p','Nothing logged yet.'))
  for(const e of u.entries.slice(0,10)){
   out.push(item(e.task+' · '+e.provider,new Date(e.observed_at).toLocaleString(),'Result '+(e.outcome||'unknown')+' · effort '+(e.effort||'unknown')))

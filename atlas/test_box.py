@@ -71,7 +71,7 @@ class Work(test_isolated.Worker):
     def start(self,*work,rev=1,ok=True,test=None,seconds=None,image=IMAGE,more=(),provider=None,**kw):
         cmd = [sys.executable,str(HERE/"isolated.py"),self.id,str(rev),"--base",self.base,"--repo",str(self.repo),"--protect",kw.get("protect","test_followup.py"),"--box",image,*more,
                "--test",json.dumps(test or [sys.executable,"-B","test_followup.py"]),"--ttl",str(seconds or 30)]
-        cmd += ["--provider",provider[0],"--prompt","Stop duplicates","--effort","high","--fake",json.dumps([sys.executable,str(HERE/"fake_provider.py"),*provider])] if provider else ["--work",json.dumps(list(work) or [sys.executable,str(HERE/"sample_work.py")])]
+        cmd += ["--provider",provider[0],"--prompt",kw.get("prompt","Stop duplicates"),"--effort","high","--fake",json.dumps([sys.executable,str(HERE/"fake_provider.py"),*provider])] if provider else ["--work",json.dumps(list(work) or [sys.executable,str(HERE/"sample_work.py")])]
         r = subprocess.Popen(cmd,env={**os.environ,"ATLAS_WORKER_TOKEN":self.token,"PRIVATE_THING":"must-not-leak"},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         if kw.get("wait") is False: return r
         out,_ = r.communicate(timeout=90); self.assertEqual(r.returncode==0,ok,out); self.assertNotIn(self.token,out); return out
