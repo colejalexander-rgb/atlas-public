@@ -27,8 +27,9 @@ def slug(heading):
     return re.sub(r"[^\w\- ]","",re.sub(r"[`*]","",heading).strip().lower()).replace(" ","-")
 
 
-def joined():
-    """The Markdown of the whole guide, with links between pages turned into links inside it."""
+def sections():
+    """The whole guide in parts: the top with the contents, then each page. Each is its name, its Markdown with links between
+    pages turned into links inside the guide, and the names its headings have there, which other pages can change."""
     seen,places,parts = {},{},[]
     def name(heading):
         base = slug(heading); n = seen.get(base,0); seen[base] = n+1
@@ -37,7 +38,7 @@ def joined():
     for page in pages():
         text = re.sub(r"<!-- separate pages only -->.*?<!-- end -->\n*","",page.read_text("utf8"),flags=re.S)
         number = page.name[0] if page.name[0].isdigit() else None
-        lines,local,fenced,title = [],{},False,None
+        lines,local,fenced,title,heads = [],{},False,None,[]
         for line in text.splitlines():
             if line.startswith("```"): fenced = not fenced
             m = None if fenced else re.match(r"(#+) (.+)",line)
@@ -45,12 +46,12 @@ def joined():
                 shown = m[2]
                 if title is None: shown = title = f"{number}. {m[2]}" if number else "Start here"
                 own = slug(m[2]); n = local.get(own,0); local[own] = n+1
-                there = name(shown)
+                there = name(shown); heads.append(there)
                 places[page.name,f"{own}-{n}" if n else own] = there
                 places.setdefault((page.name,""),there)
                 line = f"#{m[1]} {shown}"
             lines.append(line)
-        parts.append((page,title,"\n".join(lines).strip()))
+        parts.append((page,title,"\n".join(lines).strip(),heads))
     def body(page,text):
         def link(m):
             path,_,anchor = m[2].partition("#")
@@ -58,19 +59,32 @@ def joined():
             if re.match(r"\w+:",m[2]) or not (HERE/target).resolve().parent==HERE or not target.endswith(".md"): return m[0]
             return f"{m[1]}#{places[target,anchor]}{m[3]}"
         return LINK.sub(link,text)
-    contents = "\n".join(f"- [{title}](#{places[page.name,'']})" for page,title,_ in parts)
+    contents = "\n".join(f"- [{title}](#{places[page.name,'']})" for page,title,*_ in parts)
     newest = max((d for p in pages() if (d := day(p.read_text("utf8")))),default=None)
     top = ("# The complete Atlas guide\n\n"+(f"{date_line(newest)}\n\n" if newest else "")+"All the Human Read-Me pages in one file.\n\n"
            "<!-- Built by combine.py. Edit the separate pages, then run: python combine.py --write -->\n\n"
-           f"## Contents\n\n{contents}\n\n")
-    return top+"\n\n---\n\n".join(body(page,text) for page,_,text in parts)+"\n"
+           f"## Contents\n\n{contents}")
+    return [("Contents",top,[])]+[(page.name,body(page,text),heads) for page,_,text,heads in parts]
 
 
-def mark(text):
-    """Changes when the text, a picture or this file changes."""
-    h = hashlib.sha256(text.encode())
-    for p in [*sorted((HERE/"images").iterdir()),Path(__file__)]: h.update(p.read_bytes().replace(b"\r\n",b"\n"))
-    return h.hexdigest()
+def joined(marked=False):
+    """The Markdown of the whole guide. Marked, a comment before each part says which one starts."""
+    out = [(f"<!-- part {name} -->\n\n" if marked else "")+text for name,text,_ in sections()]
+    return out[0]+"\n\n"+"\n\n---\n\n".join(out[1:])+"\n"
+
+
+# In the web page each part starts with a mark of its own, so that changes to two pages on two branches merge.
+# It holds what the part was made from and what was made, so an old part and one edited by hand both show.
+PART = re.compile(r"(?m)^<!-- part (\S+)(?: from ([0-9a-f]{64}) made ([0-9a-f]{64}))? -->\n")
+def digest(text): return hashlib.sha256(text.encode()).hexdigest()
+def source(text,heads): return digest("\n".join([text,*heads]))
+
+
+def tools():
+    """Changes when a picture or this file changes. The last line of the web page."""
+    h = hashlib.sha256()
+    for p in [*sorted((HERE/"images").iterdir()),Path(__file__)]: h.update(p.name.encode()+b"\0"+p.read_bytes().replace(b"\r\n",b"\n"))
+    return f"<!-- made with combine.py and the pictures {h.hexdigest()} -->\n"
 
 
 STYLE = """
@@ -94,9 +108,15 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 """
 
 
-def web(text):
+START = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+         f"<title>The complete Atlas guide</title><style>{STYLE}</style></head>\n<body><main>\n")
+END = '</main><a class="top" href="#contents">Contents</a></body></html>\n'
+
+
+def web():
     """One web page that works without a connection: the pictures are inside it."""
     import markdown
+    text = joined(marked=True)
     found = DIAGRAM.search(text)
     if found:
         drawn = re.search(r"source ([0-9a-f]{64})",DRAWN.read_text("utf8"))
@@ -124,24 +144,31 @@ def web(text):
         return f'src="data:image/{kind};base64,{base64.b64encode(p.read_bytes()).decode()}"'
     page = re.sub(r'src="(images/[^"]+)"',inside,page)
     page = page.replace("<table>",'<div class="wide"><table>').replace("</table>","</table></div>")
-    return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f"<title>The complete Atlas guide</title><style>{STYLE}</style></head>\n<body><main>\n{page}\n</main>"
-            f'<a class="top" href="#contents">Contents</a></body></html>\n')
+    made = PART.split(page+"\n")[1:]   # name, two empty places and the part itself, again and again
+    froms = {name:source(text,heads) for name,text,heads in sections()}
+    return START+"".join(f"<!-- part {name} from {froms[name]} made {digest(part)} -->\n{part}" for name,part in zip(made[::4],made[3::4]))+END+tools()
+
+
+def current(page):
+    """Whether this web page holds every part, in order, made from today's text and unchanged since."""
+    end = END+tools()
+    if not page.startswith(START) or not page.endswith(end): return False
+    before,*made = PART.split(page[len(START):-len(end)])
+    return not before and list(zip(made[::4],made[1::4],made[2::4]))==[
+        (name,source(text,heads),digest(part)) for (name,text,heads),part in zip(sections(),made[3::4])] and len(made)==4*len(sections())
 
 
 def outdated():
     """What must be built again. Needs nothing beyond Python."""
-    text = joined(); md,page = HERE/"Complete-Guide.md",HERE/"Complete-Guide.html"
-    stale = [p.name for p,ok in ((md,md.is_file() and md.read_text("utf8")==text),
-                                (page,page.is_file() and f"<!-- made from {mark(text)} -->" in page.read_text("utf8"))) if not ok]
+    md,page = HERE/"Complete-Guide.md",HERE/"Complete-Guide.html"
+    stale = [p.name for p,right in ((md,lambda t:t==joined()),(page,current)) if not p.is_file() or not right(p.read_text("utf8"))]
     return [f"Human Read-Me/{n} is out of date. Run python combine.py --write in that folder" for n in stale]
 
 
 if __name__=="__main__":
     if sys.argv[1:]==["--write"]:
-        text = joined()
-        (HERE/"Complete-Guide.md").write_text(text,"utf8",newline="\n")
-        (HERE/"Complete-Guide.html").write_text(web(text)+f"<!-- made from {mark(text)} -->\n","utf8",newline="\n")
+        (HERE/"Complete-Guide.md").write_text(joined(),"utf8",newline="\n")
+        (HERE/"Complete-Guide.html").write_text(web(),"utf8",newline="\n")
     elif sys.argv[1:]: sys.exit(__doc__)
     if late := outdated(): sys.exit("\n".join(late))
     print("The joined guide is up to date")

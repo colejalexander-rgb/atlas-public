@@ -10,6 +10,7 @@ import rules
 from rules import identity, mapping
 
 ROOT = Path(__file__).resolve().parent.parent
+# A new spec goes beside the others of its kind, here and in the tables of SPEC.md and REQUIREMENTS.md, not at the end. Then two branches can each add one.
 SPECS = {
     'process/specs/POOL-01.md': ('ebaecbf3a576', 'POOL-01 v1', {'W1','W2','W3','W4','W5','W6','G1','G2','G3','G4','D1','D2','D3'}),
     'SPEC.md#p0-v1--28-december-2026': ('ebaecbf3a576', 'P0 v1', {'FLOW-1','TRACE-1','MEM-1'}),
