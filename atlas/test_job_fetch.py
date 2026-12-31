@@ -297,9 +297,9 @@ class Fetching(ApiCase):
         server = http.server.ThreadingHTTPServer(("127.0.0.1",0),Board); server.daemon_threads = True; threading.Thread(target=server.serve_forever,daemon=True).start(); self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
         got,url,web = [],f"http://127.0.0.1:{server.server_port}/",sources.Web(60)
         with patch.object(sources,"TRANSPORT",None):
-            for _ in codes: got.append(web.kept(url,None,{},sources.JSON)[:2])
+            for _ in codes: got.append(web.kept("x",url,None,{},sources.JSON)[:2])
             self.assertEqual([(c,b'{"jobPostings":[]}' if c==200 else b"") for c in codes],got); self.assertEqual(1,len(opened)); web.close(); web.close()
-            codes.append(200); got.append(web.kept(url,None,{},sources.JSON)[:2]); self.assertEqual(2,len(opened)); web.close()
+            codes.append(200); got.append(web.kept("x",url,None,{},sources.JSON)[:2]); self.assertEqual(2,len(opened)); web.close()
     def test_workday_wait_over_a_minute_is_kept_for_later_runs(self):
         """FETCH-9 and FETCH-7. It is not sat out. A time longer than the rest is kept, and a shorter one does not cut the rest short."""
         for named,rest in ((3600,sources.REST),(50000,50000)):
@@ -400,9 +400,14 @@ class Fetching(ApiCase):
             bad += [4,5]
             with self.assertRaises(sources.Trouble): ask()
             self.assertEqual(5,len(asked)); self.assertEqual({},ask()); web.close()
-            web = sources.Web(60); bad.append(7)
-            with self.assertRaises(sources.Trouble): web.json("https://alder.wd5.myworkdayjobs.com/x",body={})
-            self.assertEqual(7,len(asked),"A new connection is not tried twice"); web.close()
+            web = sources.Web(60); bad += [7,9,11]
+            with self.assertRaises(sources.Trouble): ask()
+            self.assertEqual(7,len(asked),"A new connection is not tried twice"); ask()
+            with self.assertRaises(sources.Trouble): web.json("https://birch.wd5.myworkdayjobs.com/x",body={})
+            self.assertEqual(9,len(asked),"Nor is the first one to another employer"); ask(); web.warned = True; self.pace.slept.clear(); ask()
+            self.assertEqual([3,3],self.pace.slept,"The second try waits as well"); bad.append(13)
+            with patch.object(sources,"WORKDAY_MOST",web.share+1),self.assertRaises(sources.Stopped): ask()
+            self.assertEqual(13,len(asked),"And keeps to the limits"); web.close()
     def test_a_clock_that_was_wrong_holds_nobody_back(self):
         """FETCH-11. A time that lies ahead counts as never asked."""
         self.ready(self.parks("alder","birch")); self.fetch()

@@ -98,6 +98,13 @@ class NotWell(Jobs):
         self.fetching(); self.began = self.clock; self.fetched(True); self.check("Job fetching",25*HOUR,"No finished run for 25 hours")
     def test_job_fetching_that_never_ran_counts_from_when_it_was_listed(self):
         self.fetching(); self.began = self.clock; self.check("Job fetching",25*HOUR,"No finished run for 25 hours")
+    def test_sources_that_were_not_asked_hide_no_failure(self):
+        """FETCH-14 and KEEP-2. They say nothing of the run, so neither do they make an alert alone."""
+        self.fetching(); idle = [dict(name="Example parks (workday)",ok=True,why="asked in the last day",asked=False),dict(name="Example board",ok=True,why="asked a short time ago")]
+        for more,state in (([],"running"),([dict(name="Example source",ok=True,why=None)],"running"),([dict(name="Example source",ok=False,why=SECRET)],"unhealthy")):
+            with self.subTest(state,n=len(more)):
+                with storage.db() as c: job_fetch.keep(c,dict(last=dict(at=job_fetch.moment(self.clock),added=0,sources=idle+more)))
+                self.run_for(60); self.assertEqual(state,self.states()["Job fetching"][0])
     def test_every_source_failing_is_told_and_one_is_not(self):
         self.fetching(); self.fetched(True,False); self.watch.tick(); self.assertEqual(self.states()["Job fetching"],("running",None))
         self.fetched(False,False); self.run_for(60)

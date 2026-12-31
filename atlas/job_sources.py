@@ -44,6 +44,8 @@ class Refused(Trouble):
     """Workday said to slow down and this employer is given up for the run."""
 class Limit(Trouble):
     """A limit on requests or time is reached."""
+class Dropped(Exception):
+    """The site closed the connection that was kept for it."""
 class Stopped(Limit):
     """Nothing more is asked in this run, so what was not read yet was not reached."""
 
@@ -58,7 +60,7 @@ class Web:
     def __init__(self,seconds,slow=()):
         self.until,self.run,self.source,self.bad,self.last = time.monotonic()+seconds,0,0,0,0.0
         self.slow,self.asked = set(slow),{}      # who asked to be left alone, and for how many seconds
-        self.warned,self.line = False,None       # has Workday said to slow down, and the connection to it that is kept
+        self.warned,self.line,self.open = False,None,None      # has Workday said to slow down, the connection to it that is kept, and the host that last answered there
         self.share,self.spent,self.resume = 0,0.0,0.0      # Workday's requests and seconds, and when it may be asked again
         self.gave_up,self.named = False,None      # of the source in hand
     def next_source(self):
@@ -77,7 +79,9 @@ class Web:
         limit = "workday" if host.endswith(".myworkdayjobs.com") else host      # they all answer behind one front door
         if limit in self.slow: raise Stopped(RESTS if limit=="workday" else SLOWED)
         for again in range(len(WAITS)+1):
-            try: code,data,retry = self.send(url,params,body,host,limit=="workday",accept,**more)
+            try:
+                try: code,data,retry = self.send(url,params,body,host,limit=="workday",accept,**more)
+                except Dropped: code,data,retry = self.send(url,params,body,host,True,accept)      # once more, with the usual pause and limits
             except Trouble:
                 if again: self.gave_up = True      # refused, and no later answer cleared it
                 raise
@@ -108,22 +112,22 @@ class Web:
         time.sleep(wait)
         self.source += 1; self.run += 1
         if workday: self.share += 1
-        try: return self.kept(url,params,body,accept) if workday else outside.wait(fetch(url,params,body,accept,**more),LONGEST)
+        try: return self.kept(host,url,params,body,accept) if workday else outside.wait(fetch(url,params,body,accept,**more),LONGEST)
         except TimeoutError: raise Trouble("no answer in time") from None
         except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError): raise Trouble("could not be reached") from None
         finally:
             self.last = time.monotonic()
             if workday: self.spent += self.last-now
-    def kept(self,*asked):
+    def kept(self,host,*asked):
         """One request over the connection that is kept for Workday, so that it does not meet a new one each time (FETCH-13)."""
-        old = bool(self.line)
-        if not old: self.line = asyncio.new_event_loop(),client(limits=httpx.Limits(max_connections=1,max_keepalive_connections=1,keepalive_expiry=KEPT))
+        if not self.line: self.line = asyncio.new_event_loop(),client(limits=httpx.Limits(max_connections=1,max_keepalive_connections=1,keepalive_expiry=KEPT))
         loop,http = self.line; http.cookies.clear()
-        try: return outside.wait(answer(http,*asked,rest=drained),LONGEST,loop)
-        except (httpx.RemoteProtocolError,httpx.ReadError,httpx.WriteError):      # the site may have closed the kept one just then
-            if not old: raise
-            self.close(); self.source += 1; self.run += 1; self.share += 1
-            return self.kept(*asked)
+        again,self.open = self.open==host,None
+        try: out = outside.wait(answer(http,*asked,rest=drained),LONGEST,loop)
+        except (httpx.RemoteProtocolError,httpx.ReadError,httpx.WriteError):
+            if again: raise Dropped from None
+            raise
+        self.open = host; return out
     def close(self):
         """The run is over, and so is its connection."""
         if not self.line: return

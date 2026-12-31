@@ -125,6 +125,7 @@ def shown(c):
     def went(name):
         """How the last fetch went. When several sources had this name, only that it was asked is known."""
         mine = [r for r in results if r["name"]==name]
+        if len(mine)>1 and all(r.get("asked") is False for r in mine): return dict(ok=None,why=None,found=None,at=None,later=mine[0]["why"])
         if len(mine)==1 and mine[0].get("asked") is False: return {**dict.fromkeys(("ok","why","found","at")),**(mine[0].get("before") or {}),"later":mine[0]["why"]}
         return None if not mine else {k:mine[0].get(k) for k in ("ok","why","found")} if len(mine)==1 else dict(ok=None,why=None,found=None)
     def employer(entry):
