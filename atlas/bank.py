@@ -6,7 +6,7 @@ so no backup, log or answer carries it. Nothing here repeats an exception's own 
 import asyncio, base64, json, logging, os, re, secrets, socket, ssl, sys, threading, time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
 from zoneinfo import ZoneInfo
 import httpx
 from fastapi import APIRouter, Header
@@ -18,14 +18,17 @@ from settings import database
 
 router = APIRouter(prefix="/v1/bank")
 HOSTS = ("bridge.simplefin.org","beta-bridge.simplefin.org")
-EVERY,PAUSE,DAY,A_DAY = 6*3600,300,86400,20      # seconds between syncs by itself and by hand, and the most in a day. One of them may ask twice
+EVERY,PAUSE,DAY,A_DAY = 6*3600,300,86400,20      # seconds between syncs by itself and by hand, and the most questions in a day. One sync may ask several
 AHEAD = 60                       # seconds a time may lie in the future. A later one is from a clock that ran ahead
 MOST = 25<<20                    # bytes in one answer
-LONGEST,SILENCE = 150,120        # seconds one sync may wait for SimpleFIN in all, and without a word from it
+LONGEST,SILENCE = 240,210        # seconds one request may wait for SimpleFIN in all, and without a word from it
+PAUSES,TOGETHER,WORTH = (5,10,20,30),480,90      # seconds before each time Atlas asks again because SimpleFIN was not ready, for all of them, and that must be left for one
+NARROW = ("start-date","end-date","pending","account","balances-only","version")      # what decides how much SimpleFIN gives. Only Atlas says it
 WHILE_CONNECTING = 60,30         # the same while the owner waits for Connect
 TRIES = 12                       # how many of the last syncs are kept, with why one failed
 LOOK = 60                        # seconds between two looks at the clock
 TRANSPORT = None                 # tests put a pretend SimpleFIN here
+NOT_READY = "SimpleFIN is still getting your bank data ready. Try again later"
 REFUSED = "SimpleFIN gave no usable access. Turn the token off in SimpleFIN Bridge and make a new one"
 # At INFO these write each address, and a claim address is a secret.
 for name in ("httpx","httpcore"): logging.getLogger(name).setLevel(logging.WARNING)
@@ -57,21 +60,21 @@ def save(data):
 
 def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
 def lately(t): return isinstance(t,(int,float)) and core.now()-DAY<t<=core.now()+AHEAD
-def times(data):
-    """When the syncs of the last day began."""
-    given = data.get("times")
+def times(data,which="times"):
+    """When the syncs of the last day began, or with "more" when one of them had to ask again."""
+    given = data.get(which)
     return [t for t in given if lately(t)] if isinstance(given,list) else []
 def counted(data):
     """What of the day stays when the owner disconnects: how often Atlas asked."""
-    return dict(times=times(data),**(dict(wide=data["wide"]) if lately(data.get("wide")) else {}))
+    return dict(times=times(data),**(dict(more=more) if (more := times(data,"more")) else {}),**(dict(wide=data["wide"]) if lately(data.get("wide")) else {}))
 def tried(data):
     """The last syncs, the newest first: when, whether it worked, why not, and how many seconds it took."""
     given = data.get("tries")
     return [t for t in given if isinstance(t,dict)][:TRIES] if isinstance(given,list) else []
 def wait(data,first=False):
     """The time from which another sync may begin. first leaves out the pause between two."""
-    done = times(data)
-    return max(done[-1]+PAUSE if done and not first else 0, done[-A_DAY]+DAY if len(done)>=A_DAY else 0)
+    done = times(data); asked = sorted([*done,*times(data,"more")])
+    return max(done[-1]+PAUSE if done and not first else 0, asked[-A_DAY]+DAY if len(asked)>=A_DAY else 0)
 def status():
     data = load(); on = bool(data.get("access")); at = wait(data)
     return dict(connected=on,since=data.get("since"),last_good=data.get("last_good"),last_try=data.get("last_try"),tries=tried(data),
@@ -96,7 +99,7 @@ def access(text):
     return f"https://{url.hostname}{url.path.rstrip('/')}/accounts",(unquote(url.username),unquote(url.password))
 
 async def ask(method,url,silence,**more):
-    # No proxy from the environment, and no redirect that could carry the password elsewhere.
+    # No proxy from the environment, and no redirect that could carry the password elsewhere: fetch() looks at each one first.
     async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=httpx.Timeout(silence,connect=10),transport=TRANSPORT) as http:
         async with http.stream(method,url,**more) as r:
             got = bytearray()
@@ -104,10 +107,10 @@ async def ask(method,url,silence,**more):
                 async for part in r.aiter_bytes():
                     got += part
                     if len(got)>MOST: raise Trouble("SimpleFIN's answer is too large")
-            return r.status_code,bytes(got)
-def call(method,url,**more):
-    """The status and the body. Only for a thread: it waits."""
-    longest,silence = (LONGEST,SILENCE) if method=="GET" else WHILE_CONNECTING
+            return r.status_code,bytes(got),r.headers.get("location") if 300<=r.status_code<400 else None
+def call(method,url,left=TOGETHER,**more):
+    """The status, the body and where a redirect points. Only for a thread: it waits."""
+    longest,silence = (min(LONGEST,left),SILENCE) if method=="GET" else WHILE_CONNECTING
     try: return outside.wait(ask(method,url,silence,**more),longest)
     except (httpx.HTTPError,httpx.InvalidURL,OSError,ValueError) as e: raise Trouble(unanswered(e)) from None
 def unanswered(e):
@@ -125,24 +128,50 @@ def unanswered(e):
     print("Bank sync failed:",type(e).__name__,file=sys.stderr)
     return "Atlas could not ask SimpleFIN"
 
+def onward(home,asked,location):
+    """Where SimpleFIN asks Atlas to ask again, without its query, and the query. None if the bank sign-in must not go there."""
+    if not re.fullmatch(r"[\x21-\x5b\x5d-\x7e]{1,2000}",location): return None
+    try: url = address(urljoin(asked,location))
+    except ValueError: return None
+    if not url or not re.fullmatch(re.escape(urlsplit(home).path)+r"(/[\w-]+)*/?",url.path): return None
+    return f"https://{url.hostname}{url.path}",{k:v for k,v in parse_qsl(url.query) if k.strip().lower() not in NARROW}
+def named(asked,location,hide):
+    """A refused redirect in words: its host and path. What could be a secret is left out."""
+    try: url = urlsplit(urljoin(asked,location)); host,port = url.hostname or "",url.port
+    except ValueError: host = ""
+    if not re.fullmatch(r"[a-z0-9.-]{1,100}",host) or any(h.lower() in host for h in hide): return "an address that Atlas cannot read"
+    if host not in HOSTS: host = ".".join(host.split(".")[-2:])
+    path = "/".join(p if re.fullmatch(r"[a-z-]{0,20}",p) and not any(h.lower() in p for h in hide) else "…" for p in url.path.split("/")[:8])
+    return host+(f":{port}" if port else "")+path+(" without a secure connection" if url.scheme!="https" else "")
+
 def claim(token):
     """Exchange a setup token, which works once, for the access address."""
-    code,body = call("POST",claim_address(token),content=b"")
+    url = claim_address(token); code,body,location = call("POST",url,content=b"")
+    if location: raise Trouble(f"SimpleFIN sent Atlas on to {named(url,location,[p for p in urlsplit(url).path.split('/') if p not in ('','simplefin','claim')])}, and a setup token does not go there ({code})")
     if code==403: raise Trouble("This setup token was already used or refused. Turn it off in SimpleFIN Bridge and make a new one")
     if not 200<=code<300: raise Trouble(f"SimpleFIN refused the setup token ({code})")
     given = body.decode("ascii","replace").strip()
     access(given)
     return given
-def fetch(given,start_day):
-    url,auth = access(given)
+def fetch(given,start_day,again):
+    """SimpleFIN's answer. again() counts one more question and says whether it may be asked."""
+    home,auth = access(given); url,extra,end = home,{},time.monotonic()+TOGETHER
     since = int(datetime.fromisoformat(start_day).replace(tzinfo=timezone.utc).timestamp())
-    code,body = call("GET",url,params={"version":"2","pending":"1","start-date":str(since)},auth=auth)
+    wanted = {"version":"2","pending":"1","start-date":str(since)}
+    for pause in (*PAUSES,None):
+        code,body,location = call("GET",url,max(1,end-time.monotonic()),params={**extra,**wanted},auth=auth)
+        if not location: break
+        if not (to := onward(home,url,location)): raise Trouble(f"SimpleFIN sent Atlas on to {named(url,location,auth)}, and the bank sign-in does not go there ({code})")
+        if pause is None or time.monotonic()+pause+WORTH>end: raise Trouble(NOT_READY)
+        time.sleep(pause); url,extra = to
+        if not again(): raise Trouble(NOT_READY)
     if code==402: raise Trouble("SimpleFIN Bridge needs an active subscription")
     if code==403: raise Trouble("SimpleFIN access was withdrawn or has ended. Disconnect, then connect with a new setup token")
     if not 200<=code<300: raise Trouble(f"SimpleFIN did not give the accounts ({code})")
     try: result = shape.load(body.decode("utf-8-sig"))
     except (shape.Problem,ValueError): raise Trouble("SimpleFIN's answer could not be read") from None
     if not isinstance(result,dict) or not isinstance(result.get("accounts"),list): raise Trouble("SimpleFIN's answer has no list of accounts")
+    if "not ready" in str(result.get("x-api-message")).lower(): raise Trouble(NOT_READY)
     return result
 
 def clean(text,hide=()):
@@ -166,6 +195,12 @@ def further(result,start_day,at):
     try: answered = bank_reads.full(files,result,start_day,day(at),reads)
     except shape.Problem: return None      # apply() says what is wrong with the answer
     return bank_reads.further(answered,start_day,day(at),reads)
+def once_more(mine):
+    """Count another question of the sync under way, apart from the syncs, which upkeep.py reads as tries. False if the owner disconnected or the day has had its share."""
+    with _lock:
+        data = load(); more = times(data,"more")
+        if mine!=_ends or len(times(data))+len(more)>=A_DAY: return False
+        save({**data,"more":[*more,core.now()]}); return True
 def look_back(given,start_day,at,mine):
     """The second answer and None, or None and why there is none. Nothing at all if the owner disconnected or a day has not passed."""
     try:
@@ -173,7 +208,7 @@ def look_back(given,start_day,at,mine):
             data = load()
             if mine!=_ends or lately(data.get("wide")): return None,None
             save({**data,"wide":at})      # before asking, so that an answer that breaks something is not asked for again at once
-        return fetch(given,start_day),None
+        return fetch(given,start_day,lambda:once_more(mine)),None
     except Trouble as e: return None,str(e)
     except Exception as e: print("Bank sync failed:",type(e).__name__,file=sys.stderr); return None,"Something went wrong"
 
@@ -208,7 +243,7 @@ def sync(mine):
         hide = access(given)[1]
         zone = ZoneInfo(data["zone"])
         start_day = since(at)
-        result = fetch(given,start_day)      # the database is not held while SimpleFIN is asked
+        result = fetch(given,start_day,lambda:once_more(mine))      # the database is not held while SimpleFIN is asked
         if far := further(result,start_day,at): wider,short = look_back(given,far,at,mine)
     except Trouble as e: why = str(e)
     except Exception as e: why = "The sync failed"; print("Bank sync failed:",type(e).__name__,file=sys.stderr)

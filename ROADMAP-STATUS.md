@@ -37,7 +37,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | An encrypted copy in Google Drive | [SAFE-02](process/specs/SAFE-02.md) | The owner's password and Google connection |
 | Allowance readings | [FUEL-03](process/specs/FUEL-03.md) | One reading compared with the real accounts |
 | NextDNS counts | [NET-02](process/specs/NET-02.md) | A key and one task |
-| LinkedIn and Indeed | [JOB-10](process/specs/JOB-10.md) | JobSpy running as a user of its own first |
+| LinkedIn and Indeed | [JOB-10](process/specs/JOB-10.md) | Built with JobSpy in a container of its own, off. Next: an update that contains it, then the trial |
 | Surplus auctions | [INCOME-05](process/specs/INCOME-05.md) | The owner's key |
 | The updater | [UPDATE-01](process/specs/UPDATE-01.md) | A version of the desktop that has the fixes of pull request 129, then a trial on Windows |
 
