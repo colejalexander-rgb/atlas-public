@@ -116,6 +116,7 @@ async function refresh(){
     }
     const box=el('div','');for(const [t,page] of held.splice(0,50))drawJob(box,t,page)
     for(const c of [...box.children]){c.section='Work';c.hidden=tab!=='Work';ws.insertBefore(c,more)}
+    if(wm.textContent.includes(' is not listed yet. '))wm.textContent=''      // it asked for this press
     linkTasks();n.hidden=!held.length;said.textContent=held.length?'More are not listed yet.':'Every closed task is listed.'
    }catch(e){if(!old())said.textContent='The older tasks could not be read. '+e.message}
    finally{n.disabled=false;if(at&&!old()&&document.activeElement===document.body)(n.hidden?said:n).focus({preventScroll:true})}}

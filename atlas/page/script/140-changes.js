@@ -68,7 +68,7 @@ async function goTask(id){
  if(!known()&&!row()){try{await refresh()}catch(e){if(current===session)wm.textContent=e.message;return}if(current!==session||mine!==going||tab!=='Development')return}
  // Closed long ago, so Work does not list it yet. The button that lists the older ones is the nearest place.
  if(!known()&&!row())wm.textContent=overview.older_tasks?'Task '+id+' is not listed yet. If it was closed long ago, Show older closed tasks brings it.':'Task '+id+' is not in Atlas.'
- goTo('Work',()=>row()?.querySelector('button')||(known()?null:[...ws.children].find(n=>n.older)?.querySelector('button')))
+ goTo('Work',()=>{const r=row()||(known()?null:[...ws.children].find(n=>n.older));return r?.querySelector('button')})
 }
 // What was read a while ago must not stand as if it were current while the next answer is on its way.
 function dropChanges(){changeAsked++;changesOf.clear();changesBox.className='';changesBox.replaceChildren()}
