@@ -92,6 +92,39 @@ class OnlySettings(unittest.TestCase):
             ("fallback_family","attic","names no kind"),("resumes",{"attic":{"till":1}},"for no kind"),("resumes.shop",{"beekeeping bees":0},"no longer listed"),("tiers.good",90,"above tiers.strong"),("verdict.skip_gaps",0,"skip every posting")):
             with self.subTest(path,value=value), self.assertRaisesRegex(ValueError,said): rating.check(with_(path,value))
 
+    def test_a_tier_may_have_a_fraction(self):
+        """RATE-10."""
+        s = changed(tiers=dict(strong=66.5,good=58)); rating.check(s["rating"])
+        for tiers in (dict(strong="66",good=58),dict(strong=True,good=0),dict(strong=66),dict(strong=58,good=58.5)):
+            with self.subTest(tiers), self.assertRaisesRegex(ValueError,"rating.tiers"): rating.check(changed(tiers=tiers)["rating"])
+
+class Rarity(unittest.TestCase):
+    """RATE-8 and RATE-9."""
+    TEXTS = [c["description"] for c in CASES["cases"]]
+    def test_the_same_answers_as_with_the_postings_themselves(self):
+        s = changed(rarity=json.loads(json.dumps(rating.rarity(self.TEXTS)))); rating.check(s["rating"])
+        for c in CASES["cases"]: self.assertEqual(rated(c),rated(c,s,rating.kept_stock(s)),c["id"])
+        self.assertIsNone(rating.kept_stock(S))
+    def test_words_common_in_the_trade_are_rare_among_all_postings(self):
+        """What version 2 got wrong: over the kept postings alone every posting reads less close to a resume."""
+        trade = ["Seedlings and compost, watering daily.","Seedlings and pruning, compost daily.","Compost, seedlings and ferns daily."]
+        others = [f"Desk number{chr(97+n)} telephones daily." for n in range(20)]
+        s = changed(resumes={"plants":{"seedlings":1,"compost":1,"roses":1}})
+        fit = lambda texts:judge(trade[0],settings=s,stock=rating.kept_stock(changed(rarity=rating.rarity(texts))))["rule_components"]["skill_fit"]
+        self.assertLess(fit(trade),fit(trade+others))
+    def test_only_the_words_in_the_most_postings(self):
+        texts = ["ferns moss","ferns moss roses","ferns roses","ferns moss tulips","ferns moss tulips roses roses","ferns"]
+        with patch.object(rating,"MOST_WORDS",2): made = rating.rarity(texts); s = changed(rarity=made); rating.check(s["rating"])
+        self.assertEqual(dict(postings=6,other=3,words=dict(ferns=6,moss=4)),made)      # roses stand in 3 and tulips in 2: (9+4)/5
+        count,held = rating.kept_stock(s); self.assertEqual([6,4,3,3],[count,held["moss"],held["tulips"],held["never seen"]])
+        self.assertEqual(dict(postings=1,other=0,words=dict(ferns=1)),rating.rarity(["ferns"]))
+    def test_the_counts_are_checked(self):
+        good = dict(postings=6,other=3,words=dict(ferns=6,moss=4)); rating.check(changed(rarity=good)["rating"])
+        for bad in (None,[],{},dict(good,more=1),dict(good,postings=0),dict(good,postings=True),dict(good,postings="6"),dict(good,other=7),dict(good,other=-1),dict(good,other=1.5),dict(good,words=[]),dict(good,words={}),
+            dict(good,words=dict(ferns=7)),dict(good,words=dict(ferns=0)),dict(good,words=dict(ferns=1.0)),dict(good,words={"Two words":1})):
+            with self.subTest(bad), self.assertRaisesRegex(ValueError,"rating.rarity"): rating.check(changed(rarity=bad)["rating"])
+        with patch.object(rating,"MOST_WORDS",1), self.assertRaisesRegex(ValueError,"1 to 1 words"): rating.check(changed(rarity=good)["rating"])
+
 class Resumes(unittest.TestCase):
     """RATE-6."""
     def test_only_words_and_how_often(self):

@@ -9,6 +9,10 @@
                                                        after --leave-out, such as your name and town, are not counted.
                                                        A kind not named keeps its counts. Make them again after changing
                                                        the lists of skills (JOB-09)
+  python job_search_import.py COPY.db --rarity FILE.json
+                                                       put into FILE's rating part in how many of the older app's postings
+                                                       each word stands, so that Atlas weighs words as that app does. Sends
+                                                       nothing. Save the file afterwards with --settings and --url (JOB-09)
   python job_search_import.py COPY.db --compare-ratings FILE.json
                                                        rate the copy's postings with these settings beside the older
                                                        app's rating by rules, and print how far apart they are. Sends
@@ -244,17 +248,39 @@ def private_settings(path):
     except (ValueError,RecursionError) as error: raise Problem(f"The settings cannot be used. {error}") from None
 
 # ---- The rating of postings (JOB-09)
-def resume_counts(path,resumes,leave_out):
-    """Put the word counts of the resumes into the settings file. The file is written only when the result can be used,
-    and in one step, so that it is never half written. The resumes stay as they are."""
+def opened(path):
+    """(the settings file, what it holds, its rating part), to put something into that part."""
     try:
         path = Path(path).resolve()      # a link stays a link, and the file it points to is written
         settings = job_records.loaded(path.read_text(encoding="utf-8-sig"))
     except OSError as error: raise Problem(f"The settings cannot be read: {error.strerror or type(error).__name__}") from None
     except ValueError as error: raise Problem(f"The settings cannot be used. {error}") from None
     part = isinstance(settings,dict) and settings.get("rating")
-    listed = lambda name:[t for t in part.get(name) or () if isinstance(t,str)] if isinstance(part.get(name) or [],list) else []
     if not isinstance(part,dict) or not isinstance(part.get("families"),dict): raise Problem("The settings have no rating part to put the word counts in")
+    return path,settings,part
+def written(path,settings):
+    """Write the settings file only when it can be used, and in one step, so that it is never half written."""
+    new = None
+    try:
+        text = json.dumps(settings,indent=1,ensure_ascii=False)
+        job_records.settings(text); rating.check(settings["rating"])
+        with tempfile.NamedTemporaryFile("w",encoding="utf-8",dir=path.parent,prefix=path.name+".",delete=False) as f: new = Path(f.name); f.write(text)
+        shutil.copymode(path,new); os.replace(new,path); new = None
+    except OSError as error: raise Problem(f"The settings could not be written: {error.strerror or type(error).__name__}") from None
+    except UnicodeError: raise Problem("The settings could not be written: they hold broken text") from None
+    except (ValueError,RecursionError) as error: raise Problem(f"The settings cannot be used, so the file was left as it was. {error}") from None
+    finally:
+        if new: new.unlink(missing_ok=True)
+def rarity_counts(copy,path):
+    """Put into the settings file how rare each word is among the postings the older app rates by: active, each once."""
+    path,settings,part = opened(path)
+    texts = (r[0] or "" for r in copy.c.execute("SELECT description FROM jobs WHERE active=1 AND duplicate_of IS NULL"))
+    part["rarity"] = made = rating.rarity(texts); copy.unchanged(); written(path,settings)
+    print(f"{made['postings']} postings counted, {len(made['words'])} different words kept. Any other word counts as standing in {made['other']}")
+def resume_counts(path,resumes,leave_out):
+    """Put the word counts of the resumes into the settings file. The resumes stay as they are."""
+    path,settings,part = opened(path)
+    listed = lambda name:[t for t in part.get(name) or () if isinstance(t,str)] if isinstance(part.get(name) or [],list) else []
     counted = {}
     for given in resumes:
         kind,_,name = given.partition("=")
@@ -269,24 +295,16 @@ def resume_counts(path,resumes,leave_out):
         counted[kind] = rating.counts(text,leave_out,[*listed("skills"),*listed("common_skills")])
         if not any(counted[kind].values()): raise Problem(f"The resume for {kind} has no words to count")
     part["resumes"] = {**(part["resumes"] if isinstance(part.get("resumes"),dict) else {}),**counted}
-    new = None
-    try:
-        written = json.dumps(settings,indent=1,ensure_ascii=False)
-        job_records.settings(written); rating.check(part)
-        with tempfile.NamedTemporaryFile("w",encoding="utf-8",dir=path.parent,prefix=path.name+".",delete=False) as f: new = Path(f.name); f.write(written)
-        shutil.copymode(path,new); os.replace(new,path); new = None
-    except OSError as error: raise Problem(f"The settings could not be written: {error.strerror or type(error).__name__}") from None
-    except UnicodeError: raise Problem("The settings could not be written: they hold broken text") from None
-    except (ValueError,RecursionError) as error: raise Problem(f"The settings cannot be used, so the file was left as it was. {error}") from None
-    finally:
-        if new: new.unlink(missing_ok=True)
+    written(path,settings)
     for kind,held in counted.items(): print(f"The resume for {kind}: {sum(1 for n in held.values() if n)} different words counted")
 def compare(copy,given):
     """JOB-09 RATE-7. Only counts are printed, and nothing is sent or saved."""
     if wrong := rating.problem(given): raise Problem(wrong)
     if not any(given["rating"].get("resumes",{}).values()): print("The settings have no word counts of a resume, so closeness, experience gaps and missing skills are left out")
     postings = {p["id"]:p for p in copy.rows("postings")}
-    stock = rating.stock(p["description"] for p in postings.values() if p["active"] and not p["duplicate_of"])
+    stock = rating.kept_stock(given)
+    print("Words weighed by the counts in the settings" if stock else "Words weighed by the postings taken from the copy, as the settings have no counts of the older app's")
+    if not stock: stock = rating.stock(p["description"] for p in postings.values() if p["active"] and not p["duplicate_of"])
     lessons,now = rating.lessons(copy.rows("passes")),datetime.now(timezone.utc)
     verdicts,parts,unread = {},{},0
     for row in copy.rows("ratings"):
@@ -311,6 +329,7 @@ def run(chosen):
     if (chosen.resume or chosen.leave_out) and not (chosen.settings and chosen.resume): raise Problem("--resume and --leave-out go with --settings, and --leave-out with --resume")
     if chosen.resume and not chosen.leave_out: raise Problem("Name the words that must not be counted, such as your name and town, with --leave-out")
     if chosen.compare_ratings and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
+    if chosen.rarity and (not chosen.copy or chosen.url or chosen.compare_ratings): raise Problem("--rarity goes with a copy alone. Save the file afterwards with --settings and --url")
     if chosen.searches:
         given = private_searches(chosen.searches)
         unread = {}
@@ -332,6 +351,7 @@ def run(chosen):
         with client as http: print(save_settings(given,http,token,chosen.replace_settings))
         return
     with closing(Copy(chosen.copy)) as copy:
+        if chosen.rarity: return rarity_counts(copy,chosen.rarity)
         if chosen.compare_ratings: return compare(copy,private_settings(chosen.compare_ratings))
         print("To take: "+", ".join(f"{n} {kind}" for kind,n in copy.counts.items())+f". {copy.size:,} bytes in {copy.parts} parts. Every row was checked")
         print(f"The older app last wrote in this copy at {copy.as_of}")
@@ -350,7 +370,7 @@ def main(argv=None):
     what = p.add_mutually_exclusive_group(required=True)
     what.add_argument("copy",nargs="?"); what.add_argument("--settings",metavar="FILE"); what.add_argument("--searches",metavar="FILE",nargs="+")
     p.add_argument("--url"); p.add_argument("--update",action="store_true"); p.add_argument("--replace-settings",action="store_true"); p.add_argument("--replace-searches",action="store_true")
-    p.add_argument("--resume",metavar="KIND=FILE",nargs="+"); p.add_argument("--leave-out",metavar="WORD",nargs="+"); p.add_argument("--compare-ratings",metavar="SETTINGS")
+    p.add_argument("--resume",metavar="KIND=FILE",nargs="+"); p.add_argument("--leave-out",metavar="WORD",nargs="+"); p.add_argument("--compare-ratings",metavar="SETTINGS"); p.add_argument("--rarity",metavar="SETTINGS")
     try: run(p.parse_args(argv))
     except httpx.InvalidURL: print("That is not an address",file=sys.stderr); return 1
     except Problem as error: print(error,file=sys.stderr); return 1
