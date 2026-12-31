@@ -1,0 +1,3 @@
+- **This project is private, so GitHub does not check it.** Run `python verify.py` on the last commit before each merge and put its result in the pull request. Without that result the change is not checked.
+- Do not add a GitHub workflow. In a private repository it uses minutes that can cost money.
+- Write as if the project were public. It can then become public later, which needs the owner's yes and a fresh history.

@@ -3,10 +3,12 @@
   python process/copies.py          say what differs. Exit code 1 if anything does
   python process/copies.py --write  copy each original over its copy
 """
-import hashlib, shutil, subprocess, sys
+import hashlib, shutil, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from files import ROOT, files
+
 COPIES = {
     "bridge/finance.py":"finance/finance.py",
     "bridge/gig-core.js":"gigcheck/core.js",
@@ -20,20 +22,6 @@ COPIES = {
     "atlas/adapters/jobsearch/example_searches.json":"jobs/example_searches.json",
     "atlas/rules.py":"process/rules.py",
 }
-SKIP = {".git","__pycache__","node_modules",".venv"}
-
-
-def files(root):
-    """The files in Git, or every file when this is an unpacked copy without Git."""
-    try:
-        done = subprocess.run(["git","ls-files","-z","--cached","--others","--exclude-standard"],cwd=root,capture_output=True)
-        # A folder inside some other repository is not this one.
-        top = subprocess.run(["git","rev-parse","--show-toplevel"],cwd=root,capture_output=True,text=True)
-        if done.returncode==0 and Path(top.stdout.strip()).resolve()==Path(root).resolve():
-            return sorted({root/n for n in done.stdout.decode("utf8").split("\0") if n})
-    except OSError:
-        pass
-    return [p for p in sorted(root.rglob("*")) if not SKIP&set(p.relative_to(root).parts) and not any(x in p.name for x in (".db",".env"))]
 
 
 def differences(root=ROOT):

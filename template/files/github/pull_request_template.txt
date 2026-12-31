@@ -1,0 +1,7 @@
+**In one line** — What can the owner do now, or what is fixed?
+
+**Small or large?** By the rule in AGENTS.md. For a large change, name its checks in SPEC.md and who read it a second time.
+
+**Checked** — What was run on which commit, and what came out. Say what was skipped.
+
+**Undo** — How to go back, and what happens to data.
