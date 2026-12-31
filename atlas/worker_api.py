@@ -15,6 +15,7 @@ def tables(c):
       leased_revision INTEGER NOT NULL, expires REAL NOT NULL, status TEXT NOT NULL,
       attempt INTEGER NOT NULL, started REAL NOT NULL)""")
     upgrade(c)
+    c.execute("CREATE INDEX IF NOT EXISTS leases_of_task ON worker_leases(task,attempt)")      # asked for every job shown
 def upgrade(c):
     """Before POOL-01 one index allowed a single lease in all. It goes only once every active lease is known to be sound.
     The caller's transaction covers this, so a refusal leaves the database as the older version wrote it."""

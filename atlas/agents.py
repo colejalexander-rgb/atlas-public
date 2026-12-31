@@ -64,7 +64,8 @@ class Coordinator:
         self.s,self.repo,self.worker,self.reviewer,self.modes,self.ttl = server,repo and Path(repo),worker,reviewer,modes,ttl
     def look(self,id):
         d = self.s.ok("overview"); held = next((l for l in d["pool"]["leases"] if l["task"]==id),None)
-        t = next(t for t in d["tasks"] if t["id"]==id)
+        t = next((t for t in d["tasks"] if t["id"]==id),None)
+        if not t: return None,[],("done","Closed long ago, or not in Atlas")
         return t,[a for a in d["attempts"] if a["task"]==id],next_step(t,d["providers"],d["controls"],time.time(),held,d["fuel"])
     def lacks(self,task):
         """Why this computer cannot do a job, or None."""

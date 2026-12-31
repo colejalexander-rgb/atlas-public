@@ -34,7 +34,7 @@ def of(c,agent,version):
         FROM opinions o JOIN tasks t ON t.id=o.task JOIN task_reviews r ON r.task=o.task AND r.number=o.number WHERE o.agent=? AND o.version=? ORDER BY o.seq""",(agent,version)).fetchall()]
 def waiting(c):
     """Opinions the loop may start, the oldest first."""
-    return [dict(seq=s,agent=a,version=v,task=t,title=title,number=n,max_seconds=core.task(c,t)["max_seconds"]) for s,a,v,t,title,n in
+    return [dict(seq=s,agent=a,version=v,task=t,title=title,number=n,project=(of_ := core.task(c,t))["project"],max_seconds=of_["max_seconds"]) for s,a,v,t,title,n in
         c.execute("SELECT o.seq,o.agent,o.version,o.task,t.title,o.number FROM opinions o JOIN tasks t ON t.id=o.task WHERE o.verdict IS NULL AND o.dropped IS NULL ORDER BY o.seq").fetchall() if starts(c,s)<MOST]
 def open_one(c,seq):
     row = c.execute("SELECT agent,version,task,number,verdict FROM opinions WHERE seq=?",(seq,)).fetchone() or fail(404,"No such opinion")

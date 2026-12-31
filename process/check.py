@@ -100,6 +100,7 @@ SPECS = {
     'process/specs/JOB-08.md': ('caba55c1e96b', 'JOB-08 v1', {'MATCH-1','MATCH-2','MATCH-3','MATCH-4','MATCH-5','MATCH-6'}),
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),
     'process/specs/SAFARI-01.md': ('c740b48f55b8', 'SAFARI-01 v1', {'SAF-1','SAF-2','SAF-3','SAF-4','SAF-5','SAF-6'}),
+    'process/specs/SPEED-01.md': ('6ef0d81b2e45', 'SPEED-01 v1', {'SPEED-1','SPEED-2','SPEED-3','SPEED-4','SPEED-5','SPEED-6','SPEED-7'}),
     'process/specs/DEPS-01.md': ('9d8545a7911b', 'DEPS-01 v1', {'UPD-1','UPD-2','UPD-3','UPD-4','UPD-5','UPD-6'}),
     'process/specs/UPDATE-01.md': ('5dbb9aadb2cb', 'UPDATE-01 v1', {'FRESH-1','FRESH-2','FRESH-3','FRESH-4','FRESH-5','FRESH-6','FRESH-7','FRESH-8','FRESH-9'}),
     'process/specs/REF-01.md': ('6801a4c6a4b9', 'REF-01 v1', {'REF-1','REF-2','REF-3','REF-4','REF-5'}),

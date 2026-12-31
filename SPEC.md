@@ -193,6 +193,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [TEAM-02](process/specs/TEAM-02.md) | A real AI's run, check and use read as real, and are counted apart from the pretend one's | TEAM-01. Before any agent runs unattended |
 | [ADVISE-01](process/specs/ADVISE-01.md) | Agents and the owner ask two costly AIs a few saved questions a week, inside limits the owner sets | Cole's yes of 30 December. TEAM-01, CHAT-01. The owner's sign-in and yes before the first real question |
 | [SAFARI-01](process/specs/SAFARI-01.md) | Every section and app holds in Safari's engine at iPhone size, dark and light, and a check on each pull request keeps it so. It is not a real iPhone | The owner's look on the iPhone |
+| [SPEED-01](process/specs/SPEED-01.md) | Atlas opens and saves as quickly after years of use as in its first month: the page gets every open job and only the newest closed ones, and the rest at a press | The owner's agreement of 30 December |
 
 ## LOC-01 v1
 

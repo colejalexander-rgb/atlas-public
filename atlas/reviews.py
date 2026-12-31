@@ -25,10 +25,6 @@ def setup(c,id,needed,wait):
 def separate(scopes):
     if "review" in scopes and {"task","worker"}&set(scopes): fail(422,SPLIT)
 
-def listing(c):
-    keys = ("task","number","reviewer","verdict","commit","evidence","at","agent","real")
-    return [dict(zip(keys,r)) for r in c.execute("""SELECT task,number,reviewer,verdict,commit_id,evidence,at,agent,
-        coalesce((SELECT real FROM task_checks k WHERE k.task=r.task AND k.number=r.number AND k.agent=r.agent AND k.reviewer=r.reviewer AND k.opinion IS NULL ORDER BY seq DESC LIMIT 1),0) FROM task_reviews r ORDER BY task,number""")]
 def verdict(c,id,number):
     row = c.execute("SELECT verdict FROM task_reviews WHERE task=? AND number=?",(id,number)).fetchone()
     return row and row[0]

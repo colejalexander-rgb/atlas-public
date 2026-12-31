@@ -107,7 +107,7 @@ class Loop:
         what,task,agent,why = pick(d,w if w["active"] else None,time.time(),self.checker,{k:v[1] for k,v in self.failed.items() if v[0]>clock},self.failed,self.checks,lambda t:lacks.get(t["id"]))
         if what=="wait": return what,why
         if what=="opinion":
-            self.now = name(task); brought = c.bring(task["task"],task["number"]) if any(t["id"]==task["task"] and t.get("project") for t in d["tasks"]) else None
+            self.now = name(task); brought = c.bring(task["task"],task["number"]) if task.get("project") else None
             c.s.ok(f"opinions/{task['seq']}/begin",dict(provider=agent["runs_on"],hold=self.hold,**self.model(agent["id"],task["version"])),token=c.reviewer)
             verdict,said = c.read(task["task"],task["number"],task["title"],agent["runs_on"],agent["id"],task["version"],task["max_seconds"],brought)
             c.s.ok(f"opinions/{task['seq']}/say",dict(verdict=verdict,evidence=said[:400],hold=self.hold),token=c.reviewer)

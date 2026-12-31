@@ -26,16 +26,12 @@ def samples():
     return dict(simulated=True, shifts=count, replay_added=replay,
                 bank_entries=bank, totals=totals, job=vars(job))
 
-def usage(attempts):
-    groups = {}
-    for row in attempts:
-        group = groups.setdefault((row["provider"], bool(row["simulated"])), [])
-        group.append(row)
-    def total(rows, key):
-        values = [r[key] for r in rows]
-        return None if None in values else sum(values)
-    return [dict(provider=name, simulated=simulated, attempts=len(rows),
-                 passed=sum(r["outcome"] == "passed" for r in rows),
-                 **{key: total(rows, key) for key in
-                    ("fresh_tokens","cached_tokens","output_tokens","duration_ms")})
-            for (name, simulated), rows in sorted(groups.items())]
+def usage(c):
+    """Every attempt, added up by provider, with what a real program did apart from what the pretend one did. A total with one unknown part is unknown."""
+    keys = ("fresh_tokens","cached_tokens","output_tokens","duration_ms")
+    names = ("provider","simulated","attempts","passed",*keys)
+    # SQLite refuses a sum past 64 bits, and one absurd count would then stop the whole page. Two halves always fit.
+    rows = c.execute(f"""SELECT provider,simulated,count(*),sum(outcome='passed'),{','.join(f"CASE WHEN count({k})=count(*) THEN sum({k}>>32) END,sum({k}&4294967295)" for k in keys)}
+        FROM attempts GROUP BY provider,simulated ORDER BY provider,simulated""")
+    whole = lambda high,low: None if high is None else (high<<32)+low
+    return [dict(zip(names,(r[0],bool(r[1]),*r[2:4],*(whole(*r[i:i+2]) for i in range(4,len(r),2))))) for r in rows]
