@@ -123,7 +123,7 @@ async function loadDraftSettings(){
  catch(e){if(current===session&&mine===drafts.reads&&!drafts.me)box.replaceChildren(el('p','Drafting could not be read. '+e.message),jobRowOf(jobButton('Try again',loadDraftSettings,'drafting again')));return false}
  if(current!==session||mine!==drafts.reads)return
  const f=drafts.me;if(!f||f.read()===f.first&&f.revision!==me.revision)drafts.me=draftFacts(me)
- const limits=drafts.limits;if(!limits||limits.read()===limits.first)drafts.limits=draftLimits(s)
+ const limits=drafts.limits;if(!limits||limits.read()===limits.first&&limits.revision!==s.revision)drafts.limits=draftLimits(s)
  drawDraftSettings(s)
 }
 function drawDraftSettings(s){
