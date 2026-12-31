@@ -1,12 +1,12 @@
 # Human Read-Me
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 These pages explain Atlas in everyday language. They are for anyone who wants to understand the project, try it or help shape it without writing code.
 
 **In one sentence:** Atlas is a private project that will give you one web page for your home computers, your small apps and the work your AI assistants do.
 
-**Where it stands on 30 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. No older app is replaced yet.
+**Where it stands on 31 December 2026:** Atlas runs on your Windows desktop, and your phone can open it privately. It can keep a copy of your Finance, Job Search and GigCheck records, and once you switch it on, Finance can update itself from your bank. A lot was built in the night to 31 December, and it waits for your yes before it goes on the desktop. No older app is replaced yet.
 
 <!-- separate pages only -->
 **Prefer one file?** Everything is also in [Complete-Guide.md](Complete-Guide.md). [Complete-Guide.html](Complete-Guide.html) is the same guide as a web page: click **Download raw file** on GitHub, then open it. It works offline.
@@ -17,10 +17,10 @@ These pages explain Atlas in everyday language. They are for anyone who wants to
 | I want to... | Read | Time |
 |---|---|---|
 | Understand what this is | [1. What Is Atlas?](1-What-Is-Atlas.md) | 6 minutes |
-| Open Atlas and click around | [2. Using Atlas](2-Using-Atlas.md) | 10 minutes, plus setup |
-| Know what each app does | [3. Your Apps](3-Your-Apps.md) | 8 minutes |
-| See how it runs at home, and what is left to do there | [4. Home Setup](4-Home-Setup.md) | 7 minutes |
-| Know what is finished | [5. Progress So Far](5-Progress-So-Far.md) | 4 minutes |
+| Open Atlas and click around, or look up one page of it | [2. Using Atlas](2-Using-Atlas.md) | 10 minutes to start. All of it takes about 40 |
+| Know what each app does | [3. Your Apps](3-Your-Apps.md) | 14 minutes |
+| See how it runs at home, and what is left to do there | [4. Home Setup](4-Home-Setup.md) | 9 minutes |
+| Know what is finished | [5. Progress So Far](5-Progress-So-Far.md) | 10 minutes |
 | Know what comes next, and what is waiting for me | [6. Roadmap](6-Roadmap.md) | 5 minutes |
 | Suggest an idea, report a problem or approve a change | [7. How To Contribute](7-How-To-Contribute.md) | 8 minutes |
 | Look up a word | [8. Glossary](8-Glossary.md) | As needed |

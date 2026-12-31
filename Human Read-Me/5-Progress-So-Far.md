@@ -1,6 +1,6 @@
 # Progress so far
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page tells you what has been built, how well it has been checked, and what has not been proven.
 
@@ -8,10 +8,11 @@ This page tells you what has been built, how well it has been checked, and what 
 
 - **Built:** Atlas and its companion parts exist and work together on made-up data.
 - **Checked:** the automatic tests pass. That includes the tests that open Atlas in a real web browser.
-- **At home:** Atlas runs on your Windows desktop, and you have signed in from your phone with Face ID.
-- **Your records:** Finance, Job Search and GigCheck have pages that can show your own records, once a copy is brought over.
+- **At home:** Atlas runs on your Windows desktop, in the version of the evening of 30 December 2026. You have signed in from your phone with Face ID.
+- **Not on your desktop yet:** everything built in the night to 31 December. It waits for your yes. [The list is below](#built-in-the-night-to-31-december-2026).
+- **Your records:** Finance, Job Search, GigCheck and Burble have pages that can show your own records, once a copy is brought over.
 - **Live data:** Finance can update itself from the bank, and Job Search can fetch new postings, once you switch each on.
-- **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works for Atlas's agents.
+- **Not done:** none of the older apps is replaced, no lamp is connected, and no AI works in Atlas by itself. Claude did one trial job, started by hand.
 - **Waiting for you:** see [what is waiting for you](6-Roadmap.md#what-is-waiting-for-you).
 
 ## Four different kinds of "done"
@@ -23,7 +24,7 @@ A change can be further along in one way than another, so these pages keep them 
 | Built and tested | The code exists and passes its tests on made-up data | **Yes** |
 | Merged | It is part of the main version on GitHub | **Yes** |
 | Accepted | You looked at it and said yes | **Not recorded for any feature** |
-| Live | It runs at home with real data and has been seen working there | **Not yet.** It is installed, but it replaces no older app and still needs its checks |
+| Live | It runs at home with real data and has been seen working there | **In part.** Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
 
 ## What was built, in order
 
@@ -86,30 +87,79 @@ Each group arrived through pull requests, which are proposed changes. The ones l
 | 135, 136 and 137 | Small fixes: the history no longer fills with signs of life, and a restore test counts only once its date has come |
 | 138 | Every document describes Atlas on the desktop, without a second computer |
 
-Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes. Then an installed copy that shows only real things, the computer's state and backup age on Status, a comparison of the job search with the older app, and bringing back one app from a backup. Then alerts to the iPhone, Atlas's own timed jobs on Services, its own ratings for fetched postings, the resale test page and a chart of lines of code. Bringing back one app had not been tried on Windows on 30 December 2026.
-
 Numbers that are missing here were small fixes, were closed without being used, or are to-do items. GitHub numbers its to-do items, called issues, in the same series.
+
+### In the public repository, on 30 December 2026
+
+All of this is on your desktop. The numbers start again at 1 there.
+
+| Pull requests | What they added |
+|---|---|
+| 5 | GitHub's checks take about two minutes instead of about six |
+| 8, 10, 11, 13 and 16 | The list of open changes under Development |
+| 4 and 7 | Burble's page, and your list of drop zones |
+| 12, 14, 18, 19 and 20 | Live bank data, bills, budget and how long the cash lasts, and changing your finance records |
+| 17, 21 and 43 | Changing a job decision, and Atlas fetching new postings itself |
+| 26, 29, 41, 53 and 59 | Atlas's own ratings for the postings it finds |
+| 27, 36 and 39 | An installed Atlas that shows only real things, the resale test page and a chart of lines of code |
+| 28, 30 and 34 | The computer's state and backup age on Status, Atlas's own timed jobs on Services, and a comparison of the job search with the older app |
+| 40 | Bringing back one app from a backup. It had not been tried on Windows on 30 December 2026 |
+| 25, 42 and 60 | Alerts to the iPhone |
+| 37, 51 and 58 | One private memory that Claude and ChatGPT share |
+| 55 and 65 | A guarded way for an agent in its sealed container to reach one AI company, tried with a stand-in |
+| 50, 54, 57, 61, 62, 64, 66 and 68 | The Orbit redesign: Today first, agents by topic, how a feature hangs together, and agents beside an app |
+
+### Built in the night to 31 December 2026
+
+**None of this is on your desktop yet.** Nearly all of it was tried on made-up data only.
+
+| Pull requests | What they add |
+|---|---|
+| 69 and 98 | Job Search picks at most five jobs a day, shows them one at a time and shows where each application stands |
+| 107, 113 and 117 | Your limits changed on the page, one page to get ready to apply, and adding a job you found yourself |
+| 119, 125 and 126 | Interviews and offers, which applications get answers, and jobs that are listed again |
+| 128 | Where Atlas looks: employers and search words changed on the page. It comes with the update after the next one |
+| 74, 96 and 120 | Nine more kinds of employer sites are read, and closed jobs leave the list |
+| 93 | A look-only check that nothing you decided in the older Job Search app is missing |
+| 81, 100 and 105 | Finance shows what is left per day, the run rate, each day's spending and what you kept in each month |
+| 99, 106 and 111 | Subscriptions, price rises and charges that are easy to forget |
+| 110 and 115 | When each loan is paid off, and loans you add yourself |
+| 118 and 127 | After a bank was away Finance gets the weeks it missed, without counting a purchase twice |
+| 72, 88, 91 and 102 | One page for income experiments, with government surplus auctions as the second one |
+| 86 | Links to Burble's live load boards |
+| 82, 101, 114 and 116 | Agents can work on named projects, each with its own model. Two advisors can answer hard questions. What an agent changed is shown in full. Only the pretend AI runs |
+| 67 and 70 | What Claude's own program needs to do one job started by hand, and the record of the first such job |
+| 84 | A new project starts from a template with one command |
+| 94 | The count of lines of code follows GitHub |
+| 85, 92, 95, 109, 112, 121, 122 and 123 | The code tidied into smaller parts, ten faults of the page fixed, every page checked in the engine of Safari, and Atlas still quick with years of data |
+| 71, 77, 78 and 83 | GitHub proposes newer versions of the outside code, and nothing changes until one is merged |
+| 73, 75, 76, 80, 87, 89, 97, 104 and 129 | Things that are ready and stay off until you say yes: [the list](6-Roadmap.md#ready-and-off-until-you-say-yes) |
+
+The numbers that are missing in both tables were guides, plans and small fixes.
 
 ## How well it has been checked
 
-**On your desktop and phone.** On 29 and 30 December Atlas ran on your Windows desktop. Your phone opened it privately, a cancelled sign-in was refused, and Face ID and Windows Hello both worked. Your older apps kept running.
+**On your desktop and phone.** Since 29 December Atlas has run on your Windows desktop. Your phone opened it privately, a cancelled sign-in was refused, and Face ID and Windows Hello both worked. Your older apps kept running.
 
-**Automatic tests.** On 30 December all 50 groups of tests passed on a Linux computer in the cloud, with made-up data. They include opening Atlas in a real web browser. None of the browser tests has run on Windows or a phone.
+**Automatic tests.** On 31 December all 56 groups of tests passed on GitHub's computers, with made-up data, and so did the 49 that open Atlas in a real web browser. One more opens every page at iPhone size in the engine that Safari uses. That is close to an iPhone, but it is not one. None of the browser tests has run on Windows or a phone.
 
 **On GitHub.** GitHub repeats the tests on every pull request, including the ones that open Atlas in a web browser. It also builds the sealed box that Atlas runs in and starts it with the desktop's own settings.
+
+**A rehearsal of the next update.** On 31 December the next update was practised on a computer in the cloud, with the desktop's own settings and made-up records. Atlas was away for 31 seconds, every record was the same afterwards, and going back to the earlier version worked too. It has not been tried on Windows.
 
 **A practice move.** On 29 December Atlas was installed on a simulated Linux computer from start to finish, and a backup was restored there. It shows that Atlas can move to another computer if you ever want that.
 
 **A second opinion.** ChatGPT reviewed pull requests 21 to 29 and found three real problems, which Claude fixed. Separate Claude sessions then rechecked those fixes and other changes that had not been reviewed, and found more problems. One was that some private Google links could still get into the shared development records, so every Google address is now refused there.
 
-**The gap that remains.** The same AI model wrote and rechecked the 28 December fixes, so that is not an independent review. A review by ChatGPT is still open.
+**The gap that remains.** Since then a second Claude session reads every large or risky change before it is merged. It finds real faults, but it is the same AI model that wrote the change, so that is not an independent review. ChatGPT's last look, on 30 December, was at the older private copy. A review of today's code by another AI is still open.
 
 ## What nobody knows yet
 
 These cannot be answered from the cloud. They need your devices.
 
 - Whether Atlas ever slows down your games.
-- How well the new app pages suit you on your own phone.
+- How well the new app pages suit you on your own phone, and with your own records.
+- Whether the things that are ready and off work with the real services, such as LinkedIn, Google Drive or your AI accounts.
 - Whether real lights, a TV or a radio receiver work with it.
 
 What has been tried on your own computer is written in your private notes, with dates.
