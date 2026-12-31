@@ -1,0 +1,90 @@
+"""What a Product Owner is told about its area, and nothing else (OWNER-01).
+
+SENT names every field that may go to a provider. pick() lets nothing else through, whatever a function here hands it. The owner
+says yes to this list. mark() stands for it, so a new field, or a new RULE after any other change of what is sent, ends that yes.
+It only reads.
+"""
+import hashlib, json
+from collections import Counter
+from datetime import datetime, time as clock, timezone
+from zoneinfo import ZoneInfo
+import advisors, briefs, core, job_day, job_list, screen
+from job_store import lead, words_of
+
+RULE = 1              # raise it when the same fields come to mean more than before
+POSTINGS = 40         # new postings in one run, the best rated first
+OPENING = 1200        # characters of a posting's own text
+SHORT = 200           # and of any other field
+MOST = 60_000         # characters of everything about the area
+SKILLS = 40
+AREAS = {"job-search":"Job Search"}
+# area: {part: (what it is, {field: what the owner reads about it})}
+SENT = {"job-search":{
+    "numbers":("How many there are",{"new":"new postings worth a look","left_out":"new postings that did not fit in. The best rated go first, and these are not told later","open":"open applications","applied":"applications in all","answered":"applications that got an answer","offers":"offers"}),
+    "skills":("Skills summary",{"words":"skills your resume and the postings have in common, as single words or phrases"}),
+    "postings":("New postings since the last time",{"title":"title","company":"employer","place":"place","pay":"pay, as your list shows it","mode":"on site, hybrid or remote","seen":"day it was first seen","years":"years of experience it asks for","has":"skills it asks for that you have","lacks":"skills it asks for that you may lack","text":"the first 1,200 characters of its text, except for a job you typed in yourself"}),
+    "applications":("Applications and saved postings that are open",{"title":"title","company":"employer","stage":"stage","next_day":"day of the next step","due":"whether something is due","silent":"days without news"}),
+    "chosen":("What the person decided since the last time",{"title":"title","company":"employer","choice":"your choice, without the reason"})}}
+
+OWN = ("What it wrote itself",["its notes from last time","once a week the titles of its earlier tickets, and whether you approved them"])
+
+def mark(area): return hashlib.sha256(core.stringify([RULE,OWN,SENT[area]]).encode()).hexdigest()[:16]
+def told(area): return [dict(part=what,fields=list(fields.values())) for what,fields in SENT[area].values()]+[dict(part=OWN[0],fields=OWN[1])]
+def plain(value,most):
+    text = briefs.lines(advisors.clean(str(value)))
+    if screen.hidden(text): return "(left out: it looks like it holds a password or key)"
+    return text if len(text)<=most else text[:most].rstrip()+" ..."
+def pick(area,part,record):
+    """The fields of the list, in its order, as text that shows all it holds."""
+    return {k:plain(record[k],OPENING if k=="text" else SHORT) for k in SENT[area][part][1] if record.get(k) not in (None,"",[])}
+def barred(text): return "\n".join("| "+line for line in text.split("\n"))
+def said(record):
+    """One line for each field. Every line of a longer text has a bar in front, so that no posting can look like the rest of what is sent."""
+    return "\n".join(f"{k}: {v}" if "\n" not in v and k!="text" else f"{k}:\n"+barred(v) for k,v in record.items())
+def today(zone): return datetime.fromtimestamp(core.now(),ZoneInfo(zone)).date()
+def morning(zone):
+    """When the owner's day began, as job_day takes it."""
+    return datetime.combine(today(zone),clock(),ZoneInfo(zone)).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+def job_search(c,zone,known,since):
+    """(what may be sent, the postings it was made from, a mark of how the applications stand). known(id) says that an earlier run was told of a posting. since: when the last good run began."""
+    every,facts = job_list.shown(c),job_day.facts(c)
+    own = job_day.job_store.saved(c)[1] or {}
+    found = [p for p in job_day.candidates(c,every,facts,own)[0] if not known(p["id"])]
+    skills = Counter(w for r in facts.values() for w in set(words_of(r["kw_hits"])))
+    typed = {id for id, in c.execute("SELECT id FROM job_own")}
+    postings = []
+    for p in found[:POSTINGS]:
+        r = facts[p["id"]]; text = c.execute("SELECT t.text FROM job_postings p JOIN job_texts t ON t.digest=p.text WHERE p.id=?",(p["id"],)).fetchone()
+        postings.append(dict(title=p["title"],company=p["company"],place=p["location"],pay=job_list.pay(p)[0],mode=r["work_mode"],seen=p["first_seen"][:10],years=r["yoe"],
+            has=", ".join(words_of(r["kw_hits"])),lacks=", ".join(words_of(r["kw_missing"])),text=text[0] if text and p["id"] not in typed else None))
+    applied,saved = job_day.standings(c,every,today(zone),morning(zone)); running = [a for a in applied if a["open"]]+saved
+    due = {s["id"]:s["kind"] for s in job_day.steps(running)}
+    words = dict(late="overdue",offer="an offer waits for an answer",today="today",quiet="no answer for a while",soon="within a week")
+    titles = {p["id"]:p for p in every}; chosen = {}
+    for job,what in c.execute("SELECT job_id,what FROM job_changes WHERE undone IS NULL AND at>=? ORDER BY id",(datetime.fromtimestamp(since,timezone.utc).isoformat(timespec="seconds") if since else "9999",)):
+        before,after,*_ = json.loads(what); p = titles.get(lead(c,job))
+        if p and after and after!=before: chosen[p["id"]] = dict(title=p["title"],company=p["company"],choice=after.replace("_"," "))
+    parts = dict(numbers=[dict(new=len(found),left_out=max(0,len(found)-POSTINGS),open=sum(a["open"] for a in applied),applied=len(applied),
+            answered=sum(any(e["status"] in job_day.ANSWERS for e in a["events"]) for a in applied),offers=sum(any(e["status"]=="offer" for e in a["events"]) for a in applied))],
+        skills=[dict(words=", ".join(w for w,_ in sorted(skills.items(),key=lambda x:(-x[1],x[0]))[:SKILLS]))],postings=postings,
+        applications=[dict(title=a["title"],company=a["company"],stage=a["status"].replace("_"," "),next_day=a["next_day"],due=words.get(due.get(a["id"])),silent=a["silent"] or None) for a in running],
+        chosen=list(chosen.values()))
+    stand = sorted((a["id"],a["status"],a["next_day"],due.get(a["id"])) for a in running)
+    return parts,[p["id"] for p in found],hashlib.sha256(core.stringify(stand).encode()).hexdigest()[:16] if stand else ""
+MAKERS = {"job-search":job_search}
+
+def make(c,area,zone,known,since):
+    """The exact text about an area, the things it tells of for the first time, and the mark of how the rest stands."""
+    parts,new,stand = MAKERS[area](c,zone,known,since)
+    chosen = {part:[x for r in parts[part] if (x := pick(area,part,r))] for part in SENT[area]}
+    def write():
+        out = [f"Today is {today(zone):%A, %d %B %Y}."]
+        for part,(what,_) in SENT[area].items(): out.append(f"=== {what} ===\n"+("\n\n".join(map(said,chosen[part])) or "None."))
+        return "\n\n".join(out)
+    text = write()
+    while len(text)>MOST:      # the longest part gives way from its end, where the least important stand
+        longest = max(chosen,key=lambda k:sum(len(said(r)) for r in chosen[k])); chosen[longest].pop()
+        if longest=="postings": chosen["numbers"][0]["left_out"] = str(int(chosen["numbers"][0]["left_out"])+1)
+        text = write()
+    return text,new,stand

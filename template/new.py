@@ -17,7 +17,7 @@ from dates import OWNER, stamped
 FILES = {"README.md":"README.md","RULES.md":"AGENTS.md","CLAUDE.txt":"CLAUDE.md","SPEC.md":"SPEC.md","DESIGN.md":"DESIGN.md","gitignore.txt":".gitignore",
          "verify.py":"verify.py","app.py":"app.py","index.html":"index.html","test_app.py":"test_app.py","github/pull_request_template.txt":".github/pull_request_template.md"}
 PUBLIC = {"github/verify.yml":".github/workflows/verify.yml","github/dependabot.yml":".github/dependabot.yml"}
-FROM_ATLAS = {".gitattributes":".gitattributes","process/files.py":"tools/files.py","process/private.py":"tools/private.py"}
+FROM_ATLAS = {".gitattributes":".gitattributes","process/files.py":"tools/files.py","process/private.py":"tools/private.py","process/shapes.py":"tools/shapes.py"}
 WHO = {"name":"Claude","email":"noreply@anthropic.com"}   # Never the owner's own address: anyone can read it in a public history.
 BLANK = re.compile(r"\{\{atlas:([a-z]+)\}\}")
 

@@ -35,7 +35,8 @@ def job_fetching(added):
         data = job_fetch.state(c)
     last,tries = data.get("last"),job_fetch.times(data)
     if not last: return added or core.now(),None,tries
-    failed = last["sources"] and not any(x["ok"] for x in last["sources"])
+    asked = [x for x in last["sources"] if x.get("asked") is not False and x.get("why")!="asked a short time ago"]      # the others say nothing of this run
+    failed = asked and not any(x["ok"] for x in asked)
     return moment(last["at"]),"Every source of the last run failed" if failed else None,tries
 def job_copy(added):
     with store(False,patient=True) as c: row = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone()

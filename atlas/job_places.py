@@ -125,6 +125,8 @@ def shown(c):
     def went(name):
         """How the last fetch went. When several sources had this name, only that it was asked is known."""
         mine = [r for r in results if r["name"]==name]
+        if len(mine)>1 and all(r.get("asked") is False for r in mine): return dict(ok=None,why=None,found=None,at=None,later=mine[0]["why"])
+        if len(mine)==1 and mine[0].get("asked") is False: return {**dict.fromkeys(("ok","why","found","at")),**(mine[0].get("before") or {}),"later":mine[0]["why"]}
         return None if not mine else {k:mine[0].get(k) for k in ("ok","why","found")} if len(mine)==1 else dict(ok=None,why=None,found=None)
     def employer(entry):
         e = job_records.Employer.model_validate(entry).model_dump(); kind = sources.kind(e)
@@ -151,7 +153,7 @@ def show(authorization:str|None=Header(None)):
 def look(req:Look,authorization:str|None=Header(None)):
     """What the board behind a link holds now, read as a fetch reads it. Kept is only that a site asked to be left alone."""
     with store(False) as c:
-        authenticate(c,authorization,"owner"); _,raw,problem = held(c); later = job_fetch.state(c).get("later",{})
+        authenticate(c,authorization,"owner"); _,raw,problem = held(c); alone = job_fetch.left_alone(job_fetch.state(c))
     if problem: fail(409,problem)
     entry,name = at_link(req.link); e = job_records.Employer.model_validate({**entry,"name":name or "x"}).model_dump()
     out = dict(site=SITES[e["ats"]],words=e["ats"]=="workday",name=name,held=listed(raw,e),found=None,whole=False,why=None)
@@ -161,14 +163,15 @@ def look(req:Look,authorization:str|None=Header(None)):
         if job_fetch._running: return dict(out,why="A fetch is running, so Atlas did not ask the site too")
         if not job_fetch.looking.acquire(blocking=False): fail(409,"Atlas is reading another link")
     try:
-        web = sources.Web(READ,{k for k,t in later.items() if core.now()<t<=core.now()+job_fetch.DAY+job_fetch.AHEAD})
+        web = sources.Web(READ,alone)
         try: jobs,whole,_ = sources.COMPANY[e["ats"]](e,web); out.update(found=len(jobs),whole=whole)
         except sources.Trouble as error: out["why"] = f"The site could not be read: {error}"
         except sources.BAD: out["why"] = "The site's answer was not readable"
         if web.asked:
             with store() as c:
                 data = job_fetch.state(c); data.setdefault("later",{}).update({k:core.now()+s for k,s in web.asked.items()}); job_fetch.keep(c,data)
-    finally: job_fetch.looking.release()
+    finally:
+        job_fetch.looking.release(); web.close()
     return out
 @router.post("")
 def change(req:Change,authorization:str|None=Header(None)):
