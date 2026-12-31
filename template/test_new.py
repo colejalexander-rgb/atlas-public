@@ -63,24 +63,28 @@ class New(unittest.TestCase):
         folder = self.made(); words = self.tmp/"words"; words.write_text("fictional works\n",encoding="utf8")
         cases = [("test_app.py",lambda t:t.replace('"ok"','"no"'),"FAILED (failures=1)"),("test_app.py",lambda t:"","NO TESTS RAN"),
                  ("note.txt",lambda t:"write to "+OWNERS,"note.txt:1 holds an email address"),(OWNERS+".txt",lambda t:"x","a file name holds an email address"),
-                 ("note.txt",lambda t:"At Fictional Works","a word from the private list"),("SPEC.md",lambda t:re.sub(r"\*Last.+\n","",t),"SPEC.md does not say when"),("page.html",lambda t:"{{name}}","page.html still has the blank")]
+                 ("note.txt",lambda t:"At Fictional Works","a word from the private list"),("SPEC.md",lambda t:re.sub(r"\*Last.+\n","",t),"SPEC.md does not say when"),("page.html",lambda t:"{{atlas:name}}","page.html still has the blank"),
+                 ("tests/test_more.py",lambda t:"import unittest\n","tests/test_more.py would not run")]
         for name,change,said in cases:
             with self.subTest(said):
-                path = folder/name; before = path.read_text("utf8") if path.exists() else None
+                path = folder/name; path.parent.mkdir(exist_ok=True); before = path.read_text("utf8") if path.exists() else None
                 path.write_text(change(before or ""),"utf8",newline="\n"); done = self.check(folder,ATLAS_PRIVATE_WORDS=str(words))
                 if before is None: path.unlink()
                 else: path.write_text(before,"utf8",newline="\n")
                 self.assertEqual(done.returncode,1); self.assertIn(said,done.stdout+done.stderr); self.assertIn("FAILED",done.stdout)
-        self.assertEqual(self.check(folder,ATLAS_PRIVATE_WORDS=str(words)).returncode,0)
+        (folder/"notes.md").write_bytes(b"# Notes\r\n\r\n*Last edited 1 May 2027.*\r\n"); (folder/"list.html").write_text("<li>{{name}}</li>")   # Ordinary work passes.
+        done = self.check(folder,ATLAS_PRIVATE_WORDS=str(words)); self.assertEqual(done.returncode,0,done.stdout); self.assertIn("All checks passed",done.stdout)
+        with (folder/"test_app.py").open("a") as tests: tests.write("\n"+"@unittest.skip('later')\nclass Later(unittest.TestCase):\n    def test_later(self): pass\n")
+        self.assertIn("Passed, but 1 skipped",self.check(folder).stdout)
 
     def test_refused_and_nothing_made(self):
         """DEV-19, DEV-21."""
-        full = self.tmp/"full"; full.mkdir(); (full/"mine.txt").write_text("keep"); run("git","init","-q",str(self.tmp/"other"))
+        full = self.tmp/"full"; full.mkdir(); (full/"mine.txt").write_text("keep"); run("git","init","-q",str(self.tmp/"other")); (self.tmp/"broken"/".git").mkdir(parents=True)   # Git does not answer for the last one.
         for folder,more,said in ((self.tmp/"a",{"kind":None},"--public"),(self.tmp/"a",{"name":"<b>"},"--name"),(self.tmp/"a",{"outcome":" "},"--outcome"),
-                                 (full,{},"already holds something"),(full/"mine.txt",{},"already holds something"),(self.tmp/"other"/"deep"/"a",{},"inside another repository")):
+                                 (full,{},"already holds something"),(full/"mine.txt",{},"already holds something"),(full/"mine.txt"/"a",{},"is a file"),(self.tmp/"broken"/"a",{},"inside another repository"),(self.tmp/"other"/"deep"/"a",{},"inside another repository")):
             with self.subTest(said,folder=folder.name):
                 done = start(folder,**more); self.assertNotEqual(done.returncode,0); self.assertIn(said,done.stderr)
-        self.assertEqual({p.name for p in self.tmp.iterdir()},{"full","other"}); self.assertEqual([p.name for p in full.iterdir()],["mine.txt"]); self.assertEqual([p.name for p in (self.tmp/"other").iterdir()],[".git"])
+        self.assertEqual({p.name for p in self.tmp.iterdir()},{"full","other","broken"}); self.assertEqual([p.name for p in full.iterdir()],["mine.txt"]); self.assertEqual([p.name for p in (self.tmp/"other").iterdir()],[".git"])
 
     def test_private_text_in_the_outcome_is_not_committed(self):
         """DEV-21."""
@@ -89,11 +93,12 @@ class New(unittest.TestCase):
 
     def test_the_owners_address_stays_out(self):
         """DEV-22."""
-        config = self.tmp/"config"; config.write_text(f"[user]\n\tname = Someone\n\temail = {OWNERS}\n")
+        config = self.tmp/"config"; ignored = self.tmp/"ignored"; ignored.write_text("CLAUDE.md\n.github/\n"); config.write_text(f"[user]\n\tname = Someone\n\temail = {OWNERS}\n[author]\n\temail = {OWNERS}\n[core]\n\texcludesFile = {ignored.as_posix()}\n")
         theirs = {"GIT_CONFIG_GLOBAL":str(config)}
         folder = self.made(**theirs,GIT_AUTHOR_EMAIL=OWNERS,GIT_COMMITTER_EMAIL=OWNERS)
         run("git","commit","-q","--allow-empty","-m","later",cwd=folder,**theirs)
         self.assertEqual(run("git","log","--format=%an %ae %cn %ce",cwd=folder).stdout.splitlines(),["Claude noreply@anthropic.com Claude noreply@anthropic.com"]*2)
+        self.assertIn(".github/workflows/verify.yml",run("git","ls-files",cwd=folder).stdout)   # Also when this computer ignores such files.
         self.assertEqual(run("git","remote",cwd=folder).stdout,"")
 
     def test_the_next_steps_are_written(self):

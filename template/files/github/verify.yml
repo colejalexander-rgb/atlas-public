@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: {{checkout}}
+      - uses: {{atlas:checkout}}
         with:
           persist-credentials: false
-      - uses: {{python}}
+      - uses: {{atlas:python}}
         with:
           python-version: '3.12'
       - run: python verify.py

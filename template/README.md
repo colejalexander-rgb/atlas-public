@@ -6,7 +6,7 @@ One command makes a small project that already runs and passes its own checks ([
 
     python template/new.py ../trip-log --name "Trip log" --outcome "See what each trip cost" --private
 
-Run it in the Atlas folder. The new folder must lie outside Atlas. Choose `--public` when anyone may read the project, or `--private`.
+Run it in the Atlas folder. For a public project first set `ATLAS_PRIVATE_WORDS` to your private word list, so that no listed word gets into the first version. The new folder must lie outside Atlas. Choose `--public` when anyone may read the project, or `--private`.
 
 | | Public | Private |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Run it in the Atlas folder. The new folder must lie outside Atlas. Choose `--pub
 The project is only on the computer until step 2. Steps 1, 4 and 5 are the owner's.
 
 1. At [github.com/new](https://github.com/new) make an empty repository. Choose Public. Add no README, .gitignore or license, because the project has its own files.
-2. In the project folder run `python tools/private.py` with the private word list set. Then connect and send it. Everyone can read it from now on:
+2. In the project folder run `python tools/private.py` with the private word list set. If it finds something, do not correct it, because the old version would be sent too. Delete the folder and make the project again. Otherwise connect and send it. Everyone can read it from now on:
 
         git remote add origin https://github.com/ACCOUNT/PROJECT.git
         git push -u origin main

@@ -10,4 +10,4 @@ This project uses the look and the rules that Atlas uses. Its colors, type and c
 
 The rest is the owner's directive, copied from Atlas on the day this project started.
 
-{{directive}}
+{{atlas:directive}}

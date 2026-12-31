@@ -1,8 +1,8 @@
-# {{name}}
+# {{atlas:name}}
 
 *Last edited 30 December 2026.*
 
-{{outcome}}
+{{atlas:outcome}}
 
 This is a start from the Atlas template. It has one page and no data yet.
 

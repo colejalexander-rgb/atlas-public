@@ -19,7 +19,7 @@ FILES = {"README.md":"README.md","RULES.md":"AGENTS.md","CLAUDE.txt":"CLAUDE.md"
 PUBLIC = {"github/verify.yml":".github/workflows/verify.yml","github/dependabot.yml":".github/dependabot.yml"}
 FROM_ATLAS = {".gitattributes":".gitattributes","process/files.py":"tools/files.py","process/private.py":"tools/private.py"}
 WHO = {"name":"Claude","email":"noreply@anthropic.com"}   # Never the owner's own address: anyone can read it in a public history.
-BLANK = re.compile(r"\{\{([a-z]+)\}\}")
+BLANK = re.compile(r"\{\{atlas:([a-z]+)\}\}")
 
 
 def one(pattern, name):
@@ -50,8 +50,10 @@ def make(folder, name, outcome, public):
 def refusal(folder):
     """Why nothing can be made here, or None."""
     if folder.exists() and (not folder.is_dir() or any(folder.iterdir())): return f"{folder} already holds something. Choose a new folder"
-    near = next(p for p in (folder,*folder.parents) if p.is_dir())
-    if subprocess.run(["git","rev-parse","--git-dir"],cwd=near,capture_output=True).returncode==0:
+    near = next(p for p in (folder,*folder.parents) if p.exists())
+    if not near.is_dir(): return f"{near} is a file, so nothing can be made below it"
+    # Git keeps quiet about a repository of another account, so look for one as well.
+    if any((p/".git").exists() for p in (folder,*folder.parents)) or subprocess.run(["git","rev-parse","--git-dir"],cwd=near,capture_output=True).returncode==0:
         return f"{folder} is inside another repository. Choose a place outside it"
 
 
@@ -64,19 +66,24 @@ def main():
     seen.add_argument("--public",action="store_true",help="anyone may read it, and GitHub checks it for free")
     seen.add_argument("--private",action="store_true",help="only you may read it, and you run its checks yourself")
     chosen = parser.parse_args()
+    sys.stdout.reconfigure(errors="replace"); sys.stderr.reconfigure(errors="replace")   # A Windows console cannot show every character.
     outcome = " ".join(chosen.outcome.split())
     if not re.fullmatch(r"[A-Za-z0-9][\w .-]{0,59}",chosen.name,re.A): parser.error("--name takes up to 60 letters, digits, spaces and . _ -")
     if not outcome or BLANK.search(outcome): parser.error("--outcome needs one sentence")
     folder = chosen.folder.resolve()
     if why := refusal(folder): sys.exit(why)
+    if chosen.public and not os.environ.get("ATLAS_PRIVATE_WORDS"): print("Careful: no private word list was given (ATLAS_PRIVATE_WORDS). Set it and start again before this project is sent to GitHub.",file=sys.stderr)
     make(folder,chosen.name.strip(),outcome,chosen.public)
 
     def git(*args): subprocess.run(["git",*args],cwd=folder,check=True,env={**os.environ,**{f"GIT_{role}_{key.upper()}":value for role in ("AUTHOR","COMMITTER") for key,value in WHO.items()}})
-    git("init","-q","-b","main")
-    for key,value in WHO.items(): git("config","user."+key,value)
-    if subprocess.run([sys.executable,"-B","verify.py"],cwd=folder).returncode:
-        sys.exit(f"The new project does not pass its own check, so nothing was committed. It is in {folder}")
-    git("add","-A"); git("-c","commit.gpgsign=false","commit","-q","-m","Start from the Atlas template")
+    try:
+        git("init","-q","-b","main")
+        for role in ("user","author","committer"):   # Git prefers the last two where the computer has them.
+            for key,value in WHO.items(): git("config",f"{role}.{key}",value)
+        subprocess.run([sys.executable,"-B","verify.py"],cwd=folder,check=True)
+        git("-c","core.excludesFile=","add","-A"); git("-c","commit.gpgsign=false","commit","-q","-m","Start from the Atlas template")
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"{' '.join(map(str,error.cmd[:2]))} failed, so nothing was committed. Correct the cause above, delete {folder} and start again")
     print(f"\n{chosen.name} is ready in {folder} and is only on this computer.\nTry it: python app.py\nNext: {'Public' if chosen.public else 'Private'} project, in template/README.md of Atlas")
 
 

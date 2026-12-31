@@ -4,7 +4,7 @@
 
 ## Version 1
 
-**Outcome.** {{outcome}}
+**Outcome.** {{atlas:outcome}}
 
 **Not included.** Write down what the first version leaves out, so that it stays small.
 

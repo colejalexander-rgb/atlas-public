@@ -1,4 +1,4 @@
-"""{{name}}. Run python app.py, then open http://127.0.0.1:8000 on the same computer."""
+"""{{atlas:name}}. Run python app.py, then open http://127.0.0.1:8000 on the same computer."""
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +26,6 @@ def server(port): return ThreadingHTTPServer(("127.0.0.1",port),Handler)
 if __name__=="__main__":
     port = int(sys.argv[1]) if len(sys.argv)>1 else 8000
     with server(port) as running:
-        print(f"{{name}} is at http://127.0.0.1:{running.server_port}. Stop it with Ctrl+C",flush=True)
+        print(f"{{atlas:name}} is at http://127.0.0.1:{running.server_port}. Stop it with Ctrl+C",flush=True)
         try: running.serve_forever()
         except KeyboardInterrupt: pass

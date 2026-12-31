@@ -2,7 +2,7 @@
 
   python verify.py
 """
-import re, subprocess, sys
+import os, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -10,7 +10,7 @@ sys.path.insert(0,str(ROOT/"tools"))
 from files import files
 from private import found, private_words
 
-DATE = re.compile(r"(?m)^\*Last edited \d{1,2} [A-Z][a-z]+ \d{4}\.\*$")
+DATE = re.compile(r"(?m)^\*Last edited \d{1,2} [A-Z][a-z]+ \d{4}\.\*\r?$")
 
 
 def problems():
@@ -18,8 +18,10 @@ def problems():
     for path in files(ROOT):
         if not path.is_file() or b"\0" in (data := path.read_bytes()): continue
         name,text = path.relative_to(ROOT).as_posix(),data.decode("utf8","replace")
-        if blank := re.search(r"\{\{(name|outcome|checks|checkout|python|directive)\}\}",text): out.append(f"{name} still has the blank {blank[0]}")
+        if blank := re.search(r"\{\{atlas:[a-z]+\}\}",text): out.append(f"{name} still has the blank {blank[0]}")
         if name.endswith(".md") and not name.startswith(".github/") and not DATE.search(text): out.append(f"{name} does not say when it was last edited")
+        if re.fullmatch(r"test.*\.py",path.name) and any(not (folder/"__init__.py").is_file() for folder in path.parents if folder!=ROOT and folder.is_relative_to(ROOT)):
+            out.append(f"{name} would not run, because a folder above it has no __init__.py. Put it beside test_app.py")
     return out
 
 
@@ -28,6 +30,9 @@ if __name__=="__main__":
     sys.stdout.reconfigure(errors="replace")   # A Windows console cannot show every character.
     wrong = problems()
     print("\n".join(wrong) or "Nothing looks private, every blank is filled in and every document has its date",flush=True)
-    tests = subprocess.run([sys.executable,"-B","-m","unittest","-v"],cwd=ROOT).returncode
-    print("FAILED" if wrong or tests else "All checks passed")
-    sys.exit(bool(wrong or tests))
+    if not os.environ.get("ATLAS_PRIVATE_WORDS"): print("No private word list was given (ATLAS_PRIVATE_WORDS), so only the shapes of private text were checked",flush=True)
+    tests = subprocess.run([sys.executable,"-B","-m","unittest","-v"],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf8",errors="replace",env={**os.environ,"PYTHONIOENCODING":"utf8"})
+    print(tests.stdout)
+    skipped = re.search(r"skipped=(\d+)",tests.stdout.rsplit("\nRan ",1)[-1])
+    print("FAILED" if wrong or tests.returncode else f"Passed, but {skipped[1]} skipped and so not checked" if skipped else "All checks passed")
+    sys.exit(bool(wrong or tests.returncode))

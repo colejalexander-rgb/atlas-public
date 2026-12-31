@@ -17,7 +17,7 @@ class Page(unittest.TestCase):
     def test_the_page_names_the_project(self):
         """START-1 in SPEC.md, as far as it goes without a browser."""
         status,page = self.get("/")
-        self.assertEqual(status,200); self.assertIn("<h1>{{name}}</h1>",page)
+        self.assertEqual(status,200); self.assertIn("<h1>{{atlas:name}}</h1>",page)
 
     def test_the_program_answers(self):
         status,text = self.get("/health")

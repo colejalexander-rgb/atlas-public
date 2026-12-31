@@ -1,4 +1,4 @@
-# Rules for AI assistants in {{name}}
+# Rules for AI assistants in {{atlas:name}}
 
 *Last edited 30 December 2026.*
 
@@ -9,7 +9,7 @@ These rules are for every assistant, whichever company makes it. They all stand 
 1. Say in one or two lines what the change should achieve, how to check it and what stays as it is. Read [SPEC.md](SPEC.md), and [DESIGN.md](DESIGN.md) before changing a page.
 2. Look at the open pull requests, then branch from the newest main. Never push to main.
 3. Use what exists before building something new. Prefer Python's own library. A new dependency needs a reason and a pinned version.
-4. Write the test with the change and run `python verify.py`.
+4. Write the test with the change, beside test_app.py, and run `python verify.py`.
 5. Open a small pull request with one change in it and fill in its template. Merge with a merge commit.
 
 ## Small and large changes
@@ -20,7 +20,7 @@ A change is **large** when it adds something new or touches stored data, money f
 
 ## Checks
 
-{{checks}}
+{{atlas:checks}}
 
 ## Ask the owner first
 
@@ -28,6 +28,7 @@ A change is **large** when it adds something new or touches stored data, money f
 - spending money, a paid service or a new account
 - making the project public, deploying it or changing settings at GitHub
 - deleting data, or changing how it is stored
+- controlling a device, or letting the program call an AI by itself
 - security, permissions, and sending anything to other people
 
 ## Private text

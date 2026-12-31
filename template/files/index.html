@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{{name}}</title>
+<title>{{atlas:name}}</title>
 <style>
 /* The look of Atlas, see DESIGN.md. Lavender marks what is selected or in focus. Mint, amber and red only mean a state. */
 :root{--bg:#0b0d14;--sheet:#121620;--line:#242a39;--ink:#f5f6ff;--soft:#a6aec2;--accent:#b8b3ff;--ok:#80e1c4;--warn:#ffbe96;--bad:#ff8f96;--radius:9px;--panel:15px;color-scheme:dark}
@@ -21,7 +21,7 @@ p{margin:6px 0;color:var(--soft)}
 #state.bad::before{background:var(--bad);border-color:var(--bad);border-radius:1px}
 </style>
 <main>
-<h1>{{name}}</h1>
+<h1>{{atlas:name}}</h1>
 <section aria-live="polite"><h2 id="state">Asking the program…</h2><p id="more"></p></section>
 <section><h2>Nothing here yet</h2><p>The first feature takes the place of this box.</p></section>
 </main>
