@@ -17,10 +17,10 @@ class Case(ChatCase):
         super().setUp(); self.list = Path(self.path).with_name("words.txt"); self.list.write_text("# made up\nZebracorp\nnorth wind\n",encoding="utf-8")
         p = patch.dict(os.environ,ATLAS_PRIVATE_WORDS=str(self.list),ATLAS_LIVE_STATUS="on"); p.start(); self.addCleanup(p.stop)
         self.scoped("w","worker"); self.scoped("reader","report"); self.ok("owner","changes/projects",repo=REPO); self.read()
-    def read(self,trouble=None,code=200,private=False):
+    def read(self,trouble=None,code=200,private=False,ago=0):
         """GitHub as the reader outside Atlas saw it."""
         self.clock += .01; more = dict(trouble=trouble) if trouble else dict(changes=[])
-        r = self.post("reader","changes/report",repo=REPO,private=private,simulated=False,observed_at=datetime.fromtimestamp(self.clock,timezone.utc).isoformat(),**more); self.assertEqual(code,r.status_code,r.text)
+        r = self.post("reader","changes/report",repo=REPO,private=private,simulated=False,observed_at=datetime.fromtimestamp(self.clock-ago,timezone.utc).isoformat(),**more); self.assertEqual(code,r.status_code,r.text)
     def see(self,name): return next(a for a in self.get("owner","advisors")["advisors"] if a["name"]==name)
     def switch(self,name,on=True,**more): return self.ok("owner",f"advisors/{name}/switch",revision=self.see(name)["revision"],enabled=on,**({"zone":"UTC","agree":True} if on else {})|more)
     def set(self,name,**more): a = self.see(name); return self.ok("owner",f"advisors/{name}/settings",revision=a["revision"],**dict(dict(per_week=a["per_week"],model=a["model"],stand_in=a["stand_in"]),**more))
@@ -174,9 +174,16 @@ class Sent(Case):
         for trouble in ("not-public","unreachable","limit"): self.read(trouble); stopped()
         self.read(); self.read(code=403,private=True); stopped(); self.read(); held = self.ask("fable",**good); claim = self.hold(held)["claim"]
         self.read("not-public"); self.assertIn("public",self.get("w",f"advisors/{held}/sent?claim={claim}",409)["detail"]); self.read(); self.get("w",f"advisors/{held}/sent?claim={claim}")
-        self.sql("UPDATE change_latest SET public=NULL"); stopped(); self.read(); self.sql("UPDATE change_latest SET old=1"); stopped(); self.read()
+        self.sql("DELETE FROM change_public"); stopped(); self.read()
         self.ok("owner","changes/projects/remove",repo=REPO,revision=1); stopped(); self.ok("owner","changes/projects",repo=REPO); stopped()
         self.read(); advisors.tick(); self.assertEqual("answered",self.q(one)["state"])
+    def test_an_older_reading_that_comes_late_opens_nothing(self):
+        self.astra(); good = self.files(); self.clock += 60; self.read(code=403,private=True); self.read(ago=30); self.assertIn("public",self.no(**good)); self.read(); self.ask(**good)
+        self.ok("owner","changes/projects/remove",repo=REPO,revision=1); self.ok("owner","changes/projects",repo=REPO); self.clock += 60
+        self.read(code=403,private=True); self.assertEqual([],self.sql("SELECT * FROM change_latest")); self.read(ago=30); self.assertIn("public",self.no(**good)); self.read(code=403,private=True,ago=30); self.read(); self.read(code=403,private=True,ago=30); self.ask(**good)
+    def test_an_older_atlas_can_still_store_a_reading(self):
+        """It writes nine values without names."""
+        self.assertEqual("repo actor request_id payload tried trouble at reading old".split(),[r[1] for r in self.sql("PRAGMA table_info(change_latest)")]); self.sql("INSERT OR REPLACE INTO change_latest VALUES(?,'r','x','x',1,NULL,1,'{}',0)",REPO)
     def test_a_project_that_closes_while_the_key_is_renewed(self):
         self.astra(); id = self.ask(**self.files()); real = chatgpt.answer
         def late(*a): self.read("not-public"); return real(*a)
@@ -185,7 +192,8 @@ class Sent(Case):
     def test_a_secret_in_a_file_names_the_line_and_never_the_value(self):
         self.astra(); half = "Ab3dE6hIj9kLm2nOp5qRs"
         for text,line,value in (("a = 1\nDB_PASSWORD = 'correct-horse-battery'",2,"horse"),("password:\n  correct-horse",1,"horse"),("x\npassword: |\n  correcthorse\n",2,"horse"),("ok\nt = ('ghp_"+"a"*18+"'\n     '"+"a"*18+"')",2,"aaaa"),
-                ("k = 'ghp_' + '"+"a"*36+"'",1,"aaaa"),("ghp_"+"a"*20+"\\\n"+"a"*16,1,"aaaa"),("x = '"+half+half+"'",1,half),("DB_PASSWORD=correct-horse",1,"horse"),("cfg = {'api_key': \"plain words here\"}",1,"plain"),("ghp_"+"a"*18+"\u200b"+"a"*18,1,"aaaa"),("# token: correct-horse",1,"horse")):
+                ("k = 'ghp_' + '"+"a"*36+"'",1,"aaaa"),("ghp_"+"a"*20+"\\\n"+"a"*16,1,"aaaa"),("x = '"+half+half+"'",1,half),("DB_PASSWORD=correct-horse",1,"horse"),("cfg = {'api_key': \"plain words here\"}",1,"plain"),("ghp_"+"a"*18+"\u200b"+"a"*18,1,"aaaa"),("# token: correct-horse",1,"horse"),
+                ("password = `correcthorse`",1,"horse"),("password = f'correcthorse'",1,"horse"),("password = ('correct'\n    'horse')",1,"horse"),("password = 'cor' + \"rect\"",1,"rect"),("password: str = (\n  f'correct'\n  r'horse')",1,"horse")):
             with self.subTest(text): said = self.no(**self.files(text)); self.assertIn(f"a/b.py, line {line},",said); self.assertNotIn(value,said)
         for path in ("a.yaml",".env","Procfile"): self.assertIn("line 2",self.no(**self.files("a: 1\nsecret: correcthorse",path)))
         self.assertEqual([],self.sql("SELECT * FROM advisor_questions"))

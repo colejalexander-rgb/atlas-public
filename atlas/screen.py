@@ -150,6 +150,14 @@ WORDS = re.compile(r"[\w-]*\w-\w[\w-]*|\S*[@#!&^~?]\S*")      # a plain value th
 SEAM = re.compile(r"[\"'][ \t]{0,20}\+?[ \t]{0,20}[\"']")
 HEX = re.compile(r"[0-9a-f]{32,}")      # a digest or a commit, which could run on into the next line
 CALLED = re.compile(r"[a-z]+([_-][a-z]+)*[_-]?(password|passwd|token|secret|key)s?",re.I)      # "refresh_token" names one and is none
+GIVES = re.compile(r"[\s\"'\]]*+(?::[ \t]*+[A-Za-z_][\w.\[\]|]{0,60}[ \t]*+)?(?::=|=>|==?|:|=)[\s(\[]*+")
+PIECE = re.compile(r"[bBrRuUfF]{0,2}(?:([\"'])([^\"'\n]{1,200})\1|`([^`\n]{1,200})`)[ \t]*+\+?\s*+")
+def quoted(text,at):
+    """The words in quotes that a name is given, put together when they come in pieces, or None."""
+    if not (got := GIVES.match(text,at)): return None
+    said,at = "",got.end()
+    while len(said)<300 and (got := PIECE.match(text,at)): said += got[2] or got[3]; at = got.end()
+    return said or None
 SETTINGS = (".env",".yaml",".yml",".toml",".ini",".cfg",".conf",".properties",".txt",".md")
 def strict(text,path=""):
     """The first line of a file that may hold a secret, or None. Beside leak()'s rules it takes any words in quotes given to a password,
@@ -162,7 +170,7 @@ def strict(text,path=""):
     for name in NAME.finditer(text):
         if not re.search("(?i)pass|pwd|secret|token|key",name[0]) or not named(text,name): continue
         end = name.end()
-        if (got := QUOTED.match(text,end)): bad = len(got[2])>=6 and not re.search(r"[{<]|%[sd]|\$\(",got[2]) and not CALLED.fullmatch(got[2])
+        if (words := quoted(text,end)): bad = len(words)>=6 and not re.search(r"[{<]|%[sd]|\$\(",words) and not CALLED.fullmatch(words)
         elif (got := BELOW.match(text,end) or BESIDE.match(text,end)): bad = not CODE.search(got[1]) and not CALLED.fullmatch(got[1]) and (config or got.re is BELOW or bool(WORDS.fullmatch(got[1])))
         else: continue
         if bad: found.append(at(name.start())); break
