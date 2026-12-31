@@ -184,7 +184,7 @@ class Loop:
         c,rid = self.c,uuid.uuid4().hex; body = dict(provider="claude",**({"real":True} if c.ways.truly else {}))
         def call(path,*a,**k):
             try: return c.s.call(path,*a,token=c.worker,**k)
-            except (OSError,ValueError) as e: return 503,dict(detail=str(e))      # ValueError: half an answer, or a page of another program
+            except (OSError,ValueError) as e: return 503,dict(detail=str(e) or type(e).__name__)      # ValueError: half an answer, or a page of another program
         rest = lambda:self.rest.update({kind:time.monotonic()+SKIP})      # left alone for a while, so that the other steps get their turn
         code,held = call(begin,body,rid=rid)
         if code>=500: code,held = call(begin,body,rid=rid)      # the same request, so one that did arrive is not begun twice
