@@ -202,8 +202,9 @@ class Reading(fetching.ApiCase):
         bad("oracle",url="https://abcd.fa.us1.oraclecloud.com/hcmUI/"); bad("taleo_tbe",url=LISTS["taleo_tbe"]["url"].replace("cws=38","")); bad("taleo_tbe",state="Ohio")
     def test_a_list_saved_before(self):
         """SITE-2. An address that does not fit stops only its own employer."""
-        s = lists("neogov","icims"); s["companies"][1]["url"] = None; self.ready(lists("neogov"))
-        self.sql("UPDATE job_searches SET data=?",json.dumps(s)); last = self.fetch()
+        s = lists("neogov","icims"); self.ready(lists("neogov"))
+        for url in (None,"https://[x"): s["companies"][1]["url"] = url; self.sql("UPDATE job_searches SET data=?",json.dumps(s)); self.get("owner","job-search/fetch")
+        last = self.fetch()
         self.assertEqual([("Sample neogov (neogov)",True,1)],[(r["name"],r["ok"],r["added"]) for r in last["sources"]]); self.assertEqual(dict(icims=1),self.get("owner","job-search/fetch")["lists"]["unread"])
     def test_two_employers_that_cannot_be_told_apart(self):
         """SITE-4."""
@@ -218,12 +219,14 @@ class Reading(fetching.ApiCase):
         def later(empty): return lambda url:empty if len(self.sites.asked)>1 else getattr(half,HOSTS[url.host])(url,self.sites.asked[-1])
         for site,empty in dict(ultipro=dict(totalCount=0,opportunities=[]),oracle=dict(items=[dict(TotalJobsCount=0,requisitionList=[])]),adp=dict(meta=dict(totalNumber=0)),rippling=dict(totalPages=60,items=[])).items():
             with self.subTest(site): del self.sites.asked[:]; self.assertFalse(self.read(site,later(empty))[1])
+        self.assertFalse(self.read("rippling",dict(totalPages=3,items=[dict(id="R1",name="Seed Packer")]))[1],"The same page three times")
         self.assertFalse(self.read("icims","Page 1 of 2"+card(1,"Seed Packer"))[1],"The same page twice")
         self.assertEqual(1,len(self.read("icims",("Page 1 of 1"+card(1,"Seed Packer")).replace('CardItem"','CardItem featured"'))[0]))
     def test_pay(self):
         """SITE-6."""
         self.assertEqual([2080.0,26*2.0,24*2.0,60000.0,None,None,None],[job_sites.a_year(*p) for p in (("1","Per Hour"),(2,"Bi-Weekly"),(2,"Semi-Monthly"),(60000,""),(40.5,""),(40.5,"Per Shift"),(None,"Hour"))])
-        self.assertEqual([60000,62400,65000,21.96*2080,None],[job_sites.icims_pay(p) for p in ("$5,000 per month","$1,200/week","$250 per day","USD $21.96/Hr.","DOE")])
+        self.assertEqual([60000,62400,78000,21.96*2080,None],[job_sites.icims_pay(p) for p in ("$5,000 per month","$1,200/week","$300 per day","USD $21.96/Hr.","DOE")])
+        self.assertEqual([95000,52000],[job_sites.icims_pay(p) for p in ("$95,000 paid bi-weekly","$52,000 40-hour week")])
         self.sites.says = lambda url:dict(description=dict(role=FULL),payRangeDetails=[dict(rangeStart=5000,rangeEnd=6000,frequency="MONTHLY")]) if url.host=="api.rippling.com" else None
         self.ready(lists("rippling")); self.fetch(); self.assertEqual(60000,self.postings()[ident("rippling",1)]["salary_min"])
     def test_unreadable_ones_do_not_keep_the_others_waiting(self):
@@ -232,6 +235,9 @@ class Reading(fetching.ApiCase):
         self.sites.says = lambda url:"<html>" if url.path.endswith(("/1","/2")) else None
         with patch.object(job_fetch,"DETAILS",2): said = self.fetch()["sources"][0]
         self.assertEqual((2,2),(said["added"],said["skipped"]))
+        self.sites.has["paylocity"] = [(n,f"Seed Packer {n}") for n in range(1,9)]; self.sites.says = lambda url:"<html>" if "/Details/" in url.path else None
+        with patch.object(job_fetch,"DETAILS",2),patch.object(sources,"MOST_SOURCE",3): said = self.fetch()["sources"][0]
+        self.assertEqual((True,2,4),(said["ok"],said["skipped"],said["waiting"]),"The limit on requests is not run into")
     def test_many_search_words(self):
         self.sites.has["oracle"] = [(n,"Seed Packer") for n in range(600)]; self.read("oracle",lambda url:None,search=[f"seed {n}" for n in range(30)]); self.assertEqual(90,len(self.sites.asked))
     def test_long_pages_take_no_longer_than_they_should(self):

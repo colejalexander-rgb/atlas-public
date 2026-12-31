@@ -94,9 +94,9 @@ def icims_place(raw):
         out.append(f"{'-'.join(bits[1:])}, {bits[0]}" if home and len(bits)>1 and len(bits[0])==2 else " ".join(bits))
     return "; ".join(filter(None,out))
 def icims_pay(said):
-    m = re.search(r"\d[\d,]{0,15}(?:\.\d{1,4})?",said); n = number(m[0].replace(",","")) if m else None
-    per = re.search(r"(?i)\b(bi-?weekly|semi-?monthly|hour|hourly|hr|day|daily|week|weekly|wk|month|monthly|mo|year|yearly|yr|annual|annually)\b",said)
-    return a_year(n,per[1] if per else "hour" if n and n<300 else "year")      # under $300 can only be by the hour
+    m = re.search(r"(?i)(\d[\d,]{0,15}(?:\.\d{1,4})?) ?(?:/|per\b|an?\b)? ?(?:(bi-?weekly|semi-?monthly|hour|hourly|hr|day|daily|week|weekly|wk|month|monthly|mo|year|yearly|yr|annual|annually)\b)?",said)
+    n = number(m[1].replace(",","")) if m else None
+    return a_year(n,m[2] if m and m[2] else "hour" if n and n<300 else "year")      # under $300 can only be by the hour
 def icims(e,web):
     host,out,details,pages,at,whole = icims_host(e),[],{},1,0,True
     while at<min(pages,MOST_PAGES):
@@ -222,10 +222,10 @@ def adp_full(job,at,web): return rest(job,plain(web.json(*at).get("requisitionDe
 
 # ---- Rippling: https://ats.rippling.com/SLUG/jobs
 def rippling(e,web):
-    slug,held,at,whole = e["slug"],{},0,True
+    slug,held,at,whole,last = e["slug"],{},0,True,None
     while at<MOST_PAGES:
         data = web.json(f"https://ats.rippling.com/api/v2/board/{slug}/jobs",dict(page=at))
-        pages = count(data.get("totalPages")); found = listed(data,"items",pages); whole = whole and bool(found)
+        pages = count(data.get("totalPages")); found = listed(data,"items",pages); whole = whole and bool(found) and found!=last; last = found
         for j in web.rows(found):
             with web.one():
                 if not re.fullmatch(SLUG,word(j["id"])): raise ValueError

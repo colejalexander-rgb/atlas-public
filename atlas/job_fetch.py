@@ -82,7 +82,7 @@ def read(site,cfg,web,settings,known,dropped):
             g,place = judge(job)
             if job.id in details and (g.passed or g.read_posting):
                 if other := repeat(job,settings): same.append(other); continue
-                if asked==DETAILS or tried==2*DETAILS or cut: left += 1; continue
+                if asked==DETAILS or tried==2*DETAILS or tried>=DETAILS and web.source>=sources.MOST_SOURCE or cut: left += 1; continue
                 tried += 1      # one that cannot be read does not take the place of one that can
                 try: job = sources.placed(sources.full(job,details[job.id],web),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
@@ -233,10 +233,11 @@ def run():
                 known = {id for id, in c.execute("SELECT id FROM job_postings")}
                 dropped = {id for id, in c.execute("SELECT id FROM job_dropped")}
             listed,whole,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped)
+            sure = site in sources.REMOTE_BOARDS or sources.alone(cfg,searches["companies"])
             with store() as c:
-                n,closed = apply(c,site,cfg,settings,listed,whole and (site in sources.REMOTE_BOARDS or sources.alone(cfg,searches["companies"])),new,out,same)
+                n,closed = apply(c,site,cfg,settings,listed,whole and sure,new,out,same)
                 result.update(ok=True,why=cut,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
-            if not cut:      # when it was read (JOB-08). One read only in part shows nothing about what was not brought
+            if not cut and sure:      # when it was read (JOB-08). One read only in part shows nothing about what was not brought
                 reads = data.setdefault("read",{}); key,old = board(site,cfg),reads.get(board(site,cfg),[])
                 today = [t for t in old if t[:10]==asked[:10]]
                 reads[key] = [*(t for t in old if t not in today),*today[:1],asked][-READS:]
