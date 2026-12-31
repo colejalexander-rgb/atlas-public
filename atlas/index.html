@@ -3122,12 +3122,14 @@ function burBoard(id,name){
  const a=el('a','Open load board');a.href='https://dzm.burblesoft.com/jmp?dz_id='+Number(id);a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.ariaLabel='Open load board of '+name;a.className='away';return a
 }
 function burBoards(){
- const box=el('div',''),list=el('div',''),top=el('div','');top.className='host';let was
- top.append(el('strong','Live load boards'),el('p','Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'));box.append(top,list)
+ const box=el('div',''),list=el('div',''),top=el('div',''),lost=el('p','');top.className='host';lost.role='status';let was
+ top.append(el('strong','Live load boards'),el('p','Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'));box.append(top,lost,list)
  return {box,draw(d){
+  const missed=bur.lost&&'The settings could not be read again. '+bur.lost;lost.hidden=!missed;if(lost.textContent!==missed)lost.textContent=missed
   const boards=d.settings.boards.map(b=>[b.dzId,burName(d,b.dzId)]),key=JSON.stringify([boards,d.settings.columns]);if(key===was)return
-  was=key;list.className='zones cols'+(d.settings.columns||'')
+  was=key;list.className='zones cols'+(d.settings.columns||'');const at=document.activeElement?.href,held=at&&list.contains?.(document.activeElement)
   list.replaceChildren(...(boards.length?boards.map(([id,name])=>{const row=el('div','');row.className='host board';row.append(el('strong',name),burBoard(id,name));return row}):[el('p','No boards yet. In Settings, pick a drop zone and tick Always list it. Then it stands here too.')]))
+  if(held)[...list.querySelectorAll('a')].find(a=>a.href===at)?.focus({preventScroll:true})
  }}
 }
 function burPick(id){bur.view='Settings';drawBur();bur.parts.one.pick(id)}

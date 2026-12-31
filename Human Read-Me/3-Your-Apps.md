@@ -176,7 +176,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
     node test.js
 
-**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not shown inside Atlas, because Burble's terms don't let another program copy them.
+**Not yet.** Your drop zone list has to be brought over from the older app first. You can bring your settings with it or type them in on the page. The load boards are not shown inside Atlas, because Burble's terms don't let another program copy them without written consent.
 
 ## Parked projects
 
