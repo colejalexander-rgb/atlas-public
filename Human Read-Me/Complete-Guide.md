@@ -452,6 +452,15 @@ The changes are sorted by what they need:
 
 **Features**, below it, shows whether a new piece of software is really finished: what was agreed, what was tested, and what still blocks it.
 
+Each feature says, before you open it, its stage, how many of its agreed checks are proven, who works on it, what changed last, what blocks it and who acts next. Open it to see **How it hangs together**: the agreed plan, each job, the checks, the independent review, your decision and the deployment. On a wide screen this is also a drawing, and pressing a box opens it in the list. Each stage says who did it, how many tries it took, what came out, the evidence, what it was made from and where it goes next.
+
+- **What went back** keeps every failed try and check, also after the correction.
+- **Made from an outdated result** means that something it rests on was opened again. When a job behind the current commit is opened or tried again, the proof and approvals for that commit no longer count until a new commit is recorded, or the job passes again with the same one.
+- **Deployment** stays **unknown** until somebody has recorded evidence. Accepting a feature does not install it.
+- **Everything recorded** holds the agreement, the decisions, the use of tokens and the whole history.
+
+In a practice copy, **Add a made-up feature to follow** adds a recipe filter that you can take from a failed check to your own decision, one press at a time.
+
 <img src="images/atlas-features.png" width="320" alt="The Features part of Development on a phone. JOB-02 is in progress, and a list says who must act on each of four blockers: the reviewer, the implementer twice, and the owner.">
 
 Press **Add the JOB-02 sample**, then press its title to open it. Read the **Next** line first. **What blocks completion** then names each missing item and whose turn it is:
@@ -681,7 +690,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **Try it.** Open `finance-demo.html` in the `finance` folder. The calculated balance should be $2,150.00, with a difference of $0.00. The figures are fixed examples, so there is nothing to type.
 
-**In Atlas.** You can read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours.
+**In Atlas.** You can read the records copied from your older Finance app: net worth, accounts, two months of spending, how long the cash lasts, bills, budget, what needs attention and every transaction. Cash less cards shows how your balance moved over 7, 30 or 90 days, with the opening, lowest and highest. A day without a kept balance stays an empty gap. The page always says how old they are. If you connect your banks there through SimpleFIN Bridge, Atlas reads them every 6 hours.
 
 **Changing things.** Press the button beside what you want to change. On a transaction you can set its category, or say that it is not spending, for that one or for every row with the same text. You can set the budget limits, add, change or remove commitments, bills and monthly income, say that something is not a bill, and set an account's type or leave it out. A message says what happened, and Undo takes back the newest change. A pending purchase can come back as a new row when the bank posts it, and then it loses what you changed. A commitment has no last day: mark it cancelled with a date when it ends.
 

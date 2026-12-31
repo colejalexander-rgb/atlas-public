@@ -40,7 +40,7 @@ class Route:
 # Not /v1/messages/batches: one such request holds thousands and runs on after the sandbox is gone.
 ROUTES = {"claude":Route(("api.anthropic.com:443",),(("POST","/v1/messages"),("POST","/v1/messages/count_tokens")),
     {"CLAUDE_CODE_OAUTH_TOKEN":PLACEHOLDER,"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"1","DISABLE_AUTOUPDATER":"1"},reads="anthropic-messages",
-    drops=r"anthropic-(?!version$|beta$).*")}      # so a request cannot name another workspace or another payer in a header
+    drops=r"anthropic-(?!version$|beta$|dangerous-direct-browser-access$).*")}      # so a request cannot name another workspace or another payer in a header. The third says what kind of client asks and names nobody
 
 def quiet():
     """The environment for Docker's own program: what the person has, without Atlas's settings."""

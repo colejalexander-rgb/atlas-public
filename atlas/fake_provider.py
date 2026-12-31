@@ -1,7 +1,9 @@
 """Stands in for the Codex and Claude Code programs in tests. No network, no account, no model.
 
   python fake_provider.py claude|codex MODE [the arguments a real program would get]
-MODE is ok, wrong, corrected, check, unclear, hang, quota, credits, key, extra, signedout, garbled or nousage.
+MODE is ok, wrong, corrected, check, unclear, hang, quota, credits, key, token, extra, signedout, garbled or nousage.
+Asked how it is signed in, the pretend Claude says what the real one does: by a token when it holds one in its settings, as it does
+behind a gateway, and in token mode.
 With call- in front, as in call-ok, it first sends one request to the provider's address as a real program would, through the proxy
 and with the placeholder it was given. Only a gateway (gate.py) with a stand-in behind it answers that, so without one it fails.
 """
@@ -35,7 +37,7 @@ def main():
             return 1
     if args[:2] in (["auth","status"],["login","status"]):
         if mode=="signedout": print(json.dumps(dict(authMethod="none")) if name=="claude" else "Not logged in"); return 1
-        if name=="claude": print(json.dumps(dict(loggedIn=True,authMethod="api_key" if mode=="key" else "claude.ai")))
+        if name=="claude": print(json.dumps(dict(loggedIn=True,authMethod="api_key" if mode=="key" else "oauth_token" if mode=="token" or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") else "claude.ai")))
         else: print("Logged in using an API key" if mode=="key" else "Logged in using ChatGPT",file=sys.stderr)
         return 0
     told = max((x for x in args if x.startswith("Do this one job from Atlas")),default="",key=len)      # repeated, so the log shows what it was given

@@ -1,0 +1,9 @@
+{
+  "name": "atlas-box-claude",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Claude Code for the sandbox image of its rehearsal, at one pinned version. See atlas/box-claude.Dockerfile",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.358"
+  }
+}

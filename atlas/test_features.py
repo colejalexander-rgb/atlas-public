@@ -1,6 +1,7 @@
 """DASH-01. The development history: shown truthfully, removable, and kept apart from everything else."""
 import json, os, sqlite3, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 from api_case import ApiCase
 import app, features, recovery
 
@@ -141,6 +142,69 @@ class Steps(ApiCase):
         self.check("JOB-1",commit=B); self.check("JOB-1",commit=B,evidence="no/such/file.py")
         with app.db(False) as c: r = features.record(features.events(c,"F"))
         self.assertNotIn("JOB-1",features.judge(r)); self.assertIn("JOB-1",check.blockers(r,B))
+
+class Walkthrough(ApiCase):
+    """ORB-12. The made-up feature goes through the same rules as a real one."""
+    def feature(self): return next(f for f in self.get("owner","features")["features"] if f["id"]=="recipe-filters")
+    def tasks(self): return {t["id"]:t for t in self.get("owner","overview")["tasks"]}
+    def press(self,step="approve",code=200): r = self.post("owner","features/walkthrough",step=step); self.assertEqual(r.status_code,code,r.text); return r.json()
+    def test_from_the_plan_to_a_decision_and_back(self):
+        self.scoped("phone","read"); self.refused(403,"phone","features/walkthrough",step="start"); self.assertEqual(self.press("start")["did"],"start"); f = self.feature(); self.assertTrue(f["simulated"])
+        self.assertEqual([(x["id"],x["counts"]) for x in f["criteria"]],[("RF-1",True),("RF-2",True),("RF-3",False)]); t = self.tasks(); self.assertEqual({k:v["status"] for k,v in t.items() if k.startswith("recipe")},{"recipe-plan":"accepted","recipe-names":"accepted","recipe-list":"failed","recipe-photos":"running"})
+        self.assertTrue(all(i["current"] for x in t.values() for i in x["inputs"])); self.assertEqual(len(t["recipe-list"]["inputs"]),2)
+        self.assertEqual([e["about"] for e in f["history"] if e.get("status")=="failed"],["RF-3"]); self.assertEqual(next(e["actual"] for e in f["history"] if e.get("status")=="failed"),"An empty page without a word")
+        self.press("approve",409); self.press("correct"); f = self.feature(); self.assertEqual((f["stage"],[b["name"] for b in f["blockers"]]),("waiting for review",["independent review","owner decision"])); self.press(); self.assertEqual(self.feature()["stage"],"waiting for the owner"); self.press(code=409)
+        self.ok("owner","features/recipe-filters/decide",revision=f["revision"]+1,commit=f["commit"],decision="accepted",source="Test"); f = self.feature(); self.assertEqual((f["stage"],f["deployment"],f["outdated"]),("accepted",None,[])); self.press(code=409)
+        # An accepted result it rests on is opened again: nothing after it is current, and nothing is completed on it.
+        self.ok("owner","tasks/recipe-plan/reopen",revision=self.tasks()["recipe-plan"]["revision"]); f = self.feature(); self.assertEqual((f["stage"],f["outdated"]),("reopened",["recipe-list"])); self.assertIn("opened again",f["next"])
+        self.refused(409,"owner","features/recipe-filters/complete",revision=f["revision"],commit=f["commit"]); self.press(code=409)
+        # A new try does not bring the old proof back, whether it runs, fails or passes. Only a new commit starts again.
+        for id in ("recipe-plan","recipe-names"): self.redo(id); self.ok("owner",f"tasks/{id}/accept",revision=self.tasks()[id]["revision"])
+        self.assertEqual(self.feature()["outdated"],["recipe-list"]); self.ok("owner","tasks/recipe-list/limits",revision=self.tasks()["recipe-list"]["revision"],max_attempts=9)
+        for outcome in ("failed","passed"): self.redo("recipe-list",outcome); f = self.feature(); self.assertEqual((f["stage"],f["outdated"]),("reopened",["recipe-list"]),outcome); self.refused(409,"owner","features/recipe-filters/complete",revision=f["revision"],commit=f["commit"])
+        self.scoped("maker","task"); self.ok("maker","features/recipe-filters/commit",revision=f["revision"],commit="c3"*20); f = self.feature(); self.assertEqual((f["outdated"],[x["counts"] for x in f["criteria"]]),([],[False]*3))
+    def redo(self,id,outcome="passed"): self.clock += 3600; self.ok("owner",f"tasks/{id}/attempt",revision=self.tasks()[id]["revision"],provider="claude",outcome=outcome,evidence="Made again",command="sample")
+    def test_the_job_that_made_the_commit_is_opened_again(self):
+        """Its own reopening counts, not only that of an input, and a branch of its own does not."""
+        self.press("start"); self.press("correct"); self.press("approve"); self.ok("owner","tasks/recipe-list/accept",revision=self.tasks()["recipe-list"]["revision"]); self.assertEqual(self.feature()["outdated"],[])
+        self.ok("owner","tasks/recipe-photos/cancel",revision=self.tasks()["recipe-photos"]["revision"]); self.assertEqual((self.feature()["outdated"],self.feature()["stage"]),([],"waiting for the owner"))
+        self.ok("owner","tasks/recipe-list/reopen",revision=self.tasks()["recipe-list"]["revision"]); f = self.feature(); self.assertEqual((f["outdated"],f["stage"]),(["recipe-list"],"in progress")); self.refused(409,"owner","features/recipe-filters/decide",revision=f["revision"],commit=f["commit"],decision="accepted",source="Test")
+    def test_the_running_job_ends_by_itself(self):
+        self.press("start"); self.clock += 901; self.assertTrue(self.get("owner","overview")["pool"]["leases"][0]["expired"])
+    def test_an_installed_copy_has_none(self):
+        with patch.dict(os.environ,ATLAS_PRACTICE="off"): self.press(code=409)
+        self.assertEqual(self.get("owner","features")["features"],[])
+
+class Standing(ApiCase):
+    """Whether the proof and approvals of a commit still stand, by what became of the jobs behind it."""
+    def setUp(self):
+        super().setUp(); self.scoped("claude","task"); self.scoped("chatgpt","review")
+        for id in ("a","b"): self.ok("owner","tasks",id=id,title=id)
+    def f(self): return self.get("owner","features")["features"][0]
+    def do(self,who,step,**body): f = self.f(); return self.ok(who,"features/F/"+step,**{"revision":f["revision"],"commit":f["commit"],**body})
+    def job(self,id,step,**body): return self.ok("owner",f"tasks/{id}/{step}",revision=next(t for t in self.get("owner","overview")["tasks"] if t["id"]==id)["revision"],**body)
+    def tried(self,id,commit=None,outcome="passed"): self.clock += 3600; self.job(id,"attempt",provider="claude",outcome=outcome,evidence="Tried",command="sample",**(dict(commit=commit) if commit else {}))
+    def accepted(self,commit,tasks=("a",),first=None,late=False):
+        """A feature the owner accepted for this commit, whose jobs are accepted too."""
+        self.ok("owner","features",id="F",revision=1,title="F",request="r",scope="s",exclusions="e",spec="process/specs/X.md",baseline="0"*40,criteria={"C":"c"},tasks=list(tasks),rollback_plan="Revert")
+        if first: self.do("claude","commit",commit=first)
+        self.clock += 1; self.do("claude","commit",commit=commit); self.do("claude","check",criterion="C",status="pass",actual="ok",evidence="SPEC.md",environment="simulation"); self.do("claude","demo",evidence="SPEC.md"); self.do("claude","handoff",note="H"); self.do("chatgpt","review",approved=True,evidence="SPEC.md")
+        if late: self.tried("a")      # the job passes only after the commit was recorded
+        for t in tasks: self.job(t,"accept")
+        self.do("owner","decide",decision="accepted",source="Test"); self.stands(True)
+    def stands(self,yes,which=("a",)):
+        f = self.f(); self.assertEqual((f["stage"],f["outdated"]),("accepted",[]) if yes else ("reopened",list(which)))
+        if not yes: self.refused(409,"claude","features/F/complete",revision=f["revision"],commit=f["commit"])
+    def test_a_failed_try_on_the_same_commit_does_not_bring_it_back_and_a_passed_one_does(self):
+        self.tried("a",A); self.accepted(A); self.job("a","reopen"); self.stands(False); self.tried("a",A,"failed"); self.stands(False); self.tried("a",A); self.stands(True)
+    def test_a_short_commit_names_its_maker(self): self.tried("a",A[:12]); self.accepted(A); self.job("a","reopen"); self.tried("a","d"*12); self.stands(False)
+    def test_without_a_maker_a_later_pass_is_no_proof(self): self.tried("a"); self.accepted(A); self.job("a","reopen"); self.stands(False); self.tried("a"); self.stands(False); self.do("claude","commit",commit=B); self.assertEqual(self.f()["outdated"],[])
+    def test_a_retry_never_vouches_for_itself(self):
+        self.accepted(A,first=B,late=True); self.job("a","reopen"); self.stands(False); self.tried("a"); self.stands(False); self.job("a","accept"); self.stands(False); self.job("a","reopen"); self.tried("a",A); self.stands(True)
+    def test_taking_the_result_back_for_good_counts(self): self.tried("a",A); self.accepted(A); self.job("a","reopen"); self.job("a","cancel"); self.stands(False); self.do("claude","commit",commit=B); self.assertEqual(self.f()["outdated"],[])
+    def test_the_maker_of_an_earlier_commit_counts_and_a_side_branch_does_not(self):
+        self.tried("a",B); self.tried("b",A); self.accepted(A,("a","b"),first=B); self.job("a","reopen"); self.stands(False); self.tried("a"); self.stands(False); self.do("claude","commit",commit="c"*40); self.assertEqual(self.f()["outdated"],[],"a new commit settles it, also when the try named none")
+    def test_a_side_branch_leaves_it_alone(self): self.tried("a",A); self.tried("b"); self.accepted(A,("a","b")); self.job("b","reopen"); self.stands(True)
 
 class Schema(ApiCase):
     """DASH-1, on a database written by PR 1."""

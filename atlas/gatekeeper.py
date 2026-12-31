@@ -58,8 +58,13 @@ def anthropic_messages(body):
     if not isinstance(tools,list) or any(not isinstance(t,dict) or t.get("type","custom")!="custom" for t in tools): return "It brings a tool that does not run in the sandbox"
     if not isinstance(body.get("model"),str) or not MODEL.fullmatch(body["model"]) or not isinstance(messages,list): return "The request is not what this provider takes"
     for m in messages:
-        if not isinstance(m,dict) or set(m)-{"role","content"} or m.get("role") not in ("user","assistant","system"): return "The request is not what this provider takes"
-        if why := blocks(m.get("content"),BLOCKS): return why
+        if not isinstance(m,dict) or m.get("role") not in ("user","assistant","system"): return "The request is not what this provider takes"
+        if m["role"]=="system":      # instructions in between: only words, and with them the effort and how long they stay (Claude Code sends the effort so)
+            effort,word = m.get("output_config",None),lambda v:v is None or isinstance(v,str) and re.fullmatch(r"[a-z_]{1,24}",v)
+            if set(m)-{"role","content","output_config","clear_at"} or not (effort is None or isinstance(effort,dict) and not set(effort)-{"effort"} and word(effort.get("effort"))) or not word(m.get("clear_at")): return "The request is not what this provider takes"
+            if why := blocks(m.get("content"),{"text"}): return why
+        elif set(m)-{"role","content"}: return "The request is not what this provider takes"
+        elif why := blocks(m.get("content"),BLOCKS): return why
     return blocks(body.get("system",""),{"text"})
 # What a message may hold: words, pictures and documents as their own bytes, and what the program's own tools were asked and answered.
 # Not here on purpose: anything the provider's own tools did, a tool brought in or taken out inside a message, and a file kept at the provider.

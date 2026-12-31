@@ -10,7 +10,7 @@ FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf6
 WORKDIR /srv/atlas
 COPY atlas/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && mkdir /state && chown 10001 /state
-COPY atlas/*.py atlas/index.html atlas/today.js atlas/loc-baseline.json ./
+COPY atlas/*.py atlas/index.html atlas/today.js atlas/chain.js atlas/history.js atlas/loc-baseline.json ./
 COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
 COPY bridge/bridge.py bridge/sample-GigCheck-shifts.csv /srv/bridge/
