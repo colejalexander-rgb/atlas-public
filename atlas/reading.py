@@ -8,7 +8,7 @@ import re, subprocess
 from dataclasses import dataclass
 from pathlib import Path
 import screen
-from isolated import clean, git, shorten, shorten_before, shown, there
+from isolated import Refused, Unfit, accepted, clean, plain, there
 
 BYTES,FILES,EACH = 24<<20,8000,2<<20      # for each side, and for one file. Both sides together have to fit in a sandbox (box.py)
 STEERS = re.compile(r"(claude|agents?|codex|gemini|conventions|copilot-instructions|skill)([._-].*)?\.(md|mdc|json|toml)",re.I)
@@ -27,10 +27,10 @@ def steers(path):
 def odd(path):
     """Whether a name may not be kept on a disk as it is read here: too long, or with bytes that stand for no letter."""
     return "\ufffd" in path or len(path.encode())>2000 or any(len(p.encode())>200 for p in path.split("/"))
-def tree(repo,commit):
-    """Each file of a commit with its size and object. A link is left as the text it holds, and another project inside this one is skipped."""
+def tree(g,commit):
+    """Each file of a commit with its size and object. g is Git from plain(), so nothing that a job set can show other files. A link is left as the text it holds, and another project inside this one is skipped."""
     out = {}
-    for row in git(repo,"ls-tree","-r","-z","-l",commit).split("\0")[:-1]:
+    for row in g("ls-tree","-r","-z","-l",commit).split("\0")[:-1]:
         said,path = row.split("\t",1); mode,kind,thing,size = said.split()
         if path in out: raise Gone("Two files of the project have names that cannot be told apart")
         if kind=="blob": out[path] = int(size),thing
@@ -38,27 +38,30 @@ def tree(repo,commit):
 def contents(repo,things):
     """The bytes of these objects, read in one go."""
     if not things: return {}
-    r = subprocess.run(["git","-C",str(repo),"cat-file","--batch"],input="".join(t+"\n" for t in things).encode(),capture_output=True,env=clean("/nonexistent"),timeout=120)
+    r = subprocess.run(["git","-C",str(repo),"cat-file","--batch"],input="".join(t+"\n" for t in things).encode(),capture_output=True,env=clean("/nonexistent",GIT_NO_REPLACE_OBJECTS="1"),timeout=120)
     out,at = {},0
     for t in things:
         end = r.stdout.find(b"\n",at); head = r.stdout[at:end].split()
         if r.returncode or end<0 or len(head)!=3: raise Gone("Git could not read the project's files")
         size = int(head[2]); out[t] = r.stdout[end+1:end+1+size]; at = end+2+size
     return out
-def names(repo,commit,changed):
+def names(g,commit,changed):
     """The files that name a changed one, by its name without its ending."""
     stems = sorted({s for p in changed if len(s := Path(p).stem)>2})[:200]
     if not stems: return set()
-    said = git(repo,"grep","-lIzF",*(x for s in stems for x in ("-e",s)),commit,"--",check=False)
+    try: said = g("grep","-lIzF",*(x for s in stems for x in ("-e",s)),commit,"--")
+    except Refused: return set()      # none does
     return {x.partition(":")[2] for x in said.split("\0")[:-1]}
 def around(repo,base,commit,diff):
     """Both sides of a change. The stored change must be the one between these commits, or the reader would judge something else."""
     if not (there(repo,base) and there(repo,commit)): raise Gone("This computer's copy of the project does not hold this result")
-    now = shown(repo,base,commit)
-    if not any(screen.same(cut(now),diff) for cut in (shorten,shorten_before)): raise Gone("The stored change is not the one in this computer's copy of the project")
-    sides = tree(repo,base),tree(repo,commit); changed = {p for p in {**sides[0],**sides[1]} if sides[0].get(p)!=sides[1].get(p)}
+    try: accepted(repo,dict(task="this job",base=base,commit=commit,diff=diff))
+    except Unfit as e: raise Gone(str(e)) from None
+    with plain(repo) as g: return laid(repo,g,base,commit)
+def laid(repo,g,base,commit):
+    sides = tree(g,base),tree(g,commit); changed = {p for p in {**sides[0],**sides[1]} if sides[0].get(p)!=sides[1].get(p)}
     everything = {**sides[0],**sides[1]}; small = lambda side:len(side)<=FILES and sum(n for n,_ in side.values())<=BYTES and all(n<=EACH for n,_ in side.values())
-    first = {} if all(map(small,sides)) else {p:1 for p in names(repo,commit,changed)}
+    first = {} if all(map(small,sides)) else {p:1 for p in names(g,commit,changed)}
     order = sorted(everything,key=lambda p:(p not in changed,p not in first,p))      # the changed ones, those that name them, the rest
     room,most,left,take = [BYTES,BYTES],FILES,[],[]
     for p in order:

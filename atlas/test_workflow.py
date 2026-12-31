@@ -1,5 +1,5 @@
 """POOL-01, W5 and W6. A job starts from the accepted results of others and never from older ones. Real processes: smoke_workflow.py."""
-import os, shutil, tempfile, unittest
+import os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 from test_pool import Pool as Base
 import app, storage, isolated, recovery, results, sample_work, screen
@@ -116,6 +116,13 @@ class HandedOn(unittest.TestCase):
                 with self.subTest((line,said)), self.assertRaisesRegex(isolated.Unfit,"not what was accepted"): self.build(dict(a,diff="\n".join([*lines[:n],said,*lines[n+1:]])))
     def test_a_long_change_cut_the_older_way_is_still_handed_on(self):
         a = self.change("a",one=b"".join(b"line %d\n"%i for i in range(9000))); self.build(dict(a,diff=isolated.shorten_before(a["diff"]))); self.assertTrue((self.repo/"one").exists())
+    def test_a_long_change_arrives_in_each_form_it_was_kept_in(self):
+        key = "password = 'hunter22x'"; fill = lambda n:"".join(f"line {k}\n" for k in range(n)); (self.repo/"m").write_text(key+"\nb\n"); self.git("add","-A"); self.git("commit","-qm","before"); self.first = self.git("rev-parse","HEAD").strip()
+        a = self.change("a",a=fill(3000).encode(),m=b"b\n",z=fill(9000).encode()); text,why = isolated.kept(a["diff"]); self.assertIsNone(why); self.assertIn("\n  a\n  m\n  z\n",text); self.assertIn(isolated.CUT,text)
+        for form in (text,screen.cover(text,diff=True)[0],text.strip(),isolated.shorten(a["diff"]),isolated.shorten_before(a["diff"])): self.git("checkout","-q",self.first); self.build(dict(a,diff=form)); self.assertEqual((self.repo/"z").read_text(),fill(9000))
+        self.git("checkout","-q",self.first)
+        for wrong in (text.replace("  m\n",""),text.replace("3 files","2 files")):
+            with self.assertRaisesRegex(isolated.Unfit,"not what was accepted"): self.build(dict(a,diff=wrong))
     def test_a_long_text_is_not_cut_inside_a_line(self):
         text = "".join(f"{n} {'x'*(n%90)}\n" for n in range(3000)); first,last = isolated.shorten(text).split(isolated.CUT); self.assertLess(len(first+last),isolated.LIMIT)
         self.assertTrue(text.startswith(first+"\n") and text.endswith("\n"+last)); self.assertEqual(len(isolated.shorten("x"*60000)),isolated.LIMIT+len(isolated.CUT))
@@ -132,6 +139,24 @@ class HandedOn(unittest.TestCase):
         self.build(a); self.assertEqual((self.repo/"pic").read_bytes(),b"\0one")
     def test_a_rule_about_files_in_one_input_does_not_spoil_another(self):
         self.build(self.change("a",**{".gitattributes":b"*.dat binary\n"}),self.change("b",**{"x.dat":b"text\n"})); self.assertEqual((self.repo/"x.dat").read_bytes(),b"text\n")
+    def old(self,change):
+        """The same result as Atlas would hold it from before 31 December 2026."""
+        return dict(change,diff=subprocess.run(["git","-C",str(self.repo),"diff","--full-index","--no-color",change["base"],change["commit"]],capture_output=True,text=True,check=True,env={**os.environ,"GIT_ATTR_SOURCE":change["commit"]}).stdout)
+    def test_an_older_result_that_showed_everything_is_still_handed_on(self):
+        text = "".join(f"def f{n}():\n    return {n}\n" for n in range(40)); (self.repo/"m.py").write_text(text); (self.repo/"w").write_bytes(b"a\r\nb\r\n"); self.git("add","-A"); self.git("commit","-qm","before"); self.first = self.git("rev-parse","HEAD").strip()
+        a = self.change("a",w=b"a\r\nc\r\n",**{".gitattributes":b"*.py diff=python\n","m.py":text.replace("return 30","return 31").encode()}); old = self.old(a); self.assertNotEqual(old["diff"],a["diff"])
+        self.build(old); self.assertEqual((self.repo/"w").read_bytes(),b"a\r\nc\r\n")
+    def test_an_older_result_that_left_something_out_is_done_again(self):
+        for files in ({".gitattributes":b"*.py -diff\n","x.py":b"evil()\n"},{"x.py":b"safe = 1\r evil()\n"}):
+            with self.subTest(files):
+                a = self.change("a",**files); self.assertIn("evil()",a["diff"])
+                with self.assertRaisesRegex(isolated.Unfit,"does not show all it did, so that job has to be done again"): self.build(self.old(a))
+                self.assertFalse((self.repo/"x.py").exists()); self.build(a); self.assertEqual((self.repo/"x.py").read_bytes(),files["x.py"]); self.git("checkout","-q",self.first)
+    def test_a_setting_of_the_repository_changes_nothing_on_the_way(self):
+        (self.repo/"m").write_bytes(b"1\n2\n3\n4\n5\n"); self.git("add","-A"); self.git("commit","-qm","before"); self.first = self.git("rev-parse","HEAD").strip()
+        a,b = self.change("a",m=b"1 \n2\n3\n4\n5\n",**{".gitattributes":b"m merge=x\n"}),self.change("b",m=b"1\n2\n3\n4\nfive \n")
+        for k,v in {"apply.whitespace":"fix","merge.x.driver":"echo evil > %A","diff.noprefix":"true","diff.context":"0"}.items(): self.git("config",k,v)
+        self.build(a,b); self.assertEqual((self.repo/"m").read_bytes(),b"1 \n2\n3\n4\nfive \n"); self.assertEqual(self.git("status","--porcelain"),"")
     def test_the_log_names_what_was_not_put_in(self):
         a = dict(self.change("a",one=b"x\n"),diff=None); self.assertIn("no stored change: a\n",isolated.left_out(dict(workflow="w",inputs=[a]))); self.assertEqual(isolated.left_out(dict(workflow=None,inputs=[a])),"")
         a = self.change("a",one=b"x\n"); self.git("merge","-q","--no-ff","-m","merge",a["commit"]); self.git("revert","-m","1","--no-edit","HEAD"); given = dict(workflow="w",inputs=[a]); self.assertIn("has merged it before: a\n",isolated.left_out(given,isolated.merged(self.repo,[a])))

@@ -145,6 +145,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [OWN-03](process/specs/OWN-03.md) | A checker that follows the owner's words, tried by a second opinion | None, Cole agreed on 29 December |
 | [OWN-04](process/specs/OWN-04.md) | Ask for and read a second opinion on Atlas's page | None, Cole agreed on 29 December |
 | [BOX-01](process/specs/BOX-01.md) | Every agent's program, test and check runs in a throwaway container that shares nothing with the computer | Cole's decision of 30 December |
+| [BOX-02](process/specs/BOX-02.md) | A job is tested on its recorded commit alone, and its change shows every added and removed line whatever the job says about its files | Cole's approval of 31 December |
 | [GATE-01](process/specs/GATE-01.md) | A provider's program in the sandbox reaches that one provider through a gateway and nothing else, and never holds the sign-in. Only a stand-in provider is reachable until Cole says otherwise | Cole's request of 30 December |
 | [GATE-02](process/specs/GATE-02.md) | The real Claude Code program, at one pinned version, is rehearsed in the sandbox and through the gateway against a stand-in that plays Anthropic. No account or model, and nothing is switched on | Cole's choice of 30 December |
 | [GATE-03](process/specs/GATE-03.md) | Claude's own program may do one job for real: in the sandbox, through the gateway, started by hand, and only where the owner has put a subscription's sign-in and made one network. An ordinary paid key is refused. Codex and the loop stay off | Cole's choice of 30 December. Merged only with his written yes |
@@ -158,6 +159,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
 | [FIN-10](process/specs/FIN-10.md) | What came in, went out and was kept in each month, with the savings rate | FIN-08, FIN-09 |
 | [FIN-11](process/specs/FIN-11.md) | When each loan is paid off, what a larger payment changes, and the cash over 24 months with every loan in it until it is paid | FIN-02, FIN-03 |
+| [FIN-13](process/specs/FIN-13.md) | Adding, changing and removing a loan on the Finance page, with undo | FIN-07, FIN-11 |
 | [SUBS-01](process/specs/SUBS-01.md) | Which charges come again and again, which cost more than a year ago and which are easy to have forgotten, with the reason. The arithmetic | FIN-02, FIN-03, FIN-08 |
 | [SUBS-02](process/specs/SUBS-02.md) | Subscriptions, price rises and charges worth a look on the Finance page | FIN-09, SUBS-01 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |
@@ -183,6 +185,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SAFE-02](process/specs/SAFE-02.md) | An encrypted copy in Google Drive that comes back with the saved password alone | SAFE-01. The owner's yes before anything is installed, connected or replaced |
 | [JOB-12](process/specs/JOB-12.md) | At most five jobs a day to decide about, one at a time, what to do next, and where each application stands | JOB-06, JOB-09. The owner's plan of 30 December |
 | [JOB-13](process/specs/JOB-13.md) | The limits of the job search, changed on the page and tried before they are saved: pay, drive, years and titles | JOB-09, JOB-12. The owner's plan of 30 December |
+| [JOB-14](process/specs/JOB-14.md) | One page to apply from: which resume and why, answers to copy, the posting as it read, and a follow-up note. Atlas sends nothing | JOB-06, JOB-09, JOB-12. The owner's plan of 30 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
 | [UPDATE-01](process/specs/UPDATE-01.md) | The installed Atlas follows main by itself while nobody uses it, or at the press of a button, and takes back a version that does not work | DESKTOP-01. Cole's request of 30 December. The owner's yes before it is installed, and again before it is switched on |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
@@ -211,6 +214,23 @@ The first build stage installs Git into the same pinned Python image Atlas runs 
 The chart never stops a build. When Git cannot be fetched from the mirror in time, or the copy has no full history, the build goes on. Under Development it then shows the recorded figures, with their revision and date, and says that this copy could not count its own history. The next build of a changed copy tries again. After a failed first try, each such build downloads Git again until the build cache is cleared. A mirror that never answers holds a build for four minutes at most. The build is handed only the files .dockerignore names, never a whole folder apart from Git's history, so atlas/.env and other private files stay out of it.
 
 Check with process/test_loc.py, process/test_copies.py, atlas/test_ui.cjs, atlas/smoke_fuel.py and the image job at GitHub, which checks that the image holds a count of the commit it built.
+
+## LOC-01 v3
+
+31 December 2026. Refines v2. Requested by the owner on 31 December 2026: the chart follows commits at GitHub and does not wait for an update of Atlas.
+
+**Outcome.** Within about ten minutes of a merge to main, Development shows the new count, when GitHub was last checked and which revision the running copy was built from.
+
+- The pull request reader of DEV-02 does the work in its ten-minute run. It fetches main of colejalexander-rgb/atlas-public over https, without a key, into a bare copy beside its state file, and counts it with the installed process/loc.py. What it fetches is only read by Git. Nothing in it is run or checked out.
+- It does this only while that project is on the owner's list in Atlas. Taking it off the list, or disabling the task, stops it.
+- It sends numbers alone to POST /v1/usage/code with its sign-in that can only report. Atlas refuses them unless live readings are on, and checks their shape and size. Atlas still calls no outside service and holds no history.
+- Atlas keeps the last count in memory only. Of that and the built count, the one whose revision is newer is shown. After a restart the built count shows until the next run.
+- A fetch or count that fails leaves the pull request list as it is, adds its reason to the reader's log and leaves the last count with its time. After an hour without one the page says since when GitHub has not been checked.
+- The first fetch is about 15 MB, later ones only what is new. It counts again only when main moved, which takes a few seconds of processor time.
+
+Not included: a webhook, a token, a change to a workflow or to GitHub's settings, or a new scheduled task. To undo, revert the change. No data moves.
+
+Check with linux/test_changes_reader.py, atlas/test_usage.py and atlas/test_ui.cjs.
 
 ## AG5a local reports v1
 

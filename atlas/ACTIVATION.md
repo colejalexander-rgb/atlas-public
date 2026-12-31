@@ -41,7 +41,21 @@ Provider facts below were read on 28 December 2026 from the linked pages. They c
 - [ ] The person knows what the gateway does not limit: it counts requests, 400 for each command of a job, not the allowance they use, and it writes down the model without choosing it. It reads what a request asks the provider to do, not what the request says, so whatever the job's files hold can reach the provider's account. The fuel gauge and the time limit of a job cover that.
 - [ ] The computer's Docker has room for one sandbox and its gateway beside whatever else runs there. Their ceilings are 768 MB and 512 MB. In the rehearsal the real program used about 140 MB for a small turn and the gateway about 35 MB, but a job's own tests and a long conversation need more.
 - [ ] The person knows what a sandbox does not cover: an accepted change is as good or bad as its review, and a container shares its kernel with the other containers of the same Docker.
+- [ ] The repository's test passes on a fresh copy of the commit ([BOX-02](../process/specs/BOX-02.md)). See the next heading if it needs a file that Git ignores.
 - [ ] The emergency stop below has been tried during that run.
+
+## When a test needs more than the commit
+
+Since BOX-02 the test of a job runs in a new folder that holds the files of the recorded commit and nothing else. It has no Git history, no ignored file, no submodule's contents and nothing that the job left in its home folder. Files arrive exactly as they are stored: line endings are not converted and Git LFS files are the small pointer text. A repository whose test needs more does one of these:
+
+- **Made files**, such as a build or generated code: let the test command make them first, for example `--test '["sh","-c","make build && make test"]'`.
+- **Installed packages**, such as `node_modules` or a virtual environment: put them into the sandbox image, outside the job's folder. The sandbox has no network to fetch them. Without a sandbox, install them on the computer outside the repository.
+- **Test data or settings** that Git ignores: record them in the repository if they hold no secret, or let the test make them.
+- **Your own ignore list** in `.git/info/exclude`: a job no longer reads it. Put the lines into the repository's `.gitignore`, or such files become part of the change.
+
+A change of more than 4 million characters cannot pass, because it is not searched for keys. Neither can one whose search takes more than 20 seconds or the rest of the job's time. Split such a job, or make large files in the test command.
+
+An agent that checks gives no verdict on a change with a picture or another file that is not text. After three tries the job waits for a person. A result from before 31 December 2026 that did not show all it changed is not handed on to the next job: open that job again.
 
 ## Claude Code
 

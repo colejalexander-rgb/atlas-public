@@ -1,5 +1,5 @@
 """CHECK-01. An agent's check is held back and counted like a job, and one that dies is not free."""
-import os, shutil, sqlite3, sys, tempfile, unittest
+import os, shutil, sqlite3, subprocess, sys, tempfile, unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -144,8 +144,13 @@ class Surroundings(unittest.TestCase):
         a = self.around(self.commit(**{"followup.py":sample_work.RIGHT})); name, = [n for n in a.files if n.startswith("apart/")]; self.assertEqual(a.files[name],b"x"); self.assertIn(name+"  is  ",a.note); self.assertIn("Read them like any other",a.note); self.assertNotIn("not meant for you",a.note)
     def test_only_the_change_that_was_stored(self):
         c = self.commit(**{"followup.py":sample_work.RIGHT})
-        with self.assertRaisesRegex(reading.Gone,"not the one"): self.around(c,diff="something else")
+        with self.assertRaisesRegex(reading.Gone,"not what was accepted"): self.around(c,diff="something else")
         with self.assertRaisesRegex(reading.Gone,"does not hold"): self.around("a"*40,diff="x")
+    def test_what_a_job_set_in_git_shows_nothing_else(self):
+        c = self.commit(**{"followup.py":sample_work.RIGHT}); other = self.commit(**{"followup.py":b"harmless = 1\n"}); seen = self.around(c)
+        g = lambda *x:subprocess.run(["git","-C",str(self.repo),*x],check=True,capture_output=True)
+        g("replace",c,other); g("config","grep.column","true"); g("config","filter.x.smudge","echo nothing"); (Path(self.repo)/".git"/"info"/"attributes").write_text("*.py filter=x binary\n")
+        now = self.around(c); self.assertEqual((now.files,now.note),(seen.files,seen.note)); self.assertEqual(now.files["after/followup.py"].decode(),sample_work.RIGHT)
     def test_what_is_too_much_is_named(self):
         self.base = self.commit(**{f"other{n}.txt":"nothing\n" for n in range(6)},**{"uses.md":"see followup\n","large.bin":b"1"*3000})
         c = self.commit(**{"followup.py":sample_work.RIGHT})

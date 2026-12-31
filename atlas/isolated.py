@@ -2,10 +2,10 @@
 
 The commands come from whoever starts this program, never from Atlas. It only works on a repository
 marked disposable (git config atlas.disposable true) that has no remotes. With --box the work and its test run in
-a throwaway container (box.py). Without it they run as you, and a worktree is no sandbox, so give it only work you trust.
+a throwaway container (box.py). The test runs on a fresh copy of the recorded commit, never where the work was done. Without --box both run as you, and a worktree is no sandbox, so give it only work you trust.
 With --gate a provider's program in that container also gets a gateway to its provider and nowhere else (gate.py). Its test gets none.
 """
-import argparse, contextlib, ctypes, json, os, posixpath, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
+import argparse, contextlib, ctypes, json, os, posixpath, secrets, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
 from pathlib import Path
 import screen
 from box import NOTES, Bad, Box, quiet
@@ -17,21 +17,39 @@ from worker import post
 FOLDER,OLD_FOLDER = "atlas-work-","relay-work-"   # the older name, from when Atlas's portal was called Relay
 LIMIT = 48_000   # characters of diff or log sent to Atlas
 WISH = "Question for an advisor:"      # the same as advisors.MARK
+NAMES = 12_000   # characters of a change that is cut that go to the names of its files
+WHOLE = 4<<20    # characters of a change that are searched for secrets. That length takes 2 to 7 seconds here, so there is room for a slower computer
+SEARCH = 20      # and the seconds that may take
 LOUD = 32<<20    # bytes a program may print before it is ended, so that it cannot fill the disk
 
 class Ended(Exception): pass
 class Refused(Ended): """Git would not do something."""
 
-def git(repo,*args,check=True,attributes=None):
+def git(repo,*args,check=True,env={}):
     # No hooks and no prompts, whatever the repository's own configuration says.
     for tries in (4,3,2,1):
         r = subprocess.run(["git","-C",str(repo),"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false","-c","core.autocrlf=false","-c","user.name=Atlas worker",
-            "-c","user.email=worker@example.invalid",*args],capture_output=True,text=True,errors="replace",env={**clean("/nonexistent"),"GIT_TERMINAL_PROMPT":"0",**({"GIT_ATTR_SOURCE":attributes} if attributes else {})})
+            "-c","user.email=worker@example.invalid",*args],capture_output=True,env={**clean("/nonexistent"),"GIT_TERMINAL_PROMPT":"0",**env})
+        said = r.stderr.decode(errors="replace")
         # Git reads every worktree's files, and stops if another worker is half way through adding or removing one. It is over in a moment.
-        if not (r.returncode and tries>1 and args[0]=="worktree" and "/commondir" in r.stderr): break
+        if not (r.returncode and tries>1 and args[0]=="worktree" and "/commondir" in said): break
         time.sleep(.1)
-    if check and r.returncode: raise Refused(f"git {args[0]} failed: {r.stderr.strip()[:200]}")
-    return r.stdout
+    if check and r.returncode: raise Refused(f"git {args[0]} failed: {said.strip()[:200]}")
+    return r.stdout.decode(errors="replace")      # as it is: Python would make a new line of a lone carriage return, and hide what follows it
+RULES = "* "+" ".join("!"+a for a in "text crlf eol ident filter working-tree-encoding diff merge whitespace conflict-marker-size".split())+"\n"
+@contextlib.contextmanager
+def plain(repo,folder=None):
+    """Git for the record of a job. It has the repository's contents and none of its settings, because a job can change those.
+    An info/attributes comes before every .gitattributes, so nothing in a commit can say how its files are read or shown."""
+    with tempfile.TemporaryDirectory(prefix="atlas-git-",dir=folder) as d:
+        own = dict(GIT_CONFIG_NOSYSTEM="1",GIT_ATTR_NOSYSTEM="1")
+        git(d,"init","-q","--bare","--template=","--object-format="+git(repo,"rev-parse","--show-object-format").strip(),env=own)
+        (Path(d)/"info").mkdir(exist_ok=True); (Path(d)/"info"/"attributes").write_text(RULES)
+        own.update(GIT_DIR=d,GIT_NO_REPLACE_OBJECTS="1",GIT_OBJECT_DIRECTORY=str((Path(repo)/git(repo,"rev-parse","--git-path","objects").rstrip("\n")).resolve()))
+        yield lambda *args,tree=None: git(tree or d,*args,env={**own,**({"GIT_WORK_TREE":str(tree)} if tree else {})})
+def lay_out(g,commit,tree):
+    """Write the files of a commit byte for byte. g is from plain()."""
+    g("read-tree",commit); g("checkout-index","-a","-f",tree=tree)
 def clean(home,**extra):
     return {**{k:os.environ[k] for k in ("PATH","LANG","LD_LIBRARY_PATH") if k in os.environ},"HOME":str(home),"PYTHONDONTWRITEBYTECODE":"1",**extra}
 def usable(repo):
@@ -48,15 +66,23 @@ def inside(path):
     p = posixpath.normpath(path)
     if not path or p.startswith(("/","../")) or p=="..": raise Ended("A protected path must be inside the repository")
     return p
+def alive(folder):
+    """Whether the worker that marked this folder still runs, or None if no mark can be read. A job can write marks too, so one that lives is enough."""
+    said = []
+    for mark in Path(folder).glob("worker*"):
+        if mark.is_symlink() or not mark.is_file(): continue      # reading a named pipe would wait for ever
+        try: pid,began = mark.read_text().split(); said.append(birth(pid)==began)
+        except (OSError,ValueError): pass
+    return any(said) if said else None
 def half_made(repo):
     """Remove worktrees whose worker was killed while Git was still making them. One such leftover can make Git refuse every later job."""
     gone,shared = [],Path(repo)/git(repo,"rev-parse","--git-common-dir").strip()
     for entry in sorted(shared.glob("worktrees/*")):
         try:
             if not (entry/"locked").read_text().startswith("initializing"): continue      # Git's own word until it is done
-            tree = Path((entry/"gitdir").read_text().strip()).parent; pid,began = (tree.parent/"worker").read_text().split()
+            tree = Path((entry/"gitdir").read_text().strip()).parent
         except (OSError,ValueError): continue
-        if tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)) or birth(pid)==began: continue
+        if tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)) or alive(tree.parent) is not False: continue
         shutil.rmtree(entry,ignore_errors=True); shutil.rmtree(tree.parent,ignore_errors=True); gone.append(tree.parent.name)
     return gone
 def tidy(repo):
@@ -68,9 +94,8 @@ def tidy(repo):
         found = dict(line.partition(" ")[::2] for line in block.splitlines())
         tree = Path(found.get("worktree",""))
         if not found.get("branch","").startswith(("refs/heads/atlas/","refs/heads/relay/")) or tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)): continue
-        try: pid,began = (tree.parent/"worker").read_text().split()
-        except (OSError,ValueError): pid,began = None,None
-        if tree.exists() if pid is None else birth(pid)==began: continue   # alive, or not certain
+        lives = alive(tree.parent)
+        if tree.exists() if lives is None else lives: continue   # alive, or not certain
         git(repo,"worktree","remove","--force",str(tree),check=False); git(repo,"worktree","prune",check=False)
         shutil.rmtree(tree.parent,ignore_errors=True); gone.append(found["branch"].removeprefix("refs/heads/"))
     return gone
@@ -86,6 +111,39 @@ def shorten(text):
     first,last = text[:LIMIT//4],text[-LIMIT*3//4:]
     return (first[:first.rfind("\n")] if "\n" in first[-4096:] else first)+CUT+(last[last.find("\n")+1:] if "\n" in last[:4096] else last)
 def shorten_before(text): return text if len(text)<=LIMIT else text[:LIMIT//4]+CUT+text[-LIMIT*3//4:]      # how results were cut until 30 December 2026
+
+def names(change):
+    """What stands above a change that is cut, so that no file in it goes unnamed or at least uncounted."""
+    def name(both): half = len(both)//2; a,b = both[:half],both[half+1:]; return b.replace("b/","",1) if a.replace("a/","",1)==b.replace("b/","",1) else both      # a renamed file has two
+    files = list(dict.fromkeys(name(line[11:]) for line in change.split("\n") if line.startswith("diff --git ")))
+    def fit(lines):
+        room,out = NAMES,[]
+        for line in lines:
+            if len(line)<room: room -= len(line)+1; out.append(line)
+        return out
+    shown = fit(f"  {f}" for f in files); shown = shown and fit(screen.cover("\n".join(shown))[0].split("\n"))      # again, because the words for a covered name can be longer than it was
+    missing = f"(and {len(files)-len(shown):,} more that are not named here, so this list is not whole)\n" if len(shown)<len(files) else ""
+    return f"This change is too long to be kept whole. It touches {len(files):,} files:\n"+"".join(line+"\n" for line in shown)+missing+"\n"
+SEARCHER = [sys.executable,"-I","-B",str(Path(__file__).resolve().with_name("screen.py"))]
+def searched(change,lease=None):
+    """The change without its secrets, and whether it adds one, or None if that took too long. It is a program of its own: a
+    change can be made to be slow, and the lease must go on being kept alive and the search must end before it does."""
+    me,began,given = os.getpid(),time.monotonic(),change.encode()
+    with subprocess.Popen(SEARCHER,env=clean("/nonexistent"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,preexec_fn=lambda:tied(me)) as p:
+        try:
+            while True:
+                try: said,_ = p.communicate(given,timeout=.1); return json.loads(said) if p.returncode==0 else None
+                except subprocess.TimeoutExpired: given = None
+                if lease: lease.check()
+                spent = time.monotonic()-began
+                if spent>SEARCH or lease and spent>1 and lease.left()<2: return None      # so that there is time to say so
+        finally: p.kill()
+LARGE,SLOW = "The change is too large to be searched for passwords and keys, so it cannot pass","The change could not be searched for passwords and keys in time, so it cannot pass"
+def kept(change,lease=None):
+    """A change as it goes to Atlas, and why it cannot pass, if so. All of it is searched for secrets before anything is cut."""
+    found = searched(change,lease) if len(change)<=WHOLE else None      # Atlas itself still searches what it is sent
+    left,why = (found[0],screen.LEAKED if found[1] else None) if found else (change,LARGE if len(change)>WHOLE else SLOW)
+    return (left if len(left)<=LIMIT else names(change)+shorten(left)),why
 
 class Lease:
     """Keeps the lease alive in the background and notices when Atlas ends it."""
@@ -196,9 +254,24 @@ def without(text,secrets):
     for secret in secrets: text = text.replace(secret,"[removed]")
     return text
 class Unfit(Exception): pass
-def shown(tree,base,commit):
+DIFF = "diff","--full-index","--no-color","--no-ext-diff","--no-textconv"
+def shown(repo,base,commit):
     """A change as Atlas stores it. The full names of the contents stand for what text cannot show, such as a picture."""
-    return git(tree,"diff","--full-index","--no-color","--no-ext-diff","--no-textconv",base,commit,attributes=commit)
+    with plain(repo) as g: return g(*DIFF,"--ignore-submodules=none",base,commit)
+def shown_before(repo,base,commit):
+    """How a change was shown until 31 December 2026: by the rules in the commit itself, which could leave lines out."""
+    return git(repo,*DIFF,base,commit,env=dict(GIT_ATTR_SOURCE=commit)).replace("\r\n","\n").replace("\r","\n")
+def says(change): return [line.rstrip("\r") for line in change.split("\n") if line.startswith(("+","-"))]
+def accepted(tree,i,lease=None):
+    """Only Git's own copy of a result is exact. The text in Atlas is what was read and accepted, so the two have to agree."""
+    def is_stored(change):
+        if any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before)): return True      # kept whole, or cut as until 31 December 2026
+        text,why = kept(change,lease)
+        if why==SLOW: raise Unfit(f"The change of {i['task']} could not be compared in time")
+        return not why and screen.same(text,i["diff"])
+    if is_stored(change := shown(tree,i["base"],i["commit"])): return
+    if not is_stored(before := shown_before(tree,i["base"],i["commit"])): raise Unfit(f"The stored change of {i['task']} is not what was accepted")
+    if says(before)!=says(change): raise Unfit(f"The stored change of {i['task']} does not show all it did, so that job has to be done again")
 def there(tree,commit): return git(tree,"rev-parse","-q","--verify",commit+"^{commit}",check=False).strip()==commit
 def merged(tree,inputs):
     """Inputs that the repository already holds, by a merge of their own commit or of something made from them."""
@@ -212,35 +285,53 @@ def left_out(given,done=()):
     if not given["workflow"]: return ""
     absent,had = [i["task"] for i in given["inputs"] if i["diff"] is None],[i["task"] for i in given["inputs"] if i["diff"] is not None and i["task"] in done]
     return (f"Not put in, as Atlas has no stored change: {', '.join(absent)}\n" if absent else "")+(f"Not put in, as the repository has merged it before: {', '.join(had)}\n" if had else "")
-def build_on(tree,given,folder):
+def build_on(tree,given,folder,lease=None):
     """Put the accepted results of the same workflow into the worktree first, and return the commit that holds them.
     The worker's own change is then measured from there, so it never claims somebody else's work."""
     if not given["workflow"]: return None
-    done = merged(tree,given["inputs"])
-    for i in given["inputs"]:
-        if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
-        patch = Path(folder)/"input.diff"
-        # Only Git's own copy is exact. The text in Atlas is what was read and accepted, so the two have to agree.
-        if known := there(tree,i["base"]) and there(tree,i["commit"]):
-            change = shown(tree,i["base"],i["commit"])
-            if not any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before)): raise Unfit(f"The stored change of {i['task']} is not what was accepted")
-        if i["task"] in done: continue      # left_out() names it
-        if not known: raise Unfit(f"The change of {i['task']} is not in this repository, so it cannot be handed on")
-        git(tree,"diff","--binary","--no-ext-diff","--no-textconv",f"--output={patch}",i["base"],i["commit"])
-        try: git(tree,"apply","--index","--3way",str(patch))
-        except Ended: raise Unfit(f"The change of {i['task']} does not fit with the others") from None
-    git(tree,"commit","--allow-empty","-qm","Atlas inputs "+", ".join(f"{i['task']} attempt {i['attempt']}" for i in given["inputs"]))
-    return git(tree,"rev-parse","HEAD").strip()
+    done,head = merged(tree,given["inputs"]),git(tree,"rev-parse","HEAD").strip()
+    with plain(tree,folder) as g:
+        g("read-tree",head)
+        for i in given["inputs"]:
+            if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
+            if known := there(tree,i["base"]) and there(tree,i["commit"]): accepted(tree,i,lease)
+            if i["task"] in done: continue      # left_out() names it
+            if not known: raise Unfit(f"The change of {i['task']} is not in this repository, so it cannot be handed on")
+            patch = Path(folder)/"input.diff"
+            g("diff","--binary","--no-ext-diff","--no-textconv","--ignore-submodules=none",f"--output={patch}",i["base"],i["commit"])
+            try: g("apply","--cached","--3way",str(patch))
+            except Refused: raise Unfit(f"The change of {i['task']} does not fit with the others") from None
+        made = g("commit-tree",g("write-tree").strip(),"-p",head,"-m","Atlas inputs "+", ".join(f"{i['task']} attempt {i['attempt']}" for i in given["inputs"])).strip()
+    git(tree,"reset","-q","--hard",made)
+    return made
+def record(repo,tree,base,branch,said,folder):
+    """Commit what a job left in its folder. Returns the commit, the names of the changed files and a new folder that holds the commit and nothing else.
+    It starts from the base with an index of its own, so no mark, setting or commit of the job can hide a change."""
+    with plain(repo,folder) as g:
+        g("read-tree",base); g("add","-A",tree=tree); whole = g("write-tree").strip()
+        changed = g("diff","--name-only","--no-renames","--ignore-submodules=none","-z",base,whole).split("\0")[:-1]
+        commit = g("commit-tree",whole,"-p",base,"-m",said).strip() if changed else base
+        git(repo,"update-ref","refs/heads/"+branch,commit)
+        fresh = Path(tempfile.mkdtemp(prefix="test-",dir=folder)); (fresh/"tree").mkdir(); (fresh/"home").mkdir()
+        lay_out(g,commit,fresh/"tree")
+    return commit,changed,fresh
+def set_aside(folder,fresh):
+    """Move all that the job could have left beside the test's folder, so that no link in the commit leads there. It is not emptied: a job can make that fail.
+    The worker's own mark goes too, as a job can write in it. The new one comes first, so that alive() can always tell."""
+    mark = Path(folder)/("worker-"+secrets.token_hex(16)); mark.write_text(f"{os.getpid()} {birth(os.getpid())}")
+    for left in list(Path(folder).iterdir()):
+        if left not in (fresh,mark): left.rename(left.with_name("left-"+secrets.token_hex(16)))
 def work(a,token,repo,lease,folder):
     tree,attempt = Path(folder)/"tree",lease.claim["attempt"]
     (Path(folder)/"worker").write_text(f"{os.getpid()} {birth(os.getpid())}")
     base = git(repo,"rev-parse","HEAD").strip()
-    git(repo,"worktree","add","-q","-B",f"atlas/{a.task}-{attempt}",str(tree),base)
+    branch = f"atlas/{a.task}-{attempt}"; git(repo,"worktree","add","-q","-B",branch,str(tree),base)
     try:
         try: given = post(a.base,token,f"leases/{lease.claim['lease_id']}/inputs",None,max(0,lease.left()))
         except urllib.error.HTTPError as e: raise Ended("Atlas ended this run" if e.code<500 else f"Atlas is in trouble: {e.code}") from None
         absent = left_out(given,merged(tree,given["inputs"]) if given["workflow"] else ())
-        base = build_on(tree,given,folder) or base
+        base = build_on(tree,given,folder,lease) or base
+        with plain(repo,folder) as g: lay_out(g,base,tree)      # the files go in as they will be recorded, or converted line endings would look like the worker's change
         home = Path(folder)/"home"; home.mkdir()
         env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
         progress = (Inside if a.box else Progress)(lease,folder,given["checkpoint"]) if a.can_yield else None
@@ -255,27 +346,24 @@ def work(a,token,repo,lease,folder):
         if seen and seen.state in ("quota","billing"):
             return dict(outcome="paused",evidence=seen.detail,pause=dict(reason=seen.state,detail=seen.detail,resets_at=seen.resets_at),**freed)
         if bad: return dict(outcome="failed",evidence=bad[:400],**freed)
-        # Start the index again from the base, so a worker cannot hide a change by marking a file as skipped.
-        try:
-            git(tree,"read-tree",base); git(tree,"add","-A")
-            changed = git(tree,"diff","--cached","--name-only","--no-renames","-z",base).split("\0")[:-1]
-            if changed: git(tree,"commit","--allow-empty","-qm",f"Atlas {a.task} attempt {attempt}")
-            commit,diff = git(tree,"rev-parse","HEAD").strip(),shown(tree,base,"HEAD")
+        try: commit,changed,fresh = record(repo,tree,base,branch,f"Atlas {a.task} attempt {attempt}",folder); diff = shown(repo,base,commit)
         # Without a recorded failure the job would be tried for ever. Git's own words name files, and Atlas would refuse a name that looks like a secret.
         except Refused: return dict(outcome="failed",evidence="The work left files that Git does not take",**freed)
+        set_aside(folder,fresh)
         guarded = [f for f in changed if any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
-        # The test runs even after a bad start, so the log shows what state the work was in.
-        tested,text = boxed(a.box,a.test,tree,env,lease)[:2] if a.box else run(a.test,tree,env,lease)
+        # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
+        tested,text = boxed(a.box,a.test,fresh/"tree",env,lease)[:2] if a.box else run(a.test,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
         if not lease.empty: freed = dict(released="no")
         # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
         wish = next((x.strip()[:200] for x in (PROVIDERS[a.provider].said(log) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
+        diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
-        log,diff = without(log,a.secrets),without(diff,a.secrets)
+        log = without(log,a.secrets)
         return dict(outcome="failed" if problem else "passed",evidence=(problem or f"The test passed. {len(changed)} files changed")[:400-len(wish)-1 if wish else 400]+(f"\n{wish}" if wish else ""),
             **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
-            **freed,result=dict(base=base,commit=commit,diff=shorten(diff.replace(token,"[removed]")),log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
+            **freed,result=dict(base=base,commit=commit,diff=diff,log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
     except (Unfit,Bad) as e: return dict(outcome="failed",evidence=str(e)[:400])
     finally: git(repo,"worktree","remove","--force",str(tree),check=False)
 

@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-loans.js works out when each loan is paid off, what interest is still to come, what a larger payment changes, and how long the cash lasts when every loan stops once it is paid. The balance and its payments come from figures.js, the cash from the runway of plan.js, and pace.js shares its reading of the records. In a page load those three first, in that order. Run `node test_loans.js` for the checks. These rules are Atlas's own and were not compared with the older app's loan forecast. The Finance page shows them (atlas/page/script/216-loans.js).
+loans.js works out when each loan is paid off, what interest is still to come, what a larger payment changes, and how long the cash lasts when every loan stops once it is paid. The balance and its payments come from figures.js, the cash from the runway of plan.js, and pace.js shares its reading of the records. In a page load those three first, in that order. Run `node test_loans.js` for the checks. These rules are Atlas's own and were not compared with the older app's loan forecast. The Finance page shows them (atlas/page/script/216-loans.js). The owner adds, changes and removes a loan there too (FIN-13), in the older app's form.
 
 `loans(records, owner, { now, plan })` takes the same three things as `figures`. `plan` is what `plan()` gave for the same three, if it is at hand, so that it is not worked out twice. It gives two figures and `count`, the number of loans in the records. Each figure has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 
@@ -12,6 +12,8 @@ loans.js works out when each loan is paid off, what interest is still to come, w
 | cash | The day the cash ends or what is left after 24 months: `withEnds` when each loan stops, `goingOn` when they all went on, `loans` with what is counted for each, `openEnds` with the loans counted all the way because their end is not known, and `leftOut` with those that are not in it. Show the last two in the open | the same, all that the runway needs in [PLAN.md](PLAN.md), a transaction from the last 7 days |
 
 `larger(loan, extra)` takes the value of a row and an amount on top of every payment. It gives the new day, how many payments fewer and how much less interest. If the loan would never be paid off without it, those two are null.
+
+`claimed(records, owner, { now, loan })` says which payments out a loan would get if it were stored like that, for the form: `taken`, `after` the day of its balance, `spending` for those of them that count as something else than a loan payment, `shared` with another loan, and `other` for those that only hold the text. It is null without words.cardNames and words.loanNames.
 
 ## The payments still to come
 

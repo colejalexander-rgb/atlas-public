@@ -34,6 +34,7 @@ def hidden(text):
     return any(map(screen.secret,(text,screen.tidy(text),"".join(x for x in text if x.isprintable()))))
 def complete(diff):
     if CUT in diff: raise NoVerdict("The change is too long to be read in one piece, so a person must review it")
+    if any(line.startswith("Binary files ") for line in diff.split("\n")): raise NoVerdict("Part of the change cannot be shown as text, so a person must review it")
 
 def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None):
     """Run a program in its own folder and group, and end all of it at the limit. Its events are on standard output alone. told is what it reads on its input."""

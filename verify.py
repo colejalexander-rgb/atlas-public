@@ -6,26 +6,101 @@ from pathlib import Path
 root = Path(__file__).resolve().parent
 python = sys.executable
 unit = [python, "-B", "-m", "unittest", "-v"]
+def names(folder,pattern): return [p.name for p in sorted((root/folder).glob(pattern))]
+def modules(folder): return [n[:-3] for n in names(folder,"test_*.py")]
+def script(folder,name): return (folder,[python,"-B",name])
+def node(folder,*words): return (folder,["node",*words])
+# A test or a browser check is found by its name, so a new file runs without an entry here. Keep one entry to a line, so that two branches can each add one.
 # Atlas's own tests are split so they run side by side. Every test file belongs to exactly one of these.
-alone = ["test_agents","test_burble_weather","test_hostile","test_isolated","test_loop","test_workflow"]
-others = [p.stem for p in sorted((root/"atlas").glob("test_*.py")) if p.stem not in alone]
+alone = [
+    "test_agents",
+    "test_burble_weather",
+    "test_hostile",
+    "test_isolated",
+    "test_loop",
+    "test_workflow",
+]
+others = [n for n in modules("atlas") if n not in alone]
 atlas = [("atlas",unit+[name]) for name in alone]+[("atlas",unit+others[i::4]) for i in range(4)]
+# These smoke files need no browser and run with the other gates. Every other atlas/smoke_*.py is a browser check.
+NO_BROWSER = [
+    "smoke_worker.py",
+    "smoke_pool.py",
+    "smoke_workflow.py",
+    "smoke_gaming.py",
+]
+SAFARI = "smoke_safari.py"   # Needs WebKit instead of Chromium.
+def browser_gates(): return [script("atlas",n) for n in names("atlas","smoke_*.py") if n not in NO_BROWSER and n!=SAFARI]
 gates = [
     ("process", unit),
-    *atlas, *((*g,{"ATLAS_TS_HOST":"atlas.example.ts.net"}) for g in atlas),
-    ("atlas", [python,"-B","smoke_worker.py"]), ("atlas", [python,"-B","smoke_pool.py"]), ("atlas", [python,"-B","smoke_workflow.py"]), ("atlas", [python,"-B","smoke_gaming.py"]),
-    ("atlas", [python,"-B","acceptance.py"]),
-    ("host-readiness", [python,"-B","static_validate.py"]),
-    ("jobs", unit), ("experiments", unit), ("gigcheck", ["node","test.js"]), ("burble", ["node","test.js"]),
-    ("finance", unit), ("finance", [python,"-B","demo.py"]), ("finance", ["node","test_figures.js"]), ("finance", ["node","test_plan.js"]), ("finance", ["node","test_pace.js"]), ("finance", ["node","test_loans.js"]), ("finance", ["node","test_subscriptions.js"]),
-    ("bridge", unit), ("home", [python,"-B","validate.py"]), ("home", unit), ("network", unit),
-    ("monitoring", ["node","--test","test.mjs"]), ("monitoring", unit), ("sdr", unit), ("media", unit), ("parked", unit), ("linux", unit+["test_backup"]), ("linux", unit+["test_readiness","test_reporter","test_energy","test_dns_reporter","test_checkin","test_service_reporter","test_changes_reader","test_usage"]), ("migration", unit), ("install", unit), ("template", unit),
-    ("atlas", ["node","test_ui.cjs"]), ("atlas", ["node","test_today.js"]), ("atlas", ["node","test_chain.js"]), ("atlas", ["node","test_history.js"])
+    *atlas,
+    *((*g,{"ATLAS_TS_HOST":"atlas.example.ts.net"}) for g in atlas),
+    *(script("atlas",n) for n in NO_BROWSER),
+    script("atlas","acceptance.py"),
+    *(node("atlas",n) for n in names("atlas","test_*.*js")),
+    script("host-readiness","static_validate.py"),
+    ("jobs", unit),
+    ("experiments", unit),
+    node("gigcheck","test.js"),
+    node("burble","test.js"),
+    ("finance", unit),
+    script("finance","demo.py"),
+    *(node("finance",n) for n in names("finance","test_*.*js")),
+    ("bridge", unit),
+    script("home","validate.py"),
+    ("home", unit),
+    ("network", unit),
+    node("monitoring","--test","test.mjs"),
+    ("monitoring", unit),
+    ("sdr", unit),
+    ("media", unit),
+    ("parked", unit),
+    ("linux", unit+["test_backup"]),
+    ("linux", unit+[n for n in modules("linux") if n!="test_backup"]),
+    ("migration", unit),
+    ("install", unit),
+    ("template", unit),
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
-SECONDS = {"test_agents":35,"test_burble_weather":18,"test_hostile":38,"test_isolated":14,"test_loop":15,"test_workflow":5,
-    "install":60,"jobs":18,"test_backup":8,"test_readiness":30,"smoke_pool.py":14,"smoke_gaming.py":10,"smoke_jobs.py":42,"smoke_chat.py":42,"smoke_changes.py":25,"smoke_versions.py":22,"smoke_finance.py":15,
-    "smoke_crewmap.py":15,"smoke_browser.py":13,"smoke_jobsearch.py":13,"smoke_jobday.py":14,"smoke_joblimits.py":12,"smoke_layout.py":18,"smoke_income.py":25,"smoke_orbit.py":6,"smoke_today.py":14,"smoke_agents.py":9,"smoke_chain.py":12,"smoke_balance.py":8,"smoke_panel.py":16,"smoke_states.py":12,"smoke_search.py":12,"smoke_gig.py":11,"smoke_real.py":11,"smoke_passkeys.py":9,"smoke_push.py":15}
+SECONDS = {
+    "install":60,
+    "jobs":18,
+    "smoke_agents.py":9,
+    "smoke_balance.py":8,
+    "smoke_browser.py":13,
+    "smoke_chain.py":12,
+    "smoke_changes.py":25,
+    "smoke_chat.py":42,
+    "smoke_crewmap.py":15,
+    "smoke_finance.py":15,
+    "smoke_gaming.py":10,
+    "smoke_gig.py":11,
+    "smoke_income.py":25,
+    "smoke_jobapply.py":14,
+    "smoke_jobday.py":14,
+    "smoke_joblimits.py":12,
+    "smoke_jobs.py":42,
+    "smoke_jobsearch.py":13,
+    "smoke_layout.py":18,
+    "smoke_orbit.py":6,
+    "smoke_panel.py":16,
+    "smoke_passkeys.py":9,
+    "smoke_pool.py":14,
+    "smoke_push.py":15,
+    "smoke_real.py":11,
+    "smoke_search.py":12,
+    "smoke_states.py":12,
+    "smoke_today.py":14,
+    "smoke_versions.py":22,
+    "test_agents":35,
+    "test_backup":8,
+    "test_burble_weather":18,
+    "test_hostile":38,
+    "test_isolated":14,
+    "test_loop":15,
+    "test_readiness":30,
+    "test_workflow":5,
+}
 def seconds(gate): return SECONDS.get(gate[0]) or sum(SECONDS.get(word,2 if word.startswith("test_") else 0) for word in gate[1]) or 5
 def share(gates,part,parts):
     """One computer's share of the gates, slowest first. Together the shares hold every gate once."""
@@ -33,9 +108,6 @@ def share(gates,part,parts):
     for gate in sorted(gates,key=seconds,reverse=True): min(shares,key=lambda s:sum(map(seconds,s))).append(gate)
     return shares[part-1]
 if __name__ == "__main__":
-    named = {w for g in gates if g[0]=="linux" for w in g[1]}
-    if missed := [p.name for p in (root/"linux").glob("test_*.py") if p.stem not in named]:
-        sys.exit(f"These linux tests belong to no gate: {missed}")
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser",action="store_true")
     parser.add_argument("--browser-only",action="store_true",help="leave out every other gate")
@@ -47,16 +119,11 @@ if __name__ == "__main__":
     folders = sorted({g[0] for g in gates})   # All of them: Atlas reads files in other folders.
     if chosen.browser_only: gates = []
     if chosen.browser or chosen.browser_only:
-        gates += [("atlas",[python,"-B","smoke_browser.py"]),("atlas",[python,"-B","smoke_layout.py"]),("atlas",[python,"-B","smoke_orbit.py"]),("atlas",[python,"-B","smoke_today.py"]),("atlas",[python,"-B","smoke_agents.py"]),("atlas",[python,"-B","smoke_chain.py"]),("atlas",[python,"-B","smoke_balance.py"]),("atlas",[python,"-B","smoke_panel.py"]),("atlas",[python,"-B","smoke_followups.py"]),("atlas",[python,"-B","smoke_features.py"]),("atlas",[python,"-B","smoke_changes.py"]),("atlas",[python,"-B","smoke_states.py"]),("atlas",[python,"-B","smoke_services.py"]),("atlas",[python,"-B","smoke_search.py"]),("atlas",[python,"-B","smoke_crewmap.py"]),("atlas",[python,"-B","smoke_fuel.py"]),("atlas",[python,"-B","smoke_jobs.py"]),("atlas",[python,"-B","smoke_versions.py"]),("atlas",[python,"-B","smoke_place.py"]),("atlas",[python,"-B","smoke_tasks.py"]),("atlas",[python,"-B","smoke_modes.py"]),("atlas",[python,"-B","smoke_apps.py"]),("atlas",[python,"-B","smoke_passkeys.py"]),("atlas",[python,"-B","smoke_chat.py"]),("atlas",[python,"-B","smoke_gig.py"]),("atlas",[python,"-B","smoke_jobsearch.py"]),("atlas",[python,"-B","smoke_jobday.py"]),("atlas",[python,"-B","smoke_joblimits.py"]),("atlas",[python,"-B","smoke_jobfetch.py"]),("atlas",[python,"-B","smoke_finance.py"]),("atlas",[python,"-B","smoke_bank.py"]),("atlas",[python,"-B","smoke_ledger_edit.py"]),("atlas",[python,"-B","smoke_burble.py"]),("atlas",[python,"-B","smoke_ownapps.py"]),("atlas",[python,"-B","smoke_real.py"]),("atlas",[python,"-B","smoke_resale.py"]),("atlas",[python,"-B","smoke_income.py"]),("atlas",[python,"-B","smoke_push.py"])]
+        gates += browser_gates()
         # GitHub runs this one as a job of its own. The gates have another home folder, where Playwright's copy is not found.
-        if os.environ.get("WEBKIT_PATH"): gates.append(("atlas",[python,"-B","smoke_safari.py"]))
+        if os.environ.get("WEBKIT_PATH"): gates.append(script("atlas",SAFARI))
         else: print("Left out: the pages in Safari's engine. Set WEBKIT_PATH to WebKit's pw_run.sh to run them.")
-        gates.append(("atlas",[python,"-B","smoke_advisors.py"]))
-        gates.append(("atlas",[python,"-B","smoke_real_ai.py"]))
-        gates.append(("atlas",[python,"-B","smoke_pace.py"]))
-        gates.append(("atlas",[python,"-B","smoke_loans.py"]))
-        gates.append(("atlas",[python,"-B","smoke_updates.py"]))      # on a line of its own, so that changes made at the same time do not collide
-        gates.append(("atlas",[python,"-B","smoke_subscriptions.py"]))
+    if twice := {str(g) for g in gates if gates.count(g)>1}: sys.exit(f"These checks are listed twice: {sorted(twice)}")
     sys.path.insert(0,str(root/"process"))
     from copies import differences
     if drift := differences(): sys.exit("Copied files need attention:\n"+"\n".join(drift))
@@ -82,8 +149,9 @@ if __name__ == "__main__":
             env.update(HOME=tmp,USERPROFILE=tmp,TMPDIR=tmp,TEMP=tmp,TMP=tmp,PYTHONDONTWRITEBYTECODE="1",NO_PROXY="127.0.0.1,localhost")
             shutil.copy(root/"compose.yaml",tmp)
             if folder == "process":
-                for doc in ("HOST.md", "SPEC.md", "ROADMAP-STATUS.md", "ARCHITECTURE.md", "HOME.md", "README.md", ".dockerignore", ".gitattributes"):
+                for doc in ("HOST.md", "SPEC.md", "ROADMAP-STATUS.md", "ARCHITECTURE.md", "HOME.md", "README.md", "verify.py", ".dockerignore", ".gitattributes"):
                     shutil.copy(root/doc, tmp)
+                shutil.copytree(root/"Human Read-Me",Path(tmp)/"Human Read-Me",ignore=skip)
             if folder == "template":   # A new project takes these from Atlas.
                 for name in ("DESIGN.md",".gitattributes"): shutil.copy(root/name,tmp)
                 shutil.copytree(root/".github",Path(tmp)/".github")
