@@ -1,4 +1,4 @@
-"""INCOME-02: the resale test on the page. Every item, shop and price here is made up."""
+"""INCOME-02: the retail arbitrage test on the page. Every item, shop and price here is made up."""
 import csv, tempfile, unittest
 from datetime import date
 from pathlib import Path

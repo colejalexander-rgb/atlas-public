@@ -212,7 +212,7 @@ After the owner says yes, Atlas can stay on the desktop beside the other apps. S
    `-Force` replaces a task of the same name, such as the nightly one from before. After a night off, the copy that was missed is made within an hour of the computer and Docker being ready. A run that finds Docker still starting writes one failed line to `D:\AtlasBackup\log.jsonl`, and the next hour tries again. `python install/desktop_backup.py status D:\AtlasBackup` says how old the newest copy is and fails after 48 hours. With section 9, Status shows a copy over 48 hours old, a failed backup and a restore test over 30 days old. To hear of these on the iPhone, see section 10. To undo: `Unregister-ScheduledTask "Atlas backup"` and `Unregister-ScheduledTask "Atlas restore test"`. The copies stay.
 5. Docker must be started by Windows or the Start menu. Started from an assistant's terminal it ends with that program. Atlas runs only while you are signed in to Windows.
 
-To update: `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between. Going back past some versions needs the Job Search settings saved again: see the end of [New job postings](#new-job-postings).
+To update by hand (section 13 does this by itself): `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between. Going back past some versions needs the Job Search settings saved again: see the end of [New job postings](#new-job-postings).
 
 A restore signs out every limited sign-in and every device with a passkey, and switches providers and agents off, so nothing you removed since can come back. Sign in with the owner token, then add the devices and sign-ins again. What was recorded since the copy is lost. The replaced file stays in the volume as before-restore-DATE.db. If a restore is interrupted, run it again: the old or the new database is in place at every moment. To stop: `docker compose down`, never with `-v`, and `tailscale serve --https=443 off`.
 
@@ -436,8 +436,6 @@ So a power cut in the evening or at night is told only the next day. Switching o
 
 **To undo it.** `Unregister-ScheduledTask "Atlas check-in"`, delete the check on the website and delete the folder `$HOME\AtlasCheckin`. For a longer absence with the computer off, press **Pause** on the check. The next check-in ends the pause.
 
-Reference https://tailscale.com/docs/reference/tailscale-cli/serve
-
 ## 12. Show what NextDNS blocked
 
 After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
@@ -474,3 +472,83 @@ After the owner says yes, the **Network** page can show how many lookups NextDNS
 `$HOME\AtlasNextDNS\log.txt` has one line for each run. The counts read unknown when the last reading is over three hours old. The day counts are those of the 24 hours before each day's last reading, so they cannot be added up. The month begins on the first, in UTC.
 
 To switch it off: `Unregister-ScheduledTask "Atlas NextDNS"`, delete the key at NextDNS and the folder `$HOME\AtlasNextDNS`, revoke nextdns-reader-1 under **List identities** and press **Forget nextdns** on the Network page, which also removes its days. After a restore it needs a new sign-in with a new name: repeat step 4 with `nextdns-reader-2`.
+
+## 13. Stay on the newest main
+
+After the owner says yes, the installed Atlas can update itself. A small program, install/updater.py, runs every minute. It installs only a version of main that GitHub's checks passed, makes a backup and tries the new version on a copy first, and puts the old version and its data back if the new one does not work. Atlas is away for about half a minute. GitHub gets no way into the computer, and the program has no GitHub key. The rules are in [UPDATE-01](process/specs/UPDATE-01.md).
+
+It installs nothing until you ask in Atlas, for one update or for all of them. Run these lines in PowerShell as the Windows user who runs Atlas, once section 6 has installed a version that has install/updater.py. They never show a token.
+
+1. Make the updater's own sign-in, which can only send readings. Its name must start with `updater-`. The token goes into a folder of your own, outside the repository and the backups:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        New-Item -ItemType Directory -Force $HOME\AtlasUpdater | Out-Null
+        (Ask identities @{name='updater-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasUpdater\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasUpdater\token" /inheritance:d /q
+
+   The last line is explained in section 8, and so is what to do when the program says that others can read the token.
+2. See how things stand. This changes nothing and tells Atlas nothing. `installed` must be the version you run, and `trouble` must be null. `changed` means that files in C:\Atlas were changed, `line` that it is not an earlier version of main, `github` that main could not be looked at, and `image` that the code was updated but not built:
+
+        cd C:\Atlas
+        git fetch origin main
+        python install/updater.py --backup D:\AtlasBackup --print
+
+3. Every minute, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\updater.py" --backup "D:\AtlasBackup"'
+        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+        Register-ScheduledTask "Atlas updater" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Force
+
+   `$HOME\AtlasUpdater\log.txt` has a line for each step of an update, not for each run.
+4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the same window asks for the same, and the answer to `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
+5. Only when that went well, and with the owner's yes, let it update by itself: **Switch automatic updates on** in the same place. It then waits until no page of Atlas has been in view for five minutes and nothing runs in it, and updates at most once an hour. The same button switches it off.
+
+**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. The page names them and asks for your yes, which counts for that one version.
+
+**When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE.db. The databases from before the last five updates stay there as before-update-DATE.db.
+
+**When it says that a person is needed,** an update was cut short, and too much time passed or going back failed. Nothing is changed any more. Look at the last lines of log.txt and at `docker compose ps`. If Atlas works, delete `$HOME\AtlasUpdater\under-way.json`, and updates go on. If it does not, `python install/updater.py --backup D:\AtlasBackup --go-back` in `C:\Atlas` puts back the version and the exact database from before the update, sign-ins included. What was recorded since then is set aside in failed-update-DATE.db and no longer shows. Those files are never removed by themselves. While Atlas itself is down neither the page nor the phone can tell you, so look at log.txt when Atlas does not open.
+
+**Going back later** because of a fault you find yourself: switch the updates off first, or the same version returns. Then go back as section 6 says.
+
+To remove it: `Unregister-ScheduledTask "Atlas updater"`, and revoke updater-1 under **List identities**. After a restore the updates are off, and the updater needs a new sign-in with a new name, such as `updater-2`.
+
+## 14. Read the AI allowance by itself
+
+Atlas's fuel gauge believes a reading of the Claude or Codex allowance for one hour. A small program, install/allowance_reader.py, can send one every 20 minutes. It asks Claude Code and Codex, signed in by you on this computer, for the figures they show you. No model is asked, so it uses none of the allowance. It never opens their sign-in files and sends Atlas four figures: what is left of the week and of the five hours, and when each starts again. It has not been tried with a real account yet. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
+
+1. See what it can read. This sends nothing. Compare the figures with the account's own usage page. `--provider claude` or `--provider codex` asks only one.
+
+        python C:\Atlas\install\allowance_reader.py --print
+
+   "Not found" means that the program itself is not installed for this user. The desktop apps alone may not be enough.
+
+2. Make the reader's own sign-in and name it for each provider. Until it is named, Atlas refuses its readings. Leave out the line of a provider you do not want read:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        function Reader($who) { foreach ($r in (Invoke-RestMethod http://127.0.0.1:8876/v1/allowance -Headers @{Authorization="Bearer $owner"}).readers) { if ($r.provider -in $args) { Ask "allowance/$($r.provider)" @{revision=$r.revision; reader=$who} } } }
+        New-Item -ItemType Directory -Force $HOME\AtlasAllowance | Out-Null
+        (Ask identities @{name='allowance-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasAllowance\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasAllowance\token" /inheritance:d /q
+        Reader 'allowance-reader-1' claude
+        Reader 'allowance-reader-1' codex
+
+   The icacls line is explained in section 8. If the program says that other users can read the token, section 8 step 3 says how to take them off, with AtlasAllowance in place of AtlasReader.
+
+3. Send one, then look at **Usage** in Atlas:
+
+        python C:\Atlas\install\allowance_reader.py
+
+4. Every 20 minutes, once. To read only one, write `--provider claude` after the inner closing quote:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\allowance_reader.py"'
+        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 20)
+        Register-ScheduledTask "Atlas allowance" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)) -Force
+
+   `$HOME\AtlasAllowance\log.txt` has one line for each run, with the reason when something could not be read. After an hour without a reading the gauge, when it is on, holds agents back and says that its reading is old. You can still type one in.
+
+To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's window `Reader $null claude codex`, and revoke allowance-reader-1 under **List identities**. After a restore repeat step 2 with a new name, such as `allowance-reader-2`.
+
+Reference https://tailscale.com/docs/reference/tailscale-cli/serve

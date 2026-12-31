@@ -8,7 +8,7 @@
     "limits": {"items": 20, "passes": 5, "lookup_minutes": 300, "hourly_dollars": 25, "end_date": "2027-01-31"},
     "continue_if": "20 items are finished, at least 5 pass, and the passing items pay at least $25.00 an hour for all the time spent.",
     "stop_if": "5 passes can no longer be reached, 300 lookup minutes are used up, 31 January 2027 goes by, or the finished test misses a rule.",
-    "next_step": "Cole enters items in Atlas, under Apps > Resale test, or fills in arbitrage.csv. Nothing is bought.",
+    "next_step": "Cole enters items in Atlas, under Apps > Income experiments > Retail arbitrage, or fills in arbitrage.csv. Nothing is bought.",
     "results": []
   },
   {

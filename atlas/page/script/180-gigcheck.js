@@ -24,7 +24,7 @@ function gigForm(title,button,work,keeps=true){
  // Nothing can be typed while a save is on its way: it would be lost when the answer empties or refills the form.
  // The fields keep the focus. Without it a digit is a shortcut to another section.
  let busy=false
- const still=on=>{busy=on;for(const n of box.querySelectorAll?.('input,select')||[])if(n.type==='checkbox'||n.tagName==='SELECT')n.ariaDisabled=String(on);else n.readOnly=on}
+ const still=on=>{busy=on;for(const n of box.querySelectorAll?.('input,select,textarea')||[])if(n.type==='checkbox'||n.tagName==='SELECT')n.ariaDisabled=String(on);else n.readOnly=on}
  for(const kind of ['click','mousedown','keydown'])box.addEventListener?.(kind,e=>{if(!busy||e.key==='Tab')return;if(kind==='keydown')e.stopPropagation();if(e.target.type==='checkbox'||e.target.tagName==='SELECT'||kind==='click')e.preventDefault()},true)
  let turn=0
  box.onsubmit=async e=>{
@@ -36,7 +36,7 @@ function gigForm(title,button,work,keeps=true){
   finally{if(mine===turn){go.ariaDisabled='false';still(false)}if(mineStill()&&held&&box.contains?.(held)&&document.activeElement===document.body)held.focus({preventScroll:true})}
  }
  // Let go of an answer that is no longer wanted.
- const release=()=>{turn++;go.ariaDisabled='false';said.textContent=''}
+ const release=()=>{turn++;go.ariaDisabled='false';still(false);said.textContent=''}
  return {box,fields,said,go,release,end:()=>box.append(go,said)}
 }
 async function loadGig(){
