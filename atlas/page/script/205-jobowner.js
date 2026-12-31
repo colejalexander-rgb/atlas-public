@@ -98,6 +98,7 @@ function ownerSettings(o){
 function drawOwner(fresh){
  const o=owning.data?.owner,p=owning.parts||=(()=>{const q={head:el('summary',''),body:el('div','')};q.head.key='owner';q.body.className='ownerbody';ownerBox.replaceChildren(q.head,q.body);ownerBox.ontoggle=()=>{if(ownerBox.open)loadOwner()};return q})()
  if(!owning.data&&!owning.lost){p.head.textContent='Product Owner';return}
+ drawJobs()
  const now=JSON.stringify([owning.data,owning.tickets,owning.lost,owning.runs,owning.older,owning.preview,[...owning.sent.keys()],(overview.crew||[]).map(a=>a.id)]);if(now===owning.drawn&&!fresh)return ownerFocus();owning.drawn=now
  const waits=o?.waiting,note=o?.note
  p.head.textContent='Product Owner'+(!o?owning.lost?': unavailable':': not set up':(o.enabled&&o.agreed_epoch?'':': off')+(note?' · note of '+dayOf(note.day+'T12:00'):'')+(waits?' · '+many(waits,'ticket waits','tickets wait')+' for you':''))

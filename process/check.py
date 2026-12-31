@@ -113,6 +113,7 @@ SPECS = {
     'process/specs/JOB-20.md': ('b4c860514cab', 'JOB-20 v1', {'PLACE-1','PLACE-2','PLACE-3','PLACE-4','PLACE-5','PLACE-6','PLACE-7','PLACE-8','PLACE-9','PLACE-10','PLACE-11','PLACE-12'}),
     'process/specs/JOB-21.md': ('6e874e0ec763', 'JOB-21 v1', {'KNOWN-1','KNOWN-2','KNOWN-3','KNOWN-4','KNOWN-5','KNOWN-6','KNOWN-7','KNOWN-8','KNOWN-9'}),
     'process/specs/JOB-22.md': ('979db6aba1fa', 'JOB-22 v1', {'NEAR-1','NEAR-2','NEAR-3','NEAR-4','NEAR-5','NEAR-6','NEAR-7','NEAR-8','NEAR-9','NEAR-10'}),
+    'process/specs/JOB-23.md': ('79fe2184a3fe', 'JOB-23 v1', {'VIEW-1','VIEW-2','VIEW-3','VIEW-4','VIEW-5','VIEW-6','VIEW-7','VIEW-8','VIEW-9','VIEW-10','VIEW-11'}),
     'process/specs/JOB-24.md': ('1c8722ad5505', 'JOB-24 v1', {'DRAFT-1','DRAFT-2','DRAFT-3','DRAFT-4','DRAFT-5','DRAFT-6','DRAFT-7','DRAFT-8','DRAFT-9','DRAFT-10'}),
     'process/specs/JOB-25.md': ('1c8722ad5505', 'JOB-25 v1', {'CAREER-1','CAREER-2','CAREER-3','CAREER-4','CAREER-5','CAREER-6','CAREER-7','CAREER-8'}),
     'process/specs/JOB-11.md': ('3b909e6bb2da', 'JOB-11 v1', {'SITE-1','SITE-2','SITE-3','SITE-4','SITE-5','SITE-6'}),

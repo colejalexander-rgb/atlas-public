@@ -17,7 +17,7 @@ async function openApply(id){
 const applyBack=()=>jobButton('Back',()=>{if(applying.from==='all')showJob(applying.id);else{turnJobs(applying.from||'today');jobFocus()}},'apply back')
 // Whether it was read. null: a newer reading took its place.
 async function loadApply(){
- const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked
+ const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked||jobs.view!=='apply'      // on another page nothing is drawn, as the form may stand there
  try{
   const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return null
   if(applySentOff(d.decision)){d.talk=await talkRead(id);if(old())return null}
@@ -88,6 +88,8 @@ function applySent(d){
  return out
 }
 function applyAnswers(d){
+ // A form that Settings opened and nobody typed in makes way for the answers.
+ if(applying.form?.first&&!applying.busy&&applying.form.read()===applying.form.first)applying.form=null
  if(applying.form)return applying.form.box
  const rows=d.answers.map((a,i)=>{const r=el('div',''),t=el('div',''),said=el('p',a.answer||'No answer yet');r.className='applyanswer';t.append(el('b',a.question),said);if(!a.answer)said.className='none';r.append(t);if(a.answer){const b=jobButton('Copy',()=>applyCopy(a.answer,said,'The answer to “'+clipped(a.question)+'”'),'copy '+i);b.ariaLabel='Copy the answer to: '+a.question;r.append(b)}return r})
  return applyPart('Answers they usually ask for',...(rows.length?rows:[el('p','You have no answers here.')]),jobRowOf(jobButton('Change answers and wording',()=>{applyForm(d);drawApply();applying.form.box.querySelector('input,textarea').focus()},'change')))
@@ -95,9 +97,9 @@ function applyAnswers(d){
 function applyForm(d){
  const list=el('div',''),said=el('p',''),note=el('textarea',''),label=el('label','Wording of the follow-up'),area=(l,t,v,most)=>{const b=el('label',l),n=el(t,'');n.className='field';n.maxLength=most;n.value=v;n.autocomplete='off';if(t==='textarea')n.rows=3;b.append(n);return [b,n]}
  const add=a=>{const r=el('div',''),[q,qn]=area('Question','input',a.question,200),[w,wn]=area('Answer','textarea',a.answer,4000),out=jobButton('Take it out',()=>{if(applying.busy)return;const next=r.nextSibling||r.previousSibling;r.remove();(next?.querySelector('input')||more).focus()});out.ariaLabel='Take out: '+(a.question||'the new question');r.className='applyedit';r.read=()=>({question:qn.value,answer:wn.value});r.append(q,w,out);list.append(r);return qn}
- const more=jobButton('Add a question',()=>{if(applying.busy)return;if(list.children.length>=40){said.textContent='40 questions are the most.';return}add({question:'',answer:''}).focus()}),save=jobButton('Save',saveAnswers),off=jobButton('Leave as it was',()=>{if(applying.busy)return;applying.form=null;drawApply();[...applying.box.querySelectorAll('button')].find(b=>b.key==='change')?.focus()})
+ const more=jobButton('Add a question',()=>{if(applying.busy)return;if(list.children.length>=40){said.textContent='40 questions are the most.';return}add({question:'',answer:''}).focus()}),save=jobButton('Save',saveAnswers),off=jobButton('Leave as it was',()=>{if(applying.busy)return;applying.form=null;if(jobs.view==='settings'){openAnswers();return}drawApply();[...applying.box.querySelectorAll('button')].find(b=>b.key==='change')?.focus()})
  d.answers.forEach(add);note.className='field';note.rows=9;note.maxLength=4000;note.value=d.note;label.append(note);save.className='solid';said.role='status'
- applying.form={revision:d.revision,said,box:applyPart('Your answers and wording',list,jobRowOf(more),label,el('p','{title}, {company} and {day} are filled in for each job. Never put a password or an account number here.'),said,jobRowOf(save,off)),
+ applying.form={revision:d.revision,said,save,box:applyPart('Your answers and wording',list,jobRowOf(more),label,el('p','{title}, {company} and {day} are filled in for each job. Never put a password or an account number here.'),said,jobRowOf(save,off)),
   read:()=>JSON.stringify({answers:[...list.children].map(r=>r.read()).filter(a=>a.question.trim()||a.answer.trim()),note:note.value})}
 }
 async function saveAnswers(){
@@ -111,11 +113,13 @@ async function saveAnswers(){
  applying.busy=false;for(const n of f.box.querySelectorAll('input,textarea'))n.readOnly=false
  if(failed){
   const late=now&&f.sent===JSON.stringify({answers:now.answers,note:now.note})
-  if(now)f.revision=now.revision
+  if(now){f.revision=now.revision;f.first=''}
   if(failed.lost)f.sent=tidy
   f.said.textContent=late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too.':failed.lost?'Atlas did not answer. This may be saved or not. Press Save again, it counts once.':now?'Your answers were changed elsewhere, so these are not saved. Press Save to put these in their place, or Leave as it was to see the others.':'Not saved. '+failed.message;return
  }
- applying.form=null;applying.seen='';await loadApply();if(current!==session)return
+ applying.form=null;applying.seen='';if(jobs.view==='settings'){await loadAnswers();if(current!==session)return;if(!applying.form||jobs.view!=='settings'||jobs.part!=='answers'){applySay('Your answers are saved.'+(applying.form||jobs.view!=='settings'||jobs.part!=='answers'?'':' They could not be read again yet.'));if(document.activeElement===document.body)jobFocus();return}applying.form.said.textContent='Your answers are saved.';if(document.activeElement===document.body)applying.form.save.focus({preventScroll:true});return}
+ if(jobs.view!=='apply'){applySay('Your answers are saved.');return}
+ await loadApply();if(current!==session||jobs.view!=='apply')return
  if(applying.seen)applySay('Your answers are saved.')
  else{drawApply();applySay('Your answers are saved. They could not be read again yet.')}
  ;[...applying.box.querySelectorAll('button')].find(b=>b.key==='change')?.focus({preventScroll:true})
