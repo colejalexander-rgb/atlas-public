@@ -240,6 +240,9 @@ def ask(req:Ask,authorization:str|None=Header(None)):
     if (req.kind is None)!=(req.task is None): fail(422,"Name the job and why it asks together")
     kept = Kept(request_id=req.request_id,advisor=req.advisor,kind=req.kind,task=req.task,text=written(req))
     def op(c,actor):
+        if req.kind and actor!="owner":      # else any limited sign-in could use up the week with other agents' jobs
+            core.task(c,req.task)
+            if not c.execute("SELECT 1 FROM worker_leases WHERE task=? AND actor=?",(req.task,actor)).fetchone(): fail(403,"Only the sign-in that did this job may ask about it")
         if req.kind: return caused(c,actor,req.advisor,req.kind,req.task,req)
         if actor!="owner": fail(403,"Only the owner asks without a cause")
         return add(c,actor,req.advisor,"owner:"+req.request_id,req)
@@ -360,8 +363,8 @@ def begin(seq:int,req:Begin,authorization:str|None=Header(None)):
     return mutate(authorization,"worker",f"advisor-begin:{seq}",req,op)
 class Give(Request):
     claim:str=Field(pattern=r'^[0-9a-f]{16}$')
-    # limit: the model said that its allowance is used up, and gave no answer. unclear: it may have been used
-    outcome:Literal["answered","failed","unclear","limit"]
+    # limit: the model said that its allowance is used up, and gave no answer. unclear: it may have been used. unsent: the text never went to the program
+    outcome:Literal["answered","failed","unclear","limit","unsent"]
     text:Annotated[Words,Field(min_length=1,max_length=40_000)]      # the answer, or what went wrong
     model:chat.Model|None=None                                       # the one that answered
     resets_at:float|None=Field(default=None,ge=0,le=1e11)
@@ -372,7 +375,9 @@ def give(seq:int,req:Give,authorization:str|None=Header(None)):
     if req.outcome=="answered" and not req.model: fail(422,"Say which model answered")
     def op(c,actor):
         q = held(c,seq,actor,req.claim)
-        if req.outcome=="limit":
+        if req.outcome=="unsent":      # as before it began. One that a used up allowance refused earlier stays counted
+            set_(c,seq,state="waiting",worker=None,claim=None,expires=None,begins=q["begins"]-1,**(dict(week=None,sent=None,model=None) if q["begins"]==1 else {}))
+        elif req.outcome=="limit":
             resets = req.resets_at if req.resets_at and req.resets_at>core.now() else None      # one that is past says nothing
             if q["model"]=="opus": pauses.pause(c,"claude",pauses.Pause(reason="quota",detail="An advisor's question found the allowance used up",resets_at=resets))
             else: c.execute("UPDATE advisors SET limited=? WHERE name='fable'",(min(resets or 1e11,week(one(c,"fable")["zone"])[2]),))

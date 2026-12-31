@@ -13,6 +13,8 @@ import ways as routes
 from providers import Off, fits
 from settings import NEW, OLD
 
+STOPPED = "Work is stopped by the owner"      # how Atlas refuses every limited sign-in during a stop
+
 HERE = Path(__file__).resolve().parent
 PROVIDER = "claude"
 
@@ -72,10 +74,10 @@ class Coordinator:
         try: self.place(task)
         except projects_here.Unknown as e: return str(e)
     def place(self,job):
-        """Where a job is done, with which test, and what it may not change. All of it stands on this computer: the job brings only two names."""
-        if job.get("project"): p,test = projects_here.find(job["project"],job["test"]); return p.copy,test,p.protect
+        """Where a job is done, with which test, what it may not change and what the test must print. All of it stands on this computer: the job brings only two names."""
+        if job.get("project"): p,test,shows = projects_here.find(job["project"],job["test"]); return p.copy,test,p.protect,shows
         if not self.repo: raise projects_here.Unknown("The job names no project, and this loop was given no folder for such jobs")
-        return self.repo,[sys.executable,"-B","test_followup.py"],("test_followup.py",)
+        return self.repo,[sys.executable,"-B","test_followup.py"],("test_followup.py",),{}
     def own(self,agent,version):
         """How this version of an agent works. Without one it has no instructions and the provider's own model."""
         return self.s.ok(f"crew/{agent}/versions/{version}") if version else dict(instructions=None,effort="medium",model=None)
@@ -87,14 +89,20 @@ class Coordinator:
     def command(self,task,mode,test=None,provider=PROVIDER):
         n = task.get("version") if self.agent and task.get("agent")==self.agent else None
         if self.agent and not task.get("agent"): n = next((a["version"] for a in self.s.ok("overview")["crew"] if a["id"]==self.agent),None)      # the job names nobody, so the agent's own
-        own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded = self.place(job)
+        own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded,shows = self.place(job)
         if own["model"] and not fits(provider,own["model"]): raise Off(f"Version {n} works with the model {own['model']}, which {provider} does not have")
         return [sys.executable,"-B",str(HERE/"isolated.py"),"--base",self.s.base,"--repo",str(repo),"--provider",provider,"--effort",own["effort"],*(["--agent",self.agent] if self.agent else []),*(["--version",str(n)] if n else []),*(["--model",own["model"]] if own["model"] else []),*(["--brief",job["brief"]] if job["brief"] else []),*(["--box",self.box] if self.box else []),
-                "--prompt",prompt(task,own["instructions"],job["details"],self.s.ok(f"advisors/for/{task['id']}",token=self.worker)["text"] if self.advice else None),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(x for p in guarded for x in ("--protect",p)),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
+                "--prompt",prompt(task,own["instructions"],job["details"],self.s.ok(f"advisors/for/{task['id']}",token=self.worker)["text"] if self.advice else None),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(["--proof",json.dumps(shows)] if test is None else []),*(x for p in guarded for x in ("--protect",p)),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
     def start(self,task,mode,test=None,provider=PROVIDER): return subprocess.Popen(self.command(task,mode,test,provider),env={**{k:v for k,v in os.environ.items() if not (k.startswith((NEW,OLD)) and k.endswith("_TOKEN"))},"ATLAS_WORKER_TOKEN":self.worker},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     advice = False        # whether an advisor's answer is looked up for a job's next attempt
     box = None            # the sandbox image that every program and test runs in
     checks = "check"      # how the pretend checker behaves
+    def over(self):
+        """Why what is being read or asked must end now, or None. While the owner has stopped all work Atlas refuses every limited sign-in. An Atlas that is away ends nothing."""
+        try:
+            _,said = self.s.call("workers/status",token=self.worker)
+            return "All work was stopped" if said.get("detail")==STOPPED else None
+        except Exception: return None      # a page of another program or half an answer is no stop either
     def bring(self,job,number):
         """What a reader is given: the change, the job's details and the project around it."""
         got = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer); said = self.s.ok(f"tasks/{job}/details")
@@ -105,7 +113,7 @@ class Coordinator:
         diff,more,around = brought or self.bring(job,number); own = self.own(agent,version)
         text = screen.tidy(title)+(f"\n\n{more}" if more else "")
         if checker.hidden(title) or more and checker.hidden(more): text = "The text of this job is not shown."
-        try: verdict,why = checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"],around)
+        try: verdict,why = checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"],around,over=self.over)
         except checker.Paused as e: self.s.ok(f"providers/{provider}/pause",e.pause,token=self.worker); raise
         return verdict,(f"Read without {len(around.left)} files of the project, such as {screen.tidy(around.left[0])[:80]}. " if around and around.left else "")+why
     def judge(self,task,a,note="",agent=None,provider="codex",version=None,brought=None):

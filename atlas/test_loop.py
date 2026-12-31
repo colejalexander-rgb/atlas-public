@@ -101,6 +101,7 @@ class Picking(ApiCase):
                 if body is None: r = case.http.get("/v1/"+path,headers={"Authorization":"Bearer "+case.tokens[{"worker-secret":"robot","review-secret":"judge"}.get(token,"phone")]}); assert r.status_code==200,r.text; return r.json()
                 return case.ok("judge",path,**body)
             def call(self,path,body=None,token=None):
+                if path=="workers/status": return 200,{}      # whether work is stopped
                 if self.answer: a,self.answer = self.answer,None; return a()
                 r = case.post("judge",path,**body); return r.status_code,r.json()
         s = S(); l = loop.Loop(s,".","worker-secret","review-secret"); real,at = l.c.judge,[1000.]
@@ -211,7 +212,7 @@ class Running(unittest.TestCase):
                     self.assertEqual(asked,[("Do it\n\nFirst.\n--Second; $(rm -rf /)","gpt-6-astra",["after/followup.py","after/test_followup.py","before/followup.py","before/test_followup.py","files.txt"])])
                     self.assertEqual([seen["nowhere"]["missing"][0]["why"],seen["untested"]["missing"][0]["why"]],["The project three is not set up on this computer","The project one has no test called slow on this computer"])
                     self.assertEqual(seen["good"]["missing"],[])
-                    command = l.c.command(seen["good"],"ok"); self.assertEqual((command[command.index("--model")+1],command[command.index("--repo")+1]),("sonnet",str(projects_here.find("one","unit")[0].copy)))
+                    command = l.c.command(seen["good"],"ok"); self.assertEqual("{}",command[command.index("--proof")+1]); self.assertEqual((command[command.index("--model")+1],command[command.index("--repo")+1]),("sonnet",str(projects_here.find("one","unit")[0].copy)))
                     self.assertIn("More about the job:\nFirst.\n--Second; $(rm -rf /)",command[command.index("--prompt")+1])
                     l.c.agent = "builder"
                     with self.assertRaisesRegex(providers.Off,"which codex does not have"): l.c.command(seen["good"],"ok",provider="codex")

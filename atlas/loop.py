@@ -23,7 +23,7 @@ SKIP = 300    # seconds a step that failed is left alone, so the others get thei
 AGAIN = 2     # seconds before another look, when another worker or version came in between the look and the claim
 SEND = 30     # seconds before a verdict that did not arrive is sent again
 GIVE = 20     # how often an advisor's answer is brought before it is given up
-STOPPED = "Work is stopped by the owner"      # how Atlas refuses everything during a stop
+STOPPED = agents.STOPPED
 
 def name(o): return f"opinion {o['seq']}",0      # as (task, revision) names a job. No task has a space in its ID
 FULL = ("slots are in use","lease is already active","No slot is free"," is writing to "," now, not by ","start one a minute","return one at a time")      # refusals that pass by themselves
@@ -80,7 +80,7 @@ class Atlas(Server):
     n = 0
 
 class Loop:
-    def __init__(self,server,repo,worker,reviewer,modes=("ok","corrected"),checker="checker",ttl=20,say=lambda text:None,checks=True,box=None,way=ways.Ways(),advice=False):
+    def __init__(self,server,repo,worker,reviewer,modes=("ok","corrected"),checker="checker",ttl=20,say=lambda text:None,checks=True,box=None,way=ways.Ways(),advice=False,wishes=None):
         self.c,self.checker,self.modes,self.say = agents.Coordinator(server,repo,worker,reviewer,list(modes),ttl,ways=way),checker,modes,say
         self.c.box = box
         self.checks,self.hold = checks,uuid.uuid4().hex      # hold: what Atlas knows this loop by, so that no other checks the same result meanwhile
@@ -88,7 +88,8 @@ class Loop:
         self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
         self.owed,self.due,self.count = [],0,""      # what Atlas has not taken yet of the answer of an advisor or a Product Owner: (path, body, request), not before when, and what to say
         self.told = None                    # what Atlas knows of the jobs that this computer cannot do: {task: why}
-        self.advice,self.c.advice,self.asked,self.rest = advice,advice,{},0      # whether this loop brings questions to Fable and runs Product Owners, and the causes it has seen to: {cause: not again before}. rest: no Product Owner before this
+        self.wishes = advice if wishes is None else wishes      # whether it asks about the jobs it does. Only the sign-in that did a job may
+        self.advice,self.c.advice,self.asked,self.rest = advice,self.wishes,{},0      # whether this loop brings questions to Fable and runs Product Owners, and the causes it has seen to: {cause: not again before}. rest: no Product Owner before this
         self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
     def turn(self):
         """Do one step. Returns what it was and why."""
@@ -99,9 +100,9 @@ class Loop:
         self.kept = {k:v for k,v in self.kept.items() if any((t["id"],t["revision"])==k for t in d["tasks"])}
         for key,(due,_,_) in self.kept.items():      # its work is done and paid for, so it goes first
             if due<=clock and not d["controls"]["stopped"]: self.now = key; return self.send(key)
+        if self.advice and self.owed and self.due<=clock and not d["controls"]["stopped"]: return self.hand()
+        if self.wishes and not d["controls"]["stopped"]: self.wish(d)
         if self.advice and not d["controls"]["stopped"]:
-            if self.owed and self.due<=clock: return self.hand()
-            self.wish(d)
             if not self.owed and (said := self.advise() or self.look()): return said
         lacks = {t["id"]:no for t in d["tasks"] if t["agent"] and t["status"] in ("ready","failed","running") and (no := c.lacks(t))}; self.tell(d["tasks"],lacks)
         what,task,agent,why = pick(d,w if w["active"] else None,time.time(),self.checker,{k:v[1] for k,v in self.failed.items() if v[0]>clock},self.failed,self.checks,lambda t:lacks.get(t["id"]))
@@ -144,9 +145,9 @@ class Loop:
             if not kind or self.asked.get(cause,0)>time.monotonic(): continue
             tries = [x for x in d["attempts"] if x["task"]==t["id"]][-3:]
             question = (line or "This job failed again and again. What is the likely reason, and what should be tried next?")+f"\n\nThe job: {t['title']}\n"+"\n".join(f"Attempt {x['number']}, {x['outcome']}: {x['evidence']}" for x in tries)
-            try: code,_ = self.c.s.call("advisors/ask",dict(advisor="fable",question=question,kind=kind,task=t["id"]),token=self.c.worker)
-            except OSError: code = 503
-            self.asked[cause] = float("inf") if code in (200,422) else time.monotonic()+SKIP      # 422: this text may never leave. Any other no can pass: the advisor is off, or too many wait
+            try: code,got = self.c.s.call("advisors/ask",dict(advisor="fable",question=question,kind=kind,task=t["id"]),token=self.c.worker)
+            except OSError: code,got = 503,{}
+            self.asked[cause] = float("inf") if code in (200,422) or code==403 and got.get("detail")!=STOPPED else time.monotonic()+SKIP      # 403: another loop did this job, so it asks. 422: this text may never leave. Any other no can pass: the advisor is off, or too many wait
     def advise(self):
         """Bring the next question to Fable, if one may go now."""
         c = self.c; q = c.s.ok("advisors/next",token=c.worker)
@@ -155,7 +156,7 @@ class Loop:
         except Off: return None      # this computer cannot ask, and nothing was counted
         self.now = f"question {q['question']}",0
         held = c.s.ok(f"advisors/{q['question']}/begin",{"real":True} if c.ways.real else {},token=c.worker); text = c.s.ok(f"advisors/{q['question']}/sent?claim={held['claim']}",token=c.worker)
-        return self.answer(f"advisors/{q['question']}/give",held["claim"],f"Question {q['question']} for {held['model']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way))
+        return self.answer(f"advisors/{q['question']}/give",held["claim"],f"Question {q['question']} for {held['model']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,None,c.over))
     def look(self):
         """Bring the next Product Owner what changed in its area, if one may run now (OWNER-01)."""
         if time.monotonic()<self.rest: return None
@@ -168,7 +169,7 @@ class Loop:
         try: code,text = c.s.call(f"owners/runs/{held['run']}/sent?claim={held['claim']}",token=c.worker)
         except OSError as e: code,text = 503,dict(detail=str(e))
         if code!=200: self.rest = time.monotonic()+SKIP; return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",dict(outcome="unsent",text=str(text.get("detail"))[:300]))      # so that the run is not held against it
-        return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"]))
+        return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"],c.over))
     def answer(self,path,claim,name,got):
         """Keep what came back until Atlas has it."""
         stop = got.pop("pause",None); self.count = f"{name}: {got['outcome']}"
@@ -231,7 +232,7 @@ def main():
     p.add_argument("--base",default="http://127.0.0.1:8876"); p.add_argument("--repo",help="a disposable folder for jobs that name no project"); p.add_argument("--checker",default="checker")
     p.add_argument("--pretend",default="ok,corrected",help="what the fake program does on each attempt. The last one repeats")
     p.add_argument("--ttl",type=int,default=20); p.add_argument("--idle",type=float,default=IDLE)
-    p.add_argument("--no-checks",action="store_true",help="leave checking and the advisor's questions to other loops")
+    p.add_argument("--no-checks",action="store_true",help="leave checking, and bringing questions to the advisor, to other loops")
     p.add_argument("--gate",metavar="IMAGE",help="the gateway image by which a program reaches its provider. See gate.Dockerfile")
     p.add_argument("--stand-in",type=isolated.named,help="for a rehearsal: the pretend provider that the gateway leads to, as in isolated.py")
     p.add_argument("--real",action="append",default=[],metavar="PROVIDER",help="run this provider's own program. Refused in this version")
@@ -249,7 +250,7 @@ def main():
             with Box(a.box): pass
     except (Off,projects_here.Unknown) as e: sys.exit(str(e))
     signal.signal(signal.SIGTERM,lambda *a:sys.exit(0))      # so what runs is ended too
-    try: Loop(Atlas(a.base,keys[0]),a.repo,keys[1],keys[2],a.pretend.split(","),a.checker,a.ttl,lambda text:print(text,flush=True),not a.no_checks,a.box,way,not a.no_checks).run(idle=a.idle)
+    try: Loop(Atlas(a.base,keys[0]),a.repo,keys[1],keys[2],a.pretend.split(","),a.checker,a.ttl,lambda text:print(text,flush=True),not a.no_checks,a.box,way,not a.no_checks,True).run(idle=a.idle)
     except KeyboardInterrupt: sys.exit(0)
 
 if __name__=="__main__": main()
