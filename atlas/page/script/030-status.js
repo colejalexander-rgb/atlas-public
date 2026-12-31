@@ -49,7 +49,9 @@ function showStatus(s,problem,device){
   return card
  })
  if(!problem&&device&&device.power)cards.push(desktopCard(device))
- statusBox.replaceChildren(box)
+ // Screen readers are told of every change here, so it is only drawn again when it says something else.
+ const said=JSON.stringify([state,...[...box.children].map(n=>n.textContent)])
+ if(statusBox.said!==said){statusBox.said=said;statusBox.replaceChildren(box)}
  $('#hosts').replaceChildren(...cards)
 }
 const reading=r=>r.value+(r.stale?' (last reading too old)':'')+(r.observed_at&&!r.stale&&r.value!=='unknown'?' at '+new Date(r.observed_at).toLocaleTimeString():'')
@@ -94,7 +96,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text.

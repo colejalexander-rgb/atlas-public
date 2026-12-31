@@ -17,7 +17,7 @@ async function refresh(first){
  // Everything added since the last call belongs to this section.
  const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
- if(overview.alerts)ws.append(...alertView(overview.alerts,overview.status?.sources||[],can('owner')))
+ showNotices(data);ws.append(noticesBox)
  if(can('owner')){ws.append(pushBox);showPush()}
  if(overview.history?.length)ws.append(...historyView(overview.history))
  if(can('owner')&&!bare)ws.append(action('Send sample readings',sampleReadings))

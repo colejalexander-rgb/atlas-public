@@ -131,7 +131,7 @@ async function test(){
  await $('#connect').onclick()
  assert.match(JSON.stringify(panel),/h: web is stopped/)
  assert.match(JSON.stringify(panel),/Nothing is sent/)
- assert.ok(panel.children.some(n=>n.textContent==='End planned shutdown of h'))
+ assert.match(JSON.stringify(panel),/End planned shutdown of h/)
  // The stop switch must act on every tap, and only the owner sees it.
  const stops=[]
  const controls=()=>$('#controls').children||[]

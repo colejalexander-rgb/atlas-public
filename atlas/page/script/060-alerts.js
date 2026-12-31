@@ -1,3 +1,12 @@
+// In a box of their own, so that the check every 30 seconds brings a new one.
+const noticesBox=el('div','')
+function showNotices(data){
+ const sources=data.status?.sources||[],owner=data.identity.scopes.includes('owner'),said=JSON.stringify([data.alerts,sources.map(s=>s.id),owner])
+ if(noticesBox.said===said)return
+ const held=noticesBox.contains?.(document.activeElement)&&document.activeElement.textContent
+ noticesBox.said=said;noticesBox.replaceChildren(...(data.alerts?alertView(data.alerts,sources,owner):[]))
+ if(held)refocus(held)
+}
 // Alerts on the iPhone (ALERT-01). Safari shows them by itself, so there is no script to install on the phone. It allows them only
 // for a page that is on the Home Screen, and only after a press. The phone's id is worked out from its secret address, which never comes back.
 const pushBox=el('div',''),pushSaid=el('p','');pushBox.id='push'
