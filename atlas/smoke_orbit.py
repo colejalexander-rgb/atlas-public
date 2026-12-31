@@ -29,6 +29,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         page.set_viewport_size(dict(width=width,height=height)); tab(page,"Records").click(); box = page.locator("#tabs").bounding_box(); on = page.locator("#tabs [aria-current=true]").bounding_box()
         expect(box["height"]>height*.7 and box["y"]+box["height"]<=height,f"{width}x{height}: the sections get {box['height']:.0f} px"); expect(on["y"]>=box["y"] and on["y"]+on["height"]<=box["y"]+box["height"]+1,f"{width}x{height}: the section in use is out of view")
         expect(page.locator("#search").is_visible() and page.locator("#theme").is_visible() and not sideways(page),f"{width}x{height}: search, theme or width")
+    # A refresh leaves the list of sections where it was moved to, and a long line above takes no room from the buttons.
+    page.set_viewport_size(dict(width=720,height=340)); page.evaluate("()=>{document.querySelector('#tabs').scrollTop=0;document.querySelector('.tag').textContent='Live readings · Controls simulated · Your own Finance and pull requests · Chat is real'}")
+    small = page.evaluate("['#search','#theme'].map(s=>document.querySelector(s).getBoundingClientRect().width).filter(w=>w<44)"); expect(not small,f"search and theme shrink to {small}")
+    page.evaluate("()=>refresh()"); expect(page.evaluate("document.querySelector('#tabs').scrollTop")==0,"a refresh moves the list of sections")
     # Nothing to press stands under the notch or the home line of a phone on its side.
     page.set_viewport_size(dict(width=844,height=390)); device = page.context.new_cdp_session(page); device.send("Emulation.setSafeAreaInsetsOverride",dict(insets=dict(left=47,right=47,bottom=21))); picture(page,"orbit-notch-844")
     under = page.evaluate("[...document.querySelectorAll('button')].map(n=>[n.textContent,n.getBoundingClientRect(),getComputedStyle(n).position]).filter(([,b])=>b.width&&(b.left<47||b.right>innerWidth-47)).map(x=>x[0])"); expect(not under,f"under the notch: {under}")

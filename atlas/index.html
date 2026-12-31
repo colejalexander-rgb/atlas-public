@@ -101,7 +101,7 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 body:not(.signed) .tag{margin-right:auto}body.signed #control>summary,body.signed main>hr{display:none}body.signed #workspace{padding:0;margin:0;border:0;background:none}
 body.signed #tabs button{border-color:transparent;color:var(--soft)}body.signed #tabs [aria-current=true]{color:var(--accent);background:var(--wash)}body.signed #tabs button:hover:not([aria-current=true]){color:var(--ink);background:var(--open);border-color:transparent}
 /* The state of the computers stays on the first screen of every section, with every line that says what is wrong or unknown. */
-body.signed #status article{border-radius:12px;margin:0;padding:9px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}body.signed #status article>*{margin:1px 0;min-width:0;overflow-wrap:anywhere}body.signed #status article h2{font-size:15px}body.signed #status article p{font-size:13px}body.signed #status:not(:empty){margin:0}body.signed #status article:not(.attention){background:var(--sheet);border-color:var(--line)}
+body.signed #status article{border-radius:12px;margin:0;padding:9px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}body.signed #status article>*{margin:1px 0;min-width:0;overflow-wrap:anywhere}body.signed #status article>p:not(:only-of-type){flex-basis:100%}body.signed #status article h2{font-size:15px}body.signed #status article p{font-size:13px}body.signed #status:not(:empty){margin:0}body.signed #status article:not(.attention){background:var(--sheet);border-color:var(--line)}
 #controls .primary.danger{border-radius:12px}
 /* The apps, one press apart. */
 #apps{display:flex!important;flex-wrap:wrap;gap:4px}#apps button{padding:8px 14px;color:var(--soft);border-color:transparent}#apps [aria-current=true]{color:var(--accent)}
@@ -142,7 +142,7 @@ body.signed #ws-message{font-size:12px;margin:6px 2px 0}body.signed #ws-content,
 }
 /* A short window, as a phone on its side: the side keeps only the name and the sections. The rest goes to the line above and the end of the page. */
 @media(min-width:700px) and (max-height:620px){
-body.signed :is(#search,#theme){position:static!important;order:2;width:44px;padding:0;justify-content:center;border-color:transparent;font-size:0;gap:0}body.signed #search kbd{display:none}
+body.signed :is(#search,#theme){position:static!important;order:2;flex:none;width:44px;padding:0;justify-content:center;border-color:transparent;font-size:0;gap:0}body.signed #search kbd{display:none}
 body.signed #tabs,body.rail #tabs{top:calc(68px + var(--over));bottom:calc(8px + var(--under))}
 body.signed #workspace>.row{position:static!important;flex-direction:row;justify-content:flex-start;order:1;margin-top:18px}
 }
@@ -814,7 +814,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tabs').classNam
 const focusTab=()=>[...document.querySelectorAll?.('#tabs [aria-current=true],#tabs .here')||[]].concat($('#menu')).find(n=>n?.getClientRects?.().length)?.focus()
 function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
- const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs'
+ const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs',at=name===tab?$('#tabs').scrollTop:-1
  if(tab==='Agents'&&name!==tab)lostAgents()
  // Work and Development share one list. Coming from elsewhere, what is left of it is old.
  if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
@@ -823,8 +823,8 @@ function showTab(name){
  more.className=main.includes(tab)?'more':'more here';more.onclick=()=>openMore($('#tabs').className==='tabs')
  $('#tabs').replaceChildren(...tabs.map(t=>{const n=withIcon(el('button',t));n.ariaCurrent=String(t===tab);if(!main.includes(t))n.className='extra';n.onclick=()=>{openMore(false);showTab(t);focusTab();globalThis.scrollTo?.(0,0)};return n}),more)
  openMore(open);drawOld();showFrame()
- const list=$('#tabs'),mark=[...list.children].find(n=>n.ariaCurrent==='true');if(mark&&list.scrollHeight>list.clientHeight)list.scrollTop=mark.offsetTop-(list.clientHeight-mark.offsetHeight)/2
- if(held)[...$('#tabs').children].find(n=>n.textContent===held)?.focus?.()
+ const list=$('#tabs'),mark=[...list.children].find(n=>n.ariaCurrent==='true');if(at>=0)list.scrollTop=at;else if(mark&&list.scrollHeight>list.clientHeight)list.scrollTop=mark.offsetTop-(list.clientHeight-mark.offsetHeight)/2
+ if(held)[...$('#tabs').children].find(n=>n.textContent===held)?.focus?.({preventScroll:true})
  $('#hosts').hidden=tab!=='Status';$('#chat').hidden=tab!=='Chat'
  for(const n of ws.children)n.hidden=n.section!==tab
  if(bare&&overview)showTag()
