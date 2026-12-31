@@ -8,11 +8,13 @@
                                                        how often, never its text. Links, addresses with @ and every word
                                                        after --leave-out, such as your name and town, are not counted.
                                                        A kind not named keeps its counts. Make them again after changing
-                                                       the lists of skills (JOB-09)
+                                                       the lists of skills. With the counts of --rarity in FILE it also
+                                                       notes how much of each resume was left out, as one number (JOB-09)
   python job_search_import.py COPY.db --rarity FILE.json
                                                        put into FILE's rating part in how many of the older app's postings
                                                        each word stands, so that Atlas weighs words as that app does. Sends
-                                                       nothing. Save the file afterwards with --settings and --url (JOB-09)
+                                                       nothing. Do this before --resume. Save the file afterwards with
+                                                       --settings and --url (JOB-09)
   python job_search_import.py COPY.db --compare-ratings FILE.json
                                                        rate the copy's postings with these settings beside the older
                                                        app's rating by rules, and print how far apart they are. Sends
@@ -279,11 +281,16 @@ def rarity_counts(copy,path):
     texts = (r[0] or "" for r in copy.c.execute("SELECT description "+listed))
     part["rarity"] = made = rating.rarity(texts); copy.unchanged(); written(path,settings)
     print(f"{made['postings']} postings counted, {len(made['words'])} different words kept. Any other word counts as standing in {made['other']}")
+    if part.get("resumes"): print("Now run --resume again, so that how much of each resume was left out is measured with these counts")
 def resume_counts(path,resumes,leave_out):
     """Put the word counts of the resumes into the settings file. The resumes stay as they are."""
     path,settings,part = opened(path)
     listed = lambda name:[t for t in part.get(name) or () if isinstance(t,str)] if isinstance(part.get(name) or [],list) else []
-    counted = {}
+    counted,shares = {},{}
+    try:
+        if "rarity" in part: rating.counted(part["rarity"])
+        stock = rating.kept_stock(settings)
+    except ValueError as error: raise Problem(f"The settings cannot be used, so the file was left as it was. {error}") from None
     for given in resumes:
         kind,_,name = given.partition("=")
         if not kind or not name: raise Problem("Give each resume as KIND=FILE, where KIND is one of the kinds of job in the rating part")
@@ -296,9 +303,13 @@ def resume_counts(path,resumes,leave_out):
         if text is None or "\0" in text or text.startswith(("%PDF","PK",r"{\rtf")): raise Problem(f"The resume for {kind} is not a plain text file. Save it as text, in UTF-8")
         counted[kind] = rating.counts(text,leave_out,[*listed("skills"),*listed("common_skills")])
         if not any(counted[kind].values()): raise Problem(f"The resume for {kind} has no words to count")
+        if stock: shares[kind] = rating.left_out(text,counted[kind],stock)
     part["resumes"] = {**(part["resumes"] if isinstance(part.get("resumes"),dict) else {}),**counted}
+    kept = {k:n for k,n in part.pop("left_out",{}).items() if k in part["resumes"] and k not in counted} if isinstance(part.get("left_out",{}),dict) else {}
+    if kept or shares: part["left_out"] = {**kept,**shares}
     written(path,settings)
-    for kind,held in counted.items(): print(f"The resume for {kind}: {sum(1 for n in held.values() if n)} different words counted")
+    for kind,held in counted.items(): print(f"The resume for {kind}: {sum(1 for n in held.values() if n)} different words counted"+(f". The words left out hold {shares[kind]:.1%} of its weight" if stock else ""))
+    if not stock: print("How much was left out is not noted, as the settings have no counts of the older app's postings. Use --rarity first, then this again")
 def compare(copy,given):
     """JOB-09 RATE-7. Only counts are printed, and nothing is sent or saved."""
     if wrong := rating.problem(given): raise Problem(wrong)
@@ -347,7 +358,7 @@ def run(chosen):
         if chosen.resume: resume_counts(chosen.settings,chosen.resume,chosen.leave_out or ())
         given = private_settings(chosen.settings); print("The settings are complete")
         if "rating" not in given: print("They have no rating part, so no posting will be rated")
-        elif {**given["rating"],"resumes":0,"rarity":0}=={**posting.EXAMPLE["rating"],"resumes":0,"rarity":0}: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
+        elif {k:v for k,v in given["rating"].items() if k not in ("resumes","rarity","left_out")}=={k:v for k,v in posting.EXAMPLE["rating"].items() if k!="resumes"}: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return
         client,token = reach(chosen.url)
         with client as http: print(save_settings(given,http,token,chosen.replace_settings))

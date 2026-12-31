@@ -83,6 +83,11 @@ def closeness(a,b):
     """The cosine of two weighed texts, from 0 to 1."""
     long = math.sqrt(sum(v*v for v in a.values()))*math.sqrt(sum(v*v for v in b.values()))
     return sum(v*b.get(w,0) for w,v in a.items())/long if long else 0.0
+def left_out(text,held,stock):
+    """What share of a resume's squared length is missing from held, its counts(). It says how much was left out, not what."""
+    long = lambda found:sum(v*v for v in weighed(found,stock).values())
+    whole = long(Counter(words(text)))
+    return min(max(round(1-long(held)/whole,3),0),.999) if whole else 0
 def has(text,term): return bool(re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z])",text,re.I))
 
 # ---- The years asked for. These read for the largest, where gate.py reads for the smallest.
@@ -149,10 +154,10 @@ def passed_on(lessons,posting_text):
 # ---- The part of the settings
 def check(given):
     """The rating part, or a ValueError that names what does not fit. Made-up shapes come from example_settings.json.
-    A kind's "why" may be left out, and so may the word counts of the resumes and those of the older app's postings."""
+    A kind's "why" may be left out, and so may the word counts of the resumes, what share of each was left out, and the counts of the older app's postings."""
     if not isinstance(given,dict): raise ValueError("rating must be a group of settings")
     def shape(part):      # without what may be left out
-        out = {k:v for k,v in part.items() if k not in ("resumes","rarity")}
+        out = {k:v for k,v in part.items() if k not in ("resumes","rarity","left_out")}
         if isinstance(out.get("families"),dict): out["families"] = {n:{k:v for k,v in f.items() if k!="why"} if isinstance(f,dict) else f for n,f in out["families"].items()}
         return out
     alike(shape(given),{**shape(EXAMPLE["rating"]),"tiers":dict(strong=.5,good=.5)},"rating")      # a limit may have a fraction
@@ -166,6 +171,9 @@ def check(given):
             raise ValueError(f"{where} must be word counts, never the text of a resume")
         if any(n==0 and w not in skills for w,n in held.items()): raise ValueError(f"{where} has a skill that is no longer listed. Make the word counts again")
     if "rarity" in given: counted(given["rarity"])
+    shares = given.get("left_out",{})
+    if not isinstance(shares,dict) or not all(type(n) in (int,float) and 0<=n<1 for n in shares.values()): raise ValueError("rating.left_out must hold a share from 0 to less than 1 for each resume")
+    if shares.keys()-resumes.keys(): raise ValueError("rating.left_out is for a resume that has no word counts. Make the word counts again")
     if given["fallback_family"] not in given["families"]: raise ValueError("rating.fallback_family names no kind in rating.families")
     if given["tiers"]["good"]>given["tiers"]["strong"]: raise ValueError("rating.tiers.good is above tiers.strong")
     if not given["verdict"]["skip_gaps"]: raise ValueError("rating.verdict.skip_gaps 0 would skip every posting")
@@ -229,11 +237,12 @@ def rate(job,gated,place,settings,now,stock=None,lessons=()):
 
     close = None
     if stock and resumes and not blank:
-        own = resumes.get(gated.family) or resumes.get(s["fallback_family"])
-        against = list(resumes.values()) if gated.family=="adjacent" else [own] if own else []
+        own = gated.family if gated.family in resumes else s["fallback_family"]
+        against = [k for k in resumes if k==own or gated.family=="adjacent"]
         if against:
             here = weighed(Counter(words(text)),stock)
-            close = max(closeness(here,weighed(r,stock)) for r in against)
+            # The words left out of a resume would make it longer, and so every posting a little less close.
+            close = max(closeness(here,weighed(resumes[k],stock))*math.sqrt(1-s.get("left_out",{}).get(k,0)) for k in against)
 
     why,why_not = [],[]
     # ---- A realistic chance now
