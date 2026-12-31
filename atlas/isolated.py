@@ -70,10 +70,9 @@ def inside(path):
     return p
 def linked(tree,protect):
     """The first protected path that a link leads to or away from, or None. Behind a link other files count, and a job may change those."""
-    tree = Path(tree)
-    def safe(link):
-        at = Path(os.path.normpath(link.parent/os.readlink(link)))
-        return any(p==at or p in at.parents for p in (tree/x for x in protect))
+    tree = Path(tree).resolve()
+    def safe(link):      # where it points, and where that ends, as another link can stand in between
+        return all(any(p==at or p in at.parents for p in (tree/x for x in protect)) for at in (Path(os.path.normpath(link.parent/os.readlink(link))),Path(os.path.realpath(link))))
     for name in protect:
         at = tree/name
         if any(p.is_symlink() for p in (at,*at.parents) if p!=tree and tree in p.parents): return name

@@ -400,6 +400,10 @@ class Bringing(Case):
             r = self.ok("w","workers/claim",task_id=id,revision=1,adapter="claude",agent="dev"+id); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence=said)
         self.assertEqual(self.turn()[0],"question"); self.loop.wish(self.get("look","overview")); self.assertIsNone(self.loop.advise()); fresh = loop.Loop(self.s,".","worker-secret","review-secret",advice=True); fresh.wish(self.get("look","overview"))
         q, = self.get("owner","advisors")["questions"]; self.assertEqual((q["cause"],q["asked_by"]),("line:a:1","w")); self.assertTrue(self.q(q["question"])["text"].startswith("Which order?\n\nThe job: Sort it\nAttempt 1, failed: It failed"))
+    def test_a_loop_that_checks_nothing_still_asks_about_its_own_jobs(self):
+        self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
+        r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
+        plain = loop.Loop(self.s,".","worker-secret","review-secret",checks=False,wishes=True); plain.wish(self.get("look","overview")); self.assertEqual((False,True),(plain.advice,plain.c.advice)); self.assertEqual(["line:a:1"],[q["cause"] for q in self.get("owner","advisors")["questions"]])
     def test_the_next_attempt_gets_the_advice_marked_and_nobody_elses(self):
         self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
         self.assertEqual(self.get("w","advisors/for/a"),dict(name=None,text=None)); r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
@@ -411,13 +415,15 @@ class Bringing(Case):
     def test_a_stop_ends_what_is_being_asked(self):
         self.assertIsNone(self.loop.c.over()); self.ok("owner","controls/stop"); self.assertEqual("All work was stopped",self.loop.c.over()); seen,fake = [],lambda mode:ways.Ways().fake("claude",mode)
         with patch.object(self.s,"call",side_effect=OSError("away")): self.assertIsNone(self.loop.c.over(),"An absence ends nothing")
+        with patch.object(self.s,"call",side_effect=ValueError("not JSON")): self.assertIsNone(self.loop.c.over())
+        with patch.object(asking.checker.subprocess,"Popen",side_effect=AssertionError("it started")): self.assertEqual("All work was stopped",asking.ask(fake("advise"),"a","b","fable",over=self.loop.c.over)["text"][-20:])
         with tempfile.TemporaryDirectory() as d, patch.object(asking.checker,"ASK",.1):
             for part in ("home","work"): (Path(d)/part).mkdir()
-            began = time.monotonic(); self.assertRaisesRegex(asking.checker.NoVerdict,"stopped",asking.checker.run,["sleep","60"],Path(d),50,over=self.loop.c.over); self.assertLess(time.monotonic()-began,20)
+            began = time.monotonic(); self.assertRaisesRegex(asking.checker.NoVerdict,"stopped",asking.checker.run,["sleep","60"],Path(d),50,over=lambda n=iter((None,None,"It is stopped")):next(n)); self.assertLess(time.monotonic()-began,20)
         real = asking.checker.run
         def run(*a,**k): seen.append(k["over"]); return real(*a,**k)
-        with patch.object(asking.checker,"run",run): asking.ask(fake("advise"),"a","b","fable",over=self.loop.c.over); asking.checker.ask("claude",fake("check"),"job","diff",over=self.loop.c.over)
-        self.assertEqual([self.loop.c.over]*4,seen)
+        with patch.object(asking.checker,"run",run): asking.ask(fake("advise"),"a","b","fable",over=(on := lambda:None)); asking.checker.ask("claude",fake("check"),"job","diff",over=on)
+        self.assertEqual([on]*4,seen)
     def test_an_answer_outlasts_a_stop_and_an_absence(self):
         id = self.ask("fable"); real,stops = asking.ask,lambda:self.ok("owner","controls/stop")
         def ask(*a): got = real(*a); stops(); return got

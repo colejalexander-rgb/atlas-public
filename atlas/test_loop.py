@@ -101,6 +101,7 @@ class Picking(ApiCase):
                 if body is None: r = case.http.get("/v1/"+path,headers={"Authorization":"Bearer "+case.tokens[{"worker-secret":"robot","review-secret":"judge"}.get(token,"phone")]}); assert r.status_code==200,r.text; return r.json()
                 return case.ok("judge",path,**body)
             def call(self,path,body=None,token=None):
+                if path=="workers/status": return 200,{}      # whether work is stopped
                 if self.answer: a,self.answer = self.answer,None; return a()
                 r = case.post("judge",path,**body); return r.status_code,r.json()
         s = S(); l = loop.Loop(s,".","worker-secret","review-secret"); real,at = l.c.judge,[1000.]

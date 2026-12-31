@@ -39,6 +39,7 @@ def complete(diff):
 ASK = 2      # seconds between two looks at whether it may go on
 def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None,over=lambda:None):
     """Run a program in its own folder and group, and end all of it at the limit or once over() gives a reason. Its events are on standard output alone. told is what it reads on its input."""
+    if why := over(): raise NoVerdict(why)      # before anything is spent
     with tempfile.TemporaryFile() as out, (tempfile.TemporaryFile() if told is not None else contextlib.nullcontext()) as given:
         if given: given.write(told.encode()); given.seek(0)
         p = subprocess.Popen(box.command(cmd,hears=given is not None) if box else cmd,cwd=cwd/"work",env=quiet() if box else clean(cwd/"home"),stdin=given or subprocess.DEVNULL,stdout=out,stderr=errors,start_new_session=True)

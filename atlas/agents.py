@@ -99,9 +99,10 @@ class Coordinator:
     checks = "check"      # how the pretend checker behaves
     def over(self):
         """Why what is being read or asked must end now, or None. While the owner has stopped all work Atlas refuses every limited sign-in. An Atlas that is away ends nothing."""
-        try: _,said = self.s.call("workers/status",token=self.worker)
-        except OSError: return None
-        return "All work was stopped" if said.get("detail")==STOPPED else None
+        try:
+            _,said = self.s.call("workers/status",token=self.worker)
+            return "All work was stopped" if said.get("detail")==STOPPED else None
+        except Exception: return None      # a page of another program or half an answer is no stop either
     def bring(self,job,number):
         """What a reader is given: the change, the job's details and the project around it."""
         got = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer); said = self.s.ok(f"tasks/{job}/details")
