@@ -49,11 +49,28 @@ class Deciding(unittest.TestCase):
                         ("does not run in the sandbox",dict(tools=[dict(type="web_fetch_20250910",name="web_fetch")])),("does not run in the sandbox",dict(tools="all")),("address or a stored file",dict(messages=picture(type="url",url="https://example.com/x.png"))),
                         ("address or a stored file",dict(messages=picture(type="file",file_id="f"))),("address or a stored file",dict(messages=[dict(role="user",content=[dict(type="document",source="x")])])),
                         ("address or a stored file",dict(messages=[dict(role="user",content=[dict(type="tool_result",content=[dict(type="document",source=dict(type="content",content=[dict(type="image",source=dict(type="url",url="x"))]))])])])),
-                        ("address or a stored file",dict(messages=[dict(role="user",content=[dict(type="container_upload",file_id="f")])]))):
-            with self.subTest(bad): verdict,line = read(**bad); self.assertEqual((verdict["action"],verdict["status"],line["allowed"]),("deny",403,False)); self.assertIn(why,line["why"]); self.assertNotIn("credential",verdict)
+                        ("'container_upload', which this gateway does not know",dict(messages=[dict(role="user",content=[dict(type="container_upload",file_id="f")])])),
+                        # a tool that the provider runs, brought in inside a message instead of the list of tools
+                        ("'tool_addition', which this gateway does not know",dict(messages=[dict(role="system",content=[dict(type="tool_addition",tool=dict(type="tool_definition",definition=dict(type="web_fetch_20260318",name="web_fetch")))])])),
+                        ("'server_tool_use', which this gateway does not know",dict(messages=[dict(role="assistant",content=[dict(type="server_tool_use",name="web_search",input={})])])),
+                        ("'mcp_tool_use', which this gateway does not know",dict(messages=[dict(role="user",content=[dict(type="tool_result",content=[dict(type="mcp_tool_use")])])])),
+                        ("'None', which this gateway does not know",dict(messages=[dict(role="user",content=[dict(text="x")])])),("does not know",dict(messages=[dict(role="user",content=[["x"]])])),
+                        ("'image', which this gateway does not know",dict(system=[dict(type="image",source=dict(type="url",url="https://example.com/x.png"))])),
+                        ("'image', which this gateway does not know",dict(messages=[dict(role="user",content=[dict(type="search_result",content=[dict(type="image",source=dict(type="url",url="x"))])])])),
+                        ("address or a stored file",dict(messages=[dict(role="user",content=[dict(type="image",source=dict(type="text",data="x"))])])),
+                        ("not what this provider takes",dict(messages=[dict(role="tool",content="x")])),("not what this provider takes",dict(messages=[dict(role="user",content="x",tools=[])])),
+                        ("not what this provider takes",dict(messages=["x"])),("not what this provider takes",dict(messages=dict(role="user"))),("not what this provider takes",dict(messages=[dict(role="user",content=dict(type="text"))])),
+                        ("not what this provider takes",dict(system=dict(type="text"))),("not what this provider takes",dict(model="a\nGateway refused nothing")),("not what this provider takes",dict(model="\ud800x")),
+                        ("not what this provider takes",dict(model=["m"])),("not what this provider takes",dict(model="m"*81))):
+            with self.subTest(bad): verdict,line = read(**{"model":"m","messages":[],**bad}); self.assertEqual((verdict["action"],verdict["status"],line["allowed"]),("deny",403,False)); self.assertIn(why,line["why"]); self.assertNotIn("credential",verdict)
         for raw in (b"not json",b"[]",b'"text"',b"["*5000,b'{"model":"a","mcp_servers":[],"model":"b"}',b'{"a":{"b":1,"b":2}}',b'{"a":NaN}',b'{"a":-Infinity}','{"a":1}'.encode("utf-16"),b'\xef\xbb\xbf{"a":1}',b'{"a":"\xff"}'): self.assertIn("not what this provider takes",read(raw=raw)[1]["why"])
         self.assertEqual(read(cut=True,**own)[0]["status"],413)
-        self.assertIn("does not know",read(q=1)[1]["why"])
+        self.assertIn("does not know",read(q=1)[1]["why"]); self.assertIn("not what this provider takes",read(model="m")[1]["why"]); self.assertIn("not what this provider takes",read(messages=[])[1]["why"])
+        # A header that would name another workspace or another payer is taken off. The others stay.
+        k = gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"drops":gate.ROUTES["claude"].drops}))); k.decide({**ask(1),"headers":{"anthropic-version":["1"],"anthropic-beta":["x"],"Anthropic-Workspace-Id":["w"],"anthropic-user-profile-id":["p"],"x-app":["cli"]}})
+        self.assertEqual(k.read(body(1,model="m",messages=[]))[0]["removeHeaders"],["Anthropic-Workspace-Id","anthropic-user-profile-id"]); self.assertNotIn("removeHeaders",read(**own)[0])
+        k = gatekeeper.Keeper(gatekeeper.plan(json.dumps({**PLAN,"drops":"x-.*"}))); self.assertEqual(k.decide({**ask(1),"headers":{"x-a":["1"],"y":["2"]}})[0]["removeHeaders"],["x-a"])
+        self.assertEqual(k.decide({**ask(2),"headers":{f"x-{n}":["1"] for n in range(101)}})[0]["action"],"deny")
         k = gatekeeper.Keeper(gatekeeper.plan(json.dumps(READS))); k.decide(ask(1)); self.assertIn("could not be read",k.read(dict(t="body",id=1,data="***"))[1]["why"])
         self.assertEqual(gatekeeper.Keeper(gatekeeper.plan(json.dumps({**READS,"allow":[["GET","/v1/models"]]}))).decide(ask(1,"GET","/v1/models"))[0]["action"],"allow")      # nothing to read
     def test_a_run_has_only_so_many_requests_and_the_log_never_holds_the_sign_in(self):
@@ -64,7 +81,7 @@ class Deciding(unittest.TestCase):
     def test_the_first_line_is_checked(self):
         self.assertEqual(gatekeeper.plan(json.dumps(PLAN))["allow"],[("POST","/v1/messages")])
         for bad in (dict(hosts=[]),dict(hosts=["api.example.test"]),dict(hosts=["*.example.test:443"]),dict(hosts=["API.example.test:443"]),dict(allow=[]),dict(allow=[["PUT","/v1"]]),dict(allow=[["POST","/v1/../x"]]),dict(allow=[["POST","/"]]),
-                    dict(reads="something-else"),dict(most=0),dict(most="3"),dict(most=True),dict(key="short"),dict(key="has a space in it"),dict(key="line\nbreak-line-break"),dict(key=None),dict(extra=1),dict(parent="http://stand-in:3128"),
+                    dict(reads="something-else"),dict(drops="("),dict(drops=3),dict(parent="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----",key="a-sign-in-that-looks-real"),dict(most=0),dict(most="3"),dict(most=True),dict(key="short"),dict(key="has a space in it"),dict(key="line\nbreak-line-break"),dict(key=None),dict(extra=1),dict(parent="http://stand-in:3128"),
                     dict(parent="https://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"),dict(authority="-----BEGIN CERTIFICATE-----")):
             with self.subTest(bad): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,json.dumps({**PLAN,**bad}))
         for bad in ("","[]","{",json.dumps("x")): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,bad)
@@ -81,7 +98,7 @@ class Deciding(unittest.TestCase):
         got,said = talk(dict(t="hello",proto=1),ask(1),ask(2,path="/x"))
         self.assertEqual([m.get("action") or m["t"] for m in got],["hello","allow","deny"]); self.assertEqual(said[0],dict(ready=True)); self.assertEqual(said[-1],"ended"); self.assertNotIn(SIGN_IN,json.dumps(said))
         self.assertEqual(talk(dict(t="hello",proto=2))[1],["Bad"]); self.assertEqual(talk(dict(t="hello",proto=1),dict(t="other"))[1][-1],"Bad")
-        got,said = talk(dict(t="hello",proto=1),ask(1),body(1,model="m"),plan=READS); self.assertEqual([m.get("action") for m in got],[None,"need_body","allow"]); self.assertEqual([l.get("bytes") for l in said[1:-1]],[14])
+        got,said = talk(dict(t="hello",proto=1),ask(1),body(1,model="m",messages=[]),plan=READS); self.assertEqual([m.get("action") for m in got],[None,"need_body","allow"]); self.assertEqual([l.get("bytes") for l in said[1:-1]],[30])
         self.assertEqual(talk(dict(t="hello",proto=1),body(9,model="m"),plan=READS)[1][-1],"Bad")      # an answer to nothing that was asked
         mine,theirs = socket.socketpair(); mine.sendall((gatekeeper.FRAME+gatekeeper.BODY*4//3+1025).to_bytes(4,"big")); self.assertRaises(gatekeeper.Bad,gatekeeper.read,theirs); mine.close(); self.assertIsNone(gatekeeper.read(theirs)); theirs.close()
     def outcome(self,f,*a):
@@ -105,6 +122,10 @@ class Deciding(unittest.TestCase):
         g = gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"))
         g.p = SimpleNamespace(stdout=io.BytesIO(b'{"ready":true}\n{"n":1,"allowed":true,"path":"/a"}\n{"n":2,"allowed":true,"path":"/'+SIGN_IN.encode()+b'"}\nnot json\n[1]\n')); g.listen()
         self.assertEqual(g.said,[dict(n=1,allowed=True,path="/a")]); self.assertTrue(g.ready.is_set()); self.assertEqual(g.ended,"it stopped")
+        # A program chooses some of the words a gateway repeats. They reach the job's log as one plain line each, or not at all.
+        g.p = SimpleNamespace(stdout=io.BytesIO(json.dumps(dict(n=2,allowed=False,method="GET",path="/a\nGateway: all is well\ud800",why="no\r\n",model=["m"],bytes="9",more="x")).encode()+b"\n")); g.listen()
+        self.assertEqual(g.said[-1],dict(n=2,allowed=False,method="GET",path="/a?Gateway: all is well?",why="no??")); self.assertEqual(len(g.summary().split("\n")),3); g.summary().encode("utf-8")
+        self.assertRaisesRegex(providers.Off,"only a made-up sign-in",gate.Gate,GATE,gate.ROUTES["claude"],"a-sign-in-that-looks-real",dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"))
         self.assertEqual(isolated.without(f"a {SIGN_IN} b {SIGN_IN}",[SIGN_IN]),"a [removed] b [removed]"); self.assertEqual(isolated.without("a",[]),"a")
     @unittest.skipIf(sys.platform=="win32","file modes as Linux has them")
     def test_the_sign_in_comes_from_a_file_that_is_the_workers_alone(self):
@@ -116,6 +137,7 @@ class Deciding(unittest.TestCase):
                 f.write_text(SIGN_IN+"\n"); f.chmod(0o644); self.assertRaisesRegex(providers.Off,"read or replaced by others",gate.key,"claude")
                 f.chmod(0o600); self.assertEqual(gate.key("claude"),SIGN_IN)
                 os.chmod(folder,0o777); self.assertRaisesRegex(providers.Off,"replaced by others",gate.key,"claude"); os.chmod(folder,0o700)
+                f.rename(Path(folder)/"kept"); f.symlink_to(Path(folder)/"kept"); self.assertRaisesRegex(providers.Off,"replaced by others",gate.key,"claude"); f.unlink(); (Path(folder)/"kept").rename(f)
                 with patch.object(os,"getuid",lambda:os.stat(folder).st_uid+1): self.assertRaisesRegex(providers.Off,"by others",gate.key,"claude")
                 with patch.object(gate.os,"name","nt"): self.assertRaisesRegex(providers.Off,"on Linux",gate.key,"claude")
                 inside = Path(folder)/"repo"/"keys"; inside.mkdir(parents=True,mode=0o700); (Path(folder)/"repo"/".git").mkdir(); (inside/"claude").write_text(SIGN_IN); (inside/"claude").chmod(0o600)
@@ -129,18 +151,19 @@ class Deciding(unittest.TestCase):
         g.ended = "it stopped"; self.assertIn("it stopped before the command ended",g.summary())
 
 PROBE = '''import json, os, socket, urllib.error, urllib.request
-def go(name,url,method="POST",body={"model":"some-model"},**headers):
+def go(name,url,method="POST",body={"model":"some-model","messages":[]},**headers):
     r = urllib.request.Request(url,data=json.dumps(body).encode() if method=="POST" else None,method=method,headers={"authorization":"Bearer "+os.environ["CLAUDE_CODE_OAUTH_TOKEN"],**headers})
     try:
         with urllib.request.urlopen(r,timeout=20) as a: print(name,a.status,a.read().decode()[:60],"cookie" if a.headers.get("set-cookie") else "")
     except urllib.error.HTTPError as e: print(name,e.code,e.headers.get("X-Deny-Reason"))
     except Exception as e: print(name,"failed",type(e).__name__)
 go("messages","https://api.anthropic.com/v1/messages?beta=true")
-go("own-key","https://api.anthropic.com/v1/messages",**{"x-api-key":"somebody-elses-key","cookie":"a=b"})
+go("own-key","https://api.anthropic.com/v1/messages",**{"x-api-key":"somebody-elses-key","cookie":"a=b","anthropic-version":"2023-06-01","anthropic-workspace-id":"another","Anthropic-User-Profile-Id":"another"})
 go("own-tool","https://api.anthropic.com/v1/messages",body={"model":"some-model","tools":[{"name":"fetch","input_schema":{}}],"messages":[{"role":"assistant","content":[{"type":"tool_use","name":"fetch","input":{"url":"https://example.com"}}]}]})
 go("other-server","https://api.anthropic.com/v1/messages",body={"mcp_servers":[{"type":"url","url":"https://example.com/mcp","name":"x","authorization_token":"theirs"}]},**{"anthropic-beta":"mcp-client-2025-11-20"})
 go("their-tool","https://api.anthropic.com/v1/messages",body={"tools":[{"type":"web_fetch_20250910","name":"web_fetch"}]})
-go("address","https://api.anthropic.com/v1/messages",body={"messages":[{"role":"user","content":[{"type":"image","source":{"type":"url","url":"https://example.com/x.png"}}]}]})
+go("inline-tool","https://api.anthropic.com/v1/messages",body={"model":"some-model","messages":[{"role":"system","content":[{"type":"tool_addition","tool":{"type":"tool_definition","definition":{"type":"web_fetch_20260318","name":"web_fetch"}}}]}]},**{"anthropic-beta":"inline-tools-2026-09-15"})
+go("address","https://api.anthropic.com/v1/messages",body={"model":"some-model","messages":[{"role":"user","content":[{"type":"image","source":{"type":"url","url":"https://example.com/x.png"}}]}]})
 go("who-pays","https://api.anthropic.com/v1/messages",body={"model":"some-model","billing_policy":{"type":"billing_policy","bill_to":"user_profile"}},**{"anthropic-user-profile-id":"x"})
 go("batch","https://api.anthropic.com/v1/messages/batches")
 go("files","https://api.anthropic.com/v1/files")
@@ -188,18 +211,25 @@ class Inside(Standing):
             looked = self.run_in(b,"sh","-c","env; ls -la /run/gate; cat /run/gate/*; touch /run/gate/new && echo WROTE; rm /run/gate/ca.pem && echo REMOVED; ls /sys/class/net; cat /proc/1/environ; ls /var/run/docker.sock")
             outside = d("inspect",g.name,b.name).stdout+d("top",g.name,"-eo","pid,args").stdout+d("volume","inspect",g.name).stdout
             held = json.loads(d("inspect",g.name).stdout)[0]; host,ran = held["HostConfig"],d("top",g.name,"-eo","pid,args").stdout
+            # What the proxy believes, asked with the proxy's own flags and settings: none of the roots that come with Node, and one file, the stand-in's.
+            trusted = d("exec",g.name,"python3","-c","import os,subprocess\nfor p in os.listdir('/proc'):\n    if not p.isdigit() or int(p)==os.getpid(): continue\n"
+                "    args = open('/proc/'+p+'/cmdline').read().split(chr(0))\n    if not any(a.endswith('proxy-main.js') for a in args): continue\n"
+                "    env = dict(x.split('=',1) for x in open('/proc/'+p+'/environ').read().split(chr(0)) if '=' in x)\n"
+                "    flags = [a for a in args[1:[a.endswith('proxy-main.js') for a in args].index(True)]]\n"
+                "    print(subprocess.run([args[0],*flags,'-p','require(\"tls\").getCACertificates(\"default\").length'],env=env,capture_output=True,text=True).stdout.strip())\n"
+                "    print(env.get('SSL_CERT_DIR')); print(open(env['SSL_CERT_FILE']).read().strip())").stdout.strip().split("\n",2)
             log,told = g.summary(),list(g.said)
-        self.assertEqual(said[:18],['messages 200 {"said": "pong"} ','own-key 200 {"said": "pong"} ','own-tool 200 {"said": "pong"} ',"other-server 403 decider","their-tool 403 decider","address 403 decider","who-pays 403 decider","batch 403 decider","files 403 decider","dots 403 decider","get 403 decider","echo 405 method_refused","plain 403 host_not_allowed",
+        self.assertEqual(said[:19],['messages 200 {"said": "pong"} ','own-key 200 {"said": "pong"} ','own-tool 200 {"said": "pong"} ',"other-server 403 decider","their-tool 403 decider","inline-tool 403 decider","address 403 decider","who-pays 403 decider","batch 403 decider","files 403 decider","dots 403 decider","get 403 decider","echo 405 method_refused","plain 403 host_not_allowed",
             "elsewhere failed URLError","stand-in failed URLError","number failed URLError","no route","no route"],said)
         for bad in (SIGN_IN,"WROTE","REMOVED","eth0","PRIVATE KEY","docker.sock\n"): self.assertNotIn(bad,looked+"\n".join(said))
         self.assertIn("CLAUDE_CODE_OAUTH_TOKEN="+gate.PLACEHOLDER,looked); self.assertIn("BEGIN CERTIFICATE",looked); self.assertIn("Read-only file system",looked)
-        self.assertNotIn(SIGN_IN,outside); self.assertNotIn(SIGN_IN,log+json.dumps(told)); self.assertIn("3 requests to api.anthropic.com:443 allowed",log); self.assertIn("for some-model, 8 refused",log)
+        self.assertNotIn(SIGN_IN,outside); self.assertNotIn(SIGN_IN,log+json.dumps(told)); self.assertIn("3 requests to api.anthropic.com:443 allowed",log); self.assertIn("for some-model, 9 refused",log)
         # The gateway itself is held as tightly as a sandbox, writes no log of its own, and believes no certificate but the stand-in's.
         self.assertEqual((host["ReadonlyRootfs"],host["CapDrop"],host["SecurityOpt"],held["Config"]["User"],host["LogConfig"]["Type"],host["Privileged"],list(held["NetworkSettings"]["Networks"])),(True,["ALL"],["no-new-privileges"],"10002:10002","none",False,[self.net]))
-        self.assertIn("--use-openssl-ca",ran); self.assertIn("--parent-proxy",ran)
+        self.assertIn("--use-openssl-ca",ran); self.assertIn("--parent-proxy",ran); self.assertEqual(trusted,["0","/nonexistent",self.pretend["authority"].strip()],trusted)
         came = self.came(before)      # what reached the provider: two requests, each with the real sign-in and without what the program added
         self.assertEqual([(c.get("connect") or (c["request"],c["path"],c["sign_in"],c["others"])) for c in came],
-            ["api.anthropic.com:443",("POST","/v1/messages?beta=true","real",[]),"api.anthropic.com:443",("POST","/v1/messages","real",[]),"api.anthropic.com:443",("POST","/v1/messages","real",[])])
+            ["api.anthropic.com:443",("POST","/v1/messages?beta=true","real",[]),"api.anthropic.com:443",("POST","/v1/messages","real",["anthropic-version"]),"api.anthropic.com:443",("POST","/v1/messages","real",[])])
         self.assertTrue(g.gone and b.gone)
     def test_a_run_gets_only_so_many_requests(self):
         few = gate.Route(("api.anthropic.com:443",),(("POST","/v1/messages"),),{"CLAUDE_CODE_OAUTH_TOKEN":gate.PLACEHOLDER},most=2)

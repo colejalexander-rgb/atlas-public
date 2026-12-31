@@ -15,6 +15,7 @@ from pathlib import Path
 from providers import Off
 from settings import setting
 
+MADE_UP = "made-up-"                           # how a sign-in for a stand-in begins, here and in gatekeeper.py
 PLACEHOLDER = "atlas-gateway-placeholder"      # what a program in the sandbox holds in place of the sign-in
 FOLDER,PORT = "/run/gate",3128                 # where the sandbox finds the socket and the certificate, and where gate_relay.py listens
 STARTING = 30
@@ -31,13 +32,15 @@ class Route:
     inside:dict = field(default_factory=dict)      # settings for the program in the sandbox. Never the real sign-in
     most:int = 400       # requests one gateway lets through, so that a job gone wrong cannot use up the week
     reads:str|None = None      # how each request is read before it goes out (gatekeeper.READS). None: only its host, method and path count
+    drops:str|None = None      # a pattern for the names of headers that are taken off each request
 
 # One row per provider. Adding a provider is a row here and its own supervised trial (ACTIVATION.md), not new machinery.
 # Claude Code: a sign-in made with `claude setup-token` goes out as a bearer token, and model requests go to /v1/messages
 # (code.claude.com/docs/en/network-config and /authentication, read 30 December 2026). Never tried with a real account.
 # Not /v1/messages/batches: one such request holds thousands and runs on after the sandbox is gone.
 ROUTES = {"claude":Route(("api.anthropic.com:443",),(("POST","/v1/messages"),("POST","/v1/messages/count_tokens")),
-    {"CLAUDE_CODE_OAUTH_TOKEN":PLACEHOLDER,"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"1","DISABLE_AUTOUPDATER":"1"},reads="anthropic-messages")}
+    {"CLAUDE_CODE_OAUTH_TOKEN":PLACEHOLDER,"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"1","DISABLE_AUTOUPDATER":"1"},reads="anthropic-messages",
+    drops=r"anthropic-(?!version$|beta$).*")}      # so a request cannot name another workspace or another payer in a header
 
 def quiet():
     """The environment for Docker's own program: what the person has, without Atlas's settings."""
@@ -57,12 +60,16 @@ def key(provider):
     path = Path(folder).resolve()/provider
     try:
         if any((up/".git").exists() for up in path.parents): raise Off("The folder of sign-ins is inside a repository. Keep it outside every one")
-        if path.stat().st_mode&0o077 or path.parent.stat().st_mode&0o022 or {path.stat().st_uid,path.parent.stat().st_uid}!={os.getuid()}:
+        if path.is_symlink() or path.stat().st_mode&0o077 or path.parent.stat().st_mode&0o022 or {path.stat().st_uid,path.parent.stat().st_uid}!={os.getuid()}:
             raise Off(f"The sign-in for {provider} can be read or replaced by others on this computer. Make the file and its folder yours alone first")
         text = path.read_text(encoding="ascii").strip()
     except (OSError,ValueError): raise Off(f"There is no usable sign-in for {provider} in the folder that ATLAS_GATE_KEYS names") from None
     if not re.fullmatch(r"[\x21-\x7e]{8,8192}",text): raise Off(f"The sign-in for {provider} is empty, or has a space or more than one line")
     return text
+SAID = dict(ready=bool,why=str,n=int,method=str,host=str,path=str,bytes=int,model=str,allowed=bool)      # what a gateway may say about a request
+def plain(text):
+    """Words for the job's log, which a program in the sandbox partly chooses: one line of ordinary characters."""
+    return re.sub(r"[^ -~]","?",text)[:300]
 def age(made):
     """Seconds since Docker made something, from the time as Docker writes it."""
     return time.time()-datetime.fromisoformat(re.sub(r"(\.\d{6})\d+",r"\1",made.strip()).replace("Z","+00:00")).timestamp()
@@ -80,6 +87,8 @@ class Gate:
         if not isinstance(route,Route): raise Off("There is no route to that provider")
         # The one switch, beside the one in providers.py. Taking it out is a reviewed change and needs the owner's written yes.
         if not pretend: raise Off("Real providers are switched off in this version, so a gateway only leads to a stand-in. See ACTIVATION.md")
+        # A stand-in could be made to pass requests on, whatever its network. So it never gets a sign-in that a real provider would take.
+        if not str(sign_in).startswith(MADE_UP): raise Off(f"Real providers are switched off in this version, so a gateway takes only a made-up sign-in, one that begins with {MADE_UP}. See ACTIVATION.md")
         if held := [k for k,v in route.inside.items() if v==PLACEHOLDER and os.getenv(k)]: raise Off(f"{held[0]} is set where the worker runs. Remove it: a sign-in belongs in its file and nowhere else")
         self.image,self.route,self.sign_in,self.pretend = image,route,sign_in,stand_in(pretend)
         self.name,self.gone,self.said,self.p,self.ended,self.closing,self.ear = "atlas-gate-"+uuid.uuid4().hex,None,[],None,None,False,None
@@ -89,7 +98,8 @@ class Gate:
     mount = property(lambda self:["-v",f"{self.name}:{FOLDER}:ro"])
     def __enter__(self):
         if docker("image","inspect",self.image).returncode: raise Off(f"The gateway {self.image} is missing or Docker is not running, so nothing starts. See atlas/gate.Dockerfile")
-        # A stand-in is only believed on a Docker network that leads nowhere else, so nothing a gateway lets through can reach a real provider.
+        # A stand-in belongs on a Docker network that leads nowhere else. That keeps a test from reaching outside by mistake. It is not what
+        # keeps a sign-in from a real provider: a proxy on the computer itself could pass requests on. The made-up sign-in is.
         if docker("network","inspect","--format","{{.Internal}}",self.pretend["network"]).stdout.decode().strip()!="true": raise Off("A stand-in must be on a Docker network that leads nowhere else (docker network create --internal), so nothing starts")
         self.sweep()
         if docker("volume","create","--label",label(),self.name).returncode: raise Off("The gateway's folder could not be made, so nothing starts")
@@ -97,7 +107,7 @@ class Gate:
             self.p = subprocess.Popen(["docker","run","-i","--rm","--pull","never","--log-driver","none","--name",self.name,"--label",label(),*LIMITS,
                 "--network",self.pretend["network"],"-v",f"{self.name}:{FOLDER}",self.image],env=quiet(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
             first = dict(hosts=list(self.route.hosts),allow=[list(a) for a in self.route.allow],most=self.route.most,key=self.sign_in,parent=self.pretend["proxy"],authority=self.pretend["authority"],
-                         **({"reads":self.route.reads} if self.route.reads else {}))
+                         **({"reads":self.route.reads} if self.route.reads else {}),**({"drops":self.route.drops} if self.route.drops else {}))
             self.ear = threading.Thread(target=self.listen,daemon=True); self.ear.start()
             self.p.stdin.write(json.dumps(first).encode()+b"\n"); self.p.stdin.flush()
             if not self.ready.wait(STARTING) or self.ended: raise Off("The gateway did not start, so nothing runs"+(f": {self.ended}" if self.ended else ""))
@@ -113,6 +123,7 @@ class Gate:
             try: line = json.loads(raw)
             except ValueError: continue
             if not isinstance(line,dict) or self.sign_in in raw.decode(errors="replace"): continue
+            line = {k:plain(v) if isinstance(v,str) else v for k,v in line.items() if k in SAID and isinstance(v,SAID[k])}      # a program chooses some of these words
             if "ready" in line:
                 if not line["ready"]: self.ended = str(line.get("why"))[:200]
                 self.ready.set()
@@ -134,6 +145,9 @@ class Gate:
             except ValueError: continue
     def close(self):
         """End it with its folder. gone is True only once Docker says that neither exists any more."""
+        try:      # a gateway that went before its command ended is said, also when its last line has not arrived yet
+            if self.p and not self.ended and docker("inspect","--format","{{.State.Running}}",self.name).stdout.decode().strip()!="true": self.ended = "it stopped"
+        except Off: pass
         self.closing = True
         try:
             if self.p:

@@ -2,8 +2,8 @@
 
   The first line on its input says where requests may go and holds the sign-in. It is never written to a file, a setting or a log.
   The proxy is Anthropic's sandbox-runtime (srt-proxy). It reads every request and asks this program before it sends one on.
-  This program allows the provider's own requests and nothing else, counts them, reads what they ask for, and puts the real
-  sign-in in place of whatever the sandbox sent. The sandbox reaches the proxy through one socket in a folder it can read and not change.
+  This program allows the provider's own requests and nothing else, counts them, reads what they ask for, and puts the
+  sign-in it holds in place of whatever the sandbox sent. The sandbox reaches the proxy through one socket in a folder it can read and not change.
   When the input closes, everything here ends.
 """
 import base64, json, os, re, socket, struct, subprocess, sys, threading
@@ -16,6 +16,8 @@ KEY = re.compile(r"[\x21-\x7e]{8,8192}")  # a sign-in as the proxy takes it: pri
 HOST = re.compile(r"[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?:[0-9]{1,5}")
 PATH = re.compile(r"(/[A-Za-z0-9_-]+)+")  # no dots, escapes or doubled slashes, so a path means one thing to everybody
 METHODS = ("GET","POST")
+MADE_UP = "made-up-"                      # how a sign-in for a stand-in begins. A stand-in never gets another kind
+MODEL = re.compile(r"[A-Za-z0-9._:@/\[\]-]{1,80}")      # a model's name goes into the job's log, so it is plain or the request is refused
 
 class Bad(Exception):
     """What this gateway was told at its start cannot be used. Nothing is let through."""
@@ -24,17 +26,20 @@ def plan(first):
     """Check the first line: hosts, the requests allowed there, how many, and the sign-in."""
     try: said = json.loads(first)
     except (ValueError,RecursionError): raise Bad("The first line is not JSON") from None
-    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","reads","parent","authority"}: raise Bad("The first line has a field that does not belong there")
+    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","reads","drops","parent","authority"}: raise Bad("The first line has a field that does not belong there")
     hosts,allow,most,key = said.get("hosts"),said.get("allow"),said.get("most"),said.get("key")
     if not (isinstance(hosts,list) and hosts and all(isinstance(h,str) and HOST.fullmatch(h) for h in hosts)): raise Bad("Name each host in full with its port, such as api.example.com:443")
     if not (isinstance(allow,list) and allow and all(isinstance(a,list) and len(a)==2 and a[0] in METHODS and isinstance(a[1],str) and PATH.fullmatch(a[1]) for a in allow)): raise Bad("Each allowed request is a method and a plain path")
     if type(most) is not int or not 0<most<=100_000: raise Bad("Say how many requests one run may send")
     if not (isinstance(key,str) and KEY.fullmatch(key)): raise Bad("The sign-in is missing, or has a space or a character that does not belong in it")
     if said.get("reads") is not None and said["reads"] not in READS: raise Bad("Nothing here can read that kind of request")
+    try: drops = re.compile(said.get("drops") or "(?!)")
+    except (re.error,TypeError): raise Bad("The headers to leave out are not given as a pattern") from None
     parent,authority = said.get("parent"),said.get("authority")
     if (parent is None)!=(authority is None) or parent is not None and not (isinstance(parent,str) and re.fullmatch(r"http://[a-z0-9.-]+:[0-9]{1,5}",parent) and isinstance(authority,str) and "BEGIN CERTIFICATE" in authority):
         raise Bad("A stand-in needs both its address and its certificate")
-    return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,reads=said.get("reads"),parent=parent,authority=authority)
+    if parent is not None and not key.startswith(MADE_UP): raise Bad("A stand-in gets only a made-up sign-in")
+    return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,reads=said.get("reads"),drops=drops,parent=parent,authority=authority)
 
 # What a request to Anthropic's messages may hold beside its tools and messages: the fields that only shape the answer, as its
 # published library named them on 30 December 2026. Not here on purpose: who is billed, and a conversation kept at the provider.
@@ -48,17 +53,29 @@ def anthropic_messages(body):
     if "container" in body: return "It asks the provider to run something on its side"
     for name in body:      # what is not known here is refused until someone has looked at what it asks for
         if name not in KNOWN: return f"It brings {str(name)[:40]!r}, which this gateway does not know"
-    tools = body.get("tools",[])
+    tools,messages = body.get("tools",[]),body.get("messages")
     if not isinstance(tools,list) or any(not isinstance(t,dict) or t.get("type","custom")!="custom" for t in tools): return "It brings a tool that does not run in the sandbox"
-    todo = [body.get("messages")]
-    while todo:      # pictures and documents must come as their own bytes. What a tool was asked or answered is not looked into
-        x = todo.pop()
-        if isinstance(x,list): todo += x
-        elif isinstance(x,dict):
-            source = x.get("source")
-            if x.get("type")=="container_upload" or x.get("type") in ("image","document") and not (isinstance(source,dict) and source.get("type") in ("base64","text","content")):
-                return "It points the provider to an address or a stored file"
-            todo += [x.get("content"),source.get("content") if isinstance(source,dict) else None]
+    if not isinstance(body.get("model"),str) or not MODEL.fullmatch(body["model"]) or not isinstance(messages,list): return "The request is not what this provider takes"
+    for m in messages:
+        if not isinstance(m,dict) or set(m)-{"role","content"} or m.get("role") not in ("user","assistant","system"): return "The request is not what this provider takes"
+        if why := blocks(m.get("content"),BLOCKS): return why
+    return blocks(body.get("system",""),{"text"})
+# What a message may hold: words, pictures and documents as their own bytes, and what the program's own tools were asked and answered.
+# Not here on purpose: anything the provider's own tools did, a tool brought in or taken out inside a message, and a file kept at the provider.
+BLOCKS = frozenset("text image document search_result thinking redacted_thinking tool_use tool_result tool_reference compaction".split())
+INSIDE = {"tool_result":{"text","image","document","search_result","tool_reference"},"search_result":{"text"}}
+def blocks(content,kinds):
+    """Why the parts of a message may not go out, or None. What a tool was asked is the program's own business and is not looked into."""
+    if isinstance(content,str): return None
+    if not isinstance(content,list): return "The request is not what this provider takes"
+    for b in content:
+        kind = b.get("type") if isinstance(b,dict) else None
+        if not isinstance(kind,str) or kind not in kinds: return f"A message holds {str(kind)[:40]!r}, which this gateway does not know"
+        if kind in ("image","document"):
+            source = b.get("source")
+            if not (isinstance(source,dict) and source.get("type") in (("base64",) if kind=="image" else ("base64","text","content"))): return "It points the provider to an address or a stored file"
+            if source["type"]=="content" and (why := blocks(source.get("content"),{"text","image"})): return why
+        elif kind in INSIDE and "content" in b and (why := blocks(b["content"],INSIDE[kind])): return why
     return None
 def once(pairs):
     """A request that names one thing twice, or holds a number that is none, could mean one thing here and another at the provider."""
@@ -79,11 +96,13 @@ class Keeper:
                None if self.fits(method,path) else "Atlas lets only the provider's own requests through")
         line = dict(n=self.n,method=method[:10],host=host[:260],path=path[:200])
         if why: return self.no(m["id"],line,why,429 if self.n>self.plan["most"] else 403)
-        if self.plan["reads"] and method=="POST": self.open[m["id"]] = line; return dict(t="verdict",id=m["id"],action="need_body",max=BODY),None
-        return self.yes(m["id"],line)
+        drop = [h for h in (m.get("headers") or {}) if isinstance(h,str) and self.plan["drops"].fullmatch(h.lower())]
+        if len(drop)>100: return self.no(m["id"],line,"The request is not what this provider takes")
+        if self.plan["reads"] and method=="POST": self.open[m["id"]] = (line,drop); return dict(t="verdict",id=m["id"],action="need_body",max=BODY),None
+        return self.yes(m["id"],line,drop)
     def read(self,m):
         """The request itself has arrived. It goes out only if all of it was read and it asks for nothing beyond the provider."""
-        line = self.open.pop(m["id"])
+        line,drop = self.open.pop(m["id"])
         try: data = base64.b64decode(m.get("data") or "",validate=True)
         except ValueError: return self.no(m["id"],line,"The request could not be read")
         line["bytes"] = len(data)
@@ -91,10 +110,9 @@ class Keeper:
         try: body = json.loads(data.decode("utf-8"),object_pairs_hook=once,parse_constant=once)      # read strictly, so the provider cannot read it another way
         except (ValueError,RecursionError): body = None
         if not isinstance(body,dict): return self.no(m["id"],line,"The request is not what this provider takes")
-        if isinstance(body.get("model"),str): line["model"] = body["model"][:80]
         why = READS[self.plan["reads"]](body)
-        return self.no(m["id"],line,why) if why else self.yes(m["id"],line)
-    def yes(self,id,line): return dict(t="verdict",id=id,action="allow",cred="api",credential=self.plan["key"]),{**line,"allowed":True}
+        return self.no(m["id"],line,why) if why else self.yes(m["id"],{**line,"model":body["model"]},drop)
+    def yes(self,id,line,drop=()): return dict(t="verdict",id=id,action="allow",cred="api",credential=self.plan["key"],**({"removeHeaders":list(drop)} if drop else {})),{**line,"allowed":True}
     def no(self,id,line,why,status=403): return dict(t="verdict",id=id,action="deny",status=status,reason=why),{**line,"allowed":False,"why":why}
     def hello(self): return dict(t="hello",proto=1,allowedDomains=list(self.plan["hosts"]),deniedDomains=[])
 
