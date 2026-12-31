@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: development. Waits for its build.*
+*State: practice. Waits for its review, the update on the desktop and a first real ticket.*
 
 ## LINE-03 v1
 

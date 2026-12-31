@@ -263,11 +263,14 @@ def record(id:str,req:Attempt,authorization:str|None=Header(None)):
 def accept(id:str,req:Rev,authorization:str|None=Header(None)):
     def op(c,actor):
         if match(c,id,req.revision)["status"]!="review": fail(409,"Passing test required before acceptance")
-        if not traceable(c,id): fail(409,"This result has no commit or command. Record a new attempt first")
-        reviews.may_accept(c,id); workflow.still(c,id,c.execute("SELECT max(number) FROM attempts WHERE task=?",(id,)).fetchone()[0])
-        c.execute("UPDATE tasks SET revision=revision+1,status='accepted',accepted_at=? WHERE id=?",(now(),id))
-        return task(c,id)
+        return take(c,id)
     return mutate(authorization,"owner",f"accept:{id}",req,op)
+def take(c,id):
+    """Count a result that waits as accepted, if it may be. Who may say so is for the caller to have settled."""
+    if not traceable(c,id): fail(409,"This result has no commit or command. Record a new attempt first")
+    reviews.may_accept(c,id); workflow.still(c,id,c.execute("SELECT max(number) FROM attempts WHERE task=?",(id,)).fetchone()[0])
+    c.execute("UPDATE tasks SET revision=revision+1,status='accepted',accepted_at=? WHERE id=?",(now(),id))
+    return task(c,id)
 @router.post("/memory")
 def memory(req:Memory,authorization:str|None=Header(None)):
     import screen

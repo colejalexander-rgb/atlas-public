@@ -21,8 +21,9 @@ FIELDS = tuple(Result.model_fields)
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS results(task TEXT NOT NULL, number INTEGER NOT NULL, base TEXT NOT NULL, commit_id TEXT NOT NULL,
         diff TEXT NOT NULL, log TEXT NOT NULL, command TEXT NOT NULL, exit_code INTEGER NOT NULL, PRIMARY KEY(task,number))""")
-def check(outcome,result):
-    if outcome=="passed" and (result.exit_code!=0 or not result.diff.strip()): fail(422,"A pass needs a change and a passing test")
+def check(outcome,result,first=False):
+    """first: the job writes tests before the work is done, so they have to fail (LINE-03). Atlas knows that from the job and not from the worker."""
+    if outcome=="passed" and (bool(result.exit_code)!=first or not result.diff.strip()): fail(422,"A pass needs a change and tests that fail, as the work is not done yet" if first else "A pass needs a change and a passing test")
 def cover(r):
     """The result without lines that look like they hold a secret, and whether the change itself adds one. Refusing it would lose the run and start it again."""
     diff,went = screen.cover(r.diff,diff=True)

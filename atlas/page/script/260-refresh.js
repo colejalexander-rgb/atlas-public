@@ -83,6 +83,7 @@ async function refresh(first){
   if(t.ended_reason)to.append(el('p','Cancelled: '+t.ended_reason))
   for(const a of from.attempts)if(a.task===t.id&&a.sent_back)to.append(ownerWords(a))
   if(isDesign(t)&&t.status==='review')to.append(el('p','This is a design. What waits for it starts only after '+(can('owner')?'you accept':'the owner accepts')+' it.'))
+  if(t.passes_on&&t.status!=='cancelled')to.append(el('p',t.status==='accepted'?'These tests went on to the work once their review approved them, as '+(can('owner')?'you':'the owner')+' allowed at the ticket.':'These are tests that are written before the work. They go on to it once their review approves them.'))
   for(const a of from.attempts)if(a.task===t.id&&a.has_result)to.append(resultView(a,isDesign(t)))
   if(moving&&!['accepted','cancelled'].includes(t.status)){
    const stop=press('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
@@ -101,7 +102,7 @@ async function refresh(first){
   }
   if(can('owner')&&t.held&&t.status==='failed')to.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
   if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))to.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
-  if(can('owner')&&t.status==='review')to.append(sendBack(t,'work'))
+  if(can('owner')&&(t.status==='review'||t.passes_on&&t.status==='accepted'&&!overview.controls?.stopped))to.append(sendBack(t,'work'))
  }
  for(const t of byNeed(overview.tasks))drawJob(ws,t,overview)
  if(overview.older_tasks){

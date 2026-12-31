@@ -5,7 +5,7 @@ marked disposable (git config atlas.disposable true) that has no remotes. With -
 a throwaway container (box.py). The test runs on a fresh copy of the recorded commit, never where the work was done. Without --box both run as you, and a worktree is no sandbox, so give it only work you trust.
 With --gate a provider's program in that container also gets a gateway to its provider and nowhere else (gate.py). Its test gets none.
 """
-import argparse, contextlib, ctypes, json, os, posixpath, secrets, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
+import argparse, contextlib, ctypes, json, os, posixpath, re, secrets, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
 from pathlib import Path
 import proof, screen
 from box import NOTES, Bad, Box, quiet
@@ -122,6 +122,11 @@ DESIGN = "process/designs/{}.md"      # the one file that a design job writes, b
 def design(job):
     """That file, if this job is one that writes a design, or None."""
     at = DESIGN.format(job["id"]); return at if job.get("output")==at else None
+TESTS = "atlas/test_{}.py"      # the one file of a job that writes a ticket's tests before the work (LINE-03)
+def tests_at(id): return TESTS.format(re.sub("[^a-z0-9]","_",id.lower().removesuffix("-tests"))) if id.endswith("-tests") else None
+def first(job):
+    """That file, if this job is one that writes a ticket's tests, or None."""
+    at = tests_at(job["id"]); return at if at and job.get("output")==at else None
 CUT = "\n... middle removed ...\n"
 def shorten(text):
     """The start and the end of a long text. It is cut between two lines if there are any near, so that no half of a key is left that nobody would know."""
@@ -325,11 +330,12 @@ def build_on(tree,given,folder,lease=None):
     """Put the accepted results of the same workflow into the worktree first, and return the commit that holds them.
     The worker's own change is then measured from there, so it never claims somebody else's work."""
     if not given["workflow"]: return None
-    done,head = merged(tree,given["inputs"]),git(tree,"rev-parse","HEAD").strip()
+    done,head = merged(tree,given["inputs"]),git(tree,"rev-parse","HEAD").strip(); stem = str(given.get("task")).removesuffix("-tests")
+    files = {stem+"-design":("design",DESIGN.format(stem+"-design")),stem+"-tests":("tests",tests_at(stem+"-tests"))}      # what this job cannot do without
     with plain(tree,folder) as g:
         g("read-tree",head)
         for i in given["inputs"]:
-            if i["diff"] is None and i["task"]==f"{given.get('task')}-design" and git(tree,"cat-file","-t",f"{head}:{DESIGN.format(i['task'])}",check=False).strip()!="blob": raise Unfit(f"The design {i['task']} was recorded by hand, so there is no file to build from")
+            if i["diff"] is None and i["task"] in files and git(tree,"cat-file","-t",f"{head}:{files[i['task']][1]}",check=False).strip()!="blob": raise Unfit(f"The {files[i['task']][0]} {i['task']} was recorded by hand, so there is no file to build from")
             if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
             if known := there(tree,i["base"]) and there(tree,i["commit"]): accepted(tree,i,lease)
             if i["task"] in done: continue      # left_out() names it
@@ -354,10 +360,11 @@ def record(repo,tree,base,branch,said,folder):
     return commit,changed,fresh
 def astray(repo,folder,commit,changed,only):
     """Why a change is not the one plain file that the job may write, or None. By what Git recorded, where a renamed file has two names and a link or a program is no plain file."""
-    if other := [f for f in changed if f!=only]: return f"The worker changed more than its design {only}: "+", ".join(other)[:200]
+    what = "design" if only.endswith(".md") else "test file"
+    if other := [f for f in changed if f!=only]: return f"The worker changed more than its {what} {only}: "+", ".join(other)[:200]
     with plain(repo,folder) as g:
-        if g("ls-tree",commit,"--",only)[:6]!="100644": return f"The worker left no plain file as its design {only}"
-        if not g("cat-file","blob",f"{commit}:{only}").strip(): return f"The design {only} is empty"
+        if g("ls-tree",commit,"--",only)[:6]!="100644": return f"The worker left no plain file as its {what} {only}"
+        if not g("cat-file","blob",f"{commit}:{only}").strip(): return f"The {what} {only} is empty"
 def set_aside(folder,fresh):
     """Move all that the job could have left beside the test's folder, so that no link in the commit leads there. It is not emptied: a job can make that fail.
     The worker's own mark goes too, as a job can write in it. The new one comes first, so that alive() can always tell."""
@@ -398,24 +405,28 @@ def work(a,token,repo,lease,folder):
         guarded = [f for f in changed if f!=a.only and any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
         # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
         env = {**env,"PYTHONUNBUFFERED":"1"}      # or what a test printed could stand after its ending
-        tested,text = boxed(a.box,a.test,fresh/"tree",env,lease)[:2] if a.box else run(a.test,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
+        def test(cmd): return boxed(a.box,cmd,fresh/"tree",env,lease)[:2] if a.box else run(cmd,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
+        tested,text = test(a.test); also,more = test(a.also["test"]) if a.also else (0,"")      # both run whatever the first one says, so the next try learns all of it
         if not lease.empty: freed = dict(released="no")
         # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
         wish = next((x.strip() for x in (without(PROVIDERS[a.provider].said(log).replace(token,"[removed]"),a.secrets) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else stray if stray else
-                   "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
+                   "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested and not a.fails else f"The ticket's tests failed with exit {also}" if also else None)
+        done = f"The test passed. {len(changed)} files changed"
+        if a.fails and not problem: problem,done = proof.failing(text) if tested else ("The tests pass already, before the work is done, so they do not show what is missing",None)
         if not problem and a.proof is not None:
             # From Git and not from the folder, as the test ran there and may have changed it.
             with plain(repo,folder) as g:
                 added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
                 before,after = ({f:about[:6] for about,_,f in (x.partition("\t") for x in g("ls-tree","-r","-z",at).split("\0")) if f} for at in (base,commit))
-            problem = proof.refused(added,{f for f in added if after.get(f)=="120000"},{f.removesuffix("/__init__.py") for f in before if f in after and f.endswith("/__init__.py")}) or shown_to_run(text,a.proof,lease)
+            problem = proof.refused(added,{f for f in added if after.get(f)=="120000"},{f.removesuffix("/__init__.py") for f in before if f in after and f.endswith("/__init__.py")}) or (None if a.fails else shown_to_run(text,a.proof,lease)) or (shown_to_run(more,a.also["proof"],lease) if a.also else None)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
-        log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
+        if a.also: more = f"\nThe ticket's tests, exit {also}\n{more}"
+        log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}{more}".replace(token,"[removed]")
         log = without(log,a.secrets)
-        return dict(outcome="failed" if problem else "passed",evidence=ending(problem or f"The test passed. {len(changed)} files changed",wish),
+        return dict(outcome="failed" if problem else "passed",evidence=ending(problem or done,wish),
             **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
-            **freed,result=dict(base=base,commit=commit,diff=diff,log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
+            **freed,result=dict(base=base,commit=commit,diff=diff,log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested or also))
     except (Unfit,Bad) as e: return dict(outcome="failed",evidence=str(e)[:400])
     finally: git(repo,"worktree","remove","--force",str(tree),check=False)
 
@@ -449,6 +460,8 @@ def main():
     p.add_argument("--fake",type=named,help="the fake provider command as a JSON list. Without it the provider's own program runs, which needs --box and --gate")
     p.add_argument("--test",type=json.loads,required=True,help='the test command as a JSON list')
     p.add_argument("--proof",type=named,help='what the test must print to count, as JSON: {} for unittest or pytest, or says and least. See proof.py. A real AI needs it')
+    p.add_argument("--fails",action="store_true",help="the job writes tests before the work is done, so its test has to run to the end and fail by a failed check. unittest only")
+    p.add_argument("--also",type=named,help='a second test that has to pass, as JSON with test, a command as a list, and proof')
     p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
     p.add_argument("--only",metavar="PATH",help="the one file the job may write, such as a design. It is allowed even inside a protected folder, and any other change fails")
     p.add_argument("--ttl",type=int,default=30)
@@ -466,6 +479,7 @@ def main():
             if a.fake is not None and pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
             a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend,models)),[signed]
         real = bool(a.provider) and a.fake is None and a.stand_in is None or None      # a stand-in answers a rehearsal, whichever program asks
+        if a.also is not None: proof.asked(a.also["proof"])
         if a.proof is not None: proof.asked(a.proof)
         elif real: raise Off("A real AI's result needs the proof that its test ran. Give --proof")
         usable(a.repo)
