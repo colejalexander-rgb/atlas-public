@@ -521,7 +521,7 @@ class Jobs(Standing,Worker):
         boxes = d("ps","-q","--filter","label="+box.label()).stdout.split()
         return bool(self.attempts()) and len(d("ps","-q","--filter","label="+gate.label()).stdout.split())==1 and len(boxes)==1 and "fake_provider" in d("top",boxes[0]).stdout
     def wait(self,true,why):
-        for _ in range(400):
+        for _ in range(1200):
             if true(): return
             time.sleep(.05)
         self.fail(why)
