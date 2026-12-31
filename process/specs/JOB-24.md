@@ -35,6 +35,6 @@
 
 The list of sensitive questions goes by words too, and one in unusual words can be missed. The page shows which questions are sent before the owner asks for a draft.
 
-What the marks cannot do: they compare words, not meaning. A sentence made only of the owner's own words can still say something untrue, so the owner reads every part.
+What the marks cannot do: they compare words, not meaning. A sentence made only of the owner's own words can still say something untrue, and one that helped with a thing may claim another beside it, so the owner reads every part.
 
 **Rollback target.** Switch drafting off, then revert the implementation commits. Facts and drafts stay stored and are ignored.

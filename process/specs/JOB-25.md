@@ -14,7 +14,7 @@
 
 - A suggestion changes nothing. Only the owner changes a search or a limit.
 - The review has its own yes for its own list of what is sent. The yes to the daily look does not cover it, nor the other way round.
-- No resume text, saved answer, note, wish about pay or reason for a refusal is sent. The name of a resume is sent without the owner's name and contact details.
+- No resume text, saved answer, note, wish about pay or reason for a refusal is sent. The name of a resume is sent without the owner's name and contact details, and not at all until the owner has saved that name for drafts.
 
 **Affected files.** Changed: atlas/owners.py, atlas/packs.py, atlas/job_results.py, atlas/fake_provider.py, atlas/recovery.py, their tests, later the Job Search page.
 
