@@ -2,15 +2,17 @@
 
 *Last edited 30 December 2026.*
 
-Eight tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Five look after an installed Atlas:
+Ten tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Seven look after an installed Atlas:
 
 | Program | What it does | Exact lines |
 |---|---|---|
 | desktop_backup.py | Copies the database to another disk, tests a restore and puts a copy back. With `--unless-newer 20` an hourly task makes about one copy a day | [HOST.md section 6](../HOST.md#6-installed-on-the-desktop) |
+| offsite_backup.py | Sends each finished copy to Google Drive, encrypted with restic, tests a restore from there and brings a copy back with the password alone | [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive) |
 | rebuild_check.py | Compares a second Atlas, rebuilt from a copy, with the running one. Says same or different and nothing else | [HOST.md section 7](../HOST.md#try-the-rebuild-beside-the-running-atlas) |
 | restore_app.py | Puts one app's records back from a copy and keeps the rest | [Bring back one app](../Human%20Read-Me/4-Home-Setup.md#bring-back-one-app) |
 | desktop_reporter.py | Sends the desktop's state and backup age to Status, with a sign-in that can only send readings | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
-| allowance_reader.py | Reads what is left of the Claude and Codex allowance from their own programs and sends it to the fuel gauge | [HOST.md section 11](../HOST.md#11-read-the-ai-allowance-by-itself) |
+| desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off. A night off stays quiet | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
+| allowance_reader.py | Reads what is left of the Claude and Codex allowance from their own programs and sends it to the fuel gauge | [HOST.md section 12](../HOST.md#12-read-the-ai-allowance-by-itself) |
 
 None installs anything on a real computer.
 
