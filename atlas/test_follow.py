@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
-import alerts, bank, follow, job_fetch, recovery, trial
+import alerts, auctions, bank, follow, job_fetch, recovery, trial
 A,B = "a"*40,"b"*40
 
 class Updates(ApiCase):
@@ -50,6 +50,7 @@ class Updates(ApiCase):
         self.sql("INSERT INTO chat_messages(id,chat,role,text,provider,model,state,at) VALUES('m','c','assistant','','p','m','writing',1)"); held("chat"); self.sql("DELETE FROM chat_messages")
         with patch.object(bank,"_running",bank._ends): held("bank")
         with patch.object(job_fetch,"_running",True): held("jobs")
+        with patch.object(auctions,"_running",True): held("auctions")
         follow.heard("/v1/ledger/import",False,("/v1/ledger/import",)); held("import"); self.clock += follow.SENDING
         self.assertTrue(self.tell()["free"])
     def test_a_game_and_stop_hold_back_only_what_nobody_asked_for(self):

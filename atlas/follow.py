@@ -38,12 +38,13 @@ def lately(at,span): return at is not None and 0<=core.now()-at<span
 
 def working(c):
     """What runs now and would be cut off."""
-    import bank, job_fetch
+    import auctions, bank, job_fetch
     out = []
     if c.execute("SELECT 1 FROM worker_leases WHERE status='active' AND expires>?",(core.now(),)).fetchone() or modes.checking(c) or modes.ending(c): out.append("agent")
     if c.execute("SELECT 1 FROM chat_messages WHERE state='writing'").fetchone(): out.append("chat")
     if bank.status()["running"]: out.append("bank")
     if job_fetch._running: out.append("jobs")
+    if auctions._running: out.append("auctions")
     if lately(_sent,SENDING): out.append("import")
     return out
 def wanted(c):
