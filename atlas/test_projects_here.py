@@ -19,7 +19,7 @@ class Projects(unittest.TestCase):
         with patch.dict(os.environ,{"ATLAS_PROJECTS":""}): self.assertIn("Set ATLAS_PROJECTS",self.why())
     def test_a_list_that_is_not_right_starts_nothing(self):
         for bad in ({"from":""},{"from":"--upload-pack=x"},{"from":"ext::sh -c x"},{"folder":"copies"},{"copy":"copies/x"},{"branch":"--x"},{"branch":"a..b"},{"tests":{}},{"tests":{"unit":"python3"}},{"tests":{"unit":[]}},{"tests":{"Unit":["x"]}},{"tests":{"unit":["a\0"]}},
-                    {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":"tests"},{"more":1}):
+                    {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":["*"]},{"protect":[":(exclude)x"]},{"protect":"tests"},{"more":1}):
             with self.subTest(bad): self.put(**bad); self.why()
         for text in ("","[]","{","["*5000): self.file.write_text(text); self.why()
         self.file.write_text(json.dumps({"sample":[]})); self.why()
@@ -37,5 +37,21 @@ class Projects(unittest.TestCase):
         with self.assertRaises(here.Unknown) as e: here.refresh("sample")
         self.assertNotIn("token",str(e.exception))
         r = subprocess.run([sys.executable,str(Path(here.__file__)),"list"],capture_output=True,text=True); self.assertIn("sample: tests unit. No copy yet",r.stdout)
+
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_the_source_and_the_list_stay_private(self):
+        source = sample_work.make(self.d/"source"); self.put(**{"from":f"file://{source}"}); self.file.chmod(0o600); real = self.d/"real.json"; self.file.rename(real); self.file.symlink_to(real)
+        p,_ = here.refresh("sample"); self.assertEqual(real.stat().st_mode&0o777,0o600); self.assertTrue(self.file.is_symlink()); self.assertEqual(json.loads(real.read_text())["sample"]["copy"],str(p.copy))
+        self.assertFalse([f for f in (p.copy/".git").rglob("*") if f.is_file() and str(source).encode() in f.read_bytes()])
+        self.assertEqual(sorted(f.name for f in self.d.iterdir()),["copies","projects.json","real.json","source"])
+        with patch.object(here.subprocess,"run",side_effect=subprocess.TimeoutExpired(["git","https://bob:made-up@x"],1)), self.assertRaises(here.Unknown) as e: here.refresh("sample")
+        self.assertNotIn("made-up",str(e.exception))
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_a_copy_that_moved_on_is_not_used_again(self):
+        sample_work.make(self.d/"source"); self.put(); first,_ = here.refresh("sample"); start = here.commit(first.copy)
+        subprocess.run(["git","-C",str(first.copy),"-c","user.name=S","-c","user.email=s@example.invalid","commit","-q","--allow-empty","-m","x"],check=True)
+        second,new = here.refresh("sample"); self.assertTrue(new); self.assertNotEqual(second.copy,first.copy); self.assertEqual(here.commit(second.copy),start); self.assertEqual(here.refresh("sample")[0].copy,second.copy)
+        self.put(protect=["gone.py"])
+        with self.assertRaisesRegex(here.Unknown,"protects nothing"): here.refresh("sample")
 
 if __name__=="__main__": unittest.main()

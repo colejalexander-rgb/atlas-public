@@ -122,6 +122,7 @@ class NewTask(Request):
     test:Named|None=None
     details:str|None=Field(default=None,min_length=1,max_length=8000)   # more than fits in the title
     added:ClassVar=("needs","max_attempts","max_seconds","needs_review","retry_wait","agent","priority","trial","output","workflow","load","maintenance","project","test","details")
+    digested:ClassVar=("details",)      # kept once, in briefs.py
 def sensible(t):
     if not 2000<=t.year<=2100: raise ValueError("The year must be from 2000 to 2100")
     return t
@@ -164,7 +165,8 @@ def mutate(header,scope,action,req,fn):
         for name in getattr(req,"added",()):
             if given[name] is None: del given[name]
         # A long text that is kept elsewhere is only known here by its digest, which is enough to tell a replay.
-        for name in getattr(req,"digested",()): given[name]="sha256:"+hashlib.sha256(given[name].encode("utf-8","surrogatepass")).hexdigest()
+        for name in getattr(req,"digested",()):
+            if given.get(name) is not None: given[name]="sha256:"+hashlib.sha256(given[name].encode("utf-8","surrogatepass")).hexdigest()
         payload=stringify({"action":action,"input":given})
         prev=c.execute("SELECT payload,result FROM request_log WHERE actor=? AND request_id=?",(actor,req.request_id)).fetchone()
         if prev:

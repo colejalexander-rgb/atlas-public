@@ -20,6 +20,7 @@ def lines(text):
 def check(req):
     """Refuse a job whose names or details cannot be used, before anything is stored."""
     if (req.project is None)!=(req.test is None): fail(422,"Name the project and its test together")
+    if screen.secret(f"{req.project} {req.test}"): fail(422,screen.MESSAGE)
     if req.details is None: return
     if screen.hidden(req.details) or screen.secret(lines(req.details)): fail(422,screen.MESSAGE)
     if not lines(req.details): fail(422,"The details have no visible text")

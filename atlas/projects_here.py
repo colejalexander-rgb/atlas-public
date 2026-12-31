@@ -9,7 +9,7 @@ ATLAS_PROJECTS names a JSON file that only the person at this computer writes:
 refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
 over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
 """
-import argparse, json, os, re, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from dataclasses import dataclass
 from pathlib import Path
 import isolated
@@ -49,6 +49,7 @@ def one(name,said):
     if not (isinstance(protect,list) and protect and all(map(words,protect))): raise Unknown(f"Say which files of {name} no job may change, its tests first of all")
     try: protect = tuple(inside(p) for p in protect)
     except Ended as e: raise Unknown(f"{name}: {e}") from None
+    if any(re.search(r"[*?\[\\]|^:",p) for p in protect): raise Unknown(f"Name the protected files and folders of {name} in full. A pattern protects nothing")
     return Project(name,source,branch,Path(folder),{k:list(v) for k,v in tests.items()},protect,Path(copy) if copy else None)
 def read():
     try: said = json.loads(where().read_text(encoding="utf-8"))
@@ -64,6 +65,7 @@ def find(name,test):
     if p.copy is None or not p.copy.is_dir(): raise Unknown(f"The project {name} has no copy on this computer yet. Run projects_here.py refresh {name}")
     return p,p.tests[test]
 
+def commit(copy): return git(copy,"rev-parse","HEAD").strip()
 def refresh(name):
     """Make a copy of the newest commit without a remote, and use it from now on. Returns the project and whether it is new."""
     said = read()
@@ -72,18 +74,25 @@ def refresh(name):
     with tempfile.TemporaryDirectory(prefix=".making-",dir=p.folder) as d:
         made = Path(d)/"copy"
         # The person's own Git settings apply here, such as a proxy or a sign-in for a private project. Nothing of the project runs.
-        r = subprocess.run(["git","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never","clone","-q","--no-hardlinks","--no-tags","--single-branch","--branch",p.branch,"--",p.source,str(made)],
-            capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,env={**os.environ,"GIT_TERMINAL_PROMPT":"0"},timeout=600)
+        # The source stays out of the copy's own records too, as it can hold a sign-in.
+        try: r = subprocess.run(["git","-c","core.logAllRefUpdates=false","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never","clone","-q","--no-hardlinks","--no-tags","--single-branch","--branch",p.branch,"--",p.source,str(made)],
+            capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,env={**os.environ,"GIT_TERMINAL_PROMPT":"0","GIT_LFS_SKIP_SMUDGE":"1"},timeout=600)
+        except subprocess.TimeoutExpired: raise Unknown(f"{name} could not be copied from its source in ten minutes") from None
         if r.returncode: raise Unknown(f"{name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
         git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true")
-        copy = p.folder/f"{name}-{git(made,'rev-parse','HEAD').strip()[:12]}"
+        if gone := [x for x in p.protect if not (made/x).exists()]: raise Unknown(f"{name} has no {gone[0]}, so naming it protects nothing. Correct the list")
+        head = commit(made); n = 1
+        # A copy that no longer stands on its own commit is left alone, and the new one gets a number.
+        while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and commit(copy)!=head: n += 1
         new = not copy.exists()
         if new: os.rename(made,copy)
     isolated.usable(copy)
-    file,said = where(),read()      # read again, so that a change made meanwhile is kept
+    file,said = where().resolve(),read()      # read again, so that a change made meanwhile is kept
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     said[name]["copy"] = str(copy)
-    fresh = file.with_name(file.name+".new"); fresh.write_text(json.dumps(said,indent=2)+"\n",encoding="utf-8"); os.replace(fresh,file)
+    held,fresh = tempfile.mkstemp(dir=file.parent,prefix=file.name)      # nobody else can read it, as the list may hold a sign-in
+    with os.fdopen(held,"w",encoding="utf-8") as f: f.write(json.dumps(said,indent=2)+"\n")
+    shutil.copymode(file,fresh); os.replace(fresh,file)
     return one(name,said[name]),new
 
 def main():
@@ -93,7 +102,8 @@ def main():
     try:
         if a.do=="refresh": made,new = refresh(a.name); print(f"{made.name} now works from {made.copy}"+("" if new else ". Nothing newer was there")); return
         for name,said in read().items():
-            x = one(name,said); print(f"{name}: tests {', '.join(x.tests)}. "+(f"Copy {x.copy}" if x.copy and x.copy.is_dir() else "No copy yet"))
-    except (Unknown,Ended,OSError,subprocess.SubprocessError) as e: sys.exit(str(e))
+            x = one(name,said); print(f"{name}: tests {', '.join(x.tests)}. "+(f"Copy {x.copy} on {commit(x.copy)[:12]}" if x.copy and x.copy.is_dir() else "No copy yet"))
+    except (Unknown,Ended,OSError) as e: sys.exit(str(e))
+    except subprocess.SubprocessError: sys.exit("Git did not finish")
 
 if __name__=="__main__": main()
