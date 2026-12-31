@@ -6,6 +6,7 @@ annotated-types==0.9.0
     # via pydantic
 anyio==4.16.0
     # via
+    #   fastapi
     #   httpx
     #   starlette
 beautifulsoup4==4.15.0
@@ -34,7 +35,7 @@ cryptography==51.0.1
     #   webauthn
 curl-cffi==0.18.0
     # via python-jobspy
-fastapi==0.141.1
+fastapi==0.168.4
     # via -r requirements.in
 h11==0.16.0
     # via
@@ -42,7 +43,7 @@ h11==0.16.0
     #   uvicorn
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via -r requirements.in
 idna==3.22
     # via
@@ -53,6 +54,8 @@ markdownify==1.2.4
     # via python-jobspy
 numpy==2.6.0
     # via pandas
+opentelemetry-api==1.46.2
+    # via fastapi
 pandas==3.1.2
     # via python-jobspy
 pyasn1==0.6.5
@@ -88,6 +91,7 @@ typing-extensions==4.16.0
     #   anyio
     #   beautifulsoup4
     #   fastapi
+    #   opentelemetry-api
     #   pydantic
     #   pydantic-core
     #   pyopenssl
@@ -97,14 +101,14 @@ typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
-tzdata==2026.4
+tzdata==2026.6
     # via
     #   -r requirements.in
     #   pandas
     #   python-dateutil
 urllib3==2.8.1
     # via requests
-uvicorn==0.52.1
+uvicorn==0.58.0
     # via -r requirements.in
 webauthn==3.1.0
     # via -r requirements.in
