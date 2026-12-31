@@ -167,7 +167,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 - It does not control a real light, plug, TV or computer. The buttons in Atlas only change sample records.
 - Its agents do not run Claude, ChatGPT or any paid service. A pretend program stands in for them. The one exception is your own chat with ChatGPT, which is off until you switch it on.
 - It does not connect to your bank or to job boards until you switch that on. With the bank it only reads, through a service called SimpleFIN Bridge. It never connects to your email and does not apply for jobs.
-- It does not send alerts to your phone. Notices appear only on the page.
+- It can ring on your iPhone when something breaks, once you turn that on. It sends no email.
 - It does not replace your existing Windows apps yet. They are separate and unchanged. A copy of their records can come in. A newer copy has to be brought over again, which for Job Search can be done every day.
 - It does not listen to you. The voice feature is tested with typed sentences, and no microphone is connected.
 - It is not finished. Most of its tests use made-up data. They are useful evidence, but not the same as real use.
@@ -318,7 +318,7 @@ This part describes a practice copy, which has all ten.
 
 This shows how the machines are doing.
 
-**Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. **After a night off** there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. Nothing is sent to your phone. You have to open Status.
+**Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. **After a night off** there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. To hear of a problem without opening Status, turn on alerts on your iPhone, below.
 
 This needs the two tasks in [HOST.md](../HOST.md) sections 6 and 9 on the desktop.
 
@@ -328,11 +328,13 @@ It starts empty. Press **Send sample readings** to add a pretend computer. The b
 
 - **Backup age** is how old the newest copy is. Anything over 48 hours is flagged.
 - **Restore test** says whether somebody has proved that a backup opens.
-- **Notices** lists problems and recoveries. They are shown here only and never sent. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
+- **Notices** lists problems and recoveries. Each says whether it was sent to your phone. To turn that on, open Atlas from the iPhone's Home Screen and press **Turn on alerts** on Status. [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) has the steps and says what Apple can see. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
 - **Host history** adds up the past days. An hour without a report counts as missing, not as fine.
 - **Plan 8 hours off for sample-computer** tells Atlas to expect silence. **End planned shutdown of sample-computer** cancels that.
 
 #### Services
+
+In the installed Atlas, Services lists the jobs Atlas runs by itself once they are set up and live readings are on (`ATLAS_LIVE_STATUS=on`). Bank sync is not well after 13 hours without a good sync, job fetching after 25 hours without a run or when every source failed, the daily copy after 48 hours, and the pull request reader after an hour. After the computer was off, a job gets time to catch up. Retire one to stop hearing about it.
 
 This is the list of your services, each with its own history. Your real apps are not on it yet. The program that checks them is ready, but nothing starts it on the desktop yet. [Its guide](../linux/SERVICES.md) has the details.
 
@@ -409,6 +411,8 @@ The box above the map chooses the last 7 days, 30 days or year. New messages app
 
 #### Development
 
+**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. It is counted again at every update of Atlas. If an update could not count, it shows the recorded figures and says so.
+
 **Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
 The changes are sorted by what they need:
@@ -455,12 +459,14 @@ The figures come from the readings you type in, so for now this is practice.
 
 #### Apps
 
-This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble**. What you see depends on how you signed in:
+This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** and the **Resale test**. What you see depends on how you signed in:
 
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Those have no score, and your older app is still the one that rates and looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
+**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
+
+**Resale test** (Apps, then **Resale test**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
 **Compared with your older app.** While Atlas fetches, Job Search shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
 
@@ -612,7 +618,7 @@ Results are printed as plain text, often with curly brackets. That is normal.
 
 You should see three made-up jobs. One is ready with a score of 95, one needs review and one is excluded.
 
-**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It gives them no score. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
+**In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
 
 **Not yet.** It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
@@ -732,6 +738,12 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
 
+### Resale test
+
+**What it is for.** Finding out whether buying things in shops to sell again would pay, before any money is spent.
+
+**What it can do today.** Under **Apps**, then **Resale test**, you look items up one at a time, and after 20 the page says to keep going or to stop. It buys nothing and looks nothing up by itself. [Using Atlas](#apps) has the steps.
+
 ### Burble
 
 **What it is for.** Scoring the weather at a drop zone for skydiving.
@@ -813,7 +825,7 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 If the records of one app are damaged, that app alone can go back to a backup. The other apps keep everything, and you stay signed in. It had not been tried on Windows on 30 December 2026.
 
 1. In `C:\Atlas\atlas`: `docker compose down`, never with `-v`.
-2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run` says how many rows would go and come. It changes nothing. The other names are `job-search`, `gigcheck` and `burble`.
+2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run` says how many rows would go and come. It changes nothing. The other names are `job-search`, `gigcheck`, `burble` and `resale`.
 3. In `C:\Atlas`: the same without `--dry-run` does it. It takes the newest copy. For an older one add `--copy` and the name of the file.
 4. Back in `C:\Atlas\atlas`: `docker compose up -d --wait`. In `C:\Atlas` the same words would start another, empty Atlas. Then reload pages that were open.
 
@@ -969,7 +981,7 @@ Each group arrived through pull requests, which are proposed changes. The ones l
 | 135, 136 and 137 | Small fixes: the history no longer fills with signs of life, and a restore test counts only once its date has come |
 | 138 | Every document describes Atlas on the desktop, without a second computer |
 
-Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes. Then an installed copy that shows only real things, the computer's state and backup age on Status, a comparison of the job search with the older app, and bringing back one app from a backup. Bringing back one app had not been tried on Windows on 30 December 2026.
+Later work, in the public repository, includes live bank data, changing your finance records, Atlas fetching job postings itself and the list of open changes. Then an installed copy that shows only real things, the computer's state and backup age on Status, a comparison of the job search with the older app, and bringing back one app from a backup. Then alerts to the iPhone, Atlas's own timed jobs on Services, its own ratings for fetched postings, the resale test page and a chart of lines of code. Bringing back one app had not been tried on Windows on 30 December 2026.
 
 Numbers that are missing here were small fixes, were closed without being used, or are to-do items. GitHub numbers its to-do items, called issues, in the same series.
 
@@ -1042,7 +1054,7 @@ There are seven milestones. Each is done only when you can see the result yourse
 6. **Home and network.** One lamp, and ad blocking.
 7. **An income experiment** with a clear answer, on paper first.
 
-Milestones 1 and 2 are being built now. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
+The code for milestones 1 and 2, for alerts in milestone 3 and for the resale test page of milestone 7 is built. Putting it on your desktop and proving it there come next. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
 
 ### Decisions that can wait
 

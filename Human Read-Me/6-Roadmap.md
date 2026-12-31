@@ -39,7 +39,7 @@ There are seven milestones. Each is done only when you can see the result yourse
 6. **Home and network.** One lamp, and ad blocking.
 7. **An income experiment** with a clear answer, on paper first.
 
-Milestones 1 and 2 are being built now. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
+The code for milestones 1 and 2, for alerts in milestone 3 and for the resale test page of milestone 7 is built. Putting it on your desktop and proving it there come next. [The roadmap](../ROADMAP-STATUS.md#what-is-next) has the current work, and [its milestone table](../ROADMAP-STATUS.md#milestones) says when each is done.
 
 ## Decisions that can wait
 

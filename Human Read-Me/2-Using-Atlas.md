@@ -135,7 +135,7 @@ This part describes a practice copy, which has all ten.
 
 This shows how the machines are doing.
 
-**Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. **After a night off** there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. Nothing is sent to your phone. You have to open Status.
+**Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. **After a night off** there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. To hear of a problem without opening Status, turn on alerts on your iPhone, below.
 
 This needs the two tasks in [HOST.md](../HOST.md) sections 6 and 9 on the desktop.
 
@@ -145,11 +145,13 @@ It starts empty. Press **Send sample readings** to add a pretend computer. The b
 
 - **Backup age** is how old the newest copy is. Anything over 48 hours is flagged.
 - **Restore test** says whether somebody has proved that a backup opens.
-- **Notices** lists problems and recoveries. They are shown here only and never sent. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
+- **Notices** lists problems and recoveries. Each says whether it was sent to your phone. To turn that on, open Atlas from the iPhone's Home Screen and press **Turn on alerts** on Status. [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) has the steps and says what Apple can see. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
 - **Host history** adds up the past days. An hour without a report counts as missing, not as fine.
 - **Plan 8 hours off for sample-computer** tells Atlas to expect silence. **End planned shutdown of sample-computer** cancels that.
 
 ### Services
+
+In the installed Atlas, Services lists the jobs Atlas runs by itself once they are set up and live readings are on (`ATLAS_LIVE_STATUS=on`). Bank sync is not well after 13 hours without a good sync, job fetching after 25 hours without a run or when every source failed, the daily copy after 48 hours, and the pull request reader after an hour. After the computer was off, a job gets time to catch up. Retire one to stop hearing about it.
 
 This is the list of your services, each with its own history. Your real apps are not on it yet. The program that checks them is ready, but nothing starts it on the desktop yet. [Its guide](../linux/SERVICES.md) has the details.
 
@@ -226,6 +228,8 @@ The box above the map chooses the last 7 days, 30 days or year. New messages app
 
 ### Development
 
+**Lines of code** shows how large the project is over time, by date, with day totals and which model wrote how much. It is counted again at every update of Atlas. If an update could not count, it shows the recorded figures and says so.
+
 **Open changes** comes first. A change is a proposed edit to a project's code that waits on GitHub, also called a pull request. This list shows them for the public projects you choose, up to the newest 100 of each. A small program asks GitHub every ten minutes once it is switched on, by [HOST.md](../HOST.md#8-show-your-real-pull-requests). Until then, open **Choose the projects** and press **Add sample changes** to try the page.
 
 The changes are sorted by what they need:
@@ -272,12 +276,14 @@ The figures come from the readings you type in, so for now this is practice.
 
 ### Apps
 
-This has a page each for **Job Search**, **GigCheck**, **Finance** and **Burble**. What you see depends on how you signed in:
+This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** and the **Resale test**. What you see depends on how you signed in:
 
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Those have no score, and your older app is still the one that rates and looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
+**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
+
+**Resale test** (Apps, then **Resale test**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
 **Compared with your older app.** While Atlas fetches, Job Search shows a card under New postings. It counts the postings both apps found, those only Atlas found and those only the older app found, with the reason for each, and you can open any of them. A posting on a job board that Atlas could not read is counted apart, not as missed. Give it three days before judging.
 
