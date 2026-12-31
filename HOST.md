@@ -167,6 +167,8 @@ Off by default. Switch it on only with the owner's yes, because it lets Atlas as
 1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from a file.
 2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
 
+Once Atlas runs, the owner can also change the employers and the search words on the page, under **Where Atlas looks** (JOB-20), without a file.
+
 Atlas then fetches every 12 hours. To switch it off, remove the line and use the same `up` line. What was fetched stays.
 
 **LinkedIn and Indeed** are a switch of their own, also off by default and only for the owner to turn on. Both sites forbid automated reading in their terms. They see the home's internet address and the search words, never a sign-in. If they object, the likely result is that they refuse this address for a while, also in the owner's own browser. Atlas asks slowly, about once a day, and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).
@@ -504,7 +506,7 @@ It installs nothing until you ask in Atlas, for one update or for all of them. R
 4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the same window asks for the same, and the answer to `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
 5. Only when that went well, and with the owner's yes, let it update by itself: **Switch automatic updates on** in the same place. It then waits until no page of Atlas has been in view for five minutes and nothing runs in it, and updates at most once an hour. The same button switches it off.
 
-**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. The page names them and asks for your yes, which counts for that one version.
+**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container or adds a file that Python would load in their place. The page names them and asks for your yes, which counts for that one version.
 
 **When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE.db. The databases from before the last five updates stay there as before-update-DATE.db.
 

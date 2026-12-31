@@ -108,6 +108,7 @@ SPECS = {
     'process/specs/JOB-16.md': ('1189199e5f6b', 'JOB-16 v1', {'ADD-1','ADD-2','ADD-3','ADD-4','ADD-5','ADD-6','ADD-7','ADD-8'}),
     'process/specs/JOB-18.md': ('81327a6667e2', 'JOB-18 v1', {'TALK-1','TALK-2','TALK-3','TALK-4','TALK-5','TALK-6','TALK-7','TALK-8','TALK-9','TALK-10','TALK-11','TALK-12'}),
     'process/specs/JOB-19.md': ('20dcb3935c9e', 'JOB-19 v1', {'RESULT-1','RESULT-2','RESULT-3','RESULT-4','RESULT-5','RESULT-6','RESULT-7','RESULT-8','RESULT-9'}),
+    'process/specs/JOB-20.md': ('b4c860514cab', 'JOB-20 v1', {'PLACE-1','PLACE-2','PLACE-3','PLACE-4','PLACE-5','PLACE-6','PLACE-7','PLACE-8','PLACE-9','PLACE-10','PLACE-11','PLACE-12'}),
     'process/specs/JOB-11.md': ('3b909e6bb2da', 'JOB-11 v1', {'SITE-1','SITE-2','SITE-3','SITE-4','SITE-5','SITE-6'}),
     'process/specs/JOB-08.md': ('caba55c1e96b', 'JOB-08 v1', {'MATCH-1','MATCH-2','MATCH-3','MATCH-4','MATCH-5','MATCH-6'}),
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),
