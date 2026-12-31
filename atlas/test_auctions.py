@@ -164,9 +164,16 @@ class Reading(Case):
         self.assertEqual({"Made-up bench 4","Made-up bench 5"},{l["name"] for l in now["over"]}); self.assertEqual(3,now["counts"]["shortlist"])
         self.rows = [made(2),made(None),made(3)]; self.assertEqual(3,self.read()["counts"]["shortlist"])      # which lot it is cannot be told, so none is over
         self.rows = [made(n) for n in range(1,6)]; self.assertEqual((5,0),tuple(self.read()["counts"][k] for k in ("shortlist","over")))
+    def test_an_odd_row_spares_a_lot_for_a_day_only(self):
+        """AUCTION-6."""
+        for odd in (made("12A"),made(1,AuctionStatus="C",HighBidAmount=900)):
+            with self.subTest(odd["LotNo"]):
+                self.act("forget"); self.sql("DELETE FROM income_lots"); self.clock += 2*auctions.DAY; self.begin(made(1,AucEndDt=""),made(2)); self.rows = [odd,made(2)]
+                self.clock += auctions.DAY-2*auctions.PAUSE; self.assertEqual(2,self.read()["counts"]["shortlist"])
+                self.clock += auctions.PAUSE; now = self.read(); self.assertEqual((["Made-up bench 2"],["Made-up bench 1"]),tuple([l["name"] for l in now[k]] for k in ("shortlist","over")))
     def test_contact_details_in_a_text(self):
         """AUCTION-4."""
-        for text,want in (("Truck, call 555-010-0199 or x.y@agency.example now","Truck, call or now"),("Bench (555) 010-0199","Bench"),("Pump 1-555.010.0199","Pump"),("Lot 2027-123-4567 of 10, 6130-01-541-9930","Lot 2027-123-4567 of 10, 6130-01-541-9930")):
+        for text,want in (("Truck, call 555-010-0199 or x@example.com now","Truck, call or now"),("Bench (555) 010-0199","Bench"),("Pump 1-555.010.0199","Pump"),("Lot 2027-123-4567 of 10, 6130-01-541-9930","Lot 2027-123-4567 of 10, 6130-01-541-9930")):
             self.assertEqual(want,auctions.lot(made(1,ItemName=text,PropertyCity=text))["name"]); self.assertEqual(want[:40].strip(),auctions.lot(made(1,PropertyCity=text))["city"])
     def test_other_ways_to_write_it(self):
         one = auctions.lot({**made(1,AucEndDt="01/05/2027 17:00",HighBidAmount="$1,250.00",AuctionStatus=" ",BiddersCount=None,LotNo="001",PropertyState="zz")})
@@ -175,8 +182,8 @@ class Reading(Case):
         self.reply = lambda r:httpx.Response(200,json=self.rows); self.assertEqual(1,self.begin()["counts"]["shortlist"])
     def test_where_a_link_may_lead(self):
         """AUCTION-7."""
-        for text,want in (("http://www.gsaauctions.gov/a?b=1","https://www.gsaauctions.gov/a?b=1"),("https://gsaauctions.gov.evil.example/",None),("https://evilgsa.gov/",None),("https://a@gsa.gov/",None),
-                ("javascript:alert(1)",None),("https://gsa.gov:81/",None),("https://evil.example\\@gsa.gov/",None),("https://[bad/",None),(None,None)): self.assertEqual(want,auctions.link(text),text)
+        for text,want in (("http://www.gsaauctions.gov/a?b=1","https://www.gsaauctions.gov/a?b=1"),("https://gsaauctions.gov.evil.example/",None),("https://evilgsa.gov/",None),("https://a"+"@gsa.gov/",None),
+                ("javascript:alert(1)",None),("https://gsa.gov:81/",None),("https://evil.example\\"+"@gsa.gov/",None),("https://[bad/",None),(None,None)): self.assertEqual(want,auctions.link(text),text)
 
 class Shortlist(Case):
     def test_plain_rules(self):

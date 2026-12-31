@@ -184,11 +184,12 @@ def apply(c,lots,bad,at):
         added += not c.execute("SELECT 1 FROM income_lots WHERE id=?",(l["id"],)).fetchone()
         c.execute(f"INSERT INTO income_lots({','.join(FIELDS)},first_seen,last_seen) VALUES({','.join('?'*len(FIELDS))},?,?) ON CONFLICT(id) DO UPDATE SET "
                   +",".join(f"{f}=coalesce(excluded.{f},{f})" if f=="bid" else f"{f}=excluded.{f}" for f in FIELDS[1:])+",last_seen=excluded.last_seen,listed=1",[*[l[f] for f in FIELDS],at,at])
-    # Gone is only what this answer truly leaves out: not a lot that could not be read, and nothing of a state not read now.
-    if None not in bad:
-        states,spared = rules(c)["states"],{*lots,*bad}
-        for id,where in c.execute("SELECT id,state FROM income_lots WHERE listed=1").fetchall():
-            if where in states and id not in spared: c.execute("UPDATE income_lots SET listed=0 WHERE id=?",(id,))
+    # A lot of a state read now that this answer leaves out is gone. One that could not be read is not, for a day: then a
+    # form Atlas does not know, or a status it does not know, would keep it on the shortlist for good.
+    states,unread = rules(c)["states"],set(bad)
+    for id,where,seen in c.execute("SELECT id,state,last_seen FROM income_lots WHERE listed=1").fetchall():
+        spared = (None in unread or id in unread) and seen>=at-DAY
+        if where in states and id not in lots and not spared: c.execute("UPDATE income_lots SET listed=0 WHERE id=?",(id,))
     c.execute("DELETE FROM income_lots WHERE last_seen<?",(at-KEPT,))
     c.execute("DELETE FROM income_lots WHERE id NOT IN (SELECT id FROM income_lots ORDER BY last_seen DESC,ends,id LIMIT ?)",(MOST_LOTS,))
     by_state = Counter(l["state"] for l in lots.values() if l["status"]=="open")
