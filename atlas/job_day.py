@@ -91,8 +91,9 @@ def few(found,most):
     """The best of each employer. A posting without an employer's name stands for itself."""
     seen,few = set(),[]
     for p in found:
+        if len(few)>=most: break
         key = company_key(p["company"]) or p["id"]
-        if len(few)<most and key not in seen: seen.add(key); few.append(p)
+        if key not in seen: seen.add(key); few.append(p)
     return few
 
 def stages(c,row):

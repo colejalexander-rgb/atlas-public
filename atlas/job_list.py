@@ -35,9 +35,11 @@ def pay(p):
     if max(low or 0,high or 0)<300: return span(low,high," an hour"),wording   # too little for a year
     made = worked_from(low,high,wording)
     return span(low,high," a year")+(f", worked out from {made} pay" if made else ""),wording
-def shown(c):
-    """Every posting as the list needs it, with the owner's status and the one rating that counts."""
-    cursor = c.execute(SHOWN); names = [n for n,*_ in cursor.description]; found = [dict(zip(names,r)) for r in cursor]
+RAW = ("ai_scored_at","scored_at","salary_text","salary_min","salary_max","sal_min","sal_max","sal_source","hourly_min","hourly_max","pay_source")
+def shown(c,copies=None):
+    """Every posting as the list needs it, with the owner's status and the one rating that counts. copies: only those that share this lead.
+    What nobody sees until a posting is drawn, its pay and reasons, reasons() works out, because there can be tens of thousands here."""
+    cursor = c.execute(SHOWN+(" WHERE p.id=:lead OR p.duplicate_of=:lead" if copies else ""),dict(lead=copies) if copies else {}); names = [n for n,*_ in cursor.description]; found = [dict(zip(names,r)) for r in cursor]
     refused,employers = set(),set()
     for job,company,reasons in c.execute("SELECT job_id,company,reasons FROM job_passes WHERE active=1"):
         if job: refused.add(job)
@@ -60,11 +62,11 @@ def shown(c):
         else: p.update(by="ai" if ai else ("atlas" if own else "rules") if ruled else None,verdict=by_ai if ai else by_rule if ruled else None,rated=ai and p["ai_scored_at"] or p["scored_at"])
         if p["dropped"]: p.update(verdict=None,rank=None)   # what is left of its rating says nothing
         p["gone"] = gone(p)      # absent stays beside it: the date of the copy that lacked it, or None
-        p["pay"],p["posted_pay"] = pay(p)
-        for name in ("ai_scored_at","scored_at","salary_text","salary_min","salary_max","sal_min","sal_max","sal_source","hourly_min","hourly_max","pay_source"): del p[name]
     return found
 def reasons(c,p):
-    """Why, why not, what is missing and other remarks, from the rating that is shown."""
+    """A posting as the page gets it: its pay, and why, why not, what is missing and other remarks from the rating that is shown."""
+    p["pay"],p["posted_pay"] = pay(p)
+    for name in RAW: del p[name]
     p.update(summary=None,why=[],why_not=[],gaps=[],flags=[])
     if p["local"]:
         signals,flags = c.execute("SELECT signals,reasons FROM job_locals WHERE id=?",(p["id"],)).fetchone()
@@ -80,4 +82,7 @@ def undecided(p): return p["status"] in ("none","hidden")
 def set_aside(p):
     """One that left the older app's copy (JOB-15) is no longer offered, unless the owner decided about it."""
     return bool(p["absent"]) and undecided(p)
-def listed(c,id): return next((p for p in shown(c) if p["id"]==id),None) or fail(404,"No such posting")
+def listed(c,id):
+    """One posting. Its status can come from a decision about another copy of it, so those are read too."""
+    row = c.execute("SELECT duplicate_of FROM job_postings WHERE id=?",(id,)).fetchone() or fail(404,"No such posting")
+    return next(p for p in shown(c,row[0] or id) if p["id"]==id)
