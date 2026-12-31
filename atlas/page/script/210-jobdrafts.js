@@ -123,7 +123,9 @@ async function loadDraftSettings(){
  catch(e){if(current===session&&mine===drafts.reads&&!drafts.me)box.replaceChildren(el('p','Drafting could not be read. '+e.message),jobRowOf(jobButton('Try again',loadDraftSettings,'drafting again')));return false}
  if(current!==session||mine!==drafts.reads)return
  const f=drafts.me;if(!f||f.read()===f.first&&f.revision!==me.revision)drafts.me=draftFacts(me)
- const limits=drafts.limits;if(!limits||limits.read()===limits.first)drafts.limits=draftLimits(s)
+ // A field that is about to be typed in stays, unless what is saved is something else now.
+ const limits=drafts.limits,saved=JSON.stringify([s.per_day,s.per_week,s.again,s.model].map(String))
+ if(!limits||limits.read()===limits.first&&limits.first!==saved)drafts.limits=draftLimits(s);else if(limits.first===saved)limits.revision=s.revision
  drawDraftSettings(s)
 }
 function drawDraftSettings(s){
