@@ -102,7 +102,8 @@ function questionRow(q){
   if(held.error)row.append(el('p','What was sent could not be read. '+held.error))
   else if(!d)row.append(el('p','Loading…'))
   else{
-   const title=q.sent_epoch&&q.state!=='waiting'?'What was sent':q.state==='waiting'?'What will be sent':'Never sent'
+   // Only an answer proves that it left. The line above says what is known about the others.
+   const title=q.state==='answered'?'What was sent':'The full text'
    row.append(...exact(title+': instructions',d.about,'about '+n),...exact(title+': question',d.text,'text '+n))
    if(d.tokens_in!=null||d.tokens_out!=null)row.append(el('p','Tokens in '+(d.tokens_in??'unknown')+', out '+(d.tokens_out??'unknown')))
   }
