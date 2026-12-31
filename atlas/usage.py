@@ -4,11 +4,11 @@ Metadata only, never prompts or output. The two sources are never added together
 attempts are simulated. A value nobody gave is unknown, and so is any total that includes it.
 """
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from fastapi import APIRouter, Header
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 import core
 from core import Request, add_columns, authenticate, fail, mutate, store
 from settings import setting
@@ -84,7 +84,7 @@ def remove(id:int,req:Request,authorization:str|None=Header(None)):
 
 Number = Annotated[int,Field(ge=0,le=10**12,strict=True)]
 Model = Annotated[str,Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,47}$')]
-Day = Annotated[str,Field(pattern=r'^\d{4}-\d{2}-\d{2}$')]
+Day = Annotated[str,Field(pattern=r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),AfterValidator(lambda d:date.fromisoformat(d) and d)]     # a day that exists
 
 class Counted(BaseModel):
     """What the reader counted on main (LOC-01). Numbers, dates and model names alone."""

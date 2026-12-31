@@ -275,6 +275,22 @@ class Lines(Case):
         moved = self.commit("one\ntwo\nthree\n"); second = self.counted()
         self.assertEqual((moved,3,cr.loc.GIT),(second["revision"],second["trend"][-1][1],["git"]))
         self.assertFalse((self.dir/"atlas.git"/"tool.py").exists())  # Nothing is checked out.
+    def test_what_a_cut_off_run_left_does_not_stop_the_next(self):
+        self.counted(); mirror = self.dir/"atlas.git"
+        (mirror/"HEAD").unlink(); (mirror/"refs/heads/main.lock").write_text(""); (mirror/"objects/pack/tmp_pack_half").write_text("x")
+        moved = self.commit("one\n")
+        self.assertEqual(moved,self.counted()["revision"])
+        self.assertFalse((mirror/"objects/pack/tmp_pack_half").exists())
+    def test_the_same_main_is_not_counted_twice(self):
+        first = self.counted()
+        with mock.patch.object(cr.loc,"count",side_effect=AssertionError("counted again")): again = self.counted()
+        self.assertEqual(json.loads(json.dumps(dict(first,read=again["read"]))),json.loads(json.dumps(again)))
+        (self.dir/"lines.json").write_text("damaged"); self.assertEqual(first["revision"],self.counted()["revision"])
+    def test_a_refused_report_still_says_what_the_count_did(self):
+        self.atlas.code = 403
+        with mock.patch.object(cr,"ATLAS","maker/tool"),mock.patch.object(cr,"count_lines",side_effect=KeyError()):
+            with self.assertRaises(SystemExit) as e: self.log()
+        self.assertIn("; lines not counted: KeyError",str(e.exception.code))
     def test_only_the_numbers_go_to_atlas(self):
         data = self.counted()
         with mock.patch.object(cr,"count_lines",return_value=data),mock.patch.object(cr,"ATLAS","maker/tool"): said = self.log()
