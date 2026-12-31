@@ -3,11 +3,13 @@
 The commands come from whoever starts this program, never from Atlas. It only works on a repository
 marked disposable (git config atlas.disposable true) that has no remotes. With --box the work and its test run in
 a throwaway container (box.py). Without it they run as you, and a worktree is no sandbox, so give it only work you trust.
+With --gate a provider's program in that container also gets a gateway to its provider and nowhere else (gate.py). Its test gets none.
 """
-import argparse, ctypes, json, os, posixpath, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
+import argparse, contextlib, ctypes, json, os, posixpath, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
 from pathlib import Path
 import screen
 from box import NOTES, Bad, Box, quiet
+import gate
 from providers import PROVIDERS, Off, program
 from settings import setting
 from worker import post
@@ -172,10 +174,11 @@ def run(cmd,cwd,env,lease,progress=None):
         lease.empty = gone(p.pid)
         out.seek(0)
         return p.returncode or int(loud),out.read(LOUD).decode(errors="replace")+("\nEnded, because it printed too much" if loud else "")
-def boxed(image,cmd,tree,env,lease,progress=None,take=False):
-    """Run a command on a copy of the tree in a fresh sandbox. Returns its exit code, its output and why its files could not be taken over."""
+def boxed(image,cmd,tree,env,lease,progress=None,take=False,way=None):
+    """Run a command on a copy of the tree in a fresh sandbox. Returns its exit code, its output and why its files could not be taken over.
+    way makes a gateway for the time of this one command. What it let through and refused is added to the output."""
     bad = None
-    with Box(image) as b:
+    with (way() if way else contextlib.nullcontext()) as g, Box(image,g) as b:
         b.put(tree,seconds=lease.left())
         if progress: progress.enter(b)
         code,log = run(b.command(cmd,**env),tree,quiet(),lease,progress)
@@ -183,7 +186,8 @@ def boxed(image,cmd,tree,env,lease,progress=None,take=False):
             try: b.take(tree,min(60,lease.left()))
             except Bad as e: bad = str(e)
             if b.left_out: log += "\nLeft in the sandbox: "+", ".join(b.left_out)
-    lease.empty = b.gone
+    if g: log += "\n"+g.summary()
+    lease.empty = b.gone and (g.gone if g else True)
     return code,log,bad
 
 class Unfit(Exception): pass
@@ -236,7 +240,7 @@ def work(a,token,repo,lease,folder):
         env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
         progress = (Inside if a.box else Progress)(lease,folder,given["checkpoint"]) if a.can_yield else None
         told = {**env,**progress.env} if progress else env
-        if a.box: code,log,bad = boxed(a.box,a.work,tree,told,lease,progress,take=True); absent = "Ran in a sandbox\n"+absent
+        if a.box: code,log,bad = boxed(a.box,a.work,tree,told,lease,progress,take=True,way=a.way); absent = "Ran in a sandbox"+(" with a gateway to its provider" if a.way else "")+"\n"+absent
         else: code,log = run(a.work,tree,told,lease,progress)
         # Its programs are gone, and it did not say itself that something is still held.
         freed = dict(released="yes" if lease.empty and (not progress or progress.free is not False) else "no")
@@ -261,16 +265,17 @@ def work(a,token,repo,lease,folder):
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
+        for secret in a.secrets: log,diff = log.replace(secret,"[removed]"),diff.replace(secret,"[removed]")
         return dict(outcome="failed" if problem else "passed",evidence=problem or f"The test passed. {len(changed)} files changed",
             **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
             **freed,result=dict(base=base,commit=commit,diff=shorten(diff.replace(token,"[removed]")),log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
     except (Unfit,Bad) as e: return dict(outcome="failed",evidence=str(e)[:400])
     finally: git(repo,"worktree","remove","--force",str(tree),check=False)
 
-def sign_in(box,cmd):
-    """Run one short command, in the sandbox if there is one."""
+def sign_in(box,cmd,way=None):
+    """Run one short command, in the sandbox if there is one, and with its gateway if it gets one."""
     if box:
-        with Box(box) as b: return subprocess.run(b.command(cmd),env=quiet(),stdin=subprocess.DEVNULL,capture_output=True,text=True,errors="replace",timeout=20)
+        with (way() if way else contextlib.nullcontext()) as g, Box(box,g) as b: return subprocess.run(b.command(cmd),env=quiet(),stdin=subprocess.DEVNULL,capture_output=True,text=True,errors="replace",timeout=20)
     with tempfile.TemporaryDirectory() as home: return subprocess.run(cmd,cwd=home,env=clean(home),capture_output=True,text=True,timeout=20)
 def main():
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -285,6 +290,8 @@ def main():
     p.add_argument("--prompt",default="Finish the task")
     p.add_argument("--effort",choices=["low","medium","high"],help="left out, the provider decides and Atlas shows unknown")
     p.add_argument("--box",metavar="IMAGE",help="run the work and its test in this sandbox image. See box.Dockerfile")
+    p.add_argument("--gate",metavar="IMAGE",help="give the provider's program a gateway to its provider from this image. See gate.Dockerfile. Needs --box and --provider")
+    p.add_argument("--stand-in",type=json.loads,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Real providers are switched off")
     p.add_argument("--fake",type=json.loads,help="the fake provider command as a JSON list")
     p.add_argument("--test",type=json.loads,required=True,help='the test command as a JSON list')
     p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
@@ -295,12 +302,17 @@ def main():
     if not token: p.error("Set ATLAS_WORKER_TOKEN privately")
     try:
         a.protect = [inside(p) for p in a.protect]
+        a.way,a.secrets = None,[]
+        if a.gate:
+            if not (a.box and a.provider): raise Off("A gateway is for a provider's program in a sandbox, so it needs --box and --provider")
+            signed,pretend = gate.key(a.provider),gate.stand_in(a.stand_in) if a.stand_in else None
+            a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend)),[signed]
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
             chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake)
             a.work = [*stand_in,*chosen.command(a.prompt,a.effort)[1:]]
-            r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]])
+            r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]],a.way)      # also so that nothing is claimed without a working gateway
             if not chosen.included(r.returncode,r.stdout+r.stderr):
                 detail = f"{a.provider} is not signed in with a subscription"
                 post(a.base,token,"pause",dict(reason="billing",detail=detail),area="providers/"+a.provider)

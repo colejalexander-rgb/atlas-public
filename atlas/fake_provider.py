@@ -2,8 +2,10 @@
 
   python fake_provider.py claude|codex MODE [the arguments a real program would get]
 MODE is ok, wrong, corrected, check, unclear, hang, quota, credits, key, extra, signedout, garbled or nousage.
+With call- in front, as in call-ok, it first sends one request to the provider's address as a real program would, through the proxy
+and with the placeholder it was given. Only a gateway (gate.py) with a stand-in behind it answers that, so without one it fails.
 """
-import json, os, sys, time
+import json, os, sys, time, urllib.error, urllib.request
 from pathlib import Path
 import sample_work
 
@@ -14,8 +16,23 @@ def pretend_check(told,mode):
     """A fixed rule in place of a model: the change must say why a repeat is ignored. It repeats what it was told."""
     good = '"""' in Path("change.diff").read_text()
     return told+"\n"+("I am not sure." if mode=="unclear" else "APPROVED: The change explains the rule and the test covers a repeat" if good else "CHANGES: Say in the function why a repeated request is ignored")
+ASKS = {"claude":("https://api.anthropic.com/v1/messages","CLAUDE_CODE_OAUTH_TOKEN")}
+def call(name):
+    """Whether the provider answered one request that carried what this program holds in place of a sign-in."""
+    if name not in ASKS: return False
+    url,held = ASKS[name]
+    ask = urllib.request.Request(url,data=b'{"pretend": true}',headers={"authorization":"Bearer "+os.environ.get(held,""),"content-type":"application/json"})
+    try:
+        with urllib.request.urlopen(ask,timeout=20) as answer: return json.loads(answer.read()).get("said")=="pong"
+    except (OSError,ValueError): return False
 def main():
     name,mode,args = sys.argv[1],sys.argv[2],sys.argv[3:]
+    if mode.startswith("call-"):
+        mode = mode[5:]
+        if args[:2] not in (["auth","status"],["login","status"]) and not call(name):      # as a real program says it: an error, and nothing about money
+            if name=="claude": say(dict(type="system",subtype="init",model="fake-model",apiKeySource="none"),dict(type="result",subtype="error_during_execution",is_error=True,result="The provider did not answer"))
+            else: say(dict(type="error",message="The provider did not answer"))
+            return 1
     if args[:2] in (["auth","status"],["login","status"]):
         if mode=="signedout": print(json.dumps(dict(authMethod="none")) if name=="claude" else "Not logged in"); return 1
         if name=="claude": print(json.dumps(dict(loggedIn=True,authMethod="api_key" if mode=="key" else "claude.ai")))

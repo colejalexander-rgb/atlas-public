@@ -70,22 +70,31 @@ def unpack(archive,folder):
     return sorted(out)
 
 class Box:
-    """with Box(image) as b: put files in, run commands through b.command, take files out."""
-    def __init__(self,image):
+    """with Box(image) as b: put files in, run commands through b.command, take files out.
+    With a gateway (gate.py) it also gets that gateway's small folder, to read only, and still no network of its own."""
+    def __init__(self,image,gate=None):
         if not re.fullmatch(r"[a-z0-9][A-Za-z0-9._/:@-]{0,199}",image or ""): raise Off("That is not the name of a sandbox image")
-        self.image,self.name,self.gone,self.left_out,self.p = image,"atlas-box-"+uuid.uuid4().hex,None,[],None
+        self.image,self.name,self.gone,self.left_out,self.p,self.gate = image,"atlas-box-"+uuid.uuid4().hex,None,[],None,gate
     def __enter__(self):
         if docker("image","inspect",self.image).returncode: raise Off(f"The sandbox {self.image} is missing or Docker is not running, so nothing starts. See atlas/box.Dockerfile")
         for old in docker("ps","-aq","--filter","label="+label(),"--filter","status=exited").stdout.decode().split(): docker("rm",old)
-        self.p = subprocess.Popen(["docker","run","-i","--rm","--pull","never","--log-driver","none","--name",self.name,"--label",label(),*LIMITS,"--entrypoint","cat",self.image],
+        self.p = subprocess.Popen(["docker","run","-i","--rm","--pull","never","--log-driver","none","--name",self.name,"--label",label(),*LIMITS,*(self.gate.mount if self.gate else []),"--entrypoint","cat",self.image],
             env=quiet(),stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         try:
             until = time.monotonic()+STARTING
             while docker("exec",self.name,"mkdir","-p",HOME,NOTES).returncode:
                 if self.p.poll() is not None or time.monotonic()>until: raise Off("The sandbox did not start, so nothing runs")
                 time.sleep(.05)
+            if self.gate: self.relay(until)
         except BaseException: self.close(); raise
         return self
+    def relay(self,until):
+        """Start what carries a program's requests to the gateway's socket (gate_relay.py), and wait until it listens."""
+        from gate import PORT
+        docker("exec","-d",self.name,"python3","-B","/opt/agent/gate_relay.py")
+        while docker("exec",self.name,"python3","-c",f"import socket; socket.create_connection(('127.0.0.1',{PORT}),1)").returncode:
+            if self.p.poll() is not None or time.monotonic()>until: raise Off("The way to the gateway did not open, so nothing runs")
+            time.sleep(.05)
     def __exit__(self,*_): self.close()
     def close(self):
         """End it with everything in it. gone is True only once Docker says that it does not exist any more."""
@@ -104,7 +113,7 @@ class Box:
     def command(self,cmd,**env):
         """The same command, to be run inside. Python and Atlas's own pretend AI have another place there."""
         own = lambda x:"python3" if x==sys.executable else "/opt/agent/"+x[len(str(HERE))+1:] if x.startswith(str(HERE)+os.sep) else x
-        return ["docker","exec","-w",JOB,*(x for k,v in {"HOME":HOME,"PYTHONDONTWRITEBYTECODE":"1",**env}.items() for x in ("-e",f"{k}={v}")),self.name,*map(own,cmd)]
+        return ["docker","exec","-w",JOB,*(x for k,v in {"HOME":HOME,"PYTHONDONTWRITEBYTECODE":"1",**(self.gate.env if self.gate else {}),**env}.items() for x in ("-e",f"{k}={v}")),self.name,*map(own,cmd)]
     def put(self,folder,into=JOB,seconds=STARTING):
         with tempfile.TemporaryFile() as f:
             try:

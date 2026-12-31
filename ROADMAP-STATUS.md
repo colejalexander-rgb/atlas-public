@@ -85,7 +85,7 @@ Added 30 December at Cole's request. [DEV-01](process/specs/DEV-01.md) has the g
 | P1 public checks at GitHub | done, pull request 5: about 2 minutes instead of about 6 | Nothing. One difference from the plan: Atlas's own tests still run three times on purpose, side by side, in three different settings |
 | P2 real pull requests and checks on the Development screen | running on the desktop since 30 Dec 2026 for one public project, [specified](process/specs/DEV-02.md): the Development page, atlas/changes.py for the list and linux/changes_reader.py, every ten minutes by [HOST.md section 8](HOST.md#8-show-your-real-pull-requests). Its first list matched GitHub | The page at iPhone width on real data |
 | P3 Atlas's own checks for private projects | not done | P2, a limited GitHub key, and Cole's yes for the helper |
-| P4 Atlas's agents build real projects | not done. The agents are rehearsed with fake programs under AG | AG3, a gateway from the sandbox to one provider, and a key that can push branches |
+| P4 Atlas's agents build real projects | not done. The agents are rehearsed with fake programs under AG | AG3 with its supervised first run through the gateway ([GATE-01](process/specs/GATE-01.md)), and a key that can push branches |
 | P5 a template for new projects | not done | P3 |
 | P6 releases with a way back | not done | P4 |
 
@@ -218,6 +218,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 | Agents with switches, two groups and a changeable provider | simulated | atlas/crew.py. Off by default. The page shows them and has their switches |
 | Loop that keeps the agents working | simulated | atlas/loop.py. Fake programs only. Not installed anywhere |
 | Sandbox for every agent | tested on Linux with real containers | atlas/box.py. Hostile test jobs only, no real AI. Not tried on the desktop's Docker engine |
+| Gateway from the sandbox to one provider | tested on Linux with real containers and a stand-in provider | atlas/gate.py, [GATE-01](process/specs/GATE-01.md). The program inside holds a placeholder and never the sign-in. No real provider, sign-in or request yet. The loop does not hand one out yet |
 | Work that comes back | simulated | atlas/schedules.py. A schedule adds one job for the latest time it missed, and a late backup is shown. Nothing starts it by itself yet |
 | Messages between agents | simulated | atlas/crewmap.py. Read from Atlas's records. The Agents section of the page draws the map and shows them |
 | AG6 more workers | independent and connected workers, Gaming mode, schedules and the automatic hold simulated | One slot until the owner sets more. [POOL-01](process/specs/POOL-01.md) brings concurrent independent and connected workers forward for offline development. Measure demand and gaming impact before live scaling. |

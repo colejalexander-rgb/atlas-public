@@ -50,14 +50,14 @@ def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None):
             p.wait()
         out.seek(0); return out.read(LOUD).decode(errors="replace"),p.returncode
 
-def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=None):
-    """What the agent says about a result: (verdict, reason)."""
+def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=None,way=None):
+    """What the agent says about a result: (verdict, reason). way makes the gateway that the program reaches its provider through (gate.py)."""
     complete(diff)
     chosen,stand_in = PROVIDERS[provider],program(provider,fake)
     with tempfile.TemporaryDirectory(prefix="atlas-check-") as folder:
         folder = Path(folder); (folder/"home").mkdir(); (folder/"work").mkdir()
         (folder/"work"/"job.txt").write_text(job,encoding="utf-8"); (folder/"work"/"change.diff").write_text(diff,encoding="utf-8")
-        with Box(image) if image else contextlib.nullcontext() as box:
+        with (way() if way and image else contextlib.nullcontext()) as g, (Box(image,g) if image else contextlib.nullcontext()) as box:
             if box: box.put(folder/"work")
             said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box)
             if not chosen.included(code,said): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))

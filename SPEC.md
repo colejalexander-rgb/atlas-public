@@ -142,6 +142,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [OWN-03](process/specs/OWN-03.md) | A checker that follows the owner's words, tried by a second opinion | None, Cole agreed on 29 December |
 | [OWN-04](process/specs/OWN-04.md) | Ask for and read a second opinion on Atlas's page | None, Cole agreed on 29 December |
 | [BOX-01](process/specs/BOX-01.md) | Every agent's program, test and check runs in a throwaway container that shares nothing with the computer | Cole's decision of 30 December |
+| [GATE-01](process/specs/GATE-01.md) | A provider's program in the sandbox reaches that one provider through a gateway and nothing else, and never holds the sign-in. Only a stand-in provider is reachable until Cole says otherwise | Cole's request of 30 December |
 | [FIN-01](process/specs/FIN-01.md) | Atlas keeps the finance records and takes over the older app's files | None, Cole's request of 30 December |
 | [FIN-02](process/specs/FIN-02.md) | What is owed, owned and spent by category, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
 | [FIN-04](process/specs/FIN-04.md) | Bills, budget, missed payments and runway on the Finance page | FIN-02, FIN-03 |

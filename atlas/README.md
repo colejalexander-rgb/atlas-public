@@ -28,6 +28,8 @@ Atlas leaves out each line of the diff and log that looks like it holds a passwo
 
 With `--box atlas-box` the program, its test and the check run in a throwaway container (`box.py`). It has no network, no folder of the computer, no tokens and no Docker control, and limits on memory, processor, disk and time. Files are copied in and out, and what comes out is not trusted. Build the image once with `docker build -f atlas/box.Dockerfile -t atlas-box .`. `loop.py` refuses to start without `--box`, unless `--no-box` says that this is a rehearsal. Without the sandbox a program runs as you, and a worktree is no protection.
 
+With `--gate atlas-gate` a provider's program in that container also gets a gateway to its provider and to nothing else (`gate.py`, [GATE-01](../process/specs/GATE-01.md)). The program holds a placeholder. The gateway is a second container that puts the real sign-in on each request on its way out, and the test of the work gets none. Build its image once with `docker build -f atlas/gate.Dockerfile -t atlas-gate .`. Real providers are switched off, so a gateway only leads to the stand-in that `--stand-in` names (`fake_upstream.py`).
+
     python sample_work.py make /tmp/sample-repo
     ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \
       --work "[\"python\", \"$PWD/sample_work.py\"]" --test '["python", "test_followup.py"]'
