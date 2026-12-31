@@ -19,6 +19,7 @@ Identify the decision the service improves, the existing owner of the data and w
 | Agent loop | atlas/loop.py, by hand. Not installed anywhere | Nothing. It reads what to do next from Atlas each time | Three tokens: read, worker and review. Never the owner's. Atlas checks every claim and review again | Atlas, the repository, Docker, and fake programs only. Programs run in a sandbox (atlas/box.py) and reach none of these. A gateway to one provider exists for a single worker started by hand (atlas/gate.py). Only through it, and only on a computer the owner set up for it, can Claude's own program run. The loop does not use it and starts no real program | Jobs wait. A running lease expires, and the attempt reads interrupted | atlas/test_loop.py |
 | Host reporter, Linux | linux/reporter.py on a systemd timer | Nothing | The report scope only | Atlas | The page reads unknown after a few minutes | linux/test_reporter.py |
 | DNS reporter, Linux | linux/dns_reporter.py on a timer | Nothing | The report scope. The Pi-hole password stays on the server | Pi-hole, Atlas | The page reads stale | linux/test_dns_reporter.py |
+| NextDNS reader, not scheduled yet | install/nextdns_reporter.py, a Windows task every hour once the owner says yes, [HOST.md section 12](HOST.md#12-show-what-nextdns-blocked) | One log file beside its key | The report scope. The NextDNS key stays on that computer and could change that account | NextDNS, Atlas | The counts read unknown after three hours. Nothing rings | install/test_nextdns_reporter.py |
 | Pull request reader, on the desktop since 30 Dec 2026 | linux/changes_reader.py, for a ten-minute timer on Linux or a Windows task, [HOST.md section 8](HOST.md#8-show-your-real-pull-requests) | When it asked GitHub and what it read, in one small file | The report scope. No GitHub key, public projects only, reading only | GitHub, Atlas | The Development list reads old after 30 minutes and its checks unknown | linux/test_changes_reader.py |
 | Service reporter, scheduled on Linux only | linux/service_reporter.py on a timer | Nothing | The report scope. The apps' addresses stay on that computer | The listed apps, Atlas | The Services list reads unknown after five minutes | linux/test_service_reporter.py |
 | Usage counter | linux/usage.py, copied into an app | Two totals in the app's memory | Told only to the service reporter | The app it sits in | Opens and errors read unknown | linux/test_usage.py |
@@ -33,7 +34,7 @@ Identify the decision the service improves, the existing owner of the data and w
 
 ## Packages without a service
 
-jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
+jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migration, template and install run by hand or are read by Atlas on sample data. In the sandbox finance and jobs keep their data in memory. When used alone, each owns the file named on its command line.
 
 GigCheck's shift log is the first of four exceptions. atlas/gig.py keeps the owner's own records in atlas.db, and nothing but the owner's sign-in reads them.
 
@@ -45,7 +46,7 @@ The owner's chat is the one part that can reach an AI service, and it is off unt
 
 The owner's Burble settings and drop zone list are the fourth, kept by atlas/burble.py. atlas/burble_weather.py can also ask outside the home. It asks two public weather services and is off unless `ATLAS_BURBLE_WEATHER=on`. atlas/compose.yaml passes that on, empty unless the owner sets it. burble/weather.js scores that weather inside the page, and the page asks for it only when it is opened, when a setting is saved or when the owner presses the button.
 
-atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). It is off unless `ATLAS_JOB_FETCH=on`.
+atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). atlas/job_sites.py adds eight more hiring systems to the first ([JOB-11](process/specs/JOB-11.md)). It is off unless `ATLAS_JOB_FETCH=on`.
 
 ## Installed programs nobody has inspected
 

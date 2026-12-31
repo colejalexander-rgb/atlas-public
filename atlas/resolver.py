@@ -1,7 +1,7 @@
-"""The home DNS page: a Pi-hole's health and counts, and changes that are only ever simulated.
+"""The home DNS page: a Pi-hole's health and counts, NextDNS's counts, and changes that are only ever simulated.
 
-Readings come from linux/dns_reporter.py, which holds the Pi-hole password; Atlas never does.
-Nothing here contacts a Pi-hole. A pause or a list change is recorded as asked for and goes through
+Readings come from linux/dns_reporter.py, which holds the Pi-hole password, and install/nextdns_reporter.py, which holds the
+NextDNS key; Atlas never does. Nothing here contacts either. A pause or a list change is recorded as asked for and goes through
 the same scopes, approvals, revision check and stop switch as other actions.
 """
 from datetime import datetime, timezone
@@ -10,10 +10,11 @@ from fastapi import APIRouter, Header
 from pydantic import Field
 import controls, core
 from settings import setting
-from core import Request, Rev, acting, authenticate, fail, mutate, store
+from core import Request, Rev, acting, add_columns, authenticate, fail, mutate, store
 
 router = APIRouter(prefix="/v1/dns")
 MAX_AGE = 5*60
+COUNTS_AGE = 3*3600   # NextDNS works without its reader, which only counts, once an hour
 RESUMES = 2*60   # after a pause runs out, the next reading has this long to say whether blocking came back
 RESOLVERS = 5
 RULES = 200
@@ -21,12 +22,13 @@ KEEP_DAYS = 35
 LONGEST = 60   # minutes blocking may be paused
 NAME = r'^[A-Za-z0-9_.-]{1,32}$'
 DOMAIN = r'^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$'
-COUNTS = ("queries_total","queries_blocked","domains_blocked","clients_active")
+COUNTS = ("queries_total","queries_blocked","domains_blocked","clients_active","queries_month")
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS resolvers(name TEXT PRIMARY KEY, actor TEXT NOT NULL, at REAL NOT NULL, simulated INTEGER NOT NULL,
         answering INTEGER NOT NULL, api_ok INTEGER NOT NULL, blocking TEXT NOT NULL, timer REAL,
         queries_total INTEGER, queries_blocked INTEGER, domains_blocked INTEGER, clients_active INTEGER)""")
+    add_columns(c,"resolvers",kind="TEXT NOT NULL DEFAULT 'pihole'",queries_month="INTEGER")
     c.execute("CREATE TABLE IF NOT EXISTS dns_control(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, paused_until REAL)")
     c.execute("INSERT OR IGNORE INTO dns_control VALUES(1,1,NULL)")
     # One row a day. Sample and real days are apart, so a name can go from one to the other without mixing them.
@@ -37,6 +39,7 @@ def tables(c):
 Count = Field(default=None,ge=0,le=10**12)
 class Report(Request):
     resolver:str=Field(pattern=NAME)
+    kind:Literal["pihole","nextdns"]="pihole"
     simulated:bool=True
     answering:bool
     api_ok:bool
@@ -46,14 +49,15 @@ class Report(Request):
     queries_blocked:int|None=Count
     domains_blocked:int|None=Count
     clients_active:int|None=Count
+    queries_month:int|None=Count   # since the first of the month, UTC. NextDNS only
 
 def share(part,whole): return round(100*part/whole,1) if whole and part is not None and part<=whole else None
 def record(c,req):
-    """Add one check to its UTC day. Pi-hole counts the 24 hours before a reading, so the day keeps the last counts and never a sum."""
+    """Add one check to its UTC day. Pi-hole counts the 24 hours before a reading, so the day keeps the last known counts, both of one reading, and never a sum."""
     day = int(core.now()//86400)
     c.execute("""INSERT INTO dns_days VALUES(:r,:d,:s,1,:up,:total,:blocked,:clients) ON CONFLICT(resolver,day,simulated) DO UPDATE SET
         checks=checks+1,answered=answered+:up,
-        queries_total=CASE WHEN :ok THEN :total ELSE queries_total END,queries_blocked=CASE WHEN :ok THEN :blocked ELSE queries_blocked END,
+        queries_total=CASE WHEN :total IS NULL THEN queries_total ELSE :total END,queries_blocked=CASE WHEN :total IS NULL THEN queries_blocked ELSE :blocked END,
         clients_active=CASE WHEN :ok THEN :clients ELSE clients_active END""",
         dict(r=req.resolver,d=day,s=req.simulated,up=req.answering,ok=req.api_ok,**{k:v if req.api_ok else None for k,v in
              dict(total=req.queries_total,blocked=req.queries_blocked,clients=req.clients_active).items()}))
@@ -73,10 +77,10 @@ def iso(t): return None if t is None else datetime.fromtimestamp(t,timezone.utc)
 def readings(c,history=False):
     """Each resolver as it may be shown. Anything from an old or failed reading is unknown, not zero."""
     out = []
-    names = ("name","actor","at","simulated","answering","api_ok","blocking","timer",*COUNTS)
+    names = ("name","kind","actor","at","simulated","answering","api_ok","blocking","timer",*COUNTS)
     for row in c.execute(f"SELECT {','.join(names)} FROM resolvers ORDER BY name"):
         r = dict(zip(names,row))
-        fresh = 0<=core.now()-r["at"]<=MAX_AGE
+        fresh = 0<=core.now()-r["at"]<=(COUNTS_AGE if r["kind"]=="nextdns" else MAX_AGE)
         api = fresh and r["api_ok"]
         left = None if not api or r["timer"] is None else r["timer"]-(core.now()-r["at"])
         blocking = r["blocking"] if api else "unknown"
@@ -86,7 +90,7 @@ def readings(c,history=False):
             blocking,left = "unknown",None
         counts = {k:r[k] if api else None for k in COUNTS}
         total,blocked = counts["queries_total"],counts["queries_blocked"]
-        out.append(dict(name=r["name"],simulated=bool(r["simulated"]),heard_at=iso(r["at"]),fresh=fresh,
+        out.append(dict(name=r["name"],kind=r["kind"],simulated=bool(r["simulated"]),heard_at=iso(r["at"]),fresh=fresh,
             state="unknown" if not fresh else "answering" if r["answering"] else "not answering",
             api="unknown" if not fresh else "ok" if r["api_ok"] else "error",
             blocking=blocking,timer_seconds=left,pause_ended_seconds=ended,
@@ -98,6 +102,7 @@ def alerting(c):
     `unread` names the problems this reading could not check, so an open one stays open."""
     out = []
     for r in readings(c):
+        if r["kind"]=="nextdns": continue   # Lookups at home do not depend on its reader, so nothing rings
         source = "dns:"+r["name"]
         def alert(key,text,level="problem"): return dict(source=source,key=key,level=level,text=text)
         found = []
@@ -137,12 +142,13 @@ def view(c,owner=False):
 def report(req:Report,authorization:str|None=Header(None)):
     with store() as c, acting(authenticate(c,authorization,"report")) as actor:
         if not req.simulated and setting("LIVE_STATUS")!="on": fail(403,"Live readings are switched off")
-        old = c.execute("SELECT actor FROM resolvers WHERE name=?",(req.resolver,)).fetchone()
+        old = c.execute("SELECT actor,kind FROM resolvers WHERE name=?",(req.resolver,)).fetchone()
         if old:
             if old[0]!=actor and not c.execute("SELECT 1 FROM identities WHERE name=? AND revoked=1",(old[0],)).fetchone(): fail(403,"Another reporter owns this resolver")
+            if old[1]!=req.kind: fail(409,"This name belongs to another kind of resolver")
         elif c.execute("SELECT count(*) FROM resolvers").fetchone()[0]>=RESOLVERS: fail(409,"Too many resolvers")
-        c.execute("INSERT OR REPLACE INTO resolvers VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(req.resolver,actor,core.now(),req.simulated,req.answering,req.api_ok,
-            req.blocking,req.timer,*(getattr(req,k) for k in COUNTS)))
+        c.execute(f"INSERT OR REPLACE INTO resolvers(name,kind,actor,at,simulated,answering,api_ok,blocking,timer,{','.join(COUNTS)}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (req.resolver,req.kind,actor,core.now(),req.simulated,req.answering,req.api_ok,req.blocking,req.timer,*(getattr(req,k) for k in COUNTS)))
         record(c,req)
         import alerts
         alerts.check(c)

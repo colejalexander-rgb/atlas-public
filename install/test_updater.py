@@ -179,6 +179,12 @@ class Updater(Case):
         with self.assertRaises(KeyboardInterrupt): self.turn(700,may=True)
         self.code.git = real; said = self.turn(may=False); self.assertEqual(("went-back",None),(said["last"]["outcome"],said["trouble"])); self.assertNotIn("stop",self.atlas.did)
         self.assertEqual("",git(self.here,"status","--porcelain")); self.turn(4000,pull=self.press()); self.assertNotEqual(self.first,self.runs()[0])
+    def test_a_lock_left_by_a_power_cut_does_not_stop_later_updates(self):
+        new = self.commit("a","1"); lock = self.here/".git/index.lock"; lock.touch(); os.utime(lock,(1e9,1e9))
+        self.turn(700,may=True); self.assertEqual(new,self.runs()[0]); self.assertFalse(lock.exists())
+    def test_half_a_file_with_an_accent_is_put_aside_too(self):
+        new = self.commit("café.txt","1"); git(self.here,"fetch","-q","origin","main"); (self.here/"café.txt").write_text("half")
+        self.assertTrue(self.code.restore(self.first,new,[])); self.assertEqual("",git(self.here,"status","--porcelain"))
     def test_files_that_git_does_not_know_stay_where_they_are(self):
         self.commit("a","1"); (self.here/"atlas/compose.mine.yaml").write_text("mine"); self.atlas.bad = {"check"}; said = self.turn(700,may=True)
         self.assertEqual("went-back",said["last"]["outcome"]); self.assertEqual("mine",(self.here/"atlas/compose.mine.yaml").read_text()); self.assertEqual("",git(self.here,"stash","list"))

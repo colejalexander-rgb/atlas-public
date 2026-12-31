@@ -162,7 +162,7 @@ Atlas asks only while someone looks at the weather. To switch it off, remove the
 
 ### New job postings
 
-Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md).
+Off by default. Switch it on only with the owner's yes, because it lets Atlas ask job boards outside the home. They see the home's internet address, the employers asked about and the search words. Which boards, and how often, is in [JOB-07](process/specs/JOB-07.md) and [JOB-11](process/specs/JOB-11.md). An address that no board can have is refused when the lists are saved. In a list saved before that, the employer is counted as not read. An employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 has lost it, so save the lists again.
 
 1. Atlas needs the rules (`job_search_import.py --settings`) and the lists. In atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN, run `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Without `--url` it only checks them. Only the employers and remote boards are taken from a file.
 2. Add the line `ATLAS_JOB_FETCH=on` to .env in the atlas folder, or for a rehearsal enter `$env:ATLAS_JOB_FETCH = "on"`, and start with the same `up` line.
@@ -428,6 +428,7 @@ So a power cut in the evening or at night is told only the next day. Switching o
 **What leaves the house.** Healthchecks.io sees the email address of the account, the home's internet address and when the computer is on. Nothing else is sent.
 
 **To undo it.** `Unregister-ScheduledTask "Atlas check-in"`, delete the check on the website and delete the folder `$HOME\AtlasCheckin`. For a longer absence with the computer off, press **Pause** on the check. The next check-in ends the pause.
+
 ## 13. Stay on the newest main
 
 After the owner says yes, the installed Atlas can update itself. A small program, install/updater.py, runs every minute. It installs only a version of main that GitHub's checks passed, makes a backup and tries the new version on a copy first, and puts the old version and its data back if the new one does not work. Atlas is away for about half a minute. GitHub gets no way into the computer, and the program has no GitHub key. The rules are in [UPDATE-01](process/specs/UPDATE-01.md).
@@ -470,3 +471,42 @@ It installs nothing until you ask in Atlas, for one update or for all of them. R
 To remove it: `Unregister-ScheduledTask "Atlas updater"`, and revoke updater-1 under **List identities**. After a restore the updates are off, and the updater needs a new sign-in with a new name, such as `updater-2`.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
+
+## 12. Show what NextDNS blocked
+
+After the owner says yes, the **Network** page can show how many lookups NextDNS answered and blocked. A small program, install/nextdns_reporter.py, asks NextDNS for those counts once an hour. It never asks which names were looked up and changes nothing there. Only the owner sees the counts. Nothing rings when they stop, because the internet does not depend on this program. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6.
+
+**Not yet.** The Network page still puts these counts in Pi-hole's words and leaves the month out. Wait for that change ([NET-02](process/specs/NET-02.md), NEXT-6).
+
+**The key is powerful.** NextDNS describes no key that can only read, so treat this one as able to change the NextDNS account. It stays in one file on this computer. Atlas never gets it. Never paste it into a chat or a command line.
+
+1. As in section 8 step 1: `ATLAS_LIVE_STATUS=on` in `C:\Atlas\atlas\.env`, then `docker compose up -d --wait` in that folder. Skip this if section 8 or 9 is already done.
+2. Make an empty key file and open it. Copy or create a key under **API** on [NextDNS's account page](https://my.nextdns.io/account), paste it into the window, save and close:
+
+        New-Item -ItemType Directory -Force $HOME\AtlasNextDNS | Out-Null
+        New-Item -ItemType File $HOME\AtlasNextDNS\key | Out-Null
+        icacls "$HOME\AtlasNextDNS\key" /inheritance:d /q
+        notepad $HOME\AtlasNextDNS\key
+
+3. Look at what it would send. This sends nothing. If the account has several profiles, add `--profile` and the ID from NextDNS's Setup page, here and in the lines below. The program refuses a key file that other people on the computer can read. Section 8 step 3 says how to take them off, with `AtlasNextDNS\key` in place of `AtlasReader\token`.
+
+        python C:\Atlas\install\nextdns_reporter.py --print
+
+4. Make its own Atlas sign-in, which can only send readings, and send one real reading:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        (Ask identities @{name='nextdns-reader-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasNextDNS\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasNextDNS\token" /inheritance:d /q
+        python C:\Atlas\install\nextdns_reporter.py --live
+
+5. At each sign-in and every hour:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\nextdns_reporter.py" --live'
+        $when = (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1))
+        Register-ScheduledTask "Atlas NextDNS" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) -Force
+        Start-ScheduledTask "Atlas NextDNS"
+
+`$HOME\AtlasNextDNS\log.txt` has one line for each run. The counts read unknown when the last reading is over three hours old. The day counts are those of the 24 hours before each day's last reading, so they cannot be added up. The month begins on the first, in UTC.
+
+To switch it off: `Unregister-ScheduledTask "Atlas NextDNS"`, delete the key at NextDNS and the folder `$HOME\AtlasNextDNS`, revoke nextdns-reader-1 under **List identities** and press **Forget nextdns** on the Network page, which also removes its days. After a restore it needs a new sign-in with a new name: repeat step 4 with `nextdns-reader-2`.

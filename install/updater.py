@@ -93,19 +93,22 @@ class Code:
         """Back to the old commit after a turn that was cut short, maybe while Git wrote files. The files were clean when that
         turn began. What differs now goes into Git's stash, so that nothing of anybody's is lost, and a file that Git did not
         know before is left alone. Gives whether something was put there."""
-        lock,stash = self.root/".git/index.lock",["-c","user.name=Atlas","-c","user.email=atlas@localhost","stash","push","--quiet"]
+        stash = ["-c","user.name=Atlas","-c","user.email=atlas@localhost","stash","push","--quiet"]
         half = sorted((set(self.loose())-set(loose))&set(self.files(old,new))); changed = self.changed(); head = self.head()
         if not half and not changed and head==old: return False
-        if lock.exists():
-            if now()-lock.stat().st_mtime<LOCKED: raise RuntimeError("Git is busy in this folder")
-            lock.unlink()      # its Git is gone, as the computer went off
+        if not self.unlock(): raise RuntimeError("Git is busy in this folder")
         if changed: self.git(*stash)
         if half: self.git(*stash,"--include-untracked","--",*half)
         if head!=old: self.git("reset","--quiet","--keep",old)
         return bool(half or changed)
+    def unlock(self):
+        """Takes away the lock of a Git that is gone, as after a power cut. It would stop every later update. Gives whether the folder is free."""
+        lock = self.root/".git/index.lock"
+        if lock.exists() and now()-lock.stat().st_mtime>=LOCKED: lock.unlink()
+        return not lock.exists()
     def changed(self): return bool(self.git("status","--porcelain","--untracked-files=no"))
     def earlier(self,a,b): return self.git("merge-base",a,b)==a
-    def files(self,a,b): return self.git("diff","--name-only","--no-renames",a,b).splitlines()
+    def files(self,a,b): return [x for x in self.git("diff","-z","--name-only","--no-renames",a,b).split("\0") if x]
     def behind(self,a,b): return int(self.git("rev-list","--count","--first-parent",f"{a}..{b}"))
     def news(self,a,b):
         """What each merge says it does. GitHub puts the title of the pull request under its own line."""
@@ -305,7 +308,7 @@ class Turn:
         # opened: the new version may have written to the database, so going back needs the copy.
         self.note = dict(old=self.head,new=self.new,image=old,at=now(),name=f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}",stopped=False,opened=False,back=None,tries=0,counts={},loose=self.code.loose()); write(self.state.journal,self.note)
         self.state.put(began=now()); self.log(f"Replacing {self.head[:12]} by {self.new[:12]}")
-        try: self.code.git("merge","--quiet","--ff-only",self.new)
+        try: self.code.unlock(); self.code.git("merge","--quiet","--ff-only",self.new)
         except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
             self.put_back(); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
         try:
