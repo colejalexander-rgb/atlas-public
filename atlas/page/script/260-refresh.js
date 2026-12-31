@@ -81,7 +81,9 @@ async function refresh(first){
   if(t.needs_review)to.append(el('p','Independent review: '+({approved:'approved',changes:'changes requested',waiting:'waiting'}[t.review]||'not yet possible')+(t.failures?' · '+many(t.failures,'failure')+' in a row':'')))
   for(const r of from.reviews||[])if(r.task===t.id)to.append(el('p','Attempt '+r.number+' · '+(r.verdict==='approved'?'approved':'changes requested')+' by '+r.reviewer+': '+r.evidence))
   if(t.ended_reason)to.append(el('p','Cancelled: '+t.ended_reason))
-  for(const a of from.attempts)if(a.task===t.id&&a.has_result)to.append(resultView(a))
+  for(const a of from.attempts)if(a.task===t.id&&a.sent_back)to.append(ownerWords(a))
+  if(isDesign(t)&&t.status==='review')to.append(el('p','This is a design. What waits for it starts only after '+(can('owner')?'you accept':'the owner accepts')+' it.'))
+  for(const a of from.attempts)if(a.task===t.id&&a.has_result)to.append(resultView(a,isDesign(t)))
   if(moving&&!['accepted','cancelled'].includes(t.status)){
    const stop=press('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
    stop.className=''
@@ -99,6 +101,7 @@ async function refresh(first){
   }
   if(can('owner')&&t.held&&t.status==='failed')to.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
   if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))to.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
+  if(can('owner')&&t.status==='review')to.append(sendBack(t,'work'))
  }
  for(const t of byNeed(overview.tasks))drawJob(ws,t,overview)
  if(overview.older_tasks){

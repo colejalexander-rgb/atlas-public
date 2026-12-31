@@ -39,8 +39,8 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-21](specs/JOB-21.md) | Employers can be picked from a public list | installed | The public list, fetched once by the installed copy |
 | [JOB-22](specs/JOB-22.md) | A second list, of local jobs | off | The owner's yes to add the local part to the private settings, and one fetch |
 | [JOB-23](specs/JOB-23.md) | Job Search with room for the jobs, and its settings in one place | installed | A week with the owner's own records |
-| [JOB-24](specs/JOB-24.md) | Drafts for an application the owner picks | off | The first real job and the owner's yes |
-| [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The first real job and the owner's yes |
+| [JOB-24](specs/JOB-24.md) | Drafts for an application the owner picks | off | The owner's yes |
+| [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The owner's yes |
 | [JOB-26](specs/JOB-26.md) | Towns, local jobs and hidden employers under Settings | installed | A look with the owner's own settings |
 
 ## Finance
@@ -131,7 +131,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | Spec | What | State | Waits for |
 |---|---|---|---|
 | [ADVISE-01](specs/ADVISE-01.md) | Advisors that are asked rarely | off | A private word list on the installed copy and the owner's agreement |
-| [AGENT-01](specs/AGENT-01.md) | Implement, review and retry within limits | practice | A real provider, after the steps in atlas/ACTIVATION.md |
+| [AGENT-01](specs/AGENT-01.md) | Implement, review and retry within limits | installed |  |
 | [BOX-01](specs/BOX-01.md) | Every agent works in a sandbox | practice | A trial of the whole sandbox on the desktop |
 | [BOX-02](specs/BOX-02.md) | The record of a job shows all it did | practice | A first real job recorded this way |
 | [CHECK-01](specs/CHECK-01.md) | A check uses the allowance too | practice | Real readings, to measure how large a check is next to a job |
@@ -144,8 +144,9 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [GATE-02](specs/GATE-02.md) | The real program, rehearsed without an account | practice |  |
 | [GATE-03](specs/GATE-03.md) | Switching Claude on behind the gateway | off | The account's usage page compared with Atlas. Runs by hand only |
 | [GIVE-01](specs/GIVE-01.md) | Giving an agent a job on the page | practice |  |
-| [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | practice | The first real jobs. The Software Architect, Test Engineer and release step come later |
-| [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | practice | The owner's written yes and a reviewed change before it starts a real AI |
+| [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | installed | A real job that is sent back |
+| [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and the first real jobs. The Test Engineer and the release step come later |
+| [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | installed |  |
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |
 | [MAP-03](specs/MAP-03.md) | Agents in the search | practice |  |
@@ -157,9 +158,9 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [POOL-01](specs/POOL-01.md) | Concurrent workers on a shared desktop | practice | A real gaming sensor and measurements on the desktop |
 | [PROOF-01](specs/PROOF-01.md) | A pass shows that the tests ran | practice | A project's own tests on the owner's computer |
 | [READ-01](specs/READ-01.md) | Agents read the text of their jobs | practice |  |
-| [TEAM-01](specs/TEAM-01.md) | The Software Developer and Code Reviewer | practice | TEAM-03 before a real AI runs |
+| [TEAM-01](specs/TEAM-01.md) | The Software Developer and Code Reviewer | installed | More real jobs than the first |
 | [TEAM-02](specs/TEAM-02.md) | A real run reads as real | practice | A first real run, to see it marked as real |
-| [TEAM-03](specs/TEAM-03.md) | The real Claude in the loop | off | The owner's setup, sign-in and yes at the computer |
+| [TEAM-03](specs/TEAM-03.md) | The real Claude in the loop | installed | More real jobs than the first |
 
 ## Development
 

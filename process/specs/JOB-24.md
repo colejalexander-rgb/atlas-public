@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: off. Waits for the first real job and the owner's yes.*
+*State: off. Waits for the owner's yes.*
 
 ## JOB-24 v2
 

@@ -628,4 +628,6 @@ If it stops, it says what is missing. Put that right and double-click it again: 
 
 Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
 
+A large ticket can get a design before anything is built ([LINE-02](process/specs/LINE-02.md)). The setup does not add the agent for that. Add one on the Agents page yourself, called Software Architect, and give it the text of `install/agents/software-architect.txt` as its first version. When you approve a ticket, choose **Have a design written first**, that agent and `design` as the test of the design. You read the design in Atlas, and the Software Developer starts only after you accepted it.
+
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

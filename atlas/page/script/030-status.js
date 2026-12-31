@@ -106,8 +106,16 @@ async function checkStatus(){
 // A worker's diff and log are untrusted, so they are only ever shown as text. A character that cannot be seen, or that turns the
 // reading direction, is written out as its number. Otherwise the reviewer would read something else than what runs.
 const seenAs=t=>String(t).replace(/(?![\n\t]|\r\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/gu,c=>'⟨U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')+'⟩')
-function resultView(a){
- const box=el('div',''),button=el('button','Show attempt '+a.number+': '+a.outcome)
+// A job that writes a design has this one file (LINE-02), as isolated.py says it. Its result is that file and is read as text, not as a change.
+const isDesign=t=>!!t&&t.output==='process/designs/'+t.id+'.md'
+// The whole text of a design, if the change is that one plain new file, or null where it is anything else or was cut.
+function newFile(diff,path){
+ const [head,body,more]=String(diff).split(/\n@@ -0,0 [^\n]*@@\n/)
+ if(body==null||more!=null||(head.match(/^diff --git /gm)||[]).length!==1||!head.split('\n').includes('new file mode 100644')||!head.endsWith('\n+++ b/'+path))return null
+ const lines=body.replace(/\n$/,'').split('\n').filter(l=>l[0]!=='\\');return lines.every(l=>l[0]==='+')?lines.map(l=>l.slice(1)).join('\n'):null
+}
+function resultView(a,design){
+ const box=el('div',''),button=el('button',design?'Read the design of attempt '+a.number+': '+a.outcome:'Show attempt '+a.number+': '+a.outcome)
  button.style.margin='4px 8px 4px 0'
  button.onclick=async()=>{
   const current=session
@@ -117,7 +125,9 @@ function resultView(a){
    const pair=el('div',''),change=el('div',''),test=el('div','');pair.className='pair'
    const [diff,log,command,evidence]=[r.diff,r.log,r.command,a.evidence].map(t=>seenAs(t??'')),hid=diff+log+command+evidence!==[r.diff,r.log,r.command,a.evidence].join('')
    change.append(el('small','Change'),el('pre',diff||'No change'));test.append(el('small','Test exit '+r.exit_code+' · '+command),el('pre',log));pair.append(change,test)
-   box.replaceChildren(el('h3','Attempt '+a.number+' · '+a.outcome),el('p',evidence),...(hid?[el('p','Characters that cannot be seen or that turn the text around are shown by their number, such as ⟨U+202E⟩.')]:[]),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
+   const text=design?newFile(diff,'process/designs/'+a.task+'.md'):null
+   if(text!=null){const n=el('pre',text),t=el('details','');n.className='design';t.append(el('summary','Its test'),el('pre',log));change.replaceChildren(n);pair.className='';test.replaceChildren(t)}else if(design)change.prepend(el('p','This is not its one new file, so it is shown as a change.'))
+   box.replaceChildren(el('h3',(design?'Design, attempt ':'Attempt ')+a.number+' · '+a.outcome),el('p',evidence),...(hid?[el('p','Characters that cannot be seen or that turn the text around are shown by their number, such as ⟨U+202E⟩.')]:[]),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
   }catch(e){if(current===session)wm.textContent=e.message}
  }
  box.append(button)

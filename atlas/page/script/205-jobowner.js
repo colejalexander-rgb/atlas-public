@@ -38,14 +38,17 @@ function ticketForms(t){
  size.append(...['small','large'].map(x=>el('option',x)))
  change.append(el('summary','Change ticket '+t.ticket),ownerField('Title',title,t.title),ownerField('What you will notice',notice,t.notice),ownerField('What happens today',now,t.today),ownerField('How we know it is done, one check a line, two to five',checks,t.checks.join('\n')),ownerField('What stays unchanged',stays,t.unchanged),ownerField('Size',size,t.size),
   ownerPress('Save ticket '+t.ticket,'save '+key,async()=>{await api('tickets/'+t.ticket+'/change',{revision:t.revision,title:title.value,notice:notice.value,today:now.value,checks:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),unchanged:stays.value,size:size.value});f.typed=false}))
- const approve=el('details',''),who=el('select',''),project=el('input',''),test=el('input','')
- for(const n of [project,test]){n.type='text';n.maxLength=40;n.autocapitalize='none';n.spellcheck=false}
- approve.append(el('summary','Approve ticket '+t.ticket),el('p','This makes one job. Its result needs a review and then your yes. Everything in the ticket may end up in public code.'),ownerField('Agent that does it',who),ownerField('Project, by its name on the agents’ computer',project),ownerField('Its test, by its name there',test),
-  ownerPress('Make a job of ticket '+t.ticket,'approve '+key,()=>{if(!who.value||!project.value.trim()||!test.value.trim())throw Error('Choose an agent, and name the project and its test.');return api('tickets/'+t.ticket+'/approve',{revision:t.revision,agent:who.value,project:project.value.trim(),test:test.value.trim()})}))
+ const approve=el('details',''),who=el('select',''),project=el('input',''),test=el('input',''),first=el('input',''),architect=el('select',''),plan=el('input',''),tick=el('label',''),drawn=el('div',''),told=el('p','')
+ first.type='checkbox';first.checked=t.size==='large';first.key='design first '+t.ticket;tick.className='tick';tick.append(first,el('span','Have a design written first. Best for a large ticket'))
+ const fit=()=>{drawn.hidden=!first.checked;told.textContent=(first.checked?'This makes two jobs. The first writes a design for you to read. The second builds it, and starts only once you accepted the design. Each result':'This makes one job. Its result')+' needs a review and then your yes. Everything in the ticket may end up in public code.'}
+ first.onchange=fit;fit();drawn.append(ownerField('Agent that writes the design',architect),ownerField('Test of the design, by its name there',plan,'design'))
+ for(const n of [project,test,plan]){n.type='text';n.maxLength=40;n.autocapitalize='none';n.spellcheck=false}
+ approve.append(el('summary','Approve ticket '+t.ticket),told,tick,drawn,ownerField('Agent that does it',who),ownerField('Project, by its name on the agents’ computer',project),ownerField('Its test, by its name there',test),
+  ownerPress('Make a job of ticket '+t.ticket,'approve '+key,()=>{if(!who.value||!project.value.trim()||!test.value.trim())throw Error('Choose an agent, and name the project and its test.');if(first.checked&&(!architect.value||!plan.value.trim()))throw Error('Choose the agent that writes the design, and name its test.');return api('tickets/'+t.ticket+'/approve',{revision:t.revision,agent:who.value,project:project.value.trim(),test:test.value.trim(),...(first.checked&&{architect:architect.value,design_test:plan.value.trim()})})}))
  const down=el('details',''),why=ownerArea(2,400)
  down.append(el('summary','Turn down ticket '+t.ticket),ownerField('Why (optional, only for you)',why),ownerPress('Turn down ticket '+t.ticket+' for good','down '+key,()=>api('tickets/'+t.ticket+'/turn-down',{revision:t.revision,...(why.value.trim()&&{why:why.value})}),true))
- const f={change,approve,down,who,ticket:t.ticket,typed:false,all:[title,notice,now,checks,stays,size]}
- for(const n of [...f.all,who,project,test,why])n.key=n.ariaLabel+' '+t.ticket      // the same field of another ticket is not it
+ const f={change,approve,down,who:[who,architect],ticket:t.ticket,typed:false,all:[title,notice,now,checks,stays,size]}
+ for(const n of [...f.all,who,project,test,architect,plan,why])n.key=n.ariaLabel+' '+t.ticket      // the same field of another ticket is not it
  for(const n of f.all)n.oninput=()=>{f.typed=true}
  change.append(note)
  if(before&&before.all.some((n,i)=>n.value!==f.all[i].value)){f.all.forEach((n,i)=>{n.value=before.all[i].value});f.typed=true;change.open=true;note.textContent='This ticket was changed elsewhere meanwhile. Saving keeps what is typed here.'}
@@ -57,8 +60,8 @@ function ticketRow(t){
  for(const [name,text] of [['What you will notice',t.notice],['What happens today',t.today]])row.append(el('h5',name),ownerText(text))
  row.append(el('h5','How we know it is done'),list,el('h5','What stays unchanged'),ownerText(t.unchanged))
  if(waits){
-  const f=ticketForms(t),able=(overview.crew||[]).filter(a=>a.id!==owning.data.owner.agent),chosen=f.who.value
-  if(f.who.children.length!==able.length+1){f.who.replaceChildren(...[['','Choose an agent'],...able.map(a=>[a.id,a.name+' ('+a.id+')'])].map(([v,x])=>{const o=el('option',x);o.value=v;return o}));f.who.value=able.some(a=>a.id===chosen)?chosen:''}
+  const f=ticketForms(t),able=(overview.crew||[]).filter(a=>a.id!==owning.data.owner.agent)
+  for(const n of f.who)if(n.children.length!==able.length+1){const chosen=n.value;n.replaceChildren(...[['','Choose an agent'],...able.map(a=>[a.id,a.name+' ('+a.id+')'])].map(([v,x])=>{const o=el('option',x);o.value=v;return o}));n.value=able.some(a=>a.id===chosen)?chosen:''}
   if(t.stopped){const p=el('p','It cannot be approved yet. '+dotted(t.stopped));p.className='stop';row.append(p,f.change,f.down)}else row.append(f.approve,f.change,f.down)
  }
  return row
@@ -114,7 +117,7 @@ function drawOwner(fresh){
   if(o.newest&&o.newest.state!=='done'&&(!note||o.newest.run!==note.run)){const l=el('p','The latest run: '+(RUNWORDS[o.newest.state]||o.newest.state).toLowerCase()+'. '+(o.newest.why?dotted(o.newest.why):''));if(o.newest.state!=='asking')l.className='stop';body.push(l)}
   const t=owning.tickets
   body.push(el('h3','Tickets'),...(!t?[el('p','Loading…')]:t.waiting.length?t.waiting.map(ticketRow):[el('p','No ticket waits for you. It proposes at most two a week.')]))
-  if(t?.decided.length)body.push(ownerPart('decided','Decided tickets ('+t.decided.length+')',...t.decided.map(x=>{const r=ticketRow(x);r.append(el('p',(x.state==='approved'?'You approved it '+moment(x.decided_epoch)+'. The job is '+x.task+'.':'You turned it down '+moment(x.decided_epoch)+'.'+(x.why?' '+x.why:''))));return r})))
+  if(t?.decided.length)body.push(ownerPart('decided','Decided tickets ('+t.decided.length+')',...t.decided.map(x=>{const r=ticketRow(x);r.append(el('p',(x.state==='approved'?'You approved it '+moment(x.decided_epoch)+'. The job is '+x.task+'.'+(isDesign({id:x.task+'-design',output:(overview.tasks||[]).find(j=>j.id===x.task+'-design')?.output})?' Its design comes first, as '+x.task+'-design.':''):'You turned it down '+moment(x.decided_epoch)+'.'+(x.why?' '+x.why:''))));return r})))
   if(t){const live=new Set(t.waiting.map(x=>x.ticket+' '+x.revision));for(const k of owning.forms.keys())if(!live.has(k))owning.forms.delete(k)}
   body.push(ownerPart('sends','What it sends',...ownerSends(o)),ownerPart('career','The weekly look at your direction',...ownerSends(o,true)),ownerPart('notes','Its own notes',...ownerNotes(o)),ownerPart('runs','Its runs',...ownerRuns(o)),ownerPart('settings','Settings',...ownerSettings(o)),
    ownerPress(o.enabled?'Switch off the Product Owner':'Switch on the Product Owner','switch',()=>api('crew/'+o.agent+'/switch',{revision:o.crew_revision,enabled:!o.enabled}),o.enabled))

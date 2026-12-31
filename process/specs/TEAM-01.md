@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: practice. Waits for TEAM-03 before a real AI runs.*
+*State: installed. Waits for more real jobs than the first.*
 
 ## TEAM-01 v1
 

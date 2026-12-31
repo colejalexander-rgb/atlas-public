@@ -84,6 +84,8 @@ An agent is a helper inside Atlas with one job. All of them run a **pretend AI**
 
 - **By topic** shows each agent beside the app it works on: what it does now, what is next and what stops it.
 - Press an agent to switch it on or off, read its runs, change it or give it a job. A finished job waits for you.
+- **Send it back** at a finished job tells the next try, in your words, what should be different.
+- When you approve a large ticket, a Software Architect can write a design first. You read it as plain text, and nothing is built before you accept it. You add that agent yourself.
 - You can write how an agent works. A new version counts only after a trial that the checker approved. **Go back to the fixed words** undoes it.
 - **Advisors** answer a hard question. They are off, and nothing acts on an answer.
 

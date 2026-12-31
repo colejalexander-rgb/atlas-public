@@ -19,8 +19,9 @@ def attempts(c,ids):
     """Every attempt of these jobs."""
     given = (stringify(ids),)
     found = [dict(zip(("commit" if k=="commit_id" else k for k in COLUMNS),r)) for r in c.execute(f"SELECT {','.join(COLUMNS)} FROM attempts WHERE {OF} ORDER BY task,number",given)]
+    words = {(t,n):text for t,n,text in c.execute(f"SELECT task,number,text FROM task_returns WHERE {OF}",given)}
     shown = {(t,n):cut for t,n,cut in c.execute(f"SELECT task,number,instr(diff,?)>0 FROM results WHERE {OF}",(results.CUT,*given))}
-    for a in found: a["has_result"],a["cut"] = (a["task"],a["number"]) in shown,bool(shown.get((a["task"],a["number"])))
+    for a in found: a["has_result"],a["cut"] = (a["task"],a["number"]) in shown,bool(shown.get((a["task"],a["number"]))); a["sent_back"] = words.get((a["task"],a["number"]))      # the owner's words, or None
     return found
 def reviews(c,ids):
     keys = ("task","number","reviewer","verdict","commit","evidence","at","agent","real")
