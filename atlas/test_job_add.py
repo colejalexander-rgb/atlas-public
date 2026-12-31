@@ -29,8 +29,8 @@ class Add(Adding):
     def test_held_already(self):
         """ADD-3."""
         self.ready(); self.send(dict(postings=[one(1,url="https://www.example.invalid/jobs/9/?gh_src=a&id=4"),one(2,duplicate_of="0"*11+"1",url="https://b.example.invalid/2"),one(3,title="Old",active=0,dedupe_key="fern|old|"),one(4,url="https://c.example.invalid/?jk=1",title="Other")])); self.finish()
-        for url in ("https://example.invalid/jobs/9?id=4","https://b.example.invalid/2"): self.assertEqual(dict(added=0,id="0"*11+"1"),self.add(url=url,company="Sample Gardens"),url)
-        self.assertEqual(1,self.add(url="https://c.example.invalid/?jk=2")["added"],"Another posting of the same site"); before = len(self.postings())
+        for url in ("https://example.invalid/jobs/9?id=4","https://b.example.invalid/2"): self.assertEqual(dict(added=0,id="0"*11+"1"),self.add(url=url,title="seed packer"),url)
+        self.assertEqual(1,self.add(url="https://c.example.invalid/?jk=2")["added"],"Another posting of the same site"); self.assertEqual([1,1],[self.add(url="https://d.example.invalid/careers",title=t,company="One House")["added"] for t in ("Gardener","Bus planner")],"One page of one employer"); before = len(self.postings())
         self.assertEqual(0,self.add(title="FERN keeper",company="Fern & Co, Inc.")["added"]); self.assertEqual(before,len(self.postings())); self.assertIsNone(self.whole("0"*11+"1")["decision"])
     def test_one_address_for_several_jobs(self):
         """ADD-3. What tells two jobs apart is no trace of a visitor, and one page can list several."""

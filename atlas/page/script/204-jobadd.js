@@ -9,7 +9,7 @@ function addBox(){
  save.className='solid';adding.said=el('p','');adding.told=el('p','');adding.said.role=adding.told.role='status';box.className='jobapply jobadd'
  box.append(jobButton('Back',()=>{turnJobs(adding.from||'today');jobFocus()},'add back'),jobTitle('Add a job'),
   applyPart('1. Its link',link,el('p','Atlas can read jobs at Greenhouse, Lever and Ashby. For any other site, type or paste what the job says below.'),adding.told,jobRowOf(read)),
-  applyPart('2. What it says',...ADDFIELDS.map(a=>field(...a)),el('p','A title and an employer are enough. With the text Atlas can also rate the job and compare your resumes.')),adding.said,jobRowOf(save))
+  applyPart('2. What it says',...ADDFIELDS.map(a=>field(...a)),el('p','A title and an employer are enough. With the text Atlas can also rate the job and compare your resumes.')),adding.said,jobRowOf(save,jobButton('Empty the form',()=>{if(adding.busy)return;for(const n of Object.values(f))n.value='';adding.filled=null;addSay('');f.url.focus()},'empty')))
  return box
 }
 // What became of the link stands beside its button, and of a save beside the other.
@@ -23,10 +23,10 @@ async function readLink(){
  if(current!==session)return
  addBusy(false)
  // What the link before this one filled in goes, whatever comes of this one. What the owner typed is not written over.
- const kept=[],said=d?.job||{};for(const [k,name] of ADDFIELDS){const n=f[k];if(n.value.trim()&&n.value!==adding.filled?.[k]){if(said[k]&&said[k]!==n.value.trim())kept.push(name.split(',')[0].toLowerCase())}else n.value=said[k]||''}
- adding.filled=Object.fromEntries(ADDFIELDS.map(([k])=>[k,said[k]&&f[k].value===said[k]?said[k]:null]))
+ const kept=[],names=[],said=d?.job||{};for(const [k,name] of ADDFIELDS){const n=f[k];if(n.value.trim()&&n.value!==adding.filled?.[k]){kept.push(k);if(said[k]&&said[k]!==n.value.trim())names.push(name.split(',')[0].toLowerCase())}else n.value=said[k]||''}
+ adding.filled=Object.fromEntries(ADDFIELDS.map(([k])=>[k,said[k]&&!kept.includes(k)?f[k].value:null]))
  if(!d?.job){addSay(failed||d.why+'.',true);return}
- addSay('Read. Check it, then save it.'+(kept.length?' What you typed stays: '+listOf(kept)+'.':''),true)
+ addSay('Read. Check it, then save it.'+(names.length?' What you typed stays: '+listOf(names)+'.':''),true)
 }
 async function saveAdd(){
  const f=adding.fields,current=session;if(adding.busy)return

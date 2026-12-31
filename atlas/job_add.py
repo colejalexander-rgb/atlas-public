@@ -88,13 +88,13 @@ def paid(text):
         n = float(m[1].replace(",",""))*(1000 if m[2] else 1); n *= gate.HOURS if 7<=n<=300 else 1
         if 15000<=n<=600000: low = high = n
     return low,high
-def here(c,job,key,settings):
+def here(c,job,key):
     """The posting that is this job already, or None. The one shown for its repeats."""
     if row := c.execute("SELECT id FROM job_postings WHERE id=? OR source=? AND external_id=? COLLATE NOCASE ORDER BY id<>? LIMIT 1",(job.id,job.source,job.external_id,job.id)).fetchone(): return job_store.lead(c,row[0])
     if link := plain_link(job.url):
         # One page can list several jobs under one address, so the link alone does not say that it is the same.
-        for id,url,title,company in c.execute("SELECT id,url,title,company FROM job_postings WHERE url<>'' ORDER BY active DESC,rowid"):
-            if plain_link(url)==link and (posting.title_key(title)==posting.title_key(job.title) or posting.employer_key(company,settings)==posting.employer_key(job.company,settings)): return job_store.lead(c,id)
+        for id,url,title in c.execute("SELECT id,url,title FROM job_postings WHERE url<>'' ORDER BY active DESC,rowid"):
+            if plain_link(url)==link and posting.title_key(title)==posting.title_key(job.title): return job_store.lead(c,id)
     first = job_fetch.lead(c,key)
     return first[0] if first and first[1] else None
 # What it returns is written to the audit list. The ID is a digest and says nothing of the job.
@@ -111,14 +111,15 @@ def add(req:Add,authorization:str|None=Header(None)):
         low,high = paid(given.pay)
         job = posting.Job(source,external,given.company,given.title,given.url,given.location,given.text,work_mode_hint=given.mode or None,salary_min=low,salary_max=high,salary_text=given.pay or None)
         key = posting.job_key(job,settings)
-        if held := here(c,job,key,settings): return dict(added=0,id=held)
+        if held := here(c,job,key): return dict(added=0,id=held)
         place,now = posting.where(job,settings),job_store.moment()
         row,rating = job_fetch.rows(job,gate.gate(job,settings,place,datetime.fromtimestamp(core.now(),timezone.utc)),place,key,None,now,False)
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
         job_fetch.add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); job_fetch.add(c,"ratings",rating)
-        c.execute("INSERT OR REPLACE INTO job_fetched VALUES(?,1)",(job.id,)); c.execute("INSERT OR REPLACE INTO job_own VALUES(?,?,0)",(job.id,now))
+        c.execute("INSERT OR REPLACE INTO job_fetched VALUES(?,1)",(job.id,))
         job_decisions.keep(c,job.id,[None,"shortlisted"],[("decisions",job.id,dict(dict.fromkeys(job_store.FIELDS["decisions"]),id=job.id,status="shortlisted",updated_at=now))])
+        c.execute("INSERT OR REPLACE INTO job_own SELECT job_id,at,0 FROM job_changes WHERE job_id=? ORDER BY id DESC LIMIT 1",(job.id,))      # the time of that change, so that job_day.py knows it
         return dict(added=1,id=job.id)
     done = mutate(authorization,"owner","job-search:add",req,op)
     if done["added"]:

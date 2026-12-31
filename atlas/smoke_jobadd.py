@@ -15,7 +15,7 @@ def call(url,path,**body):
 def blank(kind,**given): return {**dict.fromkeys(job_records.KINDS[kind].model_fields),**given}
 EVIL = '<img src=x onerror="window.ran=1">'
 RECORDS = dict(postings=[blank("postings",id=id(1),source="a",external_id="1",company="Sample Gardens",title="Seed Packer",url="https://jobs.example.invalid/1",description="Seedlings.",first_seen=at,last_seen=at,active=1)],decisions=[],passes=[],ratings=[],locals=[])
-READ = dict(title="Fern Keeper",company="Fern Co",location="Exampleton, OH",mode="hybrid",pay="$45,000-$52,000",text="Seedlings, compost and pruning in a greenhouse.")
+READ = dict(title="Fern Keeper",company="Fern Co",location="Exampleton, OH",mode="hybrid",pay="$45,000-$52,000",text="Seedlings, compost and\r\npruning in a greenhouse.")
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page = b.new_page(viewport=dict(width=390,height=844)); errors,asked = [],[]; page.on("pageerror",lambda e:errors.append(str(e))); page.on("request",lambda r:asked.append(r.url))
@@ -46,9 +46,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # ADD-2. Typing alone, and what is missing.
     press("Save this job").click(); says("The title is missing."); field("Title").fill(EVIL); press("Save this job").click(); says("The employer is missing."); field("Employer").fill("Unbroken"*12); field(SAYS).fill(EVIL); press("Save this job").click(); comes(title,"Apply: "+EVIL); expect(title()=="Apply: "+EVIL and not page.evaluate("window.ran") and not box.locator("img").count(),"ADD-8 a hostile title"); every("hostile")
     # ADD-3. One that is held is opened.
-    page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); field(LINK).fill("https://jobs.example.invalid/1?utm_source=mail"); field("Title").fill("Something"); field("Employer").fill("Sample Gardens"); n = held(); press("Save this job").click(); hunt = page.locator("#hunt")
+    page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); field(LINK).fill("https://jobs.example.invalid/1?utm_source=mail"); field("Title").fill("seed packer"); field("Employer").fill("Sample Gardens, as I know it"); n = held(); press("Save this job").click(); hunt = page.locator("#hunt")
     expect(comes(lambda:"Atlas holds this job already" in hunt.inner_text() and "What the posting said" in hunt.inner_text(),True) and held()==n,"ADD-3 a held job: "+hunt.inner_text()[:500]); expect("Seed Packer" in hunt.inner_text(),"ADD-3 the job that is held")
-    page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); expect(field("Title").input_value()=="Something","ADD-6 typing is lost with a held job")
+    page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); expect(field("Title").input_value()=="seed packer","ADD-6 typing is lost with a held job"); press("Empty the form").click(); expect(field("Title").input_value()+field(LINK).input_value()=="" and page.evaluate("document.activeElement.key")=="add url","ADD-6 the form is emptied")
     # ADD-7.
     page.locator(".jobviews button",has_text="Today").click(); press("Add a job").click(); field("Title").fill("Zebra"); page.click("#disconnect"); expect(page.evaluate("!adding.box&&!adding.fields") and not any("Zebra" in u or "Fern" in u for u in asked) and "Zebra" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"ADD-7 typing outlives the sign-in"); expect(not errors,"page errors: "+str(errors[:3]))
 
