@@ -118,6 +118,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [BURBLE-01](process/specs/BURBLE-01.md) | Drop zone weather scores as the older Burble app gives them, and Not known for missing or old weather | None, Cole's request of 30 December |
 | [BURBLE-02](process/specs/BURBLE-02.md) | Burble's private settings and drop zone list in Atlas, and weather fetched from two fixed services, switched off | None, Cole's request of 30 December |
 | [BURBLE-03](process/specs/BURBLE-03.md) | The Burble screen: drop zones with word, score and reasons, and the settings | BURBLE-02 |
+| [BURBLE-04](process/specs/BURBLE-04.md) | Burble's live load boards, one press away as the provider's own page | BURBLE-03 |
 | [GIG-03](process/specs/GIG-03.md) | The GigCheck screen on those records | GIG-02 |
 | [GIG-02](process/specs/GIG-02.md) | Atlas keeps the shift log and takes over the older app's records | None, Cole's request of 30 December |
 | [INCOME-01](process/specs/INCOME-01.md) | A place for income experiments, with stop rules | None, roadmap AG6 |
@@ -136,6 +137,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [CREW-02](process/specs/CREW-02.md) | Add an agent or move it to another AI provider on Atlas's page | None, Cole's principle of 28 December |
 | [CHECK-01](process/specs/CHECK-01.md) | An agent's check is held back and counted like any other job | None, Cole's request of 28 December |
 | [FUEL-02](process/specs/FUEL-02.md) | See on Atlas's page whether the week lasts, and set what is kept | None, Cole's request of 28 December |
+| [FUEL-03](process/specs/FUEL-03.md) | The gauge gets fresh readings from the providers' own programs, sent by one sign-in the owner names. Off until then | FUEL-01, FUEL-02. Cole's yes of 30 December to building and merging it. Setting it up waits for Cole |
 | [GIVE-01](process/specs/GIVE-01.md) | Give an agent a job on Atlas's page and see its open jobs | None, Cole's wish of 28 December for agents that run all day |
 | [READ-01](process/specs/READ-01.md) | Agents read the text of their jobs, from any sign-in allowed to create them | Cole's choice of 29 December |
 | [OWN-01](process/specs/OWN-01.md) | Write a custom agent, try it, put it in use and go back | None, Cole's request of 29 December |
@@ -179,6 +181,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SAFE-02](process/specs/SAFE-02.md) | An encrypted copy in Google Drive that comes back with the saved password alone | SAFE-01. The owner's yes before anything is installed, connected or replaced |
 | [JOB-12](process/specs/JOB-12.md) | At most five jobs a day to decide about, one at a time, what to do next, and where each application stands | JOB-06, JOB-09. The owner's plan of 30 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
+| [UPDATE-01](process/specs/UPDATE-01.md) | The installed Atlas follows main by itself while nobody uses it, or at the press of a button, and takes back a version that does not work | DESKTOP-01. Cole's request of 30 December. The owner's yes before it is installed, and again before it is switched on |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
 | [DEV-01](process/specs/DEV-01.md) | Goals for Atlas as a software development platform: GitHub checks public projects, Atlas checks private ones, and the persistent agents build | Cole's request of 30 December. Each phase has its own approval |
 | [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |

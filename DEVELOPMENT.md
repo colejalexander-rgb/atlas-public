@@ -1,6 +1,6 @@
 # Delivering a change in Atlas
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## Using less AI
 
@@ -80,7 +80,7 @@ For a large or risky change.
 | Portable tests and replicated files | The pull request runs `python verify.py`. Locally run the tests of what changed. Inspect skips even on success. |
 | Date under each title | `python process/dates.py`, also inside verify.py. The hosted check has no Git history, so it finds missing dates but not old ones. |
 | Browser workflows | Run `CHROMIUM_PATH=/path/to/chromium python verify.py --browser` with Playwright for UI changes. GitHub also runs the browser checks on each pull request, and opens every page in WebKit, the engine of Safari ([SAFARI-01](process/specs/SAFARI-01.md)). WebKit on Linux is not a real iPhone. |
-| Hosted tests and Docker | [Workflow](.github/workflows/verify.yml) runs on PRs to main or dispatch only with ATLAS_CI_ENABLED set to true. Check actual run status. Since 30 December 2026 main takes changes only through a pull request and refuses force pushes and deletion. GitHub also refuses a merge until the jobs named portable, docker and browser have passed. Those three only report on the shares that do the work, so the shares can change as long as each job of shares stays in their `needs`. Renaming one of the three blocks every merge until the owner changes the rule for main. Never connect a home computer as a runner here: a stranger's pull request can rewrite the workflow. |
+| Hosted tests and Docker | [Workflow](.github/workflows/verify.yml) runs on PRs to main, on each commit that reaches main, or by dispatch, only with ATLAS_CI_ENABLED set to true. Check actual run status. Since 30 December 2026 main takes changes only through a pull request and refuses force pushes and deletion. GitHub also refuses a merge until the jobs named portable, docker and browser have passed. Those three only report on the shares that do the work, so the shares can change as long as each job of shares stays in their `needs`. Renaming one of the three blocks every merge until the owner changes the rule for main. Never connect a home computer as a runner here: a stranger's pull request can rewrite the workflow. |
 | Completion of a feature recorded in Atlas | Atlas refuses it until every agreed check, a review by a separate credential and the owner's decision are in for the current commit. It cannot see GitHub, so it does not stop a merge. |
 | Scope, review, acceptance, release, rollback and handoff in GitHub | Manual. The [PR template](.github/pull_request_template.md) prompts for evidence. It cannot enforce decisions. |
 
@@ -97,7 +97,7 @@ GitHub's Dependabot proposes newer versions of the packages, images and actions 
 
 A new version waits 7 days before it is proposed, because a bad one is usually found by then. A package that another one's update needs can be younger.
 
-The desktop gets a merged version with its next update. A new folder with pinned code must be added to the settings file: `python process/updates.py` fails until it is. To change a Python package by hand, edit atlas/requirements.in and run the command written in it.
+The desktop gets a merged version with its next update. Once the updater of [UPDATE-01](process/specs/UPDATE-01.md) is switched on, that can be minutes after the merge, so merge only what may go live. A new folder with pinned code must be added to the settings file: `python process/updates.py` fails until it is. To change a Python package by hand, edit atlas/requirements.in and run the command written in it.
 
 ## Requirement index
 
