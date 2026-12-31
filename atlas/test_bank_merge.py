@@ -107,11 +107,23 @@ class Merge(unittest.TestCase):
             self.assertEqual((0,25,[]),(summary["added"],len(rows(two)),summary["warnings"]),off)
             self.assertEqual([(f"2026-10-{d:02d}",amount(d),f"2026-10-{d+off:02d}") for d in range(5,29)],sorted(self.named(summary)))
             three,summary = merge(two,said(account(rows=[row()]))); self.assertEqual((rows(two),[]),(rows(three),summary["left"]))
+    def test_an_export_with_the_day_of_the_purchase(self):
+        """GAP-6: the bank gives the day it was booked, up to 10 days later. The same for all, or not."""
+        amount = lambda d:str(d%9*3+1)
+        for days in ((4,),(5,),(10,),(0,1,2,4,5),(3,7,2,6)):
+            held = self.with_history(*((f"2026-10-{d:02d}",amount(d)) for d in range(3,19)))
+            sent = [row(f"n{d}","-"+amount(d),f"2026-10-{d+days[d%len(days)]:02d}") for d in range(3,19)]
+            two,summary = self.far(held,row(),*sent,row("new","-500","2026-10-12"),row("after","-501","2026-10-30"))
+            self.assertEqual((2,16,[]),(summary["added"],len(summary["left"]),summary["warnings"]),days); self.assertLessEqual({f"{A}:new",f"{A}:after"},set(rows(two)))
+            self.assertEqual(0,self.far(two,row(),*sent,row("new","-500","2026-10-12"),row("after","-501","2026-10-30"))[1]["added"],days)
+    def test_a_number_the_bank_changed_still_needs_a_near_day(self):
+        held = self.far({},row(),row("o","-5","2026-10-10"),row("a","-71","2026-10-04"),row("b","-72","2026-10-25"))[0]
+        for day,added in (("2026-10-13",0),("2026-10-14",1)): self.assertEqual(added,self.far(held,row(),row("n","-5",day))[1]["added"],day)
     ENDS = (("2026-10-04","71"),("2026-10-25","72"))
     def test_two_real_purchases_both_stay(self):
         """GAP-6: an export from 4 to 25 October with one purchase of 5."""
         held = self.with_history(("2026-10-10","5"),*self.ENDS)
-        for sent,left in (([("n1","2026-10-10"),("n2","2026-10-10")],1),([("n1","2026-10-09"),("n2","2026-10-11")],1),([("n1","2026-10-14")],1),([("n1","2026-10-06"),("n2","2026-10-14")],2),([("n1","2026-10-13")],0)):
+        for sent,left in (([("n1","2026-10-10"),("n2","2026-10-10")],1),([("n1","2026-10-09"),("n2","2026-10-11")],1),([("n1","2026-10-20")],0),([("n1","2026-10-21")],1),([("n1","2026-10-06"),("n2","2026-10-14")],1),([("n1","2026-10-13")],0)):
             two,_ = self.far(held,row(),*(row(id,"-5",day) for id,day in sent)); self.assertEqual(left,sum(k.startswith(f"{A}:n") for k in rows(two)),sent)
         self.assertEqual(1,self.far(held,row(),row("n1","-5.01","2026-10-10"))[1]["added"]); self.assertEqual(1,self.far(held,row(),row("n1","5","2026-10-10"))[1]["added"])
         self.assertIn(f"{A}:n2",rows(self.far(held,row(),row("n1","-5","2026-10-10"),row("n2","-5","2026-10-11"))[0]))      # the nearest is the one held

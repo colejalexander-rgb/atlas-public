@@ -10,7 +10,7 @@ function waysForm(){
  clear();how.oninput=what.oninput=model.oninput=()=>{note.textContent=''}
  box.renew=all=>{
   const id=who.value
-  if(JSON.stringify(all.map(a=>[a.id,a.name]))!==JSON.stringify(known.map(a=>[a.id,a.name]))){who.replaceChildren(...all.map(a=>{const o=el('option',a.name+' ('+a.id+')');o.value=a.id;return o}));if(all.some(a=>a.id===id))who.value=id}
+  if(JSON.stringify(all.map(a=>[a.id,a.name]))!==JSON.stringify(known.map(a=>[a.id,a.name]))){who.replaceChildren(...all.map(a=>option(a.id,a.name+' ('+a.id+')')));if(all.some(a=>a.id===id))who.value=id}
   known=all
  }
  box.open_for=(a,v)=>{

@@ -340,6 +340,14 @@ To apply, press **Get ready to apply** on a job. The page says which of your res
 
 Found a job yourself? **Add a job**, on Today and under All jobs, takes it in. Paste its link. For a job at Greenhouse, Lever or Ashby, **Read the link** fills in the rest while fetching is switched on. For any other site, type the title and the employer, and paste what the posting says. **Save this job** saves it, rates it and opens the page to apply from. A job that Atlas holds already is opened and not added twice.
 
+When an employer answers, open your application and press **Add an interview**. Give the day and, if you know it, the time. Atlas moves the stage and your next step, and Today shows it. **Get ready** lists what the posting names, whether the resume you sent says it and which of your own stories to tell. Fill in your stories once under **Change stories and questions**. After the interview a thank-you note is ready to copy.
+
+Got an offer? **Add an offer** shows it beside your lowest pay, what goes out of your accounts each month, and your other offers. What reaches your account is a rough figure: you set the share of your pay that is left after tax, and it starts at 75%. **I accepted** makes the first day your next step. Atlas sends nothing and decides nothing.
+
+**What gets answers**, at the end of the Applied list, adds up your applications: which were answered, by where the job came from, the resume you sent, how soon you applied and the kind of work. Until you have sent 15 it calls these hints. It also shows why you said no most often, with a way to your limits, and what good jobs ask for that your resumes do not say. A no counts as an answer. It changes nothing by itself.
+
+A job that closed and is listed again is picked again, unless you decided about it before. It says **listed again** and when it was first found. A closed posting leads to where the job is listed now.
+
 **All jobs** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
 **Income experiments** (Apps, then **Income experiments**). A place to try ways of earning on paper first. It has three parts.

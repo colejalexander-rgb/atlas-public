@@ -110,6 +110,8 @@ KEEP = dict(
     job_searches="The owner's own employers and searches. Fetching stays off until the owner switches it on",
     job_answers="The owner's own answers for application forms and the wording of a follow-up. Atlas sends none of it",
     job_copies="Postings as they read when the owner applied",
+    job_talks="The interviews and offers the owner noted, and the next step they set. Atlas sends none of it",
+    job_ready="What the owner tells and asks at an interview, and the wording of two notes",
     job_fetch="How the last fetch went, with its times",
     job_fetched="Which postings Atlas fetched itself. It allows nothing",
     job_signs="When a fetch last found each posting, and which left the older app's copy. It allows nothing",
@@ -141,7 +143,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_fetch job_fetched job_own job_signs job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
