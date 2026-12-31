@@ -2,72 +2,68 @@
 
 *Last edited 31 December 2026.*
 
-Atlas continues all software developed by the owner and hosts future development and experiments. Its web page is the portal, called Relay until 30 December 2026. [Acceptance criteria](SPEC.md#continuity-01-v1) define when a legacy workflow can retire.
+Atlas is one private web page for its owner's apps, home services and software work. It continues the software the owner developed before and is the base for what comes next. Until 30 December 2026 the page was called Relay.
 
-**What Atlas should make easier.** Open it on a phone to see which application needs a follow-up, whether a shift covered the drive back, or which home service needs attention. Use the desktop to inspect the numbers or recover a failed job. These are goals for the sandbox.
+It runs in Docker on the owner's Windows desktop and can move to another Windows or Linux computer. The older apps and their data stay separate until each replacement is proven. The code is tested on made-up data.
 
-**The goals** are in [GOALS.md](GOALS.md). **What comes next:** make Atlas safe to rely on and useful every day for Job Search and Finance. The [roadmap](ROADMAP-STATUS.md#what-is-next) has the detail.
-
-| What you want to do | Start here |
+| What you want | Start here |
 | --- | --- |
-| Decide what deserves time next | [Open work](ROADMAP-STATUS.md#what-is-next) |
-| See what Atlas is for, and when it is finished | [Goals](GOALS.md) |
-| Check a result against the original idea | [Acceptance examples](SPEC.md) |
-| Continue a coding task after a usage limit | [Resume instructions](AGENTS.md) |
-| Prepare a real device | [Home checklist](HOME.md) |
+| Read about Atlas without being a programmer | [Human Read-Me][human] |
+| Set it up at home, in one order | [HOME.md](HOME.md). The first command only reads |
+| Know what it is for and when it is finished | [Goals](GOALS.md) |
+| See what comes next | [Roadmap](ROADMAP-STATUS.md#what-is-next) |
+| See what is built and what it waits for | [Status](process/STATUS.md) |
+| Check a result against what was agreed | [SPEC.md](SPEC.md), [process/specs](process/specs) |
+| Change the code, or go on after a usage limit | [Rules](AGENTS.md), [how a change is delivered](DEVELOPMENT.md) |
+| Understand the parts | [Architecture](ARCHITECTURE.md), [the portal](atlas/README.md) |
+| Install, back up, restore, go back | [HOST.md](HOST.md) |
 
+## Try Atlas
 
-**At home, start with [HOME.md](HOME.md).** It has the one order to follow on the desktop, the first command, which only reads, and how Atlas stays movable.
+Set `ATLAS_OWNER_TOKEN` privately to a fresh random value of at least 32 characters. Keep it out of Git. From the repository root, with Docker:
 
-**Not a programmer?** Read the [Human Read-Me][human] for how it works, what is done and what comes next.
+    docker compose up --build -d
+    docker compose ps
 
-Atlas contains the portal and the companion packages in the source map below. It is tested on sample data. It can keep a copy of the owner's Finance, Job Search and GigCheck records. Finance can then update itself from the bank and Job Search can fetch new postings, each once the owner switches it on. It is made for the owner's Windows desktop and stays portable to another Windows or Linux computer with Docker. The older Windows apps and their databases remain separate until each replacement is proven.
+Open http://127.0.0.1:8876 on the same computer. Under Workspace enter the token and press Connect / refresh. The practice screen needs no sign-in, so keep the port on loopback. `docker compose down` stops it and keeps the data.
+
+Without Docker, in the atlas folder: `python -m uvicorn app:app --host 127.0.0.1 --port 8876`. This makes a separate atlas.db there. Stop with Ctrl+C.
 
 ## Verify
 
-Use Python 3.12 and Node 24 with an isolated Python environment activated.
+With Python 3.12 in a virtual environment, and Node 24:
 
     python -m pip install -r atlas/requirements.txt
     python verify.py
 
-The runner checks the copied files and runs its gates in a temporary directory, and says how many passed. `--part 2/3` runs one share of them. Atlas's unit tests run twice, with and without the private host name set. For Chromium with Python Playwright installed, set CHROMIUM_PATH to its executable and run python verify.py --browser. The browser checks use temporary servers. One walks through the main workflow. One checks the follow-up groups in Job Search. One checks the development features. One checks loading, offline, stale and refused states. One opens every section at four widths in both themes and checks fit, contrast, labels, button size and keyboard use. One opens every section and app at iPhone size in WebKit, the engine of Safari. It runs here only with WEBKIT_PATH set to the pw_run.sh of Playwright's WebKit, and it does not replace a look on a real iPhone. Hosted CI is on since 28 December 2026, by Cole's decision. On each pull request it divides the portable, Docker and browser checks over several computers. The jobs named portable, docker and browser each pass only when all their shares did. The repository variable ATLAS_CI_ENABLED switches it.
+It runs the checks in a temporary folder and says how many passed. Docker is not part of it. `--part 2/3` runs one share. `--browser` adds the browser checks and needs Playwright and `CHROMIUM_PATH`. The check in Safari's engine also needs `WEBKIT_PATH`, set to the pw_run.sh of Playwright's WebKit. It does not replace a look on a real iPhone.
 
-`python atlas/acceptance.py` rehearses the roadmap's end-to-end run and prints each line as a simulated pass, blocked or failed. [ROADMAP-STATUS.md](ROADMAP-STATUS.md) says what comes next, and [process/STATUS.md](process/STATUS.md) what is built and what it waits for.
+GitHub runs these and the Docker checks on each pull request, without the encrypted restore rehearsal. The jobs portable, docker and browser pass only when all their shares did. The repository variable `ATLAS_CI_ENABLED` switches them.
 
-## Try Atlas
+`python atlas/acceptance.py` rehearses the whole run on sample data and says for each line whether it was a simulated pass, blocked or failed.
 
-From the repository root set ATLAS_OWNER_TOKEN privately to a fresh random value of at least 32 characters. Keep it out of source control. With Docker Compose supporting include, run docker compose up --build -d then docker compose ps. Open http://127.0.0.1:8876 on the same machine. Under Workspace, enter the token and select Connect / refresh. Then open Apps and select Check sample workflows. The original practice screen is unauthenticated. Keep the port on loopback.
-
-Without Docker, change into the atlas folder inside the repository and run python -m uvicorn app:app --host 127.0.0.1 --port 8876. This creates a separate local atlas.db. Stop with Ctrl+C. For Compose use docker compose down and retain the named volume.
-
-## Pinned versions
-
-The container base image, the CI actions and every Python package are pinned, so a rebuild gives the same result. Pins do not update themselves. GitHub [proposes newer versions](DEVELOPMENT.md#update-proposals) as pull requests, once a month or once a quarter, and nothing changes until one is merged. To do it by hand, `docker buildx imagetools inspect python:3.12-slim` prints the current image digest, and atlas/requirements.in says how to refresh packages.
+Images, CI actions and Python packages are pinned. GitHub [proposes newer versions](DEVELOPMENT.md#update-proposals), and nothing changes until one is merged.
 
 ## Source map
 
-[ARCHITECTURE.md](ARCHITECTURE.md) maps the services, their data and what to simplify next.
+| Folder | What it holds |
+| --- | --- |
+| atlas | The portal: API, page, workers, recovery |
+| jobs, gigcheck, finance, burble | The rules of each app. bridge checks exports of GigCheck against finance |
+| experiments | Income ideas, their rules for stopping and the paper test for resale |
+| install | For Windows: the plan, backups, updater and reporters |
+| linux | For Linux: reporters, encrypted backup and a setup guide. Some of the Windows programs use its files |
+| host-readiness | A read-only inventory of a Windows computer |
+| migration | A record per app, and a script that proves nothing was lost in a move |
+| home, network, monitoring | Home Assistant and Jellyfin samples, Pi-hole, and a watcher for another machine |
+| sdr, media, parked | Sample radio alerts, file import through quarantine, and older ideas on hold |
+| template | Starts a new project in its own repository |
+| process | Specs, status, memory rules and the checks on them |
+| design | The design package of the page |
+| docs/history | Old status texts and finished notes. Not current |
 
-- atlas contains the portal: the API, touch interface, worker, revision checks and recovery utility.
-- jobs owns the synthetic tracker. gigcheck owns shift math. finance owns the ledger. bridge checks exports against both. Some files are copied between packages. Edit the original, then run python process/copies.py --write.
-- experiments holds the income ideas, their rules for stopping, and the paper test for retail arbitrage.
-- sdr decodes sample weather alert audio. media imports sample files through quarantine.
-- home contains simulated Home Assistant packages. monitoring is a standalone dashboard. host-readiness contains a Windows inventory script. parked contains deferred project fixtures.
-- install prints a read-only plan for the Windows desktop, backs up the installed copy and rehearses an installation on made-up data.
-- migration holds a record per app and a script that proves nothing was lost in a move.
-- template starts a new project with its rules and checks. Each project then lives in its own repository.
-- network holds the Pi-hole compose file and its install and rollback guide. It never starts with the rest.
-- linux, called laptop until 30 December 2026 and in older specs, holds what Atlas needs on a Linux computer: status reporters, encrypted backups, a read-only check and a setup guide. It keeps Atlas portable. Of these, the desktop uses only the pull request reader.
-- process holds the specs, the [list of what is built and open](process/STATUS.md), the memory protocol and the checks on them. [DEVELOPMENT.md](DEVELOPMENT.md) describes how a change is delivered.
-- docs/history holds superseded status text and the notes of finished work. It is not current.
-- Component handoffs describe their original snapshots. SPEC.md governs integration. Release candidates use a reviewed commit and a version tag after acceptance. Revert code separately from data.
+Some files are copied between packages. Edit the original, then run `python process/copies.py --write`.
 
-## Review and recovery
-
-See [HOST.md](HOST.md) for private Tailscale Serve configuration, scoped testing, sanitized restores, migration gates and rollback. Private mode disables the practice routes. The component handoffs predate this review.
+This repository starts from a snapshot of December 2026. Older pull request numbers, issue numbers and commit IDs belong to a private archive. No license is granted yet: you may read the code, but reuse needs permission.
 
 [human]: Human%20Read-Me/README.md
-
-## Earlier history
-
-This repository starts from a snapshot taken in December 2026. Pull request numbers, issue numbers and commit IDs from before then belong to a private archive, so they cannot be looked up here. No license is granted yet: you may read the code, but reuse needs permission.

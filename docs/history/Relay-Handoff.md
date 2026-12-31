@@ -1,8 +1,8 @@
-> **Historical.** This records the Relay 03 and 04 snapshots, before the work was joined into Atlas. Test counts, limits and next steps below describe those snapshots. Current instructions are in [README.md](README.md), [SPEC.md](../SPEC.md) and [HOST.md](../HOST.md).
+> **Historical.** This records the Relay 03 and 04 snapshots, before the work was joined into Atlas. Test counts, limits and next steps below describe those snapshots. Current instructions are in [README.md](../../atlas/README.md), [SPEC.md](../../SPEC.md) and [HOST.md](../../HOST.md).
 
 # Relay 03 portable handoff — December 27, 2026
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Source: Relay-02.zip (unchanged), working plan v5. Successor sandbox, not a live deployment.
  

@@ -1,85 +1,55 @@
-# Atlas host-readiness bridge — Roadmap v5 B/C/D
+# Read what is on a Windows computer
 
 *Last edited 31 December 2026.*
 
-**Status:** the collector has run on the owner's desktop. The results are private. It works in Windows PowerShell 5.1. It does not install anything, start/stop services, write to applications, change BIOS, connect to a remote computer, or authorize a future action.
+`Collect-AtlasHostReadiness.ps1` lists what a Windows computer has and runs. It prints JSON and changes nothing: it installs, starts and stops nothing, writes no file and connects to no other computer. For a plan that says what to fix first, use [install/README.md](../install/README.md), which runs this collector itself. For the order of all steps follow [HOME.md](../HOME.md).
 
-## 1. Collect the baseline on a trusted machine
+## Run it
 
-Use the Atlas checkout from HOME.md, outside active repositories. Open **Windows PowerShell** (not required to be elevated). Start with the read-only metadata path:
+Use the checkout from HOME.md, outside active repositories, in an ordinary Windows PowerShell window:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Atlas-check\host-readiness'
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Collect-AtlasHostReadiness.ps1 -Role Desktop
 ```
 
-Use the existing local backup directory explicitly, not an assumed path:
+| Add | To |
+|---|---|
+| `-BackupRoot 'D:\VerifiedBackupFolder'` | Look at your real backup folder |
+| `-ProjectRoot 'C:\Atlas'` | Look at your project folders. It checks that folder and known names in it, not the whole disk |
+| `-IncludeCli` | Also ask Git (commit, branch, number of changes) and Docker (containers) |
+| `-Role Other` | Read another Windows computer. On Linux use linux/readiness.sh |
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Collect-AtlasHostReadiness.ps1 -Role Desktop -BackupRoot 'D:\VerifiedBackupFolder'
-```
+- The execution policy applies to this one run. If the script is still blocked, read it first, and do not lower the policy of the whole machine.
+- Do not use an administrator window to get rid of partial results. A refused reading is unknown, not a pass.
+- Use `-IncludeCli` only with repositories and a PATH you trust. It refuses a Docker that is not local, and a changed Git or Docker environment. A refusal is a blocker, no reason to force another context. If it hangs, press Ctrl+C and run it without this option.
 
-Substitute an actual directory. Name your actual project folders with `-ProjectRoot`. For example:
+**Keep the output private.** It leaves out host names, serial numbers, IP settings, environment values, container arguments and secrets. It still has paths, branch and image names, ports and the state of storage and services. Share only the failed check, a cleaned reason and the next action.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Collect-AtlasHostReadiness.ps1 -Role Desktop -ProjectRoot 'C:\Atlas'
-```
+## What a reading does not prove
 
-For another Windows computer use `-Role Other`. On Linux use linux/readiness.sh instead.
+- **Projects.** A Compose file does not mean that its services run. A clean Git count does not cover ignored files or submodules.
+- **Containers.** A missing health check is unknown. A port on 0.0.0.0 does not prove that the internet can reach it: look at the firewall and Tailscale. Check volumes, dependencies and who writes where by hand.
+- **Disks.** The health reading is not a SMART test or a read-back. An unknown, unhealthy or read-only disk blocks a migration.
+- **Backups.** Dates and counts of files say nothing about whether a copy is complete, encrypted or can be restored.
+- **Hardware.** Battery readings do not show battery health. Dedicated graphics memory needs another tool.
+- **Remote control.** A service that is present may not be signed in, reachable or started before sign-in to Windows.
 
-Windows blocks scripts by default, so each command allows this one run only. If it is still blocked, inspect the file first. Follow your own existing policy; do not lower machine-wide policy. Do not run an elevated shell just to suppress partial results. An access-denied check is unknown, not a pass.
+## Before anything is moved or cut
 
-After you have verified the local Docker Desktop context and trusted the local Git repositories, opt in:
+Record the date, the result and each open blocker privately. Never write down recovery keys, tokens, account emails or raw logs.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Collect-AtlasHostReadiness.ps1 -Role Desktop -IncludeCli
-```
-
-This opt-in invokes only Git HEAD/branch/status with optional locks disabled, and Docker context show/inspect plus container ps/selected inspect metadata. It refuses Docker environment context overrides and non-local or unrecognized named pipes. It refuses linked Git worktree markers and environment overrides. Docker's exact local pipe name may differ; a refusal is a blocker, not a reason to force a different context. Do not run this in a hostile/untrusted project checkout or with a modified PATH. If a local CLI hangs, abort with Ctrl+C and retry **without** `-IncludeCli`.
-
-The output is JSON, not a configuration or executable command plan. Optionally redirect it to a new file you control, outside the live roots. The collector itself writes no report to disk.
-
-Review the JSON privately before sharing it with any assistant. It excludes raw Git status paths, repository remotes, environment variables, container arguments, mount sources, task action command lines, IP configuration, host names and serials. It still contains sensitive local architecture (paths, branch and image names, port mappings, storage and service status), so do not publish. It does **not** extract secrets from files. Prefer a redacted summary for shared memory.
-
-## 2. Interpret the readings
-
-- Known roots and app names are discovery leads, not complete inventory. The collector checks the listed roots and known direct child names, not the entire disk or arbitrary symlinks/junctions. Add other confirmed local roots explicitly.
-- Compose file presence is not proof that its services are deployed. Running and stopped containers reported by the local daemon provide Compose project/service labels, published bindings, runtime health, restart policy and mount count only. An omitted health check is unknown. A published 0.0.0.0 binding is visible but does not prove Internet exposure; inspect firewall and Tailscale privately. Review actual Compose dependencies, volume destinations, one-writer ownership, repository and version mapping manually without exporting .env or data.
-- Git count is an approximate count of dirty porcelain entries, not proof that a clean worktree contains no uncommitted submodule changes or ignored files. No code is copied, replaced, or committed.
-- Volume health, disk read-only/offline, and bus are preliminary diagnostics. Win32/Storage reports are not proof of NVMe SMART health or a passed readback. An unknown, unhealthy or read-only disk blocks migration. No format, CHKDSK repair, self-test or write/readback is run automatically.
-- Backup metadata is non-recursive and does not establish correctness, encryption, completeness, independent storage or restorability. An empty/unreadable path is unknown. Confirm application-consistent exports, restore proof and external copy separately.
-- Battery readings are not evidence of health/remaining runtime; verify battery condition, correct AC adapter and safe cooling physically. Dedicated VRAM needs a trustworthy separate readout, not WMI's AdapterRAM field.
-- Remote-control service presence is not proof of authentication, reachability or pre-login startup.
-
-## 3. Owner-assisted readiness and acceptance matrix
-
-Record an evidence file or screenshot **privately**, date, observed result and each unresolved blocker. Do not put recovery keys, access tokens, account emails or raw logs into the shared project notes.
-
-| Gate | What counts as passing | If blocked or failed |
+| Gate | What counts as passing | If it fails |
 |---|---|---|
-| **C1/C2 baseline** | Confirm actual app roots, live container labels/ports, repository HEAD and dirty state, intended active/prototype/parked status, data location, restart/health ownership. Review original controller only as inventory; do not reuse it. | Stop modifying that app. Preserve source and data; reconcile missing paths. |
-| **C3 storage health** | For each disk in doubt, match partition to physical hardware; inspect NVMe SMART/reliability and existing scan results. Only after a separate owner-reviewed decision, use a disposable scratch file and compare read-back hash. | Read-only, unhealthy or uncertain disk: avoid new persistent data on it. No automatic repair, repartition or erase. |
-| **C4 backups** | Separately capture source, configuration (private secrets protected), and consistent data exports. Verify an off-device copy and dated manifest. Record recovery-point age; target <24h. | Leave existing original and backup untouched; don't cut over. |
-| **C5 isolated restore** | On another port/path with outbound integrations disabled and sample data first, verify counts, representative workflow, expected version, duration and rollback. Repeat per stateful app before migration. | No live migration; diagnose in disposable copy, then retest. |
-| **D1 and D2/D3 another host, only if ever needed** | Supported OS, enough RAM, healthy SSD, wired network, private access and a second administrative path. Old files saved first. Rehearse a restore there before relying on it. | Do not touch the current working host. No purchase or OS install until owner decides. |
-| **D4 phased cutover** | Stateless page → monitor/portal → one stateful app each. Stop old writer, save source/config/data, verify isolated restore, switch endpoint, verify records and turn on exactly one writer/scheduler. | Stop new writes, preserve their records, reconcile into prior source, switch endpoint back and restart only old writer. Never blindly restore over either copy. |
-| **D5 48h observation** | Desktop in normal use, games included; portal survives a restart, workload, memory/disk/temperature and scheduled tasks; privately reachable on iPhone cellular while the desktop is on. | Mark reliability pending and leave rollback available. Restore earlier endpoint if needed. |
-| **B1/B2 desktop** | Record board/firmware/adapter and original BIOS settings; recovery-key access privately confirmed. Chrome Remote Desktop and Tailscale reconnect after restart before Windows login. Owner has independent local recovery. | Do not disable Windows authentication or encryption. Treat preboot PIN as blocker; assess separate recovery path. |
-| **B3/B4 independent power** | Owner verifies plug/PSU inrush compatibility and keeps modem and router independently powered. BIOS AC recovery changed only after original settings recorded and local rollback available. With Windows shut down and independently confirmed powered off, test off/wait/on twice. | No automatic power cuts. Restore original BIOS setting and bypass plug if test fails. A heartbeat or watts alone cannot prove shutdown. |
-| **B5 graceful restart** | Owner initiates graceful OS restart, reconnects, records boot time. Test Wi-Fi loss against simulated controller; unknown state blocks power cycling; emergency action owner-only. | Never escalate automatically from lost Wi-Fi, sleep or stale readings. Keep separate access path. |
+| **C1/C2** inventory | App folders, containers, ports, commit and unsaved work, data location, and who restarts each app are confirmed. The old controller is only read, never reused | Stop changing that app. Keep source and data |
+| **C3** storage | Each disk in doubt is matched to its hardware, and its SMART data is read. A write and read-back test only with a scratch file and the owner's yes | Put no new data on it. No automatic repair, repartition or erase |
+| **C4** backups | Source, settings and consistent data exports are saved separately, with a dated list and a copy off the device. Target age: under 24 hours | Leave the original and its backup alone. No cutover |
+| **C5** restore | On another port and path, with outside connections off: counts, a familiar task, version, duration and the way back, per app | No live migration. Find the fault in the copy |
+| **D1, D2/D3** another host, only if ever needed | Supported system, enough memory, healthy SSD, wired network, private access, a second way in, and a rehearsed restore | Do not touch the working host. No purchase without the owner |
+| **D4** cutover | A stateless page first, then the portal, then one app at a time: stop the old writer, save, restore apart, switch the address, verify, exactly one writer | Stop new writes, keep them, reconcile them into the old source, switch back and start only the old writer. Never restore blindly over either copy |
+| **D5** 48-hour observation | Normal use and games, a restart, memory, disk, temperature and scheduled tasks, and the iPhone on cellular | Keep the rollback source until this has passed |
+| **B1/B2** remote access | Original BIOS settings recorded, recovery key at hand, and Chrome Remote Desktop and Tailscale back after a restart before Windows sign-in | Never turn off Windows sign-in or encryption. A PIN before start is a blocker: find another way in |
+| **B3/B4** smart plug | The plug fits the power supply's inrush, modem and router have power of their own, and off, wait, on works twice with Windows confirmed off | No automatic power cuts. Restore the BIOS setting and bypass the plug. A missing heartbeat or low watts do not prove shutdown |
+| **B5** restart | The owner restarts Windows, reconnects and notes the time. Lost Wi-Fi is tried against the simulated controller | Never escalate by itself from lost Wi-Fi, sleep or old readings |
 
-For backup restoration and migration, retain independent rollback source until the verified 48-hour observation finishes; record target paths and live writer before each app move. If new records were created at the target, reconcile before rollback. Do not automate a destructive restore.
-
-## 4. Remaining inputs for Cole
-
-1. Actual Windows drive roots and backup location.
-2. Read-only JSON (review/redact first) or access to the live desktop. Confirm disk health and backup evidence independently.
-3. For physical recovery, manual confirmation of preboot authentication and board AC recovery behavior. Never transmit a recovery key.
-4. Actual scoped restore per app, one writer per service, and an independent off-PC copy.
-5. 48-hour observation and iPhone cellular test after live stack migration, plus the independent desktop boot/restart test. No new hardware spending approved.
-
-## Verification status in this archive
-
-See [VALIDATION.md](VALIDATION.md). That page describes the first tests, with PowerShell 7 on Linux against a pretend desktop. A report of unknown checks must not be treated as successful live verification.
-
-**Use the result to choose the next safe step.** Distinguish an absent tool from a check that could not run. Keep inventory output private. Share only the failed check, a sanitized reason and the next action. Follow [HOME](../HOME.md) for sequencing.
+`python static_validate.py` checks the collector's text for forbidden commands. It does not run it.
