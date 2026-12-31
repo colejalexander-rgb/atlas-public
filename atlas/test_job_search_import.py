@@ -232,6 +232,21 @@ class Importing(ApiCase):
         del written["rating"]; private.write_text(json.dumps(written)); self.assertIn("no posting will be rated",self.command("--settings",private))
         self.assertIn("no rating part to put",self.command("--settings",private,"--resume",f"plants={resume}",*out,code=1))
         self.assertEqual([],[p.name for p in folder.iterdir() if p.name.startswith("mine.json.")])
+    def test_how_much_of_a_resume_was_left_out(self):
+        """JOB-09 RATE-12. One number for each resume, made only with the older app's counts, and never an old one."""
+        self.write(dict(postings=[one(1,description="Ferns and moss."),one(2,description="Seedlings.")],ratings=[rated(1)])); folder = self.copy.parent; private,resume = folder/"mine.json",folder/"r.txt"
+        s = own(); s["rating"]["resumes"] = {}; private.write_text(json.dumps(s)); resume.write_text("Robin Sample grew ferns in Sampleville.",encoding="utf-8")
+        make = lambda kind,*out,code=0:self.command("--settings",private,"--resume",f"{kind}={resume}","--leave-out",*out,code=code)
+        part = lambda:json.loads(private.read_text(encoding="utf-8"))["rating"]
+        self.assertIn("Use --rarity first",make("plants","Robin")); self.assertNotIn("left_out",part())
+        self.command(self.copy,"--rarity",private); said = make("plants","Robin","Sample","Sampleville"); made = part()
+        self.assertNotRegex(said,"(?i)first|robin|sample"); self.assertRegex(said,r"2 different words counted\. The words left out hold \d\d\.\d% of its weight"); self.assertNotRegex(json.dumps(dict(made["resumes"],**made["left_out"])),"(?i)robin|sample")
+        self.assertEqual(dict(plants=imp.rating.left_out("Robin Sample grew ferns in Sampleville.",dict(grew=1,ferns=1),imp.rating.kept_stock(dict(rating=made)))),made["left_out"]); self.assertTrue(.5<made["left_out"]["plants"]<1)
+        make("shop","Nobody"); self.assertEqual(dict(made["left_out"],shop=0),part()["left_out"],"The other kind keeps its own")
+        self.assertIn("made-up example one",self.command("--settings",private))
+        now = json.loads(private.read_text(encoding="utf-8")); del now["rating"]["rarity"]; private.write_text(json.dumps(now)); make("shop","Robin"); self.assertEqual(made["left_out"],part()["left_out"],"An old share of a new count is gone")
+        make("plants","Robin"); self.assertNotIn("left_out",part())
+        now["rating"]["rarity"] = dict(postings=1); private.write_text(json.dumps(now)); before = private.read_text(); self.assertIn("left as it was",make("plants","Robin",code=1)); self.assertEqual(before,private.read_text())
     def test_the_ratings_compared(self):
         """JOB-09 RATE-7. Counts only. Nothing is sent or saved."""
         parts = dict(actionable=58,skill_fit=10,compensation=50,trajectory=62,sustainability=64)

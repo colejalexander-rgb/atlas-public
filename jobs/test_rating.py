@@ -149,6 +149,25 @@ class Resumes(unittest.TestCase):
             with self.subTest(text): self.assertEqual(dict(grew=1),rating.counts("Grew "+text))
         named = ("Robin","Sample","Smith-Jones")
         self.assertEqual(dict(grew=1),rating.counts("Grew Robin Sample robinsample samplerobin Smith Jones Smith‑Jones smithjones robin/sample",named))
+    def test_as_close_as_with_the_whole_resume(self):
+        """RATE-11 and RATE-12. One number stands in for the words left out."""
+        text = "Robin Sample of Sampleville. Grew seedlings, ferns and compost daily."
+        posts = ["Seedlings and compost daily.","Ferns and pruning.","Desk telephones.","Sampleville bakery daily."]
+        whole,kept = dict(rating.Counter(rating.words(text))),rating.counts(text,("Robin","Sample","Sampleville")); stock = rating.stock(posts*3+["Robin sings."])
+        share = rating.left_out(text,kept,stock); self.assertEqual((0,0),(rating.left_out(text,whole,stock),rating.left_out("",{},stock))); self.assertTrue(.3<share<1)
+        def fit(post,resumes,family="plants",**more):
+            s = changed(resumes=resumes,**more); rating.check(s["rating"]); return judge(post,settings=s,stock=stock,family=family)["rule_components"]["skill_fit"]
+        with patch.object(rating,"SKILL_CAP",10**6):
+            for post in posts[:3]: self.assertEqual(fit(post,dict(plants=whole)),fit(post,dict(plants=kept),left_out=dict(plants=share)),post)
+            for post in posts[:2]: self.assertLess(fit(post,dict(plants=whole)),fit(post,dict(plants=kept)),post)
+            # Each resume has its own share, also where the closest of all counts and where another kind falls back on one.
+            both,one,seen = dict(plants=kept,shop=kept),dict(left_out=dict(plants=share)),posts[0]
+            self.assertEqual(fit(seen,both),fit(seen,both,"adjacent",**one)); self.assertEqual(fit(seen,both,**one),fit(seen,both,"adjacent",left_out=dict(plants=share,shop=share)))
+            self.assertEqual(fit(seen,both),fit(seen,both,"shop",**one)); self.assertEqual(fit(seen,both,**one),fit(seen,dict(plants=kept),"shop",fallback_family="plants",**one))
+    def test_the_shares_are_checked(self):
+        for good in ({},dict(plants=0),dict(plants=.243)): rating.check(changed(left_out=good)["rating"])
+        for bad in (None,[],.2,dict(plants=1),dict(plants=-.1),dict(plants=True),dict(plants="0.2"),dict(plants=float("nan")),dict(plants=["Robin"]),dict(attic=.2)):
+            with self.subTest(bad), self.assertRaisesRegex(ValueError,"rating.left_out"): rating.check(changed(left_out=bad)["rating"])
     def test_a_listed_skill_that_the_words_would_not_show(self):
         listed = ["QA","HTML","5S","seed","compost","window display","beekeeping"]
         held = rating.counts("QA checks. HTML/CSS pages. 5S. Care of seed/bulb and compost. A window display.",skills=listed)
