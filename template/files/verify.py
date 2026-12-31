@@ -20,7 +20,8 @@ def problems():
         name,text = path.relative_to(ROOT).as_posix(),data.decode("utf8","replace")
         if blank := re.search(r"\{\{atlas:[a-z]+\}\}",text): out.append(f"{name} still has the blank {blank[0]}")
         if name.endswith(".md") and not name.startswith(".github/") and not DATE.search(text): out.append(f"{name} does not say when it was last edited")
-        if re.fullmatch(r"test.*\.py",path.name) and any(not (folder/"__init__.py").is_file() for folder in path.parents if folder!=ROOT and folder.is_relative_to(ROOT)):
+        if name.endswith("_test.py"): out.append(f"{name} would not run, because Python looks for names that start with test_")
+        if re.fullmatch(r"test_.*\.py",path.name) and any(not (folder/"__init__.py").is_file() for folder in path.parents if folder!=ROOT and folder.is_relative_to(ROOT)):
             out.append(f"{name} would not run, because a folder above it has no __init__.py. Put it beside test_app.py")
     return out
 

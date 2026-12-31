@@ -64,7 +64,7 @@ class New(unittest.TestCase):
         cases = [("test_app.py",lambda t:t.replace('"ok"','"no"'),"FAILED (failures=1)"),("test_app.py",lambda t:"","NO TESTS RAN"),
                  ("note.txt",lambda t:"write to "+OWNERS,"note.txt:1 holds an email address"),(OWNERS+".txt",lambda t:"x","a file name holds an email address"),
                  ("note.txt",lambda t:"At Fictional Works","a word from the private list"),("SPEC.md",lambda t:re.sub(r"\*Last.+\n","",t),"SPEC.md does not say when"),("page.html",lambda t:"{{atlas:name}}","page.html still has the blank"),
-                 ("tests/test_more.py",lambda t:"import unittest\n","tests/test_more.py would not run")]
+                 ("tests/test_more.py",lambda t:"import unittest\n","tests/test_more.py would not run"),("trips_test.py",lambda t:"import unittest\n","trips_test.py would not run")]
         for name,change,said in cases:
             with self.subTest(said):
                 path = folder/name; path.parent.mkdir(exist_ok=True); before = path.read_text("utf8") if path.exists() else None
