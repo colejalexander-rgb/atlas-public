@@ -31,21 +31,28 @@ function drawSettings(){
  if(setApps.said!==apps){setApps.said=apps;setApps.replaceChildren(...(overview.apps||[]).map(a=>setRow(a,APPLINE[a],'Open',()=>goAppSettings(a),'Open the settings of '+a)))}
  if(setElse.said!==places){setElse.said=places;setElse.replaceChildren(...ELSEWHERE.filter(([,t])=>tabs.includes(t)).map(([name,t,line])=>setRow(name,line,t,()=>goTo(t),'Open '+t+' for: '+name)))}
  if(!setLook.contains?.(document.activeElement))lookSet()
+ return setPeople.again?.()
 }
 function signInsView(){
  const current=session
  const people=el('div',''),list=el('button','List identities')
  list.style.margin='4px 8px 4px 0'
- list.onclick=async()=>{
+ let asked=0,said=''
+ const read=async()=>{
+  const mine=++asked
   try{
-   const rows=await api('identities')
-   if(current!==session)return
+   const rows=await api('identities'),now=JSON.stringify(rows)
+   if(current!==session||mine!==asked||said===now)return
+   said=now
    people.replaceChildren(...rows.flatMap(r=>[el('p',r.name+' · '+r.scopes.join(', ')+(r.revoked?' · revoked':'')),
     ...(r.revoked?[]:[action('Revoke '+r.name,()=>api('identities/'+r.name+'/revoke',{}))])]))
    if(!rows.length)people.textContent='No identities issued.'
   }catch(e){if(current===session)wm.textContent=e.message}
  }
+ list.onclick=()=>{said='';return read()}
+ // Once shown, the list is read again at every refresh, so that a revoked sign-in never looks active.
+ setPeople.again=()=>said?read():null
  if(!signInBox.children.length)signInBox.append(...signInForm())
  return [list,people,signInBox]
 }
-function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse])b.replaceChildren();setApps.said=setElse.said=''}
+function forgetAtlasSettings(){for(const b of [settingsBox,setApps,setLook,setPeople,setElse])b.replaceChildren();setApps.said=setElse.said='';setPeople.again=null}

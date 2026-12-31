@@ -24,9 +24,14 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         for width,theme in looks(page,(320,390,700,844,1100,1440,1920)):
             box = page.locator("#ws-content").bounding_box(); most = min(1880,width-48) if width>=700 else width-40
             expect(box["y"]<=72 and box["width"]>=most-1,f"FRAME-1 {name} {width}: the app starts at {box['y']:.0f} and is {box['width']:.0f} wide"); expect(not sideways(page),f"FRAME-1 {name} {width} {theme} scrolls sideways")
-            for what,why in ((SMALL,"too small"),(NAMELESS,"without a name"),(CROWDED,"on one another")): got = page.evaluate(what); expect(not got,f"FRAME-7 {name} {width}: {why}: {got}")
+            for what,why in ((SMALL,"too small"),(NAMELESS,"without a name"),(CROWDED,"on one another")): got = comes(lambda:page.evaluate(what),[],2); expect(not got,f"FRAME-7 {name} {width}: {why}: {got}")
             if width in (390,1440): picture(page,f"frame-{name.split()[0]}-{width}-{theme}")
     page.set_viewport_size(dict(width=1440,height=900)); section(page,"Apps","Finance")
+
+    # The letters of another computer can be wider.
+    wide = page.add_style_tag(content="header *,#controls *{letter-spacing:.08em!important}")
+    for width,theme in looks(page,(320,700,1440)): got = comes(lambda:page.evaluate(CROWDED),[],2); expect(not got and not sideways(page),f"FRAME-7 {width}, wider letters: {got}")
+    wide.evaluate("n=>n.remove()"); page.set_viewport_size(dict(width=1440,height=900))
 
     # FRAME-2 and FRAME-3. Each part of Atlas is one press away over the app, one at a time, and four things put it away.
     for button,part,what in (("#menu","#tabs","side"),("#apps-open","#apps","apps"),("#state-open","#status","state")):
@@ -57,8 +62,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     r = urllib.request.Request(url+"/v1/approvals",json.dumps(dict(request_id="ask",action="restart",revision=page.evaluate("overview.device.revision"))).encode(),{"Authorization":"Bearer "+asker,"Content-Type":"application/json"}); urllib.request.urlopen(r,timeout=10).close()
     page.evaluate("checkStatus()"); page.get_by_text("Waiting for approval",exact=False).wait_for()
     for width in (320,390,700,1440):
-        page.set_viewport_size(dict(width=width,height=600)); page.evaluate("scrollTo(0,0)"); page.wait_for_timeout(150); bar = stop.bounding_box(); expect(bar["y"]<52 and not page.evaluate(CROWDED) and not sideways(page),f"FRAME-5 with a request, {width}: {bar} {page.evaluate(CROWDED)}")
+        page.set_viewport_size(dict(width=width,height=600)); page.evaluate("scrollTo(0,0)"); page.wait_for_timeout(150); bar = stop.bounding_box(); expect(bar["y"]<52 and not comes(lambda:page.evaluate(CROWDED),[],2) and not sideways(page),f"FRAME-5 with a request, {width}: {bar} {page.evaluate(CROWDED)}")
         if width>=700: page.evaluate("scrollTo(0,600)"); page.wait_for_timeout(150); low = page.get_by_text("Deny",exact=True).bounding_box(); expect(stop.bounding_box()["y"]<52 and 50<=low["y"]<300,f"FRAME-5 with a request, far down, {width}: {stop.bounding_box()} {low}")
+    # With the agents and the menu open too, Stop can still be pressed. And the keyboard never rests on something under the line.
+    page.evaluate("scrollTo(0,0)"); page.click("#dock-open"); page.locator("#dock").wait_for(); page.click("#menu"); expect(stop.evaluate("n=>{const b=n.getBoundingClientRect();return n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"),"FRAME-5 the agents and the menu cover Stop"); page.keyboard.press("Escape"); page.click("#dock-open")
+    row = page.locator("#controls").bounding_box(); expect(page.evaluate("parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)")>=row["y"]+row["height"]-13,"FRAME-5 the keyboard can rest under the line")
     picture(page,"frame-request-1440"); page.get_by_text("Deny",exact=True).click(); expect(comes(lambda:page.locator("#controls p").count(),0)==0,"FRAME-5 the line stays after the answer"); page.set_viewport_size(dict(width=1440,height=900)); page.evaluate("ws.style.minHeight='';scrollTo(0,0)")
     # The keyboard goes through the menu in the order that is seen.
     page.click("#menu"); seen = []
@@ -77,6 +85,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.wait_for_timeout(550); page.evaluate("goApp('Finance')"); expect(comes(current,"Overview")=="Overview","SET-2 an app keeps opening on its settings"); page.wait_for_timeout(50)      # a click right after search closes is ignored on purpose
     section(page,"Settings"); page.get_by_label("Colors").select_option("light"); expect(page.evaluate("document.body.classList.contains('light')"),"SET-1 the colors"); page.get_by_label("Colors").select_option(""); expect(page.evaluate("localStorage.length===0||!Object.values({...localStorage}).includes('light')"),"SET-1 like the system is not kept")
     for width,theme in looks(page,(320,390,768,1440)): expect(not sideways(page) and not page.evaluate(SMALL),f"SET-1 {width} {theme}: {page.evaluate(SMALL)}"); picture(page,f"settings-{width}-{theme}") if width in (390,1440) else None
+
+    # A revoked sign-in stops looking active at once, and one revoked elsewhere at the next refresh.
+    for name in ("bob","eve"): call(url,"identities",name=name,scopes=["read"],request_id=name)
+    people = lambda: page.locator("#settings").inner_text(); page.get_by_role("button",name="List identities").click(); page.get_by_role("button",name="Revoke bob").click(); expect(comes(lambda:"bob · read · revoked" in people(),True),"SET-1 a revoked sign-in looks active")
+    call(url,"identities/eve/revoke"); page.evaluate("again(document.createElement('button'))"); expect(comes(lambda:"eve · read · revoked" in people() and not page.get_by_role("button",name="Revoke eve").count(),True),"SET-1 a refresh leaves the list of sign-ins old")
 
     # Signing out clears all of it, and another sign-in has no Settings.
     page.set_viewport_size(dict(width=1440,height=900)); section(page,"Apps","Finance"); page.click("#state-open"); sign_out(page); expect(page.evaluate("!flap&&!setForms.children.length&&!document.body.classList.contains('inapp')&&!settingsBox.children.length&&!$('#app-now').textContent&&!statusBox.textContent.includes('97%')") and not page.locator("#apps-open").is_visible(),"the frame stays after signing out")
