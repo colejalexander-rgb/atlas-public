@@ -7,7 +7,7 @@ import json, re, sys
 
 TAIL = 200_000      # characters at the end of the output that are looked at
 COLOUR = re.compile(r"\x1b\[[0-9;]*m"); BROKEN = re.compile(r"^!{3,} .+ !{3,}$",re.M)      # how pytest says that it was ended before its last test
-DOTS,LINES = re.compile(r"^[.sxu]+$",re.M),re.compile(r"\.\.\. (?:ok|expected failure)$",re.M)      # unittest's own signs of tests that ran
+DOTS,LINES = re.compile(r"^([.sxu]+)\n-{70}\n\Z",re.M),re.compile(r"\.\.\. (?:ok|expected failure)$",re.M)      # unittest's own signs of tests that ran: the last line above its rule, or with -v a line for each
 KNOWN = (re.compile(r"^Ran (\d+) tests? in \S+s\n+OK(?: \((?:.*\b)?skipped=(\d+).*\)| \(.*\))?$",re.M),      # unittest
          re.compile(r"^(?:=+ )?(\d+) passed(?:, .*)? in \S+s.*$",re.M))      # pytest
 # What Python or a test program would load in place of its own part, from the folder that the test runs in. A project may well have a folder named test.
