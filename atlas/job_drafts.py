@@ -313,7 +313,7 @@ def judged(c,r,d,given):
         if x.text!=was: out.append(part("change",x,"",line=x.line,was=was,why=x.why,added=claims.added(x.text,was)))
     said = {x.question:x for x in d.answers}
     for q in given["form"]:
-        if q["saved"] is not None: out.append(dict(kind="answer",question=q["question"],text=q["saved"],sources=[],marks=[],mine=None,settled=False,saved=True,shared=q["shared"]))
+        if q["saved"] is not None: out.append(dict(kind="answer",question=q["question"],text=q["saved"],sources=[],marks=[],mine=None,settled=False,saved=True,shared=q.get("shared",False)))
         elif q["yours"]: out.append(dict(kind="answer",question=q["question"],text="",sources=[],marks=[],mine=None,settled=False,yours=True))
         else: out.append(part("answer",said.get(q["id"]) or Reply(question=q["id"],text="",sources=[],missing="The draft left this one out"),question=q["question"]))
     out += [part("letter",x) for x in d.letter if x.text or x.missing]

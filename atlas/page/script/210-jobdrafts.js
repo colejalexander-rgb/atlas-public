@@ -6,7 +6,8 @@ const draftZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone
 const draftTick=(text,on,key)=>{const l=el('label',''),n=el('input','');n.type='checkbox';n.checked=on;n.key=key;l.className='tick';l.append(n,el('span',text));l.tick=n;return l}
 const draftField=(text,kind,key,most,value='',rows=4)=>{const l=el('label',text),n=el(kind,'');n.className='field';n.key=key;n.autocomplete='off';if(most)n.maxLength=most;if(kind==='textarea')n.rows=rows;n.value=value;l.append(n);l.field=n;return l}
 // What was shown is no longer what would be sent.
-const draftStale=()=>{const b=drafts.box;if(b){b.shown.replaceChildren();b.looked=null}}
+const draftStale=()=>{const b=drafts.box;if(b){b.shown.replaceChildren();b.looked=null;b.look=false;draftGo(b)}}
+const draftGo=b=>{b.go.disabled=!!b.data?.why||!!b.look}
 const UNREAD='Saved, but it could not be read again. Refresh to see it.',GAP='[left out]'
 const draftText=(text,name)=>{const n=el('pre',text);n.tabIndex=0;n.role='region';n.ariaLabel=name;return n}
 // One press at a time. What went wrong is said where the press was.
@@ -28,10 +29,11 @@ function draftBox(){
  // Its own list of resumes, as only those with their text here can be used. It starts with the one chosen above.
  const pick=draftField('Resume to draft from','select','draft resume');box.pick=pick;pick.field.ariaLabel='Resume to draft from';pick.field.onchange=()=>{typed.resume=pick.field.value;draftStale()}
  const given=()=>{const r=[...applying.box.querySelectorAll('select')].find(n=>n.key==='resume'),above=r?.value===UNNAMED?(applyOwn().other||'').trim():r?.value,name=typed.resume||(box.over.texts.includes(above)?above:'');return {questions:typed.questions,letter:typed.letter,...(name&&{resume:name})}},path='job-search/drafts/postings/'+encodeURIComponent(id)
- box.go=jobButton('Ask for a draft',()=>draftDo(box.said,'Asking…',async()=>{try{await api(path,{...given(),...(box.looked&&{looked:box.looked})})}catch(e){if(e.status===409)draftStale();throw e}draftStale();return await loadDraft()===false?'Asked for. It could not be read again yet.':'Asked for. It appears here once it is written.'}),'draft ask');box.go.className='solid'
+ box.go=jobButton('Ask for a draft',()=>draftDo(box.said,'Asking…',async()=>{try{await api(path,{...given(),...(box.looked&&{looked:box.looked})})}// After a refusal of what was shown, the owner looks again before asking.
+  catch(e){if(e.status===409&&box.looked){draftStale();box.look=true;draftGo(box)}throw e}draftStale();return await loadDraft()===false?'Asked for. It could not be read again yet.':'Asked for. It appears here once it is written.'}),'draft ask');box.go.className='solid'
  const show=jobButton('Show what would be sent',()=>draftDo(box.said,'Reading…',async()=>{const asked=JSON.stringify(given()),d=await api(path+'/preview',given(),true,15),held=d.form.filter(q=>!q.sent&&!q.shared),along=d.form.filter(q=>q.shared),names=l=>l.map(q=>'“'+clipped(q.question)+'”').join(', ');if(drafts.box!==box)return
   if(JSON.stringify(given())!==asked)return 'You changed something meanwhile. Press it again.'
-  box.looked=d.looked;box.shown.replaceChildren(el('h5','The exact text, made from the resume '+resumeName(d.resume)),...(held.length?[el('p','Not sent: '+held.map(q=>'“'+clipped(q.question)+'” ('+(q.saved?'your saved answer is used':'yours alone to answer')+')').join(', ')+'.')]:[]),...(along.length?[el('p','Your saved answer to '+names(along)+' is used, and goes along as a fact, as you allowed.')]:[]),draftText(d.about+'\n\n'+d.text,'The exact text'));return 'This was only shown. Nothing was sent.'}),'draft show')
+  box.looked=d.looked;box.look=false;draftGo(box);box.shown.replaceChildren(el('h5','The exact text, made from the resume '+resumeName(d.resume)),...(held.length?[el('p','Not sent: '+held.map(q=>'“'+clipped(q.question)+'” ('+(q.saved?'your saved answer is used':'yours alone to answer')+')').join(', ')+'.')]:[]),...(along.length?[el('p','Your saved answer to '+names(along)+' is used, and goes along as a fact, as you allowed.')]:[]),draftText(d.about+'\n\n'+d.text,'The exact text'));return 'This was only shown. Nothing was sent.'}),'draft show')
  box.form.append(el('p','Paste the questions of the form. Those about pay, permission to work or you as a person stay with you.'),pick,ask,letter,jobRowOf(box.go,show))
  box.state.append(el('p','Reading…'));box.append(box.state,box.form,box.said,box.shown,box.made);box.form.hidden=true
  return box
@@ -52,10 +54,10 @@ function drawDraft(){
  // Before the yes the exact text can be read, and not asked for.
  box.form.hidden=!s.texts.length||under;if(typed.resume&&!s.texts.includes(typed.resume))typed.resume=''
  box.pick.hidden=s.texts.length<2;box.pick.field.replaceChildren(option('','The one chosen above, or else the closest'),...s.texts.map(n=>option(n,resumeName(n))));box.pick.field.value=typed.resume||''
- box.go.disabled=!!d.why
+ draftGo(box)
  const [first,...rest]=d.drafts,older=el('details',''),h=el('summary','Earlier drafts ('+rest.length+')');h.key='draft older';older.open=drafts.open.has('older');older.ontoggle=()=>older.open?drafts.open.add('older'):drafts.open.delete('older');older.append(h,...rest.flatMap(draftShown))
  box.made.replaceChildren(...(first?draftShown(first):[]),...(rest.length?[older]:[]))
- if(held&&(!box.contains(document.activeElement)||!document.activeElement.checkVisibility())){const h=box.querySelector('h4');h.tabIndex=-1;([...box.querySelectorAll('button,textarea,summary')].find(n=>n.key===held&&n.checkVisibility()&&!n.disabled)||h).focus({preventScroll:true})}
+ if(held&&(!box.contains(document.activeElement)||!document.activeElement.checkVisibility())){const h=box.querySelector('h4'),all=[...box.querySelectorAll('button,textarea,summary')].filter(n=>n.checkVisibility()&&!n.disabled),part=/^(?:words|save|leave|keep|back|copy|change) (\d+ \d+)$/.exec(held)?.[1];h.tabIndex=-1;(all.find(n=>n.key===held)||part&&(all.find(n=>n.key==='copy '+part)||all.find(n=>n.key==='change '+part))||h).focus({preventScroll:true})}
 }
 const draftFinal=p=>p.mine??p.text
 // The exact text of one draft, read when the owner asks for it.
@@ -67,7 +69,7 @@ function draftSent(x){
 }
 function draftShown(x){
  const said=drafts.box.said,when=moment(x.at_epoch)
- if(x.state==='waiting')return [el('p','A draft was asked for '+when+' and waits for the agents’ loop.'+(x.why?' '+dotted(x.why):'')),jobRowOf(jobButton('Withdraw it',()=>draftDo(said,'Withdrawing…',async()=>{await api('job-search/drafts/runs/'+x.draft+'/withdraw',{},true);await loadDraft();return 'Withdrawn. It does not count.'}),'withdraw '+x.draft)),...draftSent(x)]
+ if(x.state==='waiting')return [el('p','A draft was asked for '+when+' and waits for the agents’ loop.'+(x.why?' '+dotted(x.why):'')),jobRowOf(jobButton('Withdraw it',()=>draftDo(said,'Withdrawing…',async()=>{await api('job-search/drafts/runs/'+x.draft+'/withdraw',{},true);return await loadDraft()===false?'Withdrawn. It does not count. The page could not be read again yet.':'Withdrawn. It does not count.'}),'withdraw '+x.draft)),...draftSent(x)]
  if(x.state==='asking')return [el('p','Claude is writing this draft now.'),...draftSent(x)]
  const by=el('p',(x.simulated?'Written by the pretend AI, only to try this out. Do not send it.':'Written by '+(x.answered_by||'Claude')+'.')+' From the resume '+resumeName(x.resume)+', '+when+'.'+(x.older?' You changed your facts since.':''))
  if(x.simulated)by.className='draftwarn'
@@ -83,9 +85,10 @@ function draftPiece(x,p){
  const row=el('div',''),said=drafts.box.said,key=x.draft+' '+p.n,text=el('p',draftFinal(p)||(p.yours?'Yours alone to answer. Nothing was drafted.':'Nothing was drafted.')),go=[];row.className='draftpiece'
  const settle=(t,words)=>draftDo(said,'Saving…',async()=>{let done
   try{done=await api('job-search/drafts/runs/'+x.draft+'/settle',{revision:x.revision,n:p.n,text:t})}
-  catch(e){if(e.status!==409)throw e;await loadDraft();throw Error('This draft was changed elsewhere. It is shown as it is now, and what you typed is kept. Press again if it still fits.')}
+  catch(e){if(e.status!==409)throw e;const read=await loadDraft();throw Error('This draft was changed elsewhere. '+(read===false?'It could not be read again yet.':'It is shown as it is now.')+' What you typed is kept.')}
   // Shown at once, so that a reading that fails cannot bring the older words back. Words typed meanwhile stay.
-  Object.assign(x,{revision:done.revision});Object.assign(p,{mine:t,settled:t!==null,ready:!!draftFinal({...p,mine:t})&&!draftFinal({...p,mine:t}).includes(GAP)&&(t!==null||!p.marks.length)})
+  // A reading during the save may have replaced both.
+  x=drafts.box.data.drafts.find(o=>o.draft===x.draft)||x;p=x.parts.find(o=>o.n===p.n)||p;x.revision=Math.max(x.revision,done.revision);Object.assign(p,{mine:t,settled:t!==null,ready:!!draftFinal({...p,mine:t})&&!draftFinal({...p,mine:t}).includes(GAP)&&(t!==null||!p.marks.length)})
   const more=t!==null&&drafts.typed.has(key)&&drafts.typed.get(key)!==t;if(!more)drafts.typed.delete(key)
   drafts.box.drawn='';drawDraft();const read=await loadDraft();return read===false?UNREAD:more?'Saved. What you typed meanwhile is not saved yet.':words})
  text.className=draftFinal(p)?'drafttext':'none'
@@ -153,8 +156,8 @@ function draftLimits(s){
  for(const [v,t] of [['sonnet','Claude Sonnet'],['opus','Claude Opus, uses more']])model.field.append(option(v,t));model.field.value=s.model;row.append(day,week,again,model)
  const read=()=>JSON.stringify([day,week,again,model].map(l=>l.field.value.trim())),save=jobButton('Save',()=>draftDo(said,'Saving…',async()=>{const v=[day,week,again].map(l=>l.field.value.trim());if(!v.every(x=>/^\d+$/.test(x)))throw Error('Write whole numbers.');try{f.revision=(await api('job-search/drafts/settings',{revision:f.revision,per_day:+v[0],per_week:+v[1],again:+v[2],model:model.field.value})).revision}
   catch(e){if(e.status===409){f.revision=(await api('job-search/drafts',undefined,false,15)).revision;throw Error('Drafting was changed elsewhere. Press Save to use these numbers.')}throw e}
-  f.first=JSON.stringify([...v,model.field.value]);return await loadDraftSettings()===false?UNREAD:'Saved.'}),'draft limits')
- const f={revision:s.revision,read,box:applyPart('How many drafts',row,el('p','Atlas asks for none unless more than half of your weekly allowance is left.'),said,jobRowOf(save))};f.first=read();return f
+  f.first=JSON.stringify([...v,model.field.value]);if(await loadDraftSettings()===false)return UNREAD;drafts.limits.said.textContent='Saved.';return 'Saved.'}),'draft limits')
+ const f={revision:s.revision,said,read,box:applyPart('How many drafts',row,el('p','Atlas asks for none unless more than half of your weekly allowance is left.'),said,jobRowOf(save))};f.first=read();return f
 }
 function forgetDrafts(){const asked=drafts.asked+1,reads=(drafts.reads||0)+1;drafts.box?.replaceChildren();drafts.settings?.replaceChildren();for(const k in drafts)delete drafts[k];Object.assign(drafts,{asked,reads,typed:new Map(),open:new Set()})}
 
