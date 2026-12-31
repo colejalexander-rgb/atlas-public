@@ -1,6 +1,6 @@
 # Universal UI/UX Design Standards
 
-*Last edited 29 December 2026.*
+*Last edited 30 December 2026.*
 
 ## Review a real decision first
 
@@ -9,6 +9,15 @@ Added by ChatGPT on 29 December 2026 as a check to run on each screen. Cole's ow
 Start the walkthrough on a phone. Can someone spot the next follow-up, see why a shift falls short, or tell whether a stopped task needs a retry? Put the action, data age and consequence together. Show unknown amounts as unknown. Keep the assumptions, arithmetic and source available on demand. On desktop, make side-by-side comparison easy.
 
 Repeat the same example with stale data and a failed refresh. Check that a person can recover without losing their place or accidentally repeating the action. Include the result and any difference from the original request in the review.
+
+## Orbit, Atlas's own look
+
+Cole chose this look on 30 December 2026 ([ORBIT-01](process/specs/ORBIT-01.md)). It overrides the directive below where the two differ, and only there.
+
+- Colors: near-black charcoal, one lavender for what is selected or in focus, mint, amber and red only for a state. Each has a light counterpart. The values stand once, at the top of `atlas/index.html`, and the pages that open on their own use the same ones.
+- Type: Segoe UI or the system's own, tabular figures, small Consolas for technical details. Corners are 9px on controls and 15px on panels.
+- The sections stand at the left with a symbol and a name, and fold to the symbols in an app. On a phone they are along the bottom.
+- Today alone may have a large heading, a serif accent and one moving drawing. The drawing is decoration: it can be paused, and it rests when the system asks for less motion.
 
 ## Cole's directive
 

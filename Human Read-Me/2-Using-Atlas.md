@@ -92,8 +92,8 @@ The second and third lines are needed only once. Leave the window open while you
 One section shows at a time. How you switch depends on the screen:
 
 - **On a phone,** Status, Services, Work and Home sit along the bottom of a practice copy, and **More** opens the other six. In the installed Atlas, Status, Apps, Development and, once a service is listed, Services sit there.
-- **On a computer,** all ten are in a menu on the left. **Hide menu** at the top gives the page more room, and Atlas remembers your choice in that browser.
-- **In between,** such as on a tablet, all ten are in a row.
+- **On a computer,** all ten are in a menu on the left. The small button beside the name folds the menu to its symbols, and Atlas remembers your choice in that browser. In an app the menu folds by itself. Press the name **Atlas** to go back to the first page.
+- **In between,** such as on a tablet, the menu on the left shows the symbols alone.
 
 ![Atlas on a wide desktop screen. The ten sections are in a menu on the left with Work selected. The top shows All reporting and healthy and the Stop all work button, with the Work section below.](images/atlas-desktop.png)
 

@@ -347,4 +347,4 @@ def try_it(req:Which,authorization:str|None=Header(None)):
 @router.get("/manifest.webmanifest")
 def manifest():
     """What the phone needs to keep Atlas on the Home Screen as an app of its own. Only then may it ring."""
-    return JSONResponse(dict(id="/",name="Atlas",short_name="Atlas",start_url="/",scope="/",display="standalone",background_color="#0d0f12",theme_color="#0d0f12"),media_type="application/manifest+json")
+    return JSONResponse(dict(id="/",name="Atlas",short_name="Atlas",start_url="/",scope="/",display="standalone",background_color="#0b0d14",theme_color="#0b0d14"),media_type="application/manifest+json")
