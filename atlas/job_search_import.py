@@ -274,7 +274,9 @@ def written(path,settings):
 def rarity_counts(copy,path):
     """Put into the settings file how rare each word is among the postings the older app rates by: active, each once."""
     path,settings,part = opened(path)
-    texts = (r[0] or "" for r in copy.c.execute("SELECT description FROM jobs WHERE active=1 AND duplicate_of IS NULL"))
+    listed = "FROM jobs WHERE active=1 AND duplicate_of IS NULL"
+    if copy.count(f"SELECT count(*) {listed} AND typeof(description) NOT IN ('text','null')"): raise Problem("The copy has a posting whose description is not text")
+    texts = (r[0] or "" for r in copy.c.execute("SELECT description "+listed))
     part["rarity"] = made = rating.rarity(texts); copy.unchanged(); written(path,settings)
     print(f"{made['postings']} postings counted, {len(made['words'])} different words kept. Any other word counts as standing in {made['other']}")
 def resume_counts(path,resumes,leave_out):
@@ -328,8 +330,8 @@ def compare(copy,given):
 def run(chosen):
     if (chosen.resume or chosen.leave_out) and not (chosen.settings and chosen.resume): raise Problem("--resume and --leave-out go with --settings, and --leave-out with --resume")
     if chosen.resume and not chosen.leave_out: raise Problem("Name the words that must not be counted, such as your name and town, with --leave-out")
-    if chosen.compare_ratings and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
-    if chosen.rarity and (not chosen.copy or chosen.url or chosen.compare_ratings): raise Problem("--rarity goes with a copy alone. Save the file afterwards with --settings and --url")
+    if chosen.compare_ratings is not None and (not chosen.copy or chosen.url): raise Problem("--compare-ratings goes with a copy, and without --url")
+    if chosen.rarity is not None and (not chosen.copy or chosen.url or chosen.compare_ratings is not None or chosen.update or chosen.replace_settings or chosen.replace_searches): raise Problem("--rarity goes with a copy alone. Save the file afterwards with --settings and --url")
     if chosen.searches:
         given = private_searches(chosen.searches)
         unread = {}
@@ -345,14 +347,14 @@ def run(chosen):
         if chosen.resume: resume_counts(chosen.settings,chosen.resume,chosen.leave_out or ())
         given = private_settings(chosen.settings); print("The settings are complete")
         if "rating" not in given: print("They have no rating part, so no posting will be rated")
-        elif {**given["rating"],"resumes":0}=={**posting.EXAMPLE["rating"],"resumes":0}: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
+        elif {**given["rating"],"resumes":0,"rarity":0}=={**posting.EXAMPLE["rating"],"resumes":0,"rarity":0}: print("Their rating part is the made-up example one, so postings would be rated by made-up words")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return
         client,token = reach(chosen.url)
         with client as http: print(save_settings(given,http,token,chosen.replace_settings))
         return
     with closing(Copy(chosen.copy)) as copy:
-        if chosen.rarity: return rarity_counts(copy,chosen.rarity)
-        if chosen.compare_ratings: return compare(copy,private_settings(chosen.compare_ratings))
+        if chosen.rarity is not None: return rarity_counts(copy,chosen.rarity)
+        if chosen.compare_ratings is not None: return compare(copy,private_settings(chosen.compare_ratings))
         print("To take: "+", ".join(f"{n} {kind}" for kind,n in copy.counts.items())+f". {copy.size:,} bytes in {copy.parts} parts. Every row was checked")
         print(f"The older app last wrote in this copy at {copy.as_of}")
         print("Left out:\n"+"\n".join(f"  {n} x {what}" for what,n in copy.left.items()))

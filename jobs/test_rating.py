@@ -123,7 +123,9 @@ class Rarity(unittest.TestCase):
         for bad in (None,[],{},dict(good,more=1),dict(good,postings=0),dict(good,postings=True),dict(good,postings="6"),dict(good,other=7),dict(good,other=-1),dict(good,other=1.5),dict(good,words=[]),dict(good,words={}),
             dict(good,words=dict(ferns=7)),dict(good,words=dict(ferns=0)),dict(good,words=dict(ferns=1.0)),dict(good,words={"Two words":1})):
             with self.subTest(bad), self.assertRaisesRegex(ValueError,"rating.rarity"): rating.check(changed(rarity=bad)["rating"])
-        with patch.object(rating,"MOST_WORDS",1), self.assertRaisesRegex(ValueError,"1 to 1 words"): rating.check(changed(rarity=good)["rating"])
+        many = ["qq"+"".join(chr(97+n//26**i%26) for i in range(4)) for n in range(20_001)]; made = rating.rarity([" ".join(many)])
+        self.assertEqual((20_000,1),(len(made["words"]),made["other"])); rating.check(changed(rarity=made)["rating"])
+        with self.assertRaisesRegex(ValueError,"1 to 20000 words"): rating.check(changed(rarity=dict(made,words=dict.fromkeys(many,1)))["rating"])
 
 class Resumes(unittest.TestCase):
     """RATE-6."""

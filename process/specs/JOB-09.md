@@ -49,9 +49,9 @@
 **Exclusions.** No change to a rule, a weight or a limit of the rating. No new table, route or outside request. No counts of real postings in Git.
 
 8. RATE-8. As rare as in the older app. The rating part may hold in how many postings of the older app each word stands, and of how many. With it, Atlas and RATE-7 weigh words by it and not by the postings Atlas holds. Without it, all is as in version 2. One that does not fit is refused with the reason, as the rest of the part is.
-9. RATE-9. Made on the owner's computer. A command counts the words in a finished copy of the older app and writes them into the private settings file, in one step or not at all. It keeps the 20,000 words that stand in the most postings, and one figure for all others, so that the settings stay small enough to save. It prints only how many postings and words it counted.
+9. RATE-9. Made on the owner's computer. A command counts the words in a finished copy of the older app, over every active posting that repeats no other, and writes them into the private settings file, in one step or not at all. It keeps the 20,000 words that stand in the most postings, and one figure for all others, so that the settings stay small enough to save. It prints only how many postings and words it counted.
 10. RATE-10. The older app's limits fit. The two limits of the rating's tiers may have a fraction.
 
 **Checks.** jobs/test_rating.py, atlas/test_job_search_import.py and atlas/test_job_rating.py. Before an update of the installed Atlas, RATE-7 runs on the owner's computer with the new counts, and at least 85 of 100 "apply" verdicts have to stay.
 
-**Rollback target.** Revert the implementation commit, after the settings were saved without the counts: an earlier version refuses a rating part that has them, and then rates nothing.
+**Rollback target.** Revert the implementation commit, then save the settings without the counts and with whole numbers in the tiers: an earlier version refuses a rating part that has either, and rates nothing until then.

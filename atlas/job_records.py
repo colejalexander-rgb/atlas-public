@@ -3,6 +3,7 @@
 Nothing here changes a value: a space at the end of a note stays. A problem names the record and the field, never what was in it.
 """
 import json, re
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -122,7 +123,7 @@ def date(text):
 def loaded(text):
     """JSON from the owner's own file. A name given twice is refused."""
     def once(pairs):
-        if len(found := dict(pairs))<len(pairs): raise ValueError("The file names a setting twice: "+", ".join(sorted({k for k,_ in pairs if sum(k==q for q,_ in pairs)>1})))
+        if len(found := dict(pairs))<len(pairs): raise ValueError("The file names a setting twice: "+", ".join(sorted(k for k,n in Counter(k for k,_ in pairs).items() if n>1)))
         return found
     try: return json.loads(text,object_pairs_hook=once)
     except json.JSONDecodeError as error: raise ValueError(f"The file is not JSON: line {error.lineno}, {error.msg}") from None
