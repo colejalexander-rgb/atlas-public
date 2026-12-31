@@ -63,7 +63,8 @@ class Claim(Rev):
     version:int|None=Field(default=None,ge=1)                     # which version of that agent does it
     can_yield:bool|None=None                                      # whether it can save its state and stop when asked
     brief:str|None=Field(default=None,pattern=r'^[0-9a-f]{16}$')    # the mark of the project, test and details that it read
-    added:ClassVar=("agent","version","can_yield","brief")
+    model:str|None=Field(default=None,min_length=1,max_length=80)     # the one it starts the program with, where the version names one
+    added:ClassVar=("agent","version","can_yield","brief","model")
 class Usage(Strict):
     model:str|None=Field(default=None,max_length=100)
     fresh_tokens:int|None=Field(default=None,ge=0)
@@ -114,7 +115,7 @@ def claim(req:Claim,authorization:str|None=Header(None)):
         c.execute("INSERT INTO worker_leases VALUES(?,?,?,?,?,?,?,?,?)",row)
         c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence,simulated,recorder,recorded_at,agent) VALUES(?,?,?,'running','Awaiting simulated adapter result',1,?,?,?)",(req.task_id,attempt,req.adapter if req.adapter in PROVIDERS else "script",actor,created,req.agent))
         workflow.pin(c,req.task_id,attempt); modes.claimed(c,row[0],req.can_yield)
-        if req.agent: versions.claimed(c,req.task_id,attempt,req.agent,req.version)
+        if req.agent: versions.claimed(c,req.task_id,attempt,req.agent,req.version,req.model)
         c.execute("UPDATE tasks SET revision=revision+1,status='running' WHERE id=?",(req.task_id,))
         return public(row)
     try: return mutate(authorization,"worker","claim",req,op)

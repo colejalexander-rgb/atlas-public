@@ -11,17 +11,22 @@ from services import Id
 
 router = APIRouter(prefix="/v1/crew")
 MOST = 100      # versions of one agent
-FIELDS = ("number","instructions","effort","note","at_epoch","model")
+FIELDS = ("number","instructions","effort","note","at_epoch")
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS agent_versions(agent TEXT NOT NULL, number INTEGER NOT NULL, instructions TEXT NOT NULL, effort TEXT NOT NULL,
         note TEXT, at_epoch REAL NOT NULL, PRIMARY KEY(agent,number))""")
-    add_columns(c,"agent_versions",model="TEXT")     # none is the provider's own choice
+    # In a table of its own, so that an older Atlas on the same database can still write versions. No row is the provider's own choice.
+    c.execute("CREATE TABLE IF NOT EXISTS version_models(agent TEXT NOT NULL, number INTEGER NOT NULL, model TEXT NOT NULL, PRIMARY KEY(agent,number))")
     add_columns(c,"crew",version="INTEGER")          # the one in use
     add_columns(c,"tasks",trial="INTEGER")           # the one this job tries
     add_columns(c,"attempts",version="INTEGER")      # the one an attempt was made with
 
 def known(c,agent,number): return bool(c.execute("SELECT 1 FROM agent_versions WHERE agent=? AND number=?",(agent,number)).fetchone())
+def model(c,agent,number): row = c.execute("SELECT model FROM version_models WHERE agent=? AND number=?",(agent,number)).fetchone(); return row and row[0]
+def same_model(c,agent,number,brought):
+    """A run counts for a version only when its worker starts the program with that version's model."""
+    if brought!=(chosen := model(c,agent,number)): fail(409,f"Version {number} works with the model {chosen}, and this worker "+(f"brought {brought}" if brought else "did not bring it. Update the worker") if chosen else "This agent has no model of its own now. Look again")
 def tried(c,agent,number):
     """Whether this version was tried at work or at checking. Each allows only its own kind, see claimed and checks.begin."""
     return opinions.given(c,agent,number) or worked(c,agent,number)
@@ -45,16 +50,16 @@ def start(c,actor,id,agent,trial):
     c.execute("UPDATE tasks SET trial=? WHERE id=?",(trial,id))
 def agree(now,brought):
     if brought!=now: fail(409,f"This agent works by {'version '+str(now) if now else 'the fixed words'} now, not by {'version '+str(brought) if brought else 'the fixed words'}. Look again")
-def claimed(c,id,number,agent,brought):
+def claimed(c,id,number,agent,brought,brought_model=None):
     """Keep the version with an attempt. The worker must bring the one that applies now."""
-    now = applies(c,id,agent); agree(now,brought)
+    now = applies(c,id,agent); agree(now,brought); same_model(c,agent,now,brought_model)
     if now and not worked(c,agent,now) and c.execute("SELECT trial IS NULL OR agent IS NOT ? FROM tasks WHERE id=?",(agent,id)).fetchone()[0]: fail(409,f"Version {now} was tried at checking only. Give it a trial job first")
     c.execute("UPDATE attempts SET version=? WHERE task=? AND number=?",(now,id,number))
 
 def show(c,agent,row):
     v = dict(zip(FIELDS,row)); n = v["number"]
     trials = [dict(task=t,status=s) for t,s in c.execute("SELECT id,status FROM tasks WHERE agent=? AND trial=? ORDER BY rowid",(agent,n))]
-    return dict(v,tried=tried(c,agent,n),worked=worked(c,agent,n),in_use=c.execute("SELECT version FROM crew WHERE id=?",(agent,)).fetchone()[0]==n,trials=trials,opinions=opinions.of(c,agent,n))
+    return dict(v,model=model(c,agent,n),tried=tried(c,agent,n),worked=worked(c,agent,n),in_use=c.execute("SELECT version FROM crew WHERE id=?",(agent,)).fetchone()[0]==n,trials=trials,opinions=opinions.of(c,agent,n))
 def rows(c,agent,number=None): return [show(c,agent,r) for r in c.execute(f"SELECT {','.join(FIELDS)} FROM agent_versions WHERE agent=? AND (? IS NULL OR number=?) ORDER BY number DESC",(agent,number,number)).fetchall()]
 
 class Write(Rev):
@@ -80,12 +85,13 @@ def write(id:Id,req:Write,authorization:str|None=Header(None)):
     text = briefs.lines(req.instructions)
     if screen.secret(req.instructions) or screen.secret(text) or screen.secret(req.note or ""): fail(422,screen.MESSAGE)
     if not text: fail(422,"Say how this agent works")
-    if req.model and not any(providers.fits(p,req.model) for p in providers.PROVIDERS): fail(422,"That is not a model's name that Atlas knows. Use a short name such as sonnet, or a full one")
     def op(c,actor):
         crew.current(c,id,req.revision)
+        if req.model and not any(providers.fits(p,req.model) for p in crew.places(crew.one(c,id)) if p in providers.PROVIDERS): fail(422,"That is not a model of this agent's provider. Use a short name such as sonnet, or a full one")
         n, = c.execute("SELECT coalesce(max(number),0)+1 FROM agent_versions WHERE agent=?",(id,)).fetchone()
         if n>MOST: fail(409,f"Atlas keeps at most {MOST} versions of an agent. Add a new agent instead")
-        c.execute("INSERT INTO agent_versions(agent,number,instructions,effort,note,at_epoch,model) VALUES(?,?,?,?,?,?,?)",(id,n,text,req.effort,screen.tidy(req.note or "") or None,core.now(),req.model))
+        c.execute("INSERT INTO agent_versions VALUES(?,?,?,?,?,?)",(id,n,text,req.effort,screen.tidy(req.note or "") or None,core.now()))
+        if req.model: c.execute("INSERT INTO version_models VALUES(?,?,?)",(id,n,req.model))
         c.execute("UPDATE crew SET revision=revision+1 WHERE id=?",(id,))
         return rows(c,id,n)[0]
     return mutate(authorization,"owner",f"crew:write:{id}",req,op)
