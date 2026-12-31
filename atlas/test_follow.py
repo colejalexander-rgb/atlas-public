@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
-import alerts, bank, follow, job_fetch, recovery, trial
+import alerts, auctions, bank, follow, job_fetch, recovery, trial
 A,B = "a"*40,"b"*40
 
 class Updates(ApiCase):
@@ -50,6 +50,7 @@ class Updates(ApiCase):
         self.sql("INSERT INTO chat_messages(id,chat,role,text,provider,model,state,at) VALUES('m','c','assistant','','p','m','writing',1)"); held("chat"); self.sql("DELETE FROM chat_messages")
         with patch.object(bank,"_running",bank._ends): held("bank")
         with patch.object(job_fetch,"_running",True): held("jobs")
+        with patch.object(auctions,"_running",True): held("auctions")
         follow.heard("/v1/ledger/import",False,("/v1/ledger/import",)); held("import"); self.clock += follow.SENDING
         self.assertTrue(self.tell()["free"])
     def test_a_game_and_stop_hold_back_only_what_nobody_asked_for(self):
@@ -63,6 +64,9 @@ class Updates(ApiCase):
         self.assertIsNone(self.tell(answered=asked["asked"])["pull"]); self.assertIsNone(self.tell()["pull"])
         self.ok("owner","updates/pull"); self.clock += follow.ASKED; self.assertIsNone(self.tell()["pull"])
         self.ok("owner","updates/pull"); self.ok("owner","updates/cancel"); self.assertIsNone(self.tell()["pull"])
+    def test_a_long_build_is_not_silence(self):
+        self.tell(step="preparing"); self.clock += 30*60; self.assertTrue(self.get("owner","updates")["listening"]); self.ok("owner","updates/pull")
+        self.tell(); self.clock += 11*60; self.assertFalse(self.get("owner","updates")["listening"]); self.refused(409,"owner","updates/pull")
     def test_what_is_accepted_counts_for_the_commit_that_was_shown(self):
         self.tell(holds=["data"]); self.refused(409,"owner","updates/pull",accept=["data"]); self.refused(409,"owner","updates/pull",commit=A,accept=["data"])
         self.ok("owner","updates/pull",commit=B,accept=["data"]); self.assertEqual((B,["data"]),(self.tell()["pull"]["commit"],self.tell()["pull"]["accept"]))
@@ -71,7 +75,7 @@ class Updates(ApiCase):
         told = [n for n in self.get("owner","overview")["alerts"]["notices"]]; self.assertEqual([[follow.WORDS["went-back"]]],[n["lines"] for n in told])
         self.assertEqual(1,len(self.sql("SELECT 1 FROM audit WHERE action='update:went-back'")))
         self.tell(last=dict(last,outcome="updated",why=None)); alerts.tick(); self.clock += alerts.SETTLE; alerts.tick()
-        self.assertEqual(["Atlas updated itself again"],self.get("owner","overview")["alerts"]["notices"][0]["lines"])
+        self.assertEqual(["The problem with the update is settled"],self.get("owner","overview")["alerts"]["notices"][0]["lines"])
     def test_words_from_outside_are_cleaned(self):
         self.tell(news=["Two\nlines\x1b[31m","","password = hunter2hunter2hunter2"]); self.assertEqual(["Two lines [31m"],self.get("owner","updates")["report"]["news"])
 

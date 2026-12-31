@@ -17,7 +17,7 @@ WEEK = fuel.WEEK
 Duty = Annotated[str,Field(min_length=1,max_length=400),AfterValidator(plain)]
 FIELDS = ("name","duty","part","provider","fallback","share_pct","topic")
 # What an agent works on. The owner chooses it, and a name never decides. An app's topic is named as its app. Recipes has no app yet.
-TOPICS = {"development":"Development","finance":"Finance","job-search":"Job Search","recipes":"Recipes","gigcheck":"GigCheck","burble":"Burble","resale":"Resale test"}
+TOPICS = {"development":"Development","finance":"Finance","job-search":"Job Search","recipes":"Recipes","gigcheck":"GigCheck","burble":"Burble","resale":"Income experiments"}
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS crew(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, name TEXT NOT NULL, duty TEXT NOT NULL, part TEXT NOT NULL,
