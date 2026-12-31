@@ -60,21 +60,21 @@ def save(data):
 
 def iso(t): return datetime.fromtimestamp(t,timezone.utc).isoformat()
 def lately(t): return isinstance(t,(int,float)) and core.now()-DAY<t<=core.now()+AHEAD
-def times(data):
-    """When the syncs of the last day began."""
-    given = data.get("times")
+def times(data,which="times"):
+    """When the syncs of the last day began, or with "more" when one of them had to ask again."""
+    given = data.get(which)
     return [t for t in given if lately(t)] if isinstance(given,list) else []
 def counted(data):
     """What of the day stays when the owner disconnects: how often Atlas asked."""
-    return dict(times=times(data),**(dict(wide=data["wide"]) if lately(data.get("wide")) else {}))
+    return dict(times=times(data),**(dict(more=more) if (more := times(data,"more")) else {}),**(dict(wide=data["wide"]) if lately(data.get("wide")) else {}))
 def tried(data):
     """The last syncs, the newest first: when, whether it worked, why not, and how many seconds it took."""
     given = data.get("tries")
     return [t for t in given if isinstance(t,dict)][:TRIES] if isinstance(given,list) else []
 def wait(data,first=False):
     """The time from which another sync may begin. first leaves out the pause between two."""
-    done = times(data)
-    return max(done[-1]+PAUSE if done and not first else 0, done[-A_DAY]+DAY if len(done)>=A_DAY else 0)
+    done = times(data); asked = sorted([*done,*times(data,"more")])
+    return max(done[-1]+PAUSE if done and not first else 0, asked[-A_DAY]+DAY if len(asked)>=A_DAY else 0)
 def status():
     data = load(); on = bool(data.get("access")); at = wait(data)
     return dict(connected=on,since=data.get("since"),last_good=data.get("last_good"),last_try=data.get("last_try"),tries=tried(data),
@@ -196,11 +196,11 @@ def further(result,start_day,at):
     except shape.Problem: return None      # apply() says what is wrong with the answer
     return bank_reads.further(answered,start_day,day(at),reads)
 def once_more(mine):
-    """Count another question of the sync under way. False if the owner disconnected or the day has had its share."""
+    """Count another question of the sync under way, apart from the syncs, which upkeep.py reads as tries. False if the owner disconnected or the day has had its share."""
     with _lock:
-        data = load(); done = times(data)
-        if mine!=_ends or len(done)>=A_DAY: return False
-        save({**data,"times":[*done,core.now()]}); return True
+        data = load(); more = times(data,"more")
+        if mine!=_ends or len(times(data))+len(more)>=A_DAY: return False
+        save({**data,"more":[*more,core.now()]}); return True
 def look_back(given,start_day,at,mine):
     """The second answer and None, or None and why there is none. Nothing at all if the owner disconnected or a day has not passed."""
     try:

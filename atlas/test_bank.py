@@ -220,7 +220,7 @@ class Onward(BankCase):
             with self.subTest(place):
                 tried = self.went(place); self.assertFalse(tried["ok"]); self.assertEqual(1,len(self.asked)); self.assertIn(says,tried["why"]); self.assertIn("(307)",tried["why"])
                 for private in (*SECRETS,BASIC.lower().strip("="),USER.lower(),"hush","Secret","?","://"): self.assertNotIn(private,tried["why"])
-                bank.save({k:v for k,v in bank.load().items() if k!="times"})
+                bank.save({k:v for k,v in bank.load().items() if k not in ("times","more")})
         self.assertEqual(before,self.records())
     def test_not_for_ever(self):
         """ONWARD-3 and ONWARD-4."""
@@ -232,10 +232,12 @@ class Onward(BankCase):
         for early in (self.WAITING,{**self.WAITING,**answer("-4.50","-9.00")},{**answer("-9.00"),"x-api-message":"Response NOT READY yet"}):
             self.then(after=httpx.Response(200,json=early)); self.assertIn("still getting",self.sync()["last_try"]["why"]); self.assertEqual(before,self.records())
     def test_each_question_counts_for_the_day(self):
-        path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; n = len(bank.times(bank.load()))
-        self.went(path,path); self.assertEqual(n+3,len(bank.times(bank.load())))
-        bank.save({**bank.load(),"times":[self.clock-1000]*(bank.A_DAY-2)})
-        self.assertIn("still getting",self.went(path,path)["why"]); self.assertEqual(2,len(self.asked)); self.assertEqual(bank.A_DAY,len(bank.times(bank.load())))
+        path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; held = lambda:tuple(len(bank.times(bank.load(),k)) for k in ("times","more")); n = held()[0]
+        self.went(path,path); self.assertEqual((n+1,2),held())      # one sync, which is one try for upkeep.py
+        first = self.clock-1000; bank.save({**bank.load(),"times":[first]*(bank.A_DAY-4)})
+        self.assertIn("still getting",self.went(path,path)["why"]); self.assertEqual(2,len(self.asked)); self.assertEqual((bank.A_DAY-3,3),held())
+        self.assertEqual(bank.iso(first+bank.DAY),self.bank()["sync_from"]); self.sync(429)
+        self.act("disconnect"); self.assertEqual((bank.A_DAY-3,3),held()); self.assertIn("20 times",self.connect(429)["detail"])
     def test_a_disconnect_in_the_pause_ends_it(self):
         path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; self.then(path,path); before = self.records(); self.clock += bank.PAUSE
         with patch.object(bank.time,"sleep",lambda s:self.http.post("/v1/bank/disconnect",headers={"Authorization":"Bearer "+self.tokens["owner"]},json={})): self.act("sync")
