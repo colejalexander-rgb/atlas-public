@@ -105,12 +105,13 @@ function drawFeatures(always){
   ...(growth.data.length?[]:[el('p','No feature is recorded yet.')]),...(owner&&!bare?[...(has('JOB-02')?[]:[action('Add the JOB-02 sample',()=>api('features/sample',{}))]),...(has('recipe-filters')?[]:[action('Add a made-up feature to follow',()=>api('features/walkthrough',{step:'start'}))])]:[]))
  if(held)[...featuresBox.querySelectorAll('button,summary')].find(n=>n.key===held)?.focus({preventScroll:true})
 }
-function forgetFeatures(){growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
+function dropFeatures(){growth.data=null;growth.drawn='';growth.asked++;growth.cards.clear();growth.here.clear();featuresBox.replaceChildren()}
+function forgetFeatures(){dropFeatures();growth.busy=0;opened.clear()}
 async function loadFeatures(){
  const current=session,mine=++growth.asked,old=()=>current!==session||mine!==growth.asked
  let d
  if(!featuresBox.children.length)featuresBox.replaceChildren(el('p','Loading features…'))
- try{d=await api('features',undefined,false,10)}catch(e){if(!old()){forgetFeatures();featuresBox.replaceChildren(el('p','Features are unavailable. '+e.message))}return}
+ try{d=await api('features',undefined,false,10)}catch(e){if(!old()){dropFeatures();featuresBox.replaceChildren(el('p','Features are unavailable. '+e.message))}return}
  if(old())return
  growth.data=d.features;drawFeatures()
 }

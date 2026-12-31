@@ -21,6 +21,8 @@ async function loadFin(){
  drawFin();showTag()
 }
 function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
+// Coming back to it: newer records come in, and what is typed in the search stays.
+function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
 function finDay(){drawBank();if(!document.hidden&&fin.shown&&fin.data?.records&&fin.day&&fin.day!==today())drawFin()}
 setInterval(finDay,60000);document.addEventListener('visibilitychange',finDay)

@@ -1,9 +1,11 @@
 let asks=0,drawn=0
-async function refresh(){
+// first: this one signs in, and says so.
+async function refresh(first){
  const current=session,asked=++asks,data=await api("overview",undefined,false,10)
  // Two refreshes can overlap. Only the newest one draws, or a list would appear twice.
  if(current!==session||asked<drawn)return
  drawn=asked
+ for(const p of document.querySelectorAll?.('.wrong')||[])p.remove()
  const old=()=>current!==session||drawn!==asked
  checks++   // a check still waiting is older than this
  overview=data;crew.tasks=data.tasks||[];readAt=new Date().toLocaleTimeString();failed='';moved=false
@@ -13,11 +15,10 @@ async function refresh(){
  showControls(data)
  ws.replaceChildren()
  daySeen(data);daily.money=null;ws.append(todayBox)
- let placed=0
  // Everything added since the last call belongs to this section.
- const place=name=>{const all=[...ws.children];for(const n of all.slice(placed)){n.section=name;n.hidden=name!==tab}placed=all.length}
+ const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)&&n.className!=='wrong'){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
- if(overview.alerts)ws.append(...alertView(overview.alerts,overview.status?.sources||[],can('owner')))
+ showNotices(data);ws.append(noticesBox)
  if(can('owner')){ws.append(pushBox);showPush()}
  if(overview.history?.length)ws.append(...historyView(overview.history))
  if(can('owner')&&!bare)ws.append(action('Send sample readings',sampleReadings))
@@ -75,7 +76,7 @@ async function refresh(){
  const newest=overview.tasks.filter(t=>t.status!=='cancelled').at(-1)
  if(moving)ws.append(action('Create sample task',()=>api('tasks',{title:'One follow-up per request'})),...(newest?[action('Create task that waits for the last one',()=>api('tasks',{title:'Follow-on work',needs:[newest.id],...(newest.workflow?{workflow:newest.workflow}:{})}))]:[]))
  const drawJob=(to,t,from)=>{
-  const waiting=t.blocked_by||[],spent=t.max_attempts!=null&&t.attempts>=t.max_attempts
+  const waiting=t.blocked_by||[],spent=t.max_attempts!=null&&t.attempts>=t.max_attempts,press=(text,work)=>{const n=action(text,work);n.key=t.id+' '+text;return n}
   const back=el('div','');back.task=t.id;to.append(taskRow(t,from),back)
   if(t.max_attempts!=null)to.append(el('p',t.attempts+' of '+t.max_attempts+' attempts used · up to '+many(t.max_seconds,'second')+' each'+(waiting.length?' · Waiting for '+waiting.join(', '):'')))
   if(t.workflow||t.inputs?.length)to.append(el('p',[t.workflow&&'Part of '+t.workflow,t.inputs?.length&&'Last try made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', which is out of date')).join(', ')].filter(Boolean).join(' · ')))
@@ -84,22 +85,22 @@ async function refresh(){
   if(t.ended_reason)to.append(el('p','Cancelled: '+t.ended_reason))
   for(const a of from.attempts)if(a.task===t.id&&a.has_result)to.append(resultView(a))
   if(moving&&!['accepted','cancelled'].includes(t.status)){
-   const stop=action('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
+   const stop=press('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
    stop.className=''
    to.append(stop)
   }
   if(can('owner')&&!overview.controls?.stopped&&t.status==='accepted'){
    const box=el('details','');box.append(el('summary','Open '+t.id+' again'),el('p','Takes back your acceptance, so it can be tried again. Jobs that were built on it have to be done again too. Other jobs stay as they are.'),
-    action('Take back and open again',()=>api('tasks/'+t.id+'/reopen',{revision:t.revision})))
+    press('Take back and open again',()=>api('tasks/'+t.id+'/reopen',{revision:t.revision})))
    to.append(box)
   }
-  if(can('owner')&&spent&&['ready','failed'].includes(t.status)&&t.max_attempts<20)to.append(action('Allow one more attempt',()=>api('tasks/'+t.id+'/limits',{revision:t.revision,max_attempts:t.max_attempts+1})))
+  if(can('owner')&&spent&&['ready','failed'].includes(t.status)&&t.max_attempts<20)to.append(press('Allow one more attempt',()=>api('tasks/'+t.id+'/limits',{revision:t.revision,max_attempts:t.max_attempts+1})))
   if(moving&&['ready','failed'].includes(t.status)&&!waiting.length&&!spent&&!t.held&&!t.waits){
    const attempt=(provider,outcome)=>api('tasks/'+t.id+'/attempt',{revision:t.revision,provider,outcome,evidence:'Scripted '+outcome+' sample',command:'sample button'})
-   to.append(action('Record sample failure',()=>attempt('codex','failed')),action('Record sample pass',()=>attempt('claude','passed')))
+   to.append(press('Record sample failure',()=>attempt('codex','failed')),press('Record sample pass',()=>attempt('claude','passed')))
   }
-  if(can('owner')&&t.held&&t.status==='failed')to.append(action('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
-  if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))to.append(action('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
+  if(can('owner')&&t.held&&t.status==='failed')to.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
+  if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))to.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
  }
  for(const t of byNeed(overview.tasks))drawJob(ws,t,overview)
  if(overview.older_tasks){
@@ -194,7 +195,13 @@ async function refresh(){
  ws.append(dnsBox)
  if(overview.dns&&!bare)ws.append(...dnsChanges(overview.dns,can('home'),can('owner'),data.approvals||[]))
  place('Network')
- await Promise.all([loadUpdates(),showTab(tab)])
+ ws.append(...recordsView(can('owner')))
+ place('Records')
+ // The page is whole, so the sign-in goes now. A section can wait up to a minute for an answer of its own.
+ const ready=showTab(tab)
+ signedIn(true);if(first)wm.textContent='Signed in to Atlas'
+ if(can('owner')&&passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
+ await Promise.all([loadUpdates(),ready])
  if(old())return
  if(can('worker'))try{
   const w=await api('workers/status')
@@ -206,18 +213,20 @@ async function refresh(){
  }catch{}
  if(old())return
  place('Work')
+}
+function recordsView(owner){
+ const current=session,out=[]
  if(overview.projects?.length){
-  ws.append(el('h2','Project index'),...overview.projects.map(p=>item(p.project,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString())))
+  out.push(el('h2','Project index'),...overview.projects.map(p=>item(p.project,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString())))
  }
- ws.append(el('h2','Shared notes'),...overview.memory.map(m=>{const n=item(m.project,'revision '+m.revision,m.note);n.classList?.add('note');return n}),...(overview.memory.length?[]:[el('p','No shared note is stored.')]),
-  el('h2','What was done'),el('p',many(overview.audit_count,'recorded event')+(can('owner')?'':'. Only the owner can read them')+'.'))
- place('Records')
- if(!can('owner'))return
+ out.push(el('h2','Shared notes'),...overview.memory.map(m=>{const n=item(m.project,'revision '+m.revision,m.note);n.classList?.add('note');return n}),...(overview.memory.length?[]:[el('p','No shared note is stored.')]),
+  el('h2','What was done'),el('p',many(overview.audit_count,'recorded event')+(owner?'':'. Only the owner can read them')+'.'))
+ if(!owner)return out
  const log=el('div',''),show=(text,kind)=>{const n=el('button',text);n.style.margin='4px 8px 4px 0';n.onclick=async()=>{
    try{const rows=await api('audit?kind='+kind);if(current===session)log.replaceChildren(...eventList(rows,kind))}
    catch(e){if(current===session)log.replaceChildren(el('p','The events are unavailable. '+e.message))}
  };return n}
- ws.append(show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),log)
+ out.push(show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),log)
  const people=el('div',''),list=el('button','List identities')
  list.style.margin='4px 8px 4px 0'
  list.onclick=async()=>{
@@ -229,7 +238,6 @@ async function refresh(){
    if(!rows.length)people.textContent='No identities issued.'
   }catch(e){if(current===session)wm.textContent=e.message}
  }
- ws.append(list,people,...signInForm(),...(passkeys.on?[devicesBox]:[]))
- if(passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
- place('Records')
+ if(!signInBox.children.length)signInBox.append(...signInForm())
+ return [...out,list,people,signInBox,...(passkeys.on?[devicesBox]:[])]
 }

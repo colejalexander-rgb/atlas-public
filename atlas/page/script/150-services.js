@@ -92,3 +92,4 @@ function serviceForm(known){
  }))
  return box
 }
+function forgetServices(){listed++;formFor='';servicesBox.replaceChildren();serviceFormBox.replaceChildren();histories.clear()}
