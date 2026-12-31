@@ -68,7 +68,7 @@ def read(site,cfg,web,settings,known,dropped):
     """(IDs listed, read in full, [(posting, decision, place)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
     IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
     if site in sources.REMOTE_BOARDS: found,whole,details = sources.REMOTE_BOARDS[site](cfg,web),False,{}
-    else: found,whole,details = sources.COMPANY[site](cfg,web)
+    else: found,whole,details = sources.COMPANY[sources.kind(cfg)](cfg,web)
     listed = {j.id for j in found}
     def judge(job):
         place = posting.where(job,settings)
@@ -82,9 +82,9 @@ def read(site,cfg,web,settings,known,dropped):
             g,place = judge(job)
             if job.id in details and (g.passed or g.read_posting):
                 if other := repeat(job,settings): same.append(other); continue
-                if asked==DETAILS or tried==2*DETAILS or tried>=DETAILS and web.source>=sources.MOST_SOURCE or cut: left += 1; continue
+                if asked==DETAILS or tried==2*DETAILS or sources.kind(cfg) in sources.FULL and web.source>sources.MOST_SOURCE-sources.SPARE or cut: left += 1; continue
                 tried += 1      # one that cannot be read does not take the place of one that can
-                try: job = sources.placed(sources.full(job,details[job.id],web),cfg.get("place"))
+                try: job = sources.placed(sources.full(job,details[job.id],web,sources.kind(cfg)),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
                 except (sources.Refused,sources.Limit) as error:
                     # Workday's list is read, so what was read counts and the rest wait for the next run (FETCH-10).
@@ -137,7 +137,7 @@ def apply(c,site,cfg,settings,listed,whole,new,out,same):
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
         key = posting.job_key(job,settings); first = lead(c,key)
         if first and first[1]: found(c,first[0]); continue      # the same job is listed already
-        row,rating = rows(job,g,place,key,first and first[0],now,site in sources.COMPANY)
+        row,rating = rows(job,g,place,key,first and first[0],now,site not in sources.REMOTE_BOARDS)
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
         add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); add(c,"ratings",rating); wrote(job.id,1)
@@ -312,7 +312,7 @@ def why(p,searches,read):
     when a site refused Atlas, or cannot tell, without the lists. That is no miss."""
     if p["near"] and not p["kept"]: return "local"      # only its list of local jobs, which Atlas does not rebuild
     site,keys = p["source"],[]
-    if site not in sources.COMPANY and site not in sources.REMOTE_BOARDS: return "site"
+    if site not in sources.COMPANY and site not in sources.REMOTE_BOARDS and not any(ats==site for _,ats,_ in planned(searches or dict(companies=[],remote_boards={}))): return "site"
     if not searches: return "unread"
     if site in sources.REMOTE_BOARDS:
         if site not in searches["remote_boards"]: return "site"

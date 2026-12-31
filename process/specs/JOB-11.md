@@ -26,3 +26,22 @@
 **Checks.** atlas/test_job_sites.py, with made-up employers and answers in the shape the older app's readers and tests describe. Real sites have to be read once before this counts as live.
 
 **Rollback target.** Revert the implementation commit. The fetched postings stay, and the employers count as not read again.
+
+## JOB-11 v2
+
+31 December 2026. **Waits for the owner's yes before it is merged**, because it loosens FETCH-3 of [JOB-07](JOB-07.md) for one kind of site. SITE-1 to SITE-6 and everything else in version 1 stay as they are.
+
+**Outcome.** An employer that runs its own PeopleSoft job search is read too. The owner names its address and the name its postings are kept under. Neither is in this repository.
+
+**What is loosened, and for this system only.** Such a search sits on the employer's own host, not at a vendor. Its short link redirects to the search, and the search works with cookies.
+
+**Exclusions.** No sign-in, no key, no browser. No other site may redirect or set cookies.
+
+**Affected files.** atlas/job_sites.py, atlas/job_sources.py, atlas/job_fetch.py, atlas/job_records.py and atlas/test_job_sites.py.
+
+7. SITE-7. One host. Atlas talks https only to the host in the owner's list, which must be a name without a port, not a number and not one of the usual names of a home network. Before each reading the name must lead to public addresses only. At most 5 redirects are followed for a page, each only when it stays on that host in https. Cookies are kept in memory for one reading, of the list or of one posting, sent to that host only and then forgotten.
+8. SITE-8. The owner's own name for the site. An entry with `system` set to `peoplesoft` keeps its postings under the name in `ats`, which may not be the name of a site Atlas already reads, nor stand for two sites. So a copy from the older app and a fetch bring one posting with one decision.
+
+**Known limit.** A name that changes where it leads between that check and the request is not caught. Only the owner's sign-in can save the lists, and the answers are only ever read as job postings.
+
+**Rollback target.** Revert the implementation commit. The employer counts as not read again, and its postings stay.

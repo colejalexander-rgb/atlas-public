@@ -226,7 +226,7 @@ class Reading(fetching.ApiCase):
         """SITE-6."""
         self.assertEqual([2080.0,26*2.0,24*2.0,60000.0,None,None,None],[job_sites.a_year(*p) for p in (("1","Per Hour"),(2,"Bi-Weekly"),(2,"Semi-Monthly"),(60000,""),(40.5,""),(40.5,"Per Shift"),(None,"Hour"))])
         self.assertEqual([60000,62400,78000,21.96*2080,None],[job_sites.icims_pay(p) for p in ("$5,000 per month","$1,200/week","$300 per day","USD $21.96/Hr.","DOE")])
-        self.assertEqual([95000,52000],[job_sites.icims_pay(p) for p in ("$95,000 paid bi-weekly","$52,000 40-hour week")])
+        self.assertEqual([95000,52000],[job_sites.icims_pay(p) for p in ("$95,000 paid bi-weekly","$52,000 40-hour week")]); self.assertIsNone(job_sites.icims_pay("$1,200.00 USD weekly"))
         self.sites.says = lambda url:dict(description=dict(role=FULL),payRangeDetails=[dict(rangeStart=5000,rangeEnd=6000,frequency="MONTHLY")]) if url.host=="api.rippling.com" else None
         self.ready(lists("rippling")); self.fetch(); self.assertEqual(60000,self.postings()[ident("rippling",1)]["salary_min"])
     def test_unreadable_ones_do_not_keep_the_others_waiting(self):
@@ -236,7 +236,7 @@ class Reading(fetching.ApiCase):
         with patch.object(job_fetch,"DETAILS",2): said = self.fetch()["sources"][0]
         self.assertEqual((2,2),(said["added"],said["skipped"]))
         self.sites.has["paylocity"] = [(n,f"Seed Packer {n}") for n in range(1,9)]; self.sites.says = lambda url:"<html>" if "/Details/" in url.path else None
-        with patch.object(job_fetch,"DETAILS",2),patch.object(sources,"MOST_SOURCE",3): said = self.fetch()["sources"][0]
+        with patch.object(job_fetch,"DETAILS",2),patch.object(sources,"MOST_SOURCE",8): said = self.fetch()["sources"][0]
         self.assertEqual((True,2,4),(said["ok"],said["skipped"],said["waiting"]),"The limit on requests is not run into")
     def test_many_search_words(self):
         self.sites.has["oracle"] = [(n,"Seed Packer") for n in range(600)]; self.read("oracle",lambda url:None,search=[f"seed {n}" for n in range(30)]); self.assertEqual(90,len(self.sites.asked))
@@ -254,5 +254,72 @@ class Reading(fetching.ApiCase):
                 except sources.BAD: pass
         self.assertLess(time.perf_counter()-started,60)
 def html_once(text): return text.replace("&amp;","&")
+
+class Slips:
+    """Stands in for a PeopleSoft search: a short link, a redirect, a cookie, and a "more" that adds to the list."""
+    SEARCH = "https://jobs.sampletown.gov/psc/CAREERS/x.GBL"
+    def __init__(self,rows,size=2): self.rows,self.size,self.asked,self.leads = rows,size,[],self.SEARCH+"?Page=1"
+    def shown(self,upto):
+        cell = lambda name,n,v:f"<span class='ps_box-value' id='{name}${n}'>{v}</span>"
+        return (f"<html><input type='hidden' name='ICStateNum' id='ICStateNum' value='2' /><input type='hidden' name='ICSID' id='ICSID' value='a&amp;b' /><span>{len(self.rows)} rows</span>"
+            +"".join(cell("SCH_JOB_TITLE",n,t)+cell("HRS_APP_JBSCH_I_HRS_JOB_OPENING_ID",n,i)+cell("LOCATION",n,"Exampleton")+(cell("HRS_BU_DESCR",n,"Parks") if n else "")+cell("SCH_OPENED",n,"12/20/2026") for n,(i,t) in enumerate(self.rows[:upto])))
+    def __call__(self,r):
+        self.asked.append(r); url = str(r.url); say = lambda code,text="",**h:httpx.Response(code,headers=h,stream=httpx.ByteStream(text.encode()))
+        if url.endswith("/77"): return say(302,Location=self.leads,**{"Set-Cookie":"PS=1; Path=/; Secure"})
+        if "x.GBL" not in url: return say(200,f"<script>Introduction</script><p>Menu</p><p>Introduction</p>{FULL}")
+        if r.headers.get("cookie")!="PS=1": return say(200,"<html>Your session has ended")
+        if r.method=="GET": return say(200,self.shown(self.size))
+        said = urllib.parse.parse_qs(r.content.decode()); assert (said["ICAction"],said["ICSID"])==(["HRS_AGNT_RSLT_I$hdown$0"],["a&b"])
+        return say(200,self.shown((int(said["ICStateNum"][0]))*self.size))
+class OwnHost(Reading):
+    """JOB-11 v2. The name its postings are kept under is the owner's own."""
+    ENTRY = dict(name="Sampletown",ats="town_jobs",system="peoplesoft",url="https://jobs.sampletown.gov/77",state="OH")
+    def setUp(self):
+        super().setUp(); self.town(5); p = patch.object(job_sites.socket,"getaddrinfo",lambda *a,**k:[(0,0,0,"",(self.ip,443))]); self.ip = "8.8.8.8"; p.start(); self.addCleanup(p.stop)
+    def town(self,n):
+        self.at = Slips([(str(900+k),"Seed Packer "+"I"*(k+1)) for k in range(n)]); p = patch.object(sources,"TRANSPORT",httpx.MockTransport(self.at)); p.start(); self.addCleanup(p.stop)
+    def lists(self,**change): return dict(companies=[dict(self.ENTRY,**change)],remote_boards={})
+    def test_read(self):
+        """SITE-7 and SITE-8."""
+        self.ready(self.lists()); said = self.fetch()["sources"][0]; self.assertEqual((True,5,0,"Sampletown (town_jobs)"),tuple(said[k] for k in ("ok","added","skipped","name")),said)
+        id = hashlib.sha1(b"town_jobs:900").hexdigest()[:12]; got = self.postings()[id]
+        self.assertEqual(("town_jobs","900","https://jobs.sampletown.gov/900","Exampleton, OH","2026-12-20","live_in_feed"),tuple(got[k] for k in ("source","external_id","url","location","posted_at","link_status")))
+        texts = [self.get("owner","job-search/postings/"+i)["posting"]["text"] for i in self.postings()]
+        self.assertEqual([1,4],[sum(t.startswith(x) for t in texts) for x in ("Introduction","Department: Parks")]); self.assertIn(PACK,texts[0]); self.assertNotIn("Menu",texts[0])
+        self.assertEqual({"jobs.sampletown.gov"},{r.url.host for r in self.at.asked}); self.assertEqual([None]*5,[r.headers.get("cookie") for r in self.at.asked if r.url.path[1:].startswith("90")],"Cookies end with the list")
+        self.town(4); self.assertEqual(1,self.fetch()["sources"][0]["closed"])
+        self.assertEqual({},self.get("owner","job-search/fetch")["lists"]["unread"])
+    def test_it_never_leaves_its_host(self):
+        """SITE-7."""
+        self.ready(self.lists())
+        for to in ("https://elsewhere.example.invalid/x.GBL","http://jobs.sampletown.gov/psc/x.GBL","//elsewhere.example.invalid/","https://jobs.sampletown.gov:444/x.GBL","https://jobs.sampletown.gov/77"):
+            self.at.leads,self.at.asked = to,[]; said = self.fetch()["sources"][0]
+            self.assertEqual((False,"sent Atlas to another address"),(said["ok"],said["why"])); self.assertEqual({("https","jobs.sampletown.gov",None)},{(r.url.scheme,r.url.host,r.url.port) for r in self.at.asked}); self.assertLess(len(self.at.asked),7)
+    def test_a_list_that_ends_early(self):
+        """SITE-4."""
+        self.at.shown = lambda upto,real=self.at.shown:real(2); e = job_records.searches(json.dumps(self.lists()))["companies"][0]
+        found,whole,_ = sources.COMPANY["peoplesoft"](e,sources.Web(1e6)); self.assertEqual((2,False),(len(found),whole))
+    def test_the_largest_count(self):
+        """SITE-4."""
+        for says in ("Showing 2 rows of ","1,002 rows "):
+            self.at.shown = lambda upto,real=Slips.shown:says+real(self.at,2); e = job_records.searches(json.dumps(self.lists()))["companies"][0]
+            self.assertFalse(sources.COMPANY["peoplesoft"](e,sources.Web(1e6))[1])
+    def test_a_name_that_leads_home(self):
+        """SITE-7."""
+        self.ready(self.lists())
+        for self.ip in ("192.0.2.7","127.0.0.1","::1","fe80::1%eth0"): self.assertEqual("is not at a public address",self.fetch()["sources"][0]["why"])
+        self.assertEqual([],self.at.asked)
+    def test_one_name_for_two_sites(self):
+        """SITE-8."""
+        s = self.lists(); s["companies"].append(dict(self.ENTRY,name="Othertown",url="https://jobs.othertown.gov/77"))
+        with self.assertRaisesRegex(ValueError,r"^companies\.2\.ats"): job_records.searches(json.dumps(s))
+    def test_only_a_public_host(self):
+        """SITE-7."""
+        for url in ("http://jobs.sampletown.gov/77","https://localhost/77","https://atlas.internal/77","https://box.tail1.ts"+".net/77","https://nas.fritz.box/77","https://127.0.0.1.nip.io/77","https://192.0.2.7/77","https://jobs.sampletown.gov:444/77","https://jobs.sampletown.gov/x?77","https://nas.local/77",None):
+            with self.assertRaisesRegex(ValueError,r"^companies\.1\.url"): job_records.searches(json.dumps(self.lists(url=url)))
+        for change in (dict(ats="greenhouse"),dict(system="other")):
+            with self.assertRaisesRegex(ValueError,r"^companies\.1\.system"): job_records.searches(json.dumps(self.lists(**change)))
+for name in dir(Reading):
+    if name.startswith("test_") and name not in vars(OwnHost): setattr(OwnHost,name,None)      # they run once, above
 
 if __name__=="__main__": unittest.main()
