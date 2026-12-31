@@ -2,17 +2,16 @@
 const outcome={}
 const RESULTWAYS={source:'By where the job came from',resume:'By the resume you sent',soon:'By how soon you applied',family:'By the kind of work'}
 const RESULTLIMITS=['pay','too_senior','location','experience']
-function openResults(){const from=jobs.view;turnJobs('results');if(from!=='results')outcome.from=from;loadResults();jobFocus()}
-function resultBox(){if(!outcome.box){outcome.box=el('div','');outcome.box.className='jobresults';outcome.box.append(resultBack(),jobTitle('What gets answers'),el('p','Adding it up…'))}return outcome.box}
-const resultBack=()=>jobButton('Back',()=>{turnJobs(outcome.from||'applied');jobFocus()},'results back')
+const resultTitle=t=>{const h=el('h3',t);h.tabIndex=-1;h.key='results';return h}
+function resultBox(){if(!outcome.box){outcome.box=el('div','');outcome.box.className='jobresults';outcome.box.append(resultTitle('What gets answers'),el('p','Adding it up…'))}return outcome.box}
 async function loadResults(){
  const current=session,mine=outcome.asked=(outcome.asked||0)+1,box=resultBox(),began=new Date();began.setHours(0,0,0,0);const utc=d=>encodeURIComponent(d.toISOString().slice(0,19)+'+00:00'),weeks=[6,13,20,27].map(n=>'&week='+utc(new Date(began.getFullYear(),began.getMonth(),began.getDate()-n))).join('');let d,lost=''
  try{d=await api('job-search/results?day='+today()+'&since='+utc(began)+weeks,undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||mine!==outcome.asked)return
  if(!lost)outcome.data=d
  const held=box.contains(document.activeElement)&&document.activeElement.key,again=lost?[el('p',(outcome.data?'Not updated. ':'This could not be read. ')+lost),jobButton('Try again',loadResults,'again')]:[]
- box.replaceChildren(resultBack(),...(outcome.data?[jobTitle(resultHead(outcome.data)),...again,...resultParts(outcome.data)]:[jobTitle('What gets answers'),...again]))
- if(held)([...box.querySelectorAll('button,h3')].find(n=>n.key===held)||box.querySelector('.jobtitle')).focus({preventScroll:true})
+ box.replaceChildren(...(outcome.data?[resultTitle('What gets answers'),el('p',resultHead(outcome.data)),...again,...resultParts(outcome.data)]:[resultTitle('What gets answers'),...again]))
+ if(held)([...box.querySelectorAll('button,h3')].find(n=>n.key===held)||box.querySelector('h3')).focus({preventScroll:true})
 }
 const resultName=(key,name)=>key==='resume'?(name?resumeName(name):'Not noted'):key==='family'?(name?resumeName(name):'Not known'):name
 function resultHead(d){
@@ -37,7 +36,7 @@ function resultWeeks(d){
 }
 function resultLearn(d){
  const out=[]
- if(d.refused.length){const u=el('ul','');u.append(...d.refused.map(([k,n])=>el('li',REFUSED[k]+': '+many(n,'job'))));out.push(jobCard('Why you said no',el('p','Your reasons of the last 90 days, without closed jobs and “Something else”.'),u,...(d.refused.some(([k])=>RESULTLIMITS.includes(k))?[el('p','With tighter limits such jobs are no longer picked for you.'),jobRowOf(jobButton('Change your limits',openLimits,'limits'))]:[])))}
+ if(d.refused.length){const u=el('ul','');u.append(...d.refused.map(([k,n])=>el('li',REFUSED[k]+': '+many(n,'job'))));out.push(jobCard('Why you said no',el('p','Your reasons of the last 90 days, without closed jobs and “Something else”.'),u,...(d.refused.some(([k])=>RESULTLIMITS.includes(k))?[el('p','With tighter limits such jobs are no longer picked for you.'),jobRowOf(jobButton('Change your limits',()=>openJobSettings('limits'),'limits'))]:[])))}
  if(d.skills.length){const u=el('ul','');u.append(...d.skills.map(([w,n])=>el('li',w+': '+many(n,'job'))));out.push(jobCard('What good jobs ask for',el('p','Of '+many(d.compared,'good match','good matches')+' found in the last 90 days, these ask for something your resumes do not say. If you have it, add it to your resume.'),u))}
  return out
 }

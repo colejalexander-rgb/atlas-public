@@ -251,6 +251,25 @@ def rate_found(only=None):
                 c.execute(f"UPDATE job_ratings SET {','.join(n+'=?' for n in values)},scored_at=? WHERE id=? AND id IN (SELECT id FROM job_fetched WHERE added=1)",(*values.values(),moment(),id))
     if not failed and only is None:
         with store() as c: keep(c,{**state(c),"rated":basis})
+def as_job(c,held):
+    """A posting that is held, as the rules read it. Without its age: it was young enough when it was found."""
+    text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
+    return posting.Job(*(held[k] or "" for k in ("source","external_id","company","title","url","location")),description=text[0] if text else "",work_mode_hint=held["work_mode_hint"],**{k:held[k] for k in ("salary_min","salary_max","salary_text")})
+def drive_again():
+    """Give what Atlas's fetch added and no copy holds the drive of today's settings, once after those changed (JOB-26). No rule is asked, so a job
+    that is too far now says so too, and nothing is dropped for good."""
+    with store() as c:
+        revision,settings,_ = job_store.saved(c)
+        if not settings or state(c).get("driven")==revision: return
+        ids = [id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")]
+    for start in range(0,len(ids),BATCH):
+        with store() as c:
+            for id in ids[start:start+BATCH]:
+                if not c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone() or not (held := job_store.held(c,"postings",id)): continue      # a copy took it over
+                try: place = posting.where(as_job(c,held),settings)
+                except Exception as error: print("Job drive failed:",type(error).__name__,file=sys.stderr); continue      # the others still get theirs
+                c.execute("UPDATE job_ratings SET bucket=?,loc_note=?,commute_min=? WHERE id=?",(place.bucket,place.note,place.minutes,id)); c.execute("UPDATE job_locals SET commute_min=? WHERE id=?",(place.minutes,id))
+    with store() as c: keep(c,{**state(c),"driven":revision})
 def rate_near():
     """Judge the local jobs that Atlas's fetch added and no copy holds again, once after the settings changed (JOB-22). One that would now be dropped
     keeps its last rating, and one that the main rules now keep goes to the main list."""
@@ -262,9 +281,7 @@ def rate_near():
         with store() as c:
             for id in ids[start:start+BATCH]:
                 if not c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone() or not (held := job_store.held(c,"postings",id)): continue      # a copy took it over
-                text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
-                job = posting.Job(*(held[k] or "" for k in ("source","external_id","company","title","url","location")),description=text[0] if text else "",work_mode_hint=held["work_mode_hint"],**{k:held[k] for k in ("salary_min","salary_max","salary_text")})      # without its age: it was young enough when it was found
-                place,now = posting.where(job,settings),datetime.fromtimestamp(core.now(),timezone.utc); g = gate.gate(job,settings,place,now)
+                job = as_job(c,held); place,now = posting.where(job,settings),datetime.fromtimestamp(core.now(),timezone.utc); g = gate.gate(job,settings,place,now)
                 if g.passed: job_store.put(c,"locals",id,None); job_store.put(c,"ratings",id,rows(job,g,place,None,None,moment(),False)[1])      # rate_found rates it next
                 elif near := local.judge(job,place,settings,now): job_store.put(c,"locals",id,job_records.checked("locals",dict(near,id=id,scored_at=moment())))
     with store() as c: keep(c,{**state(c),"rated_near":revision})
@@ -308,7 +325,7 @@ def ask_all(web):
             keep(c,data)
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
-    makes_near = "local" in settings and not local.problem(settings); data["near_since"] = (data.get("near_since") or moment()) if makes_near else None      # for the comparison
+    makes_near = "local" in settings and not local.problem(settings) and bool(settings["local"]["kinds"].keys()-{*settings["local"]["off"]}); data["near_since"] = (data.get("near_since") or moment()) if makes_near else None      # for the comparison
     web.slow = left_alone(data); results,added = [],0
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
@@ -367,7 +384,7 @@ def ask_all(web):
         try:
             with store() as c: remember(c,data)
         except Exception as error: print("Job fetch notes not stored:",type(error).__name__,file=sys.stderr)      # the next source stores them too, or the end
-    for rate in (rate_near,rate_found):
+    for rate in (drive_again,rate_near,rate_found):
         try: rate()
         except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
     with store() as c:

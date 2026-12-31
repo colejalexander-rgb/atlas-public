@@ -57,12 +57,37 @@ def weaker(files,first,start,second,far,today,reads):
     given = lambda result:{id:{r["id"] for r in rows if not bank_merge.truthy(r.get("pending"))} for id,_,rows in bank_merge.answer(result)}
     one,two = given(first),given(second)
     return any(id not in two or rows-two[id] for id,rows in one.items())
-def reach(result,start):
-    """The day this answer goes back to. One with a notice about the whole of it may have been shortened by the bank."""
-    if not general(result): return start
-    days = [d for _,_,rows in bank_merge.answer(result) for r in rows if (d := bank_merge.day(r.get("posted"),timezone.utc))]
-    oldest = min(days,default=start)
-    return oldest if oldest>back(date.fromisoformat(start),-SPARE) else start
+def reach(files,result,start,answered):
+    """The day the longer answer goes back to. The bank may have shortened it. It says so in a notice about the whole of it, or
+    rows from before its oldest one are held here and it lacks them all. Only the accounts in answered count: Atlas does not
+    check the rows of one that is left out or of an unknown kind."""
+    oldest = min((d for id,_,rows in bank_merge.answer(result) if id in answered for r in rows if (d := bank_merge.day(r.get("posted"),timezone.utc))),default=start)
+    if oldest<=back(date.fromisoformat(start),-SPARE): return start
+    held = ((files.get(RECORDS) or {}).get("transactions") or {}).values()
+    lacks = any(r.get("source")=="simplefin" and r.get("status")!="pending" and r.get("accountId") in answered and start<=(real(r.get("postedAt")) or r["date"])<oldest for r in held)
+    return oldest if general(result) or lacks else start
+def hole(rows):
+    """The days between one account's oldest row in the longer answer and the row Atlas holds before it, as (from, to). None if
+    the account has had such a pause before. rows are its posted ones: (day, source, whether the answer has it)."""
+    first = min((d for d,_,sent in rows if sent),default=None)
+    older,days = [d for d,_,_ in rows if first and d<first],{d for d,_,_ in rows}
+    if len(days)<5 or not older: return None
+    pauses,far = [10],lambda a,b:(date.fromisoformat(b)-date.fromisoformat(a)).days
+    for source in {s for _,s,_ in rows}:      # between the end of an import and the start of the feed is no pause
+        mine = sorted({d for d,s,_ in rows if s==source})
+        pauses += [far(a,b) for a,b in zip(mine,mine[1:]) if b!=first]
+    return (max(older),first) if far(max(older),first)>max(pauses) else None
+def missing(last,given,rows,longer):
+    """The days that an account now lacks, as [from, to], or None. last is the day it was read before, given the day the answer
+    goes back to."""
+    none = hole(rows) if longer else None
+    if last and last<given:
+        # Rows may have come since, with a problem of the bank or in a shorter answer. The longest stretch without one is named.
+        begin,since = min((d for d,_,sent in rows if sent),default=given),{d for d,source,_ in rows if source=="simplefin" and d>last}
+        end = none[1] if none and none[1]>given else max(given,begin) if none and none[0]<=last or any(d<given for d in since) else given
+        days = [last,*sorted(d for d in since if d<end),end]
+        return list(max(zip(days,days[1:]),key=lambda p:date.fromisoformat(p[1])-date.fromisoformat(p[0])))
+    if none and max(none[0],last or "")<none[1]: return [max(none[0],last or ""),none[1]]
 def joins(entry,start,today,given=None):
     """Whether an answer from this day on leaves nothing out that Atlas could still ask for. given is a later day from which
     the bank really answered. An account never read in full, or not for longer than can be asked for, is not asked for again."""
@@ -83,7 +108,10 @@ def settle(before,after,result,answered,start,today,reads,given,left=(),double=(
     """The days to keep once an answer is merged, what to tell the owner, and the lists of what was not added."""
     was,now = ((files.get(RECORDS) or {}).get("accounts") or {} for files in (before,after))
     waiting,types = after[RECORDS].get("unsupportedAccounts") or {},bank_merge.chosen(after)
-    sent = {id for id,_,_ in bank_merge.answer(result)}
+    sent = {id:{f"{id}:{r['id']}" for r in rows} for id,_,rows in bank_merge.answer(result)}
+    posted = {}
+    for k,r in after[RECORDS]["transactions"].items():
+        if r.get("status")!="pending": posted.setdefault(r.get("accountId"),{})[k] = r
     working = {now[id].get("connectionId") for id in answered if id in now}-{None,""}
     this,oldest,kept,said,lists,until = today.isoformat(),back(today,FARTHEST),{},[],[],back(today,SAID)
     for id,account in now.items():
@@ -93,7 +121,8 @@ def settle(before,after,result,answered,start,today,reads,given,left=(),double=(
         if types.get(id)=="ignore" or id in waiting: pass
         elif id in answered and joins(entry,start,today,given):
             last = last or real(was.get(id,{}).get("updatedAt"))
-            if last and last<given: entry["gap"] = [last,given,this]
+            rows = [(r["date"],r.get("source"),k in sent[id]) for k,r in posted.get(id,{}).items()]+[(new["date"],"simplefin",True) for a,_,new,_ in left if a==id]
+            if lacks := missing(last,given,rows,start<back(today,USUAL)): entry["gap"] = [*lacks,this]
             entry["read"] = this; entry.pop("seen",None)
         elif id in answered: said.append(f"{name}: transactions from before {spoken(given)} may be missing. Atlas asks for them again, once a day")
         elif not last:

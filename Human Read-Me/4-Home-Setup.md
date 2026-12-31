@@ -33,15 +33,17 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 
 ## Getting a newer version
 
-What is merged on GitHub does not reach your desktop by itself. An assistant installs it there after your yes:
+A small program on your desktop brings what is merged on GitHub, once all of GitHub's tests have passed. It does so by itself while nobody uses Atlas, or when you press **Pull from main** on the Development page.
 
-1. You get a list of what changes, what starts by itself afterwards and how to go back.
-2. A backup is made just before, and the new version is tried on a copy of your data.
-3. Atlas is away for about half a minute. Your records stay as they are.
+1. A backup is made just before, and the new version is tried on a copy of your data.
+2. Atlas is away for about half a minute. Your records stay as they are.
+3. If the new version does not work, the version before comes back.
+
+A version that changes your data, Atlas's settings or a program on the computer never comes by itself. The page names which of the three it is and waits for your press.
 
 Going back means the older version together with that backup, so anything recorded since is lost. It also signs out your devices and the limited sign-ins.
 
-A small program that does this at the press of a button, or by itself while nobody uses Atlas, is built. It is not installed, and installing it and letting it run by itself each need your yes. [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main) has the details.
+The steps by hand and the switch are in [HOST.md section 13](../HOST.md#13-stay-on-the-newest-main).
 
 ## Bring back one app
 
