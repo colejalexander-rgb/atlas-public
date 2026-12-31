@@ -32,7 +32,7 @@ With `--gate atlas-gate` a provider's program in that container also gets a gate
 
 The real Claude Code program can be rehearsed the same way, without an account ([GATE-02](../process/specs/GATE-02.md)). `docker build -f atlas/box-claude.Dockerfile -t atlas-box-claude .` puts one pinned version into a sandbox image, and `test_gate.py` then runs it through a whole turn against a stand-in that plays Anthropic. Nothing is switched on by that.
 
-Claude's own program can also be given one job for real ([GATE-03](../process/specs/GATE-03.md)): `isolated.py` with `--box atlas-box-claude --gate atlas-gate --provider claude` and neither `--fake` nor `--stand-in`. That works only on a computer where the owner has put a subscription's sign-in into the gateway's folder and made the Docker network `atlas-gate-out` by hand. Without both, nothing starts. A paid key in the file is refused, the loop never does this, and Codex's program cannot run at all. [ACTIVATION.md](ACTIVATION.md) has the steps and what to check first.
+Claude's own program can also be given one job for real ([GATE-03](../process/specs/GATE-03.md)): `isolated.py` with `--box atlas-box-claude --gate atlas-gate --provider claude` and neither `--fake` nor `--stand-in`. That works only on a computer where the owner has put a subscription's sign-in into the gateway's folder and made the Docker network `atlas-gate-out` by hand. Without both, nothing starts. An ordinary paid key in the file is refused, the loop never does this, and Codex's program cannot run at all. [ACTIVATION.md](ACTIVATION.md) has the steps and what to check first.
 
     python sample_work.py make /tmp/sample-repo
     ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \

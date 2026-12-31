@@ -136,6 +136,10 @@ class Deciding(unittest.TestCase):
             self.assertRaisesRegex(providers.Off,"switched off",gate.Gate,GATE,off,LIKE_REAL)
         self.assertRaisesRegex(providers.Off,"only a made-up sign-in",gate.Gate,GATE,claude,LIKE_REAL,dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"))      # and a stand-in never gets one that looks real
         with patch.dict(os.environ,{"CLAUDE_CODE_OAUTH_TOKEN":"x"}): self.assertRaisesRegex(providers.Off,"belongs in its file",gate.Gate,GATE,claude,LIKE_REAL)
+        for empty in ({},[],"",0,False,{"network":"n"}):      # a stand-in that is named but empty or broken is refused with either kind of sign-in. It never counts as none
+            for signed in (LIKE_REAL,SIGN_IN):
+                with self.subTest(empty=empty,signed=signed[:8]): self.assertRaises(providers.Off,gate.Gate,GATE,claude,signed,empty)
+        self.assertRaisesRegex(Exception,"names nothing",isolated.named,"null"); self.assertEqual(isolated.named("{}"),{})      # an option that is given never means "none"
         g = gate.Gate(GATE,dataclasses.replace(claude,out="atlas-gate-out-that-nobody-made"),LIKE_REAL); self.assertIsNone(g.pretend); self.assertNotIn(LIKE_REAL,json.dumps(g.env))
         if READY:      # Atlas makes no network. Where the owner has made none, nothing starts and nothing is left
             self.assertRaisesRegex(providers.Off,"docker network create atlas-gate-out-that-nobody-made",g.__enter__); self.assertEqual(left(),[])
@@ -432,8 +436,16 @@ class Working(Standing,Worker):
             for why,more,keys in (("only in a sandbox with a gateway",(),None),("only in a sandbox with a gateway",("--box",CLAUDE),None),("needs --box and --provider",("--gate",GATE),None),
                                   ("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/paid"),("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/made-up")):
                 with self.subTest(why=why,more=more): r = self.start(*more,keys=keys); self.assertNotEqual(r.returncode,0); self.assertIn(why,r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
+            # A stand-in or a made-up program that is named as nothing or as an empty thing starts nothing either, whatever the file holds
+            Path(t,"like-real").mkdir(mode=0o700); Path(t,"like-real","claude").write_text(LIKE_REAL); Path(t,"like-real","claude").chmod(0o600)
+            for keys in (t+"/like-real",None):
+                given,nothing = "A stand-in is given as its network","null names nothing"      # refused for what it is, before a network or a sign-in is looked at
+                for why,more in ((given,("--stand-in","{}")),(nothing,("--stand-in","null")),(given,("--stand-in","[]")),(given,("--stand-in",'""')),(given,("--stand-in","false")),(nothing,("--fake","null")),("for the provider's own program",("--fake","[]"))):
+                    with self.subTest(more=more,keys=keys): r = self.start("--box",CLAUDE,"--gate",GATE,*more,keys=keys); self.assertNotEqual(r.returncode,0,r.stdout); self.assertIn(why,r.stdout+r.stderr); self.assertEqual(self.attempts(),[]); self.assertEqual(left(),[])
+            # Codex stays off by its own rule, also where a sign-in for it exists
+            Path(t,"codex").mkdir(mode=0o700); Path(t,"codex","codex").write_text(SIGN_IN); Path(t,"codex","codex").chmod(0o600)
+            r = self.start("--box",CLAUDE,"--gate",GATE,"--stand-in",json.dumps(self.pretend),"--provider","codex",keys=t+"/codex"); self.assertNotEqual(r.returncode,0); self.assertIn("codex's own program is switched off",r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
         self.assertEqual(self.came(before),[])
-        r = self.start("--box",CLAUDE,"--gate",GATE,"--stand-in",json.dumps(self.pretend),"--provider","codex"); self.assertNotEqual(r.returncode,0); self.assertEqual(self.attempts(),[])      # Codex stays off
 
 class Jobs(Standing,Worker):
     """GATE-1, GATE-3 and GATE-4: a whole job with a real server and worker."""

@@ -190,7 +190,7 @@ The starting budget for Atlas alone is half a processor and 384 MiB of memory. L
 
 - **Who:** you, after everything above
 - **Before:** steps 4 and 7, and your written yes for one provider.
-- **Do:** [atlas/ACTIVATION.md](atlas/ACTIVATION.md) from the top. It needs a reviewed code change as well.
+- **Do:** [atlas/ACTIVATION.md](atlas/ACTIVATION.md) from the top. Claude's first job is started by hand there, with a written yes. Anything more needs a reviewed code change as well.
 - **See:** one supervised run on a disposable repository, at no extra cost.
 - **Record:** the provider's own usage page before and after.
 - **Stop if:** a key, credits or extra usage is asked for. Press Stop all work, then follow the emergency stop there.

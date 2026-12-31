@@ -1,7 +1,7 @@
 """Have a provider's program read one result and take its verdict, for an agent that checks.
 
 The program is told fixed words and the owner's instructions. The job's text and the change reach it as files in an
-empty folder, never as words in the prompt, because others wrote them. It may read and not write, and with a sandbox image it runs in one (box.py). Only fake programs run.
+empty folder, never as words in the prompt, because others wrote them. It may read and not write, and with a sandbox image it runs in one (box.py). A made-up program runs, or with no fake and a gateway the provider's own (GATE-03).
 """
 import contextlib, os, re, signal, subprocess, tempfile, time
 from pathlib import Path
@@ -58,13 +58,14 @@ def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=N
     with tempfile.TemporaryDirectory(prefix="atlas-check-") as folder:
         folder = Path(folder); (folder/"home").mkdir(); (folder/"work").mkdir()
         (folder/"work"/"job.txt").write_text(job,encoding="utf-8"); (folder/"work"/"change.diff").write_text(diff,encoding="utf-8")
-        with (way() if way else contextlib.nullcontext()) as g, (Box(image,g) if image else contextlib.nullcontext()) as box:
+        with (way() if way else contextlib.nullcontext()) as g:
             if fake is None and g is None: raise Off(f"{provider}'s own program runs only in a sandbox with a gateway")
-            if fake is not None and g is not None and not g.pretend: raise Off("A gateway that leads to the provider itself is for the provider's own program")
-            if box: box.put(folder/"work")
-            said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box)
-            if not chosen.included(code,said,gated=g is not None): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))
-            said,code = run([*stand_in,*chosen.command(prompt(instructions),effort,look=True)[1:]],folder,seconds,box=box)
+            if fake is not None and g is not None and g.pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program")
+            with (Box(image,g) if image else contextlib.nullcontext()) as box:
+                if box: box.put(folder/"work")
+                said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box)
+                if not chosen.included(code,said,gated=g is not None): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))
+                said,code = run([*stand_in,*chosen.command(prompt(instructions),effort,look=True)[1:]],folder,seconds,box=box)
     seen = chosen.read(code,said)
     if seen.state in ("quota","billing"): raise Paused(seen)
     if seen.state!="ok": raise NoVerdict(seen.detail)
