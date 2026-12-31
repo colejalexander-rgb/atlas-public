@@ -713,7 +713,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 You can search and read all postings, ratings and decisions copied from your older app, change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself every 12 hours, from company job boards, more employers' own hiring sites and remote job boards. It keeps or drops and rates each one by the older app's rules, without AI. While it fetches, new postings stand first in the list of all jobs, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging. [Using Atlas](#apps) has the steps.
 
-**LinkedIn and Indeed.** Atlas can search these by words too, but this is off, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others and still shares a user with the rest of Atlas. It should get one of its own before you switch it on. Until then your older app is the one that looks there.
+**LinkedIn and Indeed.** Atlas can search these by words too, but this is off, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others, so it is locked in a place of its own. It cannot see your records or sign-ins, or reach anything but the one site it reads. Until you switch it on, your older app is the one that looks there.
 
 **Not yet.** It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
@@ -1212,7 +1212,7 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 | [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | A new password that only you keep, and a Google connection of your own |
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
-| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Nothing yet. It should first run as a user of its own |
+| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | To switch it on as a trial, a step of its own after an update that contains it |
 | [Atlas updating itself](../HOST.md#13-stay-on-the-newest-main) | A newer version at the press of a button, or by itself | Your yes to install it, and another to let it run by itself. It comes with the update after the next one, and its first use on Windows is a trial |
 | [Surplus auctions](#apps) | A second income experiment to look at | A free key, typed into its page |
 

@@ -1,0 +1,29 @@
+# Switches on the search of LinkedIn and Indeed (JOB-10). Only with the owner's yes, see HOST.md. Name this file last,
+# after the files that Atlas already uses. Without it neither the switch nor the program exists.
+# The program that runs JobSpy, outside code, gets a container and a user of its own: no network, no data, no sign-in.
+services:
+  atlas:
+    environment:
+      ATLAS_JOBSPY: "on"
+    volumes: ["words:/words:ro"]   # here they meet. Atlas only reads
+  words:
+    image: ${COMPOSE_PROJECT_NAME}-atlas   # the image that Atlas's own part builds
+    pull_policy: never
+    command: ["python", "-I", "-B", "word_search_child.py", "serve", "/words/search.sock"]
+    restart: unless-stopped
+    init: true
+    healthcheck: {disable: true}   # the image's own asks Atlas's page. Atlas says it when this program is gone
+    user: "10003:10003"
+    network_mode: none
+    volumes: ["words:/words"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 384m
+    memswap_limit: 384m
+    pids_limit: 64
+volumes:
+  words:   # in memory, 1 MB, and gone when both have stopped
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=10003,gid=10003,mode=0755,nosuid,nodev,noexec"}

@@ -25,11 +25,13 @@ class Gaps(unittest.TestCase):
 
     def test_nothing_missing(self):
         self.put("atlas/compose.yaml","services: {atlas: {build: .}}\n")   # Built here, so it pins nothing.
+        self.put("atlas/compose.more.yaml","  more:\n    image: ${COMPOSE_PROJECT_NAME}-atlas   # the same one\n")
         self.assertEqual(gaps(self.root),[])
 
     def test_a_new_folder_is_named(self):
         for name,text,kind in (("tool/package.json","{}","npm"),("tool/Dockerfile","FROM x\n","docker"),("tool/compose.yaml","  a:\n    image: x:1\n","docker-compose"),
-                               ("tool/compose.yml","services: {a: {image: 'x:1'}}\n","docker-compose"),("tool/requirements.txt","a==1\n","uv"),
+                               ("tool/compose.yml","services: {a: {image: 'x:1'}}\n","docker-compose"),
+                               ("tool/compose.yaml","  a:\n    image: ${COMPOSE_PROJECT_NAME}-a\n  b:\n    image: x:1\n","docker-compose"),("tool/requirements.txt","a==1\n","uv"),
                                ("tool/pyproject.toml","","uv"),("tool/action.yml","","github-actions")):
             with self.subTest(kind):
                 self.put(name,text); found = gaps(self.root); (self.root/name).unlink()
