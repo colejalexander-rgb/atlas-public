@@ -108,6 +108,7 @@ KEEP = dict(
     job_ready="What the owner tells and asks at an interview, and the wording of two notes",
     job_fetch="How the last fetch went, with its times",
     job_fetched="Which postings Atlas fetched itself. It allows nothing",
+    job_signs="When a fetch last found each posting, and which left the older app's copy. It allows nothing",
     job_own="Which jobs the owner added, with the time",
     job_dropped="IDs of postings the rules dropped, with the date",
     inbox="Notes staged for review. Whether one is stale is worked out when asked",
@@ -119,7 +120,7 @@ KEEP = dict(
     ledger_categories="The owner's spending categories",
     ledger_rules="The owner's rules for sorting transactions",
     ledger_bills="Bills the owner typed in",
-    ledger_about="When the finance records came in, and the owner's private words for sorting them",
+    ledger_about="When the finance records came in, until which day each account was read, and the owner's private words for sorting them",
     ledger_changes="What the owner changed in the finance records, so that it can be undone",
     ledger_kept="The rest of the older finance app's files, as they were written",
     burble_settings="The owner's own settings. They allow nothing",
@@ -136,7 +137,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_talks job_ready job_fetch job_fetched job_own job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},

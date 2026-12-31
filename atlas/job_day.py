@@ -60,7 +60,7 @@ def lessons(c,known):
         if r["family"] in kinds: return "work"
     return against
 
-def worth(p): return p["status"]=="none" and not p["duplicate_of"] and p["active"] and p["link_status"] not in ("closed","broken") and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
+def worth(p): return p["status"]=="none" and not p["duplicate_of"] and not p["gone"] and p["rank"] is not None and p["verdict"]!="skip" and not p["dropped"]
 def decided_since(c,since):
     """Jobs that had no decision before today and have one now. Adding a job is not deciding about one (JOB-16)."""
     first = {}
