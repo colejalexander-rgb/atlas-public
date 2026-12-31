@@ -1,7 +1,7 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
 const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
 finBox.id='fin'
-// Overview and Settings (SET-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
+// Overview and Settings (FRAME-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
 const finTabs=el('div',''),finSet=el('div',''),finSetRows=el('div',''),bankLine=el('div','')
 finSet.id='fin-set';bankLine.className='row bank-line';bankLine.hidden=true;fin.view='Overview'
 function goFin(name){fin.view=name;drawFinTabs()}
@@ -17,7 +17,7 @@ function finOpen(key){
  if(n.ariaExpanded==='false')n.click();n.focus({preventScroll:true});n.scrollIntoView({block:'center'})
 }
 function drawFinSet(){
- if(!fin.data?.records||!fin.files){finSetRows.replaceChildren();return}
+ if(!fin.data?.records||!fin.files){finSetRows.className='';finSetRows.replaceChildren(...(fin.data&&!fin.data.records?[el('p','Spending limits, income and commitments can be set once Atlas has your finance records.')]:[]));return}
  const budget=fin.files['budget-settings']||{},each=Object.values(budget.categoryBudgets||{}).filter(finValue).length,runway=finOwn('runway')||{},items=Array.isArray(runway.items)?runway.items.length:0,travel=fin.openers.get('travel')
  const rows=[['budget','Spending limits',(finValue(budget.monthlySpendLimit)?dollars(finValue(budget.monthlySpendLimit))+' a month':'No monthly limit')+' · '+(each?many(each,'category','categories')+' with a limit':'no category has a limit')],
   ['income','Monthly income',finValue(runway.monthlyIncome)?dollars(finValue(runway.monthlyIncome)):'Not set'],['c+','Commitments',items?many(items,'commitment'):'None'],['bills','What counts as a bill',''],

@@ -12,7 +12,7 @@ PLACES = """()=>{
  const bad=[],at=s=>document.querySelector(s).getBoundingClientRect(),bar=at('#tabs'),stop=[...document.querySelectorAll('#controls button')].find(b=>b.textContent==='Stop all work')
  if(scrollY)bad.push('a new section does not start at the top')
  if(!at('#status').height||at('#status').top<0)bad.push('the status is not on the first screen')
- if(!stop||!stop.offsetParent||stop.getBoundingClientRect().bottom>innerHeight)bad.push('Stop all work is not on the first screen')
+ if(!stop||!stop.checkVisibility()||stop.getBoundingClientRect().bottom>innerHeight)bad.push('Stop all work is not on the first screen')
  if(innerWidth>=1100&&bar.right>at('#ws-content').left)bad.push('the menu is not left of the section')
  if(innerWidth<700){
   if(at('header').height>70)bad.push('the header takes more than one row: '+at('header').height)
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as d:
                 page.set_viewport_size({"width":width,"height":844})
                 for theme in ("light","dark"):
                     if page.locator("body.light").count()!=(theme=="light"): page.evaluate("does.theme()")
-                    for name in ("Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network","Records"):
+                    for name in ("Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network","Records","Settings"):
                         tab(page,name).click()
                         note(f"{width} {theme} {name}",page.evaluate(PLACES))
                         for app in ("Job Search","GigCheck","Finance","Burble") if name=="Apps" else (None,):

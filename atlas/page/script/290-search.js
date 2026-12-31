@@ -26,7 +26,7 @@ function fixedThings(){
  const row=(name,kind,run,extra='')=>({name,kind,run,extra})
  return [...tabs.map((t,i)=>row(t,'section '+(i+1),()=>goTo(t),about[t])),
   ...(overview.apps||['Job Search','GigCheck','Finance',...(overview.identity.scopes.includes('owner')?['Burble','Income experiments']:[])]).map(a=>row(a,overview.identity.scopes.includes('owner')?'app · your own data':'app · sample data',()=>goApp(a))),
-  ...(tabs.includes('Settings')?(overview.apps||[]).map(a=>row(a+' settings','settings',()=>goAppSettings(a),'configure options')):[]),
+  ...(tabs.includes('Settings')?setNames().map(a=>row(a+' settings','settings',()=>goAppSettings(a),'configure options')):[]),
   row(document.body.classList.contains('light')?'Dark mode':'Light mode','display',()=>{does.theme();if($('#theme').getClientRects().length)$('#theme').focus()},'theme'),
   ...($('#menu').getClientRects().length?[row($('#menu').textContent,'display',()=>{does.menu();$('#menu').focus()},'sidebar')]:[]),
   ...[...controlBox.children].filter(b=>/^(Stop all|Resume) work$/.test(b.textContent)).map(b=>row('Go to '+b.textContent,'button',()=>[...controlBox.children].find(x=>x.textContent===b.textContent)?.focus(),'emergency'))]

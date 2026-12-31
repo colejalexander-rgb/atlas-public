@@ -443,7 +443,7 @@ Atlas's own settings. You see this section only with your own sign-in.
 - **Devices that can sign in** appears only when passkeys are switched on. It lists each phone or computer that signs in with Face ID or Windows Hello. **Make a code for another device** gives a short code that works once, for ten minutes. **Remove** locks a lost device out at once. [HOST.md](../HOST.md) says how to switch this on.
 - **Set beside what it changes** leads to the few things you set elsewhere, such as automatic updates under **Development**.
 
-Every app keeps its own settings under its last tab, **Settings**. For Finance that is the bank connection, limits, commitments, income and travel. For Income experiments it is your usual costs and what auctions to look for.
+An app keeps its own settings under its last tab, **Settings**. For Finance that is the bank connection, and what your limits, commitments, income and travel are now, with **Change** beside each. For Income experiments it is your usual costs and what auctions to look for.
 
 ### Chat
 

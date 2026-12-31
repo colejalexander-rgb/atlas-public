@@ -49,7 +49,23 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     stop.click(); page.locator("#controls",has_text="Resume work").wait_for()
     for width,theme in looks(page,(320,390,700,1440)):
         row,app = page.locator("#controls").bounding_box(),page.locator("#ws-content").bounding_box(); expect(row["y"]>=50 and app["y"]>=row["y"]+row["height"]-1 and not sideways(page),f"FRAME-5 stopped, {width}: {row} above {app}"); picture(page,f"frame-stopped-{width}-{theme}") if width in (390,1440) else None
+    page.set_viewport_size(dict(width=1440,height=400)); page.evaluate("ws.style.minHeight='2000px';scrollTo(0,600)"); page.wait_for_timeout(200)
+    expect(page.locator("#controls").bounding_box()["y"]>=50 and page.get_by_text("Resume work",exact=True).bounding_box()["y"]<200,"FRAME-5 the way to resume scrolls away")
     page.set_viewport_size(dict(width=1440,height=900)); page.locator("#controls").get_by_text("Resume work",exact=False).first.click(); stop.wait_for()
+    # A request that waits takes the line, and Stop stays in the bar, also far down the page.
+    asker = call(url,"identities",name="asker",scopes=["read","home"],request_id="asker")["token"];
+    r = urllib.request.Request(url+"/v1/approvals",json.dumps(dict(request_id="ask",action="restart",revision=page.evaluate("overview.device.revision"))).encode(),{"Authorization":"Bearer "+asker,"Content-Type":"application/json"}); urllib.request.urlopen(r,timeout=10).close()
+    page.evaluate("checkStatus()"); page.get_by_text("Waiting for approval",exact=False).wait_for()
+    for width in (320,390,700,1440):
+        page.set_viewport_size(dict(width=width,height=600)); page.evaluate("scrollTo(0,0)"); page.wait_for_timeout(150); bar = stop.bounding_box(); expect(bar["y"]<52 and not page.evaluate(CROWDED) and not sideways(page),f"FRAME-5 with a request, {width}: {bar} {page.evaluate(CROWDED)}")
+        if width>=700: page.evaluate("scrollTo(0,600)"); page.wait_for_timeout(150); low = page.get_by_text("Deny",exact=True).bounding_box(); expect(stop.bounding_box()["y"]<52 and 50<=low["y"]<300,f"FRAME-5 with a request, far down, {width}: {stop.bounding_box()} {low}")
+    picture(page,"frame-request-1440"); page.get_by_text("Deny",exact=True).click(); expect(comes(lambda:page.locator("#controls p").count(),0)==0,"FRAME-5 the line stays after the answer"); page.set_viewport_size(dict(width=1440,height=900)); page.evaluate("ws.style.minHeight='';scrollTo(0,0)")
+    # The keyboard goes through the menu in the order that is seen.
+    page.click("#menu"); seen = []
+    for _ in range(20): page.keyboard.press("Tab"); seen.append(page.evaluate("document.activeElement.id"))
+    expect({"theme","connect","disconnect"}<=set(seen),f"FRAME-2 the keyboard does not reach all of the menu: {seen}"); page.keyboard.press("Escape")
+    page.click("#menu"); page.set_viewport_size(dict(width=390,height=844)); expect(comes(held,"")=="","FRAME-3 the menu stays open when the window gets narrow"); page.set_viewport_size(dict(width=1440,height=900))
+    page.click("#menu"); page.mouse.click(100,820); expect(held()=="side","FRAME-3 a press between the menu's buttons closes it"); page.keyboard.press("Escape")
     # FRAME-6. An answer to a press is seen, and goes.
     page.wait_for_timeout(800); page.evaluate("wm.textContent='Saved for the check'"); expect(comes(lambda:page.locator("#ws-message.fresh").count(),1)==1 and page.locator("#ws-message").bounding_box()["width"]>100,"FRAME-6 an answer is not seen")
 
@@ -58,12 +74,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         section(page,"Settings"); page.get_by_role("button",name="Open the settings of "+name,exact=True).click(); expect(comes(lambda:(at(),current()),(["Apps",name],"Settings"))==(["Apps",name],"Settings"),f"SET-2 {name}: {at()} {current()}")
         link = page.locator(".set-link button").locator("visible=true"); link.click(); expect(comes(lambda:at()[0],"Settings")=="Settings" and page.locator("#settings").is_visible(),f"SET-2 {name} does not lead back"); page.go_back(); expect(comes(at,["Apps",name])==["Apps",name],f"SET-2 Back from Atlas's settings: {at()}")
     page.keyboard.press("Control+k"); page.fill("#find-text","finance settings"); page.keyboard.press("Enter"); expect(comes(lambda:(at(),current()),(["Apps","Finance"],"Settings"))==(["Apps","Finance"],"Settings"),"SET-3 search does not lead to an app's settings")
-    page.wait_for_timeout(550)      # a click right after search closes is ignored on purpose
+    page.wait_for_timeout(550); page.evaluate("goApp('Finance')"); expect(comes(current,"Overview")=="Overview","SET-2 an app keeps opening on its settings"); page.wait_for_timeout(50)      # a click right after search closes is ignored on purpose
     section(page,"Settings"); page.get_by_label("Colors").select_option("light"); expect(page.evaluate("document.body.classList.contains('light')"),"SET-1 the colors"); page.get_by_label("Colors").select_option(""); expect(page.evaluate("localStorage.length===0||!Object.values({...localStorage}).includes('light')"),"SET-1 like the system is not kept")
     for width,theme in looks(page,(320,390,768,1440)): expect(not sideways(page) and not page.evaluate(SMALL),f"SET-1 {width} {theme}: {page.evaluate(SMALL)}"); picture(page,f"settings-{width}-{theme}") if width in (390,1440) else None
 
     # Signing out clears all of it, and another sign-in has no Settings.
-    page.set_viewport_size(dict(width=1440,height=900)); section(page,"Apps","Finance"); page.click("#state-open"); sign_out(page); expect(page.evaluate("!flap&&!document.body.classList.contains('inapp')&&!settingsBox.children.length&&!$('#app-now').textContent&&!statusBox.textContent.includes('97%')") and not page.locator("#apps-open").is_visible(),"the frame stays after signing out")
+    page.set_viewport_size(dict(width=1440,height=900)); section(page,"Apps","Finance"); page.click("#state-open"); sign_out(page); expect(page.evaluate("!flap&&!setForms.children.length&&!document.body.classList.contains('inapp')&&!settingsBox.children.length&&!$('#app-now').textContent&&!statusBox.textContent.includes('97%')") and not page.locator("#apps-open").is_visible(),"the frame stays after signing out")
     guest = call(url,"identities",name="guest",scopes=["read"],request_id="g")["token"]; sign_in(page,url,guest); expect("Settings" not in page.locator("#tabs").inner_text(),"SET-4 a limited sign-in is offered Settings"); section(page,"Apps"); page.locator("#apps-open").wait_for(); expect(not page.locator(".set-link").count(),"SET-4 a limited sign-in is led to Atlas's settings")
     expect(not errors,f"page errors: {errors}")
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")

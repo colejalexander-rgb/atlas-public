@@ -48,7 +48,10 @@ hero.append(mesh,heroSaid,pause);todayBox.append(hero,dayBox)
 const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),sameDay=t=>new Date(t*1000).toDateString()===new Date().toDateString(),when=t=>t==null?'at an unknown time':sameDay(t)?'at '+clock(t):moment(t)
 const lastOf=id=>[...ws.children].find(n=>n.task===id)?.previousElementSibling
 // The app that was open before is passed on the way and is no place the owner went to. Back knows the wanted one from the start, also while it loads.
-function goApp(name,then){
+// An app named by Today or by the search opens on its records, also when its settings were open last.
+const APPVIEW={'Job Search':()=>{if(jobs.view==='settings')jobs.view='today'},'Finance':()=>fin.view==='Settings'&&goFin('Overview'),'GigCheck':()=>{if(gig.view==='Settings'){gig.view='Offer';if(gig.data)drawGig()}},'Burble':()=>{if(bur.view==='Settings'){bur.view='Drop zones';if(bur.data)drawBur()}},'Income experiments':()=>{if(income.view==='Settings'){income.view='Experiments';if(income.tabs)drawIncome()}}}
+function goApp(name,then){APPVIEW[name]?.();leadTo(name,then)}
+function leadTo(name,then){
  const mine=trail.app={name}
  goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b}).finally(()=>{if(trail.app===mine)trail.app=null,been()})
 }

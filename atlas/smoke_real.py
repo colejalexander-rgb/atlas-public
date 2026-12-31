@@ -128,7 +128,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     page.click("#search"); page.locator("#keys summary").wait_for()
     expect(not page.evaluate(SMALL),f"the search: under 44 pixels {page.evaluate(SMALL)}"); page.click("#find-close"); page.wait_for_timeout(600)
     # REAL-6: the bar and the sizes, in both themes. REAL-8: the controls stay in reach.
-    for name in ("Today","Agents","Status","Job Search","GigCheck","Finance","Burble","Income experiments","More","Services","Development","Home","Network","Records"):
+    for name in ("Today","Agents","Status","Job Search","GigCheck","Finance","Burble","Income experiments","More","Services","Development","Home","Network","Records","Settings"):
         for width,theme in looks(page,(320,390,768,1440)):
             if name=="More":
                 go("Status")

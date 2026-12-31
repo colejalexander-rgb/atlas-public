@@ -3,11 +3,13 @@ const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeop
 settingsBox.id='settings'
 // What opens the Settings tab of an app. An app that is not drawn yet draws it once its records are there.
 const APPSET={'Job Search':()=>globalThis.openJobSettings?.(),'GigCheck':()=>{gig.view='Settings';if(gig.shown)drawGig()},'Finance':()=>goFin('Settings'),'Burble':()=>{bur.view='Settings';if(bur.shown)drawBur()},'Income experiments':()=>{income.view='Settings';if(income.shown)goIncome('Settings')}}
-function goAppSettings(name){APPSET[name]?.();goApp(name,()=>{APPSET[name]?.();return [...document.querySelectorAll('.apptabs [aria-current=true]')].find(n=>n.getClientRects().length)})}
+// Job Search brings its own tab (JOB-23). Until it is there, nothing leads to it.
+const setNames=()=>(overview.apps||[]).filter(a=>a!=='Job Search'||globalThis.openJobSettings)
+function goAppSettings(name){APPSET[name]?.();leadTo(name,()=>{APPSET[name]?.();return [...document.querySelectorAll('.apptabs [aria-current=true]')].find(n=>n.getClientRects().length)})}
 // Stands first under an app's Settings tab.
-function atlasSettingsLink(name){
+function atlasSettingsLink(name,line='These are only for '+name+'. Devices, alerts and the look are Atlas’s own.'){
  const box=el('div',''),b=el('button','Atlas settings');box.className='row set-link';b.type='button';b.prepend?.(icon('Settings'));b.onclick=()=>goTo('Settings')
- box.append(el('p','These are only for '+name+'. Devices, alerts and the look are Atlas’s own.'),b);return box
+ box.append(el('p',line),b);return box
 }
 function setCard(title,...nodes){const box=el('div','');box.className='host';box.append(el('h3',title),...nodes);return box}
 function setRow(name,line,text,run,label){const b=el('button',text),box=el('div',''),words=el('div','');b.type='button';if(label)b.ariaLabel=label;b.onclick=run;box.className='row set-row';words.append(el('b',name),...(line?[el('small',line)]:[]));box.append(words,b);return box}
@@ -27,8 +29,8 @@ function drawSettings(){
   left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople);split.append(left,right);settingsBox.append(el('h2','Settings'),split)
   setPeople.className='host';setPeople.replaceChildren(el('h3','Who can sign in'),...signInsView(),devicesBox)
  }
- const apps=(overview.apps||[]).join(),places=tabs.join()
- if(setApps.said!==apps){setApps.said=apps;setApps.replaceChildren(...(overview.apps||[]).map(a=>setRow(a,APPLINE[a],'Open',()=>goAppSettings(a),'Open the settings of '+a)))}
+ const apps=setNames().join(),places=tabs.join()
+ if(setApps.said!==apps){setApps.said=apps;setApps.replaceChildren(...setNames().map(a=>setRow(a,APPLINE[a],'Open',()=>goAppSettings(a),'Open the settings of '+a)))}
  if(setElse.said!==places){setElse.said=places;setElse.replaceChildren(...ELSEWHERE.filter(([,t])=>tabs.includes(t)).map(([name,t,line])=>setRow(name,line,t,()=>goTo(t),'Open '+t+' for: '+name)))}
  if(!setLook.contains?.(document.activeElement))lookSet()
 }

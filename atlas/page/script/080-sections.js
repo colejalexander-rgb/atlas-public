@@ -70,8 +70,17 @@ function turnFlap(name){
  openMore(false);showFlap(name)
  if(name!=='state')document.querySelector(FLAPS[name][1].split(',')[0]+' [aria-current=true]')?.focus({preventScroll:true})
 }
-// A press or the keyboard somewhere else puts it away.
-for(const kind of ['click','focusin'])document.addEventListener(kind,e=>{if(flap&&e.target.closest&&!e.target.closest(FLAPS[flap].join()))showFlap('')})
+// A press or the keyboard somewhere else puts it away. The surface of the menu belongs to the page's body, so a press between its buttons is told by its place.
+const inFlap=e=>e.target.closest(FLAPS[flap].join())||flap==='side'&&e.type==='click'&&e.target===document.body&&e.clientX<$('#tabs').getBoundingClientRect().right+12
+for(const kind of ['click','focusin'])document.addEventListener(kind,e=>{if(flap&&e.target.closest&&!inFlap(e))showFlap('')})
+// The parts of the menu stand apart in the page. The Tab key goes through them in the order they are seen.
+document.addEventListener('keydown',e=>{
+ if(flap!=='side'||e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey)return
+ const all=[$('#menu'),...$('#tabs').children,$('#theme'),$('#connect'),$('#disconnect')].filter(n=>n.getClientRects().length),to=all[all.indexOf(document.activeElement)+(e.shiftKey?-1:1)]
+ if(to&&all.includes(document.activeElement)){e.preventDefault();to.focus()}
+})
+// On a phone the sections are along the bottom, so the menu goes when the window gets that narrow.
+globalThis.matchMedia?.('(max-width:699px)').addEventListener('change',e=>{if(e.matches&&flap==='side')showFlap('')})
 function showFrame(){
  if(inApp!==(tab==='Apps')){showFlap('');inApp=tab==='Apps'}
  menu()

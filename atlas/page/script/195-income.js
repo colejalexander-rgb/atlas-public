@@ -313,7 +313,7 @@ function drawLots(){
 }
 function forgetIncome(){
  income.shown=false;income.view='Experiments';income.tabs=income.body=null;clearTimeout(lots.timer);sheet.now=null;sheet.typed=false
- for(const box of [incomeBox,plansBox,lotsBox,incomeSet])box.replaceChildren()
+ for(const box of [incomeBox,plansBox,lotsBox,incomeSet,setForms])box.replaceChildren()
  plans.asked++;lots.asked++;Object.assign(plans,{data:null,read:'',lost:'',views:null,open:new Set(),records:new Map()});Object.assign(lots,{data:null,read:'',lost:'',views:null})
  for(const k of [...pendingWrites.keys()])if(k.startsWith('auctions/key'))pendingWrites.delete(k)
 }

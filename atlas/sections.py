@@ -26,7 +26,7 @@ def sections(c,actor):
              "Home":holds(c,"SELECT 1 FROM receivers WHERE simulated=0"),
              "Network":holds(c,"SELECT 1 FROM resolvers WHERE simulated=0"),
              "Records":True,
-             "Settings":actor=="owner"}      # SET-01
+             "Settings":actor=="owner"}      # FRAME-01
     return [name for name,yes in shown.items() if yes]
 
 def apps(c,actor):
