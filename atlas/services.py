@@ -4,7 +4,7 @@ Atlas never calls a service. Something outside sends one reading per service, so
 Opens and errors arrive as running totals. Atlas adds up the differences, so a lost or repeated reading loses and
 doubles nothing. A lower total means the service restarted. Days are UTC days.
 """
-import json
+import json, re
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -170,7 +170,7 @@ def show(c,s):
                 reason=last[2] if fresh and last[1]!="running" else None,last_day=last_day(c,s["id"]),
                 this_week=period(rows,first,today-6,7),last_week=period(rows,first,today-13,7))
 
-SILENT = "No current reading for "
+SILENT,BACK = "No current reading for "," is reporting again"
 def alerting(c):
     """For the alert and status code, like resolver.alerting: (source, feed, problems, unread).
     "covered" is a service whose host is off: its open problems stay, and nothing new is raised."""
@@ -193,11 +193,16 @@ def alerting(c):
             alert("state",(f"{name} cannot be checked" if state=="unknown" else f"{name} is {state}")+(f": {reason}" if reason else ""),"unknown" if state=="unknown" else "problem")
         out.append((source,"healthy" if fresh and (state=="running" or not covered) else "covered" if covered else "stale",found,set()))
     return out
+def over(c,id,key):
+    """How a problem that is fixed is told, like monitor.over."""
+    row = c.execute("SELECT name FROM services WHERE id=?",(id,)).fetchone()
+    return row and {"contact":row[0]+BACK,"state":f"{row[0]} is running again"}.get(key)
 def brief(lines):
-    """Many services usually go silent for one reason, so they share a line that names three and counts the rest."""
-    for start in (SILENT,"Over: "+SILENT):
-        names = [l[len(start):] for l in lines if l.startswith(start)]
-        if names: lines = [l for l in lines if not l.startswith(start)]+[start+", ".join(names[:3])+(f" and {len(names)-3} more" if len(names)>3 else "")]
+    """Many services usually go silent for one reason, so they share a line that names three and counts the rest. So they do when they are back."""
+    def few(names): return ", ".join(names[:3])+(f" and {len(names)-3} more" if len(names)>3 else "")
+    silent,back = [l for l in lines if l.startswith(SILENT)],[l for l in lines if re.search(re.escape(BACK)+r"( \(happened \d+ times\))?$",l)]
+    if silent: lines = [l for l in lines if l not in silent]+[SILENT+few([l[len(SILENT):] for l in silent])]
+    if len(back)>1: lines = [l for l in lines if l not in back]+[few(["".join(l.rsplit(BACK,1)) for l in back])+" are reporting again"]
     return lines
 def attention(c,skip=()):
     """The same problems as lines for the status box. A source named in skip is left out."""

@@ -54,7 +54,20 @@ class Readings(Dns):
         for _ in range(16): self.clock += 60; self.report(blocking="unknown")
         self.report()
         for _ in range(11): self.clock += 60; self.report()
-        self.assertEqual(self.sql("SELECT kind,lines FROM notices ORDER BY id"),[("problem",'["sample-pihole: blocking is switched off"]'),("recovery",'["Over: sample-pihole: blocking is switched off"]')])
+        self.assertEqual(self.sql("SELECT kind,lines FROM notices ORDER BY id"),[("problem",'["sample-pihole: blocking is switched off"]'),("recovery",'["sample-pihole: blocking is on again"]')])
+    def test_a_pause_is_not_told_as_blocking_that_is_back(self):
+        self.report(blocking="disabled")
+        for _ in range(12): self.clock += 60; self.report(blocking="disabled",timer=900)
+        self.assertEqual(self.sql("SELECT lines FROM notices WHERE kind='recovery'"),[('["sample-pihole: blocking is paused and comes back by itself"]',)])
+    def test_dns_that_is_back_says_so(self):
+        for bad in (dict(answering=False),dict(api_ok=False)):
+            for _ in range(4): self.clock += 40; self.report(**bad)
+            for _ in range(12): self.clock += 60; self.report()
+        import alerts, resolver
+        self.clock += resolver.MAX_AGE+1
+        alerts.tick(); self.clock += 121; alerts.tick()
+        for _ in range(12): self.clock += 60; self.report()
+        self.assertEqual([l for l, in self.sql("SELECT lines FROM notices WHERE kind='recovery' ORDER BY id")],[f'["{l}"]' for l in ("DNS on sample-pihole is answering again","sample-pihole: Pi-hole\'s figures can be read again","DNS on sample-pihole is reporting again")])
     def test_a_pause_that_runs_out_between_readings_does_not_flap(self):
         self.report(blocking="disabled",timer=30)
         for wait in (31,28):

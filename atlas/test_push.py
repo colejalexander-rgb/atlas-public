@@ -122,15 +122,15 @@ class Right(PushCase):
                 payload=dict(condition="up",services=[dict(name="web",state=state)],backup=dict(result="success",completed_at=iso(),restore_verified=True,restore_at=iso()))))
             alerts.tick()
         report("running"); self.assertEqual([],self.pass_()); report("stopped"); self.pass_(); report("running"); self.pass_(11*MIN); report("running"); self.pass_()
-        self.assertEqual([("Atlas: a problem","pc: web is stopped",False),("Atlas: over","Over: pc: web is stopped",True)],[(n["title"],n["body"],n["silent"]) for n in self.got(p)])
+        self.assertEqual([("Atlas: a problem","pc: web is stopped",False),("Atlas: over","pc: web is running again",True)],[(n["title"],n["body"],n["silent"]) for n in self.got(p)])
     def test_once_to_each_phone_within_a_minute(self):
         self.assertLess(alerts.EVERY+push.LOOK+push.SECONDS,60+1)
         one,two = self.phone(),self.phone("two"); self.notice("a"); self.assertEqual(2,len(self.pass_()))
         for _ in range(5): self.assertEqual([],self.pass_())
         self.assertEqual((1,1),(len(self.got(one)),len(self.got(two)))); self.notice("b"); self.pass_(); self.assertEqual(["a","b"],[n["body"] for n in self.got(one)])
     def test_several_are_one_message_with_problems_first(self):
-        p = self.phone(); self.notice("Over: x",kind="recovery"); self.notice("a","b"); self.notice("gone",kind="unchecked"); self.assertEqual(1,len(self.pass_()))
-        n = self.got(p)[0]; self.assertEqual(("Atlas: 2 problems","a\nb\nOver: x\ngone",False),(n["title"],n["body"],n["silent"]))
+        p = self.phone(); self.notice("x is running again",kind="recovery"); self.notice("a","b"); self.notice("gone",kind="unchecked"); self.assertEqual(1,len(self.pass_()))
+        n = self.got(p)[0]; self.assertEqual(("Atlas: 2 problems","a\nb\nx is running again\ngone",False),(n["title"],n["body"],n["silent"]))
     def test_what_is_over_is_silent(self):
         for kinds,title in ((("recovery",),"over"),(("unchecked",),"no longer checked"),(("recovery","unchecked"),"news")):
             n = json.loads(push.message([(1,0,k,'["x"]') for k in kinds]))["notification"]; self.assertEqual(("Atlas: "+title,True),(n["title"],n["silent"]))

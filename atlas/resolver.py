@@ -116,6 +116,12 @@ def alerting(c):
         if r["blocking"]=="unknown": unread.add("blocking")
         out.append((source,"healthy" if r["fresh"] else "stale",found,unread))
     return out
+def over(c,name,key):
+    """How a problem that is fixed is told, like monitor.over."""
+    # A pause with a timer ends the alert too, and blocking is not back yet then.
+    paused = c.execute("SELECT blocking FROM resolvers WHERE name=?",(name,)).fetchone()==("disabled",)
+    return {"contact":f"DNS on {name} is reporting again","answer":f"DNS on {name} is answering again","api":f"{name}: Pi-hole's figures can be read again",
+            "blocking":f"{name}: blocking is paused and comes back by itself" if paused else f"{name}: blocking is on again"}.get(key)
 
 def view(c,owner=False):
     """How much is looked up and blocked can show when people are home, so only the owner gets the figures."""
