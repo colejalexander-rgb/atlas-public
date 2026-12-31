@@ -1251,7 +1251,13 @@
   const QUIET_ACCOUNT_DAYS = 95;     // interest every quarter
   // The attention list is not finished without them. The page shows the bills, budget and runway of plan.js in cards of their own, but the list does not check them.
   const NOT_CHECKED = ["work trips and repayments", "the ledger by month", "late bills, budget and runway"];
-  const isRealDay = (value) => typeof value === "string" && value.length === 10 && isIsoDate(value) && isoDate(new Date(`${value}T00:00:00Z`)) === value;
+  // Asked several times for every row, so without a Date. Every day that a calendar has, and no other.
+  const isRealDay = (value) => {
+    if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value) || value.length !== 10) return false;
+    const year = Number(value.slice(0, 4)), month = Number(value.slice(5, 7)), day = Number(value.slice(8));
+    const days = month === 2 ? (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
+    return month >= 1 && month <= 12 && day >= 1 && day <= days;
+  };
   const isAmount = (value) => value !== null && value !== undefined && String(value).trim() !== "" &&
     Number.isFinite(Number(String(value).replace(/[$,\s]/g, "")));
   const issue = (kind, text, severity = 2) => ({ severity, kind, text, action: "accounts" });

@@ -63,7 +63,7 @@ gates = [
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
 SECONDS = {
-    "install":36,
+    "install":60,
     "jobs":18,
     "smoke_agents.py":9,
     "smoke_balance.py":8,
@@ -75,6 +75,8 @@ SECONDS = {
     "smoke_finance.py":15,
     "smoke_gaming.py":10,
     "smoke_gig.py":11,
+    "smoke_income.py":25,
+    "smoke_jobday.py":14,
     "smoke_jobs.py":42,
     "smoke_jobsearch.py":13,
     "smoke_layout.py":18,
@@ -119,6 +121,9 @@ if __name__ == "__main__":
         # GitHub runs this one as a job of its own. The gates have another home folder, where Playwright's copy is not found.
         if os.environ.get("WEBKIT_PATH"): gates.append(script("atlas",SAFARI))
         else: print("Left out: the pages in Safari's engine. Set WEBKIT_PATH to WebKit's pw_run.sh to run them.")
+        gates.append(("atlas",[python,"-B","smoke_pace.py"]))
+        gates.append(("atlas",[python,"-B","smoke_updates.py"]))      # on a line of its own, so that changes made at the same time do not collide
+        gates.append(("atlas",[python,"-B","smoke_subscriptions.py"]))
     sys.path.insert(0,str(root/"process"))
     from copies import differences
     if drift := differences(): sys.exit("Copied files need attention:\n"+"\n".join(drift))
