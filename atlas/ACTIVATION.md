@@ -1,6 +1,6 @@
 # Before a real provider may run
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## When the allowance is tight
 

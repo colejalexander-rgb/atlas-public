@@ -1,6 +1,6 @@
 # Plan and rehearse the installation
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Ten tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Seven look after an installed Atlas:
 
