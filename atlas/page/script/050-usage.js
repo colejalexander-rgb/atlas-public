@@ -75,9 +75,11 @@ function usageView(u,owner){
   out.push(item(e.task+' · '+e.provider,new Date(e.observed_at).toLocaleString(),'Result '+(e.outcome||'unknown')+' · effort '+(e.effort||'unknown')))
   if(owner)out.push(action('Remove entry '+e.id,()=>api('usage/'+e.id+'/remove',{})))
  }
- if(owner)out.push(usageForm(),fileUsage())
+ // Made once, so Refresh cannot empty what is half filled.
+ if(owner){if(!usageForms.children.length)usageForms.append(usageForm(),fileUsage());out.push(usageForms)}
  return out
 }
+const usageForms=el('div',''),domainBox=el('div','')
 function usageForm(){
  const box=el('details',''),form=el('div',''),fields={}
  box.append(el('summary','Add usage from a real session'),form)
@@ -85,11 +87,18 @@ function usageForm(){
  field('task','Task ID','text');field('provider','Assistant used','select',['claude','codex']);field('model','Model','text')
  field('outcome','Result','select',['unknown','passed','failed']);field('when','When','datetime-local')
  field('fresh','Fresh input tokens','number');field('cached','Cached input tokens','number');field('output','Output tokens','number');field('minutes','Minutes it ran','number')
- // One timestamp per form, so a retry after a lost answer is the same entry and not a second one.
- const made=new Date().toISOString(),number=v=>!v?null:Math.round(+v),text=v=>v?v.trim()||null:null
- form.append(el('p','Leave a box empty if you do not know it. An empty time means now.'),action('Save usage entry',()=>api('usage',{task_id:fields.task.value,provider:fields.provider.value||'claude',model:text(fields.model.value),
+ // One time per entry, from its first press on, so a retry after a lost answer is the same entry and not a second one. A refused one was not stored.
+ let made=''
+ const send=async()=>{
+  made||=new Date().toISOString();for(const n of Object.values(fields))n.disabled=true
+  try{await save()}catch(e){if(e.status<500)made='';throw e}finally{for(const n of Object.values(fields))n.disabled=false}
+  made='';box.open=false;for(const [k,n] of Object.entries(fields))if(k!=='provider')n.value=k==='outcome'?'unknown':''
+ }
+ const number=v=>!v?null:Math.round(+v),text=v=>v?v.trim()||null:null
+ const save=()=>api('usage',{task_id:fields.task.value,provider:fields.provider.value||'claude',model:text(fields.model.value),
   outcome:['passed','failed'].includes(fields.outcome.value)?fields.outcome.value:null,observed_at:fields.when.value?new Date(fields.when.value).toISOString():made,
-  fresh_tokens:number(fields.fresh.value),cached_tokens:number(fields.cached.value),output_tokens:number(fields.output.value),duration_ms:fields.minutes.value?Math.round(fields.minutes.value*60000):null})))
+  fresh_tokens:number(fields.fresh.value),cached_tokens:number(fields.cached.value),output_tokens:number(fields.output.value),duration_ms:fields.minutes.value?Math.round(fields.minutes.value*60000):null})
+ form.append(el('p','Leave a box empty if you do not know it. An empty time means now.'),action('Save usage entry',send))
  return box
 }
 function historyView(hosts){
@@ -151,17 +160,22 @@ function dnsReadings(d,owner){
  if(owner)for(const r of d.resolvers)out.push(action('Forget '+r.name,()=>api('dns/forget',{resolver:r.name},true)))
  return out
 }
+// Made once, like the forms in Usage.
+function domainForm(){
+ const l=el('label','Domain'),input=el('input','');input.type='text';input.className='field';l.append(input)
+ const change=(label,what)=>action(label,async()=>{
+  const typed=input.value;await api('dns/change',{revision:overview.dns.simulated_changes.revision,action:what,domain:String(typed).trim().toLowerCase()})
+  if(input.value===typed)input.value=''
+ })
+ return [l,change('Add to allow list','allow'),change('Add to block list','deny'),change('Take off both lists','remove')]
+}
 function dnsChanges(d,home,owner,approvals){
  const out=[],s=d.simulated_changes,send=(label,body)=>action(label,()=>api('dns/change',{revision:s.revision,...body}))
  out.push(el('h2','Changes, simulated'),el('p',s.paused_until?'A pause was recorded until '+new Date(s.paused_until).toLocaleTimeString()+'.':'No pause recorded.'))
  for(const x of s.rules)out.push(item(x.domain,x.list==='allow'?'allowed':'blocked','Added by '+x.by))
  if(owner){
-  const box=el('div',''),l=el('label','Domain'),input=el('input','');input.type='text';input.className='field';l.append(input);box.append(l)
-  const domain=()=>String(input.value).trim().toLowerCase()
-  box.append(action('Add to allow list',()=>api('dns/change',{revision:s.revision,action:'allow',domain:domain()})),
-   action('Add to block list',()=>api('dns/change',{revision:s.revision,action:'deny',domain:domain()})),
-   action('Take off both lists',()=>api('dns/change',{revision:s.revision,action:'remove',domain:domain()})))
-  out.push(send('Pause blocking for 5 minutes',{action:'pause',minutes:5}),box)
+  if(!domainBox.children.length)domainBox.append(...domainForm())
+  out.push(send('Pause blocking for 5 minutes',{action:'pause',minutes:5}),domainBox)
  }
  if(home&&!owner){
   out.push(action('Ask to pause blocking for 5 minutes',()=>api('dns/ask',{revision:s.revision,action:'pause',minutes:5},true)))
@@ -182,3 +196,4 @@ function alertView(a,sources,owner){
  }
  return out
 }
+function forgetUsage(){usageForms.replaceChildren();domainBox.replaceChildren();dnsOpen.clear()}

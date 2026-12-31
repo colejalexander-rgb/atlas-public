@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     # The form keeps what is typed, takes an address as GitHub gives it, and keeps the keyboard. A long name stays inside the screen.
     section(page,"Development"); field = page.get_by_label("Account and name",exact=False)
     if not field.is_visible(): page.get_by_text("Choose the projects").click()
-    field.fill("not a project"); page.get_by_text("Add project",exact=True).click(); page.get_by_text("as GitHub shows them",exact=False).wait_for()
+    field.fill("not a project"); page.get_by_text("Add project",exact=True).click(); page.locator("#ws-content").get_by_text("as GitHub shows them",exact=False).wait_for()
     long = "maker/"+"long_name_"*6+"end"; owner.ask("changes/projects",repo=long); page.evaluate("checkStatus()"); page.get_by_text("Remove "+long).wait_for(); assert field.input_value()=="not a project"
     page.set_viewport_size({"width":320,"height":844}); assert not sideways(page),"a long name leaves the screen"; owner.ask("changes/projects/remove",repo=long,revision=1)
     field.fill("http://www.github.com/maker/other.git"); page.get_by_text("Add project",exact=True).focus(); page.keyboard.press("Enter"); page.get_by_text("Remove maker/other",exact=True).wait_for(); page.wait_for_timeout(400)

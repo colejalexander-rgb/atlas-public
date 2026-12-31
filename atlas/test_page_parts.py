@@ -26,6 +26,10 @@ class Parts(unittest.TestCase):
         for tag in ("<style>","</style>","<script>","</script>"): self.assertEqual(1,page.count(tag),tag)
         for mark in ("/*STYLE*/","/*SCRIPT*/"): self.assertNotIn(mark,page)
 
+    def test_every_token_is_used(self):
+        page = page_parts.joined()
+        self.assertEqual([],[t for t in sorted(set(re.findall(r"[{;](--[a-z-]+):",page))) if "var("+t not in page])
+
     @unittest.skipUnless(shutil.which("node") and (HERE/"page_parts.cjs").is_file(),"Node or its file is not here, as in the image")
     def test_the_checks_in_node_read_the_same_page(self):
         said = subprocess.run(["node",str(HERE/"page_parts.cjs")],capture_output=True,check=True).stdout

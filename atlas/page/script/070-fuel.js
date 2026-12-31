@@ -63,3 +63,4 @@ function readingForm(names){
   period_start:when(fields.from.value&&fields.from.value+'T00:00'),period_end:when(fields.to.value&&fields.to.value+'T00:00')},true);for(const k in fields)if(k!=='provider')fields[k].value='';box.open=false}))
  return box
 }
+function forgetFuel(){fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear()}

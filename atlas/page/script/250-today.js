@@ -7,23 +7,28 @@ function showTag(live=overview?.live){if(bare){$('.tag').textContent=LIVE_ONLY+(
 function showControls(data){
  // Sample cards say so themselves. The header must not call a real reading sample data.
  showTag(data.live)
- const can=scope=>data.identity.scopes.includes(scope),rows=[],s=data.controls
+ const can=scope=>data.identity.scopes.includes(scope),rows=[],s=data.controls,said=JSON.stringify([s,data.approvals,data.identity.scopes,bare])
+ // A check without news leaves these alone. One with news puts the keyboard back on the same button of the same request, never on another one's.
+ if(controlBox.said===said)return
+ const held=controlBox.contains?.(document.activeElement)&&document.activeElement.key,button=(id,text,work)=>{const n=action(text,work);n.key=id+' '+text;return n}
  if(s&&s.stopped)rows.push(el('h2','All work is stopped'),el('p','Stopped '+ago(s.at)+'. New work and every scoped identity are refused. Status readings still arrive.'))
  if(s&&can('owner')){
   // Always a new request. Replaying an old stop would change nothing.
-  const stop=action('Stop all work',()=>api('controls/stop',{},true))
+  const stop=button('all','Stop all work',()=>api('controls/stop',{},true))
   stop.className='primary danger'
-  rows.push(s.stopped?action('Resume work',()=>api('controls/resume',{revision:s.revision})):stop)
+  rows.push(s.stopped?button('all','Resume work',()=>api('controls/resume',{revision:s.revision})):stop)
  }
  for(const a of data.approvals||[]){
   // A restart of the pretend desktop and a pause of the pretend resolver are practice too.
   if(!['waiting','approved'].includes(a.status)||bare&&['restart','dns-pause'].includes(a.action))continue
   rows.push(el('p',(a.status==='waiting'?'Waiting for approval: ':'Approved until '+new Date(a.expires_epoch*1000).toLocaleTimeString()+', once: ')+a.action+' '+a.target+', asked by '+a.actor))
-  if(can('owner')&&a.status==='waiting')rows.push(action('Approve for 10 minutes',()=>api('approvals/'+a.id+'/approve',{minutes:10})),action('Deny',()=>api('approvals/'+a.id+'/deny',{})))
-  if(!can('owner')&&a.status==='approved'&&a.action==='restart')rows.push(action('Restart once',()=>api('home',{action:'restart',revision:a.revision,approval:a.id})))
+  if(can('owner')&&a.status==='waiting')rows.push(button(a.id,'Approve for 10 minutes',()=>api('approvals/'+a.id+'/approve',{minutes:10})),button(a.id,'Deny',()=>api('approvals/'+a.id+'/deny',{})))
+  if(!can('owner')&&a.status==='approved'&&a.action==='restart')rows.push(button(a.id,'Restart once',()=>api('home',{action:'restart',revision:a.revision,approval:a.id})))
  }
- controlBox.replaceChildren(...rows)
+ controlBox.said=said;controlBox.replaceChildren(...rows)
+ if(held){const n=rows.find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}
 }
+function forgetControls(){controlBox.said='';controlBox.replaceChildren();$('.tag').textContent=bare?LIVE_ONLY:SAMPLE}
 if(globalThis.MutationObserver)new MutationObserver(()=>{if(bare&&overview)showTag()}).observe($('#workspace'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']})
 setInterval(()=>(newDay(),checkStatus()),30000)
 document.addEventListener('visibilitychange',()=>{checkStatus();if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview)loadGig()})
