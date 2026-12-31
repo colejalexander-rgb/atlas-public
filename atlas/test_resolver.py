@@ -139,7 +139,7 @@ class Days(Dns):
         self.refused(404,"owner","dns/forget",resolver="other")
 
 class OwnerOnly(Dns):
-    FIGURES = {"queries_total","queries_blocked","blocked_pct","domains_blocked","clients_active","days"}
+    FIGURES = {"queries_total","queries_blocked","blocked_pct","domains_blocked","clients_active","queries_month","days"}
     def test_only_the_owner_gets_the_totals(self):
         import core
         # Between them, these two hold every scope there is. A reviewer may not also hold the working ones.
@@ -152,6 +152,42 @@ class OwnerOnly(Dns):
                 self.assertEqual(set(full)-set(r),self.FIGURES)
                 self.assertEqual((r["state"],r["api"],r["blocking"]),("answering","ok","enabled"))
                 for figure in ("77123","33456","88123","44456"): self.assertIn(figure,json.dumps(mine)); self.assertNotIn(figure,json.dumps(theirs))
+
+class NextDns(Dns):
+    """NET-02. Counts from NextDNS, whose reader runs once an hour and rings nobody."""
+    def setUp(self):
+        super().setUp(); self.scoped("report","report"); self.scoped("phone","read")
+    def count(self,**changes): return self.ok("report","dns/report",**{**dict(resolver="nextdns",kind="nextdns",answering=True,api_ok=True,queries_total=1000,queries_blocked=150,queries_month=9000),**changes})
+    def notices(self): return self.sql("SELECT count(*) FROM notices")[0][0]
+    def test_counts_are_current_for_three_hours(self):
+        self.count(); self.clock += 3*3600; r = self.one()
+        self.assertEqual(("nextdns","ok",1000,150,15.0,9000),tuple(r[k] for k in ("kind","api","queries_total","queries_blocked","blocked_pct","queries_month")))
+        self.clock += 1; r = self.one()
+        self.assertEqual((False,"unknown",None,None,None),tuple(r[k] for k in ("fresh","api","queries_total","queries_month","blocked_pct")))
+        self.assertEqual(1000,r["days"][0]["queries_total"])
+    def test_nothing_rings_when_it_is_silent_or_fails(self):
+        import alerts
+        for changes in ({},dict(answering=False,api_ok=False,queries_total=None,queries_blocked=None,queries_month=None)):
+            self.count(**changes)
+            for _ in range(5): self.clock += 3600; alerts.tick()
+        self.assertEqual(([],0),(self.alerts(),self.notices())); self.assertIsNone(self.one()["queries_month"])
+    def test_a_pihole_beside_it_still_rings(self):
+        self.count(); self.report(answering=False)
+        self.assertEqual(["dns:sample-pihole"],[a["source"] for a in self.alerts()])
+    def test_a_name_keeps_its_kind(self):
+        self.count(); self.assertEqual(409,self.post("report","dns/report",**{**READING,"resolver":"nextdns"}).status_code); self.assertEqual("nextdns",self.one()["kind"])
+        self.assertEqual(422,self.post("report","dns/report",**{**READING,"kind":"other"}).status_code)
+    def test_only_the_owner_gets_the_month(self):
+        self.count(queries_total=77123,queries_blocked=33456,queries_month=991234)
+        for path in ("dns","overview"):
+            mine,theirs = (json.dumps(self.get(who,path)) for who in ("owner","phone"))
+            for figure in ("77123","33456","991234"): self.assertIn(figure,mine); self.assertNotIn(figure,theirs)
+    def test_an_older_database_gains_the_columns_and_keeps_its_pihole(self):
+        import app
+        self.report()
+        for name in ("kind","queries_month"): self.sql(f"ALTER TABLE resolvers DROP COLUMN {name}")
+        app._initialized = None
+        r = self.one(); self.assertEqual(("pihole","answering",200,None),(r["kind"],r["state"],r["queries_total"],r["queries_month"]))
 
 class Changes(Dns):
     def setUp(self):

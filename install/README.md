@@ -10,6 +10,7 @@ Seven tools. One reads the Windows desktop and says what is ready. One rehearses
 | rebuild_check.py | Compares a second Atlas, rebuilt from a copy, with the running one. Says same or different and nothing else | [HOST.md section 7](../HOST.md#try-the-rebuild-beside-the-running-atlas) |
 | restore_app.py | Puts one app's records back from a copy and keeps the rest | [Bring back one app](../Human%20Read-Me/4-Home-Setup.md#bring-back-one-app) |
 | desktop_reporter.py | Sends the desktop's state and backup age to Status, with a sign-in that can only send readings | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
+| nextdns_reporter.py | Sends NextDNS's lookup and blocked counts to the Network page, with a sign-in that can only send readings | [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) |
 
 None installs anything on a real computer.
 

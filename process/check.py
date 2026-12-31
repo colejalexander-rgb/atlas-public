@@ -33,6 +33,7 @@ SPECS = {
     'process/specs/GIG-03.md': ('ebaecbf3a576', 'GIG-03 v1', {'SCREEN-1','SCREEN-2','SCREEN-3','SCREEN-4','SCREEN-5','SCREEN-6'}),
     'process/specs/GIG-02.md': ('ebaecbf3a576', 'GIG-02 v1', {'SHIFT-1','SHIFT-2','SHIFT-3','SHIFT-4','SHIFT-5'}),
     'process/specs/NET-01.md': ('ebaecbf3a576', 'NET-01 v2', {'NET-1','NET-2','NET-3','NET-4','NET-5'}),
+    'process/specs/NET-02.md': ('35801754308b', 'NET-02 v1', {'NEXT-1','NEXT-2','NEXT-3','NEXT-4','NEXT-5','NEXT-6','NEXT-7'}),
     'process/specs/INCOME-01.md': ('ebaecbf3a576', 'INCOME-01 v1', {'INCOME-1','INCOME-2','INCOME-3','INCOME-4'}),
     'process/specs/SERV-01.md': ('ebaecbf3a576', 'SERV-01 v2', {'SERV-1','SERV-2','SERV-3','SERV-4','SERV-5','SERV-6'}),
     'process/specs/SERV-02.md': ('ebaecbf3a576', 'SERV-02 v1', {'SALERT-1','SALERT-2','SALERT-3','SALERT-4'}),

@@ -197,6 +197,7 @@ Added 28 December at Cole's request. It is not in the roadmap document.
 |---|---|---|
 | Pi-hole status, query and block counts | simulated | Network page; linux/dns_reporter.py. Its figures were read from a real Pi-hole 2026.12.0 in a throwaway container on 28 December, not at home |
 | Blocked counts by day | simulated | Five weeks kept per resolver. The last 24-hour counts of each UTC day, never a sum |
+| Lookups and blocked counts from NextDNS | simulated | install/nextdns_reporter.py ([NET-02](process/specs/NET-02.md)). Tested against a pretend NextDNS. It waits for the owner's yes, a key and one task |
 | Stale, offline and blocking-off states | simulated | Old figures show as unknown, never zero |
 | Alert when DNS stops answering | simulated | Shown, and sent to an iPhone once alerts are on (ALERT-01). linux/checkin.py covers this and the host itself going down on Linux, once an outside account exists |
 | Pause blocking and list changes | simulated | Recorded in Atlas with owner approval and the stop switch. Nothing is sent to Pi-hole |
