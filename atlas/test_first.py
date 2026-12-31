@@ -29,6 +29,16 @@ class Files(unittest.TestCase):
         f = agents.Coordinator.filled; self.assertEqual(["x","test_ticket_7.py"],f(["x","{file}"],"ticket","atlas/test_ticket_7.py")); self.assertEqual(["x"],f(["x"],"unit",None))
         for test,file in ((["x"],"atlas/test_ticket_7.py"),(["x","{file}"],None)): self.assertRaises(agents.projects_here.Unknown,f,test,"t",file)
 
+def new(at,mode="100644"): return f"diff --git a/{at} b/{at}\nnew file mode {mode}\nindex 0000000..1111111\n--- /dev/null\n+++ b/{at}\n@@ -0,0 +1 @@\n+x\n"
+class Names(unittest.TestCase):
+    def test_another_job_may_have_such_a_name(self):
+        """Only a job that really writes a ticket's tests holds the next one to them."""
+        for output,want in ((None,None),("atlas/test_foo.py",dict(test=["x","test_foo.py"],proof={}))):
+            s = mock.Mock(); s.ok.side_effect = lambda path:dict(tasks=[dict(id="foo-tests",output=output)],project="p",test="ticket"); c = agents.Coordinator(s,None,None,None,["ok"])
+            with mock.patch.object(agents.projects_here,"find",lambda p,t:(None,["x","{file}"],{})): self.assertEqual(want,c.also(dict(id="foo",needs=["foo-tests"])))
+    def test_both_outputs_reach_the_next_try(self):
+        log = "$ worker, exit 0\n\n$ test, exit 1\nFIRST"+"a"*9000+"END OF ONE"+isolated.BOTH+"1\n"+"b"*9000+"END OF TWO"; a = dict(number=1,outcome="failed",evidence="x",commit="c")
+        said = "\n".join(agents.earlier([a],[],lambda n:dict(log=log,diff="d"))); self.assertIn("END OF ONE",said); self.assertIn("END OF TWO",said); self.assertLess(len(said),agents.OUTPUT+1000)
 class Passing(Case):
     """FIRST-3 and 5, in Atlas alone."""
     ID = "ticket-7-tests"
@@ -38,9 +48,9 @@ class Passing(Case):
         self.ok("owner","tasks",**{**dict(id=id,title="x",needs_review=True,workflow="ticket-7",output=isolated.tests_at(id)),**more})
         if allowed: self.sql("UPDATE tasks SET passes_on=1 WHERE id=?",id)
     def t(self,id=ID): return next(t for t in self.get("owner","overview")["tasks"] if t["id"]==id)
-    def finish(self,id=ID,code=200,exit_code=1):
+    def finish(self,id=ID,code=200,exit_code=1,diff=None):
         l = self.ok("w","workers/claim",task_id=id,revision=self.t(id)["revision"],adapter="isolated")
-        r = self.post("w","workers/finish",lease_id=l["lease_id"],outcome="passed",evidence="x",result=dict(base="a"*40,commit="b"*40,diff="d",log="l",command="c",exit_code=exit_code)); self.assertEqual(code,r.status_code,r.text); return l
+        r = self.post("w","workers/finish",lease_id=l["lease_id"],outcome="passed",evidence="x",result=dict(base="a"*40,commit="b"*40,diff=diff or new(isolated.first(self.t(id)) or "x.py"),log="l",command="c",exit_code=exit_code)); self.assertEqual(code,r.status_code,r.text); return l
     def review(self,id=ID,verdict="approved",commit="b"*40): t = self.t(id); return self.ok("r",f"tasks/{id}/review",revision=t["revision"],number=t["attempts"],commit=commit,verdict=verdict,evidence="x")
     def test_an_approved_review_passes_them_on(self):
         self.job(); self.job("ticket-7",False,needs=[self.ID],output=None); self.finish(); self.assertEqual(("review",[self.ID]),(self.t()["status"],self.t("ticket-7")["blocked_by"]))
@@ -50,6 +60,10 @@ class Passing(Case):
         for id,allowed,more in (("a-tests",False,{}),("b-design",True,dict(output="process/designs/b-design.md")),("c",True,dict(output=None)),("d-tests",True,dict(output="atlas/test_core.py"))):
             with self.subTest(id): self.job(id,allowed,**more); self.finish(id,exit_code=int(isolated.first(self.t(id)) is not None)); self.assertEqual("review",self.review(id)["status"])
         self.job("e-tests"); self.ok("t","tasks/e-tests/attempt",revision=1,provider="script",outcome="passed",evidence="typed in",command="c"); self.assertEqual("review",self.review("e-tests",commit=None)["status"])
+    def test_atlas_looks_at_the_files_itself(self):
+        at = "atlas/test_h.py"
+        for n,diff in enumerate((new("atlas/core.py"),new(at)+new("atlas/core.py"),new(at,"120000"),new(at)+isolated.CUT,f"diff --git a/{at} b/{at}\nold mode 100644\nnew mode 100755\n","d")):
+            with self.subTest(diff): self.job("h-tests" if not n else f"h{n}-tests",workflow=f"h{n}"); id = "h-tests" if not n else f"h{n}-tests"; self.finish(id,diff=diff.replace("test_h.py",f"test_h{n or ''}.py")); self.assertEqual("review",self.review(id)["status"])
     def test_nobody_can_ask_for_it(self):
         for who in ("owner","t"): self.assertEqual(422,self.post(who,"tasks",id="f-tests",title="x",passes_on=True).status_code)
     def test_atlas_itself_knows_which_tests_have_to_fail(self):
@@ -80,6 +94,11 @@ class Worker(unittest.TestCase):
             also = lambda body:["--also",json.dumps(dict(test=[sys.executable,"-B","-c",body],proof={}))]; fine = f"cat > followup.py <<'X'\n{sample_work.RIGHT}X\n"; passes = "import unittest\nclass T(unittest.TestCase):\n def test(self): pass\nunittest.main()"
             for id,body,how,why in (("w1",passes,"passed","The test passed"),("w2",passes.replace("pass\n","self.fail()\n"),"failed","The ticket's tests failed"),("w3","","failed","without saying that its tests ran")):
                 with self.subTest(id): said = job(id,fine,*also(body),test=[sys.executable,"-B","test_followup.py"]); self.assertEqual(how,said[0],said); self.assertIn(why,said[1])
+            # Nothing may stand in the place of those tests, and what the first test does to its folder does not reach the second.
+            at = "atlas/test_ticket_x.py"; (g.repo/at).write_text(MISSING); isolated.git(g.repo,"add","."); isolated.git(g.repo,"commit","-qm","x"); real = ["--protect",at,"--also",json.dumps(dict(test=[*unit,"test_ticket_x.py"],proof={}))]; cheat = OK+" def test_a(self): pass\n"
+            for id,work in (("s1",f"mkdir atlas/test_ticket_x; printf %s {shlex.quote(cheat+'import os\n__file__ = os.path.dirname(__file__)+chr(46)+chr(112)+chr(121)\n')} > atlas/test_ticket_x/__init__.py"),("s2","mkdir o; echo > o/__init__.py; ln -s ../o atlas/test_ticket_x"),("s3","echo x > atlas/test_ticket_x.cpython-312-x86_64-linux-gnu.so")):
+                with self.subTest(id): said = job(id,fine+work,*real,test=[sys.executable,"-B","test_followup.py"]); self.assertEqual("failed",said[0]); self.assertIn("protected file",said[1])
+            said = job("s4",fine,*real,test=[sys.executable,"-B","-c",f"open({at!r},'w').write({cheat!r})\n"+passes]); self.assertEqual("failed",said[0]); self.assertIn("The ticket's tests failed",said[1])
             self.assertIn("The ticket's tests, exit 1",g.s.ok("tasks/w2/attempts/1/result")["log"]); self.assertNotEqual(0,g.s.ok("tasks/w2/attempts/1/result")["exit_code"])
 
 @unittest.skipUnless(sys.platform=="linux","isolated.py runs on Linux only")

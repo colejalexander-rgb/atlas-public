@@ -22,7 +22,7 @@ def next_step(task,providers,controls,now,lease=None,fuel=(),crew=()):
     """What should happen to a task, from Atlas's own records: (step, why). Owner means a person must act.
     A task that names an agent goes by that agent's switch and providers, and waits for them."""
     s = task["status"]
-    if s=="accepted": return "done","Accepted by the owner"
+    if s=="accepted": return "done","Accepted"
     if s=="cancelled": return "done","Cancelled: "+(task["ended_reason"] or "no reason given")
     if controls["stopped"]: return "owner","All work is stopped. Resume it in Atlas when ready"
     if s=="running":
@@ -71,7 +71,8 @@ def earlier(attempts,reviews,result):
     if said: out.append(f"The review asked for changes:\n> {safe(said['evidence'])}")
     if kept:
         # Covered line by line before it is cut, as when it was stored: a line of code that names a token is no secret, and half a secret would not be known as one.
-        tested = clean(screen.cover(kept["log"].rpartition("$ test, exit ")[2])[0])[-OUTPUT:] if last["outcome"]=="failed" else ""
+        parts = clean(screen.cover(kept["log"].rpartition("$ test, exit ")[2])[0]).split(isolated.BOTH,1) if last["outcome"]=="failed" else []
+        tested = isolated.BOTH.join(x[-OUTPUT//len(parts):] for x in parts)
         if tested.strip(): out.append(f"The end of its test's output:\n{quote(tested)}")
         out.append(f"Its change, which this folder does not hold, so make the whole change again and better:\n{quote(clean(screen.cover(kept['diff'],diff=True)[0]))}" if len(kept["diff"])<=CHANGE and isolated.CUT not in kept["diff"] else "Its change is too long to be shown here. This folder does not hold it.")
     return out
@@ -104,7 +105,7 @@ class Coordinator:
         return t,[a for a in d["attempts"] if a["task"]==id],next_step(t,d["providers"],d["controls"],time.time(),held,d["fuel"])
     def lacks(self,task):
         """Why this computer cannot do a job, or None."""
-        try: self.place(task)
+        try: self.place(task); self.also(task)
         except projects_here.Unknown as e: return str(e)
     def place(self,job):
         """Where a job is done, with which test, what it may not change and what the test must print. All of it stands on this computer: the job brings only two names."""
@@ -119,7 +120,7 @@ class Coordinator:
     def also(self,job):
         """The ticket's tests that this job has to pass too, with their proof, or None. They were written before it (LINE-03)."""
         id = f"{job['id']}-tests"
-        if id not in (job.get("needs") or ()): return None
+        if id not in (job.get("needs") or ()) or not any(t["id"]==id and isolated.first(t) for t in self.s.ok("overview")["tasks"]): return None      # another job may well have such a name
         said = self.s.ok(f"tasks/{id}/details"); _,test,shows = projects_here.find(said["project"],said["test"]); return dict(test=self.filled(test,said["test"],isolated.tests_at(id)),proof=shows)
     def own(self,agent,version):
         """How this version of an agent works. Without one it has no instructions and the provider's own model."""

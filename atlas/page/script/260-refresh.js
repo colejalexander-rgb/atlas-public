@@ -83,7 +83,7 @@ async function refresh(first){
   if(t.ended_reason)to.append(el('p','Cancelled: '+t.ended_reason))
   for(const a of from.attempts)if(a.task===t.id&&a.sent_back)to.append(ownerWords(a))
   if(isDesign(t)&&t.status==='review')to.append(el('p','This is a design. What waits for it starts only after '+(can('owner')?'you accept':'the owner accepts')+' it.'))
-  if(t.passes_on&&t.status!=='cancelled')to.append(el('p',t.status==='accepted'?'These tests went on to the work once their review approved them, as '+(can('owner')?'you':'the owner')+' allowed at the ticket.':'These are tests that are written before the work. They go on to it once their review approves them.'))
+  if(t.passes_on&&t.status!=='cancelled')to.append(el('p','These are tests that are written before the work. Once their review approves them they go on to it without asking, as '+(can('owner')?'you':'the owner')+' allowed at the ticket.'))
   for(const a of from.attempts)if(a.task===t.id&&a.has_result)to.append(resultView(a,isDesign(t)))
   if(moving&&!['accepted','cancelled'].includes(t.status)){
    const stop=press('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))

@@ -30,9 +30,10 @@ def pass_on(c,id):
     """The owner allowed this one job to count as accepted once its review approves it. Only an approval of a ticket says so (tickets.py), and only for tests that are written before the work (LINE-03)."""
     c.execute("UPDATE tasks SET passes_on=1 WHERE id=?",(id,))
 def passed_on(c,id,number):
-    """Take that yes. What was typed in by hand has no result, so it still waits for the owner."""
+    """Take that yes. What was typed in by hand has no result, so it still waits for the owner, and so does a change to anything but that one file, whatever the worker said."""
     t = task(c,id)
-    if not t["passes_on"] or not isolated.first(t) or not c.execute("SELECT 1 FROM results WHERE task=? AND number=?",(id,number)).fetchone(): return
+    kept = c.execute("SELECT diff FROM results WHERE task=? AND number=?",(id,number)).fetchone()
+    if not t["passes_on"] or not kept or not (at := isolated.first(t)) or not isolated.alone(kept[0],at): return
     try: core.take(c,id)
     except HTTPException: pass      # then the owner decides, as about any other result
 def verdict(c,id,number):

@@ -16,6 +16,7 @@ from worker import post
 
 FOLDER,OLD_FOLDER = "atlas-work-","relay-work-"   # the older name, from when Atlas's portal was called Relay
 LIMIT = 48_000   # characters of diff or log sent to Atlas
+BOTH = "\nThe ticket's tests, exit "      # what stands between the outputs of two tests
 WISH = "Question for an advisor:"      # the same as advisors.MARK
 NAMES = 12_000   # characters of a change that is cut that go to the names of its files
 WHOLE = 4<<20    # characters of a change that are searched for secrets. That length takes 2 to 7 seconds here, so there is room for a slower computer
@@ -128,6 +129,12 @@ def first(job):
     """That file, if this job is one that writes a ticket's tests, or None."""
     at = tests_at(job["id"]); return at if at and job.get("output")==at else None
 CUT = "\n... middle removed ...\n"
+def alone(change,at):
+    """Whether a stored change is whole and is about this one plain file."""
+    top = change.split("\n@@ ",1)[0].split("\n"); return CUT not in change and [x for x in change.split("\n") if x.startswith("diff --git ")]==[f"diff --git a/{at} b/{at}"] and top[-1]==f"+++ b/{at}" and all(x.endswith(" 100644") for x in top if " mode " in x)
+def beside(path,protected):
+    """Whether Python would load this in place of a protected file: a folder, a link or a compiled part of the same name."""
+    stem = protected.removesuffix(".py"); return stem!=protected and (path==stem or path.startswith(stem+"/") or path.startswith(stem+".") and path.endswith(proof.LOADED) and path!=protected)
 def shorten(text):
     """The start and the end of a long text. It is cut between two lines if there are any near, so that no half of a key is left that nobody would know."""
     if len(text)<=LIMIT: return text
@@ -326,12 +333,12 @@ def left_out(given,done=()):
     if not given["workflow"]: return ""
     absent,had = [i["task"] for i in given["inputs"] if i["diff"] is None],[i["task"] for i in given["inputs"] if i["diff"] is not None and i["task"] in done]
     return (f"Not put in, as Atlas has no stored change: {', '.join(absent)}\n" if absent else "")+(f"Not put in, as the repository has merged it before: {', '.join(had)}\n" if had else "")
-def build_on(tree,given,folder,lease=None):
+def build_on(tree,given,folder,lease=None,first=False):
     """Put the accepted results of the same workflow into the worktree first, and return the commit that holds them.
     The worker's own change is then measured from there, so it never claims somebody else's work."""
     if not given["workflow"]: return None
     done,head = merged(tree,given["inputs"]),git(tree,"rev-parse","HEAD").strip(); stem = str(given.get("task")).removesuffix("-tests")
-    files = {stem+"-design":("design",DESIGN.format(stem+"-design")),stem+"-tests":("tests",tests_at(stem+"-tests"))}      # what this job cannot do without
+    files = {stem+"-design":("design",DESIGN.format(stem+"-design")),**({stem+"-tests":("tests",tests_at(stem+"-tests"))} if first else {})}      # what this job cannot do without. first: a ticket's tests are among it
     with plain(tree,folder) as g:
         g("read-tree",head)
         for i in given["inputs"]:
@@ -365,6 +372,11 @@ def astray(repo,folder,commit,changed,only):
     with plain(repo,folder) as g:
         if g("ls-tree",commit,"--",only)[:6]!="100644": return f"The worker left no plain file as its {what} {only}"
         if not g("cat-file","blob",f"{commit}:{only}").strip(): return f"The {what} {only} is empty"
+def again(repo,commit,folder):
+    """One more new folder with nothing but the commit, as the first test may have changed the files of its own."""
+    fresh = Path(tempfile.mkdtemp(prefix="test-",dir=folder)); (fresh/"tree").mkdir(); (fresh/"home").mkdir()
+    with plain(repo,folder) as g: lay_out(g,commit,fresh/"tree")
+    return fresh
 def set_aside(folder,fresh):
     """Move all that the job could have left beside the test's folder, so that no link in the commit leads there. It is not emptied: a job can make that fail.
     The worker's own mark goes too, as a job can write in it. The new one comes first, so that alive() can always tell."""
@@ -380,7 +392,7 @@ def work(a,token,repo,lease,folder):
         try: given = post(a.base,token,f"leases/{lease.claim['lease_id']}/inputs",None,max(0,lease.left()))
         except urllib.error.HTTPError as e: raise Ended("Atlas ended this run" if e.code<500 else f"Atlas is in trouble: {e.code}") from None
         absent = left_out(given,merged(tree,given["inputs"]) if given["workflow"] else ())
-        base = build_on(tree,given,folder,lease) or base
+        base = build_on(tree,given,folder,lease,bool(a.also)) or base
         with plain(repo,folder) as g: lay_out(g,base,tree)      # the files go in as they will be recorded, or converted line endings would look like the worker's change
         if name := linked(tree,a.protect): raise Unfit(LINKED.format(name[:200]))
         home = Path(folder)/"home"; home.mkdir()
@@ -402,12 +414,14 @@ def work(a,token,repo,lease,folder):
         except Refused: return dict(outcome="failed",evidence="The work left files that Git does not take",**freed)
         set_aside(folder,fresh)
         stray = astray(repo,folder,commit,changed,a.only) if a.only and changed else None
-        guarded = [f for f in changed if f!=a.only and any(p in (".",f) or f.startswith(p+"/") for p in a.protect)]
+        guarded = [f for f in changed if f!=a.only and any(p in (".",f) or f.startswith(p+"/") or beside(f,p) for p in a.protect)]
         # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
         env = {**env,"PYTHONUNBUFFERED":"1"}      # or what a test printed could stand after its ending
-        def test(cmd): return boxed(a.box,cmd,fresh/"tree",env,lease)[:2] if a.box else run(cmd,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
-        tested,text = test(a.test); also,more = test(a.also["test"]) if a.also else (0,"")      # both run whatever the first one says, so the next try learns all of it
-        if not lease.empty: freed = dict(released="no")
+        def test(cmd,fresh):
+            said = boxed(a.box,cmd,fresh/"tree",env,lease)[:2] if a.box else run(cmd,fresh/"tree",{**env,"HOME":str(fresh/"home")},lease)
+            if not lease.empty: freed["released"] = "no"
+            return said
+        tested,text = test(a.test,fresh); also,more = test(a.also["test"],again(repo,commit,folder)) if a.also else (0,"")      # both run whatever the first one says, so the next try learns all of it
         # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
         wish = next((x.strip() for x in (without(PROVIDERS[a.provider].said(log).replace(token,"[removed]"),a.secrets) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else stray if stray else
@@ -421,7 +435,7 @@ def work(a,token,repo,lease,folder):
                 before,after = ({f:about[:6] for about,_,f in (x.partition("\t") for x in g("ls-tree","-r","-z",at).split("\0")) if f} for at in (base,commit))
             problem = proof.refused(added,{f for f in added if after.get(f)=="120000"},{f.removesuffix("/__init__.py") for f in before if f in after and f.endswith("/__init__.py")}) or (None if a.fails else shown_to_run(text,a.proof,lease)) or (shown_to_run(more,a.also["proof"],lease) if a.also else None)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
-        if a.also: more = f"\nThe ticket's tests, exit {also}\n{more}"
+        if a.also: more = f"{BOTH}{also}\n{more}"
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}{more}".replace(token,"[removed]")
         log = without(log,a.secrets)
         return dict(outcome="failed" if problem else "passed",evidence=ending(problem or done,wish),
