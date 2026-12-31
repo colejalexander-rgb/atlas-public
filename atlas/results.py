@@ -30,8 +30,6 @@ def cover(r):
 def save(c,id,number,r):
     c.execute("INSERT INTO results VALUES(?,?,?,?,?,?,?,?)",(id,number,*(getattr(r,k) for k in FIELDS)))
     c.execute("UPDATE attempts SET commit_id=?,command=? WHERE task=? AND number=?",(r.commit,r.command,id,number))
-def known(c): return set(c.execute("SELECT task,number FROM results"))
-def cut(c): return set(c.execute("SELECT task,number FROM results WHERE instr(diff,?)>0",(CUT,)))
 
 @router.get("/{id}/attempts/{number}/result")
 def result(id:str,number:int,authorization:str|None=Header(None)):

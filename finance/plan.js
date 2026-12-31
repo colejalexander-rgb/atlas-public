@@ -595,6 +595,6 @@
     };
   }
 
-  // What pace.js uses of this file.
-  return { plan, parts: { EARLY_DAYS, SAME_SHARE, SAME_AMOUNT, limitGaps, budgetDoubts, sanitizeRunway, sanitizeManualBills, lostRows, commitmentMatches, commitmentDueDates, lastDueDate, severalMerchants, delayedCardCharges, firstRows, monthEnd } };
+  // What pace.js and loans.js use of this file.
+  return { plan, parts: { EARLY_DAYS, SAME_SHARE, SAME_AMOUNT, limitGaps, budgetDoubts, sanitizeRunway, sanitizeManualBills, lostRows, commitmentMatches, commitmentDueDates, lastDueDate, severalMerchants, delayedCardCharges, firstRows, monthEnd, RUNWAY_HORIZON_DAYS, projectRunway } };
 }));

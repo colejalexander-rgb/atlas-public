@@ -1,6 +1,8 @@
 """Usage is logged by task, typed entries stay apart from simulated attempts, and unknown stays unknown."""
 from datetime import datetime, timezone
-import unittest
+import os, sys, unittest
+from pathlib import Path
+from unittest.mock import patch
 from api_case import ApiCase
 
 class Usage(ApiCase):
@@ -56,6 +58,49 @@ class Usage(ApiCase):
     def test_bad_entries_are_refused(self):
         for over in (dict(observed_at=self.now(-3600)),dict(fresh_tokens=-1),dict(fresh_tokens=10**30),dict(provider="other"),dict(task_id="a b"),dict(prompt="no free text")):
             self.refused(422,"owner","usage",**{**dict(task_id="t",provider="claude",observed_at=self.now()),**over})
+
+class Lines(ApiCase):
+    """LOC-01: the count the reader sends from main."""
+    COUNT = dict(revision="a"*12,at=4_000_000_000,read=1,trend=[[0,0],[1,7]],days=[["2026-12-31",7]],rows=[["Claude Opus 5.6",7,0,7]])
+    def setUp(self):
+        super().setUp()
+        import usage
+        usage.followed = None; self.addCleanup(setattr,usage,"followed",None)
+        self.live = patch.dict(os.environ,{"ATLAS_LIVE_STATUS":"on"}); self.live.start(); self.addCleanup(self.live.stop)
+        self.scoped("reader","report"); self.scoped("maker","task")
+        self.clock = 4_000_000_100
+    def send(self,who="reader",code=200,**change):
+        """As the reader posts it: the numbers alone, with no request number. A later count simply replaces it."""
+        r = self.http.post("/v1/usage/code",headers={"Authorization":"Bearer "+self.tokens[who]},json=dict(self.COUNT,**change))
+        self.assertEqual(r.status_code,code,r.text)
+    def code(self): return self.get("owner","overview")["usage_log"]["code"]
+    def test_the_newer_count_is_shown(self):
+        built = self.code()
+        self.send()
+        shown = self.code()
+        self.assertEqual((shown["revision"],shown["trend"],shown["checked"]),("a"*12,[[0,0],[1,7]],4_000_000_100))
+        self.assertEqual(shown["built"],None if built.get("recorded") else built["revision"])
+        # A count of an older main than this copy was built from does not replace it.
+        self.send(at=1)
+        self.assertEqual(self.code(),built)
+    @unittest.skipUnless((Path(__file__).resolve().parent.parent/"process"/"loc.py").is_file(),"needs the counter, which the image leaves out")
+    def test_what_the_counter_makes_is_taken_and_a_newer_build_wins(self):
+        import usage
+        sys.path.append(str(Path(__file__).resolve().parent.parent/"process"))
+        import loc
+        made = loc.report([("#3","Claude Opus 5.6","a"*40,[("tool.py","@@ -0,0 +1,2 @@\n+one\n+two")],1_798_000_000)])
+        self.send(**dict(made,read=1))
+        with patch.object(usage,"built_snapshot",return_value=None): self.assertEqual(self.code()["rows"],[["Claude Opus 5.6",2,0,2]])
+        built = dict(made,revision="b"*12,read=2)
+        with patch.object(usage,"built_snapshot",return_value=built):
+            self.assertEqual((self.code()["revision"],self.code()["built"]),(made["revision"],"b"*12))
+        with patch.object(usage,"built_snapshot",return_value=dict(built,at=made["at"]+1)): self.assertEqual(self.code()["revision"],"b"*12)
+    def test_only_a_reader_with_live_readings_on_and_only_numbers(self):
+        self.send("maker",403)
+        for bad in (dict(revision="main"),dict(trend=[]),dict(trend=[[0,"7"]]),dict(trend=[[0,1]]*201),dict(rows=[["<b>",1,1,1]]),dict(at=5_000_000_000),dict(extra=1),dict(days=[["9999-99-99",1]])):
+            self.send(code=422,**bad)
+        with patch.dict(os.environ,{"ATLAS_LIVE_STATUS":""}): self.send(code=403)
+        self.assertNotIn("checked",self.code())
 
 class Backup(ApiCase):
     def report(self,**backup):
