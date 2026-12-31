@@ -28,7 +28,7 @@ if(globalThis.MutationObserver)new MutationObserver(()=>{if(bare&&overview)showT
 setInterval(()=>(newDay(),checkStatus()),30000)
 document.addEventListener('visibilitychange',()=>{checkStatus();if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview)loadGig()})
 // After midnight the week may be a new one, so an open page reads it again.
-function newDay(){if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview&&gig.data&&gig.data.today!==today())loadGig()}
+function newDay(){if(!document.hidden&&gig.shown&&tab==='Apps'&&credential&&overview&&gig.data&&gig.data.today!==today())loadGig();if(!document.hidden&&hunt.shown&&tab==='Apps'&&credential&&overview&&jobs.data&&jobs.day!==today())loadJobs()}
 async function sampleReadings(){
  const t=new Date().toISOString(),old=new Date(Date.now()-5*3600000).toISOString()
  const base={kind:'host',simulated:true,mode:'active',last_attempt:'success',last_attempt_at:t,last_success_at:t,max_age_minutes:5}

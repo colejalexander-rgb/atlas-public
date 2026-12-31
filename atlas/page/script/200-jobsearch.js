@@ -66,7 +66,7 @@ function drawHunt(){
  q.status.replaceChildren(...[['','Any status ('+d.held+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[])].map(([value,name])=>{const o=el('option',name);o.value=value;return o}))
  q.status.value=chosen
  const last=d.start+d.rows.length
- q.count.textContent=d.found?(d.found>d.size?(d.start+1)+' to '+last+' of ':'')+many(d.found,'posting'):'No posting matches. Change the words or the status.'
+ q.count.textContent=d.found?(d.found>d.size?(d.start+1)+' to '+last+' of ':'')+many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
  const n=document.activeElement,held=q.list.contains?.(n)&&(n.posting||n.of),name=n?.stage
  q.list.replaceChildren(...d.rows.map(postRow))
  // The same button again, or the posting when its button is gone.
@@ -135,6 +135,7 @@ function takeFetch(d){
  drawFetch()
  // A run that ended since the last look may have brought postings. The list's order and first lines depend on the switch.
  if(before&&before.running&&!d.running||!before&&d.on&&(hunt.shown||hunt.data)){loadHunt();if(before)loadJobs()}
+ drawJobs()
  // While a run goes on the card keeps what it showed.
  if(d.on&&(!d.running||!seek.versus))loadCompare();else drawCompare()
 }
