@@ -61,3 +61,30 @@
 11. BOX-11. Git applies the change that Atlas hands out, also when it ends in a blank line. A finish that is sent again is answered as the first time, also when the first one was stored without the last line break. Test: atlas/test_isolated.py.
 
 **Rollback target.** As in version 1. A long change stored after version 2 would then not be handed on either.
+
+## BOX-02 v3
+
+31 December 2026. An independent reader compared version 2 with the build at e678384 and found four faults. Version 3 closes them. Everything else is as in version 2. Owner acceptance and the merge are pending.
+
+**What was found**
+
+- The small file by which a later worker knows whether this one still lives stayed beside the test's folder. A job without a sandbox could write in it, and a link led the test there.
+- A change made of private-key marks took minutes to search. The run outlived its time and was recorded as nothing but a dead worker.
+- The names above a cut change were limited before those that look like a secret were replaced by a longer note. The result could grow beyond what Atlas stores and was refused as a whole.
+- Taking a private key away failed the job when its last line had been cut off.
+
+**Changed rules**
+
+- The worker's mark is moved away with everything else. A new one with a name that cannot be guessed is written first, so at every moment there is one that says whether the worker lives.
+- The search runs in a program of its own, for at most 20 seconds and never into the last 2 seconds of the job's time. A change that is not searched by then cannot pass, and the attempt says so. A change of more than 4 million characters is not searched and cannot pass. In version 2 that was 16 million, which took up to a minute.
+- The names of the files are limited to 12,000 characters after secrets are replaced.
+
+5. BOX-5. A test that needs an ignored file, a nested repository, a changed Git setting, a file left in the home folder, or contents that differ from the commit fails. One that needs only the recorded files passes, also when the job ignores other files. Test: atlas/test_isolated.py.
+6. BOX-6. The stored change shows each added and removed line of a text file, although the job or the repository's settings say that it is binary, has another line ending or encoding, belongs to another diff program or is an ignored submodule. A lone carriage return never makes an added line look like an unchanged one. The search for secrets reads that same text. It holds for SHA-1 and SHA-256. Test: atlas/test_isolated.py.
+7. BOX-7. A result is handed on to the next job by the same rules and arrives exactly. A result stored before this change is still handed on if it showed the same added and removed lines. If it left some out it is refused, and the refusal says that the job has to be done again. Test: atlas/test_workflow.py.
+8. BOX-8. An agent that checks gives no verdict on a change with a part that is not shown as text, such as a picture. A person reviews it. Test: atlas/test_opinions.py.
+9. BOX-9. A key between so many other lines that the stored change leaves it out still makes the job fail. A change that is cut names every changed file, or says how many names are missing, and fits in what Atlas stores, also when many names look like secrets. A key that is taken away does not make the job fail. A change that cannot be searched in time is a recorded failure. It is handed on as before, also when it was stored in an older form. Test: atlas/test_isolated.py and atlas/test_workflow.py.
+10. BOX-10. Without a sandbox, a recorded link into the folder of the work, the job's home folder or a file beside them, the worker's own mark included, finds nothing during the test. The worktree is removed afterwards, also by a later worker when this one was killed at any moment in between. Test: atlas/test_isolated.py.
+11. BOX-11. Git applies the change that Atlas hands out, also when it ends in a blank line. A finish that is sent again is answered as the first time, also when the first one was stored without the last line break. Test: atlas/test_isolated.py.
+
+**Rollback target.** As in version 2.
