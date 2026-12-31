@@ -126,6 +126,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SERV-03](process/specs/SERV-03.md) | A program at home that asks each listed app whether it answers | None, Cole's first goal for Atlas |
 | [SERV-04](process/specs/SERV-04.md) | A small counter for how often each app is opened and fails | None, Cole's first goal for Atlas |
 | [NET-01](process/specs/NET-01.md) | Home network blocking and monitoring, ready to install | None, Cole's request |
+| [NET-02](process/specs/NET-02.md) | Lookups and blocked counts from NextDNS on the Network page, for the owner only and without alarms | NET-01, the owner's choice of 30 December |
 | [FUEL-01](process/specs/FUEL-01.md) | Measure a weekly allowance, forecast it to the reset and hold agents back in time | None, Cole's request for agents that use the whole week |
 | [CREW-01](process/specs/CREW-01.md) | Agents with their own switch and a changeable provider. Experiments use spare capacity only | None, Cole's requests of 28 December |
 | [LOOP-01](process/specs/LOOP-01.md) | One program keeps the agents working day and night and stops when it should | None, Cole's requests of 28 December |
@@ -153,6 +154,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-06](process/specs/FIN-06.md) | Live bank data through SimpleFIN Bridge, connected by the owner | FIN-01, FIN-05 |
 | [FIN-07](process/specs/FIN-07.md) | The owner changes transactions, limits, commitments, bills and accounts, with undo | FIN-04, FIN-05, FIN-06 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |
+| [JOB-11](process/specs/JOB-11.md) | Employers on eight more hiring systems are read as the others are | JOB-07. Cole's request of 30 December |
 | [FIN-05](process/specs/FIN-05.md) | The owner's finance records on Atlas's page, read only, with their age and what is not known | None, Cole's request of 30 December |
 | [SIGN-01](process/specs/SIGN-01.md) | Sign in with Face ID or Windows Hello at the private address, off until the owner switches it on | Cole's choice of 29 December. Rehearsal on the real devices before use |
 | [CHAT-01](process/specs/CHAT-01.md) | One private conversation in Atlas, answered by ChatGPT, off until the owner switches it on | Cole's approval of 30 December. Cole's own sign-in before use |
@@ -165,6 +167,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [INCOME-03](process/specs/INCOME-03.md) | What every income experiment shares: limits, rules that lock, records and one verdict | INCOME-01. The owner's request of 30 December |
 | [INCOME-04](process/specs/INCOME-04.md) | Atlas keeps the owner's income experiments: written, started when complete, recorded and ended with an outcome | INCOME-03. The owner's yes to the plan, 30 December |
 | [ORBIT-01](process/specs/ORBIT-01.md) | The Orbit redesign: what needs the owner, the agents and development progress on one first page, and the apps inside the same frame | Cole's request of 30 December. The owner's yes before it is installed |
+| [REF-01](process/specs/REF-01.md) | The larger refactor after the review of 30 December: the same Atlas in parts that several can change at once | ARCH-01. Cole's request of 30 December |
 | [PAGE-01](process/specs/PAGE-01.md) | On an installed Atlas the owner sees only real things, and reaches the apps with one tap on a phone | Cole's request of 30 December |
 | [SAFE-01](process/specs/SAFE-01.md) | Status shows the desktop and the age of its backup, a missed night is caught up, and a rebuild can be tried beside the running Atlas | Cole's request of 30 December. The owner's yes before its tasks run on the desktop |
 | [SAFE-02](process/specs/SAFE-02.md) | An encrypted copy in Google Drive that comes back with the saved password alone | SAFE-01. The owner's yes before anything is installed, connected or replaced |
@@ -173,6 +176,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
 | [DEV-01](process/specs/DEV-01.md) | Goals for Atlas as a software development platform: GitHub checks public projects, Atlas checks private ones, and the persistent agents build | Cole's request of 30 December. Each phase has its own approval |
 | [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |
+| [DEV-03](process/specs/DEV-03.md) | One command starts a new project with a running page, its rules, the design directive and its checks, public or private | DEV-01. The owner's yes for each new repository |
 | [DEPS-01](process/specs/DEPS-01.md) | GitHub proposes newer versions of the outside code Atlas pins, a few a month, and merges none | Cole's yes of 30 December. The owner's yes for each merge |
 
 ## LOC-01 v1
@@ -183,7 +187,7 @@ GitHub Actions produces a read-only summary on main. From a full checkout run `g
 
 ## LOC-01 v2
 
-30 December 2026. Refines v1. The owner sees total lines over real dates under Development, with the revision, its date and when it was counted, day totals by UTC date, taken from every merge, and the model table. The image build counts the checkout it is built from, so every update recounts it. Only the counts reach Atlas, which needs no Git history or credentials. History before the public copy is kept in process/loc-seed.json and joined at the import commit. The counting rules of v1 hold, except that imports are named from the kept history. v1's sentence about running loc.py before building, and the packaged #76 baseline, no longer hold.
+30 December 2026. Refines v1. The owner sees total lines over real dates under Development, with the revision, its date and when it was counted, day totals by UTC date, taken from every merge, and the model table. The image build counts the checkout it is built from, so every update recounts it. Only the counts reach Atlas, which needs no Git history or credentials. History before the public copy is kept in process/loc-seed.json and joined at the import commit. The counting rules of v1 hold, except that imports are named from the kept history and that CSS files count since the page's style left its HTML file (REF-01). v1's sentence about running loc.py before building, and the packaged #76 baseline, no longer hold.
 
 The first build stage installs Git into the same pinned Python image Atlas runs on, and is thrown away after counting. That asks one new address, Debian's package mirror, while building and only then. On the first build the desktop downloads about 35 MB, and Docker's build cache holds about 120 MB. `docker builder prune` gets that space back. It removes unused build cache only, that of other projects too, so the next build downloads again. Running it is the owner's step.
 

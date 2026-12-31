@@ -1,0 +1,9 @@
+[
+  "../gigcheck/core.js",
+  "../finance/figures.js",
+  "../finance/plan.js",
+  "../burble/weather.js",
+  "today.js",
+  "chain.js",
+  "history.js"
+]

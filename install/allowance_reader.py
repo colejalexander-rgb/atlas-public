@@ -6,7 +6,7 @@
 It asks the providers' own programs, which you have signed in, for the figures they show you: Claude Code's /usage and
 Codex's account/rateLimits/read. No model is asked, so it uses none of the allowance. It never opens a sign-in file and
 sends no account name. What cannot be read is not sent. Its sign-in in Atlas needs the "report" scope, and the owner
-has to name it there first. Standard library only. HOST.md section 12 has the steps and the task that runs it.
+has to name it there first. Standard library only. HOST.md section 13 has the steps and the task that runs it.
 """
 import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, uuid
 from datetime import datetime, timedelta, timezone
@@ -161,8 +161,8 @@ def read(name):
     return {k:v.isoformat() if isinstance(v,datetime) else v for k,v in dict(observed_at=at,**got).items()}
 
 # ─── One run ─────────────────────────────────────────────────────────────────
-REFUSED = {"401":"Atlas no longer accepts this sign-in. A restore signs every limited sign-in out. Make a new one, as in HOST.md section 12",
-           "403":"the owner has not named this sign-in for these readings, as in HOST.md section 12"}
+REFUSED = {"401":"Atlas no longer accepts this sign-in. A restore signs every limited sign-in out. Make a new one, as in HOST.md section 13",
+           "403":"the owner has not named this sign-in for these readings, as in HOST.md section 13"}
 def options(argv):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--provider",action="append",choices=list(PROVIDERS),help="read only this one. Repeatable. Without it both are read")
