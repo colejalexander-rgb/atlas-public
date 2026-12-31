@@ -203,7 +203,7 @@ class Onward(BankCase):
     def test_it_asks_again_until_the_data_is_there(self):
         """ONWARD-1 and ONWARD-2."""
         beta = "beta-bridge.simplefin.org"; path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"
-        for places in ([f"{path}?version=2&pending=1"],[path,"accounts?more=x"],[f"https://{beta}{path}?start-date=1&version=1"],[f"https://other:sign-in@{HOST}{path}/part-2"],[path]*4):
+        for places in ([f"{path}?version=2&pending=1"],[path,"accounts?more=x"],[f"https://{beta}{path}?start-date=1&version=1"],[f"https://other:sign-in@{HOST}{path}/part-2"],[path+"/?end-date=1&account=a1&balances-only=1&Account=a1&end%2Ddate=2&%20account=3&more=x"],[path]*4):
             with self.subTest(places):
                 tried = self.went(*places); self.assertTrue(tried["ok"],tried["why"]); self.assertEqual(len(places)+1,len(self.asked))
                 first = self.asked[0]
@@ -216,10 +216,10 @@ class Onward(BankCase):
         path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; before = self.records()
         for place,says in ((f"https://evil.example{path}?k=hush","evil.example/"),(f"//evil.example{path}","evil.example/"),(f"http://{HOST}{path}","without a secure connection"),(f"https://{HOST}:8443{path}",":8443/"),
                 ("/",HOST+"/,"),("/login",HOST+"/login"),(path+"/../../login?next=hush",HOST+"/"),(path+"/%2e%2e/x","…"),(path+"x",HOST+"/"),(f"https://{HOST}.evil.example{path}","evil.example"),(f"https://{HOST}@evil.example{path}","evil.example/"),
-                (f"https://evil.example\\@{HOST}{path}","sent Atlas on"),("https://[bad","cannot read"),("https://evil.example/Secret0123456789/"+PASSWORD+"/"+USER,"evil.example/…/…/…"),(f"https://{USER.lower()}.evil.example/",""),("ftp://evil.example/x","without a secure")):
+                (f"https://evil.example\\@{HOST}{path}","sent Atlas on"),("https://[bad","cannot read"),("https://evil.example/Secret0123456789/"+PASSWORD+"/"+USER,"evil.example/…/…/…"),(f"https://{BASIC.lower().strip(chr(61))}.evil.example/{USER.lower()}","to evil.example/…,"),(f"https://{USER.lower()}.evil.example/",""),("ftp://evil.example/x","without a secure")):
             with self.subTest(place):
                 tried = self.went(place); self.assertFalse(tried["ok"]); self.assertEqual(1,len(self.asked)); self.assertIn(says,tried["why"]); self.assertIn("(307)",tried["why"])
-                for private in (*SECRETS,"hush","Secret","?","://"): self.assertNotIn(private,tried["why"])
+                for private in (*SECRETS,BASIC.lower().strip("="),USER.lower(),"hush","Secret","?","://"): self.assertNotIn(private,tried["why"])
                 bank.save({k:v for k,v in bank.load().items() if k!="times"})
         self.assertEqual(before,self.records())
     def test_not_for_ever(self):
@@ -227,9 +227,10 @@ class Onward(BankCase):
         path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; before = self.records()
         tried = self.went(*[path]*9); self.assertIn("still getting your bank data ready",tried["why"]); self.assertEqual(5,len(self.asked)); self.assertEqual(before,self.records())
         self.asked.clear(); self.then(path)
-        with patch.object(bank,"PAUSES",(30,)),patch.object(bank,"TOGETHER",20): self.assertIn("still getting",self.sync()["last_try"]["why"])
+        with patch.object(bank,"PAUSES",(30,)),patch.object(bank,"TOGETHER",30+bank.WORTH-1): self.assertIn("still getting",self.sync()["last_try"]["why"])
         self.assertEqual(1,len(self.asked))
-        self.then(after=httpx.Response(200,json=self.WAITING)); self.assertIn("still getting",self.sync()["last_try"]["why"]); self.assertEqual(before,self.records())
+        for early in (self.WAITING,{**self.WAITING,**answer("-4.50","-9.00")},{**answer("-9.00"),"x-api-message":"Response NOT READY yet"}):
+            self.then(after=httpx.Response(200,json=early)); self.assertIn("still getting",self.sync()["last_try"]["why"]); self.assertEqual(before,self.records())
     def test_each_question_counts_for_the_day(self):
         path = httpx.URL(ACCESS).path.rstrip("/")+"/accounts"; n = len(bank.times(bank.load()))
         self.went(path,path); self.assertEqual(n+3,len(bank.times(bank.load())))

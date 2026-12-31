@@ -22,7 +22,8 @@ EVERY,PAUSE,DAY,A_DAY = 6*3600,300,86400,20      # seconds between syncs by itse
 AHEAD = 60                       # seconds a time may lie in the future. A later one is from a clock that ran ahead
 MOST = 25<<20                    # bytes in one answer
 LONGEST,SILENCE = 240,210        # seconds one request may wait for SimpleFIN in all, and without a word from it
-PAUSES,TOGETHER = (5,10,20,30),480      # seconds before each time Atlas asks again because SimpleFIN was not ready, and for all of them
+PAUSES,TOGETHER,WORTH = (5,10,20,30),480,90      # seconds before each time Atlas asks again because SimpleFIN was not ready, for all of them, and that must be left for one
+NARROW = ("start-date","end-date","pending","account","balances-only","version")      # what decides how much SimpleFIN gives. Only Atlas says it
 WHILE_CONNECTING = 60,30         # the same while the owner waits for Connect
 TRIES = 12                       # how many of the last syncs are kept, with why one failed
 LOOK = 60                        # seconds between two looks at the clock
@@ -132,14 +133,15 @@ def onward(home,asked,location):
     if not re.fullmatch(r"[\x21-\x5b\x5d-\x7e]{1,2000}",location): return None
     try: url = address(urljoin(asked,location))
     except ValueError: return None
-    if not url or not re.fullmatch(re.escape(urlsplit(home).path)+r"(/[\w-]+)*",url.path): return None
-    return f"https://{url.hostname}{url.path}",dict(parse_qsl(url.query))
+    if not url or not re.fullmatch(re.escape(urlsplit(home).path)+r"(/[\w-]+)*/?",url.path): return None
+    return f"https://{url.hostname}{url.path}",{k:v for k,v in parse_qsl(url.query) if k.strip().lower() not in NARROW}
 def named(asked,location,hide):
     """A refused redirect in words: its host and path. What could be a secret is left out."""
     try: url = urlsplit(urljoin(asked,location)); host,port = url.hostname or "",url.port
     except ValueError: host = ""
     if not re.fullmatch(r"[a-z0-9.-]{1,100}",host) or any(h.lower() in host for h in hide): return "an address that Atlas cannot read"
-    path = "/".join(p if re.fullmatch(r"[a-z-]{0,20}",p) and not any(h in p for h in hide) else "…" for p in url.path.split("/")[:8])
+    if host not in HOSTS: host = ".".join(host.split(".")[-2:])
+    path = "/".join(p if re.fullmatch(r"[a-z-]{0,20}",p) and not any(h.lower() in p for h in hide) else "…" for p in url.path.split("/")[:8])
     return host+(f":{port}" if port else "")+path+(" without a secure connection" if url.scheme!="https" else "")
 
 def claim(token):
@@ -160,7 +162,7 @@ def fetch(given,start_day,again):
         code,body,location = call("GET",url,max(1,end-time.monotonic()),params={**extra,**wanted},auth=auth)
         if not location: break
         if not (to := onward(home,url,location)): raise Trouble(f"SimpleFIN sent Atlas on to {named(url,location,auth)}, and the bank sign-in does not go there ({code})")
-        if pause is None or time.monotonic()+pause>=end: raise Trouble(NOT_READY)
+        if pause is None or time.monotonic()+pause+WORTH>end: raise Trouble(NOT_READY)
         time.sleep(pause); url,extra = to
         if not again(): raise Trouble(NOT_READY)
     if code==402: raise Trouble("SimpleFIN Bridge needs an active subscription")
@@ -169,7 +171,7 @@ def fetch(given,start_day,again):
     try: result = shape.load(body.decode("utf-8-sig"))
     except (shape.Problem,ValueError): raise Trouble("SimpleFIN's answer could not be read") from None
     if not isinstance(result,dict) or not isinstance(result.get("accounts"),list): raise Trouble("SimpleFIN's answer has no list of accounts")
-    if not result["accounts"] and "not ready" in str(result.get("x-api-message")).lower(): raise Trouble(NOT_READY)
+    if "not ready" in str(result.get("x-api-message")).lower(): raise Trouble(NOT_READY)
     return result
 
 def clean(text,hide=()):
