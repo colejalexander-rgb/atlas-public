@@ -252,6 +252,7 @@ class Turn:
     def run(self):
         clear = not self.state.journal.exists() or self.mend()
         if clear is None: return
+        if clear and (self.state.get("last") or {}).get("outcome")=="stuck": self.state.put(last=None)      # a person settled it and took the journal away
         self.see(); said = self.tell(); press = said["pull"]
         if not clear:      # a person has to look first. Until then nothing is changed
             if press: self.tell("idle",press["asked"])
