@@ -72,7 +72,7 @@ function limitList(name,words,after,page={busy:()=>lim.busy,adds:lim.adds,tried:
  const draw=()=>{after?.();chips.replaceChildren(...words().map((w,i)=>{const b=jobButton(w,()=>{if(page.busy())return;words().splice(i,1);draw();(chips.children[Math.min(i,chips.children.length-1)]||n).focus();page.tried()}),x=el('span','×');x.ariaHidden='true';b.append(x);b.ariaLabel='Take away '+w;return b}))}
  const add=()=>{
   if(page.busy())return false
-  const given=n.value.split(',').map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);n.value='';if(!given.length)return false
+  const given=(page.whole?[n.value]:n.value.split(',')).map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);n.value='';if(!given.length)return false
   for(const w of given)if(!words().some(h=>h.toLowerCase()===w.toLowerCase()))words().push(w)
   draw();page.tried();return true}
  n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}}

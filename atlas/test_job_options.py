@@ -5,7 +5,7 @@ import test_job_search as shared
 from adapters.jobsearch import local
 from api_case import ApiCase
 from test_job_day import TODAY, fit, id, many
-from test_job_search import own
+from test_job_search import nearby, own
 
 EVERY = {**own()["local"]}
 class Options(ApiCase):
@@ -25,9 +25,9 @@ class Options(ApiCase):
         """OPT-1 and 4. Saving what is shown changes nothing. Only the drives change."""
         d = self.now(); self.assertEqual((1,None,own()["commute"]["towns"],True,40),(d["revision"],d["problem"],d["towns"],d["unlisted_is_far"],d["furthest"]))
         self.save("towns",self.towns()); self.assertEqual(json.dumps(own()),json.dumps(self.saved()))
-        want = own(); want["commute"]["towns"] = {"Exampleton":22,"New Sample":600,"Farsample":0}; want["commute"]["unlisted_is_far"] = False
-        self.save("towns",dict(towns={"Exampleton":22,"  New   Sample ":600,"Farsample":0},unlisted_is_far=False)); self.assertEqual(json.dumps(want),json.dumps(self.saved()))
-        for words,towns in (("One town has to stay",{}),("is there twice",{"Exampleton":1,"exampleton":2}),("no letter or number",{"--":3}),("less than or equal to 600",{"Exampleton":601}),("valid integer",{"Exampleton":2.5}),("greater than or equal to 0",{"Exampleton":-1})): self.no(words,"towns",dict(towns=towns,unlisted_is_far=True))
+        want = own(); want["commute"]["towns"] = {"Exampleton":22,"New Sample":999,"Farsample":0}; want["commute"]["unlisted_is_far"] = False
+        self.save("towns",dict(towns={"Exampleton":22,"  New   Sample ":999,"Farsample":0},unlisted_is_far=False)); self.assertEqual(json.dumps(want),json.dumps(self.saved()))
+        for words,towns in (("One town has to stay",{}),("is there twice",{"Exampleton":1,"exampleton":2}),("no letter or number",{"--":3}),("less than or equal to 9999",{"Exampleton":10000}),("valid integer",{"Exampleton":2.5}),("greater than or equal to 0",{"Exampleton":-1})): self.no(words,"towns",dict(towns=towns,unlisted_is_far=True))
     def test_missing_towns(self):
         """OPT-2, by hand. Two jobs in Newtown, one in Oldtown. Not a listed town, a county, another state, a closed job or a repeat."""
         places = ["Newtown, OH","Newtown, Ohio","Oldtown, OH","Exampleton, OH","Sample County, OH","Newtown, TX","Elsewhere, OH","Newtown, OH",""]
@@ -72,8 +72,23 @@ class Options(ApiCase):
     def test_jobs_found_before(self):
         """OPT-5. What Atlas found gets the new drive when it is rated again, and what the older app brought keeps its own."""
         self.hold(postings=[dict(j,location="Exampleton, OH") for j in many(1,2,salary_min=None)],ratings=[fit(n,90,commute_min=20) for n in (1,2)]); self.sql("INSERT INTO job_fetched VALUES(?,1)",id(1)); held = lambda:dict(self.sql("SELECT id,commute_min FROM job_ratings"))
-        job_fetch.rate_found(); self.assertEqual({id(1):20,id(2):20},held()); self.save("towns",self.towns(Exampleton=33)); self.assertEqual({id(1):20,id(2):20},held()); job_fetch.rate_found(); self.assertEqual({id(1):33,id(2):20},held())
+        job_fetch.drive_again(); self.assertEqual({id(1):20,id(2):20},held()); self.save("towns",self.towns(Exampleton=33)); self.assertEqual({id(1):20,id(2):20},held()); job_fetch.drive_again(); self.assertEqual({id(1):33,id(2):20},held())
         self.assertEqual(("local_stretch",),self.sql("SELECT bucket FROM job_ratings WHERE id=?",id(1))[0])
+    def test_too_far_now(self):
+        """OPT-5. A local job says its new drive although no rule keeps it now. A town that was taken away counts as too far, while the switch says so. Neither needs a rating part."""
+        s = own(); del s["rating"]; self.ok("owner","job-search/settings",revision=1,settings=json.dumps(s))
+        self.hold(postings=[dict(j,location="Exampleton, OH") for j in many(1,2,salary_min=None)],ratings=[fit(1,90,commute_min=20)],locals=[nearby(2,score=70,commute_min=20,hourly_min=None,hourly_max=None)]); self.sql("INSERT INTO job_fetched SELECT id,1 FROM job_postings"); shown = lambda:({int(p["id"],16) for p in self.get("owner",TODAY)["picks"]},self.get("owner",TODAY)["left_out"].get("limit_drive"))
+        self.assertEqual(({1,2},None),shown()); self.save("towns",self.towns(Exampleton=300)); job_fetch.drive_again(); self.assertEqual((set(),2),shown())
+        towns = self.now()["towns"]; del towns["Exampleton"]; self.save("towns",dict(towns=towns,unlisted_is_far=True)); job_fetch.drive_again(); self.assertEqual(({2},1),shown()); self.save("towns",dict(towns=towns,unlisted_is_far=False)); job_fetch.drive_again(); self.assertEqual(({1,2},None),shown())
+    def test_odd_settings_stay(self):
+        """OPT-8. What the older app's files can hold is saved back as it is, beside a change."""
+        s = own(); s["commute"]["towns"].update({"exampleton":21,"Never":999}); s["local"].update(hourly_floor=16.125,commute_max=700); s["local"]["kinds"]["k"*120] = [f"helper {n}" for n in range(300)]; self.ok("owner","job-search/settings",revision=1,settings=json.dumps(s))
+        self.save("local",self.local()); self.save("towns",self.towns()); self.assertEqual(json.dumps(s),json.dumps(self.saved())); self.save("towns",self.towns(Newtown=9)); s["commute"]["towns"]["Newtown"] = 9; self.assertEqual(s,self.saved())
+    def test_undo_from_the_posting(self):
+        """OPT-7. An employer hidden from a posting and shown again under Settings: Undo on the posting hides it again, and then takes the answer back."""
+        self.hold(postings=many(1,salary_min=None)); self.decide(1,status="passed",reasons=["company","pay"]); name = self.employers()[0][0]; self.hide(name,False); self.assertEqual([],self.employers())
+        for left in ([name],[]): self.ok("owner","job-search/undo",posting=id(1),version=self.about(1)["version"]); self.assertEqual(left,[e for e,_ in self.employers()])
+        self.assertIsNone(self.about(1)["decision"])
     def test_only_the_owner(self):
         """OPT-9."""
         self.scoped("phone","read"); self.save("towns",self.towns(Secretville=9)); self.hide("Quietworks")

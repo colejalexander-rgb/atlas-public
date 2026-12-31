@@ -16,18 +16,19 @@ from job_store import words_of
 
 router = APIRouter(prefix="/v1/job-search")
 MISSING = 12                                                   # towns named as missing
-Name = Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=80)]
-Minutes = Annotated[int,Field(ge=0,le=600)]
+# Wide enough for what the older app's files can hold, so that one odd entry does not keep the owner from changing another.
+Name = Annotated[str,StringConstraints(min_length=1,max_length=200)]
+Minutes = Annotated[int,Field(ge=0,le=9999)]
 Hourly = Annotated[float,Field(ge=0,le=1000)]
 class Part(BaseModel): model_config = ConfigDict(extra="forbid",strict=True)
 class Towns(Part):
-    towns:Annotated[dict[Name,Minutes],Field(max_length=500)]
+    towns:Annotated[dict[Name,Minutes],Field(max_length=2000)]
     unlisted_is_far:bool
 class Kind(Part):
-    titles:Annotated[list[Word],Field(max_length=200)]; on:bool
+    titles:Annotated[list[Word],Field(max_length=2000)]; on:bool
 class Local(Part):
     hourly_floor:Hourly; hourly_good:Hourly; commute_max:Minutes; part_time:bool
-    kinds:Annotated[dict[Name,Kind],Field(max_length=40)]
+    kinds:Annotated[dict[Name,Kind],Field(max_length=200)]
     leave_out:list[Word]; companies:list[Name]
 class Save(Request):
     revision:int=Field(ge=0,strict=True)
@@ -41,29 +42,33 @@ def read(model,text):
     try: return model.model_validate_json(text)
     except ValidationError as error:
         e = error.errors()[0]; raise ValueError(f"{' '.join(str(p) for p in e['loc'] if p!='[key]').replace('_',' ').capitalize() or 'This'}: {e['msg']}.") from None
-def tidy(names,what):
-    """The names with single spaces, none twice whatever its capitals."""
+def tidy(names,what,held=()):
+    """(name with single spaces, name as given) for each, none twice whatever its capitals. What is held already stays as it is."""
     found = {}
     for n in names:
+        if n in held: found[n] = (n,n)
+    known = {n.casefold() for n in found}
+    for n in names:
+        if n in found: continue
         t = " ".join(n.split())
         if not any(ch.isalnum() for ch in t): raise ValueError(f"“{t}” has no letter or number in it.")
-        if t.casefold() in found: raise ValueError(f"{what} “{t}” is there twice.")
-        found[t.casefold()] = (t,n)
-    return list(found.values())
+        if t.casefold() in known: raise ValueError(f"{what} “{t}” is there twice.")
+        known.add(t.casefold()); found[n] = (t,n)
+    return [found[n] for n in names]
 def with_towns(s,text):
     new = read(Towns,text)
     if not new.towns: raise ValueError("One town has to stay, or no job near you is ever kept.")
-    s = copy.deepcopy(s); s["commute"].update(unlisted_is_far=new.unlisted_is_far,towns={t:new.towns[n] for t,n in tidy(new.towns,"The town")})
+    s = copy.deepcopy(s); s["commute"].update(unlisted_is_far=new.unlisted_is_far,towns={t:new.towns[n] for t,n in tidy(new.towns,"The town",s["commute"]["towns"])})
     return s
 FRESH = dict(hourly_floor=0,hourly_good=0,commute_max=0,part_time=True,weights=near.MOST,kinds={},off=[],exclude=[],exclude_in_posting=[],exclude_companies=[],staffing_agencies=[])
 def with_local(s,text):
-    new = read(Local,text); kinds = tidy(new.kinds,"The kind")
+    new = read(Local,text); was = None if near.problem(s) else s.get("local"); kinds = tidy(new.kinds,"The kind",was["kinds"] if was else ())
     if new.hourly_floor>new.hourly_good: raise ValueError("Your lowest pay an hour is above the good one.")
     if not kinds: raise ValueError("A list of local jobs needs one kind of work. Switch every kind off to look for none.")
     if empty := next((t for t,n in kinds if not new.kinds[n].titles),None): raise ValueError(f"“{empty}” needs at least one title. Take the kind away if you do not want it.")
     words = once(new.leave_out)
     if wrong := next((w for w in words if not re.fullmatch(WORD,w)),None): raise ValueError(f"“{wrong}” has more in it than letters, numbers, spaces and hyphens.")
-    s = copy.deepcopy(s); was = s.get("local"); part = s["local"] = copy.deepcopy(FRESH) if near.problem(s) or was is None else was
+    s = copy.deepcopy(s); part = s["local"] = copy.deepcopy(was or FRESH)
     whole = lambda v:int(v) if v==int(v) else v                 # as the older app writes them
     for name in ("hourly_floor","hourly_good"):
         if part[name]!=getattr(new,name): part[name] = whole(getattr(new,name))
@@ -72,7 +77,7 @@ def with_local(s,text):
     part["exclude"] = [p for p in part["exclude"] if not (w := word_of(p)) or w.casefold() in wanted]+[rf"\b{w}\b" for w in words if w.casefold() not in held]
     part["kinds"] = {t:new.kinds[n].titles if new.kinds[n].titles==part["kinds"].get(t) else once(new.kinds[n].titles) for t,n in kinds}
     off = {t for t,n in kinds if not new.kinds[n].on}; part["off"] = [k for k in part["off"] if k in off]+[t for t,_ in kinds if t in off and t not in part["off"]]
-    if new.companies!=part["exclude_companies"]: part["exclude_companies"] = [t for t,_ in tidy(once(new.companies),"The employer")]
+    if new.companies!=part["exclude_companies"]: part["exclude_companies"] = [t for t,_ in tidy(once(new.companies),"The employer",part["exclude_companies"])]
     near.check(part)
     return s
 def local_of(s):
@@ -117,7 +122,7 @@ def listed(authorization:str|None=Header(None)):
     with store(False) as c: authenticate(c,authorization,"owner"); return dict(employers=hidden(c))
 @router.post("/hidden")
 def hide(req:Hide,authorization:str|None=Header(None)):
-    """Hide an employer by its name, or show it again. It stands on no posting, so the change is kept under the employer's own key."""
+    """Hide an employer by its name, or show it again. What stands on no posting is kept under the employer's own key."""
     def op(c,actor):
         name = " ".join(req.employer.split()); key = company_key(name)
         if not key or not any(ch.isalnum() for ch in key): fail(422,"Nothing was saved. This names no employer")
@@ -125,6 +130,9 @@ def hide(req:Hide,authorization:str|None=Header(None)):
         held = [h for h in job_decisions.hidings(c) if company_key(h["company"])==key]
         if bool(held)==req.hide: return dict(changed=0)
         if req.hide: job_decisions.keep(c,key,[None,None,"hide"],[("passes",None,job_decisions.answer(None,dict(company=name),["company"]))])
-        else: job_decisions.keep(c,key,[None,None,"show"],job_decisions.shown_again(held))
+        # An answer that was given about a posting is changed under that posting, so that Undo there still finds it as its own last change.
+        else:
+            for h in held:
+                on = h["job_id"] or key; stage = (job_store.held(c,"decisions",on) or {}).get("status"); job_decisions.keep(c,on,[stage,stage,"show"],job_decisions.shown_again([h]))
         return dict(changed=1)
     return mutate(authorization,"owner","job-search:hidden",req,op)

@@ -221,13 +221,11 @@ def held_job(c,id):
     if not held or not row: return None
     text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
     return dict(held,description=text[0] if text else ""),row
-DRIVEN = ("bucket","loc_note","commute_min")                 # what the drives in the settings say of a posting (JOB-24)
 def today(held,row,settings):
     """The row with job family, seniority, pay and place as today's settings judge them. What was kept stays kept."""
     job = posting.Job(held["source"],held["external_id"],held["company"],held["title"],held["url"],held["location"] or "",held["description"],work_mode_hint=held["work_mode_hint"])
-    place = posting.where(job,settings)
     return dict(row,family=gate.job_family(job.title,job.description,settings,None),senior=int(bool(gate.title_exclusion(job.title,settings)[1])),
-        salary_lane=gate.salary_lane(row["sal_min"],row["sal_max"],settings["pay"]),loc_weight=place.weight,bucket=place.bucket,loc_note=place.note,commute_min=place.minutes)
+        salary_lane=gate.salary_lane(row["sal_min"],row["sal_max"],settings["pay"]),loc_weight=posting.where(job,settings).weight)
 def rate_found(only=None):
     """Rate what Atlas's fetch added and no copy holds: what has no rating yet, or all of it after the settings or an
     answer "Needs experience I don't have" changed. only: one posting, just added by the owner (JOB-16). A rating that fails leaves the posting as it was."""
@@ -245,7 +243,7 @@ def rate_found(only=None):
         with store() as c: jobs = [job for id in ids[start:start+BATCH] if (job := held_job(c,id))]
         made = []
         for held,row in jobs:
-            try: now = today(held,row,settings); made.append((held["id"],{**scoring.stored(held,now,settings,core.now(),stock,lessons),**{n:now[n] for n in DRIVEN}}))
+            try: made.append((held["id"],scoring.stored(held,today(held,row,settings),settings,core.now(),stock,lessons)))
             except Exception as error: failed += 1; print("Job rating failed:",type(error).__name__,file=sys.stderr)
         with store() as c:
             # A copy may have taken a posting over since it was read. Its rating stays.
@@ -253,6 +251,24 @@ def rate_found(only=None):
                 c.execute(f"UPDATE job_ratings SET {','.join(n+'=?' for n in values)},scored_at=? WHERE id=? AND id IN (SELECT id FROM job_fetched WHERE added=1)",(*values.values(),moment(),id))
     if not failed and only is None:
         with store() as c: keep(c,{**state(c),"rated":basis})
+def as_job(c,held):
+    """A posting that is held, as the rules read it. Without its age: it was young enough when it was found."""
+    text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
+    return posting.Job(*(held[k] or "" for k in ("source","external_id","company","title","url","location")),description=text[0] if text else "",work_mode_hint=held["work_mode_hint"],**{k:held[k] for k in ("salary_min","salary_max","salary_text")})
+def drive_again():
+    """Give what Atlas's fetch added and no copy holds the drive of today's settings, once after those changed (JOB-24). No rule is asked, so a job
+    that is too far now says so too, and nothing is dropped for good."""
+    with store() as c:
+        revision,settings,_ = job_store.saved(c)
+        if not settings or state(c).get("driven")==revision: return
+        ids = [id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")]
+    for start in range(0,len(ids),BATCH):
+        with store() as c:
+            for id in ids[start:start+BATCH]:
+                if not c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone() or not (held := job_store.held(c,"postings",id)): continue      # a copy took it over
+                place = posting.where(as_job(c,held),settings)
+                c.execute("UPDATE job_ratings SET bucket=?,loc_note=?,commute_min=? WHERE id=?",(place.bucket,place.note,place.minutes,id)); c.execute("UPDATE job_locals SET commute_min=? WHERE id=?",(place.minutes,id))
+    with store() as c: keep(c,{**state(c),"driven":revision})
 def rate_near():
     """Judge the local jobs that Atlas's fetch added and no copy holds again, once after the settings changed (JOB-22). One that would now be dropped
     keeps its last rating, and one that the main rules now keep goes to the main list."""
@@ -264,9 +280,7 @@ def rate_near():
         with store() as c:
             for id in ids[start:start+BATCH]:
                 if not c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone() or not (held := job_store.held(c,"postings",id)): continue      # a copy took it over
-                text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
-                job = posting.Job(*(held[k] or "" for k in ("source","external_id","company","title","url","location")),description=text[0] if text else "",work_mode_hint=held["work_mode_hint"],**{k:held[k] for k in ("salary_min","salary_max","salary_text")})      # without its age: it was young enough when it was found
-                place,now = posting.where(job,settings),datetime.fromtimestamp(core.now(),timezone.utc); g = gate.gate(job,settings,place,now)
+                job = as_job(c,held); place,now = posting.where(job,settings),datetime.fromtimestamp(core.now(),timezone.utc); g = gate.gate(job,settings,place,now)
                 if g.passed: job_store.put(c,"locals",id,None); job_store.put(c,"ratings",id,rows(job,g,place,None,None,moment(),False)[1])      # rate_found rates it next
                 elif near := local.judge(job,place,settings,now): job_store.put(c,"locals",id,job_records.checked("locals",dict(near,id=id,scored_at=moment())))
     with store() as c: keep(c,{**state(c),"rated_near":revision})
@@ -369,7 +383,7 @@ def ask_all(web):
         try:
             with store() as c: remember(c,data)
         except Exception as error: print("Job fetch notes not stored:",type(error).__name__,file=sys.stderr)      # the next source stores them too, or the end
-    for rate in (rate_near,rate_found):
+    for rate in (drive_again,rate_near,rate_found):
         try: rate()
         except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)      # what was fetched stays
     with store() as c:

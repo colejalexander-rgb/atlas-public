@@ -11,7 +11,7 @@ const OPTIONS={
   draft:v=>({far:v.unlisted_is_far,rows:Object.entries(v.towns).sort(([a],[b])=>byName(a,b)).map(([name,m])=>({name,minutes:String(m)}))}),
   key:v=>JSON.stringify([v.unlisted_is_far,Object.entries(v.towns).sort(([a],[b])=>byName(a,b))]),
   also:d=>d.missing,form:townForm,
-  value(p){for(const r of p.draft.rows)if(!/^\d{1,3}$/.test(r.minutes.trim())||Number(r.minutes)>600)return {wrong:'“'+r.name+'” needs whole minutes, 600 at most.',box:r.box};return {value:{towns:Object.fromEntries(p.draft.rows.map(r=>[r.name,Number(r.minutes)])),unlisted_is_far:p.draft.far}}},
+  value(p){for(const r of p.draft.rows)if(!/^\d{1,4}$/.test(r.minutes.trim()))return {wrong:'“'+r.name+'” needs whole minutes.',box:r.box};return {value:{towns:Object.fromEntries(p.draft.rows.map(r=>[r.name,Number(r.minutes)])),unlisted_is_far:p.draft.far}}},
   intro:'How long you drive to each town, one way. Atlas asks no map, so you type the minutes. New postings are judged by them from the next fetch, and the jobs Atlas found before get their new drive then. A job that the older app brought keeps the drive that app gave it.',
   saved:'Saved. It counts from the next fetch.'},
  local:{
@@ -21,7 +21,7 @@ const OPTIONS={
   also:d=>[d.local_problem,d.patterns,d.furthest],form:localForm,
   value(p){
    const out={part_time:p.draft.part_time,kinds:Object.fromEntries(p.draft.kinds.map(k=>[k.name,{titles:k.titles,on:k.on}])),leave_out:p.draft.leave_out,companies:p.draft.companies}
-   for(const [k,{box,name,cents}] of Object.entries(p.fields)){const t=box.value.replace(/[$,\s]/g,'');if(!(cents?/^\d{1,3}(\.\d{1,2})?$/:/^\d{1,3}$/).test(t))return {wrong:'“'+name+'” needs a '+(cents?'number, such as 17.50.':'whole number.'),box};out[k]=Number(t)}
+   for(const [k,{box,name,cents}] of Object.entries(p.fields)){const t=box.value.replace(/[$,\s]/g,'');if(!(cents?/^\d{1,3}(\.\d{1,6})?$/:/^\d{1,4}$/).test(t))return {wrong:'“'+name+'” needs a '+(cents?'number, such as 17.50.':'whole number.'),box};out[k]=Number(t)}
    return {value:out}},
   intro:'Jobs near home that bring in money soon, but are not your own kind of work. They stand on a list of their own, behind the others, and All jobs can show only them. This counts from the next fetch.',
   saved:'Saved. It counts from the next fetch.'}}
@@ -47,7 +47,7 @@ async function loadOptions(k){
  try{d=await api('job-search/options',undefined,false,15)}catch(e){lost=e.message}
  if(current!==session||mine!==opt.asked||Object.values(opt.parts).some(p=>p.busy))return
  if(!d){if(p.form)optSay(k,'Not read again. '+lost);else optAlone(p,el('p','These settings could not be read. '+lost),jobRowOf(jobButton('Try again',()=>loadOptions(k),'options again')));return}
- const typed=Object.keys(opt.parts).filter(optTyped);if(typed.length&&d.revision!==opt.data.revision)return      // the next save says that they were changed elsewhere
+ const typed=Object.keys(opt.parts).filter(optTyped)
  optHeld(d);for(const k of Object.keys(opt.parts))if(!typed.includes(k))fillOption(k)
 }
 function optAlone(p,...n){const held=p.box.contains(document.activeElement);p.box.replaceChildren(...n);if(held&&document.activeElement===document.body)jobFocus()}
@@ -68,7 +68,11 @@ function optButtons(k){
  p.buttons.replaceChildren(save,...(p.before&&(!typed||p.undoing)?[jobButton('Undo',()=>saveOption(k,p.before.value),'undo')]:[]),...(typed?[jobButton('Put back',()=>optBack(k),'put')]:[]))
  if(key)([...p.buttons.children].find(b=>b.key===key)||save).focus({preventScroll:true})
 }
-function optBusy(p,on){p.busy=on;for(const n of p.form.querySelectorAll('input'))n.type==='checkbox'?n.disabled=on:n.readOnly=on}
+// A page that was opened meanwhile is read once this one is done.
+function optBusy(p,on){
+ if(!on)for(const [k,q] of Object.entries(opt.parts))if(!q.form)loadOptions(k)
+ p.busy=on;for(const n of p.form.querySelectorAll('input'))n.type==='checkbox'?n.disabled=on:n.readOnly=on
+}
 async function optBack(k){
  const p=opt.parts[k],current=session;if(p.busy)return
  if(!p.unsure){fillOption(k,true);return}
@@ -101,23 +105,23 @@ async function saveOption(k,back){
  p.before=back||!was?null:{value:was,revision:r.revision};fillOption(k,true);optSay(k,back?'Undone. It is as it was before.':o.saved)
 }
 // A list of words as on the page of the limits, for one of these pages.
-const optList=(k,p,name,words,after)=>limitList(name,words,after,{busy:()=>p.busy,adds:p.adds,tried:()=>optTouch(k),typed:()=>optButtons(k)})
+const optList=(k,p,name,words,after,whole)=>limitList(name,words,after,{whole,busy:()=>p.busy,adds:p.adds,tried:()=>optTouch(k),typed:()=>optButtons(k)})
 const optSet=(title,...n)=>{const f=el('fieldset','');f.append(el('legend',title),...n);return f}
 function optTick(text,on,go){const l=el('label',''),n=el('input','');n.type='checkbox';n.checked=on;n.key='tick '+text;n.onchange=()=>go(n.checked);l.className='tick';l.append(n,text);return l}
 function townForm(p,d){
  const list=el('div',''),lack=el('div',''),name=el('input',''),minutes=el('input',''),row=el('div',''),n1=el('label','Town'),n2=el('label','Minutes, one way');list.className='townlist';row.className='townadd'
  const draw=()=>list.replaceChildren(...p.draft.rows.map(r=>{
   const line=el('div',''),l=el('label',''),n=r.box=el('input',''),off=jobButton('×',()=>{if(p.busy)return;const i=p.draft.rows.indexOf(r);p.draft.rows.splice(i,1);draw();((p.draft.rows[i]||p.draft.rows.at(-1))?.box||name).focus();optTouch('towns')},'away '+r.name)
-  line.className='townline';n.className='field';n.inputMode='numeric';n.autocomplete='off';n.maxLength=3;n.value=r.minutes;n.key='town '+r.name;n.ariaLabel='Minutes to '+r.name;n.oninput=()=>{r.minutes=n.value;optTouch('towns')};off.ariaLabel='Take away '+r.name;l.append(el('span',r.name),n,el('small','min'));line.append(l,off);return line}))
+  line.className='townline';n.className='field';n.inputMode='numeric';n.autocomplete='off';n.maxLength=4;n.value=r.minutes;n.key='town '+r.name;n.ariaLabel='Minutes to '+r.name;n.oninput=()=>{r.minutes=n.value;optTouch('towns')};off.ariaLabel='Take away '+r.name;l.append(el('span',r.name),n,el('small','min'));line.append(l,off);return line}))
  const add=()=>{
   if(p.busy)return false
   const t=name.value.trim().replace(/\s+/g,' '),m=minutes.value.trim(),there=p.draft.rows.find(r=>r.name.toLowerCase()===t.toLowerCase());if(!t){name.focus();return false}
   if(there&&!m){there.box.focus();p.wrong.textContent='“'+there.name+'” is on the list already.';return false}
-  if(!/^\d{1,3}$/.test(m)||Number(m)>600){optTouch('towns');p.wrong.textContent='“'+t+'” needs whole minutes, 600 at most.';minutes.focus();return false}
+  if(!/^\d{1,4}$/.test(m)){optTouch('towns');p.wrong.textContent='“'+t+'” needs whole minutes.';minutes.focus();return false}
   if(there)there.minutes=m;else{p.draft.rows.push({name:t,minutes:m});p.draft.rows.sort((a,b)=>byName(a.name,b.name))}
   name.value=minutes.value='';draw();optTouch('towns');return true}
  for(const n of [name,minutes]){n.className='field';n.autocomplete='off';n.oninput=()=>optButtons('towns');n.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(add())name.focus()}}}
- name.maxLength=80;name.key='field town';minutes.maxLength=3;minutes.inputMode='numeric';minutes.key='field minutes';add.field=name;p.adds.push(add);n1.append(name);n2.append(minutes);row.append(n1,n2,jobButton('Add the town',()=>{if(add())name.focus()},'add town'))
+ name.maxLength=80;name.key='field town';minutes.maxLength=4;minutes.inputMode='numeric';minutes.key='field minutes';add.field=name;p.adds.push(add);n1.append(name);n2.append(minutes);row.append(n1,n2,jobButton('Add the town',()=>{if(add())name.focus()},'add town'))
  lack.className='chips';lack.append(...d.missing.map(m=>jobButton(flat(m.town)+', '+many(m.jobs,'job'),()=>{if(p.busy)return;name.value=flat(m.town);optButtons('towns');minutes.focus()},'lack '+m.town)))
  draw();p.form.append(optSet('Add a town',...(d.missing.length?[el('p','These towns are named by open jobs and are not on your list. Press one, then type its minutes.'),lack]:[]),row,optTick('A town that is not on the list counts as too far',p.draft.far,on=>{p.draft.far=on;optTouch('towns')})),
   optSet(many(p.draft.rows.length,'town')+' on your list',el('p','Your furthest drive is '+many(d.furthest,'minute')+', under Your limits. A town beyond it is left out.'),list))
@@ -125,12 +129,12 @@ function townForm(p,d){
 function localForm(p,d){
  const kinds=el('div',''),row=el('div',''),more=el('div',''),name=el('input',''),l=el('label','Another kind of work'),open=new Set();kinds.className='kindlist';row.className='limitrow';more.className='limitadd'
  for(const [k,label,cents] of [['hourly_floor','Your lowest, $ an hour',true],['hourly_good','Good pay, $ an hour',true],['commute_max','Furthest drive, minutes',false]]){
-  const l=el('label',label),n=el('input',''),v=p.draft.numbers[k];n.key='field '+k;n.className='field';n.inputMode=cents?'decimal':'numeric';n.autocomplete='off';n.maxLength=7;n.value=cents&&v!==''&&v%1?v.toFixed(2):String(v);n.oninput=()=>optTouch('local');l.append(n);row.append(l);p.fields[k]={box:n,name:label.split(',')[0],cents}
+  const l=el('label',label),n=el('input',''),v=p.draft.numbers[k];n.key='field '+k;n.className='field';n.inputMode=cents?'decimal':'numeric';n.autocomplete='off';n.maxLength=12;n.value=cents&&/^\d+\.\d$/.test(v)?v+'0':String(v);n.oninput=()=>optTouch('local');l.append(n);row.append(l);p.fields[k]={box:n,name:label.split(',')[0],cents}
  }
- const draw=()=>{p.adds.splice(0,p.adds.length,...p.adds.filter(a=>!a.kind));kinds.replaceChildren(...p.draft.kinds.map(k=>{
+ const draw=()=>{const typed=new Map(p.adds.filter(a=>a.kind).map(a=>[a.kind,a.field.value]));p.adds.splice(0,p.adds.length,...p.adds.filter(a=>!a.kind));kinds.replaceChildren(...p.draft.kinds.map(k=>{
   const box=el('details',''),s=el('summary',''),said=()=>{s.textContent=k.name+', '+many(k.titles.length,'title')+(k.on?'':', switched off')},from=p.adds.length;s.key='kind '+k.name;box.open=open.has(k);box.ontoggle=()=>{box.open?open.add(k):open.delete(k)}
   box.append(s,optTick('Look for these',k.on,on=>{k.on=on;said();optTouch('local')}),optList('local',p,'Add a title to '+k.name,()=>k.titles,said),jobButton('Take this kind away',()=>{if(p.busy)return;p.draft.kinds.splice(p.draft.kinds.indexOf(k),1);draw();(kinds.querySelector('summary')||name).focus();optTouch('local')},'away '+k.name))
-  for(const a of p.adds.slice(from))a.kind=true
+  for(const a of p.adds.slice(from)){a.kind=k;a.field.value=typed.get(k)||''}
   said();return box}))}
  const add=()=>{
   if(p.busy)return false
@@ -141,7 +145,7 @@ function localForm(p,d){
  p.form.append(...(state?[optSet('Not looked for yet',el('p',state))]:[]),optSet('Pay and drive',el('p','A job that does not state its pay stays. Your furthest drive under Your limits, '+many(d.furthest,'minute')+', counts here too.'),row,optTick('Part-time jobs count too',p.draft.part_time,on=>{p.draft.part_time=on;optTouch('local')})),
   optSet('Kinds of work',el('p','A job is kept when its title has one of these words. Switch every kind off to look for none.'),kinds,more),
   optSet('Words that leave a title out',...(d.patterns?[el('p',many(d.patterns,'more rule')+(d.patterns===1?' is a pattern and stays as it is.':' are patterns and stay as they are.'))]:[]),optList('local',p,'Add a word',()=>p.draft.leave_out)),
-  optSet('Employers to leave out here',el('p','Only for local jobs. Hidden employers are left out everywhere.'),optList('local',p,'Add an employer',()=>p.draft.companies)))
+  optSet('Employers to leave out here',el('p','Only for local jobs. Hidden employers are left out everywhere.'),optList('local',p,'Add an employer',()=>p.draft.companies,null,true)))
 }
 // The employers whose jobs are never picked. Each stands on an answer, so showing one again can be undone by hiding it again.
 function hiddenBox(){
@@ -164,15 +168,16 @@ async function loadHidden(){
  return !!d
 }
 function hiddenSay(text,undo){hid.said.textContent=text;hid.told.className='jobtold'+(text?'':' quiet');hid.undo.replaceChildren(...(undo?[jobButton('Undo',undo,'undo hidden')]:[]))}
+// It says how things are to be and not what to change, so every press is a request of its own and none can count twice.
 async function hideEmployer(name,hide,typed){
  if(hid.busy)return
  const current=session,n='“'+clipped(flat(name))+'”';hid.busy=true;hiddenSay('Saving…');let r=null,failed=null
- try{r=await api('job-search/hidden',{employer:name,hide})}catch(e){failed=e}
+ try{r=await api('job-search/hidden',{employer:name,hide},true)}catch(e){failed=e}
  if(current!==session)return
  const read=await loadHidden();if(current!==session)return
  hid.busy=false
  if(failed)hiddenSay(failed.lost?'Atlas did not answer. '+n+(read?' stands below as Atlas holds it now.':' may be changed or not. Press again, it counts once.'):'Not saved. '+failed.message)
- else{if(typed)hid.name.value='';hiddenSay(!r.changed?n+(hide?' was hidden already.':' was not hidden.'):n+(hide?' is hidden.':' is shown again.'),r.changed?()=>hideEmployer(name,!hide):null);loadJobs();loadHunt()}
+ else{if(typed&&hid.name.value.trim()===name)hid.name.value='';hiddenSay(!r.changed?n+(hide?' was hidden already.':' was not hidden.'):n+(hide?' is hidden.':' is shown again.'),r.changed?()=>hideEmployer(name,!hide):null);loadJobs();loadHunt()}
  if(document.activeElement===document.body)(hid.undo.querySelector('button')||hid.name).focus({preventScroll:true})
 }
 function forgetOptions(){
