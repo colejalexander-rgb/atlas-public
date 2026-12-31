@@ -1,0 +1,5 @@
+Project: ATLAS
+Base: 10
+ID: guides-night-20261231
+Evidence: The guides, the roadmap and the register describe main at 27fda1212c0d, with everything merged in the night to 31 December 2026. Compared with the pull requests 67 to 127, their specs and the page's own words. The guides now say which work is on GitHub only, what is ready and off with what each switch needs from the owner, how a newer version reaches the desktop, and that no real agent works by itself. Corrected on the way: the order of Development in Using Atlas, the parts about Job Search standing apart, reading times, the updater's section number in install/README.md, register rows that still named finished work as next, and the missing rows for three helper programs in ARCHITECTURE.md. No program changed.
+Next: After the next update of the desktop, take "not on your desktop yet" out of pages 5 and 6 and the README of the guides, move the finished rows in ROADMAP-STATUS.md, and record in the register what the desktop session has proven.
