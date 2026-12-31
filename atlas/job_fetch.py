@@ -128,12 +128,11 @@ def sound(job,made):
     if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
     json.dumps(made,ensure_ascii=False).encode()
 def held_as(c,key,near):
-    """As postings_of(). A job that Atlas holds only as a local one is not held for the main list, which goes first (NEAR-3).
-    One that the older app's copy calls local stays so (NEAR-7)."""
-    first = job_store.postings_of(c,key)
-    if near or not first or not first[1] or not c.execute("SELECT 1 FROM job_locals l JOIN job_fetched f ON f.id=l.id AND f.added=1 WHERE l.id=?",(first[1],)).fetchone(): return first
-    main = [dict(zip(("id","active","link_status","absent"),r)) for r in c.execute("SELECT p.id,p.active,p.link_status,s.absent FROM job_postings p LEFT JOIN job_signs s ON s.id=p.id WHERE p.dedupe_key=? AND p.id NOT IN (SELECT id FROM job_locals) ORDER BY p.duplicate_of IS NOT NULL,p.first_seen,p.rowid",(key,))]
-    return main and (main[0]["id"],next((p["id"] for p in main if job_store.gone(p)!="closed"),None)) or None
+    """As postings_of(). For a posting of the main list, one that Atlas itself holds only as a local job does not count, open or
+    closed (NEAR-3). One that the older app's copy calls local does (NEAR-7)."""
+    return job_store.postings_of(c,key,() if near else own_local(c,key))
+def own_local(c,key):
+    return {} if key.startswith("|") else dict(c.execute("SELECT p.id,p.first_seen FROM job_postings p JOIN job_locals l ON l.id=p.id JOIN job_fetched f ON f.id=p.id AND f.added=1 WHERE p.dedupe_key=?",(key,)))
 def repeat(job,settings,near):
     """The ID under which this job is listed already, or None."""
     with store() as c: found = held_as(c,posting.job_key(job,settings),near)      # waits its turn, as a run is in no hurry
@@ -188,8 +187,9 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
         add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); c.execute("DELETE FROM job_locals WHERE id=?",(job.id,)); add(c,"locals" if near else "ratings",rating); wrote(job.id,1); there(c,job.id)
-        if not first and (local_one := job_store.postings_of(c,key)) and local_one[0]!=job.id:      # held_as() passed over it
-            job_store.give_way(c,local_one[0],job.id,job_store.decided(c))
+        if not near:
+            decided = job_store.decided(c)
+            for id,seen in own_local(c,key).items(): job_store.give_way(c,id,row["duplicate_of"] or job.id,decided); added -= seen==now
         added += 1      # one whose earlier posting closed is listed again (JOB-17)
     gone = []
     if listed and (proves or long_ago):      # a board that answers with nothing may be broken, so it closes nothing

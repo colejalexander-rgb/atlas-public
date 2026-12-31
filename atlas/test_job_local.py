@@ -13,10 +13,10 @@ class Local(rating.Rating):
     # The tests of the base class run in their own file.
     locals().update({n:None for n in dir(rating.Rating) if n.startswith("test_")})
     def begin(self,*rows,settings=None): self.sites.has["greenhouse"] = list(rows or [stall()]); return super().begin(settings)
-    def older_app(self,**more):
+    def older_app(self,posting={},**more):
         """A copy that holds the same posting."""
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.open,self.copy = None,Path(d.name)/"copy.db"
-        older.Importing.write(self,dict(postings=[self.old(STALL)],ratings=[kept.rated(1,passed=0)|dict(id=STALL)],**more),end=kept.T3); self.bring()
+        older.Importing.write(self,dict(postings=[self.old(STALL)|posting],ratings=[kept.rated(1,passed=0)|dict(id=STALL)],**more),end=kept.T3); self.bring()
     def near(self,id=STALL): return self.opened(id)["local"]
     def found(self): return {r["title"] for r in self.ok("owner","job-search/find")["rows"]}
     def test_found_and_shown(self):
@@ -67,8 +67,18 @@ class Local(rating.Rating):
             with self.subTest(first=sites[0]):
                 if sites[0]=="lever": self.setUp()
                 s = jobs.only(*sites); [e.update(name="Sample Gardens") for e in s["companies"]]; s["companies"].sort(key=lambda e:sites.index(e["ats"])); title = "Bulb Packer, Market Stall"
-                self.sites.has.update(greenhouse=[stall(title=title)],lever=[dict(n=2,title=title,text="Pay $60,000 a year.")]); self.ready(s); self.fetch(); main = jobs.ident("lever",2)
+                self.sites.has.update(greenhouse=[stall(title=title)],lever=[dict(n=2,title=title,text="Pay $60,000 a year.")]); self.ready(s); self.assertEqual(1,self.fetch()["added"]); main = jobs.ident("lever",2)
                 shown = self.ok("owner","job-search/find")["rows"]; self.assertEqual([(main,False)],[(r["id"],r["local"]) for r in shown]); n = self.sql("SELECT count(*) FROM job_postings"); self.assertEqual(0,self.fetch()["added"]); self.assertEqual(n,self.sql("SELECT count(*) FROM job_postings"))
+    def test_a_closed_local_job_that_comes_back_stays_behind_the_main_one(self):
+        """NEAR-3. The main posting came while the local one was closed."""
+        title = "Bulb Packer, Market Stall"; s = jobs.only("greenhouse","lever"); [e.update(name="Sample Gardens") for e in s["companies"]]; self.sites.has.update(greenhouse=[stall(title=title),dict(n=9)],lever=[dict(n=8,title="Lion Tamer")]); self.ready(s); self.fetch()
+        self.sites.has["greenhouse"] = [dict(n=9)]; self.fetch(); self.assertEqual([(0,)],self.sql("SELECT active FROM job_postings WHERE id=?",STALL)); self.sites.has["lever"] = [dict(n=2,title=title,text="Pay $60,000 a year.")]; self.assertEqual(1,self.fetch()["added"]); main = jobs.ident("lever",2)
+        self.sites.has["greenhouse"].append(stall(title=title)); self.fetch(); self.assertEqual([(main,None)],self.sql("SELECT id,duplicate_of FROM job_postings WHERE dedupe_key LIKE '%stall%'")); self.assertFalse(self.listed(main)["local"])
+    def test_a_local_job_of_the_copy_is_left_as_it_is(self):
+        """NEAR-7. It closed, Atlas found it again as a local one, and then a main posting came. The same copy still comes in."""
+        title = "Bulb Packer, Market Stall"; s = jobs.only("greenhouse","lever"); [e.update(name="Sample Gardens") for e in s["companies"]]; self.sites.has.update(greenhouse=[stall(title=title),dict(n=9)],lever=[]); self.ready(s); self.fetch(); self.older_app(dict(title=title,company="Sample Gardens",dedupe_key=self.sql("SELECT dedupe_key FROM job_postings WHERE id=?",STALL)[0][0]),locals=[kept.nearby(1)|dict(id=STALL)])
+        self.sites.has["greenhouse"] = [dict(n=9)]; self.fetch(); self.sites.has["greenhouse"].append(stall(2,title=title)); self.assertEqual(1,self.fetch()["added"]); two = jobs.ident("greenhouse",2); self.assertEqual([(STALL,)],self.sql("SELECT duplicate_of FROM job_postings WHERE id=?",two))
+        self.sites.has["lever"] = [dict(n=2,title=title,text="Pay $60,000 a year.")]; self.fetch(); main = jobs.ident("lever",2); self.assertEqual([(STALL,None),(main,STALL)],sorted(self.sql("SELECT id,duplicate_of FROM job_postings WHERE dedupe_key LIKE '%stall%'"),key=lambda r:r[1] is not None)); self.bring()
     def test_a_decided_local_job_stays_when_a_main_posting_comes(self):
         """NEAR-3. What the owner decided holds for both."""
         title = "Bulb Packer, Market Stall"; s = jobs.only("greenhouse","lever"); [e.update(name="Sample Gardens") for e in s["companies"]]; self.sites.has.update(greenhouse=[stall(title=title)],lever=[]); self.ready(s); self.fetch()
