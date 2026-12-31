@@ -43,3 +43,32 @@
 **Still to prove, and only with Cole's yes.** These belong to the supervised first run in atlas/ACTIVATION.md: that Claude Code accepts a placeholder in place of its sign-in and reports the subscription as the payer, which addresses it asks for beyond model requests, that its long answers arrive whole through the proxy, and that all of it works on the desktop's Docker engine.
 
 **Rollback target.** Revert the implementation commits. No stored data changes.
+
+## GATE-01 v2
+
+30 December 2026. A second reader, Claude Opus 5.6, read version 1 at commit 378d66b and attacked the built gateway about thirty ways. None gave it the sign-in, the gateway's key or another site. It found one way round the rule that only a stand-in is reachable, three ways in which an allowed request could still do more than version 1 says, and places where version 1 says more than the build does. Version 2 closes those and says the rest as it is. Outcome, starting point, trial, reuse and rollback are those of version 1, and so are its rules and exclusions but for what follows. Owner acceptance is pending.
+
+**Changed rules**
+
+- A stand-in is believed only on a Docker network that leads nowhere else, and the gateway then trusts the stand-in's own certificate and no other. So no setting of the worker can point a gateway at a real provider.
+- A path is allowed only as the table spells it, not what lies under it. For Claude that is sending a message and counting its length. Sending many messages at once for later is refused, because one such request would carry any number past the limit.
+- A provider's row may name a reader for its requests. The gateway then reads each request before it goes out and refuses one that asks the provider to do something beyond answering: to call another server, to fetch an address or a stored file, or to run a tool on the provider's side. Each of those is a way to another site that the gateway would not see. A request it cannot read whole, or that could be read two ways, is refused, and so is one that holds a part the reader does not know, until someone has looked at what that part asks for. So a request that names another payer or keeps the conversation at the provider is refused too. Claude's row has a reader.
+- The limit on requests belongs to one gateway, which serves one command. A job that runs several commands gets that many for each.
+- The log gives what was allowed and refused, the size of what was read and the models asked for. It says so when a gateway stopped before its command ended.
+- After a killed worker the gateway ends at once. Its empty folder, and a gateway that never started, are cleared away by the next worker, once they are five minutes old.
+- A gateway asked for a check without a sandbox is refused, not left out.
+
+**What a reader does not close.** It reads what is asked, not what is said. Text that a program sends to the provider reaches the provider: that is the purpose. The provider's account can therefore see whatever the job's files hold, as with any use of that provider. The reader knows the request as Anthropic's published library described it on 30 December 2026. It refuses a new part at the top of a request and a new kind of tool, but a new kind of content inside a message would pass, so the reader needs a new look when the pinned program or the provider changes, which ACTIVATION.md asks for before a real run. It does not read the other headers of a request. Requests are not limited by model or by the allowance they use.
+
+**Starting point.** Code: 378d66b.
+
+**Affected files.** As version 1.
+
+1. GATE-1. A program in a sandbox with a gateway gets an answer from the provider, the request arrives with the real sign-in, and a whole job passes that way. The same program without a gateway reaches nobody. Test: atlas/test_gate.py.
+2. GATE-2. A hostile program finds the placeholder and never the sign-in or the gateway's key: not in its settings, its files, the shared folder or what comes back. It cannot change the shared folder. Another site, a bare address, the stand-in itself, another path, a path under an allowed one, another spelling of a path, another method, a request that asks for an echo and a request without encryption are each refused. A key it adds itself does not arrive. After its share of requests the rest are refused. Test: atlas/test_gate.py.
+3. GATE-3. The gateway is gone after the command, after a stop and after a killed worker, and its folder with it or at the next worker's clearing. A job is not released while its gateway remains. The test of the work finds no gateway, no proxy and no network. The sign-in is in no log, no record of the job and no description of either container, and the gateway's container is held as tightly as a sandbox. Test: atlas/test_gate.py.
+4. GATE-4. A missing image, a missing or badly kept sign-in, a stand-in that does not answer, a network that leads elsewhere and a gateway asked for without a sandbox each end the worker before it claims anything. Test: atlas/test_gate.py.
+5. GATE-5. A request that asks the provider to call another server, to fetch an address or a stored file, or to run a tool on its side is refused, and so is one that is too long, is not what the provider takes, names one thing twice, or holds a part the reader does not know. A request with only the program's own tools goes out. The log holds the size and the model of what was read. Test: atlas/test_gate.py.
+6. GATE-6. A stand-in on a network that leads elsewhere is refused. A gateway does not believe a stand-in that shows another certificate than the one named for it. Test: atlas/test_gate.py.
+
+**Rollback target.** Revert the implementation commits. No stored data changes.
