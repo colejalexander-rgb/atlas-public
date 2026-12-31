@@ -289,3 +289,15 @@ test("texts that were asked for before are kept until they are forgotten, and gi
   const { forget, normalizeText, merchantKey } = require("./figures.js").parts, ask = () => [normalizeText("  Paper   SHOP "), normalizeText(null), normalizeText(12), merchantKey({ description: "POS Paper Shop 0042" }), merchantKey({})];
   const first = ask(); assert.deepEqual(first, ["paper shop", "", "12", "paper shop", ""]); assert.deepEqual(ask(), first); forget(); assert.deepEqual(ask(), first);
 });
+
+test("TRAVEL-1 and TRAVEL-2 what the travel rule leaves out, and what it counts once it is off", () => {
+  const rows = [row("h", "90.00", "Hotel"), row("air", "210.50", "Some Airlines", { date: "2026-11-02" }), row("mine", "40.00", "Hotel", { date: "2026-12-20" }), row("w", "30.00", "Hotel", { date: "2026-12-21" }),
+    row("back", "-15.00", "Hotel"), row("pend", "7.00", "Hotel", { status: "pending" }), row("s", "9.00", "Paper shop")];
+  const ask = (on) => work(set({ rows, settings: { profile: { autoWorkTravel: on }, overrides: { mine: "expense", w: "reimbursable" } } })), before = ask(true), after = ask(false);
+  assert.deepEqual(before.travel, { on: true, rows: 2, total: 300.5 }); assert.deepEqual(after.travel, { on: false, rows: 0, total: 0 });
+  const kind = (f, id) => f.transactions.find((x) => x.id === id).kind;
+  assert.deepEqual(["h", "air", "mine", "w", "s"].map((id) => kind(before, id)), ["reimbursable", "reimbursable", "expense", "reimbursable", "expense"]);
+  assert.deepEqual(["h", "air", "mine", "w", "s"].map((id) => kind(after, id)), ["expense", "expense", "expense", "reimbursable", "expense"]);
+  assert.equal(after.lastMonth.value.headline - before.lastMonth.value.headline, 210.5); assert.deepEqual(after.accounts, before.accounts); assert.deepEqual(after.netWorth, before.netWorth);
+  assert.equal(work(set({ rows }), without("profile.autoWorkTravel")).travel, null);
+});

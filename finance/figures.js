@@ -1449,6 +1449,11 @@
       totals, sync, failed, old, accountGaps, noAccounts, tooMany, unknownSpending, month, monthDoubts, guessed, spent, review };
   }
 
+  function travelLeftOut(rows, older, settings) {
+    const out = rows.filter((row) => toNumber(row.amount) > 0 && ((found) => found.source === "setup" && found.classification === "reimbursable")(older.classifyTransaction(row, settings)));
+    return { rows: out.length, total: sumCents(out.map((row) => toNumber(row.amount))) };
+  }
+
   function report({ data, now, today, plan, profile, lacks, settings, older, accounts, loans, noLoanWords, noLoanBalance, transactions, estimates, expected, connected,
     totals, sync, failed, old, accountGaps, noAccounts, tooMany, unknownSpending, month, monthDoubts, guessed, spent, review }) {
     const paid = transactions.filter((row) => row.status === "posted" && isIsoDate(row.date) && row.date <= today), ambiguous = [];
@@ -1481,6 +1486,8 @@
     return {
       today,
       missing: lacks,
+      // The rule that takes every hotel and flight for work travel: whether it is on, and what it leaves out of spending. Null is not known.
+      travel: lacks.length ? null : { on: settings.profile.autoWorkTravel, ...travelLeftOut(transactions.filter((row) => row.status === "posted" && row.date <= today), older, settings) },
       refused: Object.values(plan.refused),
       labels: Object.fromEntries(settings.expenseCategories.map((category) => [category.id, category.label])),
       accounts: figure(() => ({ cash: totals.displayed.cash, cardDebt: totals.displayed.cardDebt, position: totals.displayed.position,

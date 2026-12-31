@@ -114,7 +114,7 @@ function drawFin(){
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
-const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan'}
+const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan',travel:'how hotels and flights count'}
 const COUNTS=[['expense','Spending'],['income','Income'],['reimbursable','Work expense, not spending'],['reimbursement_received','Work repayment'],['debt_payment','Card or loan payment, not spending'],['transfer','Transfer, not spending'],['unresolved_credit','Unclassified card credit'],['ignore','Ignore it']]
 const finValue=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0,finShown=v=>finValue(v)?finValue(v).toFixed(2):''
 const finOwn=name=>fin.files?.['analysis-settings']?.[name]
@@ -361,6 +361,14 @@ function finOld(a){
  if(!old.length)return []
  const p=el('p',dollars(old.reduce((sum,[,n])=>sum+Math.round(n*100),0)/100)+' of cash and cards comes from '+many(old.length,'old or undated balance')+': '+old.map(([r])=>flat(r.name)).join(', ')+'.');p.style.color='var(--warn)';p.style.overflowWrap='anywhere';return [p]
 }
+// Whether every hotel and flight is work travel, as the older app has it (FIN-14). One press changes it.
+function finTravel(f){
+ const said=el('p','');said.role='status'
+ if(!f.travel)return [el('p','Whether hotels and flights count as spending is not known, because private settings are missing.')]
+ const {on,rows,total}=f.travel,b=finButton(on?'Count hotels and flights as spending':'Leave hotels and flights out as work travel','',()=>finSend('change',{change:JSON.stringify({op:'travel',spending:on})},on?'Hotels and flights count as spending now, in past months too.':'Hotels and flights count as work travel now and are out of spending, in past months too.','travel',said))
+ fin.openers.set('travel',b)
+ return [el('p',on?'Every hotel and flight counts as work travel, so it is not in spending. In these records that is '+many(rows,'payment')+', '+dollars(total)+' in all.':'Hotels and flights count as spending. If one was for work, press Change beside it under Transactions and choose “Work expense, not spending”.'),b,said]
+}
 function finSpending(f,newest){
  const month=f.today.slice(0,7),before=new Date(Date.UTC(+month.slice(0,4),month.slice(5)-2,1)).toISOString().slice(0,7)
  // A month the records do not reach is not a month without spending.
@@ -371,7 +379,7 @@ function finSpending(f,newest){
  const ids=[...new Set([now,last].flatMap(p=>Object.keys(p.value?.categories||{})))],of=(p,id)=>p.value?.categories[id]||0
  ids.sort((a,b)=>of(now,b)-of(now,a)||of(last,b)-of(last,a))
  top.append(head);body.append(line('td','All spending',dollars(now.value?.headline),dollars(last.value?.headline)),...ids.map(id=>line('td',f.labels[id]||id,now.value?dollars(of(now,id)):'–',last.value?dollars(of(last,id)):'–')));table.append(top,body)
- return finCard('Spending',table,el('p','Card and loan payments, transfers and work expenses are not in it.'),el('h4',monthText(month)),...finWhy(now),el('h4',monthText(before)),...finWhy(last))
+ return finCard('Spending',table,el('p','Card and loan payments, transfers and work expenses are not in it.'),...finTravel(f),el('h4',monthText(month)),...finWhy(now),el('h4',monthText(before)),...finWhy(last))
 }
 function finAccounts(f,data){
  const a=f.accounts.value,out=[]

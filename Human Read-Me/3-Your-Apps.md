@@ -79,6 +79,8 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **Changing things.** Press the button beside what you want to change. On a transaction you can set its category, or say that it is not spending, for that one or for every row with the same text. You can set the budget limits, add, change or remove commitments, bills, monthly income and loans, say that something is not a bill, and set an account's type or leave it out. A message says what happened, and Undo takes back the newest change. A pending purchase can come back as a new row when the bank posts it, and then it loses what you changed. A commitment has no last day: mark it cancelled with a date when it ends. A loan needs a name, an interest rate and a balance with its day, and the text your bank shows on its payments, so that they come off the balance. You add one on the card Accounts and cards.
 
+Your older app counts every hotel and flight as work travel, so they are not in spending. The card Spending says how much that is, and one press counts them, in past months too.
+
 **Not yet.** You cannot change amounts, dates or names that came from the bank, the list of categories or the private settings. Once you have changed something or the bank has added rows, Atlas refuses a new copy from the older app. It does not give tax advice.
 
 ## Finance and GigCheck bridge
