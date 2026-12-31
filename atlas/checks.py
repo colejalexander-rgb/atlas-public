@@ -23,9 +23,10 @@ def count(c,where,args):
     return c.execute(f"""SELECT count(*) FROM task_checks k WHERE {where} AND NOT EXISTS(SELECT 1 FROM pause_log p
         WHERE p.provider=k.provider AND p.began>=k.began AND p.began<=coalesce(k.ended,k.expires))""",args).fetchone()[0]
 def runs(c,provider,since):
-    """When each check on this provider, and each run of a Product Owner, began and ended. One still running has no end. One that died ended at its limit."""
+    """When each check on this provider, each run of a Product Owner and each draft of an application, began and ended. One still running has no end. One that died ended at its limit."""
     return [(began,ended if ended is not None else None if core.now()<expires else expires) for began,ended,expires in c.execute("""SELECT began,ended,expires FROM task_checks WHERE provider=:p AND began>:s
-        UNION ALL SELECT began,ended,expires FROM owner_runs WHERE provider=:p AND began>:s""",dict(p=provider,s=since))]
+        UNION ALL SELECT began,ended,expires FROM owner_runs WHERE provider=:p AND began>:s
+        UNION ALL SELECT began,ended,expires FROM draft_runs WHERE provider=:p AND began>:s""",dict(p=provider,s=since))]
 def free(c,where,args,me=None):
     """Refuse while another checker than me holds this: (agent, reviewer, hold). A hold ends with its verdict, its time or its reviewer's access."""
     for *who,expires in c.execute(f"""SELECT agent,reviewer,hold,expires FROM task_checks WHERE {where} AND ended IS NULL AND expires>?
