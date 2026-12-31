@@ -73,6 +73,7 @@ SPECS = {
     'process/specs/SERV-05.md': ('d5d612fdf4e2', 'SERV-05 v1', {'KEEP-1','KEEP-2','KEEP-3','KEEP-4','KEEP-5','KEEP-6'}),
     'process/specs/JOB-09.md': ('4182880bb0b3', 'JOB-09 v2', {'RATE-1','RATE-2','RATE-3','RATE-4','RATE-5','RATE-6','RATE-7'}),
     'process/specs/INCOME-02.md': ('d5d612fdf4e2', 'INCOME-02 v1', {'RESALE-1','RESALE-2','RESALE-3','RESALE-4','RESALE-5','RESALE-6','RESALE-7','RESALE-8'}),
+    'process/specs/INCOME-03.md': ('210b83bd4e8f', 'INCOME-03 v1', {'SHARE-1','SHARE-2','SHARE-3','SHARE-4','SHARE-5','SHARE-6'}),
     'process/specs/ORBIT-01.md': ('4cd93c7a30b6', 'ORBIT-01 v1', {'ORB-1','ORB-2','ORB-3','ORB-4','ORB-5','ORB-6','ORB-7','ORB-8','ORB-9','ORB-10','ORB-11','ORB-12','ORB-13','ORB-14','ORB-15','ORB-16','ORB-17'}),
     'process/specs/PAGE-01.md': ('caba55c1e96b', 'PAGE-01 v1', {'REAL-1','REAL-2','REAL-3','REAL-4','REAL-5','REAL-6','REAL-7','REAL-8'}),
     'process/specs/SAFE-01.md': ('caba55c1e96b', 'SAFE-01 v1', {'SAFE-1','SAFE-2','SAFE-3','SAFE-4','SAFE-5','SAFE-6','SAFE-7','SAFE-8'}),

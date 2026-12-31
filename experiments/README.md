@@ -66,6 +66,17 @@ The $25.00 is the hourly target GigCheck already uses, before tax. The other lim
 
 When one ends, add a line to its `results` in register.json, such as `{"date": "2027-01-20", "text": "2 of 20 passed. Stopped."}`, and change its stage. `python lab.py` lists everything and refuses a register that breaks these rules.
 
+## What every experiment shares
+
+[shared.py](shared.py) holds what any experiment needs, so that the next one does not need its own copy ([INCOME-03](../process/specs/INCOME-03.md)):
+
+- **Limits.** How many records finish it, how many must pass, your minutes, the end date and, where it fits, an hourly target. The budget is 0.
+- **Rules that lock.** Each record is marked with the rules it was made under. Change a rule and the count starts again.
+- **Records.** A date, a source and who entered it. What an agent enters never counts.
+- **One verdict.** Keep going, stop or promising, always worked out the same way.
+
+Retail arbitrage gives the same answer through it as through `lab.py`. Nothing in Atlas uses it yet, and it has only seen made-up data.
+
 ## Later
 
 If a paper test succeeds, the next step is one tiny real trial with its own limit. Only after something earns money by hand is it worth letting an assistant run parts of it.
