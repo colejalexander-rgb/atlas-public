@@ -30,7 +30,7 @@ Everything after that is a new project that runs on Atlas, not more building of 
 
 - Chat with ChatGPT inside Atlas. It is built and switched off.
 - Agent features beyond the agreed team. The owner moved that team ahead of version 1.0 on 30 December 2026: one development line, a product owner for each app or area, and two advisors that are seldom asked. [TEAM-01](process/specs/TEAM-01.md) is its first part.
-- Atlas's own checks for private projects, a template for new projects and releases.
+- Atlas's own checks for private projects, and releases. A template for new projects is built already ([DEV-03](process/specs/DEV-03.md)).
 - Reading gig offers from a phone, films on the TV, voice, a smart plug and a radio scanner.
 
 **GigCheck is set aside for now.** Its code stays and nothing is deleted. Apps that were archived or dropped stay that way.
