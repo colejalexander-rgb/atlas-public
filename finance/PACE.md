@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-pace.js works out what a month costs and brings in, which way that is heading, what each day cost and how much is left per day until the month is over. It uses figures.js for what each row counts as and plan.js for the commitments. In a page load those two first, in that order. Run `node test_pace.js` for the checks. These rules are Atlas's own, so there is no answer of the older app to compare with. No page shows them yet.
+pace.js works out what a month costs and brings in, which way that is heading, what each day cost and how much is left per day until the month is over. It uses figures.js for what each row counts as and plan.js for the commitments. In a page load those two first, in that order. Run `node test_pace.js` for the checks. These rules are Atlas's own, so there is no answer of the older app to compare with. The Finance page shows them (atlas/page/script/215-pace.js).
 
 `pace(records, owner, { now })` takes the same three things as `figures` and gives three figures. Each has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 
@@ -24,7 +24,8 @@ Pay that comes every two weeks is in some months three times. A purchase can rea
 |---|---|
 | everyday | Purchases less refunds that belong to no commitment. An amount below 0 means more came back than went out |
 | bills | Charges that fit the text of a commitment, also a rent paid by transfer |
-| loans | Payments that belong to a loan, that say loan or mortgage payment, that fit a loan commitment, or that name a lender from the private settings. One that came back is taken off |
+| loans | Payments that belong to a loan, that say loan or mortgage payment, that fit a loan commitment, or that name a lender from the private settings. One that came back is taken off: the same amount as a payment from the 31 days before |
+| borrowed | Any other money that comes in from a loan. It is neither money in nor less money out, and it is a doubt |
 | not counted | Card payments, transfers, ignored rows and work expenses. The purchases on a card count when they are made. A payment that could be for a loan or for a card is not counted either, with a doubt. That is one with a word that means a card payment, or autopay payment or e-payment, that also names a lender or a commitment. A loan commitment of about its amount settles it |
 
 A commitment's text can take other purchases for itself, as [PLAN.md](PLAN.md) explains. Then they count as bills instead of everyday. The money out stays the same. A charge that fits several commitments pays one of them: first one not paid in the 10 days before, then one of about this amount, then the one due nearest to that day. Commitments with one text that are paid in parts can be mixed up. Then too much can be kept back. A text of its own for each prevents it.
@@ -62,10 +63,12 @@ Each figure has the doubts of figures.js for its own period. Further doubts are:
 
 `record(records, owner, { now })` gives one figure of the same form, `record`. It counts money out and money in as the run rate does, but by calendar month, so the two agree only when the run rate ends on the last day of a month.
 
-- `months` holds up to 24 whole months, the oldest first, each with `in`, `out`, `kept` and `rate`. A month is whole when the records start on its first day or before and hold a posted row on its last day or later. If the first row of a feed is from the 2nd, that month is left out, because nothing tells whether the 1st is missing.
+- `months` holds up to 24 whole months, the oldest first, each with `in`, `out`, `kept` and `rate`. A month is whole when the records start on its first day or before and hold a posted row on its last day or later, once that day is over. If the first row of a feed is from the 2nd, that month is left out, because nothing tells whether the 1st is missing.
 - `soFar` is the month after it, up to the newest row. It has no rate, because the pay may still be to come.
 - `rate` is what was kept as a share of the money in, in tenths of a percent. A month without money in has none.
 - `together` adds up the last 12 whole months. Its rate comes from the sums, so a month with much pay weighs more.
-- A month without a single row is a hole in the records. Its amounts are unknown, it is a doubt, and `together` leaves it out.
+- `why` marks a month that cannot be judged. It has no rate and `together` leaves it out: `empty` is a month without a single row, `beside` is one next to such a month, because nobody knows where the hole starts, and `unpaid` is one before the first row of the account that brings the money in.
+- More than 14 days in a row without a posted row are a doubt.
+- `cut` says that there are older months than the 24.
 
 A loan payment is money out in full, also the part that pays off the loan. So the savings rate is lower than the growth of the net worth would say. A refund to a bank account is money in, as on the Spending card.

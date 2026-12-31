@@ -11,7 +11,7 @@ function finPace(f,newest){
   const left=p.left.value&&gap?{value:null,doubts:[],unknown:[gap]}:p.left
   // After the newest posted row nothing is known, also when a purchase is pending on a later day.
   const days=(p.daily.value?.days||[]).map(d=>d.date>newest?{...d,waiting:true,spent:null,everyday:null,bills:null}:d)
-  return [finPair(finPaceCard('Left per day',left,age,v=>finLeft(v,days.at(-1))),finPaceCard('Run rate',p.runRate,age,v=>finRate(v,first))),finDaily(f,p.daily,days,age),finPaceCard('Month by month',FinancePace.record(fin.files,used,{now}).record,age,finRecord)]
+  return [finPair(finPaceCard('Left per day',left,age,v=>finLeft(v,days.at(-1))),finPaceCard('Run rate',p.runRate,age,v=>finRate(v,first))),finDaily(f,p.daily,days,age),finByMonth(used,now,age)]
  }catch(e){return [finCard('Run rate and daily spending',el('p','These could not be worked out. '+e.message))]}
 }
 // As on the cards for bills and budget: the headline, one line on what it is, why it can be wrong and how old it is. Then the detail.
@@ -49,19 +49,27 @@ function finRate(v,first){
   el('p','Card payments and transfers are not in it. What was bought with a card is.'),
   ...(v.months.length>1?[finFold('The months compared',...[...v.months].reverse().map(x=>item(dayText(x.from)+' to '+dayText(x.to),dollars(x.out),dollars(x.in)+' in · '+(x.net<0?dollars(-x.net)+' more out than in':dollars(x.net)+' more in than out'))))]:[])]
 }
+// On its own, so that a mistake here leaves the other cards.
+function finByMonth(own,now,age){
+ try{return finPaceCard('Month by month',FinancePace.record(fin.files,own,{now}).record,age,finRecord)}catch(e){return finCard('Month by month',el('p','This could not be worked out. '+e.message))}
+}
+const NOT_WHOLE={empty:'no records',beside:'may be incomplete',unpaid:'income may be missing'}
 // The months in whole dollars, so that four columns fit a phone. The sum of rounded amounts can be off by one.
 function finMonths(rows){
- const whole=v=>v===null?'–':dollars(Math.round(v)).replace('.00',''),table=el('table',''),top=el('thead',''),head=el('tr',''),body=el('tbody','');table.className='months'
+ const whole=v=>v===null?'–':dollars(Math.round(v)||0).replace('.00',''),table=el('table',''),top=el('thead',''),head=el('tr',''),body=el('tbody','');table.className='months'
  for(const t of ['Month','In','Out','Kept']){const h=el('th',t);h.scope='col';head.append(h)}
- body.append(...rows.map(m=>{const r=el('tr',''),h=el('th',monthText(m.month,'short')+(m.soFar?' so far':m.in===null?', no records':'')),kept=el('td',whole(m.kept));h.scope='row';if(m.rate!=null)kept.append(el('small',m.rate.toFixed(1)+'%'));r.append(h,el('td',whole(m.in)),el('td',whole(m.out)),kept);return r}))
+ body.append(...rows.map(m=>{const r=el('tr',''),h=el('th',''),note=m.soFar?'so far':NOT_WHOLE[m.why],kept=el('td',whole(m.kept));h.scope='row';h.append(el('span',monthText(m.month,'short')),...(note?[el('small',note)]:[]));if(m.rate!=null)kept.append(el('small',m.rate.toFixed(1)+'%'));r.append(h,el('td',whole(m.in)),el('td',whole(m.out)),kept);return r}))
  top.append(head);table.append(top,body);return table
 }
 function finRecord(v){
  const t=v.together,all=[...(v.soFar?[{...v.soFar,soFar:true}]:[]),...[...v.months].reverse()],open=v.soFar?7:6,span=t.months===1?'the last whole month':'the last '+t.months+' whole months'
- const said=dollars(t.in)+' came in and '+dollars(t.out)+' went out over '+span+', so '+(t.kept<0?dollars(-t.kept)+' more went out than came in.':dollars(t.kept)+' was kept.')
- return [finPlanBig(t.rate===null?'No savings rate':t.rate.toFixed(1)+'% kept'),el('p',said+(t.rate===null?' Without money in there is no share of it to give.':'')),finMonths(all.slice(0,open)),
+ const went=t.out<0?dollars(-t.out)+' more came back than went out':dollars(t.out)+' went out',said=dollars(t.in)+' came in and '+went+' over '+span+', so '+(t.kept<0?dollars(-t.kept)+' more went out than came in.':dollars(t.kept)+' was kept.')
+ const big=t.rate===null?'No savings rate':t.rate<0?(-t.rate).toFixed(1)+'% more spent than came in':t.rate.toFixed(1)+'% kept'
+ const starts=v.cut?' Only the last '+v.months.length+' months are shown.':v.starts.slice(8)==='01'?'':' The records start on '+dayText(v.starts)+', so '+monthText(v.starts.slice(0,7))+' is left out.'
+ const marked=v.months.some(m=>m.why)?' A month with a mark is not in the percentage, because part of it can be missing.':''
+ return [finPlanBig(big),el('p',said+(t.rate===null?' Without money in there is no share of it to give.':'')),finMonths(all.slice(0,open)),
   ...(all.length>open?[finFold('Earlier months',finMonths(all.slice(open)))]:[]),
-  el('p','The percentage is the savings rate: what was kept as a share of what came in. Loan payments count as money out. Card payments, transfers and work expenses are not in it.'+(v.starts.slice(8)==='01'?'':' The records start on '+dayText(v.starts)+', so '+monthText(v.starts.slice(0,7))+' is left out.'))]
+  el('p','The percentage is the savings rate: what was kept as a share of what came in. Loan payments count as money out. Card payments, transfers and work expenses are not in it.'+marked+starts)]
 }
 function finDaily(f,part,days,age){
  const v=part.value,title=el('h3','Daily spending')

@@ -13,6 +13,8 @@
   const COMPARED_MONTHS = 3;
   const RECORD_MONTHS = 24;
   const RATE_MONTHS = 12;
+  const SILENT_DAYS = 14;
+  const BORROWED_WORDS = /\bloan\b.*\b(?:proceeds|disbursements?|disbursal|funding|advance)\b|\b(?:proceeds|disbursements?|disbursal|funding|advance)\b.*\bloan\b/;
   const SETTLED_DAY = 27;            // every month has it, and no payment on a last day falls on it
   const CARD_WORDS = /\b(?:card payment|credit card|payment thank you)\b/;
   const EITHER_WORDS = /\b(?:autopay payment|e-?payment)\b/;
@@ -44,6 +46,7 @@
     const just = (item, start) => paid.get(item).length > 0 && paid.get(item)[paid.get(item).length - 1].date >= start;
     const cameBack = (item, n, start) => { const list = paid.get(item); for (let i = list.length - 1; i >= 0 && list[i].date >= start; i--) if (list[i].cents === -n) return true; return false; };
     // A charge pays one commitment: first one not paid in these days, then one with about this amount, then the nearest day and amount.
+    const lent = [];   // the loan payments so far
     const best = (fits, n, date, start = shiftIsoDate(date, -EARLY_DAYS)) => fits.length < 2 ? fits[0] || null : fits.map((item) => ({ item, order: [just(item, start) ? 1 : 0, near(n, item) ? 0 : 1, daysFromDue(item, date), Math.abs(n - item.amount * 100)] }))
       .sort((a, b) => { const i = a.order.findIndex((value, at) => value !== b.order[at]); return i < 0 ? 0 : a.order[i] - b.order[i]; })[0].item;
     return transactions.filter((row) => (row.status === "posted" || row.status === "pending") && isRealDay(row.date) && row.date >= from && row.date <= today)
@@ -55,7 +58,10 @@
         // The same amount within a month after a commitment's charge is that payment coming back.
         const returned = n < 0 && ["income", "transfer", "debt_payment"].includes(kind) && cash.has(row.accountId)
           ? sought.find((one) => text.includes(one.match) && cameBack(one.item, n, shiftIsoDate(date, -31)))?.item || null : null;
-        const where = place({ ...entry, item: item || returned }, words);
+        let where = place({ ...entry, item: item || returned }, words);
+        // Borrowed money is neither income nor a payment that came back. Only the amount of a payment from the 31 days before is one.
+        if (n < 0 && !returned && (where === "loans" && !lent.some((one) => one.cents === -n && one.date >= shiftIsoDate(date, -31)) || where === "in" && BORROWED_WORDS.test(text))) where = "borrowed";
+        if (where === "loans" && n > 0) lent.push({ date, cents: n });
         if (where === "card") item = null;
         if (item) paid.get(item).push({ date, cents: n });
         const issuer = where === "card" && !row.confirmedCardPayment ? issuerOf(text) : null;
@@ -103,10 +109,10 @@
 
   // What came in and went out from one day to another, both with it.
   function sumOf(rows, from, to) {
-    const sums = { everyday: 0, bills: 0, loans: 0, in: 0, work: 0, repaid: 0, unplaced: 0, card: 0, away: 0, credits: 0 };
+    const sums = { everyday: 0, bills: 0, loans: 0, in: 0, work: 0, repaid: 0, unplaced: 0, card: 0, away: 0, credits: 0, borrowed: 0 };
     for (const { posted, date, where, away, kind, cents: n } of rows) {
       if (!posted || date < from || date > to) continue;
-      if (where) sums[where] += ["in", "repaid", "unplaced"].includes(where) ? Math.abs(n) : n;
+      if (where) sums[where] += ["in", "repaid", "unplaced", "borrowed"].includes(where) ? Math.abs(n) : n;
       if (away) sums.away += Math.abs(n);
       if (kind === "unresolved_credit") sums.credits += Math.abs(n);
     }
@@ -137,7 +143,8 @@
   }
 
   // The newest month first. named says how a month is called, and at most `most` of them are named for one cause.
-  function runRateDoubts(months, rows, items, named = ({ to }) => `in the month up to ${to}`, most = Infinity) {
+  // In `open`, a month that is not over, a commitment may still come.
+  function runRateDoubts(months, rows, items, { named = ({ to }) => `in the month up to ${to}`, most = Infinity, open = null } = {}) {
     const causes = new Map();   // one line for each cause, with the months it is in
     const say = (kind, text, month, what = "") => { if (!causes.has(text)) causes.set(text, { kind, in: [] }); causes.get(text).in.push(`${what ? `${what} ` : ""}${named(month)}`); };
     for (const month of months) {
@@ -145,6 +152,7 @@
       if (month.work || month.repaid) say("work_expenses", "Work expenses are left out", month, `${money("work")} paid and ${money("repaid")} repaid`);
       if (month.unplaced) say("unplaced_payment", "Debt payments that could be for a loan or for a card are not counted", month, money("unplaced"));
       if (month.away) say("card_payment", "Payments to a card that is not here are not counted, and nor are its purchases", month, money("away"));
+      if (month.borrowed) say("borrowed", "Money that came from a loan is not counted as money in", month, money("borrowed"));
       if (month.credits) say("unresolved_credit", "Card credits are unclassified and not counted", month, money("credits"));
       const inside = rows.filter((entry) => entry.posted && entry.date >= from && entry.date <= to);
       for (const { returned, cents: n } of inside) if (returned) say("returned_payment", `${returned.name} seems to have come back, and that is counted as money in`, month, moneyText(dollars(-n)));
@@ -152,7 +160,7 @@
         const times = payments(inside.filter((entry) => entry.item === item && ["bills", "loans"].includes(entry.where)), item);
         if (item.everyMonths > 1) { if (times) say("commitment", `${item.name} comes every ${item.everyMonths} months, and all of it is counted`, month); }
         else if (times > 1) say("commitment", `${item.name} is counted more than once`, month, `${times} times`);
-        else if (!times && item.decision !== "cancelled" && item.match && (rows.some((entry) => entry.item === item && entry.date < from) || month === months[0] && !(item.nextDate > to))) say("commitment", `${item.name} is not counted, so the money out may be too low`, month);
+        else if (!times && month !== open && item.decision !== "cancelled" && item.match && (rows.some((entry) => entry.item === item && entry.date < from) || month === months.find((one) => one !== open) && !(item.nextDate > to))) say("commitment", `${item.name} is not counted, so the money out may be too low`, month);
       }
     }
     return [...causes].map(([text, cause]) => issue(cause.kind, `${text}: ${cause.in.slice(0, most).join(", ")}${cause.in.length > most ? ` and in ${cause.in.length - most} more` : ""}.`));
@@ -311,17 +319,41 @@
   // The share of the money in that was kept, in tenths of a percent.
   const shareKept = (into, net) => into > 0 ? Math.sign(net) * Math.round(Math.abs(net) / into * 1000) / 10 : null;
 
-  function buildRecord(rows, first, newest) {
+  // Why a month cannot be judged, or "" for a whole one. In a month without one row the records have a hole, and nobody
+  // knows where in the months beside it the hole starts and ends. Before the account that brings the money in, none can be seen.
+  function gapsOf(months, rows, paidInto) {
+    const filled = (one) => rows.some((entry) => entry.posted && entry.date >= one.from && entry.date <= one.to), empty = months.map((one) => !filled(one));
+    return months.map((one, i) => {
+      if (empty[i]) return "empty";
+      if (empty[i - 1] || empty[i + 1]) return "beside";
+      const late = [...paidInto].filter(([, day]) => day > one.from).map(([id]) => id);
+      return late.length && !rows.some((entry) => entry.where === "in" && entry.posted && entry.date >= one.from && entry.date <= one.to && !late.includes(entry.row.accountId)) ? "unpaid" : "";
+    });
+  }
+
+  function buildRecord(rows, first, newest, today, paidInto) {
     const months = [], startsAt = first.slice(8) === "01" ? first.slice(0, 7) : addMonthsIso(first.slice(0, 7), 1);
-    let month = newest === monthEnd(newest.slice(0, 7)) ? newest.slice(0, 7) : addMonthsIso(newest.slice(0, 7), -1);
-    for (; months.length < RECORD_MONTHS && month >= startsAt; month = addMonthsIso(month, -1)) months.push(sumOf(rows, `${month}-01`, monthEnd(month)));
-    // A month without one row is a hole in the records and not a month without money.
-    const empty = (one) => !rows.some((entry) => entry.posted && entry.date >= one.from && entry.date <= one.to), held = months.map((one) => ({ ...one, empty: empty(one) }));
-    const last = held.slice(0, RATE_MONTHS).filter((one) => !one.empty), into = total(last, (one) => one.in), out = total(last, (one) => one.out), open = `${addMonthsIso(newest.slice(0, 7), newest === monthEnd(newest.slice(0, 7)) ? 1 : 0)}-01`;
-    const shown = ({ from, to, in: came, out: went, net }) => ({ month: from.slice(0, 7), from, to, in: dollars(came), out: dollars(went), kept: dollars(net) });
-    return { spans: held, value: { starts: first, together: { months: last.length, in: dollars(into), out: dollars(out), kept: dollars(into - out), rate: shareKept(into, into - out) },
-      soFar: open <= newest && open >= first ? shown(sumOf(rows, open, newest)) : null,
-      months: held.map((one) => one.empty ? { month: one.from.slice(0, 7), from: one.from, to: one.to, in: null, out: null, kept: null, rate: null } : { ...shown(one), rate: shareKept(one.in, one.net) }).reverse() } };
+    const over = newest === monthEnd(newest.slice(0, 7)) && newest < today;   // a day that is not over can still bring something
+    let month = over ? newest.slice(0, 7) : addMonthsIso(newest.slice(0, 7), -1);
+    for (; months.length <= RECORD_MONTHS && month >= startsAt; month = addMonthsIso(month, -1)) months.push(sumOf(rows, `${month}-01`, monthEnd(month)));
+    // One month more is looked at than is shown, for a hole beside the oldest.
+    const why = gapsOf(months, rows, paidInto), cut = months.length > RECORD_MONTHS, held = months.map((one, i) => ({ ...one, why: why[i] })).slice(0, RECORD_MONTHS);
+    const last = held.filter((one) => !one.why).slice(0, RATE_MONTHS), into = total(last, (one) => one.in), out = total(last, (one) => one.out);
+    const shown = ({ from, to, in: came, out: went, net, why: gap }) => ({ month: from.slice(0, 7), from, to, in: gap === "empty" || gap === "unpaid" ? null : dollars(came), out: gap === "empty" ? null : dollars(went), kept: gap === "empty" || gap === "unpaid" ? null : dollars(net) });
+    const open = over ? null : sumOf(rows, [`${newest.slice(0, 7)}-01`, first].sort()[1], newest);
+    return { spans: held, open, value: { starts: first, cut, together: { months: last.length, from: last.length ? last[last.length - 1].from : null, in: dollars(into), out: dollars(out), kept: dollars(into - out), rate: shareKept(into, into - out) },
+      soFar: open && open.from.slice(8) === "01" ? shown(open) : null,
+      months: held.map((one) => ({ ...shown(one), why: one.why, rate: one.why ? null : shareKept(one.in, one.net) })).reverse() } };
+  }
+
+  // A long run of days without one row inside a month can be a hole in the records.
+  function silentRuns(days, months) {
+    const found = [];
+    for (let i = 1; i < days.length; i++) {
+      const from = shiftIsoDate(days[i - 1], 1), to = shiftIsoDate(days[i], -1);
+      if (daysBetween(days[i - 1], days[i]) > SILENT_DAYS && months.some((one) => one.why !== "empty" && from <= one.to && to >= one.from)) found.push(`from ${from} to ${to}`);
+    }
+    return found.length ? [issue("silent_days", `No posted transaction is here ${found.slice(-3).reverse().join(", ")}${found.length > 3 ? ` and in ${found.length - 3} more times` : ""}.`)] : [];
   }
 
   /** The record by month. The same three things as pace(), and one figure of the same form. */
@@ -334,26 +366,25 @@
     const first = dates[0], newest = dates[dates.length - 1], unknown = [...unknownSpending, ...(unknownSpending.length || newest ? [] : ["No posted transaction is here."])];
     let value = null, doubts = [];
     if (!unknown.length) {
-      const rows = readRows(base, items, first), built = buildRecord(rows, first, newest);
-      if (!built.spans.length) unknown.push(`The records start on ${first} and hold no whole month yet.`);
+      const rows = readRows(base, items, first), started = firstRows(posted), paid = new Set(rows.filter((entry) => entry.posted && entry.where === "in").map((entry) => entry.row.accountId));
+      const paidInto = new Map([...started].filter(([id]) => paid.has(id))), built = buildRecord(rows, first, newest, today, paidInto);
+      if (!built.value.together.months) unknown.push(`The records start on ${first} and hold no whole month yet.`);
       else {
         value = built.value;
-        const start = built.spans[built.spans.length - 1].from, spans = [...(value.soFar ? [sumOf(rows, value.soFar.from, newest)] : []), ...built.spans];
-        const late = [...firstRows(posted)].filter(([, day]) => day > start).map(([id, day]) => issue("new_account", `${accounts.find((account) => account.id === id)?.name || "An account"} has rows only since ${day}, so the months before can be too low.`));
+        const start = built.spans[built.spans.length - 1].from, spans = [...(value.soFar ? [built.open] : []), ...built.spans];
+        const late = [...started].filter(([, day]) => day > start).map(([id, day]) => issue("new_account", `${accounts.find((account) => account.id === id)?.name || "An account"} has rows only since ${day}, so money in and money out before that can be missing, and the rate can be far off.`));
         const mixed = items.filter((item) => item.match && isTooGeneral(normalizeText(item.match)) && severalMerchants(rows.filter((entry) => entry.item === item && entry.date >= start).map((entry) => entry.row), normalizeText(item.match)))
           .map((item) => issue("commitment", `The text to find ${item.name} by fits charges of more than one merchant, so some everyday spending may count as this commitment.`));
         doubts = [...old, ...tooMany, ...accountGaps.filter((entry) => entry.kind === "monthly_card"), ...base.guessed({ start, end: today }).map((entry) => issue(entry.kind, entry.text.replace("Includes", "Leaves out"))), ...mixed, ...cardGaps(base, rows),
-          ...recordDoubts(spans, value.soFar, rows, items), ...lostRows(rawItems, items.length, "commitment"), ...late, ...spendingDoubts(transactions, accounts, { start, end: today })];
+          ...recordDoubts(spans, value.soFar ? built.open : null, rows, items), ...silentRuns([...new Set(dates)], spans), ...lostRows(rawItems, items.length, "commitment"), ...late, ...spendingDoubts(transactions, accounts, { start, end: today })];
       }
     }
     return { today, missing: base.lacks, record: figure(() => value, unknown, doubts) };
   }
 
-  // A commitment that has not come in the month so far is no gap yet, so that month is asked apart and without them.
-  function recordDoubts(spans, soFar, rows, items) {
-    const named = ({ from }) => `in ${from.slice(0, 7)}`, whole = soFar ? spans.slice(1) : spans;
-    const holes = whole.filter((month) => month.empty).map((month) => month.from.slice(0, 7));
-    return [...(holes.length ? [issue("empty_period", `No posted transaction is in ${holes.join(", ")}.`)] : []), ...runRateDoubts(whole.filter((month) => !month.empty), rows, items, named, 3), ...(soFar ? runRateDoubts(spans.slice(0, 1), rows, [], named) : [])];
+  function recordDoubts(spans, open, rows, items) {
+    const named = ({ from }) => `in ${from.slice(0, 7)}`, holes = spans.filter((month) => month.why === "empty").map((month) => month.from.slice(0, 7));
+    return [...(holes.length ? [issue("empty_period", `No posted transaction is in ${holes.join(", ")}. The months beside are not counted as whole.`)] : []), ...runRateDoubts(spans.filter((month) => month.why !== "empty"), rows, items, { named, most: 3, open })];
   }
 
   return { pace, record };

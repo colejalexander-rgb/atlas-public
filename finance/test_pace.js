@@ -340,11 +340,12 @@ test("RECORD-1, 2 and 3 whole months, what was kept, and the month so far", () =
   assert.deepEqual(months.map(({ month, in: came, out, kept, rate: share }) => [month, came, out, kept, share]), [["2026-07", 2000, 305, 1695, 84.8], ["2026-08", 2000, 305, 1695, 84.8], ["2026-09", 2000, 2805, -805, -40.3], ["2026-10", 2000, 505, 1495, 74.8], ["2026-11", 2000, 305, 1695, 84.8]]);
   assert.equal(starts, "2026-06-20");   // June is left out
   assert.deepEqual(soFar, { month: "2026-12", from: "2026-12-01", to: "2026-12-29", in: 2000, out: 305, kept: 1695 });
-  assert.deepEqual(together, { months: 5, in: 10000, out: 4225, kept: 5775, rate: 57.8 });
+  assert.deepEqual(together, { months: 5, from: "2026-07-01", in: 10000, out: 4225, kept: 5775, rate: 57.8 });
 });
 test("RECORD-1 which month is whole", () => {
   const spans = (dates, now) => { const v = monthly({ base: dates.map((date, i) => row(`d${i}`, "1.00", "Paper shop", date)), items: [] }, OWNER, new Date(`${now}T18:00:00Z`)).value; return v && [v.months.map((one) => one.month), v.soFar?.month ?? null]; };
-  assert.deepEqual(spans(["2026-10-01", "2026-11-05", "2026-11-30"], "2026-11-30"), [["2026-10", "2026-11"], null]);
+  assert.deepEqual(spans(["2026-10-01", "2026-11-05", "2026-11-30"], "2026-12-01"), [["2026-10", "2026-11"], null]);
+  assert.deepEqual(spans(["2026-10-01", "2026-11-05", "2026-11-30"], "2026-11-30"), [["2026-10"], "2026-11"]);   // the last day is not over
   assert.deepEqual(spans(["2026-10-01", "2026-11-05", "2026-11-29"], "2026-12-02"), [["2026-10"], "2026-11"]);
   assert.deepEqual(spans(["2026-10-02", "2026-11-05", "2026-12-01"], "2026-12-02"), [["2026-11"], "2026-12"]);
   assert.equal(spans(["2026-11-02", "2026-11-30"], "2026-11-30"), null);
@@ -352,9 +353,10 @@ test("RECORD-1 which month is whole", () => {
 });
 test("RECORD-3 a month without money in has no rate, and a hole in the records is no month of 0", () => {
   const f = monthly({ base: [...STEADY, ...ROOM].filter((one) => !one.date.startsWith("2026-09")), rows: [START, ...PAID.filter((one) => one.id === "p10")] });
-  assert.deepEqual(f.value.months.map((one) => one.rate), [null, null, null, 84.8, null]);
-  assert.deepEqual([f.value.months[2].in, f.value.months[2].out, f.value.together.months], [null, null, 4]);
-  assert.ok(f.doubts.includes("No posted transaction is in 2026-09."));
+  assert.deepEqual(f.value.months.map((one) => one.rate), [null, null, null, null, null]);
+  assert.deepEqual(f.value.months.map((one) => one.why), ["", "beside", "empty", "beside", ""]);
+  assert.deepEqual([f.value.months[2].in, f.value.months[2].out, f.value.together.months], [null, null, 2]);
+  assert.ok(f.doubts.includes("No posted transaction is in 2026-09. The months beside are not counted as whole."));
 });
 test("RECORD-4 what is missing is said", () => {
   const none = record(set(), null, { now: NOW });
@@ -378,4 +380,39 @@ test("RECORD-6 many rows", () => {
   const files = freeze(set({ rows, items })), at = Date.now();
   record(files, OWNER, { now: NOW });
   assert.ok(Date.now() - at < 10000, `${Date.now() - at} ms`);
+});
+test("RECORD-1 months whose money in is not here, and a hole inside a month", () => {
+  // The purchases are on a card since July. The account with the pay has rows only since 15 October.
+  const cards = [...STEADY, ...ROOM].map((one) => ({ ...one, accountId: "c" })), accounts = [account("a", "1.00"), card("c", "-1.00")];
+  const f = monthly({ accounts, base: cards, rows: [{ ...START, accountId: "c" }, ...PAID.filter((one) => one.date > "2026-10")] });
+  assert.deepEqual(f.value.months.map((one) => [one.why, one.in, one.rate]), [["unpaid", null, null], ["unpaid", null, null], ["unpaid", null, null], ["unpaid", null, null], ["", 2000, 84.8]]);   // October may have had pay before the 15th
+  assert.deepEqual([f.value.together.months, f.value.together.rate], [1, 84.8]);
+  assert.ok(f.doubts.some((text) => /^a has rows only since 2026-10-15, so money in and money out before that can be missing/.test(text)));
+  const run = monthly({ base: [...STEADY, ...ROOM].filter((one) => one.date <= "2026-08-05" || one.date >= "2026-08-29"), rows: [START, ...PAID.filter((one) => !one.date.startsWith("2026-08"))] });
+  assert.ok(run.doubts.includes("No posted transaction is here from 2026-08-06 to 2026-08-28."));
+  assert.match(monthly({ base: [row("n", "1.00", "Paper shop", "2026-07-20"), row("m", "1.00", "Paper shop", "2026-12-28")] }).unknown[0], /hold no whole month/);
+});
+test("RECORD-2 and PACE-1 borrowed money is not kept money", () => {
+  for (const text of [`${LENDER} loan disbursement`, "Boat loan proceeds"]) {
+    const options = { rows: [START, ...PAID, row("b", "-9000.00", text, "2026-11-18")] }, f = monthly(options), now = rate(options, OWNER, new Date("2026-11-30T18:00:00Z"));
+    assert.deepEqual([f.value.together.in, f.value.together.out, f.value.months[4].rate], [10000, 1526, 84.8], text);
+    assert.ok(f.doubts.includes("Money that came from a loan is not counted as money in: $9,000.00 in 2026-11."), f.doubts.join());
+    assert.deepEqual([now.value.month.in, now.value.month.loans], [2000, 0]); assert.ok(now.doubts.some((entry) => entry.startsWith("Money that came from a loan")));
+  }
+  // The amount of a payment made shortly before is that payment coming back.
+  const back = monthly({ rows: [START, ...PAID, row("l", "200.00", LENDER, "2026-11-10"), row("m", "-200.00", LENDER, "2026-11-20")] });
+  assert.deepEqual([back.value.months[4].out, back.doubts], [305, []]);
+});
+test("RECORD-3 twelve months, and RECORD-4 one line for each cause, also this month's", () => {
+  const long = Array.from({ length: 40 }, (_, i) => [`${2023 + Math.floor(i / 12)}-${String(1 + i % 12).padStart(2, "0")}`, i]);   // to April 2026
+  const f = monthly({ base: long.flatMap(([month, i]) => [row(`o${i}`, i < 27 ? "1800.00" : "200.00", "Paper shop", `${month}-01`), row(`i${i}`, "-2000.00", PAY, `${month}-15`)]), items: [] }, OWNER, new Date("2026-04-16T18:00:00Z"));
+  assert.deepEqual([f.value.months.length, f.value.cut, f.value.together.months, f.value.together.from, f.value.together.rate], [24, true, 12, "2025-04-01", 90]);
+  const debts = ["10", "11", "12"].map((month) => row(`w${month}`, "80.00", "Kite club", `2026-${month}-12`)), overrides = Object.fromEntries(debts.map((one) => [one.id, "debt_payment"]));
+  assert.deepEqual(monthly({ rows: [START, ...debts], settings: { overrides } }).doubts, ["Debt payments that could be for a loan or for a card are not counted: $80.00 in 2026-12, $80.00 in 2026-11, $80.00 in 2026-10."]);
+  assert.deepEqual(monthly({ rows: [START, row("again", "300.00", "Paper room", "2026-12-28")] }).doubts, ["Room is counted more than once: 2 times in 2026-12."]);
+});
+test("RECORD-4 the doubts of the records themselves", () => {
+  const says = (options, wanted) => { const { doubts } = monthly(options); assert.ok(doubts.some((text) => wanted.test(text)), `${wanted}: ${doubts.join(" / ")}`); };
+  says({ rows: [START, row("n", "", "Paper shop", "2026-10-10")] }, /have no amount/);
+  says({ rows: [START], items: [item(), { id: "bad" }] }, /commitment/);
 });
