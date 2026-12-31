@@ -26,6 +26,13 @@ class Presence(Base):
     def test_a_game_holds_and_five_quiet_minutes_let_go(self):
         self.ready(); a = self.lease("ann","a",ttl=120); self.assertFalse(self.beat("ann",a)); self.say("game",ago=-1); self.assertTrue(self.beat("ann",a)); self.held("A game is running","ben","b"); self.new("l"); self.lease("ben","l")
         self.assertEqual(self.get("owner","overview")["modes"]["mode"],"normal"); self.quiet(30); self.assertFalse(self.beat("ann",a)); self.quiet(270); self.held("five quiet minutes","cat","b"); self.quiet(30); self.lease("cat","b")
+    def test_who_can_end_a_hold(self):
+        """ORBIT-01, ORB-9: time ends only the quiet minutes. The rest needs the game, the sensor or the owner."""
+        self.ok("owner","crew",id="a",name="A",duty="x",part="staff",provider="claude"); self.ok("owner","crew/a/switch",revision=1,enabled=True)
+        def who(): o = self.get("owner","overview"); a = o["crew"][0]; return a["who"],a["until_epoch"],next(t["waits_who"] for t in o["tasks"] if t["id"]=="a")
+        self.on(); self.assertEqual(("sensor",None,"sensor"),who()); self.say("game"); self.assertEqual(("game",None,"game"),who()); self.quiet(30); self.assertEqual(("time",self.clock+300,"time"),who())
+        self.clock += 600; self.assertEqual(("sensor",None,"sensor"),who()); self.on(False); self.assertNotIn("sensor",who())
+        self.ok("owner","modes",revision=1,mode="gaming"); self.assertEqual(("owner",None,"owner"),who())
     def test_a_relaunch_at_minute_four_starts_the_wait_again(self):
         self.on(); self.say("game"); self.quiet(240); self.clock += 5; self.say("game"); self.quiet(270); self.held("five quiet minutes","ann","a"); self.quiet(30); self.held("five quiet minutes","ann","a"); self.quiet(30); self.lease("ann","a")
     def test_work_returns_one_at_a_time_until_the_slots_are_full(self):

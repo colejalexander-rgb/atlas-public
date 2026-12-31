@@ -17,35 +17,50 @@ const AtlasToday=(()=>{
  /* o: the overview. features, changes, due: lists, or null when they could not be read. projects: whose changes are read, and how.
     state(task): [words, whether the owner is needed, why]. lost: the last refresh failed. now: milliseconds. bare: the practice parts are left out. */
  function today({o,features=null,changes=null,projects=[],due=null,state,lost=false,now,bare=false,owner=true}){
-  const seen=!lost&&!!o?.pool,byId=new Map((o?.tasks||[]).map(t=>[t.id,t]))
+  const tasksAll=o?.tasks||[],triesAll=o?.attempts||[],reviewsAll=o?.reviews||[],seen=!lost&&!!o?.pool,byId=new Map(tasksAll.map(t=>[t.id,t]))
+  // Each list is walked once, because this runs at every check.
+  const put=(m,k,x)=>{if(k!=null)m.has(k)?m.get(k).push(x):m.set(k,[x])},tryOf=new Map(),lastTry=new Map(),triesOf=new Map(),tasksOf=new Map(),toldOf=new Map()
+  for(const x of triesAll){tryOf.set(x.task+'\n'+x.number,x);if(x.agent&&!(lastTry.get(x.task)?.number>x.number))lastTry.set(x.task,x);if(x.outcome!=='running'&&x.recorded_at!=null)put(triesOf,x.agent,x)}
   // Whose work it is. A worker may name its agent only when it takes the job.
-  const agentOf=(task,number)=>byId.get(task)?.agent||o?.attempts?.findLast(x=>x.task===task&&(!number||x.number===number))?.agent||null
+  const agentOf=(task,number)=>byId.get(task)?.agent||(number?tryOf.get(task+'\n'+number):lastTry.get(task))?.agent||null
+  for(const t of tasksAll)put(tasksOf,agentOf(t.id),t)
+  // Some times are a number of seconds and some are words.
+  const epoch=t=>typeof t==='string'?(Date.parse(t)/1000||null):t??null
+  for(const r of reviewsAll){const x=tryOf.get(r.task+'\n'+r.number);put(toldOf,x?.agent,r);if(r.agent&&r.agent!==x?.agent)put(toldOf,r.agent,r)}
   // Without the practice parts there is no Work section, but what an agent did still needs its owner.
-  const shown=t=>!!t&&(!bare||!!agentOf(t.id)),tasks=(o?.tasks||[]).filter(shown)
+  const shown=t=>!!t&&(!bare||!!agentOf(t.id)),tasks=tasksAll.filter(shown)
   const real=x=>!(bare&&x.simulated),fs=features?.filter(real)??null,cs=changes?.filter(real)??null
   // A project never read, read too long ago or only in part may hold a change that needs someone.
   const unread=cs&&projects.filter(real).filter(p=>p.open===null||p.stale||p.more).map(p=>p.repo)
-  const featureOf=id=>fs?.find(f=>f.tasks.includes(id))
+  const homes=new Map();for(const f of fs||[])for(const id of f.tasks)if(!homes.has(id))homes.set(id,f)
+  const featureOf=id=>homes.get(id),say=id=>'“'+(byId.get(id)?.title||id)+'”'
   // Who works now. A lease that ran out is not work, and after a failed refresh nothing is known to work.
   const leases=(o?.pool?.leases||[]).map(l=>({...l,live:!l.expired&&l.expires_epoch*1000>now,agent:agentOf(l.task,l.attempt)}))
   const doing=l=>({task:l.task,title:byId.get(l.task)?.title||l.task,feature:featureOf(l.task)?.title||'',since:l.started_epoch,until:l.expires_epoch,attempt:l.attempt})
   const agents=(o?.crew||[]).map(a=>{
-   const l=leases.find(l=>l.agent===a.id),mine=(o.tasks||[]).filter(t=>agentOf(t.id)===a.id&&!ENDED.includes(t.status)),stuck=mine.find(t=>state(t)[1]),tries=(o.attempts||[]).filter(x=>x.agent===a.id&&x.outcome!=='running'&&x.recorded_at!=null).sort((x,y)=>x.recorded_at-y.recorded_at)
-   const s=l&&!seen?'unknown':l?.live?'working':l?'silent':!a.enabled?'off':stuck?'needs you':!a.may_start?'waiting':'idle'
-   const say=title=>'“'+title+'”',mineOf=t=>say(byId.get(t)?.title||t),words=t=>state(t),run=t=>['ready','failed'].includes(t.status)&&!words(t)[1]&&!t.waits&&!t.blocked_by?.length
-   const ready=mine.find(run),held=mine.find(t=>t.status==='review'||t.waits||t.blocked_by?.length),first=l||ready
-   // What stops it and who can change that. next is only what Atlas knows will come, never a promise.
-   const blocker=s==='needs you'?{text:stuck.title+': '+(words(stuck)[2]||words(stuck)[0]),who:'decision'}:s==='silent'?{text:'Its worker gave no sign of life in time',who:'atlas'}:s==='off'?{text:'It is switched off',who:'owner'}
-    :s==='waiting'?{text:a.why,who:a.who||'owner',until:a.until_epoch??null}:s==='idle'&&!ready&&held?{text:held.title+': '+words(held)[0],who:held.status==='review'?'reviewer':'other'}:null
-   const next=s==='unknown'?'Unknown':s==='working'?'Hand in '+mineOf(l.task):s==='silent'?'Another worker can take the job over':s==='off'?mine.length?'Its open jobs wait until it is on':'Nothing until it is on'
-    :s==='needs you'?'Go on once that is decided':ready?(s==='waiting'?'Start '+say(ready.title)+' when it may':'Start '+say(ready.title)):held?'Go on with '+say(held.title):'No job waits for it'
+   const mineAll=tasksOf.get(a.id)||[],mine=mineAll.filter(t=>!ENDED.includes(t.status)),said=new Map(mine.map(t=>[t,state(t)]))
+   // A check of somebody's result is work too. It holds no lease, so Atlas lists it apart.
+   const l=leases.find(l=>l.agent===a.id&&l.live)||leases.find(l=>l.agent===a.id),check=(o.modes?.checking||[]).find(k=>k.agent===a.id),busy=l?.live||!!check
+   const stuck=mine.find(t=>said.get(t)[1]),tries=triesOf.get(a.id)||[]
+   const s=(l||check)&&!seen?'unknown':busy?'working':l?'silent':!a.enabled?'off':stuck?'needs you':!a.may_start?'waiting':'idle'
+   const later=t=>t.retry_at*1000>now,open=t=>['ready','failed'].includes(t.status)&&!said.get(t)[1]&&!t.waits&&!t.blocked_by?.length
+   const ready=mine.find(t=>open(t)&&!later(t)),held=mine.find(t=>open(t)||t.status==='review'&&!said.get(t)[1]||t.waits||t.blocked_by?.length&&!said.get(t)[1])
+   // What stops it and who can change that. A decision that waits stops only its own job, so it stands apart.
+   const stop=!a.enabled?{text:'It is switched off',who:'owner'}:!a.may_start?{text:a.why,who:a.who||'owner',until:a.until_epoch??null}:null
+   const blocker=s==='unknown'||busy?null:stop||(s==='silent'?{text:'Its worker gave no sign of life in time',who:'atlas'}:!ready&&held?{text:'“'+held.title+'”: '+(held.waits||said.get(held)[0]),
+    who:held.status==='review'?'reviewer':held.waits?held.waits_who||'owner':held.blocked_by?.length?'other':'time',until:later(held)&&!held.waits&&!held.blocked_by?.length?held.retry_at:null}:null)
+   const decision=stuck&&s!=='unknown'?{text:'“'+stuck.title+'”: '+(said.get(stuck)[2]||said.get(stuck)[0]),who:'decision'}:null
+   // next is only what Atlas knows will come, never a promise.
+   const go=stop?' when it may':'',next=s==='unknown'?'Unknown':l?.live?'Hand in '+say(l.task):check?'Give its verdict on '+say(check.task):s==='silent'?stop?'Take '+say(l.task)+' up again when it may':'Another worker can take the job over':s==='off'?mine.length?'Its open jobs wait until it is on':'Nothing until it is on'
+    :ready?'Start '+say(ready.id)+go:held?'Go on with '+say(held.id):stuck?'Go on once you have decided':'No job waits for it'
    // The newest thing that happened to its work, with its time.
-   const did=[...tries.map(x=>({at:x.recorded_at+(x.duration_ms||0)/1000,text:'Try '+x.number+' of '+mineOf(x.task)+' '+x.outcome})),...(o.reviews||[]).filter(r=>(o.attempts||[]).some(x=>x.task===r.task&&x.number===r.number&&x.agent===a.id)).map(r=>({at:r.at,text:mineOf(r.task)+(r.verdict==='approved'?' approved by ':' sent back by ')+r.reviewer})),...(l?[{at:l.started_epoch,text:'Took '+mineOf(l.task)}]:[])].filter(x=>x.at!=null).sort((x,y)=>x.at-y.at)
-   const work=(o.tasks||[]).filter(t=>agentOf(t.id)===a.id),about=(fs||[]).filter(f=>f.tasks.some(id=>work.some(t=>t.id===id))),at=first&&featureOf(l?l.task:ready.id)
-   return {id:a.id,name:a.name,topic:a.topic||null,duty:a.duty||'',next,blocker,event:last(did)||null,feature:at?.title||'',words:[a.name,a.id,...work.map(t=>t.title+' '+t.id),...about.map(f=>f.title+' '+f.id)].join('\n').toLowerCase(),state:s,job:l?doing(l):null,why:s==='needs you'?stuck.title+': '+state(stuck)[0]:s==='waiting'?a.why:'',last:last(tries)||null,open:mine.length}
+   const did=[...tries.map(x=>({at:x.recorded_at+(x.duration_ms||0)/1000,text:'Try '+x.number+' of '+say(x.task)+' '+x.outcome})),...(toldOf.get(a.id)||[]).map(r=>({at:epoch(r.at),text:(r.agent===a.id?r.verdict==='approved'?'Approved ':'Sent back ':'')+say(r.task)+(r.agent===a.id?'':r.verdict==='approved'?' approved by '+r.reviewer:' sent back by '+r.reviewer)})),...(l?[{at:l.started_epoch,text:'Took '+say(l.task)}]:[])].filter(x=>x.at!=null).reduce((m,x)=>!m||x.at>=m.at?x:m,null)
+   const at=featureOf(l?l.task:check?check.task:(ready||stuck||held)?.id)
+   return {id:a.id,name:a.name,topic:a.topic||null,duty:a.duty||'',next,blocker,decision,event:did,feature:at?.title||'',words:[a.name,a.id,...mineAll.map(t=>t.title+' '+t.id),...new Set(mineAll.map(t=>featureOf(t.id)).filter(Boolean).map(f=>f.title+' '+f.id))].join('\n').toLowerCase(),
+    state:s,job:l&&(l.live||!check)?doing(l):check?{task:check.task,title:'Check '+say(check.task),feature:at?.title||'',since:null,until:null}:null,why:s==='needs you'?stuck.title+': '+said.get(stuck)[0]:s==='waiting'?a.why:'',last:tries.reduce((m,x)=>!m||x.recorded_at>=m.recorded_at?x:m,null),open:mine.length}
   })
   // A worker without an agent works too, so it is counted, under its own name.
-  for(const l of leases)if(!agents.some(a=>a.id===l.agent))agents.push({id:null,name:l.worker,topic:null,duty:'',next:'',blocker:null,event:null,feature:'',words:l.worker.toLowerCase(),state:!seen?'unknown':l.live?'working':'silent',job:doing(l),why:'',last:null,open:1})
+  for(const l of leases)if(!agents.some(a=>a.id===l.agent))agents.push({id:null,name:l.worker,topic:null,duty:'',next:'',blocker:null,decision:null,event:null,feature:'',words:l.worker.toLowerCase(),state:!seen?'unknown':l.live?'working':'silent',job:doing(l),why:'',last:null,open:1})
   const order=['needs you','silent','working','unknown','waiting','idle','off'];agents.sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state))
 
   // What waits for the owner, then what failed. A change that belongs to a listed task or feature is told there.
@@ -72,7 +87,7 @@ const AtlasToday=(()=>{
   open?.sort((a,b)=>!!b.blocked-!!a.blocked||(b.changed||0)-(a.changed||0))
 
   // The newest thing about each task and feature that has ended. What needs a look is told above. proven: an independent review or the owner stands behind it.
-  const newest=new Map(),note=(key,x)=>{const was=newest.get(key);if(x.at!=null&&(!was||x.at>=was.at))newest.set(key,{key,...x})}
+  const newest=new Map(),note=(key,y)=>{const x={...y,at:epoch(y.at)},was=newest.get(key);if(x.at!=null&&(!was||x.at>=was.at))newest.set(key,{key,...x})}
   for(const a of o?.attempts||[])if(a.outcome!=='running'&&(!bare||shown(byId.get(a.task))))note('task:'+a.task,{title:byId.get(a.task)?.title||a.task,line:'Try '+a.number+' '+a.outcome,at:a.recorded_at,good:a.outcome==='passed',kind:'task',id:a.task,agent:agentOf(a.task)})
   for(const r of o?.reviews||[])if(!bare||shown(byId.get(r.task)))note('task:'+r.task,{title:byId.get(r.task)?.title||r.task,line:(r.verdict==='approved'?'Approved by ':'Sent back by ')+r.reviewer,at:r.at,good:r.verdict==='approved',proven:r.verdict==='approved',kind:'task',id:r.task,agent:agentOf(r.task)})
   for(const f of fs||[]){

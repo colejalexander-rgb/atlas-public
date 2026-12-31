@@ -6,7 +6,7 @@ switches a provider on or gets past a pause or the fuel gauge. The choice is mad
 from typing import Annotated, Literal
 from fastapi import APIRouter, Header
 from pydantic import AfterValidator, Field
-import core, controls, fuel, modes, pauses, presence
+import core, controls, costs, fuel, modes, pauses, presence
 from core import Request, Rev, add_columns, fail, mutate
 from pauses import Name
 from services import Id, Label, plain
@@ -94,12 +94,14 @@ def held(c,a,name,crew,tanks):
     return ("its share so far is used and " if staff and a["share_pct"] else "")+"no capacity is spare",left
 
 def release(c,name,tanks):
-    """Who can free a provider that is closed: the owner, or time alone, and when if that is known."""
+    """Who can free a provider that is closed, and when if that is known: the owner, time alone, or a new reading, which only
+    the owner can give. A reading counts for an hour and not past its reset, so time alone frees only what opens before."""
     p,g = pauses.one(c,name),tanks[name]
     if not p["enabled"]: return "owner",None
     if p["paused"]: return "owner",p["resets_at_epoch"]
-    if not g["may_start"]: return ("time",g["opens_at_epoch"]) if g["opens_at_epoch"] else ("owner",None)   # without a time a reading is missing
-    return ("time",g["resets_at_epoch"]) if g["enabled"] else ("owner",None)
+    if g["may_start"]: return ("reading",g["resets_at_epoch"]) if g["enabled"] else ("owner",None)
+    opens,read = g["opens_at_epoch"],costs.latest(c,name,"allowance_left_pct")
+    return ("time" if opens and opens<min(read[1]+fuel.MAX_AGE,g["resets_at_epoch"]) else "reading"),opens
 def choose(c,a,crew,tanks):
     """Which provider an agent's next job would use: may_start, runs_on, why. When none, also who can change that and when."""
     def no(why,who="owner",until=None): return dict(may_start=False,runs_on=None,why=why,who=who,until_epoch=until)
@@ -107,14 +109,14 @@ def choose(c,a,crew,tanks):
     if controls.stopped(c): return no(controls.STOPPED)
     if controls.heavy(c)["paused"]: return no("Heavy jobs are paused by the owner")
     if (mode := modes.now_on(c)["mode"]) in ("gaming","maintenance"): return no("Heavy jobs wait while Gaming is on" if mode=="gaming" else "Only maintenance starts now")
-    if (why := presence.holds(c) or modes.pace(c)): return no(why,"time")
+    if (found := presence.holding(c)): return no(*found,presence.view(c)["returns_epoch"] if found[1]=="time" else None)
+    if (why := modes.pace(c)): return no(why,"time")
     names = places(a)
     seen = {n:held(c,a,n,crew,tanks) for n in names}
     free = [n for n in names if seen[n][0] is None]
     if not free:
-        by = [release(c,n,tanks) for n in names]; alone = [t for who,t in by if who=="time"]
-        until = min((t for t in alone if t),default=None) if alone else next((t for _,t in by if t),None)
-        return no(". ".join(f"{n}: {seen[n][0]}" for n in names),"time" if alone else "owner",until)
+        by = [release(c,n,tanks) for n in names]; who = next(w for w in ("time","reading","owner") if any(w==x for x,_ in by))
+        return no(". ".join(f"{n}: {seen[n][0]}" for n in names),who,min((t for x,t in by if x==who and t),default=None))
     pick,why = free[0],"First choice"
     if pick!=a["provider"]: why = f"Shifted from {a['provider']}: {seen[a['provider']][0]}"
     elif sooner(free,tanks): pick,why = names[1],f"Shifted from {names[0]}: it is forecast to run out before its reset"

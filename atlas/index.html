@@ -65,8 +65,8 @@ div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;al
 @media(min-width:700px){.decision fieldset{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.decision legend,.decision fieldset>p{grid-column:1/-1}.sift{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.sift label:first-child{grid-column:auto}}
 @media(min-width:1100px){#hunt:not(.reading) .post{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:2px 24px}#hunt:not(.reading) .post>*{margin:0;grid-column:1}#hunt:not(.reading) .post>.money{grid-area:1/2}#hunt:not(.reading) .post>.stage{grid-area:2/2}#hunt.reading .sift{display:grid}#hunt.reading .tally{display:block}#hunt.reading div.told{display:flex}#hunt:not(.reading) .job-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:center}#hunt:not(.reading) .quick{justify-content:end}#hunt:not(.reading) .quick{padding:10px 12px}#hunt.reading .listed{display:block}#hunt.reading .panes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}#hunt.reading .posting{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;margin:0}}
 .views{display:flex;gap:8px;margin:8px 0}.views [aria-pressed=true]{border-color:var(--accent);background:var(--open)}.agent-find{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:0 12px;margin-bottom:8px}.agent-find .field,.agent-find .period{width:100%;min-width:0;min-height:44px}
-.topics{display:grid;gap:10px;align-content:start}.topics-none{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px 10px}.topic{margin:0;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel);padding:4px 16px 8px}.topic.none{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:0;background:none}.topic h3{margin:10px 0}.topic>p{margin:10px 0}
-.agent-card{position:relative;border-top:1px solid var(--line);padding:8px 0}.agent-card.here{box-shadow:inset 3px 0 var(--accent);padding-left:12px}.agent-card .row{align-items:center}.agent-card .row button{border:0;background:none;padding:0;min-height:44px;margin:0;font-size:16px;text-align:left;overflow-wrap:anywhere}.agent-card .row button::after{content:'';position:absolute;inset:0}.agent-card .row button:hover{text-decoration:underline}.agent-card em{flex:none;font-style:normal;font-size:13px;color:var(--soft)}.agent-card.hot em{color:var(--warn)}.agent-card.on em{color:var(--ok)}.agent-card p{margin:0 0 6px}
+.topics{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}.topics-none{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px 10px}.topic{margin:0;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel);padding:4px 16px 8px}.topic.none{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:0;background:none}.topic h3{margin:10px 0;min-width:0;overflow-wrap:anywhere}.topic>p{margin:10px 0}
+.agent-card{position:relative;border-top:1px solid var(--line);padding:8px 0}.agent-card.here{box-shadow:inset 3px 0 var(--accent);padding-left:12px}.agent-card .row{align-items:center}.agent-card .row button{min-width:0;border:0;background:none;padding:0;min-height:44px;margin:0;font-size:16px;text-align:left;overflow-wrap:anywhere}.agent-card .row button::after{content:'';position:absolute;inset:0}.agent-card .row button:hover{text-decoration:underline}.agent-card em{flex:none;font-style:normal;font-size:13px;color:var(--soft)}.agent-card.hot em{color:var(--warn)}.agent-card.on em{color:var(--ok)}.agent-card p{margin:0 0 6px}
 /* Finance: two cards side by side where there is room. */
 #fin .field{min-width:0;min-height:44px}#fin button{min-height:44px}#fin .edit{margin:8px 0;padding:0 0 4px;border-bottom:1px solid var(--line)}#fin .edit button{margin:0 8px 8px 0}#fin .edit .tick{flex-direction:row;justify-content:flex-start;align-items:center;align-self:end}#fin>div>.told{padding-inline:8px}#fin .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}#fin h4{margin:12px 0 4px;font-size:14px}#fin ul{margin:0;padding-left:18px;color:var(--soft)}#fin li{margin:4px 0;overflow-wrap:anywhere}#fin p,#fin .item span,#fin summary{overflow-wrap:anywhere}#fin .item span{min-width:0}#fin .item span,#fin bdi{unicode-bidi:isolate}#fin table{width:100%;border-collapse:collapse;margin:8px 0}#fin th,#fin td{padding:7px 0 7px 10px;border-top:1px solid var(--line);text-align:right;vertical-align:baseline;font-weight:400}#fin th:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}#fin thead th{border:0;font-size:13px;color:var(--soft)}#fin tbody tr:first-child>*{font-weight:600}
 @media(min-width:900px){#fin .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}}
@@ -890,25 +890,30 @@ function numberSpot([x1,y1],[x2,y2],taken,at,chip){
 function redraw(box,parts){
  const held=box.contains?.(document.activeElement)&&document.activeElement.key
  box.replaceChildren(...parts)
- if(held)([...box.querySelectorAll('button,h3')].find(n=>n.key===held)||(held==='Show older messages'&&[...box.querySelectorAll('button')].find(n=>n.key.startsWith('about ')))||talkBox.firstChild||$('#tabs')).focus({preventScroll:true})
+ if(held)([...box.querySelectorAll('button,h3,summary')].find(n=>n.key===held)||(held==='Show older messages'&&[...box.querySelectorAll('button')].find(n=>n.key.startsWith('about ')))||talkBox.firstChild||$('#tabs')).focus({preventScroll:true})
 }
 // The map's answer is the newest word on the agents themselves.
-const crewModel=()=>dayModel(undefined,crew.data.nodes.filter(n=>n.agent).map(n=>n.agent)).agents.filter(a=>a.id)
+// Typing in the search uses the last answer, which is a second old at most.
+function crewModel(){
+ const m=crew.model,now=Date.now();if(m&&m.o===asRead()&&m.d===crew.data&&m.f===daily.parts.features&&now-m.at<1000)return m.agents
+ const agents=dayModel(new Date(now),crew.data.nodes.filter(n=>n.agent).map(n=>n.agent)).agents.filter(a=>a.id);crew.model={o:asRead(),d:crew.data,f:daily.parts.features,at:now,agents};return agents
+}
 // The list by topic. Each card says what the agent does now, what comes next and what stops it, without being opened.
-const topicBox=el('div',''),crewViews=el('div',''),findBar=el('div',''),sieve={}
+const topicBox=el('div',''),crewViews=el('div',''),findBar=el('div',''),sieve={},findNote=el('p','')
 topicBox.className='topics';crewViews.className='views';crewViews.role='group';crewViews.ariaLabel='Show the agents';findBar.className='agent-find'
 for(const [view,label] of [['topics','By topic'],['map','Map of messages']]){const b=el('button',label);b.type='button';b.key=view;b.onclick=()=>{crew.view=view;drawCrew();if(crew.data)drawTalk()};crewViews.append(b)}
 for(const [key,label,n] of [['text','Agent, feature or task',el('input','')],['state','State',el('select','')],['topic','Topic',el('select','')]]){const l=el('label',label);n.className='field';n.ariaLabel=label;l.append(n);findBar.append(l);sieve[key]=n;n.oninput=()=>{crew.find[key]=n.value;drawTopics()}}
 sieve.text.type='search';sieve.text.maxLength=80
 {const l=el('label','Messages from');l.append(period);findBar.append(l)}
-const WHOCAN={reviewer:'A reviewer decides',other:'Another job has to end first',atlas:'Atlas lets the next worker take it'}
+const WHOCAN={reviewer:'A reviewer decides',other:'Another job has to end first',atlas:'Atlas lets the next worker take it',game:'It goes on when the game has ended',sensor:'It goes on when the sensor reports again, or when the automatic hold is turned off'}
 function whoCan(b){
  const owner=overview.identity.scopes.includes('owner')
  if(b.who==='time')return b.until?'It can go on by itself '+when(b.until):'It goes on by itself'
+ if(b.who==='reading')return b.until?'It opens '+when(b.until)+', and then needs a new reading from '+(owner?'you':'the owner'):(owner?'You enter':'The owner enters')+' a new reading of the allowance'
  if(b.who==='decision')return owner?'You decide':'The owner decides'
  return b.who==='owner'?(owner?'You':'The owner')+' can change this'+(b.until?'. The limit resets '+when(b.until):''):WHOCAN[b.who]
 }
-const agentFacts=a=>[['Now',a.job?a.job.title+(a.state==='working'?', since '+clock(a.job.since):a.state==='silent'?', its time ran out at '+clock(a.job.until):', as last read at '+daily.read):a.state==='unknown'?'Unknown':'Not working'],...(a.feature?[['For',a.feature]]:[]),['Last',a.event?a.event.text+' '+when(a.event.at):'Nothing yet'],['Next',a.next],...(a.blocker?[['Stopped by',a.blocker.text+(/[.?!]$/.test(a.blocker.text)?' ':'. ')+whoCan(a.blocker)+'.']]:[])]
+const agentFacts=a=>[['Now',a.job?a.job.title+(a.state==='working'?a.job.since?', since '+clock(a.job.since):'':a.state==='silent'?', its time ran out at '+clock(a.job.until):', as last read at '+daily.read):a.state==='unknown'?'Unknown':'Not working'],...(a.feature?[['For',a.feature]]:[]),['Last',a.event?a.event.text+' '+when(a.event.at):'Nothing yet'],['Next',a.next],...(a.decision?[['Waits for '+(overview.identity.scopes.includes('owner')?'you':'the owner'),a.decision.text]]:[]),...(a.blocker?[['Stopped by',a.blocker.text+(/[.?!]$/.test(a.blocker.text)?' ':'. ')+whoCan(a.blocker)+'.']]:[])]
 const TONE={working:'on','needs you':'hot',silent:'hot',waiting:'hot'}
 function agentCard(a){
  const box=el('div',''),head=el('div',''),b=el('button',a.name),s=el('em',AGENT[a.state]);box.className='agent-card '+(TONE[a.state]||'')+(crew.pick===a.id?' here':'');head.className='row';b.type='button';b.key=a.id;b.ariaPressed=String(crew.pick===a.id);b.onclick=()=>pickOn(a.id)
@@ -917,6 +922,7 @@ function agentCard(a){
 function drawTopics(){
  if(!crew.data||crew.view!=='topics'||!overview)return
  const agents=crewModel(),groups=AtlasToday.group(agents,crew.data.topics||[],crew.find),said=JSON.stringify([groups,crew.pick,crew.find,daily.why.features])
+ findNote.textContent=daily.why.features?'The features could not be read, so no card names one. '+daily.why.features:'';findNote.hidden=!findNote.textContent
  crewNote.textContent=agents.length?many(agents.length,'agent')+' · '+['working','needs you','waiting'].map(s=>[s,agents.filter(a=>a.state===s).length]).filter(([s,n])=>n||s==='working').map(([s,n])=>n+' '+(s==='needs you'?n===1?'needs you':'need you':s)).join(' · ')+'. Simulated: only a pretend AI can run.':'No agent is set up yet. '+(overview.identity.scopes.includes('owner')?'You add one below.':'The owner adds one.')
  if(said===crew.said&&topicBox.children.length)return
  crew.said=said
@@ -985,8 +991,8 @@ function drawTalk(){
   head.textContent=n?.name||key
   if(a){
    const now=crewModel().find(x=>x.id===a.id)
-   const [mark,word]=stand(a),state=el('p',word);state.className='state '+mark
-   out.push(state,el('p',a.why+'.'),el('p',a.duty),...(now&&crew.view==='map'?[facts(agentFacts(now))]:[]),facts([['Provider',a.provider],['Second choice',a.fallback||'none, it waits'],['Group',a.part==='staff'?'main staff':'experiment'],['Share of the week',a.part==='staff'?a.share_pct+'%, used '+(+(a.used_pct||0).toFixed(1))+'%':'spare only'],['Topic',(crew.data.topics||[]).find(t=>t.id===a.topic)?.name||'Unassigned'],['Limit',limitOf(a.provider)],
+   const [mark,ways]=stand(a),word=now&&crew.view!=='map'?AGENT[now.state]+(a.may_start?' · next on '+a.runs_on:''):ways,state=el('p',word);state.className='state '+mark
+   out.push(state,el('p',a.why+'.'),el('p',a.duty),...(now&&crew.view==='map'?[facts(agentFacts(now))]:[]),facts([['Provider',a.provider],['Second choice',a.fallback||'none, it waits'],['Group',a.part==='staff'?'main staff':'experiment'],['Share of the week',a.part==='staff'?a.share_pct+'%, about '+(+(a.used_pct||0).toFixed(1))+'% used':'spare only'],['Topic',(crew.data.topics||[]).find(t=>t.id===a.topic)?.name||'Unassigned'],['Limit',limitOf(a.provider)],
     ['Jobs so far',Object.entries(a.jobs).map(([p,n])=>p+' × '+n).join(', ')||'none']]))
    if(overview.identity.scopes.includes('owner')){const n=action((a.enabled?'Switch off ':'Switch on ')+a.name,async()=>{await api('crew/'+a.id+'/switch',{revision:a.revision,enabled:!a.enabled});crew.back='switch'});n.key='switch';out.push(n,press('Change '+a.name,()=>crewFormBox.children[0].open_for(a),'change'))}
    if(overview.identity.scopes.includes('task'))out.push(press('Give '+a.name+' a job',()=>giveBox.children[0].open_for(a),'give'))
@@ -1233,9 +1239,11 @@ function deciding(t){
 function limitOf(name){const g=(asRead().fuel||[]).find(g=>g.provider===name);return !g||!g.enabled?'not watched':g.usable_pct==null?'unknown':(+g.usable_pct.toFixed(1))+'% may be used'+(g.resets_at_epoch?', resets '+when(g.resets_at_epoch):'')}
 // Every try of an agent, the newest first: what it was made from, what came out and on which provider it ran.
 function runList(a){
- const mine=(asRead().attempts||[]).filter(x=>x.agent===a.id).sort((x,y)=>(y.recorded_at||0)-(x.recorded_at||0)),box=el('details',''),key='runs '+a.id
- box.append(el('summary','Runs, '+mine.length),...mine.slice(0,20).map(x=>{
-  const t=crew.tasks.find(t=>t.id===x.task),from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
+ const at=x=>x.recorded_at??(Date.parse(x.at)/1000||0),mine=[...(asRead().attempts||[]),...asRead().reviews||[]].filter(x=>x.agent===a.id).sort((x,y)=>at(y)-at(x)),box=el('details',''),key='runs '+a.id
+ const top=el('summary','Runs, '+mine.length);top.key=key;box.append(top,...mine.slice(0,20).map(x=>{
+  const t=crew.tasks.find(t=>t.id===x.task)
+  if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,at(x)?moment(at(x)):'at an unknown time')
+  const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
   const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
   if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20?[el('p','And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
  box.open=opened.has(key);box.ontoggle=()=>{if(box.isConnected)box.open?opened.add(key):opened.delete(key)}
@@ -1279,7 +1287,7 @@ async function askAgents(){
  if(overview.identity.scopes.includes('task')&&agents.length){if(!giveBox.children.length)giveBox.replaceChildren(jobForm());giveBox.children[0].renew(agents)}
  if(now===crew.drawn&&!fresh&&!crew.talk?.error){drawTopics();return}
  crew.data=d;crew.drawn=now;crew.wait=false
- if(fresh){const both=el('div','');both.className='crew';both.append(topicBox,crewMap,talkBox);agentsBox.replaceChildren(el('h2','Agents'),crewNote,crewViews,findBar,both)}
+ if(fresh){const both=el('div','');both.className='crew';both.append(topicBox,crewMap,talkBox);agentsBox.replaceChildren(el('h2','Agents'),crewNote,crewViews,findBar,findNote,both)}
  drawCrew()
  if(crew.pick?.includes(' ')){
   const l=d.links.find(isPick),mark=l?l.messages+' '+l.last_at_epoch:'none'
@@ -3120,7 +3128,7 @@ function dayCard(title,count,link,...rows){
 const plainRow=t=>{const p=el('p',t);p.className='none';return p}
 const AGENT={working:'Working',silent:'No answer','needs you':'Needs you',waiting:'Waiting',idle:'Idle',off:'Off',unknown:'Unknown'}
 function agentLine(a){
- if(a.job)return (a.job.title)+(a.state==='working'?' · since '+clock(a.job.since):a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
+ if(a.job)return (a.job.title)+(a.state==='working'?a.job.since?' · since '+clock(a.job.since):'':a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
  return a.why||(a.last?'Last: '+(a.last.outcome==='passed'?'passed ':a.last.outcome+' ')+when(a.last.recorded_at):a.state==='off'?'Switched off':'No job yet')
 }
 // Made-up work says so in its row. Without the practice parts nothing else on the page would.
@@ -3865,7 +3873,7 @@ function signedIn(yes){
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
  clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
- $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
+ $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.model=null;crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}
 $('#show-token').onclick=()=>showToken($('#token').type==='password')
