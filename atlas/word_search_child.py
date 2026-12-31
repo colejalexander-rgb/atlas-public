@@ -2,9 +2,10 @@
 
 `serve` waits for Atlas on a socket in the folder they share, and starts this program afresh for each call. The program
 gets one line of JSON per task on standard input and answers each with one line. It has no network. Atlas opens each
-connection for it, through a second socket that it is given (Way in word_search.py). JobSpy makes its own requests, so its one way out is replaced here: one site, https only, no redirect, a pause
-between requests, a limit on their number, size and time, and nothing more after the site refuses. JobSpy itself would
-ask a refused request again three times. What a site or JobSpy says in words is never passed on.
+connection for it, through a second socket that it is given (word_search_way.py). JobSpy makes its own requests, so its
+one way out is replaced here: one site, https only, no redirect, a pause between requests, a limit on their number, size
+and time, and nothing more after the site refuses. JobSpy itself would ask a refused request again three times. What a
+site or JobSpy says in words is never passed on.
 """
 import contextlib, json, logging, os, re, select, signal, socket, subprocess, sys, time
 from urllib.parse import urljoin, urlsplit
@@ -16,7 +17,8 @@ SIGN_IN = ("/authwall","/login","/signup","/checkpoint","/uas/")      # the page
 POSTING = re.compile(r"/jobs/view/(?:[^/]*-)?(\d+)/?")
 KEPT = ("id","title","company","location","date_posted","job_url","job_url_direct","is_remote","description","min_amount","max_amount","currency","interval")
 
-TEXT = 50_000      # characters of one posting's description, so that an answer stays within what Atlas takes
+TEXT = 50_000      # characters of one posting's description
+LINE = 1_900_000      # bytes in one answer. Atlas takes no more than 2 MB
 NEEDED = ("PATH","TEMP","TMP")      # all that the program gets of its surroundings
 
 class Shut(Exception): pass
@@ -107,7 +109,8 @@ def through(way):
     """Every connection of this program from now on is one that Atlas opened, to the one site."""
     import urllib3.util.connection
     def connect(address,timeout=None,*rest,**more):
-        way.settimeout(LONGEST); way.sendall(b"c"); said,given,_,_ = socket.recv_fds(way,1,1)
+        try: way.settimeout(LONGEST); way.sendall(b"c"); said,given,_,_ = socket.recv_fds(way,1,1)
+        except OSError: way.close(); raise      # a late answer must not be taken for the next one
         if said!=b"y" or not given: raise OSError("no connection")
         s = socket.socket(fileno=given[0]); s.settimeout(timeout if isinstance(timeout,(int,float)) else LONGEST); return s
     urllib3.util.connection.create_connection = connect
@@ -132,9 +135,17 @@ def call(line,program):
     with contextlib.suppress(ProcessLookupError): os.killpg(run.pid,signal.SIGKILL)
     run.wait()
 
+def fitting(answer):
+    """One line that Atlas takes. When it is too long, every description is cut until it fits."""
+    cut = TEXT
+    while True:
+        line = json.dumps(answer,ensure_ascii=False).encode(errors="backslashreplace")+b"\n"
+        if len(line)<=LINE or cut<100 or not answer.get("jobs"): return line
+        cut //= 2; answer = {**answer,"jobs":[{**j,"description":j["description"] and j["description"][:cut]} for j in answer["jobs"]]}
+
 def main():
-    out,sys.stdout = os.fdopen(os.dup(1),"w",encoding="ascii"),sys.stderr      # nothing else can write an answer
-    def say(answer): out.write(json.dumps(answer)+"\n"); out.flush()
+    out,sys.stdout = os.fdopen(os.dup(1),"wb"),sys.stderr      # nothing else can write an answer
+    def say(answer): out.write(fitting(answer)); out.flush()
     begin = json.loads(sys.stdin.readline())
     door = Door(begin["site"],begin["gap"],begin["most"],begin["seconds"])
     try: through(socket.socket(fileno=int(sys.argv[-1]))); answer = site(begin["site"],door)

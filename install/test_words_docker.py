@@ -38,13 +38,13 @@ door,asked = socket.create_server(("127.0.0.1",0)),[]
 def stand_in():
     while True:
         one,_ = door.accept(); said = one.recv(65536); asked.append(b"www.linkedin.com" in said and said[:1]==b"\\x16"); one.close()
-threading.Thread(target=stand_in,daemon=True).start(); hosts = []
-def dial(host): hosts.append(host); return socket.create_connection(door.getsockname(),5)
-words.dial = dial; web = sources.Web(60,set()); p = words.Program("jobspy-linkedin",web)
+threading.Thread(target=stand_in,daemon=True).start()
+words.WAY = [sys.executable,"-I","-B","-c",f"import socket, sys; sys.path.insert(0,'/srv/atlas'); import word_search_way as way; way.dial = lambda host:socket.create_connection(('127.0.0.1',{door.getsockname()[1]}),5); way.main(*sys.argv[-4:])"]
+web = sources.Web(60,set()); p = words.Program("jobspy-linkedin",web)
 said = p.ask(dict(term="seed",remote=False,location=None,distance=40,results=10,hours=24)); p.close()
 try: open("/words/x","w"); wrote = True
 except OSError: wrote = False
-print(json.dumps(dict(end=said["end"],asked=said["asked"],hosts=hosts,sealed=asked,wrote=wrote,on=words.allowed(),uid=os.getuid())))
+print(json.dumps(dict(end=said["end"],asked=said["asked"],opened=p.opened,sealed=asked,wrote=wrote,on=words.allowed(),uid=os.getuid())))
 '''
 def docker(*args,**kw):
     r = subprocess.run(["docker",*args],capture_output=True,text=True,timeout=kw.pop("wait",120),**kw)
@@ -76,7 +76,7 @@ class Apart(unittest.TestCase):
         # The same questions find all of it where Atlas is, so the test can tell.
         own = self.python("atlas",TRY,OWNER,"127.0.0.1",net["Gateway"]); self.assertEqual((10001,True,True,"'in'"),(own["uid"],own["token"],own["uvicorn"],own["calls"][0])); self.assertIn("atlas.db",own["state"])
     def test_atlas_can_still_ask_it(self):
-        got = self.python("atlas",CALL); self.assertEqual(dict(end="unreachable",asked=1,hosts=["www.linkedin.com"],sealed=[True],wrote=False,on=True,uid=10001),got)
+        got = self.python("atlas",CALL); self.assertEqual(dict(end="unreachable",asked=1,opened=1,sealed=[True],wrote=False,on=True,uid=10001),got)
     def test_the_two_containers(self):
         one = lambda s:json.loads(docker("inspect",self.compose("ps","-q",s)))[0]; words,atlas = one("words"),one("atlas"); self.assertEqual(atlas["Image"],words["Image"])
         host = words["HostConfig"]; self.assertEqual(("none",True,False,["ALL"],None,"10003:10003"),(host["NetworkMode"],host["ReadonlyRootfs"],host["Privileged"],host["CapDrop"],host["CapAdd"],words["Config"]["User"]))

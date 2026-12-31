@@ -4,7 +4,7 @@ import datetime, gzip, hashlib, http.server, json, os, socket, ssl, sys, tempfil
 from pathlib import Path
 from unittest.mock import patch
 import test_job_fetch as fetching      # first, as it loads the app
-import job_fetch, job_records, job_search_import as imp, word_search as words, word_search_child as child
+import job_fetch, job_records, job_search_import as imp, word_search as words, word_search_child as child, word_search_way as way
 from test_job_fetch import PACK, only
 
 # Runs in place of word_search_child.py: the same program, with JobSpy's last step to the network replaced.
@@ -46,6 +46,25 @@ requests.adapters.HTTPAdapter.send = answer
 child.LARGEST = plan.get("largest",child.LARGEST)
 child.main()
 '''
+# Hostile programs in its place. Each has the line as standard input and output, and the way out as its last argument.
+HOSTILE = '''
+import json, os, socket, struct, sys, time
+how = sys.argv[1]; line,out = socket.socket(fileno=0),socket.socket(fileno=int(sys.argv[-1])); tasks = line.makefile("rb"); keep = []
+def say(**more): line.sendall(json.dumps(dict(end="ok",**more)).encode()+b"\\n")
+def slow_to_close():
+    a = socket.create_server(("127.0.0.1",0)); b = socket.socket(); b.setsockopt(socket.SOL_SOCKET,socket.SO_LINGER,struct.pack("ii",1,30))
+    b.connect(a.getsockname()); c,_ = a.accept(); keep.extend((a,c)); b.setblocking(False)
+    try:
+        while True: b.send(b"x"*65536)
+    except BlockingIOError: return b
+tasks.readline(); say()
+for _ in tasks:
+    if how=="hang":      # whoever drops this descriptor waits 30 seconds
+        s = slow_to_close(); socket.send_fds(line,[b"{"],[s.fileno()]); s.close(); time.sleep(60)
+    if how=="park": s = slow_to_close(); say(asked=1); time.sleep(.3); socket.send_fds(line,[b"zz"],[s.fileno()]); s.close(); time.sleep(60)
+    if how=="deny": out.sendall(b"c"); socket.recv_fds(out,1,1); say(asked=0)
+    if how=="slow": time.sleep(.3); say(asked=0)
+'''
 def card(n,title="Seed Packer",where="Exampleton, OH",**more): return dict(n=n,title=title,where=where,**more)
 def row(key,title="Seed Packer",city="Exampleton",state="OH",text=PACK,pay=None,remote=False,direct=None,company="Far Nursery"):
     """One posting as Indeed gives it."""
@@ -77,7 +96,7 @@ class Words(fetching.Fetching):
         for p in (patch.object(words,"SOCKET",at),patch.object(words,"PAUSE",dict(linkedin=0,indeed=0)),patch.dict(os.environ,{"ATLAS_JOBSPY":"on"})): p.start(); self.addCleanup(p.stop)
     def serving(self,name,program):
         """Where a program waits for Atlas, as it does in its own container."""
-        at = str(self.folder/(name+".sock")); threading.Thread(target=child.serve,args=(at,[sys.executable,"-I","-B",*program]),daemon=True).start()
+        at = str(self.folder/f"{name}-{time.monotonic_ns()}.sock"); threading.Thread(target=child.serve,args=(at,[sys.executable,"-I","-B",*program]),daemon=True).start()
         until = time.monotonic()+10
         while not os.path.exists(at) and time.monotonic()<until: time.sleep(.01)
         return at
@@ -254,7 +273,7 @@ class Words(fetching.Fetching):
         """WORDS-8. An answer of another shape is refused, one posting of it is left out, and no record changes."""
         odd = self.folder/"odd.py"; odd.write_text("import sys\nsaid = open(sys.argv[1]).read()\nfor line in sys.stdin: print(said if 'term' in line else '{\"end\":\"ok\"}',flush=True)\n",encoding="utf-8")
         given = self.folder/"said"; at = self.serving("odd",[str(odd),str(given)]); self.ready(dict(only("greenhouse"),jobspy=lists("seed",sites=("indeed",))["jobspy"]))
-        for said in ('{"end":"ok","asked":-5}','{"end":"ok","asked":900}','{"end":"ok","asked":true}','{"end":"ok","asked":1,"over":["x"]}','{"end":"ok","left":"9"}','{"end":"ok","left":99999999}','{"end":"ok","jobs":{"a":1}}','{"end":["ok"]}',"[]","["*90000,"x",'"'+"x"*(words.LINE+10)+'"'):
+        for said in ('{"end":"ok","asked":-5}','{"end":"ok","asked":900}','{"end":"ok","asked":true}','{"end":"ok","asked":1,"over":["x"]}','{"end":"ok","left":"9"}','{"end":"ok","left":99999999}','{"end":"ok","jobs":{"a":1}}','{"end":["ok"]}',"[]","["*90000,'{"end":"ok","jobs":['+"{},"*30000+"{}]}","x",'"'+"x"*(words.LINE+10)+'"'):
             with self.subTest(said[:40]),patch.object(words,"SOCKET",at):
                 given.write_text(said); last = self.said(self.fetch()); self.assertEqual((False,"JobSpy stopped without an answer"),(last["Indeed"]["ok"],last["Indeed"]["why"])); self.assertTrue(last["Sample Gardens (greenhouse)"]["ok"])
         with patch.object(words,"SOCKET",at):
@@ -280,15 +299,54 @@ class Words(fetching.Fetching):
         def dial(host): asked.append(host); return socket.create_connection(("127.0.0.1",server.server_port),5)
         def get(url):
             with requests.Session() as s: s.trust_env = False; return s.get(url,verify=cert,timeout=5,headers={"Connection":"close"}).content
-        with patch.object(words,"dial",dial),patch.object(urllib3.util.connection,"create_connection"):
-            now = words.sources.time.monotonic; way = words.Way("linkedin",3,now()+60); self.addCleanup(way.close); child.through(way.theirs)
+        def out(name,most,seconds=60):
+            one = way.Way(name,most,time.monotonic()+seconds); threading.Thread(target=way.quietly,args=(one.serve,),daemon=True).start(); return one
+        with patch.object(way,"dial",dial),patch.object(urllib3.util.connection,"create_connection"):
+            child.through(out("linkedin",3).theirs)
             self.assertEqual([b"seed"]*2,[get("https://www.linkedin.com/jobs") for _ in range(2)])
             with self.assertRaises(requests.exceptions.SSLError): get("https://elsewhere.example.invalid/")      # it still comes out at LinkedIn, which is not that
             with self.assertRaises(requests.ConnectionError): get("https://www.linkedin.com/jobs")      # one more than agreed
             self.assertEqual(["www.linkedin.com"]*3,asked)
-            late = words.Way("indeed",3,now()-1); self.addCleanup(late.close); child.through(late.theirs)
+            child.through(out("indeed",3,-1).theirs)
             with self.assertRaises(requests.ConnectionError): get("https://apis.indeed.com/")
-        self.assertEqual(3,len(asked)); self.assertEqual({"linkedin","indeed"},set(words.HOST)); self.assertEqual(words.HOST,child.HOST)
+            self.assertEqual(3,len(asked)); self.assertEqual({"linkedin","indeed"},set(way.HOST)); self.assertEqual(way.HOST,child.HOST)
+            # One that holds on to its connections loses the oldest, and after the last one nothing is answered any more.
+            many = out("linkedin",10); ends = []
+            for _ in range(10): many.theirs.sendall(b"c"); ends += socket.recv_fds(many.theirs,1,1)[1]
+            self.assertEqual((10,way.OPEN),(len(ends),sum(not c.done.is_set() for c in many.live)))
+            try: many.theirs.sendall(b"c"); left = many.theirs.recv(1)
+            except OSError: left = b""
+            self.assertEqual(b"",left)
+            for fd in ends: os.close(fd)
+    def hostile(self,how,seconds=60):
+        """A run against a hostile program, with a stand-in where the site would be."""
+        file = self.folder/"hostile.py"; file.write_text(HOSTILE,encoding="utf-8"); site = socket.create_server(("127.0.0.1",0)); self.addCleanup(site.close)
+        mine = self.folder/"way.py"; mine.write_text(f"import socket, sys\nsys.path.insert(0,{str(Path(way.__file__).parent)!r})\nimport word_search_way as way\nway.dial = lambda host:socket.create_connection(('127.0.0.1',{site.getsockname()[1]}),5)\nway.main(*sys.argv[-4:])\n",encoding="utf-8")
+        p = patch.object(words,"WAY",[sys.executable,"-I","-B",str(mine)]); p.start(); self.addCleanup(p.stop); p = patch.object(words.sources,"time",time); p.start(); self.addCleanup(p.stop); web = words.sources.Web(seconds,set())
+        with patch.object(words,"SOCKET",self.serving(how,[str(file),how])): return web,words.Program("jobspy-indeed",web)
+    def test_a_hostile_program_cannot_hold_atlas_up(self):
+        """WORDS-8. A descriptor that takes long to close stays outside Atlas's own process."""
+        with patch.object(words,"ANSWER",3):
+            for how in ("hang","park"):
+                with self.subTest(how):
+                    web,program = self.hostile(how); begun = time.monotonic()
+                    if how=="park": self.assertEqual("ok",program.ask({})["end"])
+                    with self.assertRaisesRegex(words.Trouble,"stopped without an answer"): program.ask({})
+                    program.close(); self.assertLess(time.monotonic()-begun,12); self.assertEqual("unreadable",program.over); self.assertGreater(web.source,0)
+    def test_atlas_counts_and_keeps_the_time_itself(self):
+        """WORDS-8. Whatever the program says about either."""
+        web,program = self.hostile("deny"); program.ask({}); self.assertEqual((1,1),(web.source,web.run)); program.close()
+        web,program = self.hostile("slow",2); begun = time.monotonic()
+        while not program.over: program.ask({})
+        self.assertEqual("limit",program.over); self.assertLess(time.monotonic()-begun,4); program.close()
+        with patch.object(words,"MOST_SAID",40):
+            _,program = self.hostile("slow")
+            for _ in range(5): program.ask({})
+            self.assertEqual("limit",program.over); program.close()
+    def test_a_long_answer_is_cut_to_fit(self):
+        """WORDS-8. The program shortens every description until Atlas takes the line."""
+        rows = [dict(id=f"in-{n}",description="\u00e9<b>"*9000) for n in range(100)]; line = child.fitting(dict(end="ok",jobs=rows+[dict(id="in-x",description=None)]))
+        self.assertLess(child.LINE,words.LINE); self.assertLessEqual(len(line),child.LINE); got = json.loads(line)["jobs"]; self.assertEqual(101,len(got)); self.assertGreater(len(got[0]["description"]),1000)
     def test_a_search_closes_nothing_and_old_ones_go(self):
         """WORDS-5."""
         self.plan([card(1),card(2,"Seed Packer II")]); self.ready(lists("seed")); self.fetch(); self.plan([card(1)]); self.fetch(); active = lambda n:self.postings()[ident("linkedin",f"li-{n}")]["active"]
