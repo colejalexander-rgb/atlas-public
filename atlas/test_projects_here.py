@@ -29,9 +29,9 @@ class Projects(unittest.TestCase):
         run = lambda *a:subprocess.run(["git","-C",str(source),"-c","user.name=S","-c","user.email=s@example.invalid",*a],check=True,capture_output=True)
         first,new = here.refresh("sample"); self.assertTrue(new); isolated.usable(first.copy); self.assertEqual(isolated.git(first.copy,"remote").strip(),"")
         found,command = here.find("sample","unit"); self.assertEqual((found.copy,command,found.protect),(first.copy,["python3","-B","test_followup.py"],("test_followup.py",)))
-        self.assertEqual(here.refresh("sample")[1],False); (first.copy/"kept.txt").write_text("a result"); 
+        self.assertEqual(here.refresh("sample")[1],False); (first.copy/"kept.txt").write_text("a result"); isolated.git(first.copy,"branch","atlas/one-1")
         (source/"more.txt").write_text("x"); run("add","."); run("commit","-qm","More")
-        second,new = here.refresh("sample"); self.assertTrue(new and second.copy!=first.copy); self.assertTrue((second.copy/"more.txt").exists()); self.assertEqual((first.copy/"kept.txt").read_text(),"a result")
+        second,new = here.refresh("sample"); self.assertTrue(new and second.copy!=first.copy); self.assertTrue((second.copy/"more.txt").exists()); self.assertEqual(isolated.git(second.copy,"rev-parse","atlas/one-1").strip(),here.commit(first.copy)); self.assertEqual(isolated.git(second.copy,"remote").strip(),""); self.assertEqual((first.copy/"kept.txt").read_text(),"a result")
         self.assertEqual(sorted(p.name for p in (self.d/"copies").iterdir()),sorted(p.copy.name for p in (first,second))); self.assertEqual(json.loads(self.file.read_text())["sample"]["from"],self.row["from"])
         self.put(**{"from":str(self.d/"nowhere")+"?token=made-up"})
         with self.assertRaises(here.Unknown) as e: here.refresh("sample")

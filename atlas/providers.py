@@ -67,9 +67,9 @@ class Claude:
         is for whoever fills the gateway's file, and the account's usage page shows it. read() only tells what the program itself holds."""
         try: return code==0 and json.loads(text).get("authMethod") in (("claude.ai","oauth_token") if gated else ("claude.ai",))
         except (ValueError,AttributeError): return False
-    def command(self,prompt,effort=None,look=False,model=None):
-        """look is for a check: the program may read its folder and nothing else."""
-        return ["claude","-p",plain(prompt),"--output-format","stream-json","--verbose",*(["--permission-mode","dontAsk","--tools","Read","--allowedTools","Read","--strict-mcp-config"] if look else ["--permission-mode","acceptEdits"]),"--no-session-persistence",*(["--model",model] if model else []),*(["--effort",effort] if effort else [])]
+    def command(self,prompt,effort=None,look=False,model=None,tools=None):
+        """look is for a check: the program may read its folder and nothing else. With tools empty it has none at all. Without a prompt it reads one on its input."""
+        return ["claude","-p",*([plain(prompt)] if prompt is not None else []),"--output-format","stream-json","--verbose",*(["--permission-mode","dontAsk","--tools","","--strict-mcp-config"] if tools=="" else ["--permission-mode","dontAsk","--tools","Read","--allowedTools","Read","--strict-mcp-config"] if look else ["--permission-mode","acceptEdits"]),"--no-session-persistence",*(["--model",model] if model else []),*(["--effort",effort] if effort else [])]
     def said(self,text):
         """The program's own last words."""
         return next((str(e.get("result") or "") for e in reversed(events(text)) if e.get("type")=="result"),"")

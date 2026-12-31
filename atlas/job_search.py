@@ -13,9 +13,9 @@ import core, job_records
 from adapters.jobsearch import rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
-from job_list import is_weak, listed, reasons, shown
+from job_list import is_weak, listed, reasons, set_aside, shown
 from job_records import KINDS, STATUSES
-from job_store import rows, saved, words_of
+from job_store import gone, rows, saved, words_of
 
 router = APIRouter(prefix="/v1/job-search")
 
@@ -25,7 +25,7 @@ class NewSettings(Request):
     digested:ClassVar=("settings",)
 class Find(Request):
     words:str=Field(default="",max_length=200)
-    status:Literal[("",*STATUSES,"hidden","none","differs")]=""
+    status:Literal[("",*STATUSES,"hidden","none","differs","left")]=""
     order:Literal["best","newest"]="best"
     weak:bool=True         # False leaves out what is rated "skip" or was dropped, unless something is looked for (JOB-12)
     start:int=Field(default=0,ge=0,le=1_000_000,strict=True)
@@ -48,7 +48,8 @@ def records(kind:Literal[tuple(KINDS)],after:int=0,limit:int=Query(500,ge=1,le=1
         full = len(found)==limit
         # What the older app last said of the rows the owner's changes stand on or before: what waits, or else what was there first.
         older = {**{id:row for (k,id),row in mine(c).items() if k==kind and row},**{id:json.loads(d) for id,d in c.execute("SELECT id,data FROM job_theirs WHERE kind=?",(kind,))}}
-        return dict(rows=found,older=list(older.values()),yours=sorted({*(id for k,id in mine(c) if k==kind),*(id for id, in c.execute("SELECT id FROM job_theirs WHERE kind=?",(kind,)))}),after=c.execute(f"SELECT rowid FROM job_{kind} WHERE id=?",(found[-1]["id"],)).fetchone()[0] if full else None)
+        shut = {id for id, in c.execute("SELECT id FROM job_signs WHERE closed IS NOT NULL")} if kind=="postings" else ()
+        return dict(rows=found,closed=[r["id"] for r in found if r["id"] in shut],older=list(older.values()),yours=sorted({*(id for k,id in mine(c) if k==kind),*(id for id, in c.execute("SELECT id FROM job_theirs WHERE kind=?",(kind,)))}),after=c.execute(f"SELECT rowid FROM job_{kind} WHERE id=?",(found[-1]["id"],)).fetchone()[0] if full else None)
 # These ask for nothing more, whatever next step was once written on them.
 OVER = ("rejected","withdrawn","closed","passed")
 @router.get("/due")
@@ -56,14 +57,14 @@ def due(day:date,authorization:str|None=Header(None)):
     """The next steps that are late or due within a week of day, which is the owner's own date. For Today (ORB-5)."""
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        rows = c.execute(f"""SELECT d.id,p.title,p.company,d.next_action,substr(d.next_action_at,1,10) FROM job_decisions d JOIN job_postings p ON p.id=d.id
+        rows = c.execute(f"""SELECT d.id,p.title,p.company,d.next_action,substr(d.next_action_at,1,10),p.active,p.link_status,s.absent FROM job_decisions d JOIN job_postings p ON p.id=d.id LEFT JOIN job_signs s ON s.id=d.id
             WHERE d.status NOT IN ({','.join('?'*len(OVER))}) AND d.next_action_at<>'' ORDER BY 5,d.id""",OVER).fetchall()
         found = []
-        for id,title,company,step,at in rows:
+        for id,title,company,step,at,active,link,absent in rows:
             # The older app let anything be typed as a date. One that is none has no place in a list by date.
             try: left = (date.fromisoformat(at)-day).days
             except ValueError: continue
-            if left<=7: found.append(dict(id=id,title=title,company=company,next_action=step,day=at,days=left))
+            if left<=7: found.append(dict(id=id,title=title,company=company,next_action=step,day=at,days=left,gone=gone(dict(active=active,link_status=link,absent=absent))))
         return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,due=found)
 
 @router.get("/postings/{id}")
@@ -86,15 +87,21 @@ def find(req:Find,authorization:str|None=Header(None)):
         authenticate(c,authorization,"owner")
         every,typed = shown(c),req.words.casefold().split()
         statuses = {}
-        for p in every: statuses[p["status"]] = statuses.get(p["status"],0)+1
-        found = [p for p in every if (not req.status or (p["differs"] if req.status=="differs" else p["status"]==req.status)) and all(w in f"{p['title']} {p['company']} {p['location'] or ''}".casefold() for w in typed)]
+        aside = {p["id"] for p in every if set_aside(p)}
+        for p in every:
+            if p["id"] not in aside: statuses[p["status"]] = statuses.get(p["status"],0)+1
+        def wanted(p):
+            if req.status=="left": return p["id"] in aside
+            if req.status=="differs": return p["differs"]
+            return (not req.status or p["status"]==req.status) and (typed or p["id"] not in aside)      # words look through all
+        found = [p for p in every if wanted(p) and all(w in f"{p['title']} {p['company']} {p['location'] or ''}".casefold() for w in typed)]
         weak = sum(map(is_weak,found)) if not (req.weak or typed or req.status not in ("","none")) else 0
         if weak: found = [p for p in found if not is_weak(p)]
         found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True)
         if req.order=="best": found.sort(key=lambda p:-1 if p["rank"] is None else p["rank"],reverse=True)
-        last = c.execute("SELECT as_of,finished FROM job_import WHERE one=2").fetchone()
+        last = c.execute("SELECT as_of,finished,counts FROM job_import WHERE one=2").fetchone()
         hiding = hidings(c)
-        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,differs=sum(p["differs"] for p in every),
+        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,left=len(aside),missing=json.loads(last[2]).get("missing",0) if last else 0,differs=sum(p["differs"] for p in every),
             newest=max((p["first_seen"] for p in every),default=None),as_of=last and last[0],finished=last and last[1])
 
 @router.get("/settings")

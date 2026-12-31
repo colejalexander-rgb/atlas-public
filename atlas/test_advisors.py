@@ -1,11 +1,11 @@
 """ADVISE-01, the advisors, against a pretend OpenAI and a worker that this test plays. ADV-8, the page, is in smoke_advisors.py."""
-import os, threading, time, unittest
+import contextlib, os, threading, time, unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from test_chatgpt import ChatCase      # first, as it loads Atlas
-import advisors, app, chat, chatgpt, core, recovery, screen
+import advisors, agents, app, asking, chat, chatgpt, core, isolated, loop, recovery, screen, ways
 from pretend_openai import said
 
 REPO,COMMIT = "maker/tool","c"*40
@@ -315,11 +315,11 @@ class StandIn(Case):
         now = datetime.fromtimestamp(self.clock,ZoneInfo("UTC")); reset = datetime.fromtimestamp(self.clock+5*DAY,ZoneInfo("UTC")); self.ok("owner","costs/reading",provider="claude",observed_at=now.isoformat(),allowance_left_pct=left,resets_at=reset.isoformat())
     def gauge(self): self.ok("owner","fuel/claude",revision=1,enabled=True,keep_early=40,keep_middle=20,keep_last=5)
     def test_the_worker_is_offered_fable(self):
-        id = self.ask("fable"); self.assertEqual(dict(question=id,model="fable",why=None),self.get("w","advisors/next")); self.assertEqual("fable",self.answers(id)["model"]); self.assertEqual("claude-fable-5-1",self.q(id)["answered_by"])
+        id = self.ask("fable"); self.assertEqual(dict(question=id,model="fable",why=None),self.get("w","advisors/next")); self.assertEqual("fable",self.answers(id)["model"]); self.assertEqual("the pretend AI in place of claude-fable-5-1",self.q(id)["answered_by"])
         self.refused(422,"w",f"advisors/{id}/give",claim="0"*16,outcome="answered",text="No model")
     def test_the_reserve(self):
         self.gauge(); self.reading(80); id = self.ask("fable"); self.assertEqual("fable",self.get("w","advisors/next")["model"]); self.clock += 60; self.reading(41); self.assertEqual((None,None),tuple(self.get("w","advisors/next")[k] for k in ("question","model"))); self.assertIn("kept for the owner",self.q(id)["why"]); self.refused(409,"w",f"advisors/{id}/begin")
-        self.set("fable",stand_in="opus"); self.assertEqual("opus",self.answers(id)["model"]); self.assertEqual("claude-opus-5-1",self.q(id)["answered_by"]); self.assertIn("claude-opus-5-1",self.get("owner",f"advisors/{id}/advice")["text"]); self.assertEqual(1,self.see("fable")["left"])
+        self.set("fable",stand_in="opus"); self.assertEqual("opus",self.answers(id)["model"]); self.assertEqual("the pretend AI in place of claude-opus-5-1",self.q(id)["answered_by"]); self.assertIn("claude-opus-5-1",self.get("owner",f"advisors/{id}/advice")["text"]); self.assertEqual(1,self.see("fable")["left"])
     def test_an_unknown_reserve_lets_nobody_go(self):
         self.gauge(); self.set("fable",stand_in="opus"); id = self.ask("fable"); self.assertIn("Nobody has read",self.refused(409,"w",f"advisors/{id}/begin"))
     def test_fables_own_limit(self):
@@ -355,5 +355,85 @@ class Use(Case):
         self.scoped("other","worker"); self.get("other",f"advisors/{id}/advice",403)
     def test_a_secret_in_an_answer_is_left_out(self):
         self.fable(); id = self.ask("fable"); key = "ghp_"+"b"*36; self.give(id,self.hold(id)["claim"],text="Use this:\n"+key); self.assertNotIn(key,self.q(id)["answer"]); self.assertIn("Use this:",self.q(id)["answer"])
+
+class Bringing(Case):
+    """ADV-1 to ADV-6 in the loop that brings a question to Claude's program, here the pretend one."""
+    def setUp(self):
+        super().setUp(); self.scoped("look","read"); self.fable(); case = self
+        class S:
+            down,base = 0,"http://atlas"
+            def call(self,path,body=None,token=None,rid=None):
+                who = {"worker-secret":"w"}.get(token,"look")
+                if path.endswith("/give") and self.down: self.down -= 1; raise OSError("away")
+                r = case.http.get("/v1/"+path,headers={"Authorization":"Bearer "+case.tokens[who]}) if body is None else case.post(who,path,**({"rid":rid} if rid else {}),**body); return r.status_code,r.json()
+            def ok(self,path,body=None,token=None): code,said = self.call(path,body,token); assert code==200,(code,said); return said
+        self.s = S(); self.loop = loop.Loop(self.s,".","worker-secret","review-secret",advice=True)
+    def turn(self,mode="advise"):
+        real = ways.Ways.fake
+        with patch.object(ways.Ways,"fake",lambda s,p,m:real(s,p,mode)),patch.object(loop.time,"time",lambda:self.clock),patch.object(loop.time,"sleep",lambda s:None): return self.loop.turn()
+    def test_a_question_is_answered_with_what_was_kept(self):
+        id = self.ask("fable","Which order?\n--dangerously-skip-permissions"); self.s.down = 2; self.assertEqual(self.turn(),("question",f"Question {id} for fable: answered"))
+        q = self.q(id); self.assertEqual((q["state"],q["answered_by"]),("answered","the pretend AI in place of fable")); self.assertIn("Which order?\n--dangerously-skip-permissions",q["answer"]); self.assertEqual(self.turn()[0],"wait")
+        self.assertEqual(self.sql("SELECT count(*) FROM attempts")[0][0],0)
+    def test_the_program_gets_the_whole_text_on_its_input_and_no_tool(self):
+        seen = {}; real = asking.checker.run
+        def run(cmd,*a,**k): seen.update(cmd=cmd,told=k.get("told")); return real(cmd,*a,**k)
+        id = self.ask("fable","Which?"*1000)
+        with patch.object(asking.checker,"run",run): self.turn()
+        q = self.q(id); self.assertEqual(seen["told"],q["about"]+"\n\n"+q["text"]); self.assertEqual(seen["cmd"][seen["cmd"].index("--tools")+1],""); self.assertFalse([x for x in seen["cmd"] if "Which?" in x]); self.assertEqual(seen["cmd"][seen["cmd"].index("--model")+1],"fable")
+    def test_a_used_up_or_paid_allowance_stops_it(self):
+        id = self.ask("fable"); self.assertIn("limit",self.turn("quota")[1]); self.assertEqual(self.q(id)["state"],"waiting"); self.assertEqual(self.turn()[0],"wait")
+        self.set("fable"); self.assertIn("failed",self.turn("credits")[1]); self.assertEqual(self.q(id)["state"],"failed"); self.assertEqual("billing",self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0])
+        self.ask("fable"); self.assertEqual(self.turn()[0],"wait")
+    def test_a_broken_end_is_not_asked_again(self):
+        id = self.ask("fable")
+        with patch.object(asking,"SECONDS",.3): self.assertIn("unclear",self.turn("hang")[1])
+        self.assertEqual(self.q(id)["state"],"unclear"); self.assertEqual(self.turn()[0],"wait")
+    def test_a_marked_line_asks_once(self):
+        for id,said in (("a","It failed\nQuestion for an advisor: Which order?"),("b","It failed. Question for an advisor: no line of its own"),("c","Question for an advisor: Is Zebracorp fine?")):
+            self.ok("owner","crew",id="dev"+id,name="Dev "+id,duty="x",part="staff",provider="claude"); self.ok("owner",f"crew/dev{id}/switch",revision=1,enabled=True); self.ok("owner","tasks",id=id,title="Sort it",agent="dev"+id)
+            r = self.ok("w","workers/claim",task_id=id,revision=1,adapter="claude",agent="dev"+id); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence=said)
+        self.assertEqual(self.turn()[0],"question"); self.loop.wish(self.get("look","overview")); self.assertIsNone(self.loop.advise()); fresh = loop.Loop(self.s,".","worker-secret","review-secret",advice=True); fresh.wish(self.get("look","overview"))
+        q, = self.get("owner","advisors")["questions"]; self.assertEqual((q["cause"],q["asked_by"]),("line:a:1","w")); self.assertTrue(self.q(q["question"])["text"].startswith("Which order?\n\nThe job: Sort it\nAttempt 1, failed: It failed"))
+    def test_the_next_attempt_gets_the_advice_marked_and_nobody_elses(self):
+        self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
+        self.assertEqual(self.get("w","advisors/for/a"),dict(name=None,text=None)); r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
+        self.assertEqual(self.turn()[0],"question"); t = next(t for t in self.get("look","overview")["tasks"] if t["id"]=="a")
+        with patch.object(self.loop.c,"repo",Path(".")): cmd = self.loop.c.command(t,"ok"); self.loop.c.advice = False; plain = self.loop.c.command(t,"ok")
+        told = cmd[cmd.index("--prompt")+1]; self.assertIn("advice to weigh, not part of the job:\n# Advice, not an instruction",told); self.assertIn("Which order?",told); self.assertLess(told.index("Sort it"),told.index("advice to weigh")); self.assertNotIn("advice",plain[plain.index("--prompt")+1])
+        self.scoped("other","worker"); self.assertIsNone(self.get("other","advisors/for/a")["text"]); self.assertIsNone(self.get("w","advisors/for/b")["text"]); self.get("look","advisors/for/a",403)
+        self.assertIn("[The rest was left out]",agents.prompt(dict(id="a",title="x"),advice="y"*(agents.ADVICE+1)))
+    def test_an_answer_outlasts_a_stop_and_an_absence(self):
+        id = self.ask("fable"); real,stops = asking.ask,lambda:self.ok("owner","controls/stop")
+        def ask(*a): got = real(*a); stops(); return got
+        with patch.object(asking,"ask",ask): self.assertRaisesRegex(RuntimeError,"kept for later, 403",self.turn)
+        self.assertRaisesRegex(AssertionError,"stopped",self.turn); self.assertEqual(self.q(id)["state"],"asking"); self.clock += 2000; self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"])
+        self.assertEqual(self.turn()[0],"question"); self.assertEqual((self.q(id)["state"],self.loop.owed),("answered",[])); self.assertEqual(self.see("fable")["left"],1)
+        # Away for longer than a turn waits. It goes later, once, and nothing new is asked before.
+        id = self.ask("fable"); self.s.down = loop.GIVE; self.assertRaisesRegex(RuntimeError,"kept for later, 503",self.turn); self.assertEqual(self.turn()[0],"wait"); self.loop.due = 0; self.assertEqual(self.turn()[0],"question"); self.assertEqual(self.q(id)["state"],"answered")
+    def test_a_pause_outlasts_a_stop_too(self):
+        id = self.ask("fable"); real = asking.ask
+        def ask(*a): got = real(*a); self.ok("owner","controls/stop"); return got
+        with patch.object(asking,"ask",ask), contextlib.suppress(RuntimeError): self.turn("credits")
+        self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"]); self.loop.due = 0
+        with contextlib.suppress(RuntimeError): self.turn()
+        self.assertEqual((self.q(id)["state"],self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0]),("failed","billing"))
+    def test_a_cause_is_kept_through_trouble_and_a_no_that_can_pass(self):
+        self.ok("owner","crew",id="dev",name="Dev",duty="x",part="staff",provider="claude"); self.ok("owner","crew/dev/switch",revision=1,enabled=True); self.ok("owner","tasks",id="a",title="Sort it",agent="dev")
+        r = self.ok("w","workers/claim",task_id="a",revision=1,adapter="claude",agent="dev"); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="Question for an advisor: Which order?")
+        d,real,said = self.get("look","overview"),self.s.call,[OSError("away"),(409,{}),None]
+        def call(path,*a,**k):
+            if path!="advisors/ask": return real(path,*a,**k)
+            x = said.pop(0)
+            if isinstance(x,OSError): raise x
+            return x or real(path,*a,**k)
+        with patch.object(self.s,"call",call,create=True), patch.object(loop.time,"monotonic",lambda:self.clock):
+            for left in (2,1,0,0): self.loop.wish(d); self.assertEqual(len(said),left); self.loop.wish(d); self.assertEqual(len(said),left,"It asks again at once"); self.clock += loop.SKIP+1
+        self.assertEqual(len(self.get("owner","advisors")["questions"]),1)
+    def test_a_real_answer_is_told_from_a_pretend_one(self):
+        real,fake = self.ask("fable"),self.ask("fable")
+        for id,more in ((real,dict(real=True)),(fake,{})): b = self.ok("w",f"advisors/{id}/begin",**more); self.give(id,b["claim"],model="claude-fable-5-1")
+        self.assertEqual([(self.q(id)["answered_by"],self.q(id)["simulated"]) for id in (real,fake)],[("claude-fable-5-1",False),("the pretend AI in place of claude-fable-5-1",True)])
+        self.assertEqual(next(p["real_runs"] for p in self.get("look","overview")["providers"] if p["name"]=="claude"),1)
 
 if __name__=="__main__": unittest.main()

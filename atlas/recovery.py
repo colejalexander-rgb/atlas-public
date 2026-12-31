@@ -34,6 +34,7 @@ RESET = dict(
     advisors="An advisor switched off or signed out since the backup would be on again, and questions asked since are not counted",
     advisor_questions="A question still waiting or being asked then could be sent a second time",
     change_public="A project closed since the backup would still count as public",
+    task_missing="What a computer could not do then says nothing about now",
     updates="An older yes to update by itself would still count",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
@@ -108,6 +109,7 @@ KEEP = dict(
     job_ready="What the owner tells and asks at an interview, and the wording of two notes",
     job_fetch="How the last fetch went, with its times",
     job_fetched="Which postings Atlas fetched itself. It allows nothing",
+    job_signs="When a fetch last found each posting, and which left the older app's copy. It allows nothing",
     job_own="Which jobs the owner added, with the time",
     job_dropped="IDs of postings the rules dropped, with the date",
     inbox="Notes staged for review. Whether one is stale is worked out when asked",
@@ -136,7 +138,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_talks job_ready job_fetch job_fetched job_own job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
@@ -185,6 +187,7 @@ def check(src,dst):
                 if "advisors" in tables: b.execute("UPDATE advisors SET enabled=0,agreed=NULL,signed=NULL,restored=?,revision=revision+1",(datetime.now(timezone.utc).timestamp(),))
                 if "advisor_questions" in tables: b.execute("UPDATE advisor_questions SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state IN ('waiting','asking')")
                 if "change_public" in tables: b.execute("UPDATE change_public SET public=0")
+                if "task_missing" in tables: b.execute("DELETE FROM task_missing")
                 if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")
                 if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
                 for gone in ("passkey_code","passkey_sessions"):

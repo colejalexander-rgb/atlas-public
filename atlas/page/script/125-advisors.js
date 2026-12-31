@@ -44,7 +44,7 @@ function advisorCard(name,label){
  more.append(el('summary',label+' settings'))
  for(const [text,n] of [['Questions a week for '+label,count],[pickName,pick]]){const l=el('label',text);n.ariaLabel=text;l.append(n);more.append(l)}
  more.append(save,note);more.ontoggle=models
- box.append(head,shown,stop,...(name==='fable'?[el('p','No worker asks Fable yet, so its questions wait.')]:[]),terms,flip,again,said,more)
+ box.append(head,shown,stop,terms,flip,again,said,more)
  box.renew=(next,all,words)=>{
   const old=a;a=next;agreement=words
   word.textContent=a.enabled?'On':'Off'

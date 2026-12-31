@@ -23,8 +23,9 @@ def attempts(c,ids):
     for a in found: a["has_result"],a["cut"] = (a["task"],a["number"]) in shown,bool(shown.get((a["task"],a["number"])))
     return found
 def reviews(c,ids):
-    keys = ("task","number","reviewer","verdict","commit","evidence","at","agent")
-    return [dict(zip(keys,r)) for r in c.execute(f"SELECT task,number,reviewer,verdict,commit_id,evidence,at,agent FROM task_reviews WHERE {OF} ORDER BY task,number",(stringify(ids),))]
+    keys = ("task","number","reviewer","verdict","commit","evidence","at","agent","real")
+    return [dict(zip(keys,r)) for r in c.execute(f"""SELECT task,number,reviewer,verdict,commit_id,evidence,at,agent,
+        coalesce((SELECT real FROM task_checks k WHERE k.task=r.task AND k.number=r.number AND k.agent=r.agent AND k.reviewer=r.reviewer AND k.opinion IS NULL ORDER BY seq DESC LIMIT 1),0) FROM task_reviews r WHERE {OF} ORDER BY task,number""",(stringify(ids),))]
 def jobs(c,ids): return dict(tasks=[core.task(c,id) for id in ids],attempts=attempts(c,ids),reviews=reviews(c,ids))
 
 def current(c):

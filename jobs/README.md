@@ -57,9 +57,16 @@ Taken are the postings the older app kept that are active and repeat no other, t
 - The import is all or nothing. Until its last step Atlas shows what it showed before.
 - Run it again at any time. The same copy adds nothing. A later copy that differs is refused until --update is given, and an older one always.
 - Decisions and answers are taken only for postings the owner has not touched in Atlas, with and without --update. The command counts and names those it kept ([JOB-06](../process/specs/JOB-06.md)). If the older app changed it too, the page shows both. Undoing the changes in Atlas takes the older app's.
-- A posting that a later copy no longer takes, because it closed, stays in Atlas as it was.
+- A posting that a later copy no longer brings was closed or screened out in the older app. Atlas keeps it with its history and stops offering it, unless you decided about it ([JOB-15](../process/specs/JOB-15.md)). The filter "Left the older app's copy" and the search still find it. It returns by itself when a later copy or a fetch has it again. One that a fetch found in the two days before the copy, or since, stays.
+- When a copy lacks more than a third of the open postings you have not decided about, and at least five, or all of them, it may be incomplete. Then all of them stay and the command says so. If the copy is right, give the same command with --accept-missing.
 - Before the older app is switched off: stop deciding in it, make a last copy, back Atlas up, import with --update, then run --check with the same copy. It changes nothing. It ends well only when every decision and answer is in Atlas, and names what is not. Keep that copy, because the postings Atlas leaves out are only there. The way back is Atlas's backup and the older app, which stays as it was. Drafts, resumes and contact details are not looked at.
 - Texts inside a posting's `extra` and the saved AI reading keep the older app's own names.
+
+## When a posting is no longer listed
+
+A company board that was read whole closes what it no longer lists at once. One that is searched by words, or was not read whole, proves nothing with one reading. A posting that a fetch once found there is closed after 30 different days on which the board was read without it. Days without a reading do not count, so a week with the computer off closes nothing. If the older app saw it meanwhile, that counts as seen. On the remote boards, LinkedIn and Indeed it is 30 days since it was last seen.
+
+What a fetch closed stays closed when a copy still calls it active, unless the older app saw it later. A fetch that finds it again opens it.
 
 ## When Workday says to slow down
 

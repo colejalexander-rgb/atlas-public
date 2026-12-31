@@ -47,7 +47,7 @@ class Hostile(ApiCase):
         cases = [("t","tasks",dict(id="b",title="x",needs=["a"],max_attempts=2,max_seconds=9)),
             ("t","tasks/a/attempt",dict(revision=1,provider="claude",model="m",outcome="failed",evidence="x",fresh_tokens=1,cached_tokens=1,output_tokens=1,duration_ms=1,commit="abcdef0",command="c",effort="low")),
             ("owner","tasks/a/limits",dict(revision=1,max_attempts=3,max_seconds=9)),("t","tasks/zz/cancel",dict(revision=1)),
-            ("r","status/report",dict(reading=reading)),("owner","alerts/planned",dict(source="pc",until=now)),("owner","status/zz/remove",{}),
+            ("w","tasks/a/missing",dict(why="x")),("r","status/report",dict(reading=reading)),("owner","alerts/planned",dict(source="pc",until=now)),("owner","status/zz/remove",{}),
             ("owner","costs/reading",dict(provider="claude",observed_at=now,allowance_left_pct=5,resets_at=now,cost_cents=5,period_start=now,period_end=now,short_left_pct=5,short_resets_at=now)),("owner","fuel/claude",dict(revision=1,enabled=True,keep_early=40,keep_middle=20,keep_last=5)),
             ("owner","allowance/codex",dict(revision=1,reader="r")),("r","allowance/claude/report",dict(observed_at=now,left_pct=5,resets_at=later,short_left_pct=5,short_resets_at=soon)),
             ("owner","crew",dict(id="a",name="A",duty="x",part="staff",provider="claude",fallback="codex",share_pct=5)),("owner","crew/a/change",dict(revision=1,name="A",duty="x",part="staff",provider="claude",fallback="codex",share_pct=5)),("owner","crew/a/switch",dict(revision=1,enabled=True)),
