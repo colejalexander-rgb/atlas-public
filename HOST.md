@@ -571,6 +571,6 @@ If it stops, it says what is missing. Put that right and double-click it again: 
 
 `python install/connect_agents.py --look` says how things stand. **Stop all work** in Atlas ends what runs at once. `python install/connect_agents.py --off` takes everything back. To end the sign-in at Claude as well, remove it in the account's settings on claude.ai.
 
-Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. An agent's first version counts as tried after its first approved job. Until then press **Use** for it yourself or give it another trial job.
+Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
