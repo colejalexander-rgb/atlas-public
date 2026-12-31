@@ -292,6 +292,12 @@ def keep(c,on,what,changed):
         if id is None: id = MINE+n; row = dict(row,id=id)
         before = held(c,kind,id); put(c,kind,id,job_records.checked(kind,row)); done.append([kind,id,before,row])
     c.execute("UPDATE job_changes SET rows=? WHERE id=?",(json.dumps(done),n))
+KEPT = ("title","company","location","url","salary_text","salary_min","salary_max","text")
+def keep_copy(c,id,at):
+    """The posting as it reads now, for the day an employer calls. Called where a decision becomes Applied."""
+    p = rows(c,"postings","id=?",id)[0]
+    text = c.execute("SELECT text FROM job_texts WHERE digest=?",(p["text"],)).fetchone()
+    c.execute("INSERT OR REPLACE INTO job_copies VALUES(?,?,?)",(id,at,json.dumps(dict({k:p[k] for k in KEPT},text=text[0] if text else p["text"]))))
 def answer(on,posting,reasons,**more): return dict(dict.fromkeys(FIELDS["passes"]),job_id=on,company=posting["company"].strip(),reasons=json.dumps(reasons),created_at=moment(),active=1,**more)
 
 # What a change returns is written to the audit list, so it holds counts and never a record.
@@ -454,6 +460,7 @@ def decide(req:Decide,authorization:str|None=Header(None)):
             if given.reasons is not None and (teaches(reasons,"") or note or "company" in reasons): changed.append(("passes",None,answer(on,posting,reasons,title=posting["title"],detail=detail or None,note=note or None)))
             also = [name for name,yes in (("reasons",reasons),("note",note),("next",any(row[n]!=was[n] for n in ("next_action","next_action_at"))),("resume",row["resume_variant"]!=was["resume_variant"]),("hide","company" in reasons)) if yes]
             keep(c,on,[stage,row["status"],*also],changed)
+            if row["applied_at"]!=was["applied_at"]: keep_copy(c,on,row["applied_at"])       # as it reads on the day (JOB-14)
         return dict(changed=1)
     return mutate(authorization,"owner","job-search:decide",req,op)
 @router.post("/undo")

@@ -99,6 +99,8 @@ KEEP = dict(
     job_staged="Parts of an unfinished import. Nothing reads them, and the next import clears them",
     job_import="How far the last import came. It takes parts from the owner only",
     job_searches="The owner's own employers and searches. Fetching stays off until the owner switches it on",
+    job_answers="The owner's own answers for application forms and the wording of a follow-up. Atlas sends none of it",
+    job_copies="Postings as they read when the owner applied",
     job_fetch="How the last fetch went, with its times",
     job_fetched="Which postings Atlas fetched itself. It allows nothing",
     job_dropped="IDs of postings the rules dropped, with the date",
@@ -128,7 +130,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_fetch job_fetched job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_copies job_fetch job_fetched job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
