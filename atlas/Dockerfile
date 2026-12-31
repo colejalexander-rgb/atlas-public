@@ -15,7 +15,7 @@ COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
 COPY atlas/page ./page
 COPY bridge/bridge.py bridge/sample-GigCheck-shifts.csv /srv/bridge/
-COPY finance/finance.py finance/bills.py finance/figures.js finance/plan.js finance/pace.js /srv/finance/
+COPY finance/finance.py finance/bills.py finance/figures.js finance/plan.js finance/pace.js finance/subscriptions.js /srv/finance/
 COPY gigcheck/core.js /srv/gigcheck/
 COPY burble/weather.js /srv/burble/
 COPY sdr/sdr.py /srv/sdr/
