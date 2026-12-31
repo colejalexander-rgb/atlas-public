@@ -179,12 +179,13 @@ def callback(web:Web):
 
 @router.post("/chatgpt/sign-out")
 def sign_out(req:Request,authorization:str|None=Header(None)):
+    import advisors
     enabled()
     with store(False) as c: authenticate(c,authorization,"owner")
     data = chatgpt.forget()      # first, so that no message can begin after the open answer is ended
     try:
         with store() as c:
-            c.execute("UPDATE chat_messages SET state='stopped',why='You signed out',ended=? WHERE state='writing' AND provider='codex'",(core.now(),))
+            c.execute("UPDATE chat_messages SET state='stopped',why='You signed out',ended=? WHERE state='writing' AND provider='codex'",(core.now(),)); advisors.signed_out(c)
             core.note(c,"owner","chat signed out",{"provider":"codex"})
     finally: sure = chatgpt.end(data)      # also when the database is busy, as the key is only known here now
     return {"confirmed":sure}
