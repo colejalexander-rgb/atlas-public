@@ -3,18 +3,20 @@
 install/connect_agents.py runs this in a container of its own, where the owner sits at the keyboard. It shows the address to
 open, takes the one-time code without showing it, and writes the sign-in into KEYS/claude. The sign-in is never shown.
 """
-import getpass, os, pty, re, select, sys, time
+import fcntl, getpass, os, pty, re, select, struct, sys, termios, time
 from pathlib import Path
 
 KEYS = Path(os.environ.get("KEYS","/keys")); WAIT = 600      # seconds for one step of the program
-KIND = re.compile(r"sk-ant-oat01-[A-Za-z0-9_-]{40,1000}")
+KIND = re.compile(r"sk-ant-oat01-[A-Za-z0-9_-]{40,1000}(?![A-Za-z0-9_-])")
+CUT = re.compile(r"[ \t]*(\r*\n|\r+)[ \t]*[A-Za-z0-9_-]+[ \t]*([\r\n]|$)")      # the next line is one more run of the same characters, so the sign-in was broken over two
 def clean(raw): return re.sub(rb"\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?<>=]*[A-Za-z]|\x1b[=>]",b" ",raw).decode(errors="replace")      # a space, so that words stay apart
 def safe(text): return re.sub(r"[A-Za-z0-9_#~-]{30,}","[left out]",re.sub(r"[^ -~]"," ",re.sub(r"\s+"," ",text)))[-300:]
 
 def main():
     os.umask(0o077); pid,fd = pty.fork()
     if pid==0:
-        os.environ.update(TERM="xterm",COLUMNS="2000",LINES="60"); os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN",None)
+        # The program goes by the terminal's own size, not by COLUMNS. In a narrow one it would break the sign-in over two lines.
+        fcntl.ioctl(0,termios.TIOCSWINSZ,struct.pack("HHHH",60,2000,0,0)); os.environ.update(TERM="xterm",COLUMNS="2000",LINES="60"); os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN",None)
         os.execvp("claude",["claude","setup-token"])
     out,over = b"",False
     def until(found,quiet=False,most=WAIT):
@@ -42,9 +44,10 @@ def main():
             print("That is not the whole code. Copy it again.",flush=True)
         else: sys.exit("No code was given, so there is no sign-in yet")
         out = b""; os.write(fd,code.encode()); time.sleep(.5); os.write(fd,b"\r")
-        def signin(raw): text = clean(raw).replace(code," "); return KIND.search(text) or KIND.search(re.sub(r"\s+","",text))
+        def signin(raw): return KIND.search(clean(raw).replace(code," "))
         found = until(signin,quiet=True,most=90)
         if not found: sys.exit("The sign-in program gave no sign-in for a subscription. It said: "+safe(clean(out).replace(code," ")))
+        if CUT.match(found.string,found.end()): sys.exit("The sign-in came broken over two lines, so it was not kept. Remove it in your account's settings on claude.ai, and tell whoever looks after Atlas")
         new = KEYS/"claude.new"; new.write_text(found[0]); os.replace(new,KEYS/"claude"); print("The sign-in is in its place.",flush=True)
     finally:
         try: os.kill(pid,9)

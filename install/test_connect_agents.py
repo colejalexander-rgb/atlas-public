@@ -7,7 +7,7 @@ here = Path(__file__).resolve().parent
 sys.path.insert(0,str(here))
 import allowance_reader, connect_agents as c
 
-ATLAS,OWNER,SIGNIN = here.parent/"atlas","made-up-owner-"*4,"sk-ant-oat01-"+"Zq9"*20
+ATLAS,OWNER,SIGNIN = here.parent/"atlas","made-up-owner-"*4,"sk-ant-oat01-"+"Zq9"*32
 class Docker:
     """What the setup asks of Docker, with the loop's home behind it."""
     def __init__(self,case): self.case,self.asked,self.net,self.memory,self.up,self.signins,self.key,self.at,self.slow = case,[],False,4*2**30-2**27,False,None,False,0,2
@@ -107,12 +107,13 @@ class Sitting(unittest.TestCase):
         with self.assertRaisesRegex(c.Stop,"cannot be read"): self.it.run()
 
 PLAY = '''#!{python}
-import sys,time
+import os,sys,time
 print("\\x1b[2JWelcome\\r\\nVisit https://claude.ai/oauth/authorize?code=true&state=ab~c\\r\\nPaste code here if prompted > ",end="",flush=True)
 got = ""
 while not got.endswith(("\\r","\\n")): got += sys.stdin.read(1)
 print(got)
-print("Your token:\\r\\n\\x1b[33m{signin}\\x1b[0m\\r\\nStore it" if "good-code" in got else "Invalid code "+"q"*60)
+wide,signin = os.get_terminal_size(0).columns if "broken" not in got else 80,"{signin}"
+print("Your token:\\r\\n\\x1b[33m"+"\\r\\n".join(signin[i:i+wide] for i in range(0,len(signin),wide))+"\\x1b[0m\\r\\n"+("" if "bare" in got else "Store it") if "good-code" in got else "Invalid code "+"q"*60)
 '''
 @unittest.skipIf(os.name=="nt","it runs in a container")
 class SignIn(unittest.TestCase):
@@ -133,6 +134,9 @@ class SignIn(unittest.TestCase):
             return code,out,f.read_text() if f.exists() else None,f.stat().st_mode&0o777 if f.exists() else None
     def test_the_owner_brings_the_code_and_nobody_sees_the_sign_in(self):
         code,out,key,mode = self.go("two words","good-code-12345#x"); self.assertEqual((code,key,mode),(0,SIGNIN,0o600),out); self.assertIn("https://claude.ai/oauth/authorize?code=true&state=ab~c",out); self.assertNotIn(SIGNIN,out); self.assertNotIn("good-code",out); self.assertIn("not the whole code",out)
+    def test_a_sign_in_broken_over_two_lines_is_never_half_kept(self):
+        self.assertGreater(len(SIGNIN),80)
+        for code in ("good-code-broken-1","good-code-broken-bare"): ended,out,key,_ = self.go(code); self.assertEqual((ended,key),(1,None),out); self.assertIn("broken over two lines",out); self.assertNotIn(SIGNIN[:30],out)
     def test_a_wrong_code_leaves_nothing(self):
         code,out,key,_ = self.go("other-code-12345"); self.assertEqual((code,key),(1,None)); self.assertIn("gave no sign-in for a subscription",out); self.assertNotIn("other-code",out); self.assertNotIn("q"*30,out)
 
