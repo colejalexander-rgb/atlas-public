@@ -82,8 +82,11 @@ def missing(last,given,rows,longer):
     goes back to."""
     none = hole(rows) if longer else None
     if last and last<given:
-        began = min((d for d,source,_ in rows if source=="simplefin" and d>last),default=given)      # an earlier answer may have brought some of them
-        return [last,began if began<given else none[1] if none and none[0]<=last else given]
+        # Rows may have come since, with a problem of the bank or in a shorter answer. The longest stretch without one is named.
+        begin,since = min((d for d,_,sent in rows if sent),default=given),{d for d,source,_ in rows if source=="simplefin" and d>last}
+        end = none[1] if none and none[1]>given else max(given,begin) if none and none[0]<=last or any(d<given for d in since) else given
+        days = [last,*sorted(d for d in since if d<end),end]
+        return list(max(zip(days,days[1:]),key=lambda p:date.fromisoformat(p[1])-date.fromisoformat(p[0])))
     if none and max(none[0],last or "")<none[1]: return [max(none[0],last or ""),none[1]]
 def joins(entry,start,today,given=None):
     """Whether an answer from this day on leaves nothing out that Atlas could still ask for. given is a later day from which

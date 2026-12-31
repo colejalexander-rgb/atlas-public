@@ -556,6 +556,11 @@ class Gaps(BankCase):
         self.short = short; self.out = {"c2"}; bank.save({**bank.load(),"wide":0}); self.last(); self.out = set()
         self.sql("UPDATE ledger_about SET reads=json_remove(reads,'$.\"simplefin:c1:a1\"')"); self.assertEqual([44,89],self.last())
         first = min(d for d in self.held(B) if d>since); self.assertEqual([since,first],self.reads()[B]["gap"][:2])
+    def test_a_row_that_came_with_a_problem_does_not_end_the_gap(self):
+        """GAP-5: the bank reports a problem and still sends its rows of the first day, and is then away for long."""
+        self.connect(); since = self.day(); self.quiet,self.broken = {"b1":self.clock+bank.DAY},{"c2"}; self.after(120); self.quiet,self.broken = {},set(); self.last()
+        self.assertEqual(since,self.day(120)); first,end = self.reads()[B]["gap"][:2]; self.assertEqual(self.day(119),first); self.assertEqual(self.day(89),end)
+        self.assertEqual(set(),{d for d in self.held(B) if first<d<end})
     def test_quiet_accounts_are_not_a_shortened_answer(self):
         """GAP-1: nothing was bought for weeks, and the answer lacks no row that is held."""
         self.quiet = {"a1":0,"b1":0}; real = self.account; at = self.clock-20*bank.DAY
