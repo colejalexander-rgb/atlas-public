@@ -59,7 +59,7 @@ function showTab(name){
 let appOpen='',inApp=false,appMenu=false
 function showFrame(){
  if(inApp!==(tab==='Apps')){inApp=tab==='Apps';appMenu=false}
- if(typeof menu==='function')menu()
+ menu()
  const where=el('b',inApp&&appOpen||tab);const root=el('span','Atlas');root.className='root';$('#crumb').replaceChildren(root,' / ',where)
  document.body.classList.toggle('inapp',inApp)
 }

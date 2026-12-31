@@ -22,7 +22,7 @@ function codeChart(trend){
  plot.onpointermove=plot.onpointerdown=e=>{const box=plot.getBoundingClientRect(),t=first+span*(e.clientX-box.left)/box.width;show(trend.findLastIndex(p=>p[0]<=t))}
  plot.onkeydown=e=>{const to={ArrowLeft:at-1,ArrowRight:at+1,Home:0,End:trend.length-1}[e.key];if(to!==undefined){e.preventDefault();show(to)}}
  const frame=el('div',''),ends=el('div',''),high=el('small',top.toLocaleString()),half=el('small',(top/2).toLocaleString())
- frame.className='loc';high.className='high';half.className='half';frame.append(plot,high,half)
+ frame.className='loc';half.className='half';frame.append(plot,high,half)
  ends.className='row';ends.append(el('small',codeDay(first)),el('small',codeDay(trend.at(-1)[0])))
  return [frame,ends,read]
 }

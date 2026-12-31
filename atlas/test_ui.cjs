@@ -10,7 +10,7 @@ const asked=[]
 let tick
 const limits=[]   // Each time limit set on a request. fire() stands in for the seconds passing.
 const timeLimit={timeout(ms){const s={ms,aborted:false,stop(){},fire(){s.aborted=true;s.stop()}};limits.push(s);return s}}
-const ctx={$,AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
+const ctx={$,menu(){},AbortSignal:timeLimit,setTimeout,clearTimeout,setInterval:f=>{tick=f},document:{createElement:node,createElementNS:node,addEventListener(){},body:{classList:{toggle(){}}}},fetch:async path=>{asked.push(path);return {ok:true,json:()=>data[path.slice(4)]||{}}}}
 vm.runInNewContext(libraries.join('\n')+'\n'+code,ctx)
 async function test(){
  // With Gaming on by hand, the automatic hold must not say that heavy jobs may start.
