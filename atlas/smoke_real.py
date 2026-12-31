@@ -1,7 +1,7 @@
 """An installed Atlas, with the practice parts left out: only real things, and Apps one tap away on a phone. PAGE-01."""
 import json, sys, tempfile, urllib.error, urllib.request
 from datetime import datetime, timezone
-from browser_case import TOKEN, browser, comes, looks, picture, server, sideways, sign_in, tab
+from browser_case import PATIENCE, TOKEN, browser, comes, looks, picture, server, sideways, sign_in, tab
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_PRACTICE":"of
     asked = []; page.on("request",lambda r:asked.append(r.url))
     # Also with no answer from the demo address, the page holds nothing made up.
     page.route("**/state",lambda route:route.abort())
-    page.set_default_timeout(8000); page.goto(url); page.locator("#signin").wait_for()
+    page.set_default_timeout(PATIENCE*1000); page.goto(url); page.locator("#signin").wait_for()
     expect(comes(header.inner_text,"Live data")=="Live data","the header before the sign-in: "+header.inner_text())
     expect(not any(page.locator(s).is_visible() for s in ("nav","#view","#demo-row")),"the old demo is shown")
     expect(not any(w in body() for w in ("Reset demo","Sandbox","pretend","Sample data")),"made-up words before the sign-in: "+body()[:300])

@@ -83,8 +83,8 @@ class Trial(ApiCase):
     def copy(self):
         self.get("owner","overview"); to = Path(self.path+".copy"); shutil.copy(self.path,to); return to
     def start(self,path):
-        import app
-        with patch.object(app,"_initialized",None), patch.dict("os.environ"): return trial.start(path)
+        import storage
+        with patch.object(storage,"_initialized",None), patch.dict("os.environ"): return trial.start(path)
     def test_a_start_of_the_same_version_changes_nothing(self):
         self.ok("owner","tasks",id="t",title="Sample"); self.assertEqual(dict(shape=False,tables=[]),self.start(self.copy()))
     def test_a_changed_table_and_a_changed_row_are_found(self):

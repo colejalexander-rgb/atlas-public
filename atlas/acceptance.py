@@ -14,7 +14,7 @@ OWNER = "rehearsal-owner-token-"*2
 ROWS = []
 
 # A page read that gives up after a quarter of a second makes a check of the page fail by chance on a slow disk.
-PATIENT = "import sys,app,uvicorn; app.READ_WAIT=app.WRITE_WAIT; uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),access_log=False)"
+PATIENT = "import sys,app,storage,uvicorn; storage.READ_WAIT=storage.WRITE_WAIT; uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),access_log=False)"
 def serve(folder,env,port=0,patient=False):
     """Start Atlas on this computer and give the program and its port once it answers. Port 0 lets the computer give a free one.
     One that is looked up beforehand can go to another test's server meanwhile, which then answers in Atlas's place."""

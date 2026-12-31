@@ -1,11 +1,11 @@
 """ARCHITECTURE.md finding 3. An Atlas module is named once, in app.MODULES. Forgetting it fails here, not on an old database."""
-import ast, importlib, tempfile, unittest
+import ast, importlib, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from fastapi import APIRouter
 import app
 
 HERE = Path(__file__).parent
-OWN = {"app","core"}   # app.py sets these two up by name, because they import each other
+OWN = {"app","core"}   # app.py sets these two up by name, ahead of the others
 HOW = "Add its name to MODULES in atlas/app.py"
 
 def offers(path):
@@ -35,5 +35,10 @@ class Modules(unittest.TestCase):
             for name,text in dict(rooms="def tables(c): pass",doors="import fastapi\nrouter = fastapi.APIRouter()",
                                   named="def tables(c): pass",helper="def other(): pass").items(): (Path(d)/f"{name}.py").write_text(text)
             self.assertEqual(["doors","rooms"],forgotten(d,["named"]))
+    def test_a_database_is_not_opened_before_its_tables_are_known(self):
+        """core.py starts without app.py, which alone knows every module. A database opened then would lack tables."""
+        with tempfile.TemporaryDirectory() as d:
+            done = subprocess.run([sys.executable,"-B","-W","ignore","-c","import core\nwith core.store(): pass"],cwd=HERE,env={**os.environ,"ATLAS_DB":d+"/x.db"},capture_output=True,text=True)
+            self.assertIn("RuntimeError: The database was opened before its tables were known",done.stderr); self.assertEqual([],os.listdir(d))
 
 if __name__=="__main__": unittest.main()
