@@ -257,7 +257,7 @@ class Gaps(BankCase):
     def account(self,id,bank_id,name,start):
         rows,t = [],self.first
         while t<=min(self.clock,self.quiet.get(id,self.clock)):
-            if t>=start: rows.append(dict(id=f"{id}-{int(t)//bank.DAY}",amount="-1.00",posted=int(t),description="Made up shop"))
+            if t>=start: rows.append(dict(id=f"{id}-{int(t)//bank.DAY}",amount=f"-{int(t)//bank.DAY%11+1}.00",posted=int(t),description="Made up shop"))
             t += bank.DAY
         return dict(id=id,conn_id=bank_id,name=name,balance="100.00",transactions=rows,**{"balance-date":int(self.clock)})
     def serve(self,request):
@@ -350,7 +350,7 @@ class Gaps(BankCase):
         self.quiet,self.broken = {},set(); self.clock += bank.DAY; self.assertEqual([44,89],self.last()); self.assertIn("transactions from Dec 28, 2026 to",self.warnings()[0]); self.assertNotIn("seen",self.reads()[B])
     def test_damaged_days_are_as_none(self):
         self.connect()
-        for bad in ("{broken","[]","7",'{"simplefin:c1:a1":3}','{"simplefin:c1:a1":{"read":"soon","gap":[1]}}'):
+        for bad in ("{broken","[]","7",'{"simplefin:c1:a1":3}','{"simplefin:c1:a1":{"read":"soon","gap":[1]}}','{"simplefin:c1:a1":{"left":[1],"double":{"x":[1]}}}','{"simplefin:c1:a1":{"left":{"x":["2026-01-01","5","2026-01-01","2027-01-01"]}}}'):
             self.sql("UPDATE ledger_about SET reads=?",bad); self.clock += bank.DAY; self.assertEqual([44,89],self.last(),bad); self.assertEqual([44],self.last())
     def test_a_second_request_that_fails_loses_nothing(self):
         """GAP-4."""
@@ -369,7 +369,7 @@ class Gaps(BankCase):
         rows = {}
         for n,t in enumerate(one["transactions"][:-3]):
             fed = n>=74; id = f"{A}:{t['id']}" if fed else f"csv-{n}"
-            rows[id] = dict(id=id,accountId=A,amount="1",date=datetime.fromtimestamp(t["posted"]+(0 if fed else off*bank.DAY),timezone.utc).date().isoformat(),description="Made up shop",status="posted",source="simplefin" if fed else "history-csv")
+            rows[id] = dict(id=id,accountId=A,amount=t["amount"][1:].removesuffix(".00"),date=datetime.fromtimestamp(t["posted"]+(0 if fed else off*bank.DAY),timezone.utc).date().isoformat(),description="Made up shop",status="posted",source="simplefin" if fed else "history-csv")
         self.ok("owner","ledger/import",records=json.dumps({shape.RECORDS:dict(accounts={A:account},transactions=rows)})); self.out = {"c2"}
         if synced: self.sql("UPDATE ledger_about SET synced=?",bank.iso(self.clock))
         return len(rows)
@@ -379,11 +379,32 @@ class Gaps(BankCase):
             for synced in (False,True):
                 with self.subTest(off=off,synced=synced):
                     had = self.older_app(off,synced); self.asked.clear(); self.connect()
-                    self.assertEqual((True,[44,89]),(self.bank()["last_try"]["ok"],self.days())); self.assertEqual(had+3,len(self.held_rows(A))); self.assertIn("nothing was added twice",self.warnings()[0])
+                    self.assertEqual((True,[44,89]),(self.bank()["last_try"]["ok"],self.days())); self.assertEqual(had+3,len(self.held_rows(A))); self.assertEqual([],self.warnings()); self.assertTrue(self.left()[0]["say"].startswith("First checking: 43 bank transactions left out, as they seem to be here already."))
                     self.clock += bank.DAY; self.assertEqual([44],self.last()); self.assertEqual([],self.warnings()); self.assertEqual(had+4,len(self.held_rows(A)))
                 self.act("disconnect"); self.clock += 2*bank.DAY
                 for table in ("ledger_accounts","ledger_transactions","ledger_kept"): self.sql(f"DELETE FROM {table}")
                 self.sql("UPDATE ledger_about SET synced=NULL,reads=NULL")
+    def left(self): return self.bank()["summary"]["left"]
+    def test_what_was_left_out_is_listed_for_a_month(self):
+        """GAP-6: with the amount, its day and the day of the row it was taken for, also behind many messages of the bank."""
+        self.older_app(1,True); self.errors = [dict(code="con.auth",conn_id=f"z{n}",msg=f"Sign in {n}") for n in range(12)]; self.connect(); [one] = self.left()
+        self.assertEqual((43,"Nov 11, 2026: $1.00 out. Here already on Nov 12, 2026"),(len(one["rows"]),one["rows"][0])); self.assertEqual(10,len(self.warnings()))
+        self.assertNotIn("First checking",str(self.sql("SELECT * FROM audit"))); self.assertNotIn("left",self.sql("SELECT result FROM audit WHERE action='bank:sync'")[0][0])
+        self.after(10); reads = self.reads(); del reads[A]["read"]; self.sql("UPDATE ledger_about SET reads=?",json.dumps(reads)); self.clock += bank.DAY
+        self.assertEqual([44,89],self.last()); self.assertEqual([one],self.left())      # found again, and still said first 11 days ago
+        self.after(18); self.assertEqual([one],self.left()); self.after(1); self.assertEqual([],self.left())
+    def test_one_row_left_out(self):
+        self.assertEqual(dict(say="Savings: 1 bank transaction left out, as it seems to be here already. If one is missing from your records, it is in this list",rows=["Oct 3, 2026: $1,234.05 in. Here already on Sep 30, 2026"]),
+            bank.bank_reads.left_out("Savings",[["2026-10-03",-123405,"2026-09-30","2026-12-01"]]))
+    def test_history_in_a_statement_account(self):
+        """GAP-6: both stay, and the page says so for a month."""
+        n = self.older_app(0,True)
+        with bank.store() as c:
+            files = bank.ledger.held(c); data = files[shape.RECORDS]; data["accounts"]["statements:x"] = dict(id="statements:x",name="Old checking",type="depository",subtype="checking",source="statements",currency="USD",ledger="0")
+            for r in data["transactions"].values(): r["accountId"] = "statements:x" if r["source"]=="history-csv" else r["accountId"]
+            bank.ledger.keep(c,*shape.lay(files))
+        self.connect(); said = ["43 transactions from Sep 30, 2026 to Nov 11, 2026 are in both First checking and the statement account Old checking, so they may count twice. Nothing was removed"]
+        self.assertEqual((said,[],n+3+43),(self.warnings(),self.left(),len(self.records()[shape.RECORDS]["transactions"]))); self.after(29); self.assertEqual(said,self.warnings()); self.after(1); self.assertEqual([],self.warnings())
     def held_rows(self,id): return [r for r in self.records()[shape.RECORDS]["transactions"].values() if r["accountId"]==id]
     def test_history_without_rows_of_the_feed_asks_44_days_first(self):
         self.older_app(0); self.sql("DELETE FROM ledger_transactions WHERE source='simplefin'"); self.assertEqual(self.day(44),bank.since(self.clock))

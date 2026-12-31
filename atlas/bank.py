@@ -168,13 +168,14 @@ def apply(result,start_day,at,zone,hide,second=False,short=None):
         if lost := shape.emptied(files,new)[0]: raise shape.Problem(f"The bank's answer would empty what Atlas holds: {', '.join(lost)}")
         reads = bank_reads.load(about(c)[1],day(at))
         answered = bank_reads.full(files,result,start_day,day(at),reads,not second)
-        reads,said = bank_reads.settle(files,new,result,answered,start_day,day(at),reads,bank_reads.reach(result,start_day) if second else start_day)
+        reads,said,left = bank_reads.settle(files,new,result,answered,start_day,day(at),reads,bank_reads.reach(result,start_day) if second else start_day,
+            summary.pop("left",()),summary.pop("double",()))
         if short: said.append(f"Asking the bank further back did not work. {short}")
         ledger.keep(c,rows,kept)
         if shape.differences(new,ledger.held(c)): raise shape.Problem("Atlas cannot give these records back unchanged")
         c.execute("UPDATE ledger_about SET imported=?,synced=?,reads=?",(iso(at),iso(at),json.dumps(reads)))
-        summary = {**summary,"warnings":[clean(w,hide) for w in [*said,*summary["warnings"]][:10]]}
-        note(c,"owner","bank:sync",{k:v for k,v in summary.items() if k!="warnings"})
+        summary = {**summary,"left":[dict(say=clean(x["say"],hide),rows=x["rows"]) for x in left],"warnings":[clean(w,hide) for w in [*said,*summary["warnings"][:10]]]}
+        note(c,"owner","bank:sync",{k:v for k,v in summary.items() if k not in ("warnings","left")})
     return summary
 
 def sync(mine):

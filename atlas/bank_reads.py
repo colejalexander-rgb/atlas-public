@@ -2,7 +2,9 @@
 
 Nothing here opens a file, asks the network or reads a clock. The days are kept in ledger_about beside the records:
 {account ID: {"read": the last day it was answered for in full, "seen": instead of it, how far its rows go while it never was,
-"gap": [from, to, the day this was first said]}}. Days are texts such as 2026-12-31, so they compare as they are.
+"gap": [from, to, the day this was first said], "left": {ID of a row that was not added, as it is held already: [its day, cents,
+the day of the held one, the day this was first said]}, "double": {ID of an account with the same rows: [how many, from, to, the
+day this was first said]}}}. Days are texts such as 2026-12-31, so they compare as they are.
 """
 import json
 from datetime import date, timedelta, timezone
@@ -11,13 +13,14 @@ from ledger_shape import RECORDS
 
 USUAL,FARTHEST = bank_merge.USUAL,89      # how many days back a sync asks: first, and at most. SimpleFIN allows 45 and 90 with today
 SPARE = 7              # days read twice, because a bank may add a row some days late
-SAID = 30              # days for which a gap that cannot be filled is shown
+SAID = 30              # days for which a gap that cannot be filled, and what was not added, is shown
 
 def back(today,days): return (today-timedelta(days=days)).isoformat()
 def real(value):
     """A day as text, or None."""
     try: return date.fromisoformat(value[:10]).isoformat()
     except (TypeError,ValueError): return None
+def number(value): return value if type(value) is int else None
 def spoken(day): d = date.fromisoformat(day); return f"{d:%b} {d.day}, {d.year}"
 def load(text,today):
     """What is kept. A day after today came from a clock that ran ahead."""
@@ -29,6 +32,10 @@ def load(text,today):
         out[id] = {k:min(day,today.isoformat()) for k in ("read","seen") if (day := real(entry.get(k)))}
         gap = entry.get("gap")
         if isinstance(gap,list) and len(gap)==3 and all(map(real,gap)): out[id]["gap"] = [*gap[:2],min(gap[2],today.isoformat())]
+        for name,shape in (("left",(real,number,real)),("double",(number,real,real))):
+            rows = entry.get(name) if isinstance(entry.get(name),dict) else {}
+            good = {k:[*v[:3],min(v[3],today.isoformat())] for k,v in rows.items() if isinstance(v,list) and len(v)==4 and real(v[3]) and all(test(x) is not None for test,x in zip(shape,v))}
+            if good: out[id][name] = good
     return out
 
 def full(files,result,start,today,reads,general=True):
@@ -67,13 +74,18 @@ def further(answered,start,today,reads):
     if not behind: return None
     return max(back(today,FARTHEST),min(back(date.fromisoformat(e["read"]),SPARE) if e.get("read") else "" for e in behind))
 
-def settle(before,after,result,answered,start,today,reads,given):
-    """The days to keep once an answer is merged, and what to tell the owner."""
+def left_out(name,rows):
+    """What was not added to an account, for the owner to compare."""
+    n = len(rows); many = n>1
+    return dict(say=f"{name}: {n} bank transaction{'s' if many else ''} left out, as {'they seem' if many else 'it seems'} to be here already. If one is missing from your records, it is in this list",
+        rows=[f"{spoken(day)}: ${abs(cents)//100:,}.{abs(cents)%100:02d} {'out' if cents>=0 else 'in'}. Here already on {spoken(held)}" for day,cents,held,_ in sorted(rows,reverse=True)])
+def settle(before,after,result,answered,start,today,reads,given,left=(),double=()):
+    """The days to keep once an answer is merged, what to tell the owner, and the lists of what was not added."""
     was,now = ((files.get(RECORDS) or {}).get("accounts") or {} for files in (before,after))
     waiting,types = after[RECORDS].get("unsupportedAccounts") or {},bank_merge.chosen(after)
     sent = {id for id,_,_ in bank_merge.answer(result)}
     working = {now[id].get("connectionId") for id in answered if id in now}-{None,""}
-    this,oldest,kept,said = today.isoformat(),back(today,FARTHEST),{},[]
+    this,oldest,kept,said,lists,until = today.isoformat(),back(today,FARTHEST),{},[],[],back(today,SAID)
     for id,account in now.items():
         if account.get("source")!="simplefin": continue
         entry,name = dict(reads.get(id,{})),str(account.get("name") or "An account")[:60]
@@ -90,7 +102,15 @@ def settle(before,after,result,answered,start,today,reads,given):
         elif last<oldest and (id in sent or account.get("connectionId") not in working):
             said.append(f"{name}: not read in full since {spoken(last)}. Atlas can ask for {FARTHEST} days only, so some transactions will be missing. If it is closed, leave it out")
         if gap := entry.get("gap"):
-            if gap[2]<=back(today,SAID): del entry["gap"]
+            if gap[2]<=until: del entry["gap"]
             elif types.get(id)!="ignore": said.append(f"{name}: transactions from {spoken(gap[0])} to {spoken(gap[1])} may be missing. Atlas can no longer get them from the bank")
+        for field,found in (("left",{k:[new["date"],bank_merge.rounded(new["amount"]),held["date"],this] for a,k,new,held in left if a==id}),
+                ("double",{other:[n,first,last,this] for a,other,n,first,last in double if a==id})):
+            # Said again it keeps the day on which it was first said.
+            rows = {**found,**{k:v for k,v in entry.pop(field,{}).items() if v[3]>until and k not in after[RECORDS]["transactions"]}}
+            if rows: entry[field] = rows
+        if entry.get("left"): lists.append(left_out(name,entry["left"].values()))
+        for other,(n,first,last,_) in entry.get("double",{}).items():
+            if other in now: said.append(f"{n} transactions from {spoken(first)} to {spoken(last)} are in both {name} and the statement account {str(now[other].get('name') or 'another account')[:60]}, so they may count twice. Nothing was removed")
         if entry: kept[id] = entry
-    return kept,said
+    return kept,said,lists

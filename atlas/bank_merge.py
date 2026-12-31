@@ -168,21 +168,42 @@ def asked(row,start_day):
     """Whether a posted row lies in the time asked for. The owner's day can begin before or after the day of the request."""
     at = row.get("postedAt")
     return (at if isinstance(at,str) else row["date"])>=start_day
-def twins(held,new):
-    """Which of the new rows are held already under another ID: the same amount within NEAR days. Both are {ID: row}. One held
-    row stands for one new row. The distance in days that explains the most rows goes first, because an export is off by the
-    same number of days throughout."""
-    def sorted_in(rows):
-        out = defaultdict(list)
-        for k,r in rows.items(): out[rounded(r.get("amount")),date.fromisoformat(r["date"]).toordinal()].append(k)
-        return out
-    held,new,found = sorted_in(held),sorted_in(new),set()
-    common = lambda far:sum(min(len(keys),len(held.get((n,d+far),()))) for (n,d),keys in new.items())
-    for far in sorted(range(-NEAR,NEAR+1),key=lambda far:(-common(far),abs(far),far)):
-        for (n,d),keys in new.items():
-            there = held.get((n,d+far),[])
-            while keys and there: found.add(keys.pop()); there.pop()
+def twins(held,new,start_day):
+    """The new rows that are held already under another ID, as {new ID: held ID}: the same amount within NEAR days. Both are
+    {ID: row}. One held row stands for one new row.
+
+    An export can be off by the same number of days throughout. That difference needs two rows from the days asked for, and
+    more than no difference explains. A new row outside the days of the export, so counted, is not in it."""
+    ordinal = lambda r:date.fromisoformat(r["date"]).toordinal()
+    first,found,groups = date.fromisoformat(start_day).toordinal(),{},defaultdict(dict)
+    for k,r in held.items(): groups[r.get("source")][k] = r
+    for rows in groups.values():
+        there,days = defaultdict(list),[ordinal(r) for r in rows.values()]
+        for k,r in rows.items(): there[rounded(r.get("amount")),ordinal(r)].append(k)
+        wanted = defaultdict(list)
+        for k,r in new.items():
+            if k not in found: wanted[rounded(r.get("amount")),ordinal(r)].append(k)
+        common = {far:sum(min(len(keys),len(there.get((n,d+far),()))) for (n,d),keys in wanted.items() if d+far>=first) for far in range(-NEAR,NEAR+1)}
+        off = max(common,key=lambda far:(common[far],-abs(far),far))
+        if common[off]<2: off = 0
+        for far in sorted(common,key=lambda far:(abs(far-off),abs(far),far)):
+            for (n,d),keys in wanted.items():
+                if not min(days)<=d+off<=max(days): continue
+                same = there.get((n,d+far),[])
+                while keys and same: found[keys.pop()] = same.pop()
     return found
+def both(data,id,new):
+    """Accounts that only statements bring and that hold most of the rows which are new in this one, as [ID, how many, first
+    day, last day]. Nothing is removed: they could be two accounts."""
+    out,rows = [],defaultdict(dict)
+    for k,r in data["transactions"].items():
+        if r.get("accountId")!=id and data["accounts"].get(r.get("accountId"),{}).get("source","simplefin")!="simplefin": rows[r["accountId"]][k] = r
+    for other,held in rows.items():
+        days = [r["date"] for r in held.values()]
+        near = {k:r for k,r in new.items() if min(days)<=r["date"]<=max(days)}
+        seen = sorted(new[k]["date"] for k in twins(held,near,min(days)))
+        if len(seen)>=3 and len(seen)*2>len(near): out.append([other,len(seen),seen[0],seen[-1]])
+    return out
 
 def reported(result):
     """The problems the answer reports, each with the bank's own words."""
@@ -202,7 +223,9 @@ def failing(errors,connection,remote):
         or e["code"].startswith("act") and e["accountId"]==remote for e in errors)
 
 def reconcile(data,result,start_day,now,zone,types,warnings):
-    """reconcileSimpleFin() as a live sync runs it."""
+    """reconcileSimpleFin() as a live sync runs it. Returns what was left out as held already, as [account, ID, new row, held
+    row], and what both() found, as [account, ...]."""
+    left,double = [],[]
     accounts = answer(result)
     errors = []
     for e,words in reported(result):
@@ -277,13 +300,14 @@ def reconcile(data,result,start_day,now,zone,types,warnings):
         old = {k:r for k,r in sent.items() if r["status"]=="posted" and r["date"]<recent and (k not in before or before[k].get("status")=="pending")}
         others = {k:r for k,r in data["transactions"].items() if r.get("accountId")==id and k not in sent and r.get("status")!="pending"
             and (r.get("source")!="simplefin" or asked(r,start_day))} if old else {}
-        again = twins(others,old)
-        for k in again: del data["transactions"][k]
-        if again: warnings.append(f"{name[:80]}: {len(again)} older transaction{'s were' if len(again)>1 else ' was'} already here under another number, so nothing was added twice")
+        for k,twin in twins(others,old,start_day).items():
+            left.append([id,k,sent[k],others[twin]]); del data["transactions"][k]
+        double += [[id,*found] for found in both(data,id,{k:r for k,r in sent.items() if r["status"]=="posted" and k not in before and k in data["transactions"]})]
     data["unsupportedAccounts"] = unsupported
     # An account the bank left out may only be gone for now. Its history stays and its balance is marked as old.
     for id,account in data["accounts"].items():
         if account.get("source")=="simplefin" and id not in returned: account["syncMissing"] = True
+    return left,double
 
 def snapshot(data,today):
     """recordBalanceSnapshot(), summed exactly."""
@@ -318,7 +342,7 @@ def merge(files,result,start_day,now,zone):
         if not data.get(section) or isinstance(empty,list) and not isinstance(data[section],list): data[section] = copy.copy(empty)
     types = chosen(files)
     before,warnings = copy.deepcopy(data["transactions"]),[]
-    reconcile(data,result,start_day,now,zone,types,warnings)
+    left,double = reconcile(data,result,start_day,now,zone,types,warnings)
     today,stamp = now.astimezone(zone).date().isoformat(),iso(now)
     snapshot(data,today)
     observe_cards(data,stamp)
@@ -330,4 +354,4 @@ def merge(files,result,start_day,now,zone):
     shape.lay(files)       # What cannot be kept exactly, or looks like a secret, is refused here too.
     return files,dict(accounts=len(result["accounts"]),added=len(after.keys()-before.keys()),
         changed=sum(not shape.same(before[k],after[k]) for k in before.keys()&after.keys()),removed=len(before.keys()-after.keys()),
-        missing=missing,unsupported=len(data["unsupportedAccounts"]),warnings=[w[:200] for w in warnings[:10]])
+        missing=missing,unsupported=len(data["unsupportedAccounts"]),warnings=[w[:200] for w in warnings[:10]],left=left,double=double)
