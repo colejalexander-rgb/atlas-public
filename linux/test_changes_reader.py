@@ -259,6 +259,43 @@ class Program(Case):
         self.assertEqual(1,len(self.atlas.got))
 
 ME = "S-1-5-21-1-2-3-1001"
+class Lines(Case):
+    """LOC-01: the same run counts main of Atlas and hands Atlas the numbers."""
+    def setUp(self):
+        super().setUp()
+        self.source = self.dir/"github"; self.source.mkdir()
+        env = dict(os.environ,GIT_AUTHOR_NAME="Maker",GIT_AUTHOR_EMAIL="m@example.invalid",GIT_COMMITTER_NAME="Maker",GIT_COMMITTER_EMAIL="m@example.invalid",GIT_CONFIG_GLOBAL=os.devnull,GIT_CONFIG_NOSYSTEM="1")
+        self.git = lambda *a: subprocess.check_output(["git","-C",str(self.source),*a],env=env,text=True).strip()
+        self.git("init","--quiet","-b","main"); self.commit("one\ntwo\n")
+    def commit(self,text):
+        (self.source/"tool.py").write_text(text); self.git("add","-A"); self.git("commit","--quiet","-m","work"); return self.git("rev-parse","HEAD")[:12]
+    def counted(self): return cr.count_lines(self.dir,str(self.source))
+    def test_main_is_counted_again_when_it_moves(self):
+        first = self.counted(); self.assertEqual((self.git("rev-parse","HEAD")[:12],2),(first["revision"],first["trend"][-1][1]))
+        moved = self.commit("one\ntwo\nthree\n"); second = self.counted()
+        self.assertEqual((moved,3,cr.loc.GIT),(second["revision"],second["trend"][-1][1],["git"]))
+        self.assertFalse((self.dir/"atlas.git"/"tool.py").exists())  # Nothing is checked out.
+    def test_only_the_numbers_go_to_atlas(self):
+        data = self.counted()
+        with mock.patch.object(cr,"count_lines",return_value=data),mock.patch.object(cr,"ATLAS","maker/tool"): said = self.log()
+        self.assertIn("; lines at "+data["revision"],said)
+        self.assertEqual([("/v1/changes/report",),("/v1/usage/code",)],[(p,) for p,_,_ in self.atlas.got])
+        self.assertEqual(json.loads(json.dumps(data)),self.atlas.got[-1][2])
+    def test_not_counted_unless_atlas_is_on_the_list_and_never_when_printing(self):
+        with mock.patch.object(cr,"count_lines") as count:
+            self.read()
+            with mock.patch.object(cr,"ATLAS","maker/tool"): self.run_it("--print")
+            count.assert_not_called()
+    def test_a_failure_leaves_the_pull_requests_alone(self):
+        with mock.patch.object(cr,"ATLAS","maker/tool"):
+            with mock.patch.object(cr,"count_lines",side_effect=subprocess.TimeoutExpired("git",120)): said = self.log()
+        self.assertIn("; lines not counted: TimeoutExpired",said)
+        self.assertEqual(["/v1/changes/report"],[p for p,_,_ in self.atlas.got])
+    def log(self):
+        """One run. Gives what it says at the end."""
+        self.atlas.got.clear()
+        return cr.work(cr.options(["--base",self.base,"--github",self.hub_url,"--token-file",str(self.dir/"token"),"--state",str(self.state),"--live"]))
+
 class Windows(Case):
     """The Windows side with a pretend answer from PowerShell. What Windows itself says is not tried here."""
     def test_only_the_owners_own_file_will_do(self):

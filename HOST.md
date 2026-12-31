@@ -252,7 +252,7 @@ This starts a second Atlas on port 8877, with a project and volume of its own an
 
 ## 8. Show your real pull requests
 
-After the owner says yes, the installed Atlas can list the open pull requests of your public projects. A small program, linux/changes_reader.py, asks GitHub every ten minutes. It has no GitHub key, so it can only read what everybody can read. Its limits are in [DEV-02](process/specs/DEV-02.md). Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6. They never show a token.
+After the owner says yes, the installed Atlas can list the open pull requests of your public projects. A small program, linux/changes_reader.py, asks GitHub every ten minutes. It has no GitHub key, so it can only read what everybody can read. Its limits are in [DEV-02](process/specs/DEV-02.md). While Atlas's own project, colejalexander-rgb/atlas-public, is on the list, the same run also downloads its main branch from github.com into `$HOME\AtlasReader\atlas.git` and sends Atlas its line count, so that **Lines of code** in Development follows GitHub ([LOC-01](SPEC.md#loc-01-v3)). It needs Git for Windows. If the log keeps saying `lines not counted`, delete that `atlas.git` folder and the next run downloads it again. Run these lines in PowerShell as the Windows user who runs Atlas, after the update in section 6. They never show a token.
 
 1. Add `ATLAS_LIVE_STATUS=on` to `C:\Atlas\atlas\.env`, then run `docker compose up -d --wait` in that folder. Atlas now takes real readings from every sign-in with the report scope.
 2. Make the reader's own sign-in, which can only send readings, and name the project. The token goes into a folder of your own, outside the repository and the backups:

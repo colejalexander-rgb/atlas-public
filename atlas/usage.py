@@ -3,12 +3,15 @@
 Metadata only, never prompts or output. The two sources are never added together, because ledger
 attempts are simulated. A value nobody gave is unknown, and so is any total that includes it.
 """
+import json
 from datetime import datetime, timezone
-from typing import Literal
+from pathlib import Path
+from typing import Annotated, Literal
 from fastapi import APIRouter, Header
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 import core
-from core import Request, add_columns, fail, mutate
+from core import Request, add_columns, authenticate, fail, mutate, store
+from settings import setting
 from pauses import Name
 
 router = APIRouter(prefix="/v1/usage")
@@ -79,9 +82,34 @@ def remove(id:int,req:Request,authorization:str|None=Header(None)):
     return mutate(authorization,"owner",f"usage-remove:{id}",req,op)
 
 
-def code_snapshot():
-    import json
-    from pathlib import Path
+Number = Annotated[int,Field(ge=0,le=10**12,strict=True)]
+Model = Annotated[str,Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,47}$')]
+Day = Annotated[str,Field(pattern=r'^\d{4}-\d{2}-\d{2}$')]
+
+class Counted(BaseModel):
+    """What the reader counted on main (LOC-01). Numbers, dates and model names alone."""
+    model_config = ConfigDict(extra="forbid")
+    revision:str=Field(pattern=r'^[0-9a-f]{12}$')
+    at:Number
+    read:Number
+    joined:Number|None=None
+    trend:list[tuple[Number,Number]]=Field(min_length=1,max_length=200)
+    days:list[tuple[Day,Number]]=Field(max_length=4000)
+    rows:list[tuple[Model,Number,Number,Number]]=Field(max_length=40)
+
+# Only in memory: the reader sends it again every ten minutes, and the built count stands in until then.
+followed = None
+
+@router.post("/code")
+def counted(req:Counted,authorization:str|None=Header(None)):
+    global followed
+    with store(False) as c: authenticate(c,authorization,"report")
+    if setting("LIVE_STATUS")!="on": fail(403,"Live readings are switched off")
+    if max(req.at,req.read)>core.now()+300: fail(422,"The count's time is in the future")
+    followed = dict(req.model_dump(mode="json",exclude_none=True),checked=int(core.now()))
+    return dict(accepted=True)
+
+def built_snapshot():
     path = Path(__file__).with_name('loc.json')
     if not path.exists():
         path = path.with_name('loc-baseline.json')
@@ -89,3 +117,11 @@ def code_snapshot():
         return json.loads(path.read_text(encoding='utf8'))
     except (OSError, ValueError):
         return None
+
+def code_snapshot():
+    """The newer of the count made with this copy and the one the reader last sent."""
+    built = built_snapshot()
+    if not followed or built and built.get('at',0)>followed['at']: return built
+    # A copy that shows recorded figures does not know which revision it runs.
+    runs = built.get('revision') if built and not built.get('recorded') else None
+    return dict(followed,built=runs)

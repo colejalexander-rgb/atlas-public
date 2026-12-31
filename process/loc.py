@@ -13,6 +13,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 
+# The reader on the desktop points this at its own bare copy.
+GIT = ['git']
 KINDS = '.py', '.js', '.mjs', '.cjs', '.sh', '.html', '.ps1'
 # The history before the public copy began: the line counts as they stood at its import commit.
 SEED = Path(__file__).with_name('loc-seed.json')
@@ -20,7 +22,9 @@ POINTS = 200
 
 
 def git(*args):
-    return subprocess.check_output(['git', *args]).decode(errors='replace')
+    # No window flashes up when a scheduled task on Windows runs this.
+    return subprocess.check_output([*GIT, *args], stdin=subprocess.DEVNULL, timeout=120,
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).decode(errors='replace')
 
 
 def credit(message):
