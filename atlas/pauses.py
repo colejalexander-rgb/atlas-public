@@ -2,6 +2,7 @@
 from typing import Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
+import providers
 from core import Request, Rev, Strict, fail, mutate, stamp
 
 router = APIRouter(prefix="/v1/providers")
@@ -23,8 +24,17 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS providers(name TEXT PRIMARY KEY, revision INTEGER NOT NULL, enabled INTEGER NOT NULL,
         paused TEXT, detail TEXT, resets_at REAL, at TEXT)""")
     for name in Name.__args__: c.execute("INSERT OR IGNORE INTO providers(name,revision,enabled) VALUES(?,1,0)",(name,))
+def ran(c,name):
+    """How often this provider's own program worked, checked or advised, and when it last began. Everything else was the pretend one (TEAM-02)."""
+    n,last = c.execute("""SELECT count(*),max(at) FROM (SELECT recorded_at AS at FROM attempts WHERE provider=:p AND simulated=0
+        UNION ALL SELECT began FROM task_checks WHERE provider=:p AND real=1
+        UNION ALL SELECT sent FROM advisor_questions WHERE :p='claude' AND real=1)""",dict(p=name)).fetchone()
+    return dict(simulated=not n,real_runs=n,last_real_epoch=last)
+def really(req,provider):
+    """Refuse the word real for a program that has no way to run here."""
+    if req.real and provider not in providers.REAL: fail(422,f"{provider}'s own program cannot run in this version, so this is no real run")
 def listing(c):
-    return [dict(name=n,revision=r,enabled=bool(e),paused=p,detail=d,resets_at_epoch=t,paused_at=at,simulated=True)
+    return [dict(name=n,revision=r,enabled=bool(e),paused=p,detail=d,resets_at_epoch=t,paused_at=at,**ran(c,n))
             for n,r,e,p,d,t,at in c.execute("SELECT name,revision,enabled,paused,detail,resets_at,at FROM providers ORDER BY name")]
 def one(c,name): return next(p for p in listing(c) if p["name"]==name)
 def may_run(c,name):

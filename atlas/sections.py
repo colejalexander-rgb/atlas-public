@@ -22,6 +22,7 @@ def sections(c,actor):
              "Agents":actor=="owner",
              "Status":True,
              "Services":holds(c,"SELECT 1 FROM services"),
+             "Usage":holds(c,"SELECT 1 FROM attempts WHERE simulated=0"),      # what a real AI used here
              "Home":holds(c,"SELECT 1 FROM receivers WHERE simulated=0"),
              "Network":holds(c,"SELECT 1 FROM resolvers WHERE simulated=0"),
              "Records":True}

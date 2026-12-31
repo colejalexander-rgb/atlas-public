@@ -110,10 +110,10 @@ class Box:
         finally:
             if self.p.poll() is None: self.p.kill()
             self.p.wait()
-    def command(self,cmd,**env):
-        """The same command, to be run inside. Python and Atlas's own pretend AI have another place there."""
+    def command(self,cmd,hears=False,**env):
+        """The same command, to be run inside. hears: it gets what stands on this program's input. Python and Atlas's own pretend AI have another place there."""
         own = lambda x:"python3" if x==sys.executable else "/opt/agent/"+x[len(str(HERE))+1:] if x.startswith(str(HERE)+os.sep) else x
-        return ["docker","exec","-w",JOB,*(x for k,v in {"HOME":HOME,"PYTHONDONTWRITEBYTECODE":"1",**(self.gate.env if self.gate else {}),**env}.items() for x in ("-e",f"{k}={v}")),self.name,*map(own,cmd)]
+        return ["docker","exec",*(["-i"] if hears else []),"-w",JOB,*(x for k,v in {"HOME":HOME,"PYTHONDONTWRITEBYTECODE":"1",**(self.gate.env if self.gate else {}),**env}.items() for x in ("-e",f"{k}={v}")),self.name,*map(own,cmd)]
     def put(self,folder,into=JOB,seconds=STARTING):
         with tempfile.TemporaryFile() as f:
             try:

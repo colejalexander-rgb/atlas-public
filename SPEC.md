@@ -155,6 +155,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-03](process/specs/FIN-03.md) | Bills, budget, missed payments and how long the cash lasts, with the older finance app's answers and a doubt for whatever is missing or old | None, Cole's request of 30 December |
 | [FIN-06](process/specs/FIN-06.md) | Live bank data through SimpleFIN Bridge, connected by the owner | FIN-01, FIN-05 |
 | [FIN-07](process/specs/FIN-07.md) | The owner changes transactions, limits, commitments, bills and accounts, with undo | FIN-04, FIN-05, FIN-06 |
+| [FIN-12](process/specs/FIN-12.md) | The weeks a bank missed come in when it answers again, and the page says which days cannot | FIN-06 |
 | [FIN-08](process/specs/FIN-08.md) | What a month costs and brings in and where that is heading, what each day cost and how much is left per day. The arithmetic | FIN-02, FIN-03, FIN-07 |
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
 | [FIN-10](process/specs/FIN-10.md) | What came in, went out and was kept in each month, with the savings rate | FIN-08, FIN-09 |
@@ -184,6 +185,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SAFE-01](process/specs/SAFE-01.md) | Status shows the desktop and the age of its backup, a missed night is caught up, and a rebuild can be tried beside the running Atlas | Cole's request of 30 December. The owner's yes before its tasks run on the desktop |
 | [SAFE-02](process/specs/SAFE-02.md) | An encrypted copy in Google Drive that comes back with the saved password alone | SAFE-01. The owner's yes before anything is installed, connected or replaced |
 | [JOB-12](process/specs/JOB-12.md) | At most five jobs a day to decide about, one at a time, what to do next, and where each application stands | JOB-06, JOB-09. The owner's plan of 30 December |
+| [JOB-15](process/specs/JOB-15.md) | A posting the older app no longer brings leaves the open list and the picks, and boards read only in part have a limit too. What a fetch closed stays closed | JOB-04, JOB-07, JOB-12. A fault found in the review of 31 December |
 | [JOB-13](process/specs/JOB-13.md) | The limits of the job search, changed on the page and tried before they are saved: pay, drive, years and titles | JOB-09, JOB-12. The owner's plan of 30 December |
 | [JOB-14](process/specs/JOB-14.md) | One page to apply from: which resume and why, answers to copy, the posting as it read, and a follow-up note. Atlas sends nothing | JOB-06, JOB-09, JOB-12. The owner's plan of 30 December |
 | [JOB-16](process/specs/JOB-16.md) | A job the owner found, added by its link or by typing it, rated at once and ready to apply for | JOB-07, JOB-09, JOB-12, JOB-14. The owner's plan of 30 December |
@@ -197,6 +199,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [DEV-03](process/specs/DEV-03.md) | One command starts a new project with a running page, its rules, the design directive and its checks, public or private | DEV-01. The owner's yes for each new repository |
 | [DEPS-01](process/specs/DEPS-01.md) | GitHub proposes newer versions of the outside code Atlas pins, a few a month, and merges none | Cole's yes of 30 December. The owner's yes for each merge |
 | [TEAM-01](process/specs/TEAM-01.md) | A job names its project, test and details, an agent its model, and the Code Reviewer sees the files around a change | Cole's yes of 30 December. GATE-03. The owner's yes for each first real use |
+| [TEAM-02](process/specs/TEAM-02.md) | A real AI's run, check and use read as real, and are counted apart from the pretend one's | TEAM-01. Before any agent runs unattended |
 | [ADVISE-01](process/specs/ADVISE-01.md) | Agents and the owner ask two costly AIs a few saved questions a week, inside limits the owner sets | Cole's yes of 30 December. TEAM-01, CHAT-01. The owner's sign-in and yes before the first real question |
 | [SAFARI-01](process/specs/SAFARI-01.md) | Every section and app holds in Safari's engine at iPhone size, dark and light, and a check on each pull request keeps it so. It is not a real iPhone | The owner's look on the iPhone |
 | [SPEED-01](process/specs/SPEED-01.md) | Atlas opens and saves as quickly after years of use as in its first month: the page gets every open job and only the newest closed ones, and the rest at a press | The owner's agreement of 30 December |
