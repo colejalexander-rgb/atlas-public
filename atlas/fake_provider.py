@@ -42,6 +42,7 @@ def main():
         return 0
     model = args[args.index("--model")+1] if "--model" in args else "fake-model"
     told = max((x for x in args if x.startswith("Do this one job from Atlas")),default="",key=len)      # repeated, so the log shows what it was given
+    if mode=="advise": told = "It was asked: "+sys.stdin.read()[-300:]
     if mode in ("check","unclear"): told = pretend_check(max((x for x in args if x.startswith("Check one result from Atlas")),default="",key=len),mode)
     if mode in ("ok","wrong","corrected","hang","extra","nousage"):
         Path("followup.py").write_text({"wrong":sample_work.WRONG,"corrected":sample_work.EXPLAINED}.get(mode,sample_work.RIGHT))

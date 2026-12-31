@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as d, atlas(d,ai) as url, browser() as b:
         page.get_by_label("Advisor to ask").select_option(who); page.get_by_label("Your question").fill(text); page.get_by_label("What you would do (optional)").fill(lean); press("Ask")
     # Both are off at first, and say so.
     sign_in(page,url,to="Agents"); card("Fable").wait_for()
-    expect(all(w in says("Fable") for w in ("Off","2 of 2","Fable is switched off.","The question waits","No worker asks Fable yet")),"Fable at first: "+says("Fable"))
+    expect(all(w in says("Fable") for w in ("Off","2 of 2","Fable is switched off.","The question waits")),"Fable at first: "+says("Fable"))
     expect(all(w in says("Astra") for w in ("Off","1 of 1","Astra is switched off.","None chosen","Atlas will ask ChatGPT by itself","use your ChatGPT plan")),"Astra at first: "+says("Astra"))
     expect("Nothing is asked yet." in page.locator(".asked").inner_text(),"an empty list")
     ask("fable","Anyone?"); page.locator(".ask").get_by_text("Fable is switched off",exact=False).first.wait_for(); expect(page.get_by_label("Your question").input_value()=="Anyone?","a refused question is lost"); page.get_by_label("Your question").fill("")

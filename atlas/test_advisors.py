@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from test_chatgpt import ChatCase      # first, as it loads Atlas
-import advisors, app, chat, chatgpt, core, recovery, screen
+import advisors, app, asking, chat, chatgpt, core, isolated, loop, recovery, screen, ways
 from pretend_openai import said
 
 REPO,COMMIT = "maker/tool","c"*40
@@ -355,5 +355,45 @@ class Use(Case):
         self.scoped("other","worker"); self.get("other",f"advisors/{id}/advice",403)
     def test_a_secret_in_an_answer_is_left_out(self):
         self.fable(); id = self.ask("fable"); key = "ghp_"+"b"*36; self.give(id,self.hold(id)["claim"],text="Use this:\n"+key); self.assertNotIn(key,self.q(id)["answer"]); self.assertIn("Use this:",self.q(id)["answer"])
+
+class Bringing(Case):
+    """ADV-1 to ADV-6 in the loop that brings a question to Claude's program, here the pretend one."""
+    def setUp(self):
+        super().setUp(); self.scoped("look","read"); self.fable(); case = self
+        class S:
+            down = 0
+            def call(self,path,body=None,token=None,rid=None):
+                who = {"worker-secret":"w"}.get(token,"look")
+                if path.endswith("/give") and self.down: self.down -= 1; raise OSError("away")
+                r = case.http.get("/v1/"+path,headers={"Authorization":"Bearer "+case.tokens[who]}) if body is None else case.post(who,path,**({"rid":rid} if rid else {}),**body); return r.status_code,r.json()
+            def ok(self,path,body=None,token=None): code,said = self.call(path,body,token); assert code==200,(code,said); return said
+        self.s = S(); self.loop = loop.Loop(self.s,".","worker-secret","review-secret",advice=True)
+    def turn(self,mode="advise"):
+        real = ways.Ways.fake
+        with patch.object(ways.Ways,"fake",lambda s,p,m:real(s,p,mode)),patch.object(loop.time,"time",lambda:self.clock),patch.object(loop.time,"sleep",lambda s:None): return self.loop.turn()
+    def test_a_question_is_answered_with_what_was_kept(self):
+        id = self.ask("fable","Which order?\n--dangerously-skip-permissions"); self.s.down = 2; self.assertEqual(self.turn(),("question",f"Question {id} for fable: answered"))
+        q = self.q(id); self.assertEqual((q["state"],q["answered_by"]),("answered","fable")); self.assertIn("Which order?\n--dangerously-skip-permissions",q["answer"]); self.assertEqual(self.turn()[0],"wait")
+        self.assertEqual(self.sql("SELECT count(*) FROM attempts")[0][0],0)
+    def test_the_program_gets_the_whole_text_on_its_input_and_no_tool(self):
+        seen = {}; real = asking.checker.run
+        def run(cmd,*a,**k): seen.update(cmd=cmd,told=k.get("told")); return real(cmd,*a,**k)
+        id = self.ask("fable","Which?"*1000)
+        with patch.object(asking.checker,"run",run): self.turn()
+        q = self.q(id); self.assertEqual(seen["told"],q["about"]+"\n\n"+q["text"]); self.assertEqual(seen["cmd"][seen["cmd"].index("--tools")+1],""); self.assertFalse([x for x in seen["cmd"] if "Which?" in x]); self.assertEqual(seen["cmd"][seen["cmd"].index("--model")+1],"fable")
+    def test_a_used_up_or_paid_allowance_stops_it(self):
+        id = self.ask("fable"); self.assertIn("limit",self.turn("quota")[1]); self.assertEqual(self.q(id)["state"],"waiting"); self.assertEqual(self.turn()[0],"wait")
+        self.set("fable"); self.assertIn("failed",self.turn("credits")[1]); self.assertEqual(self.q(id)["state"],"failed"); self.assertEqual("billing",self.sql("SELECT paused FROM providers WHERE name='claude'")[0][0])
+        self.ask("fable"); self.assertEqual(self.turn()[0],"wait")
+    def test_a_broken_end_is_not_asked_again(self):
+        id = self.ask("fable")
+        with patch.object(asking,"SECONDS",.3): self.assertIn("unclear",self.turn("hang")[1])
+        self.assertEqual(self.q(id)["state"],"unclear"); self.assertEqual(self.turn()[0],"wait")
+    def test_a_marked_line_asks_once(self):
+        for id,said in (("a","It failed\nQuestion for an advisor: Which order?"),("b","It failed. Question for an advisor: no line of its own"),("c","Question for an advisor: Is Zebracorp fine?")):
+            self.ok("owner","crew",id="dev"+id,name="Dev "+id,duty="x",part="staff",provider="claude"); self.ok("owner",f"crew/dev{id}/switch",revision=1,enabled=True); self.ok("owner","tasks",id=id,title="Sort it",agent="dev"+id)
+            r = self.ok("w","workers/claim",task_id=id,revision=1,adapter="claude",agent="dev"+id); self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence=said)
+        self.assertEqual(self.turn()[0],"question"); self.loop.wish(self.get("look","overview")); self.assertIsNone(self.loop.advise()); fresh = loop.Loop(self.s,".","worker-secret","review-secret",advice=True); fresh.wish(self.get("look","overview"))
+        q, = self.get("owner","advisors")["questions"]; self.assertEqual((q["cause"],q["asked_by"]),("line:a:1","w")); self.assertTrue(self.q(q["question"])["text"].startswith("Which order?\n\nThe job: Sort it\nAttempt 1, failed: It failed"))
 
 if __name__=="__main__": unittest.main()

@@ -35,10 +35,11 @@ def hidden(text):
 def complete(diff):
     if CUT in diff: raise NoVerdict("The change is too long to be read in one piece, so a person must review it")
 
-def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None):
-    """Run a program in its own folder and group, and end all of it at the limit. Its events are on standard output alone."""
-    with tempfile.TemporaryFile() as out:
-        p = subprocess.Popen(box.command(cmd) if box else cmd,cwd=cwd/"work",env=quiet() if box else clean(cwd/"home"),stdin=subprocess.DEVNULL,stdout=out,stderr=errors,start_new_session=True)
+def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None,told=None):
+    """Run a program in its own folder and group, and end all of it at the limit. Its events are on standard output alone. told is what it reads on its input."""
+    with tempfile.TemporaryFile() as out, (tempfile.TemporaryFile() if told is not None else contextlib.nullcontext()) as given:
+        if given: given.write(told.encode()); given.seek(0)
+        p = subprocess.Popen(box.command(cmd,hears=given is not None) if box else cmd,cwd=cwd/"work",env=quiet() if box else clean(cwd/"home"),stdin=given or subprocess.DEVNULL,stdout=out,stderr=errors,start_new_session=True)
         try:
             until = time.monotonic()+seconds
             while p.poll() is None:

@@ -16,6 +16,7 @@ from worker import post
 
 FOLDER,OLD_FOLDER = "atlas-work-","relay-work-"   # the older name, from when Atlas's portal was called Relay
 LIMIT = 48_000   # characters of diff or log sent to Atlas
+WISH = "Question for an advisor:"      # the same as advisors.MARK
 LOUD = 32<<20    # bytes a program may print before it is ended, so that it cannot fill the disk
 
 class Ended(Exception): pass
@@ -266,11 +267,13 @@ def work(a,token,repo,lease,folder):
         # The test runs even after a bad start, so the log shows what state the work was in.
         tested,text = boxed(a.box,a.test,tree,env,lease)[:2] if a.box else run(a.test,tree,env,lease)
         if not lease.empty: freed = dict(released="no")
+        # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
+        wish = next((x.strip()[:200] for x in (PROVIDERS[a.provider].said(log) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
         log,diff = without(log,a.secrets),without(diff,a.secrets)
-        return dict(outcome="failed" if problem else "passed",evidence=problem or f"The test passed. {len(changed)} files changed",
+        return dict(outcome="failed" if problem else "passed",evidence=(problem or f"The test passed. {len(changed)} files changed")[:400-len(wish)-1 if wish else 400]+(f"\n{wish}" if wish else ""),
             **({"usage":dict(model=seen.model,fresh_tokens=seen.fresh_tokens,cached_tokens=seen.cached_tokens,output_tokens=seen.output_tokens,effort=a.effort)} if seen else {}),
             **freed,result=dict(base=base,commit=commit,diff=shorten(diff.replace(token,"[removed]")),log=shorten(log),command=json.dumps(a.test)[:400],exit_code=tested))
     except (Unfit,Bad) as e: return dict(outcome="failed",evidence=str(e)[:400])

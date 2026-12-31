@@ -11,7 +11,7 @@ inside needs approval. Only the pretend AI runs, unless the person at this
 computer asks for a real one with --real, which this version still refuses (ways.py).
 """
 import argparse, signal, sys, time, uuid
-import agents, isolated, projects_here, ways
+import agents, asking, isolated, projects_here, ways
 from acceptance import Server
 from box import Box
 from providers import Off
@@ -22,6 +22,7 @@ IDLE = 60     # the longest wait between two looks, in seconds
 SKIP = 300    # seconds a step that failed is left alone, so the others get their turn
 AGAIN = 2     # seconds before another look, when another worker or version came in between the look and the claim
 SEND = 30     # seconds before a verdict that did not arrive is sent again
+GIVE = 20     # how often an advisor's answer is brought before it is given up
 STOPPED = "Work is stopped by the owner"      # how Atlas refuses everything during a stop
 
 def name(o): return f"opinion {o['seq']}",0      # as (task, revision) names a job. No task has a space in its ID
@@ -79,13 +80,14 @@ class Atlas(Server):
     n = 0
 
 class Loop:
-    def __init__(self,server,repo,worker,reviewer,modes=("ok","corrected"),checker="checker",ttl=20,say=lambda text:None,checks=True,box=None,way=ways.Ways()):
+    def __init__(self,server,repo,worker,reviewer,modes=("ok","corrected"),checker="checker",ttl=20,say=lambda text:None,checks=True,box=None,way=ways.Ways(),advice=False):
         self.c,self.checker,self.modes,self.say = agents.Coordinator(server,repo,worker,reviewer,list(modes),ttl,ways=way),checker,modes,say
         self.c.box = box
         self.checks,self.hold = checks,uuid.uuid4().hex      # hold: what Atlas knows this loop by, so that no other checks the same result meanwhile
         self.now,self.failed = None,{}      # the step under way, and the ones that failed: {(task, revision): (until, why)}
         self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
         self.told = {}                      # what Atlas knows of the jobs that this computer cannot do: {task: why}
+        self.advice,self.asked = advice,set()      # whether this loop brings questions to Fable, and the causes it has seen to
         self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
     def turn(self):
         """Do one step. Returns what it was and why."""
@@ -96,6 +98,9 @@ class Loop:
         self.kept = {k:v for k,v in self.kept.items() if any((t["id"],t["revision"])==k for t in d["tasks"])}
         for key,(due,_,_) in self.kept.items():      # its work is done and paid for, so it goes first
             if due<=clock and not d["controls"]["stopped"]: self.now = key; return self.send(key)
+        if self.advice and not d["controls"]["stopped"]:
+            self.wish(d)
+            if said := self.advise(): return said
         lacks = {t["id"]:no for t in d["tasks"] if t["agent"] and t["status"] in ("ready","failed","running") and (no := c.lacks(t))}; self.tell(d["tasks"],lacks)
         what,task,agent,why = pick(d,w if w["active"] else None,time.time(),self.checker,{k:v[1] for k,v in self.failed.items() if v[0]>clock},self.failed,self.checks,lambda t:lacks.get(t["id"]))
         if what=="wait": return what,why
@@ -118,6 +123,36 @@ class Loop:
         p = c.start(task,mode,provider=agent["runs_on"] or agent["provider"]); said,_ = p.communicate()
         if p.returncode: raise RuntimeError(said.strip()[-300:] or "The worker stopped")
         return what,f"{agent['name']} on {agent['runs_on']}: {task['id']}"
+    def wish(self,d):
+        """Ask an advisor where a job failed again and again, or where its agent asked for one. Atlas looks for the cause itself and keeps each once."""
+        last = {a["task"]:a for a in d["attempts"]}
+        for t in d["tasks"]:
+            if t["status"] not in ("failed","review") or not t["agent"] or not (a := last.get(t["id"])): continue
+            line = next((x.strip().removeprefix(isolated.WISH).strip() for x in a["evidence"].split("\n") if x.strip().startswith(isolated.WISH)),None)
+            kind = "line" if line else "failures" if t["held"] and t["failures"] else None; cause = t["id"],a["number"],kind
+            if not kind or cause in self.asked: continue
+            self.asked.add(cause); tries = [x for x in d["attempts"] if x["task"]==t["id"]][-3:]
+            question = (line or "This job failed again and again. What is the likely reason, and what should be tried next?")+f"\n\nThe job: {t['title']}\n"+"\n".join(f"Attempt {x['number']}, {x['outcome']}: {x['evidence']}" for x in tries)
+            code,_ = self.c.s.call("advisors/ask",dict(advisor="fable",question=question,kind=kind,task=t["id"]),token=self.c.worker)
+            if code>=500: self.asked.discard(cause)      # a refusal stands: the advisor is off, or the text may not leave
+    def advise(self):
+        """Bring the next question to Fable, if one may go now."""
+        c = self.c; q = c.s.ok("advisors/next",token=c.worker)
+        if not q["question"]: return None
+        try: fake,way = c.ways.fake("claude","advise"),c.ways.gateway("claude",q["model"])
+        except Off: return None      # this computer cannot ask, and nothing was counted
+        self.now = f"question {q['question']}",0
+        held = c.s.ok(f"advisors/{q['question']}/begin",{},token=c.worker); text = c.s.ok(f"advisors/{q['question']}/sent?claim={held['claim']}",token=c.worker)
+        got = asking.ask(fake,text["about"],text["text"],held["model"],c.box,way)
+        if stop := got.pop("pause",None): c.s.ok("providers/claude/pause",stop,token=c.worker)
+        rid = uuid.uuid4().hex      # the same request until it is taken, as the answer cannot be asked for again
+        for tries in range(GIVE,0,-1):
+            try: code,said = c.s.call(f"advisors/{q['question']}/give",dict(claim=held["claim"],**got),token=c.worker,rid=rid)
+            except OSError as e: code,said = 503,dict(detail=str(e))
+            if code<500 or tries==1: break
+            time.sleep(AGAIN)
+        if code!=200: raise RuntimeError(f"The answer to question {q['question']} was not taken, {code}: {said.get('detail')}")
+        return "question",f"Question {q['question']} for {held['model']}: {got['outcome']}"
     def model(self,agent,version): m = self.c.own(agent,version)["model"]; return {"model":m} if m else {}
     def tell(self,tasks,lacks):
         """Say in Atlas what this computer is missing for a job, and take it back once it is there. Saying it is never worth stopping for."""
@@ -160,7 +195,7 @@ def main():
     p.add_argument("--base",default="http://127.0.0.1:8876"); p.add_argument("--repo",help="a disposable folder for jobs that name no project"); p.add_argument("--checker",default="checker")
     p.add_argument("--pretend",default="ok,corrected",help="what the fake program does on each attempt. The last one repeats")
     p.add_argument("--ttl",type=int,default=20); p.add_argument("--idle",type=float,default=IDLE)
-    p.add_argument("--no-checks",action="store_true",help="leave checking to other loops")
+    p.add_argument("--no-checks",action="store_true",help="leave checking and the advisor's questions to other loops")
     p.add_argument("--gate",metavar="IMAGE",help="the gateway image by which a program reaches its provider. See gate.Dockerfile")
     p.add_argument("--stand-in",type=isolated.named,help="for a rehearsal: the pretend provider that the gateway leads to, as in isolated.py")
     p.add_argument("--real",action="append",default=[],metavar="PROVIDER",help="run this provider's own program. Refused in this version")
@@ -178,7 +213,7 @@ def main():
             with Box(a.box): pass
     except (Off,projects_here.Unknown) as e: sys.exit(str(e))
     signal.signal(signal.SIGTERM,lambda *a:sys.exit(0))      # so what runs is ended too
-    try: Loop(Atlas(a.base,keys[0]),a.repo,keys[1],keys[2],a.pretend.split(","),a.checker,a.ttl,lambda text:print(text,flush=True),not a.no_checks,a.box,way).run(idle=a.idle)
+    try: Loop(Atlas(a.base,keys[0]),a.repo,keys[1],keys[2],a.pretend.split(","),a.checker,a.ttl,lambda text:print(text,flush=True),not a.no_checks,a.box,way,not a.no_checks).run(idle=a.idle)
     except KeyboardInterrupt: sys.exit(0)
 
 if __name__=="__main__": main()
