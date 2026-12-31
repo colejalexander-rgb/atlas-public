@@ -31,12 +31,13 @@ PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|asking|box|chec
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
 SETTINGS = re.compile(r"(atlas/)?((docker-)?compose[^/]*\.ya?ml|\.env)|atlas/Dockerfile",re.I)
 def program(path):
-    """Whether this runs on the computer, or Python there would load it in place of what does: a file or folder in atlas/ with the
-    name of one of these programs or of a module of Python's own. Windows does not tell big letters from small ones."""
+    """Whether this runs on the computer, or Python there would load it in place of what does: anything in atlas/ with the name of
+    one of these programs or of a module of Python's own. Windows does not tell big letters from small ones."""
     path = path.casefold(); top,_,rest = path.partition("/"); name = rest.split("/")[0].split(".")[0]
     if top in ("install","linux"): return not ASIDE.fullmatch(path)
-    return bool(PROGRAMS.fullmatch(path)) or top=="atlas" and not rest.endswith(".md") and (name in PYTHONS or "/" in rest and bool(PROGRAMS.fullmatch(f"atlas/{name}.py")))
-PYTHONS = {n.casefold() for n in sys.stdlib_module_names}
+    if top not in ("atlas","process") or path.endswith(".md"): return bool(PROGRAMS.fullmatch(path))
+    return bool(PROGRAMS.fullmatch(path) or PROGRAMS.fullmatch(f"{top}/{name}.py")) or "__pycache__" in path or top=="atlas" and name in NAMES
+NAMES = {n.casefold() for n in ("loc",*sys.stdlib_module_names,*(p.stem for f in ("install","linux") for p in (ROOT/f).glob("*.py") if not p.name.startswith("test_")))}
 
 # Both run on the volume while Atlas is stopped, in the image that ran before. The word they get names this one update.
 # Each can be run again after being cut off, and neither ever replaces or removes what a failed version wrote.
@@ -340,8 +341,9 @@ class Turn:
         # latest names the old version only once its database is back. Whatever starts Atlas in between, by itself or by hand, then
         # starts the version that wrote the database that is there.
         self.put_back(); opened = n["opened"]
-        if opened: self.atlas.compose("stop"); self.atlas.volume_run(THAW,n["name"]); self.keep(opened=False)
+        if opened: self.atlas.compose("stop"); self.atlas.volume_run(THAW,n["name"])
         docker("tag",n["image"],self.atlas.tag("latest"))
+        if opened: self.keep(opened=False)      # last, so that a turn cut short before it puts the database back again
         if n["stopped"] and (opened or not self.atlas.runs(n["image"])):
             if not opened: self.atlas.compose("stop")
             self.atlas.up()

@@ -159,6 +159,16 @@ class Updater(Case):
         with self.assertRaises(RuntimeError): self.turn(700,may=True)
         self.assertEqual("stuck",self.turn(4000)["last"]["outcome"]); self.assertEqual("stuck",self.turn()["last"]["outcome"])
         self.atlas.bad = set(); (self.home/"under-way.json").unlink(); self.assertIsNone(self.turn()["last"])
+    def test_cut_short_while_the_old_one_is_named_again(self):
+        """Somebody starts Atlas by hand before the next turn. The old version must not get what the new one wrote."""
+        self.commit("a","1"); self.atlas.bad = {"check"}; tag,cut = u.docker,[1]
+        def docker(*args,**kw):
+            if args[0]=="tag" and args[1]==self.first and args[2].endswith(":latest") and cut: cut.pop(); raise RuntimeError("cut short")
+            return tag(*args,**kw)
+        with patch.object(u,"docker",docker):
+            with self.assertRaises(RuntimeError): self.turn(700,may=True)
+            self.atlas.up(); self.assertEqual("new data",self.atlas.data); self.assertEqual("went-back",self.turn(180)["last"]["outcome"])
+        self.assertEqual((self.first,self.first,"old data"),self.runs())
     def test_going_back_before_the_new_one_ran_is_never_given_up(self):
         self.commit("a","1"); self.atlas.bad = {"freeze","up"}
         with self.assertRaises(RuntimeError): self.turn(700,may=True)
@@ -252,7 +262,7 @@ class Rules(unittest.TestCase):
         self.assertEqual([],u.holds(["atlas/app.py","README.md","install/test_plan.py","atlas/index.html"])); self.assertEqual(["settings"],u.holds(["compose.yaml"])); self.assertEqual(["settings"],u.holds(["atlas/Dockerfile"]))
         self.assertEqual(["programs"],u.holds(["install/first-job/run.py"])); self.assertEqual(["programs"],u.holds(["atlas/box.Dockerfile"]))
     def test_a_file_that_takes_the_place_of_a_program_is_held(self):
-        for name in ("atlas/uuid.py","atlas/json/__init__.py","atlas/Json.pyd","ATLAS/loop.py","atlas/recovery/__init__.py","atlas/ctypes/x.pyw","install/ctypes.pyd","install/loc/__init__.py","linux/run.cmd","Install/updater.py","process/loc.py"): self.assertEqual(["programs"],u.holds([name]),name)
+        for name in ("atlas/uuid.py","atlas/json/__init__.py","atlas/Json.pyd","ATLAS/loop.py","atlas/recovery/__init__.py","atlas/ctypes/x.pyw","install/ctypes.pyd","install/loc/__init__.py","linux/run.cmd","atlas/reporter.py","atlas/loc.py","atlas/recovery.pyd","atlas/offsite_backup/__init__.py","process/loc/__init__.py","atlas/__pycache__/recovery.cpython-312.pyc","Install/updater.py","process/loc.py"): self.assertEqual(["programs"],u.holds([name]),name)
         for name in ("docker-compose.override.yml","atlas/compose.override.yaml","atlas/.env"): self.assertEqual(["settings"],u.holds([name]),name)
         ours = subprocess.run(["git","ls-files"],cwd=here.parent,capture_output=True,text=True).stdout.split("\n")
         for name in (n for n in ours if n.startswith(("atlas/page/","atlas/smoke_","atlas/test_","atlas/job_","process/specs/")) or n.endswith(".md") and not n.startswith("atlas/gate/")): self.assertEqual([],u.holds([name]),name)
