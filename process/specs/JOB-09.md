@@ -55,3 +55,18 @@
 **Checks.** jobs/test_rating.py, atlas/test_job_search_import.py and atlas/test_job_rating.py. Before an update of the installed Atlas, RATE-7 runs on the owner's computer with the new counts, and at least 85 of 100 "apply" verdicts have to stay.
 
 **Rollback target.** Revert the implementation commit, then save the settings without the counts and with whole numbers in the tiers: an earlier version refuses a rating part that has either, and rates nothing until then.
+
+## JOB-09 v4
+
+31 December 2026. RATE-7 ran again on the owner's computer with the counts of version 3. Of 100 "apply" verdicts 95 stay. But of 100 "maybe" verdicts two become "apply", and skill fit is 1.9 points too high on average. The cause was measured there: the words that RATE-6 leaves out of a resume, such as names and places. They are rare, so they weigh much, and without them every posting looks closer to the resume. With whole resumes the average is 0.1 points apart, but those words must not be in Atlas. This version adds one number for each resume in their place. All else of version 3 holds.
+
+**Affected files.** As version 3.
+
+**Exclusions.** As version 3. No word that was left out, and no count of one, is kept, shown or printed.
+
+11. RATE-11. As close as with the whole resume. The rating part may hold for each resume what share of its squared length the words left out hold, from 0 to less than 1. With it, a posting that has none of those words is as close to the resume as with the whole one. Without it, all is as in version 3. One that does not fit is refused with the reason.
+12. RATE-12. Made with the word counts. The command of RATE-6 writes the share beside the counts of a resume, with three decimals, when the settings file has the counts of RATE-9. When it has not, it says so and leaves no older share of that resume behind.
+
+**Checks.** As version 3. In RATE-7 before the update, at least 85 of 100 "apply" verdicts have to stay, and at most 1 of 100 "maybe" may become "apply".
+
+**Rollback target.** As version 3. A version before this one refuses the shares as well, so the settings are saved without them too.
