@@ -1,4 +1,4 @@
-// Settings (SET-01). Atlas's own are here, and each app keeps its own under its last tab. Both lead to the other, and nothing is set in two places.
+// Settings (FRAME-01). Atlas's own are here, and each app keeps its own under its last tab. Both lead to the other, and nothing is set in two places.
 const settingsBox=el('div',''),setApps=el('div',''),setLook=el('div',''),setPeople=el('div',''),setElse=el('div','')
 settingsBox.id='settings'
 // What opens the Settings tab of an app. An app that is not drawn yet draws it once its records are there.

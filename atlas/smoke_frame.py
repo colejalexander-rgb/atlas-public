@@ -1,4 +1,4 @@
-"""An open app has the window: one bar, what is one press behind it, and the settings of Atlas and of each app. FRAME-01 and SET-01. Everything here is made up."""
+"""An open app has the window: one bar, what is one press behind it, and the settings of Atlas and of each app. FRAME-01. Everything here is made up."""
 import json, sys, tempfile, urllib.request
 from browser_case import TOKEN, browser, comes, looks, open_app, picture, section, server, sideways, sign_in, sign_out
 

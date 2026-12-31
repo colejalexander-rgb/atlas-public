@@ -58,7 +58,7 @@ body.inapp :is(#state-open,#dock-open){width:auto;padding:0 12px;font-size:14px;
 body.signed.inapp #controls:not(:has(p)) .primary{width:auto;padding:0 12px;font-size:14px}body.inapp:has(#controls button):not(:has(#controls p)) header{padding-right:calc(152px + env(safe-area-inset-right,0px))}
 }
 @media(min-width:1150px){#dock{top:var(--top,0px);height:auto;bottom:0;padding-top:16px}}
-/* Settings (SET-01), Atlas's own and each app's. */
+/* Settings (FRAME-01), Atlas's own and each app's. */
 .set-row{padding:10px 0;border-top:1px solid var(--line)}.set-row>div{min-width:0}.set-row b,.set-row small{display:block;overflow-wrap:anywhere}.set-row button{flex:none}h3+div>.set-row:first-child,h3+.set-row{border-top:0}
 .set-link{margin:0 0 8px;align-items:center}.set-link p{margin:0;min-width:0}.set-link button{flex:none;display:inline-flex;align-items:center;gap:8px}
 .bank-line{justify-content:flex-start;flex-wrap:wrap;margin:0 0 4px}.bank-line p{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.bank-line .late{color:var(--warn)}

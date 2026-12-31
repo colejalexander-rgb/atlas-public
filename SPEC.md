@@ -209,6 +209,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [ADVISE-01](process/specs/ADVISE-01.md) | Agents and the owner ask two costly AIs a few saved questions a week, inside limits the owner sets | Cole's yes of 30 December. TEAM-01, CHAT-01. The owner's sign-in and yes before the first real question |
 | [OWNER-01](process/specs/OWNER-01.md) | A Product Owner for Job Search keeps notes, says each day what to look at first, and proposes improvements that the owner approves | Cole's yes of 30 December. TEAM-01, ADVISE-01, JOB-12. The owner's yes to what it sends before the first real run |
 | [SAFARI-01](process/specs/SAFARI-01.md) | Every section and app holds in Safari's engine at iPhone size, dark and light, and a check on each pull request keeps it so. It is not a real iPhone | The owner's look on the iPhone |
+| [FRAME-01](process/specs/FRAME-01.md) | An open app has nearly the whole window, with Atlas one press away, and Atlas and each app have their own settings that lead to each other | ORBIT-01. Cole's request of 31 December. The owner's look at it in use |
 | [SPEED-01](process/specs/SPEED-01.md) | Atlas opens and saves as quickly after years of use as in its first month: the page gets every open job and only the newest closed ones, and the rest at a press | The owner's agreement of 30 December |
 
 ## LOC-01 v1
