@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-pace.js works out what a month costs and brings in, which way that is heading, what each day cost and how much is left per day until the month is over. It uses figures.js for what each row counts as and plan.js for the commitments. In a page load those two first, in that order. Run `node test_pace.js` for the checks. These rules are Atlas's own, so there is no answer of the older app to compare with. The Finance page shows them (atlas/page/script/215-pace.js).
+pace.js works out what a month costs and brings in, which way that is heading, what each day cost and how much is left per day until the month is over. It uses figures.js for what each row counts as and plan.js for the commitments. In a page load those two first, in that order. Run `node test_pace.js` for the checks. These rules are Atlas's own, not the older app's. atlas/page/script/215-pace.js shows them on the Finance page.
 
 `pace(records, owner, { now })` takes the same three things as `figures` and gives three figures. Each has `value`, `unknown`, `doubts` and `complete`, as in [FIGURES.md](FIGURES.md). **Never show a value without its doubts.**
 
@@ -16,7 +16,7 @@ pace.js works out what a month costs and brings in, which way that is heading, w
 
 The run rate ends on the last day with a posted transaction, at the latest yesterday, because today is not over. It starts the day after the same day of the month before. If that end is the last day of a calendar month, all four months are calendar months. If it is the 28th or later without being the last day, it moves back to the 27th, because a payment on a last day would otherwise be in one month twice and in the next not at all. So every fixed day is in each month once, and the run rate can be up to three days behind `through`.
 
-Pay that comes every two weeks is in some months three times. A purchase can reach the bank feed days late, so the last days can still grow.
+Pay every two weeks falls three times in some months. Purchases can reach the bank feed days late, so the last days can grow.
 
 ## What is money out
 

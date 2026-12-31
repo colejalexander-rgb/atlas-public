@@ -18,8 +18,7 @@ LINE = re.compile(r"(?m)^(?:\*|<!-- )Last edited (\d{1,2}) ("+"|".join(MONTHS)+r
 OWNER = timezone(timedelta(hours=-5))   # the owner's day, also when the computer runs on UTC
 BRIEF = "process/BRIEF.md"              # has its own Date field, and changes only with a new revision
 NOTES = ("process/handoffs/","docs/history/handoffs/")   # never edited after they are added, so the date is in the name
-JOINED = "Human Read-Me/Complete-Guide.md"   # combine.py gives it the newest date of its pages
-BUILT = (JOINED,"process/STATUS.md")          # a program sets the date of these
+BUILT = ("process/STATUS.md","atlas/SWITCHES.md")          # a program sets the date of these
 HIDDEN = ".github/pull_request_template.md"  # a visible line would end up in every pull request
 
 

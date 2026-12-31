@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 This page tells you what has been built, how well it has been checked, and what has not been proven.
 
 ## The short version
@@ -23,8 +25,8 @@ A change can be further along in one way than another, so these pages keep them 
 |---|---|---|
 | Built and tested | The code exists and passes its tests on made-up data | **Yes** |
 | Merged | It is part of the main version on GitHub | **Yes** |
-| Accepted | You looked at it and said yes | **Not recorded for any feature** |
-| Live | It runs at home with real data and has been seen working there | **In part.** Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
+| Accepted | You looked at it and said yes | Not recorded for any feature |
+| Live | It runs at home with real data and has been seen working there | In part. Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
 
 ## What was built, in order
 
@@ -180,4 +182,4 @@ These cannot be answered from the cloud. They need your devices.
 
 What has been tried on your own computer is written in your private notes, with dates.
 
-For the full list, item by item, see [STATUS.md](../process/STATUS.md).
+For the full list, item by item, see [STATUS.md](../../../process/STATUS.md).

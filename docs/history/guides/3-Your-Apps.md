@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.
 
 **What you can try on this page uses made-up data.** In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Atlas connects to your bank only if you switch that on, and to nothing in your home. Words you do not know are in the [glossary](8-Glossary.md).
@@ -130,7 +132,7 @@ It should say the pretend screen is awake and playing Sample Film. Change the la
 
 It should print the message, with `"copies": 3` and `"minutes": 15`. This is a made-up weekly test, not an alert.
 
-**Not yet.** No receiver is connected and it has never heard a real broadcast. **Never use it as your warning system.** No alert on the page does not mean there is no danger.
+**Not yet.** No receiver is connected and it has never heard a real broadcast. Never use it as your warning system. No alert on the page does not mean there is no danger.
 
 ## Home and voice scenes
 
@@ -162,11 +164,11 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it can do today.** The settings file and an install guide are ready, and the settings have started a real Pi-hole once, in a throwaway test in the cloud. Atlas's **Network** section can display Pi-hole readings and practise changes, but it sends nothing to a Pi-hole.
 
-**Try it.** There is no practice version. Read [the guide](../network/PIHOLE.md), and do not run its commands to experiment. They need a computer that is always on.
+**Try it.** There is no practice version. Read [the guide](../../../network/PIHOLE.md), and do not run its commands to experiment. They need a computer that is always on.
 
 **Not for now.** It has never run at home. If the computer running it stops, devices that rely on it alone lose the internet. Your desktop is sometimes off, so it is not the right place. This waits until there is a reason to have a computer that is always on.
 
-**Instead: NextDNS.** An outside service that does the same job without a computer at home. It sees which names your devices look up. A small program is ready to show its counts in Atlas, and it waits for your yes. [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) has the steps.
+**Instead: NextDNS.** An outside service that does the same job without a computer at home. It sees which names your devices look up. A small program is ready to show its counts in Atlas, and it waits for your yes. [HOST.md section 12](../../../HOST.md#12-show-what-nextdns-blocked) has the steps.
 
 ## Income experiments
 
@@ -178,7 +180,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it is for.** Scoring the weather at a drop zone for skydiving.
 
-**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. **It is weather arithmetic, not a safety decision.**
+**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. It is weather arithmetic, not a safety decision.
 
 **In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
 
@@ -192,7 +194,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 ## Parked projects
 
-**What they are for.** Pilot Dashboard, Verbal Dashboard and a GPS device are older ideas on hold. The [parked notes](../parked/README.md) say what is known.
+**What they are for.** Pilot Dashboard, Verbal Dashboard and a GPS device are older ideas on hold. The [parked notes](../../../parked/README.md) say what is known.
 
 **What it can do today.** Only one small file check exists, for the GPS idea.
 

@@ -1,4 +1,4 @@
-> **Historical snapshot from 27 December 2026.** Its last paragraph was added on 28 December. For the current state see [STATUS.md](../process/STATUS.md).
+> **Historical snapshot from 27 December 2026.** Its last paragraph was added on 28 December. For the current state see [STATUS.md](../../process/STATUS.md).
 
 # Validation evidence (offline)
 

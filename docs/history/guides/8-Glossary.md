@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+> **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
+
 This page explains the words you will meet in Atlas, in alphabetical order. Look a word up here instead of guessing. On github.com, press Ctrl and F to search the page.
 
 ## A
@@ -86,7 +88,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 ## G
 
-**Gate.** A check that must pass before you go on. The `verify.py` test groups are gates too. A hard gate in [HOME.md](../HOME.md) must never be skipped.
+**Gate.** A check that must pass before you go on. The `verify.py` test groups are gates too. A hard gate in [HOME.md](../../../HOME.md) must never be skipped.
 
 **Git.** The program that keeps the history of a project's files.
 
@@ -180,7 +182,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **README.** The first page to read in a folder.
 
-**List of states.** The [page](../process/STATUS.md) that shows, for every feature, whether it is installed, switched off or for practice, and what it waits for. Built by a program.
+**List of states.** The [page](../../../process/STATUS.md) that shows, for every feature, whether it is installed, switched off or for practice, and what it waits for. Built by a program.
 
 **Relay.** What the Atlas web page was called until 30 December 2026. Older notes still use it.
 
