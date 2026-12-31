@@ -1,11 +1,13 @@
-"""One word search site, read through JobSpy in a program of its own. JOB-10. word_search.py starts it and holds the limits.
+"""One word search site, read through JobSpy in a container of its own. JOB-10. word_search.py asks it and holds the limits.
 
-It gets one line of JSON per task on standard input and answers each with one line. It gets none of Atlas's settings or
-sign-ins. JobSpy makes its own requests, so its one way out is replaced here: one site, https only, no redirect, a pause
-between requests, a limit on their number, size and time, and nothing more after the site refuses. JobSpy itself would
-ask a refused request again three times. What a site or JobSpy says in words is never passed on.
+`serve` waits for Atlas on a socket in the folder they share, and starts this program afresh for each call. The program
+gets one line of JSON per task on standard input and answers each with one line. It has no network. Atlas opens each
+connection for it, through a second socket that it is given (word_search_way.py). JobSpy makes its own requests, so its
+one way out is replaced here: one site, https only, no redirect, a pause between requests, a limit on their number, size
+and time, and nothing more after the site refuses. JobSpy itself would ask a refused request again three times. What a
+site or JobSpy says in words is never passed on.
 """
-import json, logging, os, re, sys, time
+import contextlib, json, logging, os, re, select, signal, socket, subprocess, sys, time
 from urllib.parse import urljoin, urlsplit
 
 HOST = dict(linkedin="www.linkedin.com",indeed="apis.indeed.com")
@@ -14,6 +16,11 @@ REFUSED = (401,403,429,999)      # 999 is LinkedIn's own
 SIGN_IN = ("/authwall","/login","/signup","/checkpoint","/uas/")      # the pages a site sends whom it refuses to
 POSTING = re.compile(r"/jobs/view/(?:[^/]*-)?(\d+)/?")
 KEPT = ("id","title","company","location","date_posted","job_url","job_url_direct","is_remote","description","min_amount","max_amount","currency","interval")
+
+TEXT = 50_000      # characters of one posting's description
+LINE = 1_900_000      # bytes in one answer. Atlas takes no more than 2 MB
+BRACKETS = 15_000      # in one answer. Atlas takes no more than 20,000
+NEEDED = ("PATH","TEMP","TMP")      # all that the program gets of its surroundings
 
 class Shut(Exception): pass
 
@@ -78,7 +85,7 @@ def site(name,door):
     left = Left(); log = logging.getLogger("jobspy"); log.addHandler(left); log.propagate = False
     def flat(job):
         # As JobSpy's own table has them: a day, a place and a pay interval in words.
-        return {k:v if isinstance(v,(str,int,float,bool,type(None))) else str(v) for k,v in job.model_dump().items() if k in KEPT}
+        return {k:v[:TEXT] if k=="description" and isinstance(v,str) else v if isinstance(v,(str,int,float,bool,type(None))) else str(v) for k,v in job.model_dump().items() if k in KEPT}
     def search(task):
         door.why,left.count,door.remote = None,0,name=="linkedin" and bool(task.get("remote"))
         given = {k:task[k] for k in ("location","distance") if task.get("location")}
@@ -95,16 +102,55 @@ def site(name,door):
         if door.why or not found.get("description"): return dict(end=door.why or "unreadable")
         # A pay range that JobSpy only guessed from the text is left to Atlas's own rules, which read the text too.
         if found.get("salary_source"): found = {**found,"min_amount":None,"max_amount":None,"currency":None}
-        said = found.get("interval")
+        found,said = {**found,"description":found["description"][:TEXT]},found.get("interval")
         return dict(end="ok",job={k:getattr(said,"value",None) if k=="interval" else found.get(k) for k in ("description","min_amount","max_amount","currency","interval")})
     return lambda task:full(task) if "full" in task else search(task)
 
+def through(way):
+    """Every connection of this program from now on is one that Atlas opened, to the one site."""
+    import urllib3.util.connection
+    def connect(address,timeout=None,*rest,**more):
+        try: way.settimeout(LONGEST); way.sendall(b"c"); said,given,_,_ = socket.recv_fds(way,1,1)
+        except OSError: way.close(); raise      # a late answer must not be taken for the next one
+        if said!=b"y" or not given: raise OSError("no connection")
+        s = socket.socket(fileno=given[0]); s.settimeout(timeout if isinstance(timeout,(int,float)) else LONGEST); return s
+    urllib3.util.connection.create_connection = connect
+
+def serve(path,program):
+    """Take one call after another. A call begins with the way out, and the program ends with it."""
+    with contextlib.suppress(FileNotFoundError): os.unlink(path)
+    with socket.socket(socket.AF_UNIX) as door:
+        door.bind(path); os.chmod(path,0o666); door.listen(1)      # Atlas is another user. Nobody else has this folder
+        while True:
+            line,_ = door.accept()
+            with line, contextlib.suppress(OSError): call(line,program)
+def call(line,program):
+    line.settimeout(10); _,given,_,_ = socket.recv_fds(line,1,1); line.settimeout(None)
+    if not given: return
+    try: run = subprocess.Popen([*program,str(given[0])],stdin=line,stdout=line,stderr=subprocess.DEVNULL,pass_fds=given,start_new_session=True,
+        env={**{k:v for k in NEEDED if (v := os.environ.get(k))},"OPENBLAS_NUM_THREADS":"1"})
+    finally:
+        for fd in given: os.close(fd)
+    gone = select.poll(); gone.register(line,select.POLLRDHUP)
+    while run.poll() is None and not gone.poll(200): pass
+    with contextlib.suppress(ProcessLookupError): os.killpg(run.pid,signal.SIGKILL)
+    run.wait()
+
+def fitting(answer):
+    """One line that Atlas takes. When it is too long or has too many brackets, every description is cut until it fits."""
+    cut = TEXT
+    while True:
+        line = json.dumps(answer,ensure_ascii=False).encode(errors="backslashreplace")+b"\n"
+        if len(line)<=LINE and line.count(b"{")+line.count(b"[")<=BRACKETS or cut<100 or not (answer.get("jobs") or answer.get("job")): return line
+        cut //= 2
+        answer = {**answer,"jobs":[{**j,"description":j["description"] and j["description"][:cut]} for j in answer.get("jobs",())],"job":{**answer.get("job",{}),"description":(answer.get("job",{}).get("description") or "")[:cut]}}
+
 def main():
-    out,sys.stdout = os.fdopen(os.dup(1),"w",encoding="ascii"),sys.stderr      # nothing else can write an answer
-    def say(answer): out.write(json.dumps(answer)+"\n"); out.flush()
+    out,sys.stdout = os.fdopen(os.dup(1),"wb"),sys.stderr      # nothing else can write an answer
+    def say(answer): out.write(fitting(answer)); out.flush()
     begin = json.loads(sys.stdin.readline())
     door = Door(begin["site"],begin["gap"],begin["most"],begin["seconds"])
-    try: answer = site(begin["site"],door)
+    try: through(socket.socket(fileno=int(sys.argv[-1]))); answer = site(begin["site"],door)
     except ImportError: say(dict(end="missing")); return
     say(dict(end="ok"))
     for line in sys.stdin:
@@ -112,4 +158,6 @@ def main():
         except Exception: said = dict(end=door.why or "unreadable")
         say({**said,"asked":door.asked,"over":door.over})
 
-if __name__=="__main__": main()
+if __name__=="__main__":
+    if sys.argv[1]=="serve": serve(sys.argv[2],[sys.executable,"-I","-B",os.path.abspath(__file__)])
+    else: main()

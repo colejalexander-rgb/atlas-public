@@ -25,10 +25,11 @@ def tables(c):
         paused TEXT, detail TEXT, resets_at REAL, at TEXT)""")
     for name in Name.__args__: c.execute("INSERT OR IGNORE INTO providers(name,revision,enabled) VALUES(?,1,0)",(name,))
 def ran(c,name):
-    """How often this provider's own program worked, checked or advised, and when it last began. Everything else was the pretend one (TEAM-02)."""
+    """How often this provider's own program worked, checked, advised or looked after an area, and when it last began. Everything else was the pretend one (TEAM-02)."""
     n,last = c.execute("""SELECT count(*),max(at) FROM (SELECT recorded_at AS at FROM attempts WHERE provider=:p AND simulated=0
         UNION ALL SELECT began FROM task_checks WHERE provider=:p AND real=1
-        UNION ALL SELECT sent FROM advisor_questions WHERE :p='claude' AND real=1)""",dict(p=name)).fetchone()
+        UNION ALL SELECT sent FROM advisor_questions WHERE :p='claude' AND real=1
+        UNION ALL SELECT began FROM owner_runs WHERE provider=:p AND real=1)""",dict(p=name)).fetchone()
     return dict(simulated=not n,real_runs=n,last_real_epoch=last)
 def really(req,provider):
     """Refuse the word real for a program that has no way to run here."""

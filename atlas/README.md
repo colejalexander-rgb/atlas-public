@@ -38,6 +38,8 @@ A job may name a project and one of its tests ([TEAM-01](../process/specs/TEAM-0
 
 The loop also brings Fable's questions to the pretend Claude (`asking.py`, [ADVISE-01](../process/specs/ADVISE-01.md)), without tools and with nothing to read but the question. It asks one by itself when a job has failed three times in a row, or when a result has a line that begins with `Question for an advisor:`. The job's next attempt gets the answer, marked as advice. While a question is out, up to 14 minutes, that loop does nothing else.
 
+The loop also runs the Product Owner of Job Search (`owners.py`, [OWNER-01](../process/specs/OWNER-01.md)), at most once a day and only when something changed or its weekly look is due. It gets the text that `packs.py` makes from a fixed list of fields, on its input and without tools, and answers with a note, its own notes and, once a week, up to two tickets. A ticket becomes a job only when the owner approves it on the page (`tickets.py`), and only after a check against the private word list.
+
     python sample_work.py make /tmp/sample-repo
     ATLAS_WORKER_TOKEN=... python isolated.py TASK REVISION --repo /tmp/sample-repo --protect test_followup.py \
       --work "[\"python\", \"$PWD/sample_work.py\"]" --test '["python", "test_followup.py"]'

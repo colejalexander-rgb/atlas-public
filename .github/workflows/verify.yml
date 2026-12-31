@@ -81,6 +81,8 @@ jobs:
         run: |
           python -m pip install -r atlas/requirements.txt
           cd install && ATLAS_NEEDS_UPDATES=1 python -m unittest -v test_updater_docker
+      - name: Try to get from the program for LinkedIn and Indeed at Atlas or a network (JOB-10)
+        run: cd install && ATLAS_NEEDS_WORDS=1 python -m unittest -v test_words_docker
       - name: Start the desktop rehearsal, ask it two questions and stop it
         run: |
           ATLAS_OWNER_TOKEN=$(openssl rand -hex 32); export ATLAS_OWNER_TOKEN

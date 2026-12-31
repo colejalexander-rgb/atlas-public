@@ -21,7 +21,8 @@ function updateView(d){
   busy?r.step==='switching'?'Atlas restarts now. It is away for about half a minute.':'The new version is being prepared: a backup, the build and a trial on a copy. Atlas keeps running.':'',
   news&&r.checks==='failed'?'GitHub’s checks did not pass on the newest version, so it is not installed.':news&&r.checks!=='passed'?'Only a version whose checks passed is installed.':'',r.trouble?TROUBLE[r.trouble]:''))
  if(news&&r.news.length){const list=el('ul','');list.className='news';list.append(...r.news.map(t=>el('li',t)));if(r.behind>r.news.length)list.append(el('li','and '+(r.behind-r.news.length)+' more'));out.push(list)}
- if(news&&r.holds.length)out.push(el('h3','This one waits for your yes'),...r.holds.map(h=>el('p',HOLDS[h])))
+ if(news&&r.holds.length)out.push(el('h3',r.again&&!d.pull?'Not installed yet: it needs one more yes':'This one waits for your yes'),...(r.again&&!d.pull?[el('p','You asked for an update at '+moment(r.again)+'. Nothing was installed, because it also needs your yes to this:')]:[]),...r.holds.map(h=>el('p',HOLDS[h])))
+ else if(news&&r.again&&!d.pull&&!busy)out.push(el('p','You asked for an update at '+moment(r.again)+'. Nothing was installed, because it needed one more yes. There is a newer version since.'))
  const running=d.waits.filter(w=>RUNNING.includes(w))
  if(d.pull&&r.step!=='switching'){
   const first=[...(r.checks==='passed'||!news?[]:['GitHub’s checks to pass']),...running.map(w=>WAITS[w])]
