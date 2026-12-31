@@ -72,3 +72,31 @@
 6. GATE-6. A stand-in on a network that leads elsewhere is refused. A gateway does not believe a stand-in that shows another certificate than the one named for it. Test: atlas/test_gate.py.
 
 **Rollback target.** Revert the implementation commits. No stored data changes.
+
+## GATE-01 v3
+
+30 December 2026. The second reader, Claude Opus 5.6, checked the fixes at commit 7168430 and found that two claims of version 2 did not hold in the build, and one new slip. Version 3 replaces those claims with rules that hold and closes the slip. Everything else is as in versions 1 and 2. Owner acceptance is pending.
+
+**Changed rules**
+
+- While real providers are switched off, a gateway takes only a made-up sign-in, one that begins with `made-up-`. Both the worker and the gateway itself refuse another. This replaces the claim of version 2 that no setting can point a gateway at a real provider. The reader showed that a proxy on the computer itself can pass a stand-in's requests on, whatever its network. A real provider would not take a made-up sign-in, so nothing real can leak that way. The network that leads nowhere else and the stand-in's own certificate stay. They keep a test from reaching outside by mistake.
+- The reader checks every part of every message against the kinds it knows: words, pictures and documents as their own bytes, and what the program's own tools were asked and answered. The instructions at the top of a request may hold only words. This replaces the sentence of version 2 that a new kind of content inside a message would pass. The reader showed one that exists today: a tool of the provider's, brought in inside a message.
+- Headers that begin with `anthropic-` are taken off a request, but for the two that name the version and the features asked for. So a request cannot name another workspace or another payer in a header.
+- A model's name must be a plain one, and whatever a program makes a gateway say reaches the job's log as one line of ordinary characters. The slip was a name that kept the job from being recorded.
+- The file with the sign-in may not be a link to another file.
+- A gateway that went before its command ended is said in the log, also when it went in the last moment.
+
+**What stays open.** The reader does not judge which features a request asks for in its header, only the parts of the request that would use them. A check of a job gets a gateway, but what its gateway allowed and refused is not written down yet. Requests are not limited by model or by the allowance they use. Switching a real provider on now means taking out two rules in atlas/gate.py and the one in atlas/providers.py, in one reviewed change with Cole's written yes.
+
+**Starting point.** Code: 7168430.
+
+**Affected files.** As version 1.
+
+1. GATE-1. A program in a sandbox with a gateway gets an answer from the provider, the request arrives with the real sign-in, and a whole job passes that way. The same program without a gateway reaches nobody. Test: atlas/test_gate.py.
+2. GATE-2. A hostile program finds the placeholder and never the sign-in or the gateway's key: not in its settings, its files, the shared folder or what comes back. It cannot change the shared folder. Another site, a bare address, the stand-in itself, another path, a path under an allowed one, another spelling of a path, another method, a request that asks for an echo and a request without encryption are each refused. A key it adds itself does not arrive. After its share of requests the rest are refused. Test: atlas/test_gate.py.
+3. GATE-3. The gateway is gone after the command, after a stop and after a killed worker, and its folder with it or at the next worker's clearing. A job is not released while its gateway remains. The test of the work finds no gateway, no proxy and no network. The sign-in is in no log, no record of the job and no description of either container, and the gateway's container is held as tightly as a sandbox. Test: atlas/test_gate.py. What a program makes the gateway say reaches the log as plain single lines.
+4. GATE-4. A missing image, a missing or badly kept sign-in, a stand-in that does not answer, a network that leads elsewhere and a gateway asked for without a sandbox each end the worker before it claims anything. Test: atlas/test_gate.py.
+5. GATE-5. A request that asks the provider to call another server, to fetch an address or a stored file, or to run a tool on its side is refused, also when the tool comes inside a message. So is one that is too long, is not what the provider takes, names one thing twice, or holds a part or a kind of content the reader does not know. A request with only the program's own tools goes out, without a header that names another workspace or payer. The log holds the size and the model of what was read. Test: atlas/test_gate.py.
+6. GATE-6. A sign-in that is not made up is refused by the worker and by the gateway. A stand-in on a network that leads elsewhere is refused. The proxy believes none of the certificates that come with it, only the one named for its stand-in. Test: atlas/test_gate.py.
+
+**Rollback target.** Revert the implementation commits. No stored data changes.
