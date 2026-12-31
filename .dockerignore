@@ -11,6 +11,8 @@
 !atlas/adapters/jobsearch/example_searches.json
 !atlas/adapters/jobsearch/synthetic_jobs.json
 !atlas/adapters/jobsearch/example_settings.json
+!atlas/gate/package.json
+!atlas/gate/package-lock.json
 !bridge/bridge.py
 !bridge/sample-GigCheck-shifts.csv
 !finance/finance.py

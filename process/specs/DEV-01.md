@@ -86,7 +86,7 @@ Prices and rules change. [GitHub's billing page](https://docs.github.com/en/bill
 
 ### Still missing before an agent can build a real project
 
-- The sandbox has no network, so a real AI cannot work in it. It needs a gateway to that one provider and a sign-in that a hostile job cannot carry off. Both need their own spec.
+- The sandbox has no network, so a real AI works in it only through the gateway to its one provider, which keeps the sign-in outside ([GATE-01](GATE-01.md), built with a stand-in provider on 30 December 2026). A real provider still needs the owner's yes.
 - The loop accepts only throwaway repositories without a link to GitHub. That stays. The helper makes the copy and takes the result out.
 - One test command and one repository are given when the loop starts. Several projects need them per job, from a list that only the owner changes.
 

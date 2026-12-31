@@ -54,6 +54,7 @@ SPECS = {
     'process/specs/OWN-03.md': ('ebaecbf3a576', 'OWN-03 v1', {'OWN-9','OWN-10','OWN-11','OWN-12'}),
     'process/specs/OWN-04.md': ('ebaecbf3a576', 'OWN-04 v1', {'OWN-13','OWN-14','OWN-15'}),
     'process/specs/BOX-01.md': ('ebaecbf3a576', 'BOX-01 v1', {'BOX-1','BOX-2','BOX-3','BOX-4'}),
+    'process/specs/GATE-01.md': ('df5bd388be83', 'GATE-01 v3', {'GATE-1','GATE-2','GATE-3','GATE-4','GATE-5','GATE-6'}),
     'process/specs/FIN-01.md': ('ebaecbf3a576', 'FIN-01 v2', {'LEDGER-1','LEDGER-2','LEDGER-3','LEDGER-4','LEDGER-5','LEDGER-6','LEDGER-7','LEDGER-8'}),
     'process/specs/FIN-02.md': ('ebaecbf3a576', 'FIN-02 v1', {'SUM-1','SUM-2','SUM-3','SUM-4','SUM-5','SUM-6','SUM-7','SUM-8'}),
     'process/specs/FIN-04.md': ('de8945af62fd', 'FIN-04 v1', {'PLANPAGE-1','PLANPAGE-2','PLANPAGE-3','PLANPAGE-4','PLANPAGE-5','PLANPAGE-6'}),

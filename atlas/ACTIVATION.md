@@ -32,7 +32,11 @@ Provider facts below were read on 28 December 2026 from the linked pages. They c
 - [ ] It is known what the program does with signs such as `@file` or a leading `/` inside a prompt. Some programs read a file or run a built-in command for them.
 - [ ] A stop during a check has been tried. The loop keeps the verdict and sends it when work resumes. If the loop itself is ended meanwhile, or another loop took the check over because the stop outlasted its time limit, the check is done and paid for again.
 - [ ] The loop runs with `--box`, never `--no-box`, and atlas/test_box.py has passed on the computer it runs on (BOX-01). The owner's token is never set where the loop runs.
-- [ ] The sandbox has no network, so a real AI cannot work in it yet. It needs a gateway that reaches that one provider and nothing else, and a way to sign in that a hostile job cannot carry off. Both need their own spec.
+- [ ] The sandbox has no network. A real program reaches its provider only through the gateway ([GATE-01](../process/specs/GATE-01.md)), which puts the sign-in on each request outside the sandbox. atlas/test_gate.py has passed on the computer it runs on, with the stand-in provider.
+- [ ] The sign-in for the gateway is a file with the provider's name, alone in a folder outside every repository that only the person running the worker can read. `ATLAS_GATE_KEYS` names the folder. The sign-in is in no other setting of that computer.
+- [ ] Allowing a real provider through the gateway is the same reviewed code change as allowing its program: atlas/gate.py stops asking for a stand-in and a made-up sign-in for that provider and names the network its gateway may use, beside the line in atlas/providers.py, with Cole's written yes. The change gets a second reader, because it decides where a sign-in may go.
+- [ ] The first supervised run has shown what the gateway cannot show with a stand-in: that the program accepts the placeholder, that its output says the subscription paid, which requests it sends that the gateway refuses, and that a long answer arrives whole.
+- [ ] The person knows what the gateway does not limit: it counts requests, 400 for each command of a job, not the allowance they use, and it writes down the model without choosing it. It reads what a request asks the provider to do, not what the request says, so whatever the job's files hold can reach the provider's account. The fuel gauge and the time limit of a job cover that.
 - [ ] The person knows what a sandbox does not cover: an accepted change is as good or bad as its review, and a container shares its kernel with the other containers of the same Docker.
 - [ ] The emergency stop below has been tried during that run.
 
@@ -47,6 +51,10 @@ Provider facts below were read on 28 December 2026 from the linked pages. They c
 
 - [ ] The help page still says plan sign-ins cover `claude -p`.
 - [ ] `claude auth status` names the subscription, not a key.
+- [ ] The sign-in for the gateway was made with `claude setup-token`. It lasts a year, is tied to the subscription and is shown once ([authentication](https://code.claude.com/docs/en/authentication), read 30 December 2026). It goes into the gateway's file and nowhere else. Revoke it in the account's settings when the trial ends.
+- [ ] Only `api.anthropic.com` is let through, for `POST /v1/messages` and `POST /v1/messages/count_tokens` and nothing under them ([network](https://code.claude.com/docs/en/network-config), read 30 December 2026). Sign-in, updates and extra reporting go to other addresses and stay blocked. A request that asks Anthropic to search or fetch the web, call another server or run a tool on its side is refused, so the program's own web tools will not work in a job. Never tried with a real program.
+- [ ] Before the run, what a request may hold was compared with Anthropic's [messages reference](https://platform.claude.com/docs/en/api/messages) again. `anthropic_messages` in atlas/gatekeeper.py refuses each part that asks for more than an answer, and `KNOWN` and `FIELDS` name only parts that someone has looked at. The reader checks which parts and fields a request has, not the shape of every value inside a field. The second reader found no documented value that asks for more than an answer. Requiring plain text where the reference does is a cheap hardening to do first.
+- [ ] It is decided which models a job may ask for. The gateway writes the model down and does not limit it, and Anthropic's [model page](https://code.claude.com/docs/en/model-config) says some models can be billed to usage credits on some plans. Credits are off in the account, and the gateway refuses the fast speed, which is paid for apart.
 
 ## Codex
 
