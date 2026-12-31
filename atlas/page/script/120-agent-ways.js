@@ -139,14 +139,14 @@ function asked(x){const m=crew.ways?.id===x.agent&&crew.ways.versions?.find(v=>v
 function jobState(t){
  const me=overview.identity.scopes.includes('owner')?'you':'the owner',gone=(t.blocked_by||[]).filter(id=>crew.tasks.find(x=>x.id===id)?.status==='cancelled')
  if(t.held)return ['on hold, needs '+me,true,t.held]
- if(t.status==='review')return t.needs_review&&t.review!=='approved'?['waits for a check',false,'The last try passed. Someone else has to check it before it can be accepted']:['waits for '+me,true,'The last try passed. Accept it or cancel it']
+ if(t.status==='review')return t.needs_review&&t.review!=='approved'?['waits for a check',false,'The last try passed. Someone else has to check it before it can be accepted']:['waits for '+me,true,'The last try passed. Accept it, send it back or cancel it']
  if(t.status==='running')return ['running',false]
  if(t.waits)return ['held back',false,t.waits]
  if(gone.length)return ['cannot start, needs '+me,true,'It waits for '+gone[0]+', which was cancelled']
  if(t.max_attempts!=null&&t.attempts>=t.max_attempts)return ['out of tries, needs '+me,true,many(t.attempts,'try','tries')+' used. Allow one more or cancel it']
  if(t.missing?.length)return ['cannot start there, needs '+me,true,t.missing.map(m=>'On the computer of '+m.worker+': '+m.why).join('. ')]
  if(t.blocked_by?.length)return ['waits for another job',false,'It waits for '+t.blocked_by.join(', ')]
- if(t.status==='failed')return [t.review==='changes'?'sent back by the checker':'last try failed',false,'It can be tried again'+(t.retry_at*1000>Date.now()?' after '+moment(t.retry_at):'')+(t.max_attempts==null?'':'. '+many(t.max_attempts-t.attempts,'try','tries')+' left')]
+ if(t.status==='failed')return [t.sent_back?'sent back by '+me:t.review==='changes'?'sent back by the checker':'last try failed',false,'It can be tried again'+(t.retry_at*1000>Date.now()?' after '+moment(t.retry_at):'')+(t.max_attempts==null?'':'. '+many(t.max_attempts-t.attempts,'try','tries')+' left')]
  return [t.status==='ready'?'not started':t.status,false]
 }
 // The tasks in Work: what needs the owner first, then what is still open, then the closed ones. The newest comes first in each.
@@ -158,11 +158,23 @@ function taskRow(t,from=overview){
  const [state,,why]=jobState(t),last=from.attempts.filter(a=>a.task===t.id).at(-1)
  return item(t.title,state,why&&why+'.',last?'Last try '+(last.recorded_at?moment(last.recorded_at):'at an unknown time')+': '+last.evidence:'Not tried yet.',t.id+' · revision '+t.revision)
 }
+// The owner's own words on a result, which the next try is told (LINE-02). One form for each try and place, so that what is typed
+// outlives a check and never goes on about another try.
+const backForms=new Map(),ownerWords=a=>{const p=el('p',(overview.identity.scopes.includes('owner')?'You':'The owner')+' sent attempt '+a.number+' back: '+seenAs(a.sent_back));p.className='owner-words';return p}
+function sendBack(t,place){
+ const key=place+' '+t.id+' '+t.attempts,held=backForms.get(key);if(held){held.t=t;return held.box}
+ const box=el('details',''),head=el('summary','Send '+t.id+' back'),label=el('label','What should be different'),words=el('textarea',''),f={t,box}
+ head.key='send back '+t.id;words.className='field';words.rows=3;words.maxLength=1000;words.key='words '+t.id;label.append(words)
+ const go=action('Send it back with these words',async()=>{if(!words.value.trim())throw Error('Say what should be different.');await api('tasks/'+t.id+'/send-back',{revision:f.t.revision,words:words.value});backForms.delete(key)});go.key=t.id+' send back'
+ box.className='sendback';box.append(head,el('p','The next try is told your words and sees what was made. It uses one of the tries that are left.'),label,go)
+ backForms.set(key,f);return box
+}
 // What the owner can decide about a job that waits for them. Used where Work is hidden, so the decision is never out of reach.
 function deciding(t){
- if(!overview.identity.scopes.includes('owner')||overview.controls?.stopped||!jobState(t)[1])return []
+ if(!overview.identity.scopes.includes('owner')||overview.controls?.stopped)return []
+ if(!jobState(t)[1])return t.status==='review'?[sendBack(t,'agents')]:[]      // its check is still to come, and the owner may be first
  const post=(path,more)=>()=>api('tasks/'+t.id+'/'+path,{revision:t.revision,...more}),press=(text,work)=>{const n=action(text,work);n.key=t.id+' '+text;return n},stop=press('Cancel task',post('cancel'));stop.className=''
- return [...(t.status==='review'?[press('Accept reviewed result',post('accept'))]:[]),...(t.held&&t.status==='failed'?[press('Let it continue',post('continue'))]:[]),
+ return [...(t.status==='review'?[press('Accept reviewed result',post('accept')),sendBack(t,'agents')]:[]),...(t.held&&t.status==='failed'?[press('Let it continue',post('continue'))]:[]),
   ...(['ready','failed'].includes(t.status)&&t.max_attempts!=null&&t.attempts>=t.max_attempts&&t.max_attempts<20?[press('Allow one more attempt',post('limits',{max_attempts:t.max_attempts+1}))]:[]),stop]
 }
 // What is known of a provider's limit. Without a reading it stays unknown.
@@ -175,7 +187,7 @@ function runList(a){
   if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,(at(x)?moment(at(x)):'at an unknown time')+(x.real?' · real AI':' · pretend AI'))
   const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
   const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.verdict?'':x.simulated===0?' · real AI':' · pretend AI')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+(asked(x)?', asked for '+asked(x):'')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
-  if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20||overview.older_tasks&&mine.length?[el('p',overview.older_tasks?'Older ones are not listed here.':'And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
+  if(x.sent_back)n.append(ownerWords(x));if(x.has_result)n.append(resultView(x,isDesign(t)));return n}),...(mine.length>20||overview.older_tasks&&mine.length?[el('p',overview.older_tasks?'Older ones are not listed here.':'And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
  box.open=opened.has(key);box.ontoggle=()=>{if(box.isConnected)box.open?opened.add(key):opened.delete(key)}
  return box
 }

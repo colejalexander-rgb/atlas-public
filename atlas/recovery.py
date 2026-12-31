@@ -57,6 +57,7 @@ KEEP = dict(
     task_needs="Which task waits for which. It only holds work back",
     task_inputs="Which accepted results an attempt was made from. It only refuses work made from older ones",
     task_reviews="Dated verdicts on one attempt and commit",
+    task_returns="What the owner said about a try when sending it back. It is only shown and told to the next one",
     task_checks="When agents' checks ran. One still open only holds work back, and ends at its own limit",
     opinions="Second opinions and what they said. They change no task, and every agent is off in the copy",
     agent_versions="Written instructions, each with its date. Every agent is off in the copy",

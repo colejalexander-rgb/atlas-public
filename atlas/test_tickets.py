@@ -1,6 +1,6 @@
 """OWNER-01, POWN-6 and 7: what a Product Owner proposes and what the owner makes of it. Every record is made up."""
 import json, unittest
-import briefs, core, tickets
+import briefs, core, isolated, tickets
 from test_owners import A, DAY, Case, answer, ticket
 
 class Tickets(Case):
@@ -50,5 +50,30 @@ class Tickets(Case):
     def test_the_longest_ticket_fits_a_job(self):
         long = "ä"*1000; seq, = self.propose(ticket(title="t"*150,notice=long,today=long,checks=["c"*500]*5,unchanged=long)); self.assertLess(len(self.get("owner",f"tasks/{self.approve(seq)['task']}/details")["details"]),8000)
     def test_a_ticket_with_nothing_to_see(self): self.clock += 7*DAY; self.run_once(answer(tickets=[ticket(title="\u200b\u200b")])); self.assertEqual([],self.all()["waiting"])
+    # LINE-02, DESIGN-1
+    def designed(self,seq,code=200,**more): return self.approve(seq,code,**{**dict(architect="arch",design_test="design"),**more})
+    def jobs(self): return {t["id"]:t for t in self.get("owner","overview")["tasks"]}
+    def test_a_design_first_makes_both_jobs_at_once(self):
+        self.ok("owner","crew",id="arch",name="Arch",duty="x",part="staff",provider="claude"); seq, = self.propose(ticket(size="large")); id = f"ticket-{seq}"; n = self.revision(seq)
+        one = self.designed(seq,rid="same"); self.assertEqual(one,self.designed(seq,rid="same",revision=n)); self.assertIn("approved already",self.designed(seq,409)); self.assertEqual((id,id+"-design"),(one["task"],one["design"])); jobs = self.jobs(); self.assertEqual({id,id+"-design"},set(jobs)); plan,build = jobs[id+"-design"],jobs[id]; at = f"process/designs/{id}-design.md"
+        self.assertEqual(("arch","atlas","design",[],id,at,True,"Design: Show the age"),tuple(plan[k] for k in ("agent","project","test","needs","workflow","output","needs_review","title")))
+        self.assertEqual(("dev","atlas","unit",[id+"-design"],[id+"-design"],id,None,True,"Show the age"),tuple(build[k] for k in ("agent","project","test","needs","blocked_by","workflow","output","needs_review","title")))
+        told = [self.get("owner",f"tasks/{x}/details")["details"] for x in (id+"-design",id)]
+        for x in told: self.assertIn(at,x); self.assertIn("1. Three days ago says 3 days",x)
+        self.assertIn("Change nothing else",told[0]); self.assertIn("It gives no permission",told[1]); self.assertEqual((at,None),(isolated.design(plan),isolated.design(build)))
+    def test_without_a_design_nothing_differs(self):
+        seq, = self.propose(ticket(size="large")); self.assertEqual({"ticket":seq,"state":"approved","task":f"ticket-{seq}"},self.approve(seq,rid="old")); t, = self.jobs().values(); self.assertEqual((None,None,[]),(t["workflow"],t["output"],t["needs"]))
+        said, = self.sql("SELECT payload FROM request_log WHERE request_id='old'")[0]; self.assertEqual({"action":f"ticket-approve:{seq}","input":dict(request_id="old",revision=1,agent="dev",project="atlas",test="unit")},json.loads(said),"a request that was stored before is still the same request")
+        self.assertEqual(tickets.written(ticket(size="large")),self.get("owner",f"tasks/{t['id']}/details")["details"])
+    def test_one_part_refused_makes_neither(self):
+        self.ok("owner","crew",id="arch",name="Arch",duty="x",part="staff",provider="claude"); seq, = self.propose(ticket()); bad, = self.propose(ticket(title="Made for Zebracorp"))
+        for code,more in ((422,dict(architect=None)),(422,dict(design_test=None)),(422,dict(design_test="../x")),(404,dict(architect="nobody")),(409,dict(architect=A)),(404,dict(agent="nobody")),(409,dict(agent=A)),(409,dict(revision=9))):
+            with self.subTest(more): self.designed(seq,code,**more); self.assertEqual({},self.jobs()); self.assertEqual([],self.sql("SELECT 1 FROM task_needs UNION ALL SELECT 1 FROM task_details")); self.assertEqual("proposed",self.all()["waiting"][0]["state"])
+        self.designed(bad,422); self.assertEqual({},self.jobs()); self.designed(seq)
+    def test_names_that_are_taken(self):
+        self.ok("owner","crew",id="arch",name="Arch",duty="x",part="staff",provider="claude"); seq, = self.propose(ticket()); id = f"ticket-{seq}"
+        self.ok("owner","tasks",id=id+"-design",title="Taken"); self.ok("owner","tasks",id="x",title="Taken",workflow=id+"-2"); one = self.designed(seq); self.assertEqual((id+"-3",id+"-3-design"),(one["task"],one["design"])); self.assertEqual([id+"-3-design"],self.jobs()[id+"-3"]["needs"])
+    def test_the_longest_ticket_fits_both_jobs(self):
+        self.ok("owner","crew",id="arch",name="Arch",duty="x",part="staff",provider="claude"); long = "ä"*1000; seq, = self.propose(ticket(title="t"*150,notice=long,today=long,checks=["c"*500]*5,unchanged=long)); self.designed(seq); self.assertEqual(2,len(self.jobs()))
 
 if __name__=="__main__": unittest.main()

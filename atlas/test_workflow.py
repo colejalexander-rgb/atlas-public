@@ -91,11 +91,15 @@ class HandedOn(unittest.TestCase):
         for name,data in files.items(): (self.repo/name).write_bytes(data)
         self.git("add","-A"); self.git("commit","-qm",id); commit = self.git("rev-parse","HEAD").strip(); diff = isolated.shown(self.repo,self.first,commit); self.git("checkout","-q",back)
         return dict(task=id,attempt=1,base=self.first,commit=commit,diff=diff,made_from=[])
-    def build(self,*inputs,workflow="w"): return isolated.build_on(self.repo,dict(workflow=workflow,inputs=list(inputs)),self.dir)
+    def build(self,*inputs,workflow="w",task="w"): return isolated.build_on(self.repo,dict(task=task,workflow=workflow,inputs=list(inputs)),self.dir)
     def test_exact_files_arrive_also_when_already_there(self):
         a,b = self.change("a",one=b"x\r\ny\r\n"),self.change("b",two=bytes(range(256))); self.build(a,b)
         self.assertEqual(((self.repo/"one").read_bytes(),(self.repo/"two").read_bytes()),(b"x\r\ny\r\n",bytes(range(256)))); self.build(a,b)      # the owner had merged them by then
         self.assertEqual(self.git("status","--porcelain"),"")
+    def test_no_build_without_the_file_of_its_design(self):
+        by_hand = dict(task="w-design",attempt=1,base=None,commit=None,diff=None,made_from=[])
+        with self.assertRaisesRegex(isolated.Unfit,"w-design was recorded by hand"): self.build(by_hand)
+        self.build(by_hand,task="other"); at = self.repo/"process/designs/w-design.md"; at.parent.mkdir(parents=True); at.write_text("# Merged"); self.git("add","-A"); self.git("commit","-qm","design"); self.build(by_hand)
     def test_changes_that_do_not_fit_are_refused_by_name(self):
         with self.assertRaisesRegex(isolated.Unfit,"change of b does not fit"): self.build(self.change("a",one=b"x\n"),self.change("b",one=b"y\n"))
     def test_only_the_accepted_change_itself_is_handed_on(self):

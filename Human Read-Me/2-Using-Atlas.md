@@ -56,7 +56,7 @@ Atlas finds jobs, helps you decide and keeps track. You send every application y
 - **Add a job** takes in one you found yourself.
 - **Settings** has everything you can change here: your limits, the drive to each town, local jobs, employers, hidden employers, searches, fetching, your answers, drafts and the **Product Owner**. Nothing counts until you press **Save**.
 
-**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check compares words and can miss things, so read every part. Atlas never sends an application.
+**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check compares words and can miss things, so read every part. Once drafts are on, the agents' loop on your computer fetches the draft you asked for. If it could not reach Claude, the draft keeps waiting and says why. Atlas never sends an application.
 
 Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Employers on Workday refuse Atlas, so your older app still reads those. What you decide in Atlas does not go back to the older app. If both changed, Atlas keeps yours and shows both.
 
@@ -84,6 +84,8 @@ An agent is a helper inside Atlas with one job. All of them run a **pretend AI**
 
 - **By topic** shows each agent beside the app it works on: what it does now, what is next and what stops it.
 - Press an agent to switch it on or off, read its runs, change it or give it a job. A finished job waits for you.
+- **Send it back** at a finished job tells the next try, in your words, what should be different.
+- When you approve a large ticket, a Software Architect can write a design first. You read it as plain text, and nothing is built before you accept it. You add that agent yourself.
 - You can write how an agent works. A new version counts only after a trial that the checker approved. **Go back to the fixed words** undoes it.
 - **Advisors** answer a hard question. They are off, and nothing acts on an answer.
 

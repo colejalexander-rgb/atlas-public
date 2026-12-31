@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: off. Waits for the loop's step for drafts, the first real job and the owner's yes.*
+*State: off. Waits for the owner's yes.*
 
 ## JOB-25 v1
 

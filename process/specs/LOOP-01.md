@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: practice. Waits for the owner's written yes and a reviewed change before it starts a real AI.*
+*State: installed.*
 
 ## LOOP-01 v1
 

@@ -24,7 +24,7 @@ OLD = 7*86400                       # an older copy goes after this long, once a
 def unit(*names): return ["python3","-B","-m","unittest","discover","-s","atlas","-p",*names]
 # What a job for the project Atlas may name, and what no job may change: the tests and what runs them, the rules, and all that keeps an agent in.
 ATLAS = {"from":"https://github.com/colejalexander-rgb/atlas-public.git","branch":"main","folder":str(WORK/"copies"),
-    "tests":{"jobs":unit("test_job*.py"),"money":unit("test_ledger*.py"),"core":unit("test_core*.py"),"page":unit("test_page*.py"),"cards":unit("test_s*.py"),"team":unit("test_crew*.py")},
+    "tests":{"jobs":unit("test_job*.py"),"money":unit("test_ledger*.py"),"core":unit("test_core*.py"),"page":unit("test_page*.py"),"cards":unit("test_s*.py"),"team":unit("test_crew*.py"),"design":unit("test_design*.py")},
     "named":["test_*","smoke_*.py","*.Dockerfile","Dockerfile","compose*","AGENTS.md","CLAUDE.md","*requirements*"],
     "protect":[".github",".dockerignore",".gitattributes","verify.py","process","install","linux","atlas/box-claude","atlas/gate",*(f"atlas/{n}.py" for n in ("api_case","browser_case","isolation","settings","agents","agents_home","agents-start","asking","box","checker","gate","gate_relay","gatekeeper","isolated","loop","proof","projects_here","providers","reading","screen","ways","worker","acceptance","agents_signin","recovery","sample_work","trial","follow"))]}
 

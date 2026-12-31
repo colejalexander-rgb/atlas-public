@@ -8,7 +8,7 @@ This page says how far Atlas is, what waits for you and what comes next. The ful
 
 - Atlas has run on your desktop since the end of December 2026 and updates itself.
 - Finance, Job Search and Burble show your own records or live data.
-- No older app is replaced. No home device is connected. Claude did one trial job, started by hand.
+- No older app is replaced. No home device is connected. Two agents work with the real Claude since 31 December 2026, on small jobs you decide about.
 - Tests with made-up data run on every change. A second Claude session reads each large one. No other AI has reviewed today's code.
 
 ## Waiting for you
@@ -28,11 +28,9 @@ Nothing here is urgent.
 | What | What it needs |
 |---|---|
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) on the Network page | A key |
-| [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | Your yes |
 | Surplus auctions, under Income experiments | A free key, typed into its page |
-| Agents with the real Claude | About half an hour at the desktop, with your sign-in and yes ([steps](../HOST.md#15-let-agents-work-with-claude)) |
 | The two advisors | A sign-in and your yes |
-| Drafts for applications and the weekly look at your job search | One more step in Atlas, after agents run |
+| Drafts for applications and the weekly look at your job search | Your yes |
 | Chat with ChatGPT | A sign-in |
 
 Set aside by you: the encrypted copy in Google Drive, GigCheck and Pi-hole.

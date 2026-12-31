@@ -1,5 +1,5 @@
 """Every section, at phone to desktop width, in both themes: it fits, it is readable, and the keyboard reaches it."""
-import os, sys, tempfile
+import os, re, sys, tempfile
 from playwright.sync_api import TimeoutError, sync_playwright
 import acceptance
 from browser_case import CHECK, LISTS, PATIENCE, tab, open_app
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as d:
             press("Work"); page.get_by_text("Create sample task").press("Enter"); page.get_by_text("Record sample pass").press("Enter")
             page.get_by_text("Accept reviewed result").wait_for()
             if not lands(page,"n!==document.body"): found.append("keyboard: focus is lost after an action")
-            press("Development"); page.get_by_text("Choose the projects").press("Enter"); page.get_by_text("Add sample changes").press("Enter"); page.locator(".change summary",has_text="Remember the last filter").press("Enter"); page.get_by_text("Add the JOB-02 sample").press("Enter"); page.locator("#ws-content summary",has_text="JOB-02").press("Enter"); page.get_by_text("What blocks completion").wait_for()
+            press("Development"); page.get_by_text("Choose the projects").press("Enter"); page.get_by_text("Add sample changes").press("Enter"); page.locator(".change summary",has_text="Remember the last filter").press("Enter"); page.get_by_text("Add the JOB-02 sample").press("Enter"); page.locator("#ws-content summary",has_text=re.compile("JOB-02")).press("Enter"); page.get_by_text("What blocks completion").wait_for()
             press("Services"); page.get_by_text("Add sample services").press("Enter"); page.locator(".service summary",has_text="Sample GigCheck").press("Enter"); page.get_by_text("History of Sample GigCheck").press("Enter"); page.get_by_text("Day by day (UTC)").wait_for(); page.get_by_text("Add or change a service").press("Enter")
             press("Apps"); page.locator("#apps").wait_for(state="attached")
             if page.evaluate(FOCUS)["text"]!="Apps": found.append("keyboard: focus leaves the section button after choosing it")

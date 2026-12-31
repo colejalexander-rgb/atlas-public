@@ -24,7 +24,7 @@ ELSEWHERE_LINKS = "template/files/"
 # Buttons of GitHub, Docker and Windows that the guides name.
 ELSEWHERE = {"Create a merge commit","Pull requests","pencil","Commit changes","Create a new branch","Propose changes","Create pull request","Download ZIP","Download raw file"}
 # Files that exist on the owner's computer or in another repository, named on purpose.
-AWAY = {"relay/home-evidence.md","config/profile.example.yaml","burble/dropzones.json","finance/owner.json","tools/private.py","process/handoffs/ID.md","process/specs/ID.md"}
+AWAY = {"relay/home-evidence.md","config/profile.example.yaml","burble/dropzones.json","finance/owner.json","tools/private.py","process/handoffs/ID.md","process/specs/ID.md","process/designs/ID.md"}
 # Words allowed in a document. A new one gets USUAL. Raise a number only with a reason in the pull request.
 USUAL = 1200
 LIMITS = {   # one per line, so that two branches can each change theirs

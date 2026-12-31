@@ -166,7 +166,7 @@ class Looping(Looped):
         r = self.get("owner","owners/runs/1"); self.assertEqual(("done",True,"Pretend work. I was given 1 records and looked at none of them."),(r["state"],r["simulated"],r["note"])); self.assertEqual(seen["told"],r["about"]+"\n\n"+r["text"]); self.assertEqual("",seen["cmd"][seen["cmd"].index("--tools")+1]); self.assertEqual("medium",seen["cmd"][seen["cmd"].index("--effort")+1])
         self.assertEqual("wait",self.turn()[0]); self.clock += 7*DAY; self.turn(); self.assertEqual("Show how old a posting is",self.get("owner",f"tickets?agent={A}")["waiting"][0]["title"])
     def test_a_text_that_was_not_handed_out_is_no_run(self):
-        real = self.s.call; self.s.call = lambda path,*a,**k:(409,dict(detail="No")) if "/sent?" in path else real(path,*a,**k); self.turn(); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.s.call = real; self.loop.due = 0; self.assertEqual("wait",self.turn()[0]); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs"),"It tries again at once"); self.loop.rest = 0; self.turn(); self.assertEqual("done",self.last()["state"])
+        real = self.s.call; self.s.call = lambda path,*a,**k:(409,dict(detail="No")) if "/sent?" in path else real(path,*a,**k); self.turn(); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.s.call = real; self.loop.due = 0; self.assertEqual("wait",self.turn()[0]); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs"),"It tries again at once"); self.loop.rest.clear(); self.turn(); self.assertEqual("done",self.last()["state"])
     def test_an_odd_model_name_does_not_cost_the_answer(self):
         for told,kept in (("claude-x[1m]","unknown"),(None,"unknown"),("claude-x","claude-x")):
             real = asking.PROVIDERS["claude"].read

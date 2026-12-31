@@ -26,7 +26,7 @@ function numberSpot([x1,y1],[x2,y2],taken,at,chip){
 function redraw(box,parts){
  const held=box.contains?.(document.activeElement)&&document.activeElement.key
  box.replaceChildren(...parts)
- if(held)([...box.querySelectorAll('button,h3,summary')].find(n=>n.key===held)||(held==='Show older messages'&&[...box.querySelectorAll('button')].find(n=>n.key.startsWith('about ')))||talkBox.firstChild||$('#tabs')).focus({preventScroll:true})
+ if(held)([...box.querySelectorAll('button,h3,summary,textarea')].find(n=>n.key===held)||(held==='Show older messages'&&[...box.querySelectorAll('button')].find(n=>n.key.startsWith('about ')))||talkBox.firstChild||$('#tabs')).focus({preventScroll:true})
 }
 // The map's answer is the newest word on the agents themselves.
 // Typing in the search uses the last answer, which is a second old at most.

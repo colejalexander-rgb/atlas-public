@@ -3,7 +3,7 @@ import contextlib, http.client, json, os, shutil, signal, sqlite3, subprocess, s
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
-import agents, controls, loop, projects_here, providers, sample_work, ways
+import acceptance, agents, agents_home, controls, isolated, loop, projects_here, providers, sample_work, ways
 
 HERE = Path(__file__).parent
 class Picking(ApiCase):
@@ -270,6 +270,30 @@ class Running(unittest.TestCase):
                  patch.object(loop,"pick",lambda *a:("work",dict(id="a",revision=1),dict(id="b",name="B",runs_on="claude",provider="claude"),"")), patch.object(subprocess.Popen,"communicate",told):
                 with self.assertRaises(SystemExit): it.turn()
             self.assertIsNotNone(made[0].poll()); made[0].stdout.close()
+    # LINE-02, DESIGN-2. The approval, the loop and Git are real. Only the AI is pretend.
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_a_design_goes_first_and_the_work_is_built_on_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d); repo = sample_work.make(d/"one"); (repo/"atlas").mkdir(); (repo/"process").mkdir(); shutil.copy(HERE/"test_design.py",repo/"atlas"); (repo/"process"/"keep").write_text("x"); isolated.git(repo,"add","."); isolated.git(repo,"commit","-qm","x"); at = "process/designs/ticket-1-design.md"
+            seen = f"import unittest,followup\nclass T(unittest.TestCase):\n def test(self):\n  self.assertIn('# Pretend design',open('{at}').read()); s = []; followup.add(s,'a'); followup.add(s,'a'); self.assertEqual(s,['a'])\nunittest.main()"
+            (d/"projects.json").write_text(json.dumps({"one":{"from":str(repo),"folder":str(d/"copies"),"tests":{"unit":[sys.executable,"-B","-c",seen],"design":agents_home.ATLAS["tests"]["design"]},"protect":["process","atlas"]}})); (d/"words").write_text("Zebracorp\n"); (d/"atlas").mkdir(); serve = acceptance.serve
+            with patch.object(acceptance,"serve",lambda folder,env,port=0:serve(folder,{**env,"ATLAS_PRIVATE_WORDS":str(d/"words")},port)): g = agents.Stage(d/"atlas")
+            try:
+                with patch.dict(os.environ,ATLAS_PROJECTS=str(d/"projects.json")):
+                    projects_here.refresh("one"); copy = projects_here.find("one","unit")[0].copy; g.s.ok("providers/codex/switch",dict(revision=1,enabled=True))
+                    for id,provider in (("builder","claude"),("architect","claude"),("checker","codex")): g.s.ok("crew",dict(id=id,name=id.title(),duty="x",part="staff",provider=provider)); g.s.ok(f"crew/{id}/switch",dict(revision=1,enabled=True))
+                    with contextlib.closing(sqlite3.connect(d/"atlas"/"atlas.db")) as db, db: db.execute("INSERT INTO tickets(agent,run,revision,body,state,at) VALUES('po',1,1,?,'proposed',1)",(json.dumps(dict(title="Show the age",notice="a",today="b",checks=["c","e"],unchanged="f",size="large")),))
+                    g.s.ok("tickets/1/approve",dict(revision=1,agent="builder",project="one",test="unit",architect="architect",design_test="design")); l = loop.Loop(g.s,None,g.worker,g.reviewer,["corrected"]); task = lambda id:next(t for t in g.s.ok("overview")["tasks"] if t["id"]==id)
+                    post = lambda id,what,**more:g.s.ok(f"tasks/{id}/{what}",dict(revision=task(id)["revision"],**more)); claim = lambda:g.s.call("workers/claim",dict(task_id="ticket-1",revision=task("ticket-1")["revision"],brief=task("ticket-1")["brief"],adapter="claude",agent="builder"),token=g.worker)
+                    self.assertEqual(["work","review"],[l.turn()[0] for _ in range(2)]); o = g.s.ok("overview"); self.assertEqual([("ticket-1-design","architect","passed")],[(a["task"],a["agent"],a["outcome"]) for a in o["attempts"]]); self.assertEqual("approved",task("ticket-1-design")["review"])
+                    what,why = l.turn(); self.assertEqual("wait",what); self.assertIn("Waiting for ticket-1-design",why); waits = lambda:self.assertIn("Waiting for ticket-1-design",str(claim())); waits()      # passed and approved is not accepted
+                    post("ticket-1-design","accept"); self.assertEqual("work",l.turn()[0]); a = next(a for a in g.s.ok("overview")["attempts"] if a["task"]=="ticket-1"); self.assertEqual(("ticket-1","builder","passed"),(a["task"],a["agent"],a["outcome"]),a)
+                    r,plan = g.s.ok("tasks/ticket-1/attempts/1/result"),g.s.ok("tasks/ticket-1-design/attempts/1/result"); self.assertEqual(isolated.git(copy,"show",plan["commit"]+":"+at),isolated.git(copy,"show",r["base"]+":"+at)); self.assertNotIn("Pretend design",r["diff"]); self.assertIn(f"in this folder as {at}",r["log"])
+                    self.assertEqual("review",l.turn()[0]); post("ticket-1","accept"); self.assertEqual(["ticket-1-design","ticket-1"],post("ticket-1-design","reopen")["again"]); t = task("ticket-1"); self.assertEqual(("ready",["ticket-1-design"]),(t["status"],t["blocked_by"])); waits()
+                    # The second design is sent back with words, and the third is what the work is built on.
+                    self.assertEqual(["work","review"],[l.turn()[0] for _ in range(2)]); post("ticket-1-design","send-back",words="Keep the order of the list."); waits(); self.assertEqual("work",l.turn()[0]); self.assertIn("own words:\\nKeep the order of the list.",g.s.ok("tasks/ticket-1-design/attempts/3/result")["log"])
+            finally: g.s.stop()
+
 
 class Reading(ApiCase):
     HARD = ("--dangerously-skip-permissions","$(touch /tmp/x); `id` && rm -rf .","Say \"one\"\nthen two\u202e\x00three","-p","{\"fake\": [\"x\"]}","Räume die Liste auf ✓","Fix the billing limit")
