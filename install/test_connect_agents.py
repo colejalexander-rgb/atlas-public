@@ -66,7 +66,7 @@ class Sitting(unittest.TestCase):
         env,ids = self.env.read_bytes(),self.it.atlas("identities"); self.docker.asked.clear(); self.asks.clear(); self.it.run()
         self.assertEqual((self.env.read_bytes(),self.it.atlas("identities"),self.see(),self.asks),(env,ids,s,[])); self.assertFalse([a for a in self.docker.asked if a[0]=="run" or a[:2]==("network","create")]); self.assertIn("switched on already",self.said[-1])
         # A restore signs them out: they get new names and the old ones stay out.
-        self.docker.signins = None; self.it.run(); self.assertEqual(self.names(),["agents-loop-2","agents-reviewer-2","agents-worker-2","allowance-reader-1"])
+        self.docker.signins = None; self.answers = ["yes"]; self.it.run(); self.assertTrue(self.see()["claude"]); self.assertEqual(self.names(),["agents-loop-2","agents-reviewer-2","agents-worker-2","allowance-reader-1"])
         self.said.clear(); self.it.look(); self.assertIn("running",self.said[0]); self.assertIn("nothing",self.said[0])
         self.it.off(); s = self.see(); self.assertFalse(s["claude"] or any(s["crew"].values())); self.assertEqual(self.names(),["allowance-reader-1"]); self.assertEqual(self.it.files(),["compose.yaml","compose.desktop.yaml"]); self.assertEqual((self.docker.up,self.docker.key,self.docker.net),(False,False,False)); self.it.off()
     def test_nothing_is_on_before_the_last_yes(self):
@@ -78,7 +78,22 @@ class Sitting(unittest.TestCase):
             self.answers = [answer]
             with patch.object(self.it,"atlas",watch): self.it.run()
             s = self.see(); self.assertEqual({k:s[k] for k in off},off); self.assertFalse(any(s["crew"].values())); self.assertEqual(len(self.asks),1); self.asks.clear(); self.assertIn("Nothing was switched on",self.said[-1])
-        self.assertIn("nothing real has run","".join(self.said)); self.said.clear(); self.it.look(); self.assertIn("Still switched off in Atlas: fuel/claude, crew/software-developer, crew/code-reviewer, providers/claude",self.said[0])
+        self.assertIn("nothing real runs","".join(self.said)); self.said.clear(); self.it.look(); self.assertIn("Still switched off in Atlas: fuel/claude, crew/software-developer, crew/code-reviewer, providers/claude",self.said[0])
+    def test_with_claude_on_already_nothing_real_starts_before_the_yes_and_the_question_names_all(self):
+        it = self.it; it.atlas("crew",dict(id="builder",name="Old Builder",duty="x",part="staff",provider="claude")); it.atlas("crew/builder/switch",dict(revision=1,enabled=True)); it.atlas("providers/claude/switch",dict(revision=1,enabled=True)); it.atlas("advisors/fable/switch",dict(revision=1,enabled=True,zone="UTC",agree=True))
+        real,seen = self.docker.__call__,[]
+        def watch(*a,**kw):
+            if a[0]=="run" or "signins.new" in " ".join(a): seen.append(self.see()["claude"])
+            return real(*a,**kw)
+        it.docker = watch; self.answers = [""]; it.run(); self.assertEqual(seen,[False,False]); self.assertFalse(self.see()["claude"]); self.assertIn("the Software Developer, the Code Reviewer, Old Builder and the advisor Fable",self.asks[0])
+        it.atlas("providers/claude/switch",dict(revision=next(p["revision"] for p in it.atlas("overview")["providers"] if p["name"]=="claude"),enabled=True)); self.answers = [""]; self.said.clear(); it.run(); self.assertNotIn("nothing real runs","".join(self.said),"the owner had switched it on")
+    def test_off_takes_the_sign_in_away_even_when_atlas_is_away(self):
+        self.it.run(); base,self.it.base = self.it.base,"http://127.0.0.1:1"
+        with self.assertRaisesRegex(c.Stop,"Atlas does not answer"): self.it.off()
+        self.assertEqual((self.docker.up,self.docker.key),(False,False)); self.assertNotIn(c.FILE,self.it.files()); self.it.base = base; self.it.off(); self.assertFalse(self.see()["claude"]); self.assertEqual(self.names(),["allowance-reader-1"])
+    def test_a_new_sign_in_when_the_old_one_no_longer_works(self):
+        with self.assertRaisesRegex(c.Stop,"not set up"): self.it.again()
+        self.it.run(); p = lambda:next(p for p in self.it.atlas("overview")["providers"] if p["name"]=="claude"); self.it.atlas("providers/claude/pause",dict(reason="billing",detail="Claude did not take the sign-in")); self.answers = ["yes"]; self.docker.asked.clear(); self.it.again(); self.assertEqual(len([a for a in self.docker.asked if a[0]=="run"]),1); self.assertIsNone(p()["paused"]); self.assertTrue(p()["enabled"])
     def test_each_missing_thing_stops_it_in_plain_words(self):
         def no(why):
             with self.assertRaisesRegex(c.Stop,why): self.it.run()

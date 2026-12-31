@@ -2,6 +2,7 @@
 
   python install/connect_agents.py             does what is still missing, step by step, and asks before it switches anything on
   python install/connect_agents.py --look      says what is there and what is missing, and changes nothing
+  python install/connect_agents.py --sign-in   makes Claude's sign-in for the loop again, when the old one no longer works
   python install/connect_agents.py --off       ends the loop, removes Claude's sign-in here and switches Claude and the two agents off
 
 Run it as the Windows user who runs Atlas. It can be run again at any time: what is there already is left as it is. It says each
@@ -111,6 +112,10 @@ class Setup:
         for part,scopes in SCOPES.items(): name,before = self.fresh("agents-"+part); made[part] = self.atlas("identities",dict(name=name,scopes=scopes))["token"]; old += before
         self.agents("sh","-c","umask 077 && cat > /work/signins.new && mv /work/signins.new /work/signins.json",input=json.dumps(made).encode())
         for name in old: self.atlas(f"identities/{name}/revoke",{})
+    def quiet(self):
+        """Claude goes off in Atlas before the loop gets anything it could work with, so that nothing real runs before the last yes."""
+        p = next(x for x in self.atlas("overview")["providers"] if x["name"]=="claude")
+        if p["enabled"]: self.say("Claude is switched off in Atlas until your last yes"); self.atlas("providers/claude/switch",dict(revision=p["revision"],enabled=False))
     def signin(self):
         self.say("Now Claude's sign-in for the loop. It can only ask Claude, and it stays in the loop's container.\nYour browser asks you to allow it, and shows a code to bring back here")
         self.docker("run","-it","--rm","--pull","never","--user","0","--cap-drop","ALL","--security-opt","no-new-privileges","--tmpfs","/tmp","-e","HOME=/tmp","-v",self.project()+"_agents-keys:/keys","--entrypoint","python3","atlas-box-claude","-B","-c",
@@ -170,12 +175,16 @@ class Setup:
     def on(self):
         out,d = self.switches()
         if not out: self.say("Everything is switched on already"); return
+        p = next(x for x in d["providers"] if x["name"]=="claude"); names = ["the "+a["name"] for a in CREW.values()]
+        # Whatever else is on for Claude works for real from the same moment.
+        names += [a["name"] for a in d["crew"] if a["id"] not in CREW and a["enabled"] and "claude" in (a["provider"],a["fallback"])]+["the advisor "+a["label"] for a in self.atlas("advisors")["advisors"] if a["name"]=="fable" and a["enabled"]]
+        whole = ", ".join(names[:-1])+" and "+names[-1]
         waiting = [t["title"] for t in d["tasks"] if t["agent"] and t["status"] in ("ready","failed","review")]; first = not any(t["id"]==FIRST["id"] for t in d["tasks"])
-        self.say("\nEverything is ready, and nothing real has run. After your yes the two agents work by themselves on jobs in Atlas, within your plan:\n"
+        self.say("\nEverything is ready."+("" if p["enabled"] else " Claude is still off, and nothing real runs.")+f" After your yes these work by themselves with the real Claude, within your plan: {whole}\n"
             f"  At least {KEEP['keep_early']}% of your week stays yours at first, {KEEP['keep_middle']}% in its last three days and {KEEP['keep_last']}% on the last day\n"
             "  Nothing they make goes anywhere until you take it over, and Stop all work in Atlas ends them at once\n"
             +(f"  The first job: {FIRST['title']}\n" if first else "")+(f"  These jobs wait already: {'; '.join(waiting[:5])}\n" if waiting else ""))
-        if not self.yes("Switch the Software Developer and the Code Reviewer on now?"): self.say("Nothing was switched on. Run this again when you want to"); return
+        if not self.yes(f"Switch on {whole} now?"): self.say("Nothing was switched on. Run this again when you want to"); return
         if first: self.atlas("tasks",dict(FIRST,trial=1))
         for path,body in out: self.atlas(path,body)
         self.say("They are on. Watch them in Atlas under Agents. `--off` takes everything back")
@@ -184,7 +193,7 @@ class Setup:
         if not (self.root/"atlas"/FILE).exists(): raise Stop("This version of Atlas does not have the loop's container yet. Update Atlas first")
         self.container(); s = self.settled()
         for what,do in (("signins",self.signins),("key",self.signin)):
-            if s["what"]==what: do(); s = self.settled()
+            if s["what"]==what: self.quiet(); do(); s = self.settled()
         if s["what"]=="signins" or s["what"]=="key": raise Stop(s["why"])
         self.crew(); self.allowance(); end = time.monotonic()+900
         while s["state"]!="running" and time.monotonic()<end: self.say(s["why"]); time.sleep(self.pause); s = self.settled()
@@ -194,22 +203,36 @@ class Setup:
         s = self.state(); out,_ = self.switches(); had = int(self.docker("info","--format","{{.MemTotal}}") or 0)
         self.say(f"Docker's memory: {had/2**30:.1f} GB{'' if had>=LEAST else ', too little: set 4 GB'}\nThe loop: {s['state']+', '+s['why'] if s else 'its container is not here'}\nStill switched off in Atlas: {', '.join(p.split('/switch')[0] for p,_ in out) or 'nothing'}")
     def off(self):
+        """Each part by itself, so that an Atlas that is away or a Docker that does not answer keeps nothing else in place."""
+        left = []
+        for do in (self.off_atlas,self.off_here,self.off_names):
+            try: do()
+            except Stop as e: left.append(str(e))
+        if left: raise Stop("Not everything could be taken back. "+". ".join(dict.fromkeys(left))+". Run this again")
+        self.say("The loop is gone, and so is Claude's sign-in here. To end that sign-in at Claude too, remove it in your account's settings on claude.ai.\nThe reader of your allowance stays: HOST.md section 14 says how to remove it. Results stay in Atlas")
+    def off_atlas(self):
         d = self.atlas("overview"); p = next(x for x in d["providers"] if x["name"]=="claude")
         if p["enabled"]: self.atlas("providers/claude/switch",dict(revision=p["revision"],enabled=False))
         for a in d["crew"]:
             if a["id"] in CREW and a["enabled"]: self.atlas(f"crew/{a['id']}/switch",dict(revision=a["revision"],enabled=False))
-        self.say("Claude and the two agents are switched off in Atlas"); project = self.project()
+        self.say("Claude and the two agents are switched off in Atlas")
+    def off_here(self):
+        project = self.project()
         if FILE in self.files(): self.docker("compose","rm","-s","-f","agents"); self.name([f for f in self.files() if f!=FILE])
         self.docker("volume","rm","-f",project+"_agents-keys"); self.docker("network","rm",NET,inside=True)
         for x in (self.docker("volume","ls","-q","--filter","label=atlas.gate=agent") or "").split(): self.docker("volume","rm",x,inside=True)      # the gateways' own small folders
+    def off_names(self):
         for part in SCOPES:
             for name in self.fresh("agents-"+part)[1]: self.atlas(f"identities/{name}/revoke",{})
-        self.say("The loop is gone, and so is Claude's sign-in here. To end that sign-in at Claude too, remove it in your account's settings on claude.ai.\nThe reader of your allowance stays: HOST.md section 14 says how to remove it. Results stay in Atlas")
+    def again(self):
+        if not self.state(): raise Stop("The loop is not set up on this computer yet. Run this without --sign-in")
+        self.signin(); p = next(x for x in self.atlas("overview")["providers"] if x["name"]=="claude")
+        if p["paused"] and self.yes(f"Atlas paused Claude: {p['detail']}. Let it go on now?"): self.atlas("providers/claude/resume",dict(revision=p["revision"]))
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); do = p.add_mutually_exclusive_group()
-    do.add_argument("--look",action="store_true"); do.add_argument("--off",action="store_true"); a = p.parse_args(argv); it = Setup()
-    try: (it.look if a.look else it.off if a.off else it.run)()
+    do.add_argument("--look",action="store_true"); do.add_argument("--off",action="store_true"); do.add_argument("--sign-in",action="store_true"); a = p.parse_args(argv); it = Setup()
+    try: (it.look if a.look else it.off if a.off else it.again if a.sign_in else it.run)()
     except Stop as e: sys.exit(f"\nStopped here: {e}.")
     except KeyboardInterrupt: sys.exit("\nStopped. Run it again to go on where it was")
 

@@ -26,6 +26,11 @@ class Adapters(unittest.TestCase):
         lines = '{"type":"system","subtype":"init","apiKeySource":"ANTHROPIC_API_KEY"}\n{"type":"result","is_error":false,"usage":{"input_tokens":1,"output_tokens":1}}'
         self.assertEqual(providers.PROVIDERS["claude"].read(0,lines).state,"billing")
         self.assertEqual(providers.PROVIDERS["claude"].read(0,lines.split("\n")[1]).state,"billing","No billing source given")
+    def test_a_sign_in_that_claude_refuses_pauses_and_says_so(self):
+        # What Claude Code 2.1.358 ends with when the gateway passes a 401 on.
+        lines = '{"type":"system","subtype":"init","apiKeySource":"none"}\n{"type":"result","subtype":"success","is_error":true,"api_error_status":401,"result":"Failed to authenticate. API Error: 401"}'
+        r = providers.PROVIDERS["claude"].read(1,lines); self.assertEqual(r.state,"billing"); self.assertIn("did not take the sign-in",r.detail)
+        self.assertEqual(providers.PROVIDERS["claude"].read(1,lines.replace("401","500")).state,"failed")
     def test_ordinary_failure_is_not_a_pause(self):
         self.assertEqual(providers.PROVIDERS["codex"].read(1,'{"type":"turn.failed","error":{"message":"stream disconnected"}}').state,"failed")
     def test_subscription_sign_in_only(self):

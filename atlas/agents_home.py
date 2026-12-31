@@ -26,7 +26,7 @@ def unit(*names): return ["python3","-B","-m","unittest","discover","-s","atlas"
 ATLAS = {"from":"https://github.com/colejalexander-rgb/atlas-public.git","branch":"main","folder":str(WORK/"copies"),
     "tests":{"jobs":unit("test_job*.py"),"money":unit("test_ledger*.py"),"core":unit("test_core*.py"),"page":unit("test_page*.py"),"cards":unit("test_s*.py"),"team":unit("test_crew*.py")},
     "named":["test_*","smoke_*.py","*.Dockerfile","Dockerfile","compose*","AGENTS.md","CLAUDE.md","*requirements*"],
-    "protect":[".github","process","install","linux","atlas/box-claude","atlas/gate",*(f"atlas/{n}.py" for n in ("api_case","browser_case","isolation","settings","agents","agents_home","agents-start","asking","box","checker","gate","gate_relay","gatekeeper","isolated","loop","proof","projects_here","providers","reading","screen","ways","worker"))]}
+    "protect":[".github",".dockerignore",".gitattributes","verify.py","process","install","linux","atlas/box-claude","atlas/gate",*(f"atlas/{n}.py" for n in ("api_case","browser_case","isolation","settings","agents","agents_home","agents-start","asking","box","checker","gate","gate_relay","gatekeeper","isolated","loop","proof","projects_here","providers","reading","screen","ways","worker","acceptance","agents_signin","recovery","sample_work","trial","follow"))]}
 
 class Missing(Exception):
     """What keeps the loop from running, in words for the owner. what: one word for it, for install/connect_agents.py. later: seconds before it is worth another try."""
@@ -70,7 +70,7 @@ def ready():
     """The loop's sign-ins, or Missing."""
     said = signins(); code = asked(said["loop"])
     if code==401: raise Missing("signins","Atlas no longer takes the loop's sign-ins, as after a restore. Run install/connect_agents.py again")
-    if code!=200: raise Missing("atlas","Atlas does not answer yet")
+    if code not in (200,403): raise Missing("atlas","Atlas does not answer yet")      # 403: the owner stopped all work. The loop then waits by itself and keeps what it has
     try: signed = gate.key("claude")
     except Off as e: raise Missing("key",f"{e}. Run install/connect_agents.py") from None
     if not re.fullmatch(gate.ROUTES["claude"].signs,signed): raise Missing("key","The sign-in for claude is not the kind a subscription gives. Run install/connect_agents.py")
@@ -89,13 +89,28 @@ def projects():
     except (projects_here.Unknown,isolated.Ended) as e:
         if "copy" in row: return str(e)      # the copy from before still does
         raise Missing("project",str(e),AGAIN) from None
-    tidy(made.copy)
+    gather(made.copy); tidy(made.copy)
+def newest():
+    """The copy that the next job begins in, or None."""
+    try: copy = projects_here.read()["atlas"].get("copy")
+    except (projects_here.Unknown,KeyError,AttributeError): return None
+    return Path(copy) if copy and Path(copy).is_dir() else None
+def older(at=Path("/opt/agents-start.py")):
+    """Whether the container was made with another starter than this version of Atlas has. An update of Atlas does not make it again."""
+    try: return at.read_bytes()!=(HERE/"agents-start.py").read_bytes()
+    except OSError: return False
+def gather(copy):
+    """Bring results along that an older copy got after the newest was made: a job that runs meanwhile still ends in the one it began in."""
+    git = isolated.git; names = lambda c:set(git(c,"for-each-ref","--format=%(refname)","refs/heads/atlas/").split()); held = names(copy)
+    for old in copy.parent.iterdir():
+        if old==copy or not (old/".git").is_dir(): continue
+        if new := sorted(names(old)-held): git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),*(f"{r}:{r}" for r in new)); held |= set(new)
 def tidy(copy):
     """Take away older copies that hold nothing the newest one lacks."""
     git = isolated.git; refs = lambda c:set(git(c,"for-each-ref","--format=%(refname) %(objectname)","refs/heads/atlas/").splitlines()); held = refs(copy)
     for old in copy.parent.iterdir():
-        if old==copy or not old.is_dir() or time.time()-old.stat().st_mtime<OLD: continue
-        try: spare = refs(old)<=held and not git(old,"status","--porcelain").strip() and len(git(old,"worktree","list").splitlines())==1
+        if old==copy or not (old/".git").is_dir() or time.time()-old.stat().st_mtime<OLD: continue
+        try: git(old,"worktree","prune"); spare = refs(old)<=held and not git(old,"status","--porcelain").strip() and len(git(old,"worktree","list").splitlines())==1
         except (isolated.Ended,OSError,subprocess.SubprocessError): continue
         if spare: shutil.rmtree(old,ignore_errors=True)
 
@@ -115,7 +130,11 @@ class Home:
                 if not self.p: self.tell("waiting","Atlas's own project is being copied for the agents","project")
                 if trouble := projects(): self.say(f"The copy of Atlas's project is not fresh: {trouble}")
                 self.fresh = time.monotonic()+EVERY
-        except Missing as e: self.end(); self.tell("waiting",str(e),e.what); return e.later
+            elif copy := newest(): gather(copy)
+        except Missing as e:
+            if e.what=="atlas" and self.p and self.p.poll() is None: self.tell("running","Atlas does not answer for a moment. The loop waits for it and keeps what it has"); return LOOK
+            self.end(); self.tell("waiting",str(e),e.what); return e.later
+        except (isolated.Ended,subprocess.SubprocessError) as e: self.say(f"The copies of Atlas's project: {e}"[:300]); return LOOK
         except Off as e: self.tell("waiting",str(e)); return LOOK
         if self.p and self.p.poll() is None and self.with_!=said: self.end()
         if self.p and self.p.poll() is not None: self.tell("waiting",f"The loop ended with {self.p.returncode} and is started again"); self.p = None; return AGAIN if self.with_==said else 0
@@ -140,6 +159,7 @@ def main():
     signal.signal(signal.SIGTERM,stop); shutil.rmtree(WORK/"tmp",ignore_errors=True)      # what a power cut left
     for d in ("home","tmp"): (WORK/d).mkdir(parents=True,exist_ok=True)
     home = Home()
+    if older(): home.say("The loop's own container is from an earlier version. It works on. Run install/connect_agents.py again to make it new")
     try:
         while True: time.sleep(home.turn())
     finally: home.end()

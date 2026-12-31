@@ -2,7 +2,7 @@
 import http.server, json, os, runpy, shutil, socket, subprocess, sys, tempfile, threading, time, unittest, urllib.request
 from pathlib import Path
 from unittest.mock import patch
-import agents_home as home, projects_here, sample_work
+import agents_home as home, isolated, projects_here, sample_work
 
 HERE = Path(__file__).resolve().parent
 SAID = dict(loop="l"*40,worker="w"*40,reviewer="r"*40)
@@ -39,6 +39,11 @@ class Files(unittest.TestCase):
         for x in p.protect: self.assertTrue((HERE.parent/x).exists(),x)
         meant = projects_here.meant(p,HERE.parent) if (HERE.parent/".git").exists() else ("atlas/test_core.py","AGENTS.md")
         self.assertIn("atlas/test_core.py",meant); self.assertIn("AGENTS.md",meant); self.assertNotIn("atlas/index.html",meant)
+        # Everything that runs beside Docker's control or handles the sign-in, by what each of them loads.
+        import modulefinder; loaded = set()
+        for f in ("agents_home","loop","isolated","agents_signin","agents-start"):
+            m = modulefinder.ModuleFinder([str(HERE)]); m.run_script(str(HERE/(f+".py"))); loaded |= {Path(x.__file__).name for x in m.modules.values() if x.__file__ and Path(x.__file__).parent==HERE}
+        for f in loaded: self.assertIn("atlas/"+f,p.protect)
         for test in p.tests.values(): self.assertTrue(list((HERE).glob(test[-1])),test)
 
 @unittest.skipIf(os.name=="nt","it runs on Linux")
@@ -49,6 +54,9 @@ class Turns(unittest.TestCase):
                   patch.object(home,"docker",lambda *a,**k:done(self.net)),patch.object(home,"projects",lambda:None),patch.object(home.Home,"command",lambda s:[sys.executable,"-c","import json,os,sys,time; open('"+str(self.d)+"/seen','a').write(json.dumps({k:v for k,v in os.environ.items() if k.endswith('_TOKEN')})+chr(10)); time.sleep(60)"])): p.start(); self.addCleanup(p.stop)
         self.home = home.Home(self.said.append); self.addCleanup(self.home.end)
     def why(self): self.home.turn(); self.assertIsNone(self.home.p); s = json.loads((self.d/"status.json").read_text()); self.assertEqual(s["state"],"waiting"); return s["why"]
+    def test_a_loop_that_works_is_left_alone_while_atlas_is_away_or_stopped(self):
+        self.signins(); self.sign(); self.home.turn(); p = self.home.p; self.code = 0; self.home.turn(); self.assertIs(self.home.p,p); self.assertIsNone(p.poll()); self.assertIn("does not answer for a moment",self.said[-1])
+        self.code = 403; self.home.turn(); self.assertIs(self.home.p,p); self.assertIsNone(p.poll()); self.code = 401; self.assertIn("after a restore",self.why()); self.assertIsNotNone(p.poll())
     def signins(self,**more): (self.d/"signins.json").write_text(json.dumps({**SAID,**more}))
     def sign(self,text="sk-ant-oat01-"+"x"*50): f = self.keys/"claude"; f.write_text(text); f.chmod(0o600)
     def seen(self,n):
@@ -77,6 +85,10 @@ class Copies(unittest.TestCase):
                 first = Path(said["atlas"]["copy"]); git(first,"branch","atlas/a-1"); git(source,"commit","-q","--allow-empty","-m","x"); home.projects(); second = Path(json.loads((d/"projects.json").read_text())["atlas"]["copy"]); self.assertNotEqual(first,second); self.assertTrue(first.exists(),"not old yet")
                 old = time.time()-home.OLD-9; os.utime(first,(old,old)); (first/"left.txt").write_text("x"); os.utime(first,(old,old)); home.tidy(second); self.assertTrue(first.exists(),"something in it was never handed in"); (first/"left.txt").unlink()
                 git(first,"branch","atlas/b-1"); os.utime(first,(old,old)); home.tidy(second); self.assertTrue(first.exists(),"a result that is nowhere else"); git(first,"branch","-D","atlas/b-1"); os.utime(first,(old,old)); home.tidy(second); self.assertFalse(first.exists()); self.assertTrue(second.exists())
+                # A job that began in one copy ends there, after two newer ones were made. Its result still arrives.
+                git(source,"commit","-q","--allow-empty","-m","y"); home.projects(); git(source,"commit","-q","--allow-empty","-m","z"); home.projects(); third = home.newest(); self.assertNotEqual(second,third)
+                git(second,"branch","atlas/late-1"); self.assertIn("atlas/late-1",(home.gather(third),isolated.git(third,"branch","--list","atlas/late-1"))[1]); home.gather(third)
+                git(second,"worktree","add","-q","--detach",str(d/"lost")); shutil.rmtree(d/"lost"); os.utime(second,(old,old)); home.tidy(third); self.assertFalse(second.exists(),"a power cut leaves Git's note of a folder that is gone")
                 source.rename(d/"gone"); self.assertIn("could not be copied",home.projects(),"the copy from before still does")
                 (d/"projects.json").unlink()
                 with self.assertRaisesRegex(home.Missing,"could not be copied"): home.projects()
@@ -93,6 +105,9 @@ if a[0]=="rm": open(d+"/removed","a").write(a[1]+"\\n")
 '''
 @unittest.skipIf(sys.platform=="win32","it runs on Linux")
 class Start(unittest.TestCase):
+    def test_an_older_starter_is_noticed(self):
+        with tempfile.TemporaryDirectory() as d:
+            at = Path(d)/"x"; self.assertFalse(home.older(at)); shutil.copy(HERE/"agents-start.py",at); self.assertFalse(home.older(at)); at.write_text("old"); self.assertTrue(home.older(at))
     """agents-start.py itself, with a played Docker and a played Atlas."""
     def test_it_takes_the_code_beside_it_and_the_other_after_a_change(self):
         with tempfile.TemporaryDirectory() as folder:
