@@ -26,7 +26,7 @@ def plan(first):
     """Check the first line: hosts, the requests allowed there, how many, and the sign-in."""
     try: said = json.loads(first)
     except (ValueError,RecursionError): raise Bad("The first line is not JSON") from None
-    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","reads","drops","parent","authority","signs"}: raise Bad("The first line has a field that does not belong there")
+    if not isinstance(said,dict) or set(said)-{"hosts","allow","most","key","reads","drops","models","parent","authority","signs"}: raise Bad("The first line has a field that does not belong there")
     hosts,allow,most,key = said.get("hosts"),said.get("allow"),said.get("most"),said.get("key")
     if not (isinstance(hosts,list) and hosts and all(isinstance(h,str) and HOST.fullmatch(h) for h in hosts)): raise Bad("Name each host in full with its port, such as api.example.com:443")
     if not (isinstance(allow,list) and allow and all(isinstance(a,list) and len(a)==2 and a[0] in METHODS and isinstance(a[1],str) and PATH.fullmatch(a[1]) for a in allow)): raise Bad("Each allowed request is a method and a plain path")
@@ -35,6 +35,11 @@ def plan(first):
     if said.get("reads") is not None and said["reads"] not in READS: raise Bad("Nothing here can read that kind of request")
     try: drops = re.compile(said.get("drops") or "(?!)")
     except (re.error,TypeError): raise Bad("The headers to leave out are not given as a pattern") from None
+    models = said.get("models")
+    if models is not None:
+        try: models = re.compile(models) if isinstance(models,str) and 0<len(models)<=300 and said.get("reads") else None
+        except re.error: models = None
+        if models is None: raise Bad("The model for this run is not given as a pattern, or nothing here reads which one is asked for")
     parent,authority = said.get("parent"),said.get("authority")
     if (parent is None)!=(authority is None) or parent is not None and not (isinstance(parent,str) and re.fullmatch(r"http://[a-z0-9.-]+:[0-9]{1,5}",parent) and isinstance(authority,str) and "BEGIN CERTIFICATE" in authority):
         raise Bad("A stand-in needs both its address and its certificate")
@@ -43,7 +48,7 @@ def plan(first):
         try: real = isinstance(said.get("signs"),str) and len(said["signs"])<=200 and re.fullmatch(said["signs"],key) and not key.startswith(MADE_UP)
         except re.error: real = False
         if not real: raise Bad("A provider itself gets only the kind of sign-in its row names")
-    return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,reads=said.get("reads"),drops=drops,parent=parent,authority=authority)
+    return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,reads=said.get("reads"),drops=drops,models=models,parent=parent,authority=authority)
 
 # What a request to Anthropic's messages may hold beside its tools and messages: the fields that only shape the answer, as its
 # published library named them on 30 December 2026. Not here on purpose: who is billed, a conversation kept at the provider, and
@@ -126,6 +131,7 @@ class Keeper:
         except (ValueError,RecursionError): body = None
         if not isinstance(body,dict): return self.no(m["id"],line,"The request is not what this provider takes")
         why = READS[self.plan["reads"]](body)
+        if not why and self.plan["models"] and not self.plan["models"].fullmatch(body["model"]): why = f"It asks for the model {body['model']}, which is not the one chosen for this run"
         return self.no(m["id"],line,why) if why else self.yes(m["id"],{**line,"model":body["model"]},drop)
     def yes(self,id,line,drop=()): return dict(t="verdict",id=id,action="allow",cred="api",credential=self.plan["key"],**({"removeHeaders":list(drop)} if drop else {})),{**line,"allowed":True}
     def no(self,id,line,why,status=403): return dict(t="verdict",id=id,action="deny",status=status,reason=why),{**line,"allowed":False,"why":why}
