@@ -29,7 +29,7 @@ class Real(unittest.TestCase):
         self.commit("A made-up start")
         git(d,"clone","-q","--no-hardlinks",str(self.main),str(self.here)); (d/"extra.yaml").write_text(EXTRA)
         files = os.pathsep.join(["compose.yaml","compose.desktop.yaml","compose.installed.yaml",(d/"extra.yaml").as_posix()])
-        (self.here/"atlas/.env").write_text(f"COMPOSE_FILE={files}\nATLAS_OWNER_TOKEN={OWNER}\n")
+        (self.here/"atlas/.env").write_text(f"COMPOSE_FILE={files}\nATLAS_OWNER_TOKEN={OWNER}\nATLAS_PASSKEYS=on\nATLAS_TS_HOST=made-up.example.ts.net\n")
         self.addCleanup(self.compose,"down","-v","--rmi","all"); self.compose("up","--build","-d","--wait",wait=600)
         self.post("gig/shifts",id="made-up",day="2026-12-28",start="17:30",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
         self.token = self.post("identities",name="updater-1",scopes=["report"])["token"]; (self.home/"token").write_text(self.token); os.chmod(self.home/"token",0o600)
@@ -53,10 +53,14 @@ class Real(unittest.TestCase):
         return self.ask("updates")["report"]
     def runs(self): return u.docker("inspect","--format",'{{.Id}} {{index .Config.Labels "atlas.commit"}}',self.compose("ps","-q","atlas")).split(" ")
     def shifts(self): return len(self.ask("gig/shifts")["shifts"])
+    def signed_in(self,*new):
+        """How many devices are signed in, after adding these."""
+        return int(self.compose("exec","-T","atlas","python","-c","import sqlite3,sys,time;from settings import database;c=sqlite3.connect(database());[c.execute('INSERT INTO passkey_sessions VALUES(?,?,?)',(n,n,time.time()+9999)) for n in sys.argv[1:]];c.commit();print(c.execute('SELECT count(*) FROM passkey_sessions').fetchone()[0])",*new))
     def test_the_whole_way(self):
+        self.assertEqual(1,self.signed_in("made-up"))      # a saved sign-in is no reason to wait, and it outlives the update
         # Nobody asked, so nothing changes. Then a press.
         first = self.commit("Something small"); was = self.runs()[0]; said = self.turn(); self.assertEqual((1,["Something small"]),(said["behind"],said["news"])); self.assertEqual(was,self.runs()[0])
-        said = self.press(); self.assertEqual(("updated",first),(said["last"]["outcome"],said["installed"]),self.log); self.assertEqual(first,self.runs()[1]); self.assertEqual(1,self.shifts())
+        said = self.press(); self.assertEqual(("updated",first),(said["last"]["outcome"],said["installed"]),self.log); self.assertEqual(first,self.runs()[1]); self.assertEqual((1,1),(self.shifts(),self.signed_in())); self.assertNotIn("changes the data",self.log)
         # It cannot start, which the trial finds. The container was not touched.
         was = self.runs(); self.add("atlas/gig.py",'\nraise RuntimeError("made up")\n'); self.commit("Cannot start")
         said = self.press(); self.assertEqual(("failed","trial"),(said["last"]["outcome"],said["last"]["why"])); self.assertEqual(was,self.runs())
@@ -67,8 +71,8 @@ class Real(unittest.TestCase):
         self.assertEqual((first,1),(self.runs()[1],self.shifts())); self.assertIn("gig_shifts",self.log)
         # It adds a table, so it waits for a yes that says so.
         (self.main/"atlas/app.py").write_text(text,encoding="utf-8"); f = self.main/"atlas/gig.py"; f.write_text(f.read_text(encoding="utf-8").replace("def tables(c):\n",'def tables(c):\n    c.execute("CREATE TABLE IF NOT EXISTS made_up(x)")\n'),encoding="utf-8"); grown = self.commit("Adds a table")
-        said = self.press(); self.assertEqual((["data"],first),(said["holds"],said["installed"]),self.log); self.assertEqual(first,self.runs()[1])
-        said = self.press(grown,["data"]); self.assertEqual(("updated",grown,1),(said["last"]["outcome"],said["installed"],self.shifts()),self.log)
+        said = self.press(); self.assertEqual((["data"],first,True),(said["holds"],said["installed"],said["again"]),self.log); self.assertEqual(first,self.runs()[1])
+        said = self.press(grown,["data"]); self.assertEqual(("updated",grown,1,False),(said["last"]["outcome"],said["installed"],self.shifts(),said["again"]),self.log)
         # The computer goes off while the next one starts. The next turn finishes it.
         last = self.commit("Cut short"); self.turn(); self.post("updates/pull")
         with patch.object(u.Atlas,"works",side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt): self.turn()

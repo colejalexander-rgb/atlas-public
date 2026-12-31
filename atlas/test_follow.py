@@ -76,6 +76,23 @@ class Updates(ApiCase):
         self.assertEqual(1,len(self.sql("SELECT 1 FROM audit WHERE action='update:went-back'")))
         self.tell(last=dict(last,outcome="updated",why=None)); alerts.tick(); self.clock += alerts.SETTLE; alerts.tick()
         self.assertEqual(["The problem with the update is settled"],self.get("owner","overview")["alerts"]["notices"][0]["lines"])
+    def test_a_press_that_needs_another_yes_is_told_once(self):
+        again = lambda:self.get("owner","updates")["report"]["again"]
+        lines = lambda:[n["lines"] for n in self.get("owner","overview")["alerts"]["notices"]]
+        def press(**more): self.ok("owner","updates/pull",**more); return self.tell(holds=["programs"])["pull"]["asked"]
+        self.tell(holds=["programs"]); self.assertFalse(again(),"nobody asked")
+        self.tell(holds=["programs","data"],answered=press(commit=B,accept=["programs"])); self.assertTrue(again()); self.assertIsNone(self.get("owner","updates")["pull"])
+        self.tell(holds=["data"]); alerts.tick(); alerts.tick(); self.assertEqual([[follow.AGAIN]],lines())
+        self.tell(newest="c"*40); self.assertTrue(again(),"a newer version does not answer it")
+        self.tell(newest=B,installed=B,behind=0); self.assertFalse(again()); alerts.tick(); self.clock += alerts.SETTLE; alerts.tick(); self.assertEqual([follow.over(None,"updates","yes")],lines()[0])
+    def test_a_press_that_ended_otherwise_asks_for_no_yes(self):
+        again = lambda:self.get("owner","updates")["report"]["again"]
+        def press(**more): self.ok("owner","updates/pull",**more); return self.tell(holds=["data"])["pull"]["asked"]
+        self.tell(holds=["data"]); self.tell(holds=["data"],answered=press(commit=B,accept=["data"])); self.assertFalse(again(),"all of it was accepted")
+        self.tell(holds=["data"],checks="failed",answered=press()); self.assertFalse(again())
+        self.tell(holds=["data"],trouble="changed",answered=press()); self.assertFalse(again())
+        self.tell(holds=["data"],answered=press()); self.assertTrue(again())
+        self.tell(holds=["data"],last=dict(outcome="failed",commit=B,why="trial",at=alerts.iso(self.clock))); self.assertFalse(again(),"it was tried, and the page says how that went")
     def test_words_from_outside_are_cleaned(self):
         self.tell(news=["Two\nlines\x1b[31m","","password = hunter2hunter2hunter2"]); self.assertEqual(["Two lines [31m"],self.get("owner","updates")["report"]["news"])
 
@@ -87,6 +104,14 @@ class Trial(ApiCase):
         with patch.object(storage,"_initialized",None), patch.dict("os.environ"): return trial.start(path)
     def test_a_start_of_the_same_version_changes_nothing(self):
         self.ok("owner","tasks",id="t",title="Sample"); self.assertEqual(dict(shape=False,tables=[]),self.start(self.copy()))
+    def test_a_saved_sign_in_is_no_change_while_passkeys_are_on(self):
+        self.get("owner","overview"); self.sql("INSERT INTO passkey_sessions VALUES('made-up','made-up',?)",self.clock+3600)
+        self.assertEqual(dict(shape=False,tables=["passkey_sessions"]),self.start(self.copy()),"switched off, the start ends them")
+        with patch.dict("os.environ",ATLAS_PASSKEYS="on",ATLAS_TS_HOST="made-up.example.ts.net"):
+            self.assertEqual(dict(shape=False,tables=[]),self.start(self.copy()))
+            import gig; real = gig.tables
+            with patch.object(gig,"tables",lambda c:(real(c),c.execute("UPDATE gig_settings SET revision=revision+1"),c.execute("DELETE FROM passkey_sessions"))):
+                self.assertEqual(["gig_settings","passkey_sessions"],self.start(self.copy())["tables"],"a real change is still one")
     def test_a_changed_table_and_a_changed_row_are_found(self):
         import gig
         def more(c): c.execute("CREATE TABLE IF NOT EXISTS made_up(x)")

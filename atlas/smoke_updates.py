@@ -36,6 +36,9 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     page.get_by_text("You asked for it at").wait_for(); assert comes(at,"Take it back")=="Take it back",at(); page.wait_for_timeout(300); press("Take it back"); page.get_by_role("button",name="Pull from main",exact=True).wait_for(); assert report()["pull"] is None
     # What the owner has to say yes to is named, and the yes counts for that commit alone.
     report(holds=["data","settings","programs"]); check("holds",["This one waits for your yes","how your records are stored","how Atlas is set up","programs that run beside Atlas","Yes, pull from main"])
+    # A press that did not name all of it installs nothing, and the page says so until something else happens.
+    asked = ask("updates/pull",commit=NEW,accept=["programs"])["pull"]["asked"]; report(holds=["data","settings","programs"],answered=asked)
+    check("again",["Not installed yet: it needs one more yes","Nothing was changed","how your records are stored","Yes, pull from main"],["This one waits for your yes","You asked for it at"])
     press("Yes, pull from main"); page.get_by_text("You asked for it at").wait_for(); pull = report()["pull"]; assert (pull["commit"],pull["accept"])==(NEW,["data","programs","settings"]),pull
     report(step="preparing"); check("preparing",["a backup, the build and a trial"],["Pull from main"]); assert "Take it back" in words()
     report(step="switching"); check("switching",["Atlas restarts now"])

@@ -248,6 +248,19 @@ class Volume(unittest.TestCase):
         for p in self.state.glob("before-*"): os.utime(p,(4e9,4e9))      # made while the clock was ahead
         self.go(u.FREEZE,"0"); self.assertTrue((self.state/"before-update-0.db").exists())
 
+class Trial(unittest.TestCase):
+    def test_it_gets_what_a_start_needs_and_no_secret(self):
+        set_up = dict(ATLAS_PASSKEYS="on",ATLAS_TS_HOST="made-up.example.ts.net",ATLAS_OWNER_TOKEN="secret",ATLAS_JOB_FETCH="on")
+        for environment,names in ((set_up,["ATLAS_PASSKEYS","ATLAS_TS_HOST"]),(dict(set_up,ATLAS_PASSKEYS="",ATLAS_TS_HOST=None),[]),(None,[])):
+            ran = []
+            def command(args,wait=300,env=None,**kw):
+                if "config" in args: return json.dumps(dict(services=dict(atlas=dict(environment=environment))))
+                ran.append((args,env)); return 'words before\n{"shape": false, "tables": []}'
+            with tempfile.NamedTemporaryFile() as f, patch.object(u,"command",command), patch.object(desktop_backup,"docker",lambda:"docker"), patch.dict(os.environ,clear=True):
+                self.assertEqual(dict(shape=False,tables=[]),u.Atlas(u.Code(here),"atlas","http://127.0.0.1:1").trial(f.name))
+            (args,env), = ran; self.assertEqual(names,[args[i+1] for i,x in enumerate(args) if x=="-e"]); self.assertLess(args.index("none"),args.index("atlas-atlas:next"))
+            self.assertEqual({n:set_up[n] for n in names},{k:v for k,v in env.items() if k.startswith("ATLAS")}); self.assertNotIn("made-up.example.ts.net"," ".join(args))
+
 class Rules(unittest.TestCase):
     def test_every_program_outside_the_container_is_named(self):
         root,seen,todo = here.parent,set(),[p for f in ("install","linux") for p in (here.parent/f).glob("*.py") if not p.name.startswith("test_")]+[here.parent/"atlas"/n for n in ("worker.py","loop.py","box.py","gatekeeper.py")]
