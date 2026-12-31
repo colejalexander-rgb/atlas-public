@@ -9,7 +9,7 @@ from smoke_today import ask, fill, post
 
 # Each section with words that are there once it is drawn and its folds are open.
 SECTIONS = {"Today":"Needs attention","Development":"What blocks completion","Agents":"Which agent","Status":"Notices","Services":"Add or change a service","Work":"Tasks","Usage":"Assistant used","Home":"Desktop power","Network":"Domain","Records":"Create sign-in"}
-APPS = {"Job Search":"Seed Packer","GigCheck":"Shifts","Finance":"Paper shop","Burble":"Settings","Resale test":"Check an item"}
+APPS = {"Job Search":"Seed Packer","GigCheck":"Shifts","Finance":"Paper shop","Burble":"Settings","Income experiments":"New experiment"}
 LEDGER = {"finance-data":dict(accounts={"a":dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="1200.50",balanceDate="2026-12-20")},
     transactions={"t":dict(id="t",accountId="a",amount="42.10",date="2026-12-20",description="Paper shop",status="posted")})}
 # An iPhone zooms in when a field with letters under 16 pixels is tapped.
@@ -39,6 +39,9 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
             look(f"{name} {theme}")
         for app,words in APPS.items():
             section(phone,"Apps",app); phone.locator("#ws-content").get_by_text(words).locator("visible=true").first.wait_for(); phone.evaluate("document.querySelectorAll('#ws-content details').forEach(d=>{d.open=true})"); look(f"{app} {theme}")
+        for view,words in (("Retail arbitrage","Check an item"),("Surplus auctions","What to look for"),("Experiments","New experiment")):
+            phone.locator("#income>.tabs").get_by_text(view,exact=True).click(); phone.locator("#income").get_by_text(words).locator("visible=true").first.wait_for(); look(f"{view} {theme}")
+        phone.get_by_role("button",name="New experiment").click(); look(f"New experiment {theme}"); phone.get_by_role("button",name="Clear and close").locator("visible=true").click()
         # The agents beside an app, and the search, are dialogs. Safari has its own rules for those.
         phone.locator("#dock-open").click(); phone.locator("#dock[open]").wait_for(); note(f"agents' panel {theme}",checks()); picture(phone,f"safari-panel-{theme}"); phone.locator("#dock").get_by_text("Close",exact=True).click()
         phone.click("#search"); phone.fill("#find-text","finance"); phone.locator(".hit").first.wait_for(); note(f"search {theme}",checks()); picture(phone,f"safari-search-{theme}"); phone.click("#find-close"); phone.wait_for_timeout(600)

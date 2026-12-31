@@ -501,10 +501,10 @@ It installs nothing until you ask in Atlas, for one update or for all of them. R
         Register-ScheduledTask "Atlas updater" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Force
 
    `$HOME\AtlasUpdater\log.txt` has a line for each step of an update, not for each run.
-4. Ask for one update and watch it. `Ask updates/pull @{}` in the same window asks for the newest version. The answer to `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
-5. Only when that went well, and with the owner's yes, let it update by itself: `Ask updates/auto @{revision=1; auto=$true}`. It then waits until no page of Atlas has been in view for five minutes and nothing runs in it, and updates at most once an hour. `auto=$false`, with the `revision` that `updates` shows, switches it off.
+4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the same window asks for the same, and the answer to `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
+5. Only when that went well, and with the owner's yes, let it update by itself: **Switch automatic updates on** in the same place. It then waits until no page of Atlas has been in view for five minutes and nothing runs in it, and updates at most once an hour. The same button switches it off.
 
-**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. `holds` names them as `data`, `settings` and `programs`. To accept them for that one version: `Ask updates/pull @{commit='THE WHOLE COMMIT'; accept=@('data')}`.
+**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. The page names them and asks for your yes, which counts for that one version.
 
 **When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE.db. The databases from before the last five updates stay there as before-update-DATE.db.
 
