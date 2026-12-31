@@ -1,0 +1,50 @@
+// What Today says. ORBIT-01, ORB-4 to ORB-6. Run with node test_today.js
+const assert=require('node:assert/strict'),{today,greeting}=require('./today.js')
+const now=1e12,s=now/1000
+const task=(id,status,more)=>({id,title:'Task '+id,status,agent:null,...more})
+const state=t=>t.status==='review'?['waits for you',true,'Accept it or cancel it']:t.held?['on hold, needs you',true,t.held]:t.status==='failed'?['last try failed',false,'']:[t.status,false,'']
+const agent=(id,more)=>({id,name:'Agent '+id,enabled:true,may_start:true,why:'',...more})
+const lease=(id,more)=>({task:id,worker:'w-'+id,attempt:1,started_epoch:s-60,expires_epoch:s+60,expired:false,...more})
+const feature=(id,stage,more)=>({id,title:'Feature '+id,stage,tasks:[],criteria:[{id:'A',counts:true,result:{status:'passed'}},{id:'B',counts:false,result:null}],blockers:[],next:'Implementer: B has no result yet',history:[{at:s-500,kind:'work'}],review:null,owner:null,commit:'c1',pr:null,simulated:false,...more})
+const change=(number,need,more)=>({repo:'a/b',number,url:'https://github.com/a/b/pull/'+number,title:'Change '+number,need,task:null,simulated:false,...more})
+const empty={tasks:[],attempts:[],reviews:[],crew:[],approvals:[],schedules:[],pool:{leases:[]}}
+const run=(o,more)=>today({o:{...empty,...o},features:[],changes:[],due:[],state,now,...more})
+const tests={
+ 'the greeting fits the hour'(){assert.deepEqual([0,4,5,11,12,17,18,23].map(greeting),['evening','evening','morning','morning','afternoon','afternoon','evening','evening'])},
+ 'ORB-5 a running try is no outcome, and what needs a look is not told again below'(){
+  const t=run({tasks:[task('x','review'),task('y','running'),task('z','ready')],attempts:['x','y','z'].map(id=>({task:id,number:1,outcome:id==='y'?'running':'passed',recorded_at:s}))});assert.deepEqual(t.outcomes.map(x=>x.key),['task:z'])},
+ 'ORB-5 what needs the owner comes before failures, and a late follow-up between them'(){
+  const t=run({tasks:[task('x','failed'),task('y','review')],approvals:[{id:1,status:'waiting',action:'restart',target:'desktop',actor:'phone'}]},{features:[feature('F','waiting for the owner')],changes:[change(1,'failed'),change(2,'ready'),change(3,'waiting')],due:[{id:'j',days:-2,title:'Clerk',company:'Lamps',next_action:'Call'},{id:'k',days:3}]})
+  assert.deepEqual(t.needs.map(n=>n.key),['approval:1','feature:F','task:y','change:a/b#2','job:j','task:x','change:a/b#1'])
+  assert.equal(t.needs[4].state,'2 days late');assert.equal(t.waiting,7);assert.deepEqual(t.soon.map(d=>d.id),['k'])},
+ 'ORB-5 a change is told once, with its task or its feature'(){
+  const t=run({tasks:[task('x','review')]},{features:[feature('F','waiting for the owner',{pr:'https://github.com/a/b/pull/2'})],changes:[change(1,'failed',{task:{id:'x'}}),change(2,'ready')]})
+  assert.deepEqual(t.needs.map(n=>n.key),['feature:F','task:x'])},
+ 'ORB-4 only a lease that still runs is work, and each agent counts once'(){
+  const t=run({tasks:[task('x','running',{agent:'a'}),task('y','running',{agent:'b'}),task('z','running')],crew:[agent('a'),agent('b'),agent('c',{enabled:false})],pool:{leases:[lease('x'),lease('y',{expires_epoch:s-1}),lease('z')]}},{features:[feature('F','in progress',{tasks:['x']})]})
+  assert.equal(t.working,2);assert.deepEqual(t.agents.map(a=>[a.name,a.state]),[['Agent b','silent'],['Agent a','working'],['w-z','working'],['Agent c','off']])
+  assert.equal(t.agents[1].job.feature,'Feature F');assert.deepEqual(t.features[0].agents,['Agent a'])},
+ 'ORB-6 after a failed refresh nothing works and no count is known'(){
+  const t=run({tasks:[task('x','running',{agent:'a'})],crew:[agent('a')],pool:{leases:[lease('x')]}},{features:[feature('F','in progress',{tasks:['x']})],lost:true})
+  assert.equal(t.working,null);assert.equal(t.blocked,null);assert.equal(t.sure,false);assert.equal(t.agents[0].state,'unknown');assert.deepEqual(t.features[0].agents,[])},
+ 'ORB-6 a part that was not read is unknown, not zero'(){
+  const t=run({pool:null},{features:null,changes:null,due:null});assert.equal(t.working,null);assert.equal(t.blocked,null);assert.equal(t.features,null);assert.equal(t.changes,null);assert.equal(t.soon,null);assert.equal(t.sure,false)
+  assert.equal(run({},{changes:null}).sure,false);assert.equal(run({},{changes:null,due:null,owner:false}).sure,true)},
+ 'ORB-4 a feature is blocked by a failure or by someone it waits for, not by work still to do'(){
+  const failed=[{id:'A',counts:false,result:{status:'failed'}}]
+  const t=run({},{features:[feature('P','in progress'),feature('Q','in progress',{criteria:failed}),feature('R','waiting for review'),feature('S','complete'),feature('T','in progress',{review:{by:'r',approved:false,commit:'c1'}}),feature('U','in progress',{review:{by:'r',approved:false,commit:'c0'}})]})
+  assert.equal(t.blocked,3);assert.deepEqual(t.features.map(f=>f.id).sort(),['P','Q','R','T','U']);assert.equal(t.features.find(f=>f.id==='Q').blocked,'A failed')
+  assert.deepEqual(t.needs.map(n=>n.id),['Q','T']);assert.deepEqual([t.features.find(f=>f.id==='P').proven,t.features.find(f=>f.id==='P').total],[1,2])},
+ 'ORB-5 when nothing waits, the last proven outcome has a time, and a mere pass is not proof'(){
+  const o={tasks:[task('x','accepted'),task('y','ready')],attempts:[{task:'x',number:1,outcome:'passed',recorded_at:s-90},{task:'y',number:1,outcome:'passed',recorded_at:s-10}],reviews:[{task:'x',number:1,reviewer:'ann',verdict:'approved',at:s-80}]}
+  const t=run(o);assert.equal(t.waiting,0);assert.equal(t.proven.key,'task:x');assert.equal(t.proven.at,s-80);assert.deepEqual(t.outcomes.map(x=>x.key),['task:y','task:x'])
+  assert.equal(run({}).proven,null)},
+ 'ORB-5 an acceptance of an older commit is no proof'(){
+  const f=counts=>feature('F','in progress',{history:[{at:s-9,kind:'owner'}],owner:{decision:'accepted',counts}})
+  assert.equal(run({},{features:[f(false)]}).proven,null);assert.equal(run({},{features:[f(true)]}).proven.key,'feature:F')},
+ 'PAGE-01 an installed Atlas leaves practice work and samples out'(){
+  const t=run({tasks:[task('x','review')],schedules:[{id:1,title:'Nightly',overdue:true}],approvals:[{id:1,status:'waiting',action:'restart',target:'desktop',actor:'phone'}],attempts:[{task:'x',number:1,outcome:'passed',recorded_at:s}]},{bare:true,features:[feature('F','waiting for the owner',{simulated:true})],changes:[change(1,'ready',{simulated:true}),change(2,'ready')]})
+  assert.deepEqual(t.needs.map(n=>n.key),['change:a/b#2']);assert.deepEqual(t.features,[]);assert.deepEqual(t.outcomes,[])},
+}
+for(const [name,run] of Object.entries(tests)){try{run()}catch(e){console.error('FAILED '+name);throw e}}
+console.log(Object.keys(tests).length+' passed')

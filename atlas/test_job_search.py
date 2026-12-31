@@ -40,6 +40,13 @@ class Kept(ApiCase):
     def page(self,kind): return self.get("owner","job-search/records/"+kind)["rows"]
     def counts(self): return list(self.get("owner","job-search")["counts"].values())
 
+    def test_what_is_due_for_today(self):
+        """ORB-5: late and coming steps by the owner's own date. No ended application, no date that is none, and nobody else's."""
+        self.assertEqual(dict(held=False,total=0,due=[]),self.get("owner","job-search/due?day=2027-01-04"))
+        step = lambda n,day,**more: decided(n,next_action="Call",next_action_at=day,**more)
+        self.send(dict(postings=[one(n) for n in range(1,9)],decisions=[step(1,"2027-01-02"),step(2,"2027-01-04"),step(3,"2027-01-11T09:00:00"),step(4,"2027-01-12"),step(5,"soon"),step(6,"2027-01-04",status="rejected"),step(7,"2027-01-04",status="passed"),step(8,"")])); self.finish()
+        d = self.get("owner","job-search/due?day=2027-01-04"); self.assertEqual((True,3,[(1,-2),(2,0),(3,7)]),(d["held"],d["total"],[(int(x["id"],16),x["days"]) for x in d["due"]]))
+        self.scoped("phone","read"); self.get("phone","job-search/due?day=2027-01-04",403)
     def test_held_as_given(self):
         """STORE-2. A space at the end stays, and an empty text and a missing one stay two things."""
         self.send(dict(postings=FULL["postings"]),{k:v for k,v in FULL.items() if k!="postings"})
@@ -102,8 +109,8 @@ class Kept(ApiCase):
         """STORE-1."""
         self.scoped("helper","read","task","memory","home","report"); self.scoped("checker","read","review"); self.scoped("maker","worker")
         posts = {"import":dict(import_id="a",parts=1,as_of=T3,counts=dict(postings=0,decisions=0,passes=0,ratings=0,locals=0)),"import/part":dict(import_id="a",part=1,records="{}"),"import/finish":dict(import_id="a"),"find":dict(words="Seed Packer"),"settings":dict(revision=0,settings="{}"),"decide":dict(posting="x",version="x",change="{}"),"undo":dict(posting="x",version="x")}
-        gets = ["","/records/postings","/postings/x","/settings"]
-        self.assertEqual({f"/v1/job-search{p}" for p in (*("/"+p for p in posts),"","/records/{kind}","/postings/{id}")},{r.path for r in job_search.router.routes},"Try a new route here too")
+        gets = ["","/due?day=2027-01-04","/records/postings","/postings/x","/settings"]
+        self.assertEqual({f"/v1/job-search{p}" for p in (*("/"+p for p in posts),"","/due","/records/{kind}","/postings/{id}")},{r.path for r in job_search.router.routes},"Try a new route here too")
         for who in ("helper","checker","maker"):
             for path in gets: self.get(who,"job-search"+path,403)
             for path,body in posts.items(): self.refused(403,who,"job-search/"+path,**body)

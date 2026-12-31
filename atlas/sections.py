@@ -14,11 +14,13 @@ def holds(c,query): return c.execute(f"SELECT EXISTS({query})").fetchone()[0]==1
 
 def sections(c,actor):
     """The sections to show this sign-in, in order. Chat is not among them: the page offers it by itself."""
-    if practice(): return ["Status","Services","Work","Agents","Development","Usage","Apps","Home","Network","Records"]
-    # Apps come second, and the four the phone keeps along its bottom come first, so nothing moves there when Services joins them.
-    shown = {"Status":True,
+    if practice(): return ["Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network","Records"]
+    # The four the phone keeps along its bottom come first, so nothing moves there when Services or a receiver joins them. ORBIT-01.
+    shown = {"Today":True,
              "Apps":actor=="owner",      # another sign-in would see samples only
              "Development":True,
+             "Agents":actor=="owner",
+             "Status":True,
              "Services":holds(c,"SELECT 1 FROM services"),
              "Home":holds(c,"SELECT 1 FROM receivers WHERE simulated=0"),
              "Network":holds(c,"SELECT 1 FROM resolvers WHERE simulated=0"),

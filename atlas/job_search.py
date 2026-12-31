@@ -13,7 +13,7 @@ taken over by the older app's row once, without --update. After that, and for a 
 when each of them looked, and whether it is still listed, may differ without --update.
 """
 import json, re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, Query
 from pydantic import Field
@@ -120,6 +120,23 @@ def records(kind:Literal[tuple(KINDS)],after:int=0,limit:int=Query(500,ge=1,le=1
         found = rows(c,kind,"rowid>? ORDER BY rowid LIMIT ?",after,limit)
         full = len(found)==limit
         return dict(rows=found,yours=sorted({*(id for k,id in mine(c) if k==kind),*(id for id, in c.execute("SELECT id FROM job_theirs WHERE kind=?",(kind,)))}),after=c.execute(f"SELECT rowid FROM job_{kind} WHERE id=?",(found[-1]["id"],)).fetchone()[0] if full else None)
+# These ask for nothing more, whatever next step was once written on them.
+OVER = ("rejected","withdrawn","closed","passed")
+@router.get("/due")
+def due(day:date,authorization:str|None=Header(None)):
+    """The next steps that are late or due within a week of day, which is the owner's own date. For Today (ORB-5)."""
+    with store(False) as c:
+        authenticate(c,authorization,"owner")
+        rows = c.execute(f"""SELECT d.id,p.title,p.company,d.next_action,substr(d.next_action_at,1,10) FROM job_decisions d JOIN job_postings p ON p.id=d.id
+            WHERE d.status NOT IN ({','.join('?'*len(OVER))}) AND d.next_action_at<>'' ORDER BY 5,d.id""",OVER).fetchall()
+        found = []
+        for id,title,company,step,at in rows:
+            # The older app let anything be typed as a date. One that is none has no place in a list by date.
+            try: left = (date.fromisoformat(at)-day).days
+            except ValueError: continue
+            if left<=7: found.append(dict(id=id,title=title,company=company,next_action=step,day=at,days=left))
+        return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,total=len(found),due=found[:20])
+
 @router.get("/postings/{id}")
 def one(id:str,authorization:str|None=Header(None)):
     with store(False) as c:
