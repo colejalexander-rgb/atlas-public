@@ -29,16 +29,23 @@ The bills of [PLAN.md](PLAN.md) are something else. They look back 62 days and s
 | Year | 350 to 380 | 3 | 30 |
 
 - Two charges are enough every month or less often, but not every 2 months, when the merchant charged nothing else and the amount is the same. For a year the amount may differ. `onlyTwice` marks them, so say that it is a guess.
+- A charge whose amount goes up and down most times needs six, or four for a bill such as electricity and for every quarter or less often.
 - They fall within 5 days of one day of the month, or come every 28 days. After six monthly charges the day may have moved.
 - If all charges of a merchant keep one pace, they are one. Otherwise each price is looked at by itself, and a new price that starts when another ends takes over from it.
 - One new price at a merchant where much else is bought is seen as a rise from its second charge on, not its first.
-- A price that more than doubles or halves is another charge.
+- A price that more than doubles or halves is another charge, unless all charges of the merchant keep one pace. Then it may be up to five times as much.
+- Two that take turns, such as one on the 5th and one on the 20th, are two. A price paid on the 1st and the 16th is therefore two monthly charges.
+- The same price at the same pace again after a break of up to 380 days is the same charge.
 - Groceries, restaurants, drinks and transport count only with a fixed price, not weekly, and after five charges.
 - Work expenses, loans and card payments are not purchases here. A transfer counts when the owner entered it, such as a rent.
 
 ## The amount
 
-A fixed charge has its last price. A charge whose amount changes most times has the average of the last year, with the lowest and highest in `varies`, and never a price rise. A difference up to 1 percent is no change by itself, but the price is compared with a year ago, so small steps add up. A change of plan looks like a price rise. The records cannot tell them apart.
+A fixed charge has its last price. A charge whose amount goes up and down most times has the average of the last year, with the lowest and highest in `varies`, and never a price rise. A difference up to 1 percent is no change by itself, but the price is compared with a year ago, so small steps add up. A change of plan looks like a price rise. The records cannot tell them apart.
+
+## What the owner entered
+
+A commitment names the charges its text finds, also under another name of the merchant. If its amount has to fit as well, only those of about that amount. Of several that fit, the longest text wins, then the nearest amount. A text that is too general, as in PLAN.md, finds nothing. A commitment without a text is found by its name. What an entered loan finds is not listed.
 
 ## Easy to have forgotten
 
@@ -56,6 +63,8 @@ Entered means a commitment or a bill of the owner. A commitment that is kept is 
 
 ## Not noticed
 
+- that a card's rows come later than those of other accounts. Its charges can look stopped until they arrive. Only a card that is silent for longer than usual has a doubt
+- why a charge was refunded. A refund in full takes away the newest charge of that amount, so the charge can look stopped until the next one
 - a yearly charge seen once, and a free trial that has not charged yet
 - a subscription paid through a card whose purchases never reach the records. A doubt names such a card
 - one whose merchant is named differently each time, unless the owner entered a text that finds it

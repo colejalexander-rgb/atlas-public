@@ -152,6 +152,50 @@ test("SUBS-4 what was entered finds its charges under another name, with its kin
   const rent = monthly("2026-12-01", times(4, 700), "Kite transfer", { category: "transfer" });
   assert.ok(work({ rows: rent, items: [item({ kind: "housing", amount: 700 })] }).value.listed.length === 1);
 });
+test("SUBS-2 two that take turns are two, and one every two weeks is one", () => {
+  const both = (a, b, more = {}) => work({ rows: [...monthly("2026-12-05", a, "Kite"), ...monthly("2026-12-20", b, "Kite")], ...more }).value;
+  assert.deepEqual(both(times(6, 8), times(6, 10)).listed.map(brief), [["Kite", "month", 10, 6, 120], ["Kite", "month", 8, 6, 96]]);
+  const up = both(times(6, 8), [...times(4, 10), 12, 12]);
+  assert.deepEqual([up.listed.map((x) => x.amount), up.listed[0].rise.percent, up.totals.all.perYear], [[12, 8], 20, 240]);
+  assert.equal(list(monthly("2026-12-01", times(6, 500), "Kite"), monthly("2026-12-16", times(6, 500), "Kite")).totals.all.perYear, 12000);
+  assert.deepEqual(list(every("2026-12-20", 14, times(12, 9), "Kite")).listed.map((x) => x.every), ["two_weeks"]);
+  assert.deepEqual(list(every("2026-06-01", 365, times(2, 50), "Kite"), every("2026-12-01", 365, times(2, 90), "Kite")).listed.map((x) => [x.every, x.amount]), [["year", 90], ["year", 50]]);
+});
+test("SUBS-3 a price that rises every time, and one that more than doubles", () => {
+  const of = (rows) => list(rows).listed.map((x) => [x.amount, x.rise?.from ?? null, x.varies]);
+  for (const prices of [[100, 110, 120], [100, 110, 120, 130]]) assert.deepEqual(of(every("2026-12-01", 365, prices, "Kite").slice(-3)), [[prices.at(-1), prices.at(-2), null]]);
+  assert.deepEqual(of(every("2026-12-01", 91, [30, 33, 36], "Kite")), [[36, 30, null]]);
+  assert.deepEqual(of(monthly("2026-12-05", [10, 10, 11, 11, 12, 12], "Kite")), [[12, 10, null]]);
+  assert.deepEqual(of(monthly("2026-12-05", [...times(8, 5), 10.5], "Kite")), [[10.5, 5, null]]);
+  const heat = list(monthly("2026-12-05", [120, 110, 60, 28, 25, 24, 25, 26, 30, 70, 110], C.utilities)).listed[0];
+  assert.deepEqual([heat.varies, heat.rise], [{ low: 24, high: 120 }, null]);
+  assert.equal(list(monthly("2026-12-05", [31, 48, 27, 44], "Rope store")).listed.length, 0);
+});
+test("SUBS-3 the day of a rise is not before the price it is compared with", () => {
+  const { rise } = list(monthly("2026-12-05", [...times(3, 110), ...times(6, 120), 120.7, 121.4, 122.1, 122.7, 122.7, 122.7, 122.7, 122.7, 122.7, 122.7, 122.7], "Kite")).listed[0];
+  assert.ok(!rise || rise.since > "2025-12-05");
+});
+test("SUBS-4 several entries, and a loan", () => {
+  const pro = monthly("2026-12-05", times(4, 9), "Kite Pro"), cancelled = { decision: "cancelled", cancelledOn: "2026-10-20" };
+  assert.deepEqual(kinds(work({ rows: pro, items: [item({}), item({ id: "p", name: "Pro", match: "kite pro", ...cancelled })] }).value.listed[0]), ["after_cancel"]);
+  const two = work({ rows: [...monthly("2026-12-05", times(4, 9), "Kite"), ...monthly("2026-12-18", times(4, 20), "Kite")], items: [item(cancelled), item({ id: "b", name: "Big", amount: 20 })] }).value;
+  assert.deepEqual(two.listed.map((x) => [x.name, kinds(x)]), [["Big", []], ["Kite club", ["after_cancel"]]]);
+  assert.equal(work({ rows: monthly("2026-12-05", times(4, 300), "Kite Motors"), items: [item({ kind: "loan", match: "kite motors", amount: 300 })] }).value.listed.length, 0);
+  const beside = work({ rows: [...monthly("2026-12-05", times(6, 2), "Kite One"), ...monthly("2026-12-09", [38, 61, 40, 55, 44, 50], "Kite Phone")], items: [item({ amount: 2, matchAmount: true })] }).value;
+  assert.deepEqual(beside.listed.map((x) => [x.name, x.entered?.amount ?? null]), [["Kite Phone", null], ["Kite club", 2]]);
+  assert.equal(work({ rows: monthly("2026-12-05", times(4, 9), "Amazon Thing"), items: [item({ match: "on" })] }).value.listed[0].entered, null);
+  assert.deepEqual(kinds(work({ rows: monthly("2026-12-05", times(8, 9), "Kite club"), items: [item({ match: "" })] }).value.listed[0]), []);
+});
+test("SUBS-5 one that paused and came back is one", () => {
+  for (const n of [2, 3]) {
+    const value = list(monthly("2026-08-05", times(6, 9), "Kite"), monthly("2026-12-08", times(n, 9), "Kite"));
+    assert.deepEqual([value.listed.map((x) => x.times), value.stopped.length], [[6 + n], 0]);
+  }
+});
+test("SUBS-6 rows that cannot be right", () => {
+  const value = list(monthly("2026-12-05", times(3, 9), "Kite"), monthly("2026-12-05", times(3, "1e307"), "Huge"), monthly("2026-12-05", times(3, 7), "Rope", { counterparty: " " }));
+  assert.deepEqual([value.listed.map((x) => x.name), value.totals.all.perYear], [["Kite", "Rope"], 192]);
+});
 test("SUBS-5 stopped, counted to the newest record", () => {
   const rows = monthly("2026-10-05", times(5, 9), "Kite"), value = list(rows);
   assert.deepEqual([value.listed.length, value.stopped.map((x) => x.last), value.totals.all.perYear], [0, ["2026-10-05"], 0]);

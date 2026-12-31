@@ -25,33 +25,43 @@
   const BILLS = new Set(["housing", "utilities", "insurance", "car", "health", "fees_interest"]);
   const NOT_SMALL = new Set(["housing", "utilities", "insurance"]);
   const NEVER = /\b(?:atm|epayment|e payment|interest charge)\b/;   // as in plan.js
-  const MOST_TWICE = 2;            // a price or an amount that jumps further is not the same charge
+  const MOST_TWICE = 2;            // a price that jumps further is not the same charge,
+  const MOST_ALONE = 5;            // or this far, when all charges of the merchant keep one pace
+  const WAY_NEED = 6, VARY_NEED = 6, BILL_VARY_NEED = 4;
+  const LARGEST = 1e10;            // in cents. More than this is not a purchase
   const JITTER = 0.01;             // a difference up to this share is the same price
   const AT_ONCE = 3;               // more charges of one price at a time are shopping
   const SHOP_NEED = 5;
   const DAY_ROOM = 5, DAY_MAY_MOVE = 6;
-  const REFUND_DAYS = 60;
+  const REFUND_DAYS = 60, BREAK_DAYS = 380;
   const SMALL = 1500, YEAR_BACK = 350, LONG_DAYS = 180, NEW_DAYS = 60, CARD_DAYS = 90, SHORT_RECORDS = 385, LOOK_BACK = 5 * 366, STOPPED_DAYS = 365;
 
   const dollars = (n) => n / 100;
   const total = (list, of) => list.reduce((sum, entry) => sum + of(entry), 0);
   const samePrice = (a, b) => Math.abs(a - b) <= Math.max(a, b) * JITTER;
-  const withinTwice = (a, b) => Math.max(a, b) <= Math.min(a, b) * MOST_TWICE;
+  const within = (a, b, most = MOST_TWICE) => Math.max(a, b) <= Math.min(a, b) * most;
   const changesIn = (charges) => charges.slice(1).filter((charge, i) => !samePrice(charges[i].cents, charge.cents)).length;
-  const steady = (charges) => charges.length === 2 || changesIn(charges) <= Math.max(1, Math.floor((charges.length - 1) / 3));
+  // A price that is mostly the same, or only ever goes one way. Shorter paces need some charges to tell that from chance.
+  function steady({ pace, charges }) {
+    const steps = charges.length - 1, changes = changesIn(charges);
+    if (steps < 2 || changes < 2 || changes * 3 <= steps) return true;
+    const moves = charges.slice(1).map((charge, i) => samePrice(charges[i].cents, charge.cents) ? 0 : Math.sign(charge.cents - charges[i].cents)).filter(Boolean);
+    return moves.every((move) => move === moves[0]) && (pace.times <= 4 || charges.length >= WAY_NEED);
+  }
 
   // ---- Which rows ----
 
-  function readCharges({ older, settings, transactions, today }, items, dismissed, never) {
+  function readCharges({ older, settings, transactions, today }, items, loans, dismissed, never) {
     const learned = older.buildLearnedCategoryRules(transactions, settings), groups = new Map(), refunds = [];
-    const texts = [...new Set(items.map((item) => normalizeText(item.match)))].filter((text) => text && !isTooGeneral(text));
+    const texts = [...new Set(items.filter((item) => !item.matchAmount).map((item) => normalizeText(item.match)))].filter((text) => text && !isTooGeneral(text)).sort((a, b) => b.length - a.length);
+    const isLoan = (cents, text) => loans.some((item) => (item.matchAmount || !isTooGeneral(normalizeText(item.match))) && commitmentMatches(item, normalizeText(item.match), cents / 100, text));
     let nameless = 0;
     for (const row of transactions) {
       const cents = Math.round(toNumber(row.amount) * 100);
-      if (row.status !== "posted" || !isRealDay(row.date) || row.date > today || row.date < shiftIsoDate(today, -LOOK_BACK) || !cents) continue;
-      const kind = older.classifyTransaction(row, settings).classification, text = transactionText(row), merchant = merchantKey(row);
+      if (row.status !== "posted" || !isRealDay(row.date) || row.date > today || row.date < shiftIsoDate(today, -LOOK_BACK) || !cents || Math.abs(cents) > LARGEST) continue;
+      const kind = older.classifyTransaction(row, settings).classification, text = transactionText(row), merchant = merchantKey({ counterparty: normalizeText(row.counterparty), description: row.description });
       const entered = cents > 0 && kind === "transfer" && items.some((item) => commitmentMatches(item, normalizeText(item.match), cents / 100, text));   // such as a rent
-      if (cents > 0 && kind !== "expense" && !entered) continue;
+      if (cents > 0 && (kind !== "expense" && !entered || isLoan(cents, text))) continue;
       if (!merchant) { if (cents > 0) nameless++; continue; }
       if (dismissed.has(merchant) || NEVER.test(merchant) || never?.test(merchant)) continue;
       // What the owner entered finds its charges also under another name of the merchant.
@@ -59,7 +69,7 @@
       if (cents < 0) { refunds.push({ key, cents: -cents, date: row.date }); continue; }
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push({ id: row.id, date: row.date, day: Date.parse(`${row.date}T00:00:00Z`) / 86400000, cents, text, accountId: row.accountId, merchant,
-        name: String(row.counterparty || row.description).replace(/\s+/g, " ").trim().slice(0, 60), category: () => older.classifyExpenseCategoryLearned(row, settings, learned).classification });
+        name: String(normalizeText(row.counterparty) ? row.counterparty : row.description).replace(/\s+/g, " ").trim().slice(0, 60), category: () => older.classifyExpenseCategoryLearned(row, settings, learned).classification });
     }
     for (const group of groups.values()) group.sort((a, b) => a.day - b.day || String(a.id).localeCompare(String(b.id)));
     takeRefunded(groups, refunds);
@@ -92,10 +102,21 @@
   function wholeGroup(group) {
     for (const pace of PACES) {
       let skips = 0;
-      const fit = group.slice(1).every((charge, i) => { const gap = charge.day - group[i].day; return withinTwice(charge.cents, group[i].cents) && (fits(pace, gap) || skipFits(pace, gap) && ++skips > 0); });
+      const fit = group.slice(1).every((charge, i) => { const gap = charge.day - group[i].day; return within(charge.cents, group[i].cents, MOST_ALONE) && (fits(pace, gap) || skipFits(pace, gap) && ++skips > 0); });
       if (fit && fewSkips(skips, group.length - 1)) return pace;
     }
     return null;
+  }
+
+  // Two charges that take turns, such as one on the 5th and one on the 20th, look like one that comes twice as often.
+  function takingTurns(group, pace) {
+    const slower = PACES.find((other) => other.id === { two_weeks: "month", month: "two_months", quarter: "half_year", half_year: "year" }[pace.id]);
+    if (!slower || group.length < 4) return null;
+    const halves = [0, 1].map((turn) => group.filter((_, i) => i % 2 === turn)), changes = changesIn(halves[0]) + changesIn(halves[1]);
+    const keeps = halves.every((half) => half.slice(1).every((charge, i) => fits(slower, charge.day - half[i].day)) && oneDay(slower, half));
+    const ownPrices = changesIn(group) * 2 > group.length - 1 && changes * 3 <= group.length - 2;
+    const ownDays = pace.id === "two_weeks" && group.length >= 6 && !halves.some(everyFourWeeks);
+    return keeps && (ownPrices || ownDays) ? halves.map((charges) => ({ pace: slower, charges })) : null;
   }
 
   // The charge that follows this one at the pace: the nearest to the day it is due. One payment may be missing.
@@ -146,17 +167,20 @@
       if (!waiting.has(run)) continue;
       waiting.delete(run);
       const charges = [...run.charges];
-      let pace = run.pace;
+      let pace = run.pace, broken = false;
       for (;;) {
         const last = charges[charges.length - 1];
-        const next = [...waiting].filter((other) => (pace || other.pace) && (!pace || !other.pace || pace === other.pace) && fits(pace || other.pace, other.charges[0].day - last.day) && withinTwice(last.cents, other.charges[0].cents))
+        const next = [...waiting].filter((other) => (pace || other.pace) && (!pace || !other.pace || pace === other.pace) && fits(pace || other.pace, other.charges[0].day - last.day) && within(last.cents, other.charges[0].cents))
           .sort((a, b) => b.charges.length - a.charges.length || Math.abs(a.charges[0].cents - last.cents) - Math.abs(b.charges[0].cents - last.cents))[0];
+        // The same price again after a break is the same charge.
+        const again = next ? null : [...waiting].find((other) => pace && other.pace === pace && other.charges[0].cents === last.cents && other.charges[0].day - last.day > pace.max && other.charges[0].day - last.day <= BREAK_DAYS);
+        if (again) { waiting.delete(again); charges.push(...again.charges); broken = true; continue; }
         if (!next) break;
         waiting.delete(next);
         pace = pace || next.pace;
         charges.push(...next.charges);
       }
-      if (pace) found.push({ pace, charges });
+      if (pace) found.push({ pace, charges, broken });
     }
     return found;
   }
@@ -172,16 +196,16 @@
   function seriesOf(group) {
     if (group.length < 2) return [];
     const pace = wholeGroup(group);
-    const alone = Boolean(pace), candidates = pace ? [{ pace, charges: group }] : severalOf(group);
-    return candidates.filter(({ pace, charges }) => {
-      const n = charges.length, category = charges[n - 1].category(), shop = SHOPS.has(category), even = steady(charges);
-      if (!oneDay(pace, charges)) return false;
+    const alone = Boolean(pace), candidates = pace ? takingTurns(group, pace) || [{ pace, charges: group }] : severalOf(group);
+    return candidates.filter(({ pace, charges, broken }) => {
+      const n = charges.length, category = charges[n - 1].category(), shop = SHOPS.has(category), even = steady({ pace, charges });
+      if (!broken && !oneDay(pace, charges)) return false;
       // Something bought in a shop a few times a year is not a subscription yet.
       if (!alone && pace.times <= 6 && category !== "subscriptions") return false;
-      if (n === 2) return pace.two && !shop && (pace.id === "year" || samePrice(charges[0].cents, charges[1].cents)) && (alone || category === "subscriptions");
+      if (n === 2) return pace.two && !shop && (pace.id === "year" && within(charges[0].cents, charges[1].cents) || samePrice(charges[0].cents, charges[1].cents)) && (alone || category === "subscriptions");
       if (shop && (!even || pace.times > 13 || n < SHOP_NEED)) return false;
-      return n >= pace.need && (even || n >= 4);
-    }).map(({ pace, charges }) => ({ pace: pace.id === "month" && charges.length > 3 && everyFourWeeks(charges) ? FOUR_WEEKS : pace, charges, even: steady(charges) }));
+      return n >= (even ? pace.need : BILLS.has(category) || pace.times <= 4 ? BILL_VARY_NEED : VARY_NEED);
+    }).map(({ pace, charges }) => ({ pace: pace.id === "month" && charges.length > 3 && everyFourWeeks(charges) ? FOUR_WEEKS : pace, charges, even: steady({ pace, charges }) }));
   }
 
   // ---- What each one is ----
@@ -203,13 +227,18 @@
     const cents = even ? last.cents : average, next = nextAfter(charges, pace), category = last.category();
     const changes = even ? charges.slice(1).flatMap((charge, i) => samePrice(charges[i].cents, charge.cents) ? [] : [{ date: charge.date, from: charges[i].cents, to: charge.cents }]) : [];
     // The price a year before the last charge. Small steps add up here, though none of them is a change by itself.
-    const before = charges.filter((charge) => charge.date <= yearAgo).pop() || first, up = changes.filter((change) => change.to > change.from).pop();
+    const before = charges.filter((charge) => charge.date <= yearAgo).pop() || first, up = changes.filter((change) => change.to > change.from && change.date > before.date).pop();
     const rose = even && last.cents > before.cents && !samePrice(before.cents, last.cents);
-    const texts = items.map((item) => ({ item, match: normalizeText(item.match) })).filter(({ match }) => match);
+    const texts = items.map((item) => ({ item, match: normalizeText(item.match) })).filter(({ item, match }) => match && (item.matchAmount || !isTooGeneral(match)));
+    // The longest text says most. Of equal ones the nearest amount.
+    const entryFor = (charge) => texts.filter((one) => commitmentMatches(one.item, one.match, charge.cents / 100, charge.text))
+      .sort((a, b) => b.match.length - a.match.length || Math.abs(a.item.amount * 100 - charge.cents) - Math.abs(b.item.amount * 100 - charge.cents))[0]?.item || null;
     let item = null;
-    for (let i = charges.length - 1; i >= 0 && !item; i--) item = texts.find((one) => commitmentMatches(one.item, one.match, charges[i].cents / 100, charges[i].text))?.item || null;
+    for (let i = charges.length - 1; i >= 0 && !item; i--) item = entryFor(charges[i]);
     const words = (text) => ` ${normalizeText(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-    const bill = item ? null : bills.find((one) => !isTooGeneral(one.name) && words(last.text).includes(words(one.name))) || null;
+    const named = (one) => !isTooGeneral(one.name) && words(last.text).includes(words(one.name));
+    item = item || items.find((one) => !one.match && named(one)) || null;
+    const bill = item ? null : bills.find(named) || null;
     const kind = item ? (item.kind === "subscription" ? "subscription" : "bill") : BILLS.has(category) ? "bill" : "subscription";
     return { cents, last, first, charges, pace, item, bill, category, even, value: {
       id: `${last.merchant}|${pace.id}|${last.id}`, key: last.merchant, name: item?.name || last.name, kind, category, every: pace.id, amount: dollars(cents), varies: even ? null : { low: dollars(Math.min(...recent.map((charge) => charge.cents))), high: dollars(Math.max(...recent.map((charge) => charge.cents))) },
@@ -251,14 +280,14 @@
     const base = prepare(records, owner, { now });
     const { today, transactions, accounts, old, tooMany, unknownSpending } = base, { lists } = base.plan;
     const settings = isRecord(records["analysis-settings"]) ? records["analysis-settings"] : {};
-    const items = sanitizeRunway(isRecord(settings.runway) ? settings.runway : {}).items.filter((item) => item.kind !== "loan"), bills = sanitizeManualBills(settings.manualBills);
+    const entered = sanitizeRunway(isRecord(settings.runway) ? settings.runway : {}).items, items = entered.filter((item) => item.kind !== "loan"), bills = sanitizeManualBills(settings.manualBills);
     const dismissed = new Set((Array.isArray(settings.dismissedBills) ? settings.dismissedBills : []).slice(0, 300).map((entry) => normalizeText(entry).slice(0, 120)).filter(Boolean));
     const days = transactions.filter((row) => row.status === "posted" && isRealDay(row.date) && row.date <= today).map((row) => row.date);
     const through = days.reduce((most, day) => day > most ? day : most, ""), first = days.reduce((least, day) => day < least ? day : least, today);
     const unknown = [...unknownSpending, ...(unknownSpending.length || through ? [] : ["No posted transaction is here."])], doubts = [...old, ...tooMany];
 
     const work = () => {
-      const { groups, nameless } = readCharges(base, items, dismissed, lists.neverBills);
+      const { groups, nameless } = readCharges(base, items, entered.filter((item) => item.kind === "loan"), dismissed, lists.neverBills);
       const all = [...groups.values()].flatMap(seriesOf).map((series) => describe(series, items, bills, through))
         .sort((a, b) => b.value.perYear - a.value.perYear || a.value.name.localeCompare(b.value.name) || a.value.id.localeCompare(b.value.id));
       findReasons(all, base, first, through);
