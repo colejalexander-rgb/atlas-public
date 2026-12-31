@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TEXT = (ROOT/"HOME.md").read_text(encoding="utf8")
+TEXT = (ROOT/"docs/human/HOME.md").read_text(encoding="utf8")
 FIELDS = ["Who","Before","Do","See","Record","Stop if","Go back","Resume"]
 
 
@@ -40,10 +40,10 @@ class Checklist(unittest.TestCase):
         self.assertNotRegex("".join(steps().values()),r"down -v|volume rm|prune|--force")
 
     def test_links_and_headings_exist(self):
-        for page in ("HOME.md","HOST.md","README.md"):
+        for page in ("docs/human/HOME.md","docs/ai/HOST.md","README.md"):
             for target in re.findall(r"\]\((?!https?:)([^)]+)\)",(ROOT/page).read_text(encoding="utf8")):
                 name,_,part = target.partition("#")
-                path = ROOT/(name or page)
+                path = (ROOT/page).parent/name if name else ROOT/page
                 if not path.exists() and not (ROOT/".git").exists():
                     continue   # verify.py unpacks only some of the root files
                 with self.subTest(page=page,target=target):
@@ -52,9 +52,9 @@ class Checklist(unittest.TestCase):
                         self.assertIn(part,[anchor(h) for h in re.findall(r"(?m)^#+ (.+)$",path.read_text(encoding="utf8"))])
 
     def test_no_page_asks_for_hosted_ci_or_another_order(self):
-        host = (ROOT/"HOST.md").read_text(encoding="utf8")
+        host = (ROOT/"docs/ai/HOST.md").read_text(encoding="utf8")
         self.assertNotIn("a real CI pass",host)
-        for page in ("HOST.md","linux/SETUP.md","README.md","atlas/README.md"):
+        for page in ("docs/ai/HOST.md","docs/ai/setup/SETUP.md","README.md","docs/ai/atlas.md"):
             self.assertIn("HOME.md",(ROOT/page).read_text(encoding="utf8"),page)
 
     def test_first_step_with_a_missing_prerequisite_then_a_restart(self):
@@ -85,7 +85,7 @@ class Checklist(unittest.TestCase):
 
     def test_guides_never_replace_a_saved_secret(self):
         """Making .env again would lose the owner token."""
-        for page in ("HOST.md","linux/SETUP.md"):
+        for page in ("docs/ai/HOST.md","docs/ai/setup/SETUP.md"):
             made = re.findall(r"(?m)^ +\(umask 077;(.+)> \.env\)$",(ROOT/page).read_text(encoding="utf8"))
             self.assertEqual([True],[line.startswith(" set -C;") for line in made],page)
 

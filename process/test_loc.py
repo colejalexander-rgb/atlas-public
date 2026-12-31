@@ -41,7 +41,7 @@ class Credits(unittest.TestCase):
 
     def test_a_file_is_placed_by_its_path(self):
         places = {'Tests':('atlas/test_bank.py','atlas/smoke_fuel.py','atlas/api_case.py','finance/test_plan.js','gigcheck/browser-test.js','monitoring/test.mjs'),
-            'Documentation':('SPEC.md','atlas/README.md','Human Read-Me/1-What-Is-Atlas.md','process/specs/DEV-02.md'),
+            'Documentation':('SPEC.md','docs/ai/atlas.md','docs/human/1-What-Is-Atlas.md','docs/ai/specs/DEV-02.md'),
             'Atlas core':('atlas/app.py','atlas/gate.py','atlas/page/script/110-agent-job.js','atlas/page/style/100-charts.css'),
             'Job Search':('atlas/job_fetch.py','jobs/local.py','atlas/page/script/203-jobapply.js','atlas/adapters/jobsearch/gate.py'),
             'Finance':('atlas/bank.py','finance/plan.js','atlas/page/script/216-loans.js','atlas/page/style/070-finance.css'),
@@ -59,7 +59,7 @@ class Credits(unittest.TestCase):
         if not (root/'.git').exists():
             self.skipTest('needs a checkout')
         paths = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().split('\0')
-        counted = [p for p in paths if p.endswith(loc.KINDS) and not p.startswith('Human Read-Me/') or p.endswith('.md')]
+        counted = [p for p in paths if p.endswith(loc.KINDS) and not p.startswith('docs/human/') or p.endswith('.md')]
         self.assertEqual([p for p in counted if loc.area(p) == loc.UNSORTED], [],
                          'Add the folder of each to AREAS in process/loc.py, under the area it belongs to')
 

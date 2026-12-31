@@ -148,7 +148,7 @@ def features(authorization:str|None=Header(None)):
 
 # JOB-02 as it stood on 28 December 2026: built and tested, not yet reviewed. The actors are made up.
 JOB02 = dict(title="Overdue and due-today follow-ups",request="Issue 17",scope="Job Search shows which follow-ups are late and which are due today for a stated date.",
-    exclusions="Live records, outreach, reminders, a date picker, stage or scoring changes",spec="process/specs/JOB-02.md",baseline="ebaecbf3a576",branch="claude/job-02-followups",
+    exclusions="Live records, outreach, reminders, a date picker, stage or scoring changes",spec="docs/ai/specs/JOB-02.md",baseline="ebaecbf3a576",branch="claude/job-02-followups",
     pr="https://github.com/colejalexander-rgb/Atlas/pull/21",tasks=["job-02-sample"],rollback_plan="Revert the implementation commits. No data to restore",
     criteria={"JOB-1":"The spec is committed before any code, and a changed spec is refused","JOB-2":"One overdue, one due today, a later one in neither, no job twice",
               "JOB-3":"1 and 1 on 2027-01-04, 0 and 0 on 2027-01-02, at four widths in both themes","JOB-4":"ChatGPT compares the whole diff, and a new commit reopens the review","JOB-5":"A fresh assistant can continue from the handoff"})

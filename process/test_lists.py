@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT),str(ROOT/'Human Read-Me')]
+sys.path.insert(0,str(ROOT))
 import combine
 import verify
 
@@ -65,10 +65,10 @@ class Guide(unittest.TestCase):
         self.assertIn(old,text)
         path.write_text(text.replace(old,new),'utf8')
 
-    def late(self): return [m.split('/')[1].split(' ')[0] for m in combine.outdated()]
+    def late(self): return [m.split(' ')[0].split('/')[-1] for m in combine.outdated()]
 
     def test_the_guide_in_git_is_current(self):
-        with mock.patch.object(combine,'HERE',ROOT/'Human Read-Me'):
+        with mock.patch.object(combine,'HERE',ROOT/'docs/human'):
             self.assertEqual([],combine.outdated())
 
     def test_whatever_is_not_built_again_is_noticed(self):

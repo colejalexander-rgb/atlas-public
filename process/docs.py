@@ -1,7 +1,7 @@
 """Checks the documents against the repository, and builds the list of switches (DOCS-01, DOC-3 to DOC-5).
 
   python process/docs.py          say what is wrong. Exit code 1 if anything is
-  python process/docs.py --write  build atlas/SWITCHES.md again
+  python process/docs.py --write  build docs/ai/SWITCHES.md again
 
 A bold name inside a sentence of the owner's guides is a button or section of the page, and the check looks it up there.
 For a part that changes write three dots: **Try version ...**. Bold at the start of a line is a small heading and is not looked up.
@@ -14,38 +14,38 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from dates import LINE, shown
 
 ROOT = Path(__file__).resolve().parent.parent
-GUIDES = "Human Read-Me/"
-SWITCHES = "atlas/SWITCHES.md"
-BUILT = (SWITCHES,"process/STATUS.md")
-FIXED = ("process/specs/","process/handoffs/","docs/history/")   # true on their day, so at most their links are looked at
+GUIDES = re.compile(r"docs/human/(README|\d-[^/]+)\.md")     # what is written about the page, so its buttons are looked up
+SWITCHES = "docs/ai/SWITCHES.md"
+BUILT = (SWITCHES,"docs/ai/STATUS.md")
+FIXED = ("docs/ai/specs/","docs/ai/handoffs/","docs/ai/history/")   # true on their day, so at most their links are looked at
 CLOSED = FIXED[1:]                                             # not even those: a note may not be edited when a file moves
 # Files a new project gets. Their links work in that project, not here.
 ELSEWHERE_LINKS = "template/files/"
 # Buttons of GitHub, Docker and Windows that the guides name.
 ELSEWHERE = {"Create a merge commit","Pull requests","pencil","Commit changes","Create a new branch","Propose changes","Create pull request","Download ZIP","Download raw file"}
 # Files that exist on the owner's computer or in another repository, named on purpose.
-AWAY = {"relay/home-evidence.md","config/profile.example.yaml","burble/dropzones.json","finance/owner.json","tools/private.py","process/handoffs/ID.md","process/specs/ID.md","process/designs/ID.md"}
+AWAY = {"relay/home-evidence.md","config/profile.example.yaml","burble/dropzones.json","finance/owner.json","tools/private.py","docs/ai/handoffs/ID.md","docs/ai/specs/ID.md","docs/ai/designs/ID.md"}
 # Words allowed in a document. A new one gets USUAL. Raise a number only with a reason in the pull request.
 USUAL = 1200
 LIMITS = {   # one per line, so that two branches can each change theirs
     "AGENTS.md":1600,
-    "ARCHITECTURE.md":2400,
-    "DESIGN.md":2200,
-    "DEVELOPMENT.md":2000,
-    "HOME.md":3200,
-    "HOST.md":9100,
-    "SPEC.md":5700,
-    "atlas/ACTIVATION.md":2850,
-    "atlas/README.md":2500,
-    "design/orbit/PRODUCT.md":1550,
-    "finance/LOANS.md":1450,
-    "finance/PACE.md":1850,
-    "finance/PLAN.md":1700,
-    "home/README.md":2200,
-    "jobs/README.md":1850,
-    "linux/SETUP.md":3600,
-    "network/PIHOLE.md":2150,
-    GUIDES+"2-Using-Atlas.md":1700,
+    "docs/ai/ARCHITECTURE.md":2400,
+    "docs/ai/DESIGN.md":2200,
+    "docs/ai/DEVELOPMENT.md":2000,
+    "docs/human/HOME.md":3200,
+    "docs/ai/HOST.md":9100,
+    "docs/ai/SPEC.md":5700,
+    "docs/ai/ACTIVATION.md":2850,
+    "docs/ai/atlas.md":2500,
+    "docs/ai/orbit/PRODUCT.md":1550,
+    "docs/ai/apps/LOANS.md":1450,
+    "docs/ai/apps/PACE.md":1850,
+    "docs/ai/apps/PLAN.md":1700,
+    "docs/ai/setup/home.md":2200,
+    "docs/ai/apps/jobs.md":1850,
+    "docs/ai/setup/SETUP.md":3600,
+    "docs/ai/setup/PIHOLE.md":2150,
+    "docs/human/2-Using-Atlas.md":1700,
 }
 # What a value means where the Compose file has no comment beside it.
 MEANS = {"ATLAS_OWNER_TOKEN":"The owner's key. Without it nothing can be changed","ATLAS_OTHER_TOKEN":"The owner's key of a second Atlas, to try a rebuild",
@@ -88,7 +88,7 @@ def links(name,text,files,root=ROOT):
 
 def paths(name,text,files):
     """File names in running text that no file has. A path counts from the root, from the document's folder or from the end."""
-    text = text.replace("%20"," ").replace(GUIDES,"")
+    text = text.replace("%20"," ")
     known = "\n"+"\n".join(files)+"\n"
     text = re.sub(r"\]\([^)]*\)|https?://\S+","",prose(text))
     for path in sorted(set(re.findall(r"(?<![\w/\\.~$*<-])((?:[\w-]+/)+[\w.-]+\.(?:py|md|js|mjs|html|yml|yaml|json|ps1|sh|txt))\b(?![\w*])",text))):
@@ -134,7 +134,7 @@ def switches(root=ROOT,files=None):
         off = 'off' if '"on"' in means else 'empty'
         rows.append(f"| {name} | {means[:1].upper()+means[1:]} | "+"<br>".join(f"{off if d=='empty' else d} in {f}" for f,d in dict.fromkeys(uses))+" |")
     return ("# Switches and settings\n\n<!-- Built by process/docs.py from the Compose files. Run: python process/docs.py --write -->\n\n"
-            "Atlas reads these from a file named .env beside the Compose file, or from the environment. [HOST.md](../HOST.md) says how to switch each one on. Changing one needs the owner's yes.\n\n"
+            "Atlas reads these from a file named .env beside the Compose file, or from the environment. [HOST.md](HOST.md) says how to switch each one on. Changing one needs the owner's yes.\n\n"
             "| Name | What it does | Without it |\n|---|---|---|\n"+"\n".join(rows)+"\n")
 
 
@@ -153,7 +153,7 @@ def problems(root=ROOT):
         if name.startswith(FIXED) or name in BUILT: continue
         wrong += paths(name,text,files)
         wrong += limit(name,text)
-        if name.startswith(GUIDES): wrong += buttons(name,text,words)
+        if GUIDES.fullmatch(name): wrong += buttons(name,text,words)
     try:
         if not same(root,switches(root,files)): wrong.append(f"{SWITCHES} is out of date. Run python process/docs.py --write")
     except ValueError as error: wrong.append(str(error))

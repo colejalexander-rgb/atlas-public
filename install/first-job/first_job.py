@@ -1,5 +1,5 @@
 """One job for the real Claude Code program, by hand, on a disposable repository and a disposable Atlas of its own.
-It follows "The first job, by hand" in atlas/ACTIVATION.md. Nothing of the installed Atlas is touched.
+It follows "The first job, by hand" in docs/ai/ACTIVATION.md. Nothing of the installed Atlas is touched.
 
   python first_job.py ATLAS_FOLDER KEYS_FOLDER [STAND_IN_JSON]
 With a stand-in it is a rehearsal. Without one the gateway leads to the provider itself. The sign-in is never printed.

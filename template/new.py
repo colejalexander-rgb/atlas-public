@@ -32,7 +32,7 @@ def one(pattern, name):
 def blanks(name, outcome, public):
     action = lambda which: one(rf"uses: (actions/{which}@[0-9a-f]{{40}} # v[\d.]+)$",".github/workflows/verify.yml")
     return {"name":name,"outcome":outcome,"checkout":action("checkout"),"python":action("setup-python"),
-            "directive":one(r"^## Cole's directive\n+(.+)","DESIGN.md").rstrip(),
+            "directive":one(r"^## Cole's directive\n+(.+)","docs/ai/DESIGN.md").rstrip(),
             "checks":(HERE/"files"/("checks-public.txt" if public else "checks-private.txt")).read_text("utf8").rstrip()}
 
 
@@ -84,7 +84,7 @@ def main():
         git("-c","core.excludesFile=","add","-A"); git("-c","commit.gpgsign=false","commit","-q","-m","Start from the Atlas template")
     except subprocess.CalledProcessError as error:
         sys.exit(f"{' '.join(map(str,error.cmd[:2]))} failed, so nothing was committed. Correct the cause above, delete {folder} and start again")
-    print(f"\n{chosen.name} is ready in {folder} and is only on this computer.\nTry it: python app.py\nNext: {'Public' if chosen.public else 'Private'} project, in template/README.md of Atlas")
+    print(f"\n{chosen.name} is ready in {folder} and is only on this computer.\nTry it: python app.py\nNext: {'Public' if chosen.public else 'Private'} project, in docs/ai/setup/template.md of Atlas")
 
 
 if __name__=="__main__": main()

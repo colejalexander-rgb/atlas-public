@@ -19,9 +19,9 @@ class Text(unittest.TestCase):
         for i in images: self.assertRegex(i,r"^[a-z/-]+:[\d.]+@sha256:[0-9a-f]{64}$")
     def test_labelled_as_never_started(self):
         self.assertEqual(TEXT.count("NEVER STARTED"),2)
-        self.assertIn("never been started",(HERE/"README.md").read_text())
+        self.assertIn("never been started",(HERE.parent/"docs/ai/setup/home.md").read_text())
     def test_readme_follows_the_current_roadmap(self):
-        t = (HERE/"README.md").read_text()
+        t = (HERE.parent/"docs/ai/setup/home.md").read_text()
         self.assertIn("roadmap v9",t); self.assertNotIn("v5",t); self.assertLess(t.index("Jellyfin"),t.index("Plex"))
 
 @unittest.skipUnless(compose(),"Docker Compose is not installed, so the syntax is unverified")

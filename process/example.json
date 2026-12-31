@@ -2,7 +2,7 @@
   "request":"28 December, priorities 1–3",
   "scope":"process, traceability and memory",
   "exclusions":"deployment, dashboard",
-  "spec":"SPEC.md#p0-v1--28-december-2026", "baseline":"ebaecbf3a576",
+  "spec":"docs/ai/SPEC.md#p0-v1--28-december-2026", "baseline":"ebaecbf3a576",
   "tasks":["workflow","matrix","memory trial"],
   "author":"ChatGPT", "commit":null,
   "criteria":{"FLOW-1":"reject stale evidence","TRACE-1":"complete index","MEM-1":"recover across four clients"},

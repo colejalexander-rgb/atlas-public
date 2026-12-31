@@ -107,7 +107,8 @@ async function checkStatus(){
 // reading direction, is written out as its number. Otherwise the reviewer would read something else than what runs.
 const seenAs=t=>String(t).replace(/(?![\n\t]|\r\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/gu,c=>'⟨U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')+'⟩')
 // A job that writes a design has this one file (LINE-02), as isolated.py says it. Its result is that file and is read as text, not as a change.
-const isDesign=t=>!!t&&t.output==='process/designs/'+t.id+'.md'
+const designsOf=id=>['docs/ai/designs/'+id+'.md','process/designs/'+id+'.md']      // the second is where it lay until 31 December 2026
+const isDesign=t=>!!t&&designsOf(t.id).includes(t.output)
 // The whole text of a design, if the change is that one plain new file, or null where it is anything else or was cut.
 function newFile(diff,path){
  const [head,body,more]=String(diff).split(/\n@@ -0,0 [^\n]*@@\n/)
@@ -125,7 +126,7 @@ function resultView(a,design){
    const pair=el('div',''),change=el('div',''),test=el('div','');pair.className='pair'
    const [diff,log,command,evidence]=[r.diff,r.log,r.command,a.evidence].map(t=>seenAs(t??'')),hid=diff+log+command+evidence!==[r.diff,r.log,r.command,a.evidence].join('')
    change.append(el('small','Change'),el('pre',diff||'No change'));test.append(el('small','Test exit '+r.exit_code+' · '+command),el('pre',log));pair.append(change,test)
-   const text=design?newFile(diff,'process/designs/'+a.task+'.md'):null
+   const text=design?designsOf(a.task).map(at=>newFile(diff,at)).find(t=>t!=null)??null:null
    if(text!=null){const n=el('pre',text),t=el('details','');n.className='design';t.append(el('summary','Its test'),el('pre',log));change.replaceChildren(n);pair.className='';test.replaceChildren(t)}else if(design)change.prepend(el('p','This is not its one new file, so it is shown as a change.'))
    box.replaceChildren(el('h3',(design?'Design, attempt ':'Attempt ')+a.number+' · '+a.outcome),el('p',evidence),...(hid?[el('p','Characters that cannot be seen or that turn the text around are shown by their number, such as ⟨U+202E⟩.')]:[]),pair,el('p','Commit '+r.commit.slice(0,12)+' on '+r.base.slice(0,12)))
   }catch(e){if(current===session)wm.textContent=e.message}

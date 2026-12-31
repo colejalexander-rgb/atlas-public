@@ -27,17 +27,17 @@ class View(ApiCase):
         self.get("robot","features",403); self.assertEqual(self.http.get("/v1/features").status_code,401)
         self.refused(403,"phone","features/sample"); self.refused(409,"owner","features/sample")
     def test_the_sample_matches_the_frozen_spec(self):
-        spec = HERE.parent/"process/specs/JOB-02.md"
+        spec = HERE.parent/"docs/ai/specs/JOB-02.md"
         if not spec.is_file(): self.skipTest("The spec is not part of the image")
         sys.path.insert(0,str(HERE.parent/"process")); import check
-        base,_,ids = check.SPECS["process/specs/JOB-02.md"]
+        base,_,ids = check.SPECS["docs/ai/specs/JOB-02.md"]
         self.assertEqual((self.f["baseline"],{c["id"] for c in self.f["criteria"]}),(base,ids))
     def test_a_private_doc_is_refused_however_its_address_is_written(self):
         for host in ("docs.google.com","docs.google.com:443","docs.google.com.","docs.google.com.:443","DOCS.Google.com:443","drive.google.com:443","sheets.google.com","drive.usercontent.google.com","doc-0-x.googleusercontent.com",
                      "docs.google.com:","docs.google.com\\x","docs%2egoogle.com","docs\u3002google.com","\uff44ocs.google.com","docs.google.com:443:443"):
             self.assertFalse(features.evidence(f"https://{host}/document/d/x/edit"),host)
     def test_evidence_that_can_count(self):
-        for ok in ("SPEC.md","process/specs/JOB-02.md","https://github.com/colejalexander-rgb/Atlas/pull/21","https://github.com:443/a/b","https://notdocs.google.com.example.org/x"): self.assertTrue(features.evidence(ok),ok)
+        for ok in ("SPEC.md","docs/ai/specs/JOB-02.md","https://github.com/colejalexander-rgb/Atlas/pull/21","https://github.com:443/a/b","https://notdocs.google.com.example.org/x"): self.assertTrue(features.evidence(ok),ok)
         for bad in ("","trust me","../outside","/etc/hosts","a/../b","http://example.com/x","https://docs.google.com/document/d/x/edit","https://user:pw@example.com/x","https://example.com/x?token=1","https://example.com","javascript:alert(1)",None,["SPEC.md"]): self.assertFalse(features.evidence(bad),bad)
 
 A,B = "a"*40,"b"*40
@@ -46,7 +46,7 @@ class Steps(ApiCase):
     def setUp(self):
         super().setUp()
         for name,*scopes in (("claude","read","task"),("chatgpt","read","review"),("phone","read")): self.scoped(name,*scopes)
-        self.agreed = dict(title="Follow-ups",request="Issue 17",scope="Split the list",exclusions="Live data",spec="process/specs/JOB-02.md",baseline="ebaecbf3a576",
+        self.agreed = dict(title="Follow-ups",request="Issue 17",scope="Split the list",exclusions="Live data",spec="docs/ai/specs/JOB-02.md",baseline="ebaecbf3a576",
             criteria=features.JOB02["criteria"],tasks=["t"],rollback_plan="Revert")
         self.ok("owner","features",id="F",revision=1,**self.agreed)
     def f(self,who="phone"): return next(f for f in self.get(who,"features")["features"] if f["id"]=="F")
@@ -186,7 +186,7 @@ class Standing(ApiCase):
     def tried(self,id,commit=None,outcome="passed"): self.clock += 3600; self.job(id,"attempt",provider="claude",outcome=outcome,evidence="Tried",command="sample",**(dict(commit=commit) if commit else {}))
     def accepted(self,commit,tasks=("a",),first=None,late=False):
         """A feature the owner accepted for this commit, whose jobs are accepted too."""
-        self.ok("owner","features",id="F",revision=1,title="F",request="r",scope="s",exclusions="e",spec="process/specs/X.md",baseline="0"*40,criteria={"C":"c"},tasks=list(tasks),rollback_plan="Revert")
+        self.ok("owner","features",id="F",revision=1,title="F",request="r",scope="s",exclusions="e",spec="docs/ai/specs/X.md",baseline="0"*40,criteria={"C":"c"},tasks=list(tasks),rollback_plan="Revert")
         if first: self.do("claude","commit",commit=first)
         self.clock += 1; self.do("claude","commit",commit=commit); self.do("claude","check",criterion="C",status="pass",actual="ok",evidence="SPEC.md",environment="simulation"); self.do("claude","demo",evidence="SPEC.md"); self.do("claude","handoff",note="H"); self.do("chatgpt","review",approved=True,evidence="SPEC.md")
         if late: self.tried("a")      # the job passes only after the commit was recorded

@@ -47,7 +47,7 @@ class New(unittest.TestCase):
         used = re.findall(r"uses: (.+)",flow); self.assertEqual(len(used),2)
         for action in used: self.assertIn(action,atlas)
         self.assertEqual(re.findall(r"(?m)^permissions:\n((?:  .+\n)+)",flow),["  contents: read\n"]); self.assertIn("- run: python verify.py\n",flow); self.assertNotIn("secrets.",flow)
-        directive = (new.ATLAS/"DESIGN.md").read_text("utf8").split("## Cole's directive")[1].strip()
+        directive = (new.ATLAS/"docs/ai/DESIGN.md").read_text("utf8").split("## Cole's directive")[1].strip()
         self.assertTrue((folder/"DESIGN.md").read_text("utf8").endswith(directive+"\n"))
 
     def test_the_program_starts(self):
@@ -103,7 +103,7 @@ class New(unittest.TestCase):
 
     def test_the_next_steps_are_written(self):
         """DEV-23."""
-        text = (new.HERE/"README.md").read_text("utf8")
+        text = (new.ATLAS/"docs/ai/setup/template.md").read_text("utf8")
         for said in ("github.com/new","git push -u origin main","status check named `verify`","HOST.md#8-show-your-real-pull-requests"): self.assertIn(said,text)
 
 

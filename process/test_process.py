@@ -10,7 +10,7 @@ class Process(unittest.TestCase):
     def test_evidence(self):
         r = json.loads(Path('example.json').read_text(encoding='utf8'))
         self.assertTrue(blockers(r, 'abc123abc123'))
-        r.update(commit='abc123abc123', review=dict(by='other', approved=True, commit='abc123abc123', evidence='SPEC.md'),
+        r.update(commit='abc123abc123', review=dict(by='other', approved=True, commit='abc123abc123', evidence='docs/ai/SPEC.md'),
                  demo='demo', handoff='note', owner_accepted_commit='abc123abc123')
         for key in r['criteria']:
             r['checks'][key] = dict(commit='abc123abc123', actual='ok', evidence='process/test_process.py',
@@ -20,8 +20,8 @@ class Process(unittest.TestCase):
         self.assertIn('FLOW-1', blockers(r,'later'))
         for check in r['checks'].values():
             check['environment']='live'
-        r['deployment']=dict(commit=r['commit'],prior_commit='def456def456',live_evidence='SPEC.md')
-        r['rollback']=dict(from_commit=r['commit'],commit=r['commit'],live_evidence='SPEC.md')
+        r['deployment']=dict(commit=r['commit'],prior_commit='def456def456',live_evidence='docs/ai/SPEC.md')
+        r['rollback']=dict(from_commit=r['commit'],commit=r['commit'],live_evidence='docs/ai/SPEC.md')
         self.assertEqual(['rollback'],blockers(r,r['commit'],True))
         r['deployment']['prior_commit']=r['rollback']['commit']='def456def456'
         self.assertEqual([],blockers(r,r['commit'],True))
@@ -129,12 +129,12 @@ def drive(text):
 def complete():
     """A record that passes, so each test can break one thing."""
     r = json.loads(Path('example.json').read_text(encoding='utf8'))
-    r.update(commit=HEAD, review=dict(by='Claude',approved=True,commit=HEAD,evidence='SPEC.md'),
+    r.update(commit=HEAD, review=dict(by='Claude',approved=True,commit=HEAD,evidence='docs/ai/SPEC.md'),
              demo='demo', handoff='note', owner_accepted_commit=HEAD)
     for key in r['criteria']:
-        r['checks'][key] = dict(commit=HEAD,actual='ok',evidence='SPEC.md',environment='live',status='pass')
-    r['deployment'] = dict(commit=HEAD,prior_commit='def456def456',live_evidence='SPEC.md')
-    r['rollback'] = dict(from_commit=HEAD,commit='def456def456',live_evidence='SPEC.md')
+        r['checks'][key] = dict(commit=HEAD,actual='ok',evidence='docs/ai/SPEC.md',environment='live',status='pass')
+    r['deployment'] = dict(commit=HEAD,prior_commit='def456def456',live_evidence='docs/ai/SPEC.md')
+    r['rollback'] = dict(from_commit=HEAD,commit='def456def456',live_evidence='docs/ai/SPEC.md')
     return r
 
 
@@ -184,7 +184,7 @@ class Recheck(unittest.TestCase):
 
     def test_accepted_deviation(self):
         r = complete()
-        r['deviations'] = [dict(reason='spec landed with code',evidence='SPEC.md',owner_accepted_commit=HEAD)]
+        r['deviations'] = [dict(reason='spec landed with code',evidence='docs/ai/SPEC.md',owner_accepted_commit=HEAD)]
         self.assertEqual([],blockers(r,HEAD))
         r['deviations'][0]['owner_accepted_commit'] = 'older'
         self.assertEqual(['unresolved deviations'],blockers(r,HEAD))
@@ -243,7 +243,8 @@ class Review09(unittest.TestCase):
             (repo/'process').mkdir(parents=True)
             shutil.copy('check.py',repo/'process')
             shutil.copy('rules.py',repo/'process')
-            shutil.copy('../SPEC.md',repo)
+            (repo/'docs/ai').mkdir(parents=True)
+            shutil.copy('../docs/ai/SPEC.md',repo/'docs/ai')
             def git(*args):
                 return subprocess.run(['git','-c','user.name=t','-c','user.email=t@example.com',*args],cwd=repo,
                                       check=True,capture_output=True,text=True).stdout.strip()
@@ -300,10 +301,10 @@ class FrozenSpecs(unittest.TestCase):
     """JOB-02 criteria JOB-1 and JOB-4. The checker holds a record to the spec as it was agreed."""
     def job02(self, head=HEAD):
         r = json.loads(Path('example-job-02.json').read_text(encoding='utf8'))
-        r.update(commit=head,review=dict(by='ChatGPT',approved=True,commit=head,evidence='SPEC.md'),
+        r.update(commit=head,review=dict(by='ChatGPT',approved=True,commit=head,evidence='docs/ai/SPEC.md'),
                  demo='demo',handoff='note',owner_accepted_commit=head)
         for key in r['criteria']:
-            r['checks'][key] = dict(commit=head,actual='ok',evidence='SPEC.md',environment='simulation',status='pass')
+            r['checks'][key] = dict(commit=head,actual='ok',evidence='docs/ai/SPEC.md',environment='simulation',status='pass')
         return r
 
     def test_example_record_for_job_02(self):
@@ -324,15 +325,15 @@ class FrozenSpecs(unittest.TestCase):
 
     def test_every_spec_file_is_registered(self):
         from check import SPECS
-        files = {'process/specs/'+p.name for p in Path('specs').glob('*.md')}
-        self.assertEqual(files,{s for s in SPECS if s.startswith('process/specs/')})
+        files = {'docs/ai/specs/'+p.name for p in Path('../docs/ai/specs').glob('*.md')}
+        self.assertEqual(files,{s for s in SPECS if s.startswith('docs/ai/specs/')})
 
     def test_changed_spec_text_is_noticed(self):
         """Any edit to the agreed text blocks, wherever it is, and so does a checkout without the baseline."""
         import subprocess, tempfile
         from unittest import mock
         import check
-        name = 'process/specs/X.md'
+        name = 'docs/ai/specs/X.md'
         with tempfile.TemporaryDirectory() as d:
             def git(*args):
                 return subprocess.run(['git','-c','user.name=t','-c','user.email=t@example.com','-c','commit.gpgsign=false',*args],cwd=d,
@@ -351,6 +352,19 @@ class FrozenSpecs(unittest.TestCase):
                 self.assertTrue(check.frozen(name,d),'text outside the agreed section may change')
                 path.write_text(text.replace('one','two'),encoding='utf8')
                 self.assertFalse(check.frozen(name,d))
+                # Agreed in the folder where specs lay before. A linked file has moved too, which changes no word.
+                old = Path(d)/'process/specs/X.md'
+                old.parent.mkdir(parents=True)
+                old.write_text(text.replace('one','[one](../../atlas/ONE.md)'),encoding='utf8')
+                path.unlink()
+                git('add','.')
+                git('commit','-q','-m','earlier')
+                with mock.patch.dict(check.SPECS,{name:(git('rev-parse','HEAD')[:12],'X v1',{'X-1'})}):
+                    path.write_text(text.replace('one','[one](../ONE.md)'),encoding='utf8')
+                    self.assertTrue(check.frozen(name,d))
+                    for other in ('[one](../TWO.md)','[two](../ONE.md)'):
+                        path.write_text(text.replace('one',other),encoding='utf8')
+                        self.assertFalse(check.frozen(name,d))
             with mock.patch.dict(check.SPECS,{name:('0'*12,'X v1',{'X-1'})}):
                 self.assertFalse(check.frozen(name,d))
         self.assertFalse(check.frozen('unknown'))

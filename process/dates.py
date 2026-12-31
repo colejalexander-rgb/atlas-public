@@ -16,8 +16,8 @@ from copies import ROOT, files
 MONTHS = "January February March April May June July August September October November December".split()
 LINE = re.compile(r"(?m)^(?:\*|<!-- )Last edited (\d{1,2}) ("+"|".join(MONTHS)+r") (\d{4})\.?(?:\*| -->)$\n*")
 OWNER = timezone(timedelta(hours=-5))   # the owner's day, also when the computer runs on UTC
-NOTES = ("process/handoffs/","docs/history/handoffs/")   # never edited after they are added, so the date is in the name
-BUILT = ("process/STATUS.md","atlas/SWITCHES.md")          # a program sets the date of these
+NOTES = ("docs/ai/handoffs/","docs/ai/history/handoffs/")   # never edited after they are added, so the date is in the name
+BUILT = ("docs/ai/STATUS.md","docs/ai/SWITCHES.md")          # a program sets the date of these
 HIDDEN = ".github/pull_request_template.md"  # a visible line would end up in every pull request
 
 
@@ -98,7 +98,7 @@ def write(root=ROOT, today=None):
 if __name__=="__main__":
     if sys.argv[1:]==["--write"]:
         write()
-        subprocess.run([sys.executable,str(ROOT/"Human Read-Me"/"combine.py"),"--write"],check=True)
+        subprocess.run([sys.executable,str(ROOT/"process"/"combine.py"),"--write"],check=True)
         subprocess.run([sys.executable,str(ROOT/"process"/"status.py"),"--write"],check=True)
     elif sys.argv[1:]: sys.exit(__doc__)
     late = problems()

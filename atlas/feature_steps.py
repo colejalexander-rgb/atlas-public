@@ -23,7 +23,7 @@ class Agreement(Rev):
     request:Text
     scope:Text
     exclusions:Text
-    spec:str=Field(max_length=120,pattern=r'^(process/specs/[A-Za-z0-9_-]+\.md|SPEC\.md#[a-z0-9-]+)$')
+    spec:str=Field(max_length=120,pattern=r'^((docs/ai|process)/specs/[A-Za-z0-9_-]+\.md|(docs/ai/)?SPEC\.md#[a-z0-9-]+)$')
     baseline:str=Field(pattern=r'^[0-9a-f]{12,64}$')
     criteria:dict[Name,Text]=Field(min_length=1,max_length=20)
     tasks:list[Name]=Field(min_length=1,max_length=20)

@@ -67,7 +67,7 @@ class Session(unittest.TestCase):
                     path = Path(tmp, name)
                     path.parent.mkdir(exist_ok=True, parents=True)
                     path.write_text(body, encoding='utf8')
-                git('add', 'process')
+                git('add', '.')
                 git('-c','user.name=Test','-c','user.email=test@example.invalid',
                     '-c','commit.gpgSign=false','commit','-qm','trial')
                 return mem.pin('HEAD')

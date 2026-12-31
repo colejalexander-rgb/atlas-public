@@ -4,7 +4,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEXT = (HERE/"compose.yaml").read_text(encoding="utf8")
-GUIDE = (HERE/"PIHOLE.md").read_text(encoding="utf8")
+GUIDE = (HERE.parent/"docs/ai/setup/PIHOLE.md").read_text(encoding="utf8")
 SET = {"PIHOLE_LAN_IP":"192.0.2.10","PIHOLE_WEB_PASSWORD":"sample"}
 def config(**env):
     return subprocess.run(["docker","compose","--env-file",os.devnull,"-f",str(HERE/"compose.yaml"),"config","--format","json"],capture_output=True,text=True,

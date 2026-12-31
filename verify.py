@@ -103,6 +103,8 @@ SECONDS = {
     "test_workflow":5,
 }
 def seconds(gate): return SECONDS.get(gate[0]) or sum(SECONDS.get(word,2 if word.startswith("test_") else 0) for word in gate[1]) or 5
+# These compare a page of docs with the code.
+NEED_DOCS = ("process","template","home","network","install","host-readiness","finance")
 def share(gates,part,parts):
     """One computer's share of the gates, slowest first. Together the shares hold every gate once."""
     shares = [[] for _ in range(parts)]
@@ -130,7 +132,6 @@ if __name__ == "__main__":
     if drift := differences(): sys.exit("Copied files need attention:\n"+"\n".join(drift))
     from private import found, private_words
     if leaks := found(words=private_words()): sys.exit("This looks private and does not belong in Git:\n"+"\n".join(leaks))
-    sys.path.insert(0,str(root/"Human Read-Me"))
     from combine import outdated
     if late := outdated(): sys.exit("\n".join(late))
     from dates import problems
@@ -154,12 +155,11 @@ if __name__ == "__main__":
             env.update(HOME=tmp,USERPROFILE=tmp,TMPDIR=tmp,TEMP=tmp,TMP=tmp,PYTHONDONTWRITEBYTECODE="1",NO_PROXY="127.0.0.1,localhost")
             shutil.copy(root/"compose.yaml",tmp)
             if folder == "process":
-                for doc in ("HOST.md", "SPEC.md", "ROADMAP-STATUS.md", "ARCHITECTURE.md", "HOME.md", "README.md", "verify.py", ".dockerignore", ".gitattributes"):
-                    shutil.copy(root/doc, tmp)
-                shutil.copytree(root/"Human Read-Me",Path(tmp)/"Human Read-Me",ignore=skip)
+                for doc in ("README.md", "verify.py", ".dockerignore", ".gitattributes"): shutil.copy(root/doc, tmp)
             if folder == "template":   # A new project takes these from Atlas.
-                for name in ("DESIGN.md",".gitattributes"): shutil.copy(root/name,tmp)
+                shutil.copy(root/".gitattributes",tmp)
                 shutil.copytree(root/".github",Path(tmp)/".github")
+            if folder in NEED_DOCS: shutil.copytree(root/"docs",Path(tmp)/"docs",ignore=skip)
             for name in folders: shutil.copytree(root/name,Path(tmp)/name,ignore=skip)
             try:
                 done = subprocess.run(cmd,cwd=Path(tmp)/folder,env={**env,**(extra[0] if extra else {})},timeout=600,   # Far above the slowest gate, so only one that hangs is stopped.

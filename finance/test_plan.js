@@ -313,7 +313,7 @@ test("PLAN-5 the places where the older arithmetic can move a figure", () => {
   assert.deepEqual([alike("40.08", "50.10"), alike("40.09", "50.10"), alike("60.00", "75.00")], [false, true, true]);   // the first and the last are 20 percent apart exactly
   const lasts = (cash) => work(set({ accounts: [account("a", cash)], items: [item({ nextDate: "2028-01-05" })], runway: { everydayMonthly: 36.5 } })).runway.value.scenarios.asIs.daysLeft;
   assert.deepEqual([lasts("12.00"), lasts("120.00")], [11, 100]);   // at 1.20 a day both end on a whole day, 10 and 100
-  const text = read("PLAN.md");
+  const text = read("../docs/ai/apps/PLAN.md");
   for (const place of ["0.29", "40.08", "12.00"]) assert.ok(text.includes(place), place);
 });
 

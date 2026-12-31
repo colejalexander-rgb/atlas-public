@@ -19,7 +19,7 @@ class Docs(unittest.TestCase):
         limits.start()
         self.addCleanup(limits.stop)
         self.put("LONG.md","# Long\n\n## What is (next)?\n")
-        self.put("HOST.md","# Host\n")
+        self.put("docs/ai/HOST.md","# Host\n")
         self.put("atlas/page/a.js",PAGE)
         self.put("compose.yaml","    A: ${ATLAS_CHAT:-}   # \"on\" lets the chat ask, see HOST.md\n    B: ${ATLAS_OWNER_TOKEN:?set it}\n")
         self.put(docs.SWITCHES,docs.switches(self.root))
@@ -49,15 +49,15 @@ class Docs(unittest.TestCase):
     def test_a_named_file_must_exist_except_in_a_spec(self):
         self.assertIn("atlas/gone.py",self.wrong("a.md","Run atlas/gone.py now.")[0])
         (self.root/"a.md").unlink()
-        self.assertEqual([],self.wrong("process/specs/A-1.md","Run atlas/gone.py now."))
-        self.assertIn("gone.md",self.wrong("process/specs/A-1.md","[x](gone.md)")[0])
+        self.assertEqual([],self.wrong("docs/ai/specs/A-1.md","Run atlas/gone.py now."))
+        self.assertIn("gone.md",self.wrong("docs/ai/specs/A-1.md","[x](gone.md)")[0])
 
     def test_a_closed_note_never_stops_a_renamed_file(self):
-        self.assertEqual([],self.wrong("process/handoffs/a.md","[x](../../gone.py)"))
-        self.assertEqual([],self.wrong("docs/history/a.md","[x](../gone.py)"))
+        self.assertEqual([],self.wrong("docs/ai/handoffs/a.md","[x](../../gone.py)"))
+        self.assertEqual([],self.wrong("docs/ai/history/a.md","[x](../gone.py)"))
 
     def test_a_guide_names_only_what_the_page_has(self):
-        guide = docs.GUIDES+"1-A.md"
+        guide = "docs/human/1-A.md"
         self.assertEqual([],self.wrong(guide,"**A heading.** Press **Fetch now**, then **Switch to ...**.\n- **Point:** text"))
         self.assertIn("**Fetch later**",self.wrong(guide,"Press **Fetch later**.")[0])
 

@@ -1,6 +1,6 @@
 # Optional home and media services. Both are off unless their profile is named.
 # Only the syntax has been checked. Neither container has ever been started for Atlas.
-# Read "Run Home Assistant and Jellyfin" in home/README.md first.
+# Read "Run Home Assistant and Jellyfin" in docs/ai/setup/home.md first.
 services:
   # NEVER STARTED. docker compose --profile home up -d
   home-assistant:

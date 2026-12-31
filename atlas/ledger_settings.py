@@ -3,7 +3,7 @@
   python ledger_settings.py FILE                 check the file. Changes nothing
   python ledger_settings.py FILE --url ADDRESS   store it in the Atlas at that address, in place of what it held
 
-FILE has the form of finance/owner.sample.json with the owner's own words in it. finance/FIGURES.md says what each one
+FILE has the form of finance/owner.sample.json with the owner's own words in it. docs/ai/apps/FIGURES.md says what each one
 does. Keep the file out of Git, where finance/owner.json is ignored. The address has to be https, or this computer.
 The owner's sign-in comes from ATLAS_OWNER_TOKEN, so it is not in the command. Only a count is printed, never a word.
 Where Node is installed, the file is first tried on finance/figures.js, and refused if a part of it could not be used.

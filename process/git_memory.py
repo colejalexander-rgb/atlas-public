@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDER = 'process/handoffs/'            # work with a next step still open
-ARCHIVE = 'docs/history/handoffs/'      # notes whose next step is done, unchanged
+FOLDER = 'docs/ai/handoffs/'            # work with a next step still open
+ARCHIVE = 'docs/ai/history/handoffs/'      # notes whose next step is done, unchanged
+BEFORE = {'process/handoffs/': FOLDER, 'docs/history/handoffs/': ARCHIVE}   # where they were until 31 December 2026
 ID = r'[A-Za-z0-9_-]{1,64}'
 FIELDS, MAY = {'Project', 'ID', 'Evidence', 'Next'}, {'Choice', 'Base'}   # Base counted the revisions of a brief that has ended
 
@@ -20,8 +21,14 @@ def pin(ref):
 
 
 def read(sha):
-    paths = git('ls-tree', '-r', '--name-only', sha, '--', FOLDER, ARCHIVE).splitlines()
-    return {p: git('show', sha + ':' + p) for p in paths}
+    found = {}
+    for path in git('ls-tree', '-r', '--name-only', sha, '--', FOLDER, ARCHIVE, *BEFORE).splitlines():
+        old = next((b for b in BEFORE if path.startswith(b)), '')
+        now = BEFORE.get(old, '') + path.removeprefix(old)
+        if now in found:
+            raise ValueError('A note is there twice')
+        found[now] = git('show', sha + ':' + path)
+    return found
 
 
 def fields(text):

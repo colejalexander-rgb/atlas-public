@@ -4,7 +4,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent
 source = (root / 'Collect-AtlasHostReadiness.ps1').read_text(encoding='utf-8-sig')
-readme = (root / 'README.md').read_text(encoding='utf-8')
+readme = (root.parent / 'docs/ai/setup/host-readiness.md').read_text(encoding='utf-8')
 # Strip full-line comments (preserve inline code).
 code = '\n'.join(line for line in source.splitlines() if not line.lstrip().startswith('#'))
 checks = {

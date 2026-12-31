@@ -64,7 +64,7 @@ class Plan(unittest.TestCase):
     def test_the_readme_shows_the_real_sample_plan(self):
         self.assertEqual(json.loads((HERE/"sample-plan.json").read_text(encoding="utf-8")),changed(("tools.docker",dict(present=False,version=None)),("collected.docker",dict(status="not_run",containers=[])),
             ("tools.compose",dict(present=False,version=None)),("docker_volumes",dict(status="not_run")),("owner",dict(backup_password_saved=False,e_drive="Undecided")),("backup",dict(status="not_given")),("share",dict(status="missing"))))
-        text = (HERE/"README.md").read_text(encoding="utf-8")
+        text = (HERE.parent/"docs/ai/setup/install.md").read_text(encoding="utf-8")
         for line in ("| 0 | ","| 10 | ","| 1 | ",'"stops": '+json.dumps(json.loads((HERE/"sample-plan.json").read_text(encoding="utf-8"))["stops"])): self.assertIn(line,text)
 
 if __name__=="__main__": unittest.main()

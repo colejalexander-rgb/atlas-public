@@ -72,7 +72,7 @@ def main():
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(str(error) if isinstance(error, ValueError) and not isinstance(error, UnicodeError)
               else 'Cannot read the pinned revision.', file=sys.stderr)
-        print('Stop writes. Read process/handoffs at the same GitHub commit.',
+        print('Stop writes. Read docs/ai/handoffs at the same GitHub commit.',
               file=sys.stderr)
         return 2
 

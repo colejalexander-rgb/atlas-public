@@ -34,7 +34,7 @@ AREAS = tuple((name, re.compile(rule)) for name, rule in (
     ('Burble', r'burble/|atlas/burble|'+PART+'burble'),
     ('GigCheck', r'gigcheck/|atlas/gig|'+PART+'(gigcheck|forecast)'),
     ('Atlas core', r'atlas/'),
-    ('Tools and setup', r'(\.github|bridge|design|home|host-readiness|install|linux|media|migration|monitoring|network|parked|process|sdr|template)/|verify\.py$')))
+    ('Tools and setup', r'(\.github|bridge|design|docs|home|host-readiness|install|linux|media|migration|monitoring|network|parked|process|sdr|template)/|verify\.py$')))
 UNSORTED = 'Not sorted yet'
 NAMES = [name for name, _ in AREAS]+[UNSORTED]
 # The joined guide repeats its chapters, so it would count them twice.
@@ -87,7 +87,7 @@ def history(ref, after=None):
         pr = re.match(r'Merge pull request (#\d+) ', title)
         # Only the files that count are compared, so a moved one keeps the credits it had.
         diff = git('diff-tree', '--root', '--no-commit-id', '-M', '--no-ext-diff', '--no-textconv',
-                   '-p', '-r', *parents[:1], sha, '--', *('*'+x for x in KINDS), ':(exclude)Human Read-Me')
+                   '-p', '-r', *parents[:1], sha, '--', *('*'+x for x in KINDS), ':(exclude)Human Read-Me', ':(exclude)docs/human')
         patches = []
         for block in re.split(r'^diff --git ', diff, flags=re.M)[1:]:
             header, _, body = block.partition('\n')

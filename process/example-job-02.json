@@ -2,7 +2,7 @@
   "request": "Issue 17, first full trial of the development process",
   "scope": "split due follow-ups into overdue and due today",
   "exclusions": "live records, outreach, reminders, date picker, stage or scoring changes",
-  "spec": "process/specs/JOB-02.md",
+  "spec": "docs/ai/specs/JOB-02.md",
   "baseline": "ebaecbf3a576",
   "tasks": [
     "freeze spec",

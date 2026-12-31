@@ -8,15 +8,15 @@ It runs in Docker on the owner's Windows desktop and can move to another Windows
 
 | What you want | Start here |
 | --- | --- |
-| Read about Atlas without being a programmer | [Human Read-Me][human] |
-| Set it up at home, in one order | [HOME.md](HOME.md). The first command only reads |
-| Know what it is for and when it is finished | [Goals](GOALS.md) |
-| See what comes next | [Roadmap](ROADMAP-STATUS.md#what-is-next) |
-| See what is built and what it waits for | [Status](process/STATUS.md) |
-| Check a result against what was agreed | [SPEC.md](SPEC.md), [process/specs](process/specs) |
-| Change the code, or go on after a usage limit | [Rules](AGENTS.md), [how a change is delivered](DEVELOPMENT.md) |
-| Understand the parts | [Architecture](ARCHITECTURE.md), [the portal](atlas/README.md) |
-| Install, back up, restore, go back | [HOST.md](HOST.md) |
+| Read about Atlas without being a programmer | [The guides][human] |
+| Set it up at home, in one order | [HOME.md](docs/human/HOME.md). The first command only reads |
+| Know what it is for and when it is finished | [Goals](docs/human/GOALS.md) |
+| See what comes next | [Roadmap](docs/human/ROADMAP-STATUS.md#what-is-next) |
+| See what is built and what it waits for | [Status](docs/ai/STATUS.md) |
+| Check a result against what was agreed | [SPEC.md](docs/ai/SPEC.md), [docs/ai/specs](docs/ai/specs) |
+| Change the code, or go on after a usage limit | [Rules](AGENTS.md), [how a change is delivered](docs/ai/DEVELOPMENT.md) |
+| Understand the parts | [Architecture](docs/ai/ARCHITECTURE.md), [the portal](docs/ai/atlas.md) |
+| Install, back up, restore, go back | [HOST.md](docs/ai/HOST.md) |
 
 ## Try Atlas
 
@@ -42,7 +42,7 @@ GitHub runs these and the Docker checks on each pull request, without the encryp
 
 `python atlas/acceptance.py` rehearses the whole run on sample data and says for each line whether it was a simulated pass, blocked or failed.
 
-Images, CI actions and Python packages are pinned. GitHub [proposes newer versions](DEVELOPMENT.md#update-proposals), and nothing changes until one is merged.
+Images, CI actions and Python packages are pinned. GitHub [proposes newer versions](docs/ai/DEVELOPMENT.md#update-proposals), and nothing changes until one is merged.
 
 ## Source map
 
@@ -60,10 +60,10 @@ Images, CI actions and Python packages are pinned. GitHub [proposes newer versio
 | template | Starts a new project in its own repository |
 | process | Specs, status, memory rules and the checks on them |
 | design | The design package of the page |
-| docs/history | Old status texts and finished notes. Not current |
+| docs/ai/history | Old status texts and finished notes. Not current |
 
 Some files are copied between packages. Edit the original, then run `python process/copies.py --write`.
 
 This repository starts from a snapshot of December 2026. Older pull request numbers, issue numbers and commit IDs belong to a private archive. No license is granted yet: you may read the code, but reuse needs permission.
 
-[human]: Human%20Read-Me/README.md
+[human]: docs/human/README.md

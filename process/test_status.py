@@ -12,10 +12,10 @@ class Status(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        (self.root/"process"/"specs").mkdir(parents=True)
+        (self.root/"docs/ai/specs").mkdir(parents=True)
 
     def spec(self, line, name="JOB-1"):
-        (self.root/"process"/"specs"/f"{name}.md").write_text(SPEC.format(line).replace("JOB-1",name),"utf8")
+        (self.root/"docs/ai/specs"/f"{name}.md").write_text(SPEC.format(line).replace("JOB-1",name),"utf8")
 
     def build(self): (self.root/status.LIST).write_text(status.built(self.root),"utf8")
 
@@ -31,7 +31,7 @@ class Status(unittest.TestCase):
     def test_a_changed_state_makes_the_list_old_and_a_changed_date_does_not(self):
         self.spec("*State: off.*")
         self.build()
-        path = self.root/"process"/"specs"/"JOB-1.md"
+        path = self.root/"docs/ai/specs"/"JOB-1.md"
         path.write_text(path.read_text("utf8").replace("31 December","30 December"),"utf8")
         self.assertEqual([],status.problems(self.root))
         self.spec("*State: installed.*")
@@ -43,7 +43,7 @@ class Status(unittest.TestCase):
             self.assertIn("JOB-1.md needs one line",status.problems(self.root)[0],line)
 
     def test_a_spec_without_a_title_or_number_is_refused_in_words(self):
-        path = self.root/"process"/"specs"/"JOB-x.md"
+        path = self.root/"docs/ai/specs"/"JOB-x.md"
         path.write_text("*State: off.*\n\n## x v1\n","utf8")
         self.assertIn("needs a title",status.problems(self.root)[0])
 

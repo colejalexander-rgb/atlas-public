@@ -114,21 +114,21 @@
    "id": "backup_folder",
    "state": "blocked",
    "reason": "No backup folder was named.",
-   "next": "Connect the drive, or make an empty folder on a healthy internal drive that is not E:, then add -BackupFolder. linux/SETUP.md step 12 shares it later.",
+   "next": "Connect the drive, or make an empty folder on a healthy internal drive that is not E:, then add -BackupFolder. docs/ai/setup/SETUP.md step 12 shares it later.",
    "needed": true
   },
   {
    "id": "backup_password",
    "state": "blocked",
    "reason": "You have not confirmed that the backup password is saved.",
-   "next": "Make a long random one in your password manager now, then add -BackupPasswordSaved. linux/SETUP.md step 12 uses it. Never type it here.",
+   "next": "Make a long random one in your password manager now, then add -BackupPasswordSaved. docs/ai/setup/SETUP.md step 12 uses it. Never type it here.",
    "needed": true
   },
   {
    "id": "backup_share",
    "state": "note",
    "reason": "The backup share does not exist yet.",
-   "next": "Only a Linux host needs it. Make it with linux/SETUP.md step 12.",
+   "next": "Only a Linux host needs it. Make it with docs/ai/setup/SETUP.md step 12.",
    "needed": false
   },
   {
