@@ -65,7 +65,7 @@ class Setup(Base):
             f"  3. Repository access: Only select repositories, and there {TO.split('/')[1]} alone\n"
             "  4. Permissions, Repositories: Contents, Read and write. Pull requests, Read and write. Nothing else\n  5. Generate token, and copy it\n\n"
             "GitHub has no smaller right for this, so such a key could also merge. Atlas's program never does, and main takes no change whose checks have not passed")
-        if self.inside("deliver-keys","/keys","deliver.py","--key",net=True,shown=True,wait=3600): raise Stop("No key was kept. Run this again when you have one")
+        if self.inside("deliver-keys","/keys","deliver.py","--key",net=True,shown=True,inside=True,wait=3600): raise Stop("No key was kept. Run this again when you have one")
     def run(self):
         self.atlas("overview")
         if not (self.root/"atlas"/FILE).exists(): raise Stop("This version of Atlas cannot do this yet. Update Atlas first")
@@ -80,7 +80,7 @@ class Setup(Base):
             time.sleep(self.pause)
         if s["enabled"]: self.say("It is switched on already"); return
         self.say(f"\nEverything is ready and still off. After your yes, a result that you accept in Atlas becomes a pull request at {TO} within about two minutes, where anyone can read it\n"
-            "  What you accepted before is not sent, unless you press Send at that job\n  Nothing is merged by it. Stop all work and the switch on the page Development end it at once\n")
+            "  What you accepted before is not sent, unless you press Send it to GitHub at that job\n  Nothing is merged by it. Stop all work and the switch on the page Development end it at once\n")
         if self.ask("Switch it on now?\nType yes to go on, or press Enter to leave it: ").strip().casefold()!="yes": self.say("It stays off. Run this again when you want to"); return
         self.atlas("deliveries/switch",dict(revision=self.state()["revision"],enabled=True)); self.say("It is on. `--off` takes everything back")
     def look(self):

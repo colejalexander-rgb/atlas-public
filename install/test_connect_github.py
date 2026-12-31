@@ -19,7 +19,7 @@ class Docker:
             if a[-1]=="deliver": self.up = True; self.look() if self.answers else None
             return ""
         self.case.assertEqual("run",a[0],line); self.case.assertIn("ALL",a); self.case.assertNotIn("docker.sock",line); self.case.assertEqual(("--network","none") not in zip(a,a[1:]),"--key" in a)
-        if "--key" in a: self.case.assertTrue(shown); self.keys.update(github="k") if self.brings else None; return int(not self.brings)
+        if "--key" in a: self.case.assertTrue(shown and inside); self.keys.update(github="k") if self.brings else None; return int(not self.brings)
         if "/private/words.txt" in a: self.case.assertIn("atlas_private-words:/private",a); self.case.words.write_bytes(kw["input"]); return ""
         self.case.assertIn("atlas_deliver-keys:/keys",a)
         if "/keys/atlas" in a: self.keys["atlas"] = kw["input"].decode(); return ""
