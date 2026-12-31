@@ -74,10 +74,10 @@ class Coordinator:
         try: self.place(task)
         except projects_here.Unknown as e: return str(e)
     def place(self,job):
-        """Where a job is done, with which test, and what it may not change. All of it stands on this computer: the job brings only two names."""
-        if job.get("project"): p,test = projects_here.find(job["project"],job["test"]); return p.copy,test,p.protect
+        """Where a job is done, with which test, what it may not change and what the test must print. All of it stands on this computer: the job brings only two names."""
+        if job.get("project"): p,test,shows = projects_here.find(job["project"],job["test"]); return p.copy,test,p.protect,shows
         if not self.repo: raise projects_here.Unknown("The job names no project, and this loop was given no folder for such jobs")
-        return self.repo,[sys.executable,"-B","test_followup.py"],("test_followup.py",)
+        return self.repo,[sys.executable,"-B","test_followup.py"],("test_followup.py",),{}
     def own(self,agent,version):
         """How this version of an agent works. Without one it has no instructions and the provider's own model."""
         return self.s.ok(f"crew/{agent}/versions/{version}") if version else dict(instructions=None,effort="medium",model=None)
@@ -89,10 +89,10 @@ class Coordinator:
     def command(self,task,mode,test=None,provider=PROVIDER):
         n = task.get("version") if self.agent and task.get("agent")==self.agent else None
         if self.agent and not task.get("agent"): n = next((a["version"] for a in self.s.ok("overview")["crew"] if a["id"]==self.agent),None)      # the job names nobody, so the agent's own
-        own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded = self.place(job)
+        own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded,shows = self.place(job)
         if own["model"] and not fits(provider,own["model"]): raise Off(f"Version {n} works with the model {own['model']}, which {provider} does not have")
         return [sys.executable,"-B",str(HERE/"isolated.py"),"--base",self.s.base,"--repo",str(repo),"--provider",provider,"--effort",own["effort"],*(["--agent",self.agent] if self.agent else []),*(["--version",str(n)] if n else []),*(["--model",own["model"]] if own["model"] else []),*(["--brief",job["brief"]] if job["brief"] else []),*(["--box",self.box] if self.box else []),
-                "--prompt",prompt(task,own["instructions"],job["details"],self.s.ok(f"advisors/for/{task['id']}",token=self.worker)["text"] if self.advice else None),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(x for p in guarded for x in ("--protect",p)),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
+                "--prompt",prompt(task,own["instructions"],job["details"],self.s.ok(f"advisors/for/{task['id']}",token=self.worker)["text"] if self.advice else None),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(["--proof",json.dumps(shows)] if test is None else []),*(x for p in guarded for x in ("--protect",p)),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
     def start(self,task,mode,test=None,provider=PROVIDER): return subprocess.Popen(self.command(task,mode,test,provider),env={**{k:v for k,v in os.environ.items() if not (k.startswith((NEW,OLD)) and k.endswith("_TOKEN"))},"ATLAS_WORKER_TOKEN":self.worker},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     advice = False        # whether an advisor's answer is looked up for a job's next attempt
     box = None            # the sandbox image that every program and test runs in

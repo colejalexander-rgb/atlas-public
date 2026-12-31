@@ -7,7 +7,7 @@ With --gate a provider's program in that container also gets a gateway to its pr
 """
 import argparse, contextlib, ctypes, json, os, posixpath, secrets, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error
 from pathlib import Path
-import screen
+import proof, screen
 from box import NOTES, Bad, Box, quiet
 import gate
 from providers import PROVIDERS, Off, asked, program
@@ -379,6 +379,9 @@ def work(a,token,repo,lease,folder):
         wish = next((x.strip() for x in (without(PROVIDERS[a.provider].said(log).replace(token,"[removed]"),a.secrets) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
+        if not problem and a.proof is not None:
+            with plain(repo,folder) as g: added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
+            problem = f"The worker added {odd[:200]}, which Python would take for a part of its own, so the test says nothing" if (odd := proof.stand_in(added)) else proof.missing(text,a.proof)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
         log = without(log,a.secrets)
@@ -417,6 +420,7 @@ def main():
     p.add_argument("--stand-in",type=named,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Without it the gateway leads to the provider itself, for the provider's own program alone")
     p.add_argument("--fake",type=named,help="the fake provider command as a JSON list. Without it the provider's own program runs, which needs --box and --gate")
     p.add_argument("--test",type=json.loads,required=True,help='the test command as a JSON list')
+    p.add_argument("--proof",type=named,help='what the test must print to count, as JSON: {} for unittest or pytest, or says and least. See proof.py. A real AI needs it')
     p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
     p.add_argument("--ttl",type=int,default=30)
     p.add_argument("--can-yield",action="store_true",help="the program saves its state and stops when asked. See Progress")
@@ -433,6 +437,8 @@ def main():
             if a.fake is not None and pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
             a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend,models)),[signed]
         real = bool(a.provider) and a.fake is None and a.stand_in is None or None      # a stand-in answers a rehearsal, whichever program asks
+        if a.proof is not None: proof.asked(a.proof)
+        elif real: raise Off("A real AI's result needs the proof that its test ran. Give --proof")
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
@@ -449,7 +455,7 @@ def main():
             with tempfile.TemporaryDirectory(prefix=FOLDER) as folder: report = work(a,token,a.repo,lease,folder)
             print(json.dumps(post(a.base,token,"finish",dict(lease_id=lease.claim["lease_id"],**report),max(0,lease.left()))))
         finally: lease.done.set()
-    except (Ended,Off) as e: sys.exit(str(e))
+    except (Ended,Off,proof.Wrong) as e: sys.exit(str(e))
     except urllib.error.HTTPError as e: sys.exit(f"Atlas refused: {e.code} {e.read(300).decode(errors='replace')}")
     except (OSError,subprocess.SubprocessError) as e: sys.exit(f"Could not run: {e}")
 

@@ -6,18 +6,20 @@
 ATLAS_PROJECTS names a JSON file that only the person at this computer writes:
   {"sample": {"from": "https://github.com/someone/sample.git", "branch": "main", "folder": "/srv/atlas-copies",
               "tests": {"unit": ["python3", "-B", "-m", "unittest"]}, "protect": ["tests", ".github"]}}
+A pass needs the proof that the tests ran. unittest and pytest are known. For another test program, "proof" says what it prints at the end, with one
+group around the number of tests, and it can ask for more than one test: "proof": {"unit": {"says": "^([0-9]+) checks passed$", "least": 12}}
 refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
 over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from dataclasses import dataclass
 from pathlib import Path
-import isolated
+import isolated, proof
 from isolated import Ended, git, inside
 from settings import setting
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
-FIELDS = {"from","branch","folder","tests","protect","copy"}
+FIELDS = {"from","branch","folder","tests","protect","copy","proof"}
 
 class Unknown(Exception):
     """This computer cannot do a job for that project or test. The words say what is missing."""
@@ -29,6 +31,7 @@ class Project:
     branch:str
     folder:Path
     tests:dict          # each name with its command, as a list
+    proof:dict          # what each test must print to count (proof.py)
     protect:tuple       # paths that no job may change
     copy:Path|None      # what agents work from, or None before the first refresh
 
@@ -45,25 +48,29 @@ def one(name,said):
     if not words(branch) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*",branch) or ".." in branch: raise Unknown(f"The branch of {name} is not a plain name")
     if not words(folder) or not Path(folder).is_absolute() or copy is not None and not (words(copy) and Path(copy).is_absolute()): raise Unknown(f"Give the folders of {name} in full")
     if not (isinstance(tests,dict) and tests and all(NAME.fullmatch(k) and isinstance(v,list) and v and all(map(words,v)) for k,v in tests.items())): raise Unknown(f"{name} needs at least one test, each with a name and a command as a list")
+    shows = said.get("proof",{})
+    if not isinstance(shows,dict) or set(shows)-set(tests): raise Unknown(f"The proof of {name} names a test that is not there")
+    try: shows = {k:proof.asked(shows.get(k,{})) for k in tests}
+    except proof.Wrong as e: raise Unknown(f"{name}: {e}") from None
     # Without a protected file an agent could pass by changing the test. So the list has to be there, even if it is short.
     if not (isinstance(protect,list) and protect and all(map(words,protect))): raise Unknown(f"Say which files of {name} no job may change, its tests first of all")
     try: protect = tuple(inside(p) for p in protect)
     except Ended as e: raise Unknown(f"{name}: {e}") from None
     if any(re.search(r"[*?\[\\]|^:",p) for p in protect): raise Unknown(f"Name the protected files and folders of {name} in full. A pattern protects nothing")
-    return Project(name,source,branch,Path(folder),{k:list(v) for k,v in tests.items()},protect,Path(copy) if copy else None)
+    return Project(name,source,branch,Path(folder),{k:list(v) for k,v in tests.items()},shows,protect,Path(copy) if copy else None)
 def read():
     try: said = json.loads(where().read_text(encoding="utf-8"))
     except (OSError,ValueError,RecursionError): raise Unknown("The list of this computer's projects cannot be read") from None
     if not isinstance(said,dict): raise Unknown("The list of this computer's projects is not in the form that projects_here.py describes")
     return said
 def find(name,test):
-    """The project and the test's command for a job's two names. Anything unknown starts nothing."""
+    """The project, the test's command and what it must print, for a job's two names. Anything unknown starts nothing."""
     said = read()
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     p = one(name,said[name])
     if test not in p.tests: raise Unknown(f"The project {name} has no test called {test} on this computer")
     if p.copy is None or not p.copy.is_dir(): raise Unknown(f"The project {name} has no copy on this computer yet. Run projects_here.py refresh {name}")
-    return p,p.tests[test]
+    return p,p.tests[test],p.proof[test]
 
 def commit(copy): return git(copy,"rev-parse","HEAD").strip()
 def refresh(name):

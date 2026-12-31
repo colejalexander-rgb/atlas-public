@@ -19,7 +19,7 @@ class Projects(unittest.TestCase):
         with patch.dict(os.environ,{"ATLAS_PROJECTS":""}): self.assertIn("Set ATLAS_PROJECTS",self.why())
     def test_a_list_that_is_not_right_starts_nothing(self):
         for bad in ({"from":""},{"from":"--upload-pack=x"},{"from":"ext::sh -c x"},{"folder":"copies"},{"copy":"copies/x"},{"branch":"--x"},{"branch":"a..b"},{"tests":{}},{"tests":{"unit":"python3"}},{"tests":{"unit":[]}},{"tests":{"Unit":["x"]}},{"tests":{"unit":["a\0"]}},
-                    {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":["*"]},{"protect":[":(exclude)x"]},{"protect":"tests"},{"more":1}):
+                    {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":["*"]},{"protect":[":(exclude)x"]},{"protect":"tests"},{"more":1},{"proof":[]},{"proof":{"other":{}}},{"proof":{"unit":{"says":"("}}},{"proof":{"unit":{"says":"ran"}}},{"proof":{"unit":{"says":"(x*)"}}},{"proof":{"unit":{"least":0}}},{"proof":{"unit":{"least":True}}},{"proof":{"unit":{"more":1}}},{"proof":{"unit":None}}):
             with self.subTest(bad): self.put(**bad); self.why()
         for text in ("","[]","{","["*5000): self.file.write_text(text); self.why()
         self.file.write_text(json.dumps({"sample":[]})); self.why()
@@ -28,7 +28,7 @@ class Projects(unittest.TestCase):
         source = sample_work.make(self.d/"source"); self.put()
         run = lambda *a:subprocess.run(["git","-C",str(source),"-c","user.name=S","-c","user.email=s@example.invalid",*a],check=True,capture_output=True)
         first,new = here.refresh("sample"); self.assertTrue(new); isolated.usable(first.copy); self.assertEqual(isolated.git(first.copy,"remote").strip(),"")
-        found,command = here.find("sample","unit"); self.assertEqual((found.copy,command,found.protect),(first.copy,["python3","-B","test_followup.py"],("test_followup.py",)))
+        found,command,shows = here.find("sample","unit"); self.assertEqual({},shows); self.assertEqual((found.copy,command,found.protect),(first.copy,["python3","-B","test_followup.py"],("test_followup.py",)))
         self.assertEqual(here.refresh("sample")[1],False); (first.copy/"kept.txt").write_text("a result"); isolated.git(first.copy,"branch","atlas/one-1")
         (source/"more.txt").write_text("x"); run("add","."); run("commit","-qm","More")
         second,new = here.refresh("sample"); self.assertTrue(new and second.copy!=first.copy); self.assertTrue((second.copy/"more.txt").exists()); self.assertEqual(isolated.git(second.copy,"rev-parse","atlas/one-1").strip(),here.commit(first.copy)); self.assertEqual(isolated.git(second.copy,"remote").strip(),""); self.assertEqual((first.copy/"kept.txt").read_text(),"a result")
@@ -53,6 +53,9 @@ class Projects(unittest.TestCase):
         second,new = here.refresh("sample"); self.assertTrue(new); self.assertNotEqual(second.copy,first.copy); self.assertEqual(here.commit(second.copy),start); self.assertEqual(here.refresh("sample")[0].copy,second.copy)
         self.put(protect=["gone.py"])
         with self.assertRaisesRegex(here.Unknown,"protects nothing"): here.refresh("sample")
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_the_person_says_what_a_test_prints(self):
+        sample_work.make(self.d/"source"); self.put(proof={"unit":{"says":"^([0-9]+) checks$","least":3}}); here.refresh("sample"); self.assertEqual({"says":"^([0-9]+) checks$","least":3},here.find("sample","unit")[2])
     def test_a_link_protects_nothing(self):
         for n,(made,protect,fine) in enumerate((("ln -s real.py t.py; touch real.py",["t.py"],False),("mkdir real; ln -s real t; touch real/a.py",["t/a.py"],False),("mkdir t; touch real.py; ln -s ../real.py t/a.py",["t"],False),("mkdir t; ln -s /etc/hosts t/a",["t"],False),
             ("mkdir -p t p/deep; touch p/b.py t/b.py; ln -s ../p/deep t/sub; ln -s sub/../b.py t/a.py",["t","p/deep"],False),("mkdir -p t p/deep; touch t/b.py; ln -s ../t/b.py p/b.py; ln -s ../p/deep t/sub; ln -s sub/../b.py t/a.py",["t","p/deep"],False),("mkdir t; touch t/b.py; ln -s b.py t/a.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s o.py free.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s ../o.py t/a.py",["t","o.py"],True))):
