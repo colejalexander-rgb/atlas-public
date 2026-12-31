@@ -183,7 +183,7 @@ Some of these rules are enforced by the software. Others, such as testing a rest
 
 ## 2. Using Atlas
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 This page shows you how to open Atlas on sample data, what every section means, and what to do when something looks wrong.
 
@@ -507,7 +507,7 @@ This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** a
 - **With your own sign-in** you see your own records, kept in Atlas. Until some are brought over, the pages say that there are none yet.
 - **With a limited sign-in** the pages show made-up examples, marked as sample data. Your records never reach it.
 
-**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on the large job sites. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
+**Job Search** shows a copy of the postings from your older app. The copy is as new as the last time it was brought over, which can be every day, so a posting may be gone by now. The first lines say how old the copy is. Once you have switched it on, Atlas can also fetch new postings itself from company boards and four remote boards, every 12 hours or when you press **Fetch now**. Atlas rates them the way your older app does without AI, and each says **rated by Atlas**. Choose **Best rating first** to see them by rating, and open one for the reasons for and against. If nothing is rated, the New postings card says why. Your older app is still the one that looks on LinkedIn and Indeed, until you switch that on in Atlas. While Atlas fetches, the list starts with the newest found. Otherwise it starts with the best rating, and you can choose either order.
 
 **Resale test** (Apps, then **Resale test**). Set your usual costs once. In a shop, press **Check an item**, type the item and its price, press **See what it sold for**, then type a low sold price with shipping and how many sold in 14 days. **Save item** gives the answer and why. If the phone reloads Atlas while you look, the item is in the list as not finished: press **Change**. The first 20 finished items count, also ones you take out. At the top is the verdict: keep going, stop or promising. Nothing is bought, and only you decide to buy anything.
 
@@ -557,9 +557,11 @@ The one real item is **Open Chrome Remote Desktop**, an ordinary link to Google'
 
 #### Network
 
-This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because no Pi-hole is connected.
+This is meant to show home DNS, the service that turns website names into addresses, and the adverts blocked by Pi-hole. It says "No resolver has reported", because nothing is connected yet.
 
-Once one is, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.
+**NextDNS**, the outside service chosen instead of a Pi-hole for now, can show its counts here too: lookups and blocked names in the last 24 hours, this month's lookups beside the free 300,000, and one line a day. It waits for your yes.
+
+Once a Pi-hole is connected, each day gets a line: how often home DNS answered, how many names were looked up and how many were blocked. Five weeks are kept. Each line covers the 24 hours before that day's last reading, so do not add the days up. Only you see these figures, when you connect with the owner token. Anyone else you give access to Atlas sees whether home DNS answers, whether blocking is on, when it last reported, and the practice pause and lists, but none of these figures.
 
 You can practise **Pause blocking for 5 minutes**, **Turn blocking back on**, and adding a website to the allow or block list. Atlas writes down what you asked and sends it nowhere.
 
@@ -663,7 +665,9 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 **In Atlas.** You can search and read the postings, ratings and decisions copied from your older app. You can change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself from company job boards and remote job boards every 12 hours, and uses the older app's rules to keep or drop each one. It rates them by the older app's rules without AI. New postings stand first in the list, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging.
 
-**Not yet.** It does not search the large job sites, send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
+**LinkedIn and Indeed.** Atlas can search these by words too, but this is off until you switch it on, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. Until you switch it on, your older app is still the one that looks there.
+
+**Not yet.** It does not send applications or remind you. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
 ### GigCheck
 

@@ -1,6 +1,6 @@
 # Run rate and daily spending
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## FIN-08 v1
 
