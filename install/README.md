@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-Eight tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Five look after an installed Atlas:
+Ten tools. One reads the Windows desktop and says what is ready. One rehearses an installation on made-up data. One reads the recordings of a gaming trial. Seven look after an installed Atlas:
 
 | Program | What it does | Exact lines |
 |---|---|---|
@@ -12,6 +12,7 @@ Eight tools. One reads the Windows desktop and says what is ready. One rehearses
 | restore_app.py | Puts one app's records back from a copy and keeps the rest | [Bring back one app](../Human%20Read-Me/4-Home-Setup.md#bring-back-one-app) |
 | desktop_reporter.py | Sends the desktop's state and backup age to Status, with a sign-in that can only send readings | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
 | desktop_checkin.py | Checks in with an outside service, which sends an email when the desktop is off. A night off stays quiet | [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) |
+| nextdns_reporter.py | Sends NextDNS's lookup and blocked counts to the Network page, with a sign-in that can only send readings | [HOST.md section 12](../HOST.md#12-show-what-nextdns-blocked) |
 
 None installs anything on a real computer.
 

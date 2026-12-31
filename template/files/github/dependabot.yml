@@ -1,0 +1,9 @@
+# GitHub proposes newer versions of the actions as one pull request a quarter. It merges none.
+# Add an entry when the project pins something else, such as packages.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/"]
+    schedule: {interval: quarterly}
+    cooldown: {default-days: 7}
+    groups: {actions: {patterns: ["*"]}}
