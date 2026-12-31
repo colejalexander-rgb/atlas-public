@@ -86,6 +86,7 @@ class AddOne(Places):
         """PLACE-3. Every link that is known gives an entry that a fetch can read."""
         for link,(site,known,name) in LINKS.items():
             with self.subTest(link): e,guess = places.at_link(link); self.assertEqual((site,known,name),(e["ats"],e.get("slug") or e["url"],guess)); self.assertTrue(sources.readable(places.job_records.Employer.model_validate({**e,"name":"x"}).model_dump()))
+        for link,known in (("https://jobs.lever.co/ni","ni"),("https://boards.greenhouse.io/fern/jobs/1?utm_campaign="+"spring-"*90,"fern"),("https://fern.wd5.myworkdayjobs.com/en-us/External","https://fern.wd5.myworkdayjobs.com/External"),("https://fern.wd5.myworkdayjobs.com/hr/introduceYourself","https://fern.wd5.myworkdayjobs.com/hr")): e = places.at_link(link)[0]; self.assertEqual(known,e.get("slug") or e["url"])
         self.assertEqual("eu",places.at_link("https://jobs.eu.lever.co/fern")[0]["region"]); self.assertEqual({k for k in places.SITES if k!="peoplesoft"},{v[0] for v in LINKS.values()},"every site has a link here")
     def test_other_links(self):
         """PLACE-3."""
@@ -122,7 +123,7 @@ class AddOne(Places):
         self.assertEqual(asked,len(self.sites.asked)); self.do(do="employer",link=f"https://recruiting.paylocity.com/Recruiting/Jobs/All/{ID[:-1]}2",name="Fern again"); eu = "https://jobs.eu.lever.co/demonursery"; self.assertIsNone(self.look(eu)["held"])
         taleo,adp = "https://phe.tbe.taleo.net/phe01/ats/careers/v2/searchResults?org=FERN&cws=",f"https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid={ID}&ccId="
         for n in "12": self.do(do="employer",link=taleo+n,name="Taleo "+n); self.do(do="employer",link=adp+n,name="Adp "+n)
-        self.assertIn("Adp 2",self.do(422,do="employer",link=adp+"2",name="Else")); self.assertIn("a name of its own",self.do(422,do="employer",link=taleo+"3",name="taleo 1"))
+        self.assertIn("Adp 2",self.do(422,do="employer",link=adp.replace(ID,ID.upper())+"2",name="Else")); self.assertIn("Taleo 1",self.do(422,do="employer",link=taleo.replace("FERN","fern")+"1",name="Else")); self.assertIn("a name of its own",self.do(422,do="employer",link=taleo+"3",name="taleo 1"))
     def test_words_for_workday(self):
         """PLACE-6."""
         self.full(); self.assertTrue(self.look("https://fern.wd5.myworkdayjobs.com/External")["words"]); self.do(do="employer",link="https://fern.wd5.myworkdayjobs.com/External",name="Fern",words=["seed"," bulb "]); self.assertEqual(["seed","bulb"],self.saved()["companies"][-1]["search"])

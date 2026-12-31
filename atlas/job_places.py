@@ -19,19 +19,19 @@ UNKNOWN = "Atlas cannot tell from this link which employer's jobs to read. Use t
 # ─── Which employer a link belongs to ────────────────────────────────────────
 SHORT = {**{host:site for host,(site,_) in job_add.BOARDS.items()},"jobs.smartrecruiters.com":"smartrecruiters","careers.smartrecruiters.com":"smartrecruiters","apply.workable.com":"workable",
     "ats.rippling.com":"rippling","www.governmentjobs.com":"neogov"}
-NOBODY = {"embed","j","api","ni","home","oneclick-ui","search","careers","jobs"}      # what stands first in a path there and is no employer
+NOBODY = {"greenhouse":{"embed"},"workable":{"j","api"},"smartrecruiters":{"ni","oneclick-ui","search"},"neogov":{"home"}}      # what stands first in a path there and is no employer
 def by_name(u):
     """An employer at a site that knows it by a short name."""
     parts,site = [p for p in u.path.split("/") if p],SHORT.get(u.hostname)
     if parts and re.fullmatch(r"[a-z]{2}(-[A-Z]{2})?",parts[0]) and site=="rippling": parts = parts[1:]      # a language
     if site=="neogov": parts = parts[1:] if parts[:1]==["careers"] else []
     if site=="greenhouse" and parts[:1]==["embed"]: parts = urllib.parse.parse_qs(u.query).get("for",[])[:1]
-    if not site or not parts or parts[0].lower() in NOBODY or not re.fullmatch(sources.SLUG,parts[0]): return None
+    if not site or not parts or parts[0].lower() in NOBODY.get(site,()) or not re.fullmatch(sources.SLUG,parts[0]): return None
     return dict(ats=site,slug=parts[0].lower() if site in ("greenhouse","neogov") else parts[0],**(dict(region="eu") if u.hostname=="jobs.eu.lever.co" else {})),parts[0]
 def by_address(u):
     """An employer at a site that knows it by its address. Only what names the board is kept of the link."""
     path = re.sub(r"(/ats/careers/v2/)\w+$",r"\1searchResults",u.path)      # one job at Taleo names its board too
-    if u.hostname.endswith(".myworkdayjobs.com"): path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/(?!job/|jobs/|details/|login)(?=.)","/",path)      # a language
+    if u.hostname.endswith(".myworkdayjobs.com"): path = re.sub(r"^/([a-z]{2}-[A-Za-z]{2}|en|es|fr|de|pt|it|nl|ja|zh)/(?!job/|jobs/|details/|login)(?=.)","/",path)      # a language
     e = dict(url=urllib.parse.urlunsplit(("https",u.netloc.lower(),path,u.query,"")))
     if (at := sources.workday_board(e["url"])) and at[2]!="wday": return dict(ats="workday",url=f"https://{at[0]}/{at[2]}"),at[1]
     if (host := sites.icims_host(e)) and host.split(".")[0] not in ("www","login","community"): return dict(ats="icims",url="https://"+host),re.sub(r"^(careers|jobs)-","",host.split(".")[0])
@@ -44,15 +44,14 @@ def by_address(u):
 def at_link(link):
     """(the employer as the lists hold it, without its name, a guess at the name or ""), or a refusal."""
     u = job_add.safe(link)
-    if len(link)>500: fail(422,UNKNOWN)      # as long as the lists hold one
-    if not (found := by_name(u) or by_address(u)): fail(422,UNKNOWN)
+    if not (found := by_name(u) or by_address(u)) or len(found[0].get("url") or "")>500: fail(422,UNKNOWN)
     return found[0]," ".join(re.sub(r"[-_.]+"," ",found[1]).split()).title()
 def same(e):
     """What two entries for one board have in common, or None for one that cannot be read."""
     if not sources.readable(e): return None
     if sources.kind(e)=="paylocity": return "paylocity",sites.paylocity_id(e).lower()      # its scope is the name the owner gave
-    if sources.kind(e)=="taleo_tbe": return "taleo_tbe",*sites.taleo_board(e)
-    if sources.kind(e)=="adp": return "adp",*sites.adp_ids(e)      # two with one ID can be two careers pages
+    if sources.kind(e)=="taleo_tbe": return "taleo_tbe",*map(str.casefold,sites.taleo_board(e))
+    if sources.kind(e)=="adp": return "adp",*map(str.casefold,sites.adp_ids(e))      # two with one ID can be two careers pages
     return e["ats"],sources.scope(e)[1].casefold(),e.get("region") or ""
 def listed(raw,e):
     """The name under which this board is on the list already, or None."""
