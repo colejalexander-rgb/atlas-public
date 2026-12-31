@@ -204,7 +204,7 @@ The pictures were taken on 30 December 2026 in a practice copy, so newer boxes m
 
 Atlas is not on the internet. If it is already installed on your desktop, open its private address on the phone or the desktop, with Tailscale on, and press **Sign in with Face ID or Windows Hello**. The desktop has to be on and signed in to Windows. You can then skip to [the next part](#words-you-will-see-everywhere).
 
-The steps below start a separate practice copy, which you open in a browser **on that same computer**. Do not start one while the installed Atlas runs, because both use the same address.
+The steps below start a separate practice copy, which you open in a browser on that same computer. Do not start one while the installed Atlas runs, because both use the same address.
 
 If your real apps run on the same computer, finish steps 1 and 2 of [HOME.md](../HOME.md) first. Step 2 makes a backup of them.
 
@@ -214,7 +214,7 @@ You need:
 
 - A copy of the Atlas project folder on the computer.
 - **Docker Desktop**, a free-to-download program that runs other programs in a sealed box. If you do not want Docker, use the [other way](#without-docker) below.
-- A long random password, called the **owner token**. Ask your password manager for 40 or more letters and digits, without symbols. Atlas ignores an owner token shorter than 32 characters. Never put it in a file in the Atlas folder or in a chat.
+- A long random password, called the owner token. Ask your password manager for 40 or more letters and digits, without symbols. Atlas ignores an owner token shorter than 32 characters. Never put it in a file in the Atlas folder or in a chat.
 
 #### 2. Start it
 
@@ -342,7 +342,7 @@ The moving drawing is only decoration and says nothing about activity. The butto
 
 This shows how the machines are doing.
 
-**Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. **After a night off** there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. To hear of a problem without opening Status, turn on alerts on your iPhone, below.
+**Is the backup recent?** In the installed Atlas, open **Status**. The desktop is listed with how full its disk is, whether Docker, Tailscale and Google Drive are running, and how old the last backup is. You see a problem there when the newest copy is over two days old, when the last backup failed, or when no restore has been tested for a month. It goes away once that is put right. After a night off there is nothing to do. The missed backup is made within about an hour of signing in, and Atlas waits a quarter of an hour before it mentions that it has heard nothing. To hear of a problem without opening Status, turn on alerts on your iPhone, below.
 
 This needs the two tasks in [HOST.md](../HOST.md) sections 6 and 9 on the desktop.
 
@@ -354,7 +354,7 @@ It starts empty. Press **Send sample readings** to add a pretend computer. The b
 - **Restore test** says whether somebody has proved that a backup opens.
 - **Notices** lists problems and recoveries. Each says whether it was sent to your phone. To turn that on, open Atlas from the iPhone's Home Screen and press **Turn on alerts** on Status. [HOST.md section 10](../HOST.md#10-alerts-on-your-iphone) has the steps and says what Apple can see. If a service with an open problem disappears from the readings, that is not treated as a recovery. After a day it is marked **No longer checked**.
 - **Host history** adds up the past days. An hour without a report counts as missing, not as fine.
-- **Plan 8 hours off for sample-computer** tells Atlas to expect silence. **End planned shutdown of sample-computer** cancels that.
+- **Plan 8 hours off for sample-computer** tells Atlas to expect silence. **End planned shutdown of ...** cancels that.
 
 #### Services
 
@@ -374,7 +374,7 @@ Each service is one row, grouped into Apps, House, Agents and Experiments, with 
 Inside a row:
 
 - **Now** is whether it runs. A reading older than five minutes reads **unknown**, with the last known state beside it. A stopped service says why, if that is known.
-- **Up** is the share of checks that found it running. **Hours checked** says how much of the time anything was looking.
+- **Up** is the share of checks that found it running. Hours checked says how much of the time anything was looking.
 - **A stopped or unhealthy service** also shows in the status box and in the notices on Status. If readings stop coming, the silent services share one line. A service whose **Runs on** is the exact name of a machine stays quiet while that machine is off.
 - **History of** a service shows what changed and each day, kept for a year.
 - **Add or change a service** adds a name and an address to the list. It does not start anything.
@@ -398,9 +398,9 @@ Other buttons:
 - **Create task that waits for the last one** makes a task that cannot start until the newest task is accepted. Cancelled tasks are skipped.
 - **Cancel task** ends a task for good.
 - **Pause heavy jobs** holds back large jobs, for example while you use the computer. **Allow heavy jobs** lets them run again.
-- **Computer use** says how much Atlas may use the computer. Press **Switch to Gaming** before you play. Heavy jobs then wait until you change it back. Atlas does not notice a game by itself.
+- **Computer use** says how much Atlas may use the computer. Press **Switch to ...**, such as Gaming, before you play. Heavy jobs then wait until you change it back. Atlas does not notice a game by itself.
 - **Turn the automatic hold on** is for later, when a sensor on the computer can say that a game runs. No such sensor exists yet. Leave it off for now. While it is on, all heavy jobs wait.
-- **Switch on claude** and **Switch on codex** change a practice setting. They do not start a real AI service or spend money.
+- **Switch on claude** and **Switch on ...** change a practice setting. They do not start a real AI service or spend money.
 - **All attempts as data** and **Scripted worker** are for whoever is fixing Atlas. You can ignore them.
 
 **Scheduled work** appears once there is some. A schedule adds a job when its time comes, and one that is late comes first. If the computer was off for a while, one job covers the latest time and the others count as missed. A backup marked on time has only finished. That does not prove it can be restored. Nothing starts schedules by itself yet.
@@ -436,9 +436,9 @@ Press an **agent**, on the map or in the list, to see why it may or may not work
 
 **Write how an agent works**, below the list, makes an agent your own. Write in plain words how it should work, choose how much effort it takes and, if you like, which model, then press **Save version**. Atlas keeps every version and never changes one. To correct a version, press **New from** beside it and save a new one.
 
-A new version is not used right away. Press the agent, then **Try version 1**, and give it a job as a trial. When the job passed and the checker approved it, **Use version 1** appears. The agent works by it from its next job on. You can press **Use version** on an earlier one that was tried at any time (**Show older versions** lists them all), or **Go back to the fixed words**. Only a pretend AI reads your words for now.
+A new version is not used right away. Press the agent, then **Try version ...**, and give it a job as a trial. When the job passed and the checker approved it, **Use version ...** appears. The agent works by it from its next job on. You can press **Use version** on an earlier one that was tried at any time (**... older versions** lists them all), or **Go back to the fixed words**. Only a pretend AI reads your words for now.
 
-The **checker** can follow your words too. It cannot check its own work, so its new version is tried another way. Press **Ask version 1 for a second opinion**. The new version reads a result that was checked already, and you see its answer beside the real one. The second opinion changes nothing. When it has answered, **Use version** appears.
+The **checker** can follow your words too. It cannot check its own work, so its new version is tried another way. Press **Ask version ... for a second opinion**. The new version reads a result that was checked already, and you see its answer beside the real one. The second opinion changes nothing. When it has answered, **Use version** appears.
 
 Press a **line**, or the number on it, to read the messages between those two, newest first. A result goes to the checker. The checker asks for changes or approves, and an approved result comes to you. Agents never talk to each other directly. Atlas works these messages out from the records it keeps of each job.
 
@@ -497,7 +497,7 @@ Most values say **unknown** until you type them in. Two forms let you do that:
 - **Add a reading** records a subscription's cost and how much allowance is left.
 - **Add usage from a real session** records one piece of work. Leave a box empty if you do not know the answer. Do not type 0.
 
-**Fuel gauge** keeps agents from using up your week. It is off until you press **Switch on the gauge for** a company. Then:
+**Fuel gauge** keeps agents from using up your week. It is off until you press **... the gauge for ...** a company. Then:
 
 - **The gauge lets agents start**, or **holds agents back**, is what it decides now, with the reason. Other switches can still stop them. A reading older than an hour does not count, and then agents wait.
 - **Kept for you** is the part of the week agents cannot touch. It gets smaller as the reset comes closer, so little is wasted. **What is kept for you on** a company changes the amounts.
@@ -519,7 +519,7 @@ This has a page each for **Job Search**, **GigCheck**, **Finance**, **Burble** a
 - **Today** picks at most five jobs worth deciding about, and lists what to do next: late steps, open offers, today's steps and applications that went quiet. In the drawing, nearer to you is a better match and larger is better pay. The same jobs are in the list below it.
 - **Decide** shows one pick at a time: its pay beside your lowest, the years it asks beside yours, the skills it names, and the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**, and the next one follows. **Undo** shows at the top right after. Later you find it when you open the job. **I applied** also notes a follow-up for a week later, which then stands under **What to do next**. Atlas sends nothing: you apply on the employer's own site. Fixed rules read the posting and can miss what it asks, so read it before you apply.
 - **Applied** has a line for each application over the last four weeks, with each stage and its day. After seven days without news or a next step it is called quiet. Press one to change it.
-- **All jobs** is the list of every posting. Weak matches are hidden there until you press **Show ... weak matches too**. A search looks through all of them.
+- **All jobs** is the list of every posting. Weak matches are hidden there until you press **... weak matches ...**. A search looks through all of them.
 
 Your answers teach the picks. For 90 days after **Pay too low**, jobs that pay no more than that one are left out. **Too senior for me** leaves out jobs marked senior, a refused place leaves out that place, and three times **Not the kind of work I want** leaves out that kind. Today says how many were left out and why, and Undo brings them back.
 
@@ -801,7 +801,7 @@ It should say the pretend screen is awake and playing Sample Film. Change the la
 
 It should print the message, with `"copies": 3` and `"minutes": 15`. This is a made-up weekly test, not an alert.
 
-**Not yet.** No receiver is connected and it has never heard a real broadcast. **Never use it as your warning system.** No alert on the page does not mean there is no danger.
+**Not yet.** No receiver is connected and it has never heard a real broadcast. Never use it as your warning system. No alert on the page does not mean there is no danger.
 
 ### Home and voice scenes
 
@@ -849,7 +849,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it is for.** Scoring the weather at a drop zone for skydiving.
 
-**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. **It is weather arithmetic, not a safety decision.**
+**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. It is weather arithmetic, not a safety decision.
 
 **In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
 
@@ -957,7 +957,7 @@ Before it changes anything it keeps a copy of everything in `D:\AtlasBackup\befo
 
 ### The nine steps
 
-A **hard gate** is a step you must finish before going past it. There are three: steps 2, 4 and 7.
+A hard gate is a step you must finish before going past it. There are three: steps 2, 4 and 7.
 
 | Step | What it achieves | Time | Hard gate? |
 |---|---|---|---|
@@ -1038,8 +1038,8 @@ A change can be further along in one way than another, so these pages keep them 
 |---|---|---|
 | Built and tested | The code exists and passes its tests on made-up data | **Yes** |
 | Merged | It is part of the main version on GitHub | **Yes** |
-| Accepted | You looked at it and said yes | **Not recorded for any feature** |
-| Live | It runs at home with real data and has been seen working there | **In part.** Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
+| Accepted | You looked at it and said yes | Not recorded for any feature |
+| Live | It runs at home with real data and has been seen working there | In part. Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
 
 ### What was built, in order
 

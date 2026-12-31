@@ -23,8 +23,8 @@ A change can be further along in one way than another, so these pages keep them 
 |---|---|---|
 | Built and tested | The code exists and passes its tests on made-up data | **Yes** |
 | Merged | It is part of the main version on GitHub | **Yes** |
-| Accepted | You looked at it and said yes | **Not recorded for any feature** |
-| Live | It runs at home with real data and has been seen working there | **In part.** Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
+| Accepted | You looked at it and said yes | Not recorded for any feature |
+| Live | It runs at home with real data and has been seen working there | In part. Finance, Job Search and the list of open changes have been seen working with real data. No older app is replaced, and some checks are still open |
 
 ## What was built, in order
 

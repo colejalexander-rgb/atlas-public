@@ -62,7 +62,7 @@ Before it changes anything it keeps a copy of everything in `D:\AtlasBackup\befo
 
 ## The nine steps
 
-A **hard gate** is a step you must finish before going past it. There are three: steps 2, 4 and 7.
+A hard gate is a step you must finish before going past it. There are three: steps 2, 4 and 7.
 
 | Step | What it achieves | Time | Hard gate? |
 |---|---|---|---|

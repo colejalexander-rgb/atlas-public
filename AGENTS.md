@@ -88,7 +88,7 @@ For product decisions use the [reviewed GitHub brief](process/BRIEF.md). If unav
 6. For a large or risky change, or when work is left open, put the commit, checks and next action in a new process/handoffs/ID.md file. Only the reviewed writer advances the brief after rereading its revision. Hold conflicting notes for review.
 
 7. Keep every persistent agent easy to move to another AI provider. The provider is a setting. Goals, notes and results live in Atlas or plain files, never only in one provider's memory, and an agent may shift by usage limits and forecasts. Use the same task, evidence and handoff when switching providers. Cole set this on 28 December 2026.
-8. Every Markdown file shows its date under the title, because Cole cannot see Git's dates. After changing one run `python process/dates.py --write`. Verify.py refuses a missing or old date. Handoffs carry the date in their name.
+8. Every Markdown file shows its date under the title, because Cole cannot see Git's dates. After changing one run `python process/dates.py --write`. Verify.py refuses a missing or old date. `python process/docs.py` finds a broken link, a lost file or button name and a page over its word limit. After a change to a Compose file run it with `--write`. Handoffs carry the date in their name.
 9. Start and close each development session using [MEMORY.md](process/MEMORY.md). When the state of a feature or what it waits for changes, change the line under the date of its spec and run `python process/status.py --write`. No other document repeats it. Run the DEVELOPMENT.md decision check before claiming acceptance or release.
 
 ## Code credits

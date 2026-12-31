@@ -130,7 +130,7 @@ It should say the pretend screen is awake and playing Sample Film. Change the la
 
 It should print the message, with `"copies": 3` and `"minutes": 15`. This is a made-up weekly test, not an alert.
 
-**Not yet.** No receiver is connected and it has never heard a real broadcast. **Never use it as your warning system.** No alert on the page does not mean there is no danger.
+**Not yet.** No receiver is connected and it has never heard a real broadcast. Never use it as your warning system. No alert on the page does not mean there is no danger.
 
 ## Home and voice scenes
 
@@ -178,7 +178,7 @@ It runs nine checks on the scenes and should end with `OK`. It shows no picture 
 
 **What it is for.** Scoring the weather at a drop zone for skydiving.
 
-**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. **It is weather arithmetic, not a safety decision.**
+**What it can do today.** It gives the same scores and No-Go limits as your older app, on made-up weather. When weather is missing or old it says Not known. It is weather arithmetic, not a safety decision.
 
 **In Atlas.** Under **Apps**, then **Burble**, your drop zones stand in one list, with a word, a score and the reasons, and you can change your settings. Weather comes only where you switched it on. Without it every drop zone says Not known.
 
