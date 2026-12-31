@@ -125,6 +125,17 @@ class Rating(ApiCase):
             del self.sites.has["greenhouse"][2]; self.sql("UPDATE job_postings SET duplicate_of=? WHERE id=?",FIRST,jobs.ident("greenhouse",2))
             self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch()
         self.assertEqual(1,counted[-1][0])
+    def test_words_weigh_by_the_counts_in_the_settings(self):
+        """RATE-8. Putting the counts in rates the postings again, and what Atlas holds is then not counted."""
+        self.begin(); before = json.loads(self.stored()["rule_components"])
+        words = {w:1000 for w in scoring.words(PAY)}; resume = {"shop":dict.fromkeys(scoring.words(PAY)[:3],1)}
+        def rarer(s): s["rating"].update(resumes=resume,rarity=dict(postings=1000,other=0,words=dict(words,**dict.fromkeys(resume["shop"],1))))
+        self.save(with_settings(rarer))
+        with patch.object(job_fetch,"listed_texts",side_effect=AssertionError("counted")): self.fetch()
+        after = json.loads(self.stored()["rule_components"]); self.assertIsNone(self.unrated())
+        self.assertEqual(scoring.SKILL_CAP,after["skill_fit"]); self.assertLess(before["skill_fit"],after["skill_fit"])
+        self.assertEqual({k:v for k,v in before.items() if k!="skill_fit"},{k:v for k,v in after.items() if k!="skill_fit"})
+        self.save(with_settings(lambda s:s["rating"].update(rarity=dict(postings=1,other=0,words={}))),422)
     def test_a_copy_that_takes_a_posting_over_during_a_run(self):
         """RATE-4, when the copy comes between what is read and what is written."""
         real = scoring.stored

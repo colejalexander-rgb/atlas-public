@@ -129,6 +129,17 @@ def missing(s,key):
     """Whether an open problem is about a service that this current reading leaves out, which is not proof that it is fixed."""
     return s["feed"]=="healthy" and not s["planned"] and s["condition"]!="down" and key.startswith("service:") and key[8:] not in {x["name"] for x in s["services"]}
 
+KNOWN = {"docker":"Docker","tailscale":"Tailscale","google-drive":"Google Drive"}      # as install/desktop_reporter.py calls them
+def over(s,key):
+    """How a problem that this reading shows as fixed is told. It says how things are now, so that it does not read as a new one."""
+    # The name HOST.md gives the computer Atlas runs on. A sample one keeps its name, which is what tells that it is one.
+    own = s["id"]=="desktop" and not s["simulated"]
+    name = "Your PC" if own else s["id"]
+    if key.startswith("service:"): return f"{KNOWN.get(key[8:],key[8:])} is running again" if own else f"{name}: {key[8:]} is running again"
+    if key in ("backup","restore") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
+    return {"contact":f"{name} is reporting again","condition":f"{name} is up again","disk":f"{name}: disk is below 90% full again","temperature":f"{name}: temperature is below 90 °C again",
+            "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested"}.get(key)
+
 def left_out(c,sources):
     """Open service alerts that nothing checks now. The alert code decides when each one ends."""
     keys = c.execute("SELECT source,key FROM alerts ORDER BY source,key").fetchall()

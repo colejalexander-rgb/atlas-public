@@ -11,12 +11,13 @@ class Alerts(ApiCase):
     def setUp(self):
         super().setUp(); self.scoped("rep","report"); self.scoped("phone","read"); self.start = self.clock
     def iso(self,seconds=0): return datetime.fromtimestamp(self.clock+seconds,timezone.utc).isoformat()
-    def report(self,host="pc",mode="active",down=(),**payload):
+    def report(self,host="pc",mode="active",down=(),real=False,**payload):
         self.clock += 1
         services = [dict(name=n,state="stopped" if n in down else "running") for n in ("web","db")]
         r = dict(id=host,kind="host",mode=mode,last_attempt="success",last_attempt_at=self.iso(),last_success_at=self.iso(),max_age_minutes=5,
             payload={**dict(condition="up",services=services,backup=dict(result="success",completed_at=self.iso(-60),restore_verified=True,restore_at=self.iso(-60))),**payload})
-        self.ok("rep","status/report",reading=r)
+        if real: r["simulated"] = False
+        with patch.dict(os.environ,ATLAS_LIVE_STATUS="on"): self.ok("rep","status/report",reading=r)
     def later(self,seconds): self.clock += seconds; alerts.tick()
     def view(self): return self.get("phone","overview")["alerts"]
     def told(self): return [(n["kind"],n["lines"]) for n in reversed(self.view()["notices"])]
@@ -46,7 +47,7 @@ class Alerts(ApiCase):
         self.assertEqual((s["overall"],[(a["key"],a["level"]) for a in s["alerts"]]),("unknown",[("service:web","unknown")]),"It must not read as all healthy")
         self.assertIn("missing from the readings",s["alerts"][0]["text"]); self.assertIn("24 hours",s["alerts"][0]["text"],"It says what clears it")
         self.report(); self.later(9*MIN); self.report(); self.assertEqual(self.kinds(),["problem"],"Ten clear minutes count from when it is seen running")
-        self.later(2*MIN); self.assertEqual(self.told()[-1],("recovery",["Over: pc: web is stopped"])); self.report(); self.assertEqual(self.get("phone","status")["overall"],"ok")
+        self.later(2*MIN); self.assertEqual(self.told()[-1],("recovery",["pc: web is running again"])); self.report(); self.assertEqual(self.get("phone","status")["overall"],"ok")
     def test_a_removed_service_is_let_go_after_a_day_without_claiming_recovery(self):
         gone = dict(services=[])
         self.report(down=["web"]); self.report(**gone)
@@ -70,8 +71,28 @@ class Alerts(ApiCase):
         for _ in range(6): self.report(down=["web"]); self.clock += MIN; self.report(); self.clock += MIN
         self.assertEqual(self.kinds(),["problem"])
         for _ in range(11): self.report(); self.later(MIN)
-        self.assertEqual(self.told()[1:],[("recovery",["Over: pc: web is stopped (6 times)"])])
+        self.assertEqual(self.told()[1:],[("recovery",["pc: web is running again (happened 6 times)"])])
         self.report(down=["web"]); self.assertEqual(self.kinds()[-1],"problem","A new problem after recovery is told again")
+    def test_what_is_over_says_how_things_are_now(self):
+        def told(host,bad,good={},real=True):
+            bad,good = dict(bad,real=real),dict(good,real=real); before = len(self.told()); self.report(host,**bad); self.later(3*MIN); self.report(host,**good); self.later(1); self.clock += 9*MIN; self.report(host,**good); self.later(2*MIN); self.report(host,**good)
+            new = self.told()[before:]; self.assertEqual(["problem","recovery"],[k for k,_ in new],new); self.ok("owner",f"status/{host}/remove"); return new[1][1]
+        one = lambda state:dict(services=[dict(name="google-drive",state=state),dict(name="web",state=state)])
+        self.assertEqual(["Google Drive is running again","web is running again"],told("desktop",one("stopped"),one("running")))
+        self.assertEqual(["pc: google-drive is running again","pc: web is running again"],told("pc",one("stopped"),one("running")))
+        self.assertEqual(["desktop: google-drive is running again","desktop: web is running again"],told("desktop",one("stopped"),one("running"),False),"The name is what tells that it is a sample")
+        full,cool = dict(disk_pct=95,temp_c=95),dict(disk_pct=50,temp_c=50)
+        self.assertEqual(["Your PC: disk is below 90% full again","Your PC: temperature is below 90 °C again"],told("desktop",full,cool))
+        self.assertEqual(["pc is up again"],told("pc",dict(condition="down")))
+        old = dict(backup=dict(result="error",completed_at=self.iso(-60),restore_verified=False,restore_at=None))
+        self.assertEqual(["Your PC: a restore has been tested","Your PC: backup is up to date again"],sorted(told("desktop",old)))
+        self.assertEqual(["Your PC: backups are switched off, so they are no longer checked"]*2,told("desktop",old,dict(backup=None,backup_off=True)))
+        for kind,lines in self.told(): self.assertFalse(kind=="recovery" and [l for l in lines if "Over" in l or "stopped" in l])
+    def test_a_computer_that_is_back_says_so(self):
+        for host in ("desktop","pc"): self.report(host,real=True)
+        self.later(6*MIN); self.later(3*MIN); self.assertEqual([("problem",["No current reading from desktop","No current reading from pc"])],self.told())
+        for _ in range(12): self.report("desktop",real=True); self.later(MIN)
+        self.assertEqual(("recovery",["Your PC is reporting again"]),self.told()[-1])
     def test_silence_is_told_after_a_grace_time(self):
         self.report(); self.later(5*MIN+5); self.assertEqual(self.told(),[],"A late reading is not an outage yet")
         self.later(3*MIN); self.assertEqual(self.told(),[("problem",["No current reading from pc"])])

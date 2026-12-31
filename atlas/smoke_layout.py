@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as d:
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH","/usr/bin/chromium"),args=["--no-sandbox"])
-            page = browser.new_page(viewport={"width":390,"height":844},color_scheme="dark")
+            page = browser.new_page(viewport={"width":390,"height":844},color_scheme="dark",reduced_motion="reduce")
             errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
             page.set_default_timeout(8000); page.goto(url)
             for theme in ("dark","light"):
@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory() as d:
             if not before or page.evaluate("scrollY")!=before: found.append("a check scrolls the page while the older DNS days are read")
             if not page.get_by_text("day 9",exact=True).is_visible(): found.append("a check closes the older DNS days")
             if page.evaluate(FOCUS)["text"]!="Older days of sample": found.append("keyboard: a check takes focus from the older DNS days")
-            for width in (320,390,768,1440):
+            for width in (320,390,768,840,1024,1150,1440):
                 page.set_viewport_size({"width":width,"height":844})
                 for theme in ("light","dark"):
                     if page.locator("body.light").count()!=(theme=="light"): page.click("#theme")
@@ -123,15 +123,17 @@ with tempfile.TemporaryDirectory() as d:
             # A 390 px phone at 200% zoom: every section can still be tapped.
             page.set_viewport_size({"width":195,"height":422}); more.click()
             if page.evaluate("[...document.querySelectorAll('#tabs button')].some(b=>b.getBoundingClientRect().right>innerWidth)"): found.append("The bottom bar leaves the screen at 200% zoom")
-            # On a desktop the menu can be hidden, and stays hidden after a reload.
-            page.set_viewport_size({"width":1440,"height":844}); page.click("#menu"); hidden.wait_for(state="hidden"); note("no menu",page.evaluate(CHECK,False))
+            # On a desktop the menu folds to its symbols, which keep their names, and stays folded after a reload.
+            page.set_viewport_size({"width":1440,"height":844}); page.click("#menu"); narrow = lambda:page.locator("#tabs").bounding_box()["width"]<60
+            page.wait_for_timeout(400); note("folded menu",page.evaluate(CHECK,False)+([] if narrow() and page.get_by_role("button",name="Usage",exact=True).is_visible() else ["the menu does not fold to named symbols"]))
             page.get_by_text("Stop all work").press("Enter"); page.get_by_text("Resume work").wait_for()
-            if not lands(page,"n.textContent.trim()==='Show menu'"): found.append("keyboard: focus is lost with the menu hidden")
+            if not lands(page,"n.closest('#tabs')"): found.append("keyboard: focus is lost with the menu folded")
             note("stopped",page.evaluate(CHECK,False)); page.get_by_text("Resume work").click(); page.get_by_text("Stop all work").wait_for()
             page.reload(); page.fill("#token",TOKEN); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for()
-            if hidden.is_visible(): found.append("The hidden menu came back after a reload")
-            page.get_by_text("Show menu").click(); hidden.wait_for()
+            if not narrow(): found.append("The folded menu came back wide after a reload")
+            page.click("#menu"); page.wait_for_timeout(400)
+            if narrow(): found.append("The menu does not unfold")
             note("page",errors)
     finally: server.terminate(); server.wait()
 if found: print("\n".join(found[:60])); sys.exit(f"{len(found)} layout problems")
-print("Layout passed at 4 widths, 2 themes and every section, with keyboard use")
+print("Layout passed at 7 widths, 2 themes and every section, with keyboard use")

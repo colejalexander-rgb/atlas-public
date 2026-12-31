@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as d:
                 themed.close()
             # A choice saved while this page was called Relay still counts, until another is made.
             themed=browser.new_page(color_scheme="light"); themed.goto(url); themed.evaluate("()=>{localStorage.relayThemeChoice='dark';localStorage.relayMenu='hidden'}"); themed.reload()
-            assert themed.locator("body.light").count()==0 and themed.locator("body.nomenu").count()==1, "An older choice is forgotten"
+            assert themed.locator("body.light").count()==0 and themed.evaluate("folded"), "An older choice is forgotten"
             themed.locator("#theme").click(); themed.reload(); assert themed.locator("body.light").count()==1, "The older choice wins over the new one"
             themed.close()
             page=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,color_scheme="dark")

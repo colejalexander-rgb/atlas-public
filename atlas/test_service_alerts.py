@@ -2,7 +2,7 @@
 import json, unittest
 from datetime import datetime, timezone
 from test_services import Case
-import alerts
+import alerts, services
 
 class Alerts(Case):
     def lines(self): return [(a["source"],a["level"],a["text"]) for a in sorted(self.get("owner","overview")["status"]["alerts"],key=lambda a:a["source"]) if a["source"].startswith("service")]
@@ -25,7 +25,7 @@ class Alerts(Case):
         for _ in range(9): self.later(60); self.send()
         self.assertEqual(len(self.notices()),1,"Ten clear minutes come first")
         for _ in range(2): self.later(60); self.send()
-        self.assertEqual(self.notices()[1:],[("recovery",["Over: Site is stopped: Ran out of memory"])])
+        self.assertEqual(self.notices()[1:],[("recovery",["Site is running again"])])
     def test_unhealthy_is_a_problem_and_unknown_is_not(self):
         self.add(); self.add("db"); self.send(state="unhealthy"); self.send("db","unknown")
         self.assertEqual(self.lines(),[("service:db","unknown","Db cannot be checked"),("service:web","problem","Web is unhealthy")])
@@ -42,7 +42,7 @@ class Alerts(Case):
         for _ in range(12):
             for n in "abcde": self.send(n)
             self.later(60)
-        self.assertEqual(self.notices()[2:],[("recovery",["Over: No current reading for A, B, C and 2 more"])]); self.assertEqual(self.lines(),[])
+        self.assertEqual(self.notices()[2:],[("recovery",["A, B, C and 2 more are reporting again"])]); self.assertEqual(self.lines(),[])
         self.later(290); self.later(121); self.assertEqual(len(self.notices()),4,"Silent again is told again")
     def test_going_silent_is_not_a_recovery(self):
         self.add(); self.send(state="stopped")
@@ -71,7 +71,7 @@ class Alerts(Case):
     def test_a_service_gets_two_minutes_when_its_host_wakes(self):
         self.add(host="box"); self.send(); self.later(30); self.host(); self.later(280); self.assertEqual(self.sql("SELECT source,told FROM alerts"),[("service:web",None)])
         self.later(60); self.assertEqual([a for a, in self.sql("SELECT source FROM alerts")],["box"])
-        self.later(8*3600); self.host(); self.later(20); self.assertNotIn("Web",str(self.notices())); self.send(); self.later(700); self.assertNotIn("Web is",str(self.notices())); self.assertNotIn("Over: No current reading for Web",str(self.notices()))
+        self.later(8*3600); self.host(); self.later(20); self.assertNotIn("Web",str(self.notices())); self.send(); self.later(700); self.assertNotIn("Web is",str(self.notices())); self.assertNotIn("Web is reporting again",str(self.notices()))
     def test_what_was_told_still_shows_once_the_service_is_silent_too(self):
         for gone in ("stopped","running"):
             with self.subTest(gone):
@@ -86,7 +86,10 @@ class Alerts(Case):
         for _ in range(12):
             for n in names: self.send(n)
             self.later(26); self.later(26)   # a round is a minute, so a service can reach its ten minutes in its own report
-        self.assertEqual(self.notices()[1:],[("recovery",["Over: No current reading for S0, S1, S2 and 5 more"])])
+        self.assertEqual(self.notices()[1:],[("recovery",["S0, S1, S2 and 5 more are reporting again"])])
+    def test_the_line_for_those_that_are_back(self):
+        back = " is reporting again"
+        self.assertEqual(["x","A, B (happened 3 times) are reporting again"],services.brief(["A"+back,"x","B"+back+" (happened 3 times)"])); self.assertEqual(["A"+back],services.brief(["A"+back]))
     def test_a_plan_raises_nothing_new_whatever_was_told_before(self):
         self.add(host="box"); self.host(); self.send(state="unknown"); self.later(121); self.host(); self.assertEqual(len(self.notices()),1)
         self.add("db",host="box"); self.send("db"); self.later(200); self.host(); self.later(110); self.later(121); self.host(); self.assertIn("No current reading for Db",str(self.notices())); told = len(self.notices())

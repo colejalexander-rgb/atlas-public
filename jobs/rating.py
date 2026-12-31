@@ -59,6 +59,22 @@ def stock(descriptions):
     count,held = 0,Counter()
     for text in descriptions: count += 1; held.update(set(words(text)))
     return count,held
+MOST_WORDS = 20_000      # in the settings, which are read whole at every look at the page
+def rarity(descriptions):
+    """stock() in the form that the settings keep: the words that stand in the most postings, and other for the rest."""
+    count,held = stock(descriptions)
+    ranked = sorted(held.items(),key=lambda x:(-x[1],x[0]))
+    rest = [n for _,n in ranked[MOST_WORDS:]]
+    # In how many postings a word left out stands, on average over the places where one stands.
+    return dict(postings=count,other=round(sum(n*n for n in rest)/sum(rest)) if rest else 0,words=dict(ranked[:MOST_WORDS]))
+class Held(dict):
+    """The words of rarity(), with its figure for any other word."""
+    def __init__(self,given): super().__init__(given["words"]); self.other = given["other"]
+    def __missing__(self,word): return self.other
+def kept_stock(settings):
+    """The stock that the settings hold, in the form of stock(), or None."""
+    given = settings["rating"].get("rarity")
+    return (given["postings"],Held(given)) if given else None
 def weighed(found,stock):
     """found: words and how often, as counts() gives them."""
     count,held = stock
@@ -133,13 +149,13 @@ def passed_on(lessons,posting_text):
 # ---- The part of the settings
 def check(given):
     """The rating part, or a ValueError that names what does not fit. Made-up shapes come from example_settings.json.
-    A kind's "why" may be left out, and so may the word counts of the resumes."""
+    A kind's "why" may be left out, and so may the word counts of the resumes and those of the older app's postings."""
     if not isinstance(given,dict): raise ValueError("rating must be a group of settings")
     def shape(part):      # without what may be left out
-        out = {k:v for k,v in part.items() if k!="resumes"}
+        out = {k:v for k,v in part.items() if k not in ("resumes","rarity")}
         if isinstance(out.get("families"),dict): out["families"] = {n:{k:v for k,v in f.items() if k!="why"} if isinstance(f,dict) else f for n,f in out["families"].items()}
         return out
-    alike(shape(given),shape(EXAMPLE["rating"]),"rating")
+    alike(shape(given),{**shape(EXAMPLE["rating"]),"tiers":dict(strong=.5,good=.5)},"rating")      # a limit may have a fraction
     resumes = given.get("resumes",{})
     if not isinstance(resumes,dict): raise ValueError("rating.resumes must be a group of word counts")
     skills = {t.lower() for t in (*given["skills"],*given["common_skills"])}
@@ -149,6 +165,7 @@ def check(given):
         if not isinstance(held,dict) or not all(type(n) is int and 0<=n<=10**6 and (n==0 or WORD.fullmatch(w)) for w,n in held.items()):
             raise ValueError(f"{where} must be word counts, never the text of a resume")
         if any(n==0 and w not in skills for w,n in held.items()): raise ValueError(f"{where} has a skill that is no longer listed. Make the word counts again")
+    if "rarity" in given: counted(given["rarity"])
     if given["fallback_family"] not in given["families"]: raise ValueError("rating.fallback_family names no kind in rating.families")
     if given["tiers"]["good"]>given["tiers"]["strong"]: raise ValueError("rating.tiers.good is above tiers.strong")
     if not given["verdict"]["skip_gaps"]: raise ValueError("rating.verdict.skip_gaps 0 would skip every posting")
@@ -164,6 +181,14 @@ def check(given):
         def bad(what): raise ValueError(f"{where} {what}")
         if pattern: usable(pattern,bad)
     return given
+def counted(given):
+    """Refuse what rarity() does not make."""
+    def bad(what): raise ValueError(f"rating.rarity {what}. Make it again from a copy of the older app")
+    if not isinstance(given,dict) or given.keys()!={"postings","other","words"} or not isinstance(given["words"],dict): bad("must hold postings, other and words")
+    postings,whole = given["postings"],lambda n,least:type(n) is int and least<=n<=given["postings"]
+    if type(postings) is not int or not 1<=postings<=10**8 or not whole(given["other"],0): bad("has a number that cannot be")
+    if not 1<=len(given["words"])<=MOST_WORDS: bad(f"must hold 1 to {MOST_WORDS} words")
+    if not all(whole(n,1) and WORD.fullmatch(w) for w,n in given["words"].items()): bad("must say for each word in how many of the postings it stands")
 def problem(settings):
     """Why nothing is rated with these settings, or None."""
     if "rating" not in settings: return "The settings have no rating part, so no posting is rated"
@@ -181,7 +206,7 @@ def rate(job,gated,place,settings,now,stock=None,lessons=()):
     """The rating of a posting that gate.py kept, under the names job_records.Rating has. None where nothing is rated:
     the settings have no rating part, or the posting is dropped for good. The part has to pass check(), see problem().
 
-    stock is stock() over every posting listed. Without it no posting is compared with a resume. lessons are what
+    stock is kept_stock(), or stock() over every posting listed. Without it no posting is compared with a resume. lessons are what
     lessons() gives. now is not used: the rules ask nothing of the day. Without word counts of a resume, kw_score and
     kw_missing are None, which says that nothing was compared."""
     s = settings.get("rating")

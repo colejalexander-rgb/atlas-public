@@ -1,6 +1,6 @@
 # Job Search — overnight standalone reference implementation
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 27 December 2026. Synthetic fixtures only; no live app or original source changes.
 Run with Python 3.10+ standard library: `python -B -m unittest -v`; `python jobsearch.py screen synthetic_jobs.json`; or pass `--config preferences.json` after the screen file. Inspect output by lanes, evidence, warnings and component score (decision aid, not offer odds).
@@ -88,6 +88,7 @@ Atlas rates the postings its fetch added, by the rules the older app uses withou
 
 - The settings need a `rating` part. Make it from the one in example_settings.json, change every value, and save it with `python job_search_import.py --settings FILE.json --url ADDRESS --replace-settings`. Without it Atlas rates nothing, and the card under New postings says so.
 - Add `--resume KIND=RESUME.txt... --leave-out WORD...` to that command to put into FILE which words each resume has and how often, never its text. Without these counts a rating leaves out closeness to a resume, experience gaps and missing skills, and the posting says so.
+- `python job_search_import.py COPY.db --rarity FILE.json` puts into FILE in how many of the older app's active postings each word stands. Atlas then weighs words as that app does. Without these counts it weighs them by the postings it holds, which were all kept for being near the owner's trade, so closeness to a resume comes out too low. Save FILE afterwards as above.
 - A posting is rated by the end of the run that brought it, and one without a rating in the next run. After a change of the settings or of an answer "Needs experience I don't have", the next run rates all of Atlas's own again. What is kept or dropped does not change.
 - When a copy of the older app brings the same posting, that app's rating takes the place of Atlas's. Where the copy has none, the posting has none.
 - `python job_search_import.py COPY.db --compare-ratings FILE.json` rates the copy's postings beside the older app's rating by rules and prints counts only. It sends and saves nothing.
