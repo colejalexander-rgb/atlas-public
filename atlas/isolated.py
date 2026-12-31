@@ -295,8 +295,8 @@ def main():
     p.add_argument("--effort",choices=["low","medium","high"],help="left out, the provider decides and Atlas shows unknown")
     p.add_argument("--box",metavar="IMAGE",help="run the work and its test in this sandbox image. See box.Dockerfile")
     p.add_argument("--gate",metavar="IMAGE",help="give the provider's program a gateway to its provider from this image. See gate.Dockerfile. Needs --box and --provider")
-    p.add_argument("--stand-in",type=json.loads,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Real providers are switched off")
-    p.add_argument("--fake",type=json.loads,help="the fake provider command as a JSON list")
+    p.add_argument("--stand-in",type=json.loads,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Without it the gateway leads to the provider itself, for the provider's own program alone")
+    p.add_argument("--fake",type=json.loads,help="the fake provider command as a JSON list. Without it the provider's own program runs, which needs --box and --gate")
     p.add_argument("--test",type=json.loads,required=True,help='the test command as a JSON list')
     p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
     p.add_argument("--ttl",type=int,default=30)
@@ -310,11 +310,12 @@ def main():
         if a.gate:
             if not (a.box and a.provider): raise Off("A gateway is for a provider's program in a sandbox, so it needs --box and --provider")
             signed,pretend = gate.key(a.provider),gate.stand_in(a.stand_in) if a.stand_in else None
+            if a.fake is not None and not pretend: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
             a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend)),[signed]
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
-            chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake)
+            chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake,gated=bool(a.way))      # with no --fake: the provider's own program, which needs the gateway
             a.work = [*stand_in,*chosen.command(a.prompt,a.effort)[1:]]
             r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]],a.way)      # also so that nothing is claimed without a working gateway
             if not chosen.included(r.returncode,r.stdout+r.stderr,gated=bool(a.way)):

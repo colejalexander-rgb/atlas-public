@@ -54,11 +54,13 @@ def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=N
     """What the agent says about a result: (verdict, reason). way makes the gateway that the program reaches its provider through (gate.py)."""
     complete(diff)
     if way and not image: raise Off("A gateway is for a program in a sandbox, so the check needs a sandbox image too")
-    chosen,stand_in = PROVIDERS[provider],program(provider,fake)
+    chosen,stand_in = PROVIDERS[provider],program(provider,fake,gated=bool(way))      # with no fake: the provider's own program. That a gateway is really there is checked below
     with tempfile.TemporaryDirectory(prefix="atlas-check-") as folder:
         folder = Path(folder); (folder/"home").mkdir(); (folder/"work").mkdir()
         (folder/"work"/"job.txt").write_text(job,encoding="utf-8"); (folder/"work"/"change.diff").write_text(diff,encoding="utf-8")
         with (way() if way else contextlib.nullcontext()) as g, (Box(image,g) if image else contextlib.nullcontext()) as box:
+            if fake is None and g is None: raise Off(f"{provider}'s own program runs only in a sandbox with a gateway")
+            if fake is not None and g is not None and not g.pretend: raise Off("A gateway that leads to the provider itself is for the provider's own program")
             if box: box.put(folder/"work")
             said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box)
             if not chosen.included(code,said,gated=g is not None): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))

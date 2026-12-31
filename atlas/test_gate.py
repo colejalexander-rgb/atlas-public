@@ -1,6 +1,6 @@
 """GATE-01. A program in the sandbox reaches one provider through the gateway and nothing else, and never holds the sign-in.
 The first class needs nothing. The others need Docker and the images from box.Dockerfile and gate.Dockerfile. A stand-in plays the provider."""
-import base64, contextlib, importlib.util, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
+import base64, contextlib, dataclasses, importlib.util, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
 from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
@@ -17,7 +17,9 @@ if os.environ.get("ATLAS_NEEDS_BOX") and not READY: raise RuntimeError("The sand
 if os.environ.get("ATLAS_NEEDS_CLAUDE") and not (READY and have(CLAUDE)): raise RuntimeError("The sandbox image with the real program is missing, so GATE-02 would go untested")
 os.environ["ATLAS_BOX_LABEL"] = f"test-{os.getpid()}"      # other tests may use Docker at the same time
 SIGN_IN = "made-up-sign-in-"+"0123456789"*3                # no real sign-in. The stand-in knows the same one
-PLAN = dict(hosts=["api.example.test:443"],allow=[["POST","/v1/messages"]],most=3,key=SIGN_IN)
+PLAN = dict(hosts=["api.example.test:443"],allow=[["POST","/v1/messages"]],most=3,key=SIGN_IN,parent="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----")
+# What a subscription's sign-in looks like, and a paid key. Made here from letters, so they belong to nobody and no provider would take them.
+LIKE_REAL,LIKE_PAID = "sk-ant-"+"oat01-"+"x"*60,"sk-ant-"+"api03-"+"x"*90
 def d(*args): return subprocess.run(["docker",*args],capture_output=True,text=True)
 def left(): return d("ps","-aq","--filter","label="+gate.label()).stdout.split()+d("volume","ls","-q","--filter","label="+gate.label()).stdout.split()+d("ps","-aq","--filter","label="+box.label()).stdout.split()
 READS = {**PLAN,"reads":"anthropic-messages"}
@@ -96,11 +98,17 @@ class Deciding(unittest.TestCase):
     def test_the_first_line_is_checked(self):
         self.assertEqual(gatekeeper.plan(json.dumps(PLAN))["allow"],[("POST","/v1/messages")])
         for bad in (dict(hosts=[]),dict(hosts=["api.example.test"]),dict(hosts=["*.example.test:443"]),dict(hosts=["API.example.test:443"]),dict(allow=[]),dict(allow=[["PUT","/v1"]]),dict(allow=[["POST","/v1/../x"]]),dict(allow=[["POST","/"]]),
-                    dict(reads="something-else"),dict(drops="("),dict(drops=3),dict(parent="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----",key="a-sign-in-that-looks-real"),dict(most=0),dict(most="3"),dict(most=True),dict(key="short"),dict(key="has a space in it"),dict(key="line\nbreak-line-break"),dict(key=None),dict(extra=1),dict(parent="http://stand-in:3128"),
-                    dict(parent="https://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"),dict(authority="-----BEGIN CERTIFICATE-----")):
+                    dict(reads="something-else"),dict(drops="("),dict(drops=3),dict(key="a-sign-in-that-looks-real"),dict(signs=".*"),dict(most=0),dict(most="3"),dict(most=True),dict(key="short"),dict(key="has a space in it"),dict(key="line\nbreak-line-break"),dict(key=None),dict(extra=1),dict(authority=None),
+                    dict(parent="https://stand-in:3128"),dict(parent=None)):
             with self.subTest(bad): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,json.dumps({**PLAN,**bad}))
         for bad in ("","[]","{",json.dumps("x")): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,bad)
-        self.assertEqual(gatekeeper.plan(json.dumps({**PLAN,"parent":"http://stand-in:3128","authority":"-----BEGIN CERTIFICATE-----"}))["parent"],"http://stand-in:3128")
+        self.assertEqual(gatekeeper.plan(json.dumps(PLAN))["parent"],"http://stand-in:3128")
+        # GATE-11, inside the gateway: without a stand-in it takes only the kind of sign-in it was told, whole, and never a made-up one
+        out = {k:v for k,v in PLAN.items() if k not in ("parent","authority")}; kind = gate.ROUTES["claude"].signs
+        self.assertIsNone(gatekeeper.plan(json.dumps({**out,"key":LIKE_REAL,"signs":kind}))["parent"])
+        for bad in (dict(),dict(signs=kind),dict(key=LIKE_REAL),dict(key=LIKE_PAID,signs=kind),dict(key=LIKE_REAL+"!",signs=kind),dict(key="x"+LIKE_REAL,signs=kind),dict(key=LIKE_REAL,signs="("),dict(key=LIKE_REAL,signs=3),
+                    dict(key=SIGN_IN,signs=".*"),dict(key=LIKE_REAL,signs="."*201)):
+            with self.subTest(bad): self.assertRaises(gatekeeper.Bad,gatekeeper.plan,json.dumps({**out,**bad}))
     def test_it_talks_to_the_proxy_in_frames_and_stops_at_anything_unexpected(self):
         def talk(*messages,plan=PLAN):
             mine,theirs = socket.socketpair(); said,k = [],gatekeeper.Keeper(gatekeeper.plan(json.dumps(plan)))
@@ -119,9 +127,26 @@ class Deciding(unittest.TestCase):
     def outcome(self,f,*a):
         try: f(*a); return "ended"
         except gatekeeper.Bad: return "Bad"
-    def test_real_providers_stay_off_and_a_gateway_is_asked_for_exactly(self):
+    def test_a_gateway_leads_out_only_with_a_subscriptions_sign_in_and_a_network_made_by_hand(self):
+        """GATE-10 and GATE-11, before anything starts."""
+        claude = gate.ROUTES["claude"]; self.assertEqual((claude.out,{n for n,r in gate.ROUTES.items() if r.out or r.signs}),("atlas-gate-out",{"claude"}))
+        for bad in (SIGN_IN,LIKE_PAID,LIKE_REAL[:40],LIKE_REAL+" ",LIKE_REAL+"\n"+LIKE_REAL,"x"+LIKE_REAL,"Bearer "+LIKE_REAL,"a-sign-in-that-looks-real",None,""):
+            with self.subTest(bad): self.assertRaisesRegex(providers.Off,"not the kind a subscription gives",gate.Gate,GATE,claude,bad)
+        for off in (dataclasses.replace(claude,out=None),dataclasses.replace(claude,signs=None),gate.Route(("api.other.test:443",),(("GET","/x"),))):
+            self.assertRaisesRegex(providers.Off,"switched off",gate.Gate,GATE,off,LIKE_REAL)
+        self.assertRaisesRegex(providers.Off,"only a made-up sign-in",gate.Gate,GATE,claude,LIKE_REAL,dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----"))      # and a stand-in never gets one that looks real
+        with patch.dict(os.environ,{"CLAUDE_CODE_OAUTH_TOKEN":"x"}): self.assertRaisesRegex(providers.Off,"belongs in its file",gate.Gate,GATE,claude,LIKE_REAL)
+        g = gate.Gate(GATE,dataclasses.replace(claude,out="atlas-gate-out-that-nobody-made"),LIKE_REAL); self.assertIsNone(g.pretend); self.assertNotIn(LIKE_REAL,json.dumps(g.env))
+        if READY:      # Atlas makes no network. Where the owner has made none, nothing starts and nothing is left
+            self.assertRaisesRegex(providers.Off,"docker network create atlas-gate-out-that-nobody-made",g.__enter__); self.assertEqual(left(),[])
+        # The checker: the program itself only with a gateway that is really there, and a made-up program never with a gateway that leads out
+        fake = [sys.executable,str(HERE/"fake_provider.py"),"claude","check"]
+        self.assertRaisesRegex(providers.Off,"only in a sandbox with a gateway",checker.ask,"claude",None,"x","x")
+        self.assertRaisesRegex(providers.Off,"only in a sandbox with a gateway",checker.ask,"claude",None,"x","x",image=BOX,way=contextlib.nullcontext)
+        self.assertRaisesRegex(providers.Off,"switched off",checker.ask,"codex",None,"x","x",image=BOX,way=lambda:g)
+        self.assertRaisesRegex(providers.Off,"for the provider's own program",checker.ask,"claude",fake,"x","x",way=lambda:contextlib.nullcontext(SimpleNamespace(pretend=None,env={},mount=[])),image=BOX)
+    def test_a_stand_in_is_asked_for_exactly(self):
         pretend = dict(network="n",proxy="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----")
-        with self.assertRaisesRegex(providers.Off,"switched off"): gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,None)
         for image,route,said in (("--privileged",gate.ROUTES["claude"],pretend),(GATE,None,pretend),(GATE,gate.ROUTES["claude"],{**pretend,"proxy":"https://example.com"}),(GATE,gate.ROUTES["claude"],{**pretend,"network":"host -v /:/x"}),
                                  (GATE,gate.ROUTES["claude"],{**pretend,"more":"x"}),(GATE,gate.ROUTES["claude"],{"network":"n"})):
             with self.subTest(image=image,said=said): self.assertRaises(providers.Off,gate.Gate,image,route,SIGN_IN,said)
@@ -130,7 +155,7 @@ class Deciding(unittest.TestCase):
         self.assertEqual(g.mount,["-v",f"{g.name}:/run/gate:ro"]); self.assertEqual(g.env["CLAUDE_CODE_OAUTH_TOKEN"],gate.PLACEHOLDER); self.assertEqual(g.env["HTTPS_PROXY"],"http://127.0.0.1:3128"); self.assertNotIn(SIGN_IN,json.dumps(g.env))
         b = box.Box(BOX,g); cmd = b.command(["true"]); self.assertIn("CLAUDE_CODE_OAUTH_TOKEN="+gate.PLACEHOLDER,cmd); self.assertNotIn(SIGN_IN," ".join(cmd)); self.assertNotIn("HTTPS_PROXY",str(box.Box(BOX).command(["true"])))
         for name,route in gate.ROUTES.items():
-            gatekeeper.plan(json.dumps(dict(hosts=list(route.hosts),allow=[list(a) for a in route.allow],most=route.most,key=SIGN_IN,**({"reads":route.reads} if route.reads else {})))); self.assertFalse([v for v in route.inside.values() if len(v)>40 and v!=gate.PLACEHOLDER],name)
+            gatekeeper.plan(json.dumps(dict(hosts=list(route.hosts),allow=[list(a) for a in route.allow],most=route.most,key=SIGN_IN,parent="http://stand-in:3128",authority="-----BEGIN CERTIFICATE-----",**({"reads":route.reads} if route.reads else {})))); self.assertFalse([v for v in route.inside.values() if len(v)>40 and v!=gate.PLACEHOLDER],name)
         self.assertIn("api.anthropic.com:443",gate.ROUTES["claude"].hosts); self.assertEqual(gate.ROUTES["claude"].reads,"anthropic-messages"); self.assertNotIn(("POST","/v1/messages/batches"),gate.ROUTES["claude"].allow)
         self.assertRaisesRegex(providers.Off,"needs a sandbox",checker.ask,"claude",[sys.executable,str(HERE/"fake_provider.py"),"claude","check"],"x","x",way=lambda:g)
     def test_the_sign_in_is_kept_out_of_whatever_is_written_down(self):
@@ -249,6 +274,34 @@ class Inside(Standing):
         self.assertEqual([(c.get("connect") or (c["request"],c["path"],c["sign_in"],c["others"])) for c in came],
             ["api.anthropic.com:443",("POST","/v1/messages?beta=true","real",[]),"api.anthropic.com:443",("POST","/v1/messages","real",["anthropic-version"]),"api.anthropic.com:443",("POST","/v1/messages","real",[])])
         self.assertTrue(g.gone and b.gone)
+    def test_a_gateway_that_leads_out_believes_no_server_that_only_carries_the_name(self):
+        """GATE-12. Nothing outside is reached: each network is the test's own and leads nowhere, and on it stands a server that calls itself the provider.
+        Once at an address of the kind a home network has, once at one written like a public address (a range kept for examples, 203.0.113.0/24)."""
+        for subnet,answer,arrived in ((),"403 address_not_allowed",False),(("--subnet","203.0.113.0/24"),"502 None",True):
+            with self.subTest(subnet=subnet):
+                net,up = "atlas-out-test-"+os.urandom(4).hex(),"atlas-impostor-"+os.urandom(4).hex(); self.addCleanup(lambda net=net,up=up:(d("rm","-f",up),d("network","rm",net)))
+                self.assertEqual(d("network","create","--internal",*subnet,net).returncode,0); self.assertEqual(d("network","inspect","--format","{{.Internal}}",net).stdout.strip(),"true")
+                self.assertEqual(d("run","-d","--name",up,"--network",net,"--network-alias","api.anthropic.com","--cap-drop","ALL","-e","ATLAS_FAKE_KEY="+LIKE_REAL,"-e","ATLAS_FAKE_OPEN=443","--entrypoint","python3",GATE,"-B","/opt/gate/fake_upstream.py","api.anthropic.com").returncode,0)
+                for _ in range(150):
+                    if '"ready"' in d("logs",up).stdout: break
+                    time.sleep(.2)
+                route = dataclasses.replace(gate.ROUTES["claude"],out=net)      # Claude's own row, leaving by the test's network
+                with gate.Gate(GATE,route,LIKE_REAL) as g, box.Box(BOX,g) as b, tempfile.TemporaryDirectory() as t:
+                    Path(t,"probe.py").write_text(PROBE.split('go("own-key"')[0]); b.put(t)
+                    said = self.run_in(b,"python3","probe.py"); held = json.loads(d("inspect",g.name).stdout)[0]; ran = d("top",g.name,"-eo","pid,args").stdout
+                    trusted = d("exec",g.name,"python3","-c","import os,subprocess\nfor p in os.listdir('/proc'):\n    if not p.isdigit() or int(p)==os.getpid(): continue\n"
+                        "    args = open('/proc/'+p+'/cmdline').read().split(chr(0))\n    if not any(a.endswith('proxy-main.js') for a in args): continue\n"
+                        "    env = dict(x.split('=',1) for x in open('/proc/'+p+'/environ').read().split(chr(0)) if '=' in x)\n"
+                        "    print(sorted(env)); print(subprocess.run([args[0],'-p','require(\"tls\").getCACertificates(\"default\").length'],env=env,capture_output=True,text=True).stdout.strip())").stdout.strip().split("\n")
+                    log = g.summary()
+                came = self.came_to(up)
+                # The gateway's proxy goes to no address of a home network at all. To the other it goes, sees a certificate no public authority signed, and stops.
+                self.assertEqual({"came_straight":True} in came,arrived,came); self.assertEqual([c for c in came if "request" in c or "connect" in c],[],"That server got no request and no sign-in")
+                self.assertEqual(said.strip(),"messages "+answer); self.assertNotIn(LIKE_REAL,said+log+json.dumps(held)+ran)
+                # It left by that one network, through no other proxy, and believes the public authorities that come with its software and no file of anyone's
+                self.assertEqual(list(held["NetworkSettings"]["Networks"]),[net]); self.assertNotIn("--parent-proxy",ran); self.assertNotIn("--use-openssl-ca",ran)
+                self.assertEqual(trusted[0],"['PATH']",trusted); self.assertGreater(int(trusted[1]),50,trusted)
+                self.assertTrue(g.gone and b.gone)
     def test_a_run_gets_only_so_many_requests(self):
         few = gate.Route(("api.anthropic.com:443",),(("POST","/v1/messages"),),{"CLAUDE_CODE_OAUTH_TOKEN":gate.PLACEHOLDER},most=2)
         with self.way(few) as g, box.Box(BOX,g) as b, tempfile.TemporaryDirectory() as t:
@@ -332,7 +385,7 @@ class Rehearsing(Standing):
         with self.way() as g, box.Box(CLAUDE,g) as b: code,out,err = self.run_in(b,claude.sign_in); version = self.run_in(b,["claude","--version"])[1]
         self.assertEqual(json.loads(out)["authMethod"],"oauth_token",out+err); self.assertTrue(claude.included(code,out+err,gated=True)); self.assertFalse(claude.included(code,out+err))
         self.assertNotIn(SIGN_IN,out+err); self.assertIn(json.loads((HERE/"box-claude"/"package.json").read_text())["dependencies"]["@anthropic-ai/claude-code"],version)
-        self.assertRaisesRegex(providers.Off,"Only fake_provider.py can run",providers.program,"claude",["claude"])      # and nothing is switched on
+        self.assertRaisesRegex(providers.Off,"Only fake_provider.py can run",providers.program,"claude",["claude"])      # the program is never named as a made-up one
     def test_a_whole_turn_of_the_real_program_passes_through_the_gateway(self):
         claude = providers.PROVIDERS["claude"]; before = len(self.came())
         with self.way() as g, box.Box(CLAUDE,g) as b:
@@ -351,6 +404,36 @@ class Rehearsing(Standing):
         # The reader let every one of its model requests out. What it refused is the program asking Anthropic for settings, which a job does not need.
         self.assertFalse([l for l in g.said if l["path"].startswith("/v1/messages") and not l["allowed"]],g.summary()); self.assertTrue(all(l["method"]=="GET" and l["path"].startswith("/api/") for l in g.said if not l["allowed"]),g.summary())
         self.assertTrue(g.gone and b.gone)
+
+@unittest.skipUnless(READY and have(CLAUDE),"needs the atlas-box-claude image, which holds the real Claude Code program")
+class Working(Standing,Worker):
+    """GATE-10 and GATE-13: the worker runs the real program, named by nobody as a made-up one, against a stand-in that plays Anthropic. No account and no model."""
+    plays = ("-e","ATLAS_FAKE_PLAYS=anthropic")
+    @classmethod
+    def setUpClass(cls): super().setUpClass(); cls.api("providers/claude/switch",revision=1,enabled=True)
+    def setUp(self): super().setUp(); self.token = self.api("identities",name=self.id,scopes=["worker"])["token"]
+    def tearDown(self): self.assertEqual(left(),[],"No container or folder may be left"); self.assertEqual(len(self.git("worktree","list").splitlines()),1)
+    def start(self,*more,keys=None):
+        cmd = [sys.executable,str(HERE/"isolated.py"),self.id,"1","--base",self.base,"--repo",str(self.repo),"--test",json.dumps(["sh","-c","grep -q 'pretend model' hello.txt"]),"--ttl","60","--provider","claude","--prompt","Write the file","--effort","medium",*more]
+        return subprocess.run(cmd,env={**os.environ,"ATLAS_WORKER_TOKEN":self.token,"ATLAS_GATE_KEYS":self.keys if keys is None else keys},capture_output=True,text=True,timeout=180)
+    def test_a_whole_job_is_done_by_the_real_program_against_a_stand_in(self):
+        self.api("tasks",id=self.id,title="x"); before = len(self.came())
+        r = self.start("--box",CLAUDE,"--gate",GATE,"--stand-in",json.dumps(self.pretend)); self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+        a = self.attempts()[-1]; got = self.api(f"tasks/{self.id}/attempts/1/result"); came = self.came(before)
+        self.assertEqual((a["outcome"],a["provider"]),("passed","claude"),got["log"][-2000:]); self.assertIn("hello from the pretend model",got["diff"]); self.assertIn("hello.txt",got["diff"])
+        self.assertTrue(a["model"] and a["output_tokens"],a)      # what the program said it used is on the attempt
+        self.assertIn("Ran in a sandbox with a gateway to its provider",got["log"]); self.assertRegex(got["log"],r"Gateway: [2-9] requests to api.anthropic.com:443 allowed")
+        self.assertEqual([c["played"] for c in came if "played" in c],["tool","words"]); self.assertEqual({(c["sign_in"],c["never"]) for c in came if "request" in c},{("real",False)})
+        self.assertNotIn(SIGN_IN,r.stdout+r.stderr+json.dumps(got)+json.dumps(self.api("overview")))
+    def test_the_real_program_is_not_started_without_a_gateway_or_with_the_wrong_sign_in(self):
+        self.api("tasks",id=self.id,title="x"); before = len(self.came())
+        with tempfile.TemporaryDirectory() as t:
+            for name,text in (("paid",LIKE_PAID),("made-up",SIGN_IN)): Path(t,name).mkdir(mode=0o700); Path(t,name,"claude").write_text(text); Path(t,name,"claude").chmod(0o600)
+            for why,more,keys in (("only in a sandbox with a gateway",(),None),("only in a sandbox with a gateway",("--box",CLAUDE),None),("needs --box and --provider",("--gate",GATE),None),
+                                  ("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/paid"),("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/made-up")):
+                with self.subTest(why=why,more=more): r = self.start(*more,keys=keys); self.assertNotEqual(r.returncode,0); self.assertIn(why,r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
+        self.assertEqual(self.came(before),[])
+        r = self.start("--box",CLAUDE,"--gate",GATE,"--stand-in",json.dumps(self.pretend),"--provider","codex"); self.assertNotEqual(r.returncode,0); self.assertEqual(self.attempts(),[])      # Codex stays off
 
 class Jobs(Standing,Worker):
     """GATE-1, GATE-3 and GATE-4: a whole job with a real server and worker."""
@@ -392,7 +475,7 @@ class Jobs(Standing,Worker):
     def test_nothing_is_claimed_without_a_working_gateway_or_a_sign_in(self):
         self.api("tasks",id=self.id,title="x")
         with tempfile.TemporaryDirectory() as empty:
-            for why,more in (("nothing starts",dict(gate_image="atlas-gate-that-is-not-there")),("no usable sign-in",dict(keys=empty)),("switched off",dict(pretend=False)),
+            for why,more in (("nothing starts",dict(gate_image="atlas-gate-that-is-not-there")),("no usable sign-in",dict(keys=empty)),("for the provider's own program",dict(pretend=False)),
                              ("stand-in does not answer",dict(pretend={**self.pretend,"proxy":"http://no-such-stand-in:3128"})),("leads nowhere else",dict(pretend={**self.pretend,"network":"bridge"}))):
                 with self.subTest(why): self.assertIn(why,self.start("call-ok",ok=False,**more)); self.assertEqual(self.attempts(),[])
         r = subprocess.run([sys.executable,str(HERE/"isolated.py"),self.id,"1","--repo",str(self.repo),"--gate",GATE,"--test","[]","--work",'["true"]'],env={**os.environ,"ATLAS_WORKER_TOKEN":self.token,"ATLAS_GATE_KEYS":self.keys},capture_output=True,text=True)
@@ -418,5 +501,6 @@ class Jobs(Standing,Worker):
     for name in [n for n in dir(Worker) if n.startswith("test_")]: locals()[name] = None
     del name
 
-del Worker,Standing
+for name in [n for n in dir(Worker) if n.startswith("test_")]: setattr(Working,name,None)      # as in Jobs
+del Worker,Standing,name
 if __name__=="__main__": unittest.main()
