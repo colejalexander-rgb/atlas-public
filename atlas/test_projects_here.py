@@ -56,6 +56,7 @@ class Projects(unittest.TestCase):
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_the_person_says_what_a_test_prints(self):
         sample_work.make(self.d/"source"); self.put(proof={"unit":{"says":"^([0-9]+) checks$","least":3}}); here.refresh("sample"); self.assertEqual({"says":"^([0-9]+) checks$","least":3},here.find("sample","unit")[2])
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_a_link_protects_nothing(self):
         for n,(made,protect,fine) in enumerate((("ln -s real.py t.py; touch real.py",["t.py"],False),("mkdir real; ln -s real t; touch real/a.py",["t/a.py"],False),("mkdir t; touch real.py; ln -s ../real.py t/a.py",["t"],False),("mkdir t; ln -s /etc/hosts t/a",["t"],False),
             ("mkdir -p t p/deep; touch p/b.py t/b.py; ln -s ../p/deep t/sub; ln -s sub/../b.py t/a.py",["t","p/deep"],False),("mkdir -p t p/deep; touch t/b.py; ln -s ../t/b.py p/b.py; ln -s ../p/deep t/sub; ln -s sub/../b.py t/a.py",["t","p/deep"],False),("mkdir t; touch t/b.py; ln -s b.py t/a.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s o.py free.py",["t"],True),("mkdir t; touch t/b.py o.py; ln -s ../o.py t/a.py",["t","o.py"],True))):

@@ -460,7 +460,7 @@ class Working(Standing,Worker):
             for name,text in (("paid",LIKE_PAID),("made-up",SIGN_IN)): Path(t,name).mkdir(mode=0o700); Path(t,name,"claude").write_text(text); Path(t,name,"claude").chmod(0o600)
             for why,more,keys in (("only in a sandbox with a gateway",(),None),("only in a sandbox with a gateway",("--box",CLAUDE),None),("needs --box and --provider",("--gate",GATE),None),
                                   ("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/paid"),("not the kind a subscription gives",("--box",CLAUDE,"--gate",GATE),t+"/made-up")):
-                with self.subTest(why=why,more=more): r = self.start(*more,keys=keys); self.assertNotEqual(r.returncode,0); self.assertIn(why,r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
+                with self.subTest(why=why,more=more): r = self.start("--proof","{}",*more,keys=keys); self.assertNotEqual(r.returncode,0); self.assertIn(why,r.stdout+r.stderr); self.assertEqual(self.attempts(),[])
             # A stand-in or a made-up program that is named as nothing or as an empty thing starts nothing either, whatever the file holds
             Path(t,"like-real").mkdir(mode=0o700); Path(t,"like-real","claude").write_text(LIKE_REAL); Path(t,"like-real","claude").chmod(0o600)
             for keys in (t+"/like-real",None):
