@@ -76,6 +76,25 @@ class Recall(unittest.TestCase):
         got = states(A,B,rival+" | until 2027-01-05")
         self.assertEqual([got["20270102-bbb"],got["20270102-ccc"]],["current","expired"])
 
+    def test_order_of_two_forget_lines_does_not_matter(self):
+        lines = (A,B,B.replace("bbb","ccc"),line("fff","Removed.",end="forget 20270101-aaa"),line("ggg","Removed.",end="forget 20270102-bbb"))
+        for given in (lines,lines[:3]+lines[:2:-1]):
+            got = states(*given)
+            self.assertEqual({got[k] for k in ("20270101-aaa","20270102-bbb","20270102-ccc")},{"removed"})
+
+    def test_a_guess_to_forget_is_only_shown_as_a_guess(self):
+        guess = line("ggg","The cat note.","guess by Claude","forget household.md")
+        self.assertEqual(states(guess),{"20270103-ggg":"unconfirmed"})
+        self.assertEqual(recent.add(HEAD+line("ggg","Gone.","guess by Claude","forget 20270101-aaa"),A,(),DAY)[0],"saved")
+
+    def test_a_folded_line_is_not_current(self):
+        found,_ = recent.read(HEAD+A,HEAD+line("ccc","It is HERON.",end="replaces projects.md"))
+        self.assertEqual(recent.view(found,DAY,{"20270101-aaa"}),{"20270101-aaa":"folded","20270103-ccc":"current"})
+
+    def test_guesses_in_a_circle_end(self):
+        got = states(line("aaa","One.","guess by Claude","replaces 20270103-bbb"),line("bbb","Two.","guess by Claude","replaces 20270103-aaa"),line("ccc","Two it is.",end="replaces 20270103-bbb"))
+        self.assertEqual(got["20270103-ccc"],"current")
+
     def test_a_circle_is_a_conflict(self):
         got = states(line("aaa","One.",end="replaces 20270103-bbb"),line("bbb","Two.",end="replaces 20270103-aaa"))
         self.assertEqual(set(got.values()),{"conflict"})
@@ -89,7 +108,8 @@ class Recall(unittest.TestCase):
             with self.subTest(bad):
                 found,problems = recent.read(HEAD+bad+"\n"+B)
                 self.assertIn("20270102-bbb",found); self.assertEqual(len(found),1)
-                self.assertEqual(len(problems),1); self.assertTrue(problems[0].startswith("line 5 "))
+                self.assertEqual(len(problems),1); self.assertTrue(problems[0][0].startswith("line 5 "))
+                self.assertEqual(recent.lost(HEAD+bad+"\n"+B,HEAD+B),[problems[0][0]])   # dropping it is noticed too
         for fine in ("  "+A,A.replace("- ","* ",1),A[2:],A.replace("aaa","AAA"),A.replace("projects","topics/projects.md")):
             with self.subTest(fine): self.assertEqual(recent.read(HEAD+fine),recent.read(HEAD+A))
 
@@ -130,6 +150,10 @@ class Save(unittest.TestCase):
             with self.subTest(name),self.assertRaises(recent.Refused) as got: self.add(HEAD,line)
             self.assertNotIn("Fernwick",str(got.exception))
 
+    def test_a_forget_line_that_cannot_be_read_blocks_the_old_line(self):
+        broken = HEAD+line("fff","Removed.",end="forget 20270101-aaa.")+"\n"
+        with self.assertRaises(recent.Refused): self.add(broken,A)
+
     def test_dropped_line_is_named(self):
         both = HEAD+A+"\n"+B+"\n"
         self.assertEqual(recent.lost(both,both),[])
@@ -151,7 +175,7 @@ class Save(unittest.TestCase):
             code,text = run("view")
             self.assertEqual(code,0); self.assertIn("current: The label for Project Fernwick is OTTER.",text)
             path.write_text(HEAD+A.replace("OTTER","résumé →")+"\n- odd",encoding="utf-8")
-            code,text = run("view"); self.assertEqual(code,1); self.assertIn("résumé →",text); self.assertIn("cannot read: line 6",text)
+            code,text = run("view"); self.assertEqual(code,1); self.assertIn("résumé →",text); self.assertIn("cannot read: recent.md line 6",text)
             path.unlink(); self.assertEqual(run("view")[0],2)   # unreadable is never reported as empty
 
 

@@ -59,35 +59,43 @@ def written(e):
 
 
 def read(*texts):
-    """({ID: every version of that line}, problems). Anything that looks like a list line is read or reported."""
+    """({ID: every version of that line}, [(reason with its line number, the line)]). Every list line is read or reported."""
     found,bad = {},[]
     for text in texts:
         for number,line in enumerate(text.splitlines(),1):
             if not (re.match(r"\s*[-*]\s",line) or line.count(" | ")>2): continue
             try: e = entry(line)
             except Refused as why:
-                bad.append(f"line {number} {why}"); continue
+                bad.append((f"line {number} {why}",line)); continue
             versions = found.setdefault(e["id"],[])
             if e not in versions: versions.append(e)
     return found,bad
 
 
-def view(found, today):
-    """Sort every ID into one state. Only 'replaces' and 'forget' retire a line, never its place in the list."""
+def forgets(found):
+    """What the owner wants no longer used. A guess forgets nothing."""
+    return [e for versions in found.values() for e in versions if e["forget"] and not e["who"].startswith("guess")]
+
+
+def view(found, today, folded=()):
+    """Sort every ID into one state. Only 'replaces' and 'forget' retire a line, never its place in the list.
+
+    folded names the lines that are only in an earlier file. The topic holds those facts now, so none of them is current.
+    """
     said = {k:[e for e in v if not e["who"].startswith("guess")] for k,v in found.items()}   # a guess retires nothing
     after = {}   # old ID -> the IDs that replace it
     for key,versions in said.items():
         for e in versions:
-            old = e["replaces"]
-            while old:   # confirming a guess also retires what the guess wanted to replace
-                after.setdefault(old,set()).add(key)
+            old,seen = e["replaces"],set()
+            while old and old not in seen:   # confirming a guess also retires what the guess wanted to replace
+                seen.add(old); after.setdefault(old,set()).add(key)
                 old = found[old][0]["replaces"] if old in found and not said[old] else None
-    gone,todo = set(),[(e["forget"],True) for v in said.values() for e in v if e["forget"]]
+    gone,done,todo = set(),set(),[(e["forget"],True) for e in forgets(found)]
     while todo:
         # Forgetting a line takes out what it replaced and what replaced it, so no value of that fact comes back.
-        key,forward = todo.pop()
-        if key in gone or key not in found: continue
-        gone.add(key)
+        key,forward = step = todo.pop()
+        if step in done or key not in found: continue
+        done.add(step); gone.add(key)
         todo += [(e["replaces"],False) for e in said[key] if e["replaces"]]
         if forward: todo += [(k,True) for k in after.get(key,())]
 
@@ -106,12 +114,13 @@ def view(found, today):
     state = {}
     for key,versions in found.items():
         if key in gone: state[key] = "removed"
-        elif any(e["forget"] for e in versions): state[key] = "note"
+        elif any(e["forget"] for e in versions): state[key] = "note" if said[key] else "unconfirmed"
         elif key in circle: state[key] = "conflict"
         elif key in after: state[key] = "replaced"
         elif expired(key): state[key] = "expired"
         elif len(versions)>1 or key in rivals: state[key] = "conflict"
         elif not said[key]: state[key] = "unconfirmed"
+        elif key in folded: state[key] = "folded"
         else: state[key] = "current"
     return state
 
@@ -120,9 +129,10 @@ def add(text, line, earlier=(), today=None):
     """(result, new text). Results: saved, duplicate, conflict, stale, removed. Only saved changes the text."""
     if len(line.strip().splitlines())!=1: raise Refused("give exactly one line")
     e = entry(line)
-    found,_ = read(*earlier,text)
+    found,bad = read(*earlier,text)
+    if any(e["id"] in line.lower() for _,line in bad): raise Refused(f"{e['id']} is named in a line that cannot be read. Repair that line first")
     state = view(found,today or date.today())
-    if state.get(e["id"])=="removed" or any(v["forget"]==e["id"] for all_ in found.values() for v in all_): return "removed",text
+    if state.get(e["id"])=="removed" or any(f["forget"]==e["id"] for f in forgets(found)): return "removed",text
     if e["id"] in found: return ("duplicate" if found[e["id"]]==[e] else "conflict"),text
     target = e["replaces"] or e["forget"]
     if target and re.fullmatch(ID,target):
@@ -132,9 +142,11 @@ def add(text, line, earlier=(), today=None):
 
 
 def lost(old, new, earlier=()):
-    before,_ = read(old)
+    """What NEW dropped or changed: IDs, and the line numbers of lines in OLD that cannot be read."""
+    before,bad = read(old)
     after,_ = read(*earlier,new)
-    return sorted(k for k,versions in before.items() if after.get(k)!=versions)
+    kept = {line.strip() for text in (*earlier,new) for line in text.splitlines()}
+    return sorted(k for k,versions in before.items() if after.get(k)!=versions)+[why for why,line in bad if line.strip() not in kept]
 
 
 def main(argv=None):
@@ -149,14 +161,15 @@ def main(argv=None):
     try:
         texts = [p.read_text(encoding="utf-8") for p in args.files]
         if args.command=="view":
-            found,bad = read(*texts[1:],texts[0])
-            state = view(found,today)
+            found,_ = read(*texts[1:],texts[0])
+            state = view(found,today,set(found)-set(read(texts[0])[0]))
+            bad = [f"{path.name} {why}" for path,text in zip(args.files,texts) for why,_ in read(text)[1]]
             for name in ("current","unconfirmed","conflict","note"):
                 for key,versions in found.items():
                     for e in versions if state[key]==name else ():
                         if name!="note": print(f"{name}: {e['text']} ({e['topic']}, {e['who']}, {e['date']}, {key})")
                         elif e["forget"].endswith(".md"): print(f"do not use from {e['forget']}: {e['text']} ({key})")
-            for name in ("expired","replaced","removed"):
+            for name in ("folded","expired","replaced","removed"):
                 if keys := [k for k in found if state[k]==name]: print(f"{name}: {', '.join(keys)}")
             for why in bad: print(f"cannot read: {why}")
             return int("conflict" in state.values() or bool(bad))
