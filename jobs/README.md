@@ -123,5 +123,6 @@ Atlas rates the postings its fetch added, by the rules the older app uses withou
 local.py keeps a second list, agreed in [JOB-22](../process/specs/JOB-22.md): jobs near home that would bring in money soon, by the rules of the older app's list of local jobs. local-cases.json holds what that app's own code answers for 47 made-up postings, and test_local.py compares.
 
 - The settings need a `local` part. `python job_search_import.py --settings FILE.json --local PROFILE.yaml...` takes it from the older app's own profile files: its config/profile.example.yaml first, then the owner's profile. It needs PyYAML, prints counts only and sends nothing. Then save FILE as usual. Without the part Atlas makes no such list.
-- A posting that the main rules keep is never on it. The rest come on it by title, drive, hourly pay and hours. "Local jobs" in the status filter shows them, and among the day's picks they stand last.
+- A posting that the main rules keep is never on it. The rest come on it by title, drive, hourly pay and hours. "Local jobs" in the status filter shows them, and among the day's picks they stand last. The picks keep to the main limits for them too.
+- A drive longer than the main limit is not local either, whatever the part says. The command says so when the part allows more.
 - The older app's own searches for such jobs on Indeed are not taken over. Add the words under "Where Atlas looks".

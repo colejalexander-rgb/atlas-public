@@ -104,7 +104,7 @@ def stand_ins(found):
         heads = [p for p in same if not p["duplicate_of"]]
         still = [p for p in heads if p["gone"] is None] or [p for p in same if p["gone"] is None and any(h["gone"]=="closed" for h in heads)]
         if not still: continue
-        now = min(still,key=lambda p:(p["rank"] is None or p["verdict"]=="skip",p["first_seen"],p["id"])); now["stands"] = True
+        now = min(still,key=lambda p:(p["rank"] is None or p["verdict"]=="skip",bool(p["local"]),p["first_seen"],p["id"])); now["stands"] = True
         shut = [p for p in same if p["gone"]=="closed"]
         for p in shut: p["open_at"] = now["id"]
         now["again"] = min((p["first_seen"] for p in shut if p["last_seen"]<now["first_seen"]),default=None)

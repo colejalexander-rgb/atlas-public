@@ -24,6 +24,7 @@ ABSENT = 30                       # nor is one that a company board, not read wh
 AHEAD = 60                        # seconds a noted time may lie ahead. One further on is left from a clock that was wrong
 ONCE,AT_ONCE = 20*3600,13        # seconds before a Workday employer is asked again, and how many of them one run asks (JOB-07 v4)
 AGAIN = 7*DAY                     # a dropped posting is judged again after this
+LOST = 3                          # local jobs that may fail to be read in full before a source's others wait
 DETAILS = 40                      # full postings asked for, for one source in one run. The rest come next time
 RUN,LOOK = 1800,60                # seconds for a whole run, and between two looks at the clock
 READS = 200                       # successful reads of a board kept for the comparison: the first and last of each day (JOB-08)
@@ -86,8 +87,13 @@ def read(site,cfg,web,settings,known,dropped):
     lists = not local.problem(settings)      # without the part judge() gives None
     def ordered():
         """What the site listed. The local jobs whose full text it did not give come after all the others (NEAR-4)."""
-        yield from ((job,False) for job in found)
-        yield from ((job,True) for job in near_ones)
+        if site in words.SITES:      # there the program that reads them ends with the list
+            found.later = near_ones
+            for job in found: yield job,found.closing
+        else:
+            yield from ((job,False) for job in found)
+            yield from ((job,True) for job in near_ones)
+    lost = 0      # local jobs that could not be read. After a few, or at a limit, the rest wait, and what the source gave stays
     new,out,same,asked,tried,left,bad,done,cut = [],[],[],0,0,0,0,set(),None
     for given,again in ordered():
         job = given
@@ -99,13 +105,15 @@ def read(site,cfg,web,settings,known,dropped):
             g,place,near = judge(job)
             if near and job.id in details and not g.read_posting and not again: near_ones.append(given); continue
             if job.id in details and (g.passed or g.read_posting or near):
-                if other := repeat(job,settings): same.append(other); continue
+                if other := repeat(job,settings,near and not g.read_posting): same.append(other); continue
                 # A word search has a limit of its own.
-                if site not in words.SITES and (asked==DETAILS or tried==2*DETAILS or sources.kind(cfg) in sources.FULL and web.source>sources.MOST_SOURCE-sources.SPARE) or cut: left += 1; continue
+                if site not in words.SITES and (asked==DETAILS or tried==2*DETAILS or sources.kind(cfg) in sources.FULL and web.source>sources.MOST_SOURCE-sources.SPARE) or cut or lost>=LOST: left += 1; continue
                 tried += 1      # one that cannot be read does not take the place of one that can
                 try: job = found.full(job) if site in words.SITES else sources.placed(sources.full(job,details[job.id],web,sources.kind(cfg)),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
-                except (sources.Refused,sources.Limit) as error:
+                except sources.Trouble as error:
+                    if again: lost += LOST if isinstance(error,(sources.Refused,sources.Limit)) else 1; left += 1; continue
+                    if not isinstance(error,(sources.Refused,sources.Limit)): raise
                     # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, WORDS-6).
                     if site!="workday" and site not in words.SITES: raise
                     cut = str(error); left += 1; continue
@@ -119,9 +127,16 @@ def sound(job,made):
     """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
     if not job.url.startswith("https://") or len(job.url)>sources.URL or len(job.external_id)>sources.EXTERNAL: raise ValueError
     json.dumps(made,ensure_ascii=False).encode()
-def repeat(job,settings):
+def held_as(c,key,near):
+    """As postings_of(). A job that Atlas holds only as a local one is not held for the main list, which goes first (NEAR-3).
+    One that the older app's copy calls local stays so (NEAR-7)."""
+    first = job_store.postings_of(c,key)
+    if near or not first or not first[1] or not c.execute("SELECT 1 FROM job_locals l JOIN job_fetched f ON f.id=l.id AND f.added=1 WHERE l.id=?",(first[1],)).fetchone(): return first
+    main = [dict(zip(("id","active","link_status","absent"),r)) for r in c.execute("SELECT p.id,p.active,p.link_status,s.absent FROM job_postings p LEFT JOIN job_signs s ON s.id=p.id WHERE p.dedupe_key=? AND p.id NOT IN (SELECT id FROM job_locals) ORDER BY p.duplicate_of IS NOT NULL,p.first_seen,p.rowid",(key,))]
+    return main and (main[0]["id"],next((p["id"] for p in main if job_store.gone(p)!="closed"),None)) or None
+def repeat(job,settings,near):
     """The ID under which this job is listed already, or None."""
-    with store() as c: found = job_store.postings_of(c,posting.job_key(job,settings))      # waits its turn, as a run is in no hurry
+    with store() as c: found = held_as(c,posting.job_key(job,settings),near)      # waits its turn, as a run is in no hurry
     return found and found[1]
 def rows(job,g,place,key,of,now,listed_at_source,near=None):
     """(the posting, its rating or what the local list says of it), ready to be stored."""
@@ -164,12 +179,17 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
     for id in same: found(c,id)
     for job,g,place,near in new:
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
-        key = posting.job_key(job,settings); first = job_store.postings_of(c,key)
-        if first and first[1]: found(c,first[1]); continue      # the same job is listed already
+        key = posting.job_key(job,settings); first = held_as(c,key,near)
+        if first and first[1]:      # the same job is listed already
+            found(c,first[1])
+            if near: out.append(job.id)      # so that its full text is not asked for in every run
+            continue
         row,rating = rows(job,g,place,key,first and first[0],now,not gap(site),near)
         text = row.pop("description"); row["text"] = digest(text) if text else text
         if text: c.execute("INSERT OR IGNORE INTO job_texts VALUES(?,?)",(row["text"],text))
         add(c,"postings",row); c.execute("DELETE FROM job_ratings WHERE id=?",(job.id,)); c.execute("DELETE FROM job_locals WHERE id=?",(job.id,)); add(c,"locals" if near else "ratings",rating); wrote(job.id,1); there(c,job.id)
+        if not first and (local_one := job_store.postings_of(c,key)) and local_one[0]!=job.id:      # held_as() passed over it
+            job_store.give_way(c,local_one[0],job.id,job_store.decided(c))
         added += 1      # one whose earlier posting closed is listed again (JOB-17)
     gone = []
     if listed and (proves or long_ago):      # a board that answers with nothing may be broken, so it closes nothing
@@ -266,7 +286,7 @@ def days_read(old,asked):
     """The time of the first reading of each of the last days on which a board was read but not whole, with this one."""
     old = [t for t in old if t<=moment(core.now()+AHEAD)]
     return [*old,*([asked] if asked[:10] not in {t[:10] for t in old} else [])][-ABSENT:]
-NOTES = ("boards","days","later","read","workday","words")
+NOTES = ("boards","days","later","near_since","read","workday","words")
 def remember(c,data):
     """Store the run's notes. rate_found and start write to the same row, so only these."""
     keep(c,{**state(c),**{k:data[k] for k in NOTES if k in data}})
@@ -285,6 +305,7 @@ def ask_all(web):
             keep(c,data)
         c.execute("DELETE FROM job_dropped WHERE at<?",(core.now()-AGAIN,))
     settings,searches = rules[1],searches[1]
+    makes_near = "local" in settings and not local.problem(settings); data["near_since"] = (data.get("near_since") or moment()) if makes_near else None      # for the comparison
     web.slow = {k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+DAY+AHEAD}; results,added = [],0
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
@@ -418,7 +439,7 @@ def compare(c):
     data,copy = state(c),c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
     since,read = data.get("since"),data.get("read",{})
     until,searches = copy and copy[0],held_searches(c)[1]
-    settings = job_store.saved(c)[1]; makes_near = bool(settings and "local" in settings and not local.problem(settings))
+    settings = job_store.saved(c)[1]; near_since = data.get("near_since") if settings and "local" in settings and not local.problem(settings) else None
     jobs,counted,missed,reasons = {},dict(both=0,only_atlas=0,only_older=0,not_read=0),[],dict(site=0,employer=0,local=0,board=0)
     if since and until:
         cursor = c.execute(HELD); names = [n for n,*_ in cursor.description]
@@ -431,7 +452,7 @@ def compare(c):
         if not since<=first<=until: continue
         atlas,older = any(p["added"] in (0,1,3) for p in copies),[p for p in copies if p["added"]!=1]
         if atlas: counted["both" if older else "only_atlas"] += 1; continue
-        reason,p = min(((why(p,searches,read,makes_near),p) for p in older),key=lambda m:(TELLS.index(m[0]),m[1]["first_seen"],m[1]["id"]))
+        reason,p = min(((why(p,searches,read,bool(near_since and p["last_seen"]>=near_since)),p) for p in older),key=lambda m:(TELLS.index(m[0]),m[1]["first_seen"],m[1]["id"]))
         if reason=="unread": counted["not_read"] += 1; continue
         counted["only_older"] += 1; reasons[reason] += 1
         missed.append((first,p["id"],dict(id=p["id"],title=p["title"],company=p["company"],source=p["source"],why=reason)))

@@ -70,6 +70,13 @@ def postings_of(c,key):
         WHERE p.dedupe_key=? OR p.duplicate_of IN (SELECT id FROM job_postings WHERE dedupe_key=? AND duplicate_of IS NULL) ORDER BY s.absent IS NOT NULL,2,p.first_seen,p.rowid""",(key,key))]
     first,now = next((p for p in found if not p["repeat"]),None),next((p for p in found if gone(p)!="closed"),None)
     return first and (first["id"],now and now["id"])
+def decided(c): return {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
+def give_way(c,id,to,said):
+    """A posting that a fetch added goes, as another one stands for its job. One that something was decided about, or that others
+    repeat, stays and points there."""
+    if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone(): c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(to,id,id))
+    else:
+        for table in ("postings","ratings","locals","fetched","signs"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
 def about(c,kind,row):
     """The job a decision or answer is about, by the first of its copies, or else the employer."""
     job = row["id"] if kind=="decisions" else row["job_id"]

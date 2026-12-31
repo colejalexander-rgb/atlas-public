@@ -53,6 +53,40 @@ class Local(rating.Rating):
         """NEAR-7."""
         self.begin(stall()); made = self.near(); self.older_app(locals=[kept.nearby(1,score=12.5)|dict(id=STALL)]); self.assertEqual((12.5,"local"),(self.near()["score"],self.listed()["by"])); self.assertNotEqual(made["score"],12.5)
         self.save(rating.with_settings(lambda s:s["local"].update(hourly_good=16))); self.fetch(); self.assertEqual(12.5,self.near()["score"])
+    def test_the_copy_brings_it_under_another_id(self):
+        """NEAR-7. As a local job there, and as one of its main list. The next copies come in as well."""
+        for near in (True,False):
+            with self.subTest(near=near):
+                if not near: self.setUp()
+                self.begin(stall()); key = self.sql("SELECT dedupe_key FROM job_postings")[0][0]; d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.open,self.copy = None,Path(d.name)/"copy.db"; other = "a"*12
+                older.Importing.write(self,dict(postings=[kept.one(1,title="Market Stall Helper",dedupe_key=key)|dict(id=other)],ratings=[kept.rated(1,passed=int(not near))|dict(id=other)],locals=[kept.nearby(1)|dict(id=other)] if near else []),end=kept.T3); self.bring()
+                self.assertEqual([(other,)],self.sql("SELECT id FROM job_postings")); self.assertEqual([(other,)]*near,self.sql("SELECT id FROM job_locals")); self.bring()
+    def test_a_main_posting_goes_before_a_local_one_of_the_same_job(self):
+        """NEAR-3. In either order, and only once."""
+        for sites in (("greenhouse","lever"),("lever","greenhouse")):
+            with self.subTest(first=sites[0]):
+                if sites[0]=="lever": self.setUp()
+                s = jobs.only(*sites); [e.update(name="Sample Gardens") for e in s["companies"]]; s["companies"].sort(key=lambda e:sites.index(e["ats"])); title = "Bulb Packer, Market Stall"
+                self.sites.has.update(greenhouse=[stall(title=title)],lever=[dict(n=2,title=title,text="Pay $60,000 a year.")]); self.ready(s); self.fetch(); main = jobs.ident("lever",2)
+                shown = self.ok("owner","job-search/find")["rows"]; self.assertEqual([(main,False)],[(r["id"],r["local"]) for r in shown]); n = self.sql("SELECT count(*) FROM job_postings"); self.assertEqual(0,self.fetch()["added"]); self.assertEqual(n,self.sql("SELECT count(*) FROM job_postings"))
+    def test_a_decided_local_job_stays_when_a_main_posting_comes(self):
+        """NEAR-3. What the owner decided holds for both."""
+        title = "Bulb Packer, Market Stall"; s = jobs.only("greenhouse","lever"); [e.update(name="Sample Gardens") for e in s["companies"]]; self.sites.has.update(greenhouse=[stall(title=title)],lever=[]); self.ready(s); self.fetch()
+        self.ok("owner","job-search/decide",posting=STALL,version=self.opened()["change"]["version"],change=json.dumps(dict(status="applied"))); self.sites.has["lever"] = [dict(n=2,title=title,text="Pay $60,000 a year.")]; self.fetch(); main = jobs.ident("lever",2)
+        self.assertEqual([(main,)],self.sql("SELECT duplicate_of FROM job_postings WHERE id=?",STALL)); self.assertEqual("applied",self.listed(main)["status"])
+    def test_a_local_job_that_cannot_be_read_costs_nothing_else(self):
+        """NEAR-4. Not the main job, nor the other local ones until three have failed."""
+        for how,bad in (((500,{}),("S1",)),((429,{}),("S1","S3","S4","S5"))):
+            with self.subTest(how=how[0]):
+                if how[0]==429: self.setUp()
+                self.sites.has["smartrecruiters"] = [stall(1),dict(n=2),*(stall(n,title=f"Flower Stall Clerk {n}") for n in (3,4,5))]; self.sites.says = lambda url:how if url.path.endswith(bad) else None; self.ready(jobs.only("smartrecruiters")); said = self.fetch()["sources"][0]
+                self.assertEqual((True,None,4-(how[0]==429)*3,1+(how[0]==429)*3),tuple(said[k] for k in ("ok","why","added","waiting"))); self.assertIn("Seed Packer",self.found())
+        self.setUp(); self.sites.has["smartrecruiters"] = [stall(n,title=f"Flower Stall Clerk {n}") for n in range(1,7)]; self.sites.says = lambda url:(500,{}) if "/postings/" in url.path else None; self.ready(jobs.only("smartrecruiters")); said = self.fetch()["sources"][0]
+        self.assertEqual((True,6,3),(said["ok"],said["waiting"],sum("/postings/" in u.path for u in self.sites.asked)))
+    def test_an_ordinary_local_wage_is_no_pick(self):
+        """NEAR-4 and JOB-13. The owner's main limits hold for the picks."""
+        from datetime import datetime, timezone
+        self.begin(stall()); day = datetime.fromtimestamp(self.clock,timezone.utc).date().isoformat(); d = self.get("owner",f"job-search/day?day={day}&since={day}T00:00:00%2B00:00"); self.assertEqual([],d["picks"]); self.assertEqual({"Market Stall Helper"},self.found())
     def test_a_copy_that_does_not_call_it_local(self):
         """NEAR-7. The older app sends such a posting only when the owner decided about it there."""
         self.begin(stall()); self.assertIsNotNone(self.near()); self.older_app(decisions=[self.said(STALL)]); self.assertIsNone(self.near()); self.assertFalse(self.listed()["local"]); self.fetch(); self.assertIsNone(self.near())
@@ -80,5 +114,8 @@ class Taken(unittest.TestCase):
         before = self.file.read_bytes()
         for profiles,says in ((({},),"no kinds"),((dict(bridge=[]),),"another shape"),((dict(bridge=self.base|dict(enabled=False)),),"switched off"),((dict(bridge=self.base|dict(exclude=["("])),),"cannot be read"),((dict(bridge=self.base|dict(kinds=3)),),"another shape"),(([],),"holds no settings")):
             with self.subTest(says): code,said = self.run_it(*profiles); self.assertEqual(1,code); self.assertIn(says,said); self.assertEqual(before,self.file.read_bytes())
+        for change in (dict(exclude="chief"),dict(staffing_agencies="Demo"),dict(kinds="stall"),dict(kind_titles=dict(stall="market stall")),dict(exclude=[1]),dict(kinds=["stal"]),dict(commute_max_min=float("inf"))):
+            with self.subTest(change): code,said = self.run_it(dict(bridge=self.base|change)); self.assertEqual(1,code); self.assertRegex(said,"another shape|misspelled"); self.assertEqual(before,self.file.read_bytes())
+        self.assertIn("longer than the main limit",self.run_it(dict(bridge=self.base|dict(commute_max_min=45)))[1])
         self.assertEqual(["p0.yaml","settings.json"],sorted(os.listdir(self.at)))
 if __name__=="__main__": unittest.main()

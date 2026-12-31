@@ -102,6 +102,14 @@ class Words(fetching.Fetching):
         self.assertTrue(p["posted_at"].startswith("2026-12-30"))
         one = self.get("owner","job-search/postings/"+id); self.assertEqual(PACK,one["posting"]["text"]); self.assertIsNotNone(one["rating"]["rank"]); self.assertIsNotNone(one["rating"]["rule_verdict"])
         self.assertEqual(0,self.fetch()["added"]); self.assertEqual(["1"],self.views(),"Nothing held is read in full again")
+    def test_local_jobs_are_read_last(self):
+        """JOB-22 NEAR-4. While the program still runs, after those of the main list of every search. What stays unread is looked for again."""
+        both = {"seed":[card(1,"Market Stall Helper"),card(2)],"bulb":[card(3,"Market Stall Clerk"),card(4,company="Near Gardens"),card(1,"Market Stall Helper")]}
+        self.plan(both); self.ready(lists("seed","bulb")); said = self.said(self.fetch())["LinkedIn"]
+        self.assertEqual((True,None,4,0,4),tuple(said[k] for k in ("ok","why","added","waiting","found"))); self.assertEqual(["2","4","1","3"],self.views()); self.assertEqual(2,self.sql("SELECT count(*) FROM job_locals")[0][0])
+        self.assertEqual(2,len(json.loads(self.sql("SELECT data FROM job_fetch")[0][0])["words"]["jobspy-linkedin"]["whole"])); both["seed"].append(card(5,"Flower Stall Clerk")); self.plan(both); was = json.loads(self.sql("SELECT data FROM job_fetch")[0][0])["words"]["jobspy-linkedin"]["whole"]
+        self.plan(both,full={"5":[429,{}]}); said = self.said(self.fetch())["LinkedIn"]; self.assertEqual((True,None,0,1),tuple(said[k] for k in ("ok","why","added","waiting")))
+        self.assertEqual(was,json.loads(self.sql("SELECT data FROM job_fetch")[0][0])["words"]["jobspy-linkedin"]["whole"]); self.plan(both); self.assertEqual(1,self.said(self.fetch(2*words.REST))["LinkedIn"]["added"])
     def test_indeed(self):
         """WORDS-3 and WORDS-5."""
         self.plan(indeed=[row("a1",pay=("HOUR",30,35,"USD"),direct="https://jobs.example.invalid/a1"),row("a2",pay=("MONTH",5000,6000,"USD"),city="Sampleville",direct="http://jobs.example.invalid/a2"),

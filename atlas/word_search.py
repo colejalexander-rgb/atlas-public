@@ -96,11 +96,12 @@ class Found:
     the last one, `cut` says why it stopped early, or None."""
     def __init__(self,site,cfg,web,home,details):
         self.site,self.cfg,self.web,self.home,self.details,self.cut,self.program = site,cfg,web,home,details,None,None
+        self.later,self.closing = [],False      # postings the reader wants to have again at the end, while the program still runs, and whether that has begun
     def full(self,job): return self.program.full(job)
     def __iter__(self):
         if self.site in self.web.slow: raise Trouble(sources.SLOWED)
         tried,whole = self.cfg["tried"],self.cfg["whole"]
-        self.program,read,failed = Program(self.site,self.web),False,0
+        before_all = dict(whole); self.program,read,failed = Program(self.site,self.web),False,0
         try:
             # The search that waited longest comes first, so that a refusal or a limit never leaves the same ones out.
             for s in sorted(self.cfg["searches"],key=lambda s:tried.get(key(s),0)):
@@ -130,6 +131,10 @@ class Found:
                 self.cut,failed = WHY.get(end,WHY["unreadable"]),failed+1
                 if self.program.over or end=="unreachable" or failed==2: break
             if not read: raise Trouble(self.cut)
+            if self.later:
+                self.closing,self.program.unread = True,False
+                yield from self.later
+                if self.program.over or self.program.unread: whole.clear(); whole.update(before_all)      # asked as far back again
         finally: self.program.close()
 
 def paid(row):

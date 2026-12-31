@@ -335,12 +335,18 @@ def local_part(path,profiles):
     if held.get("enabled") is False: raise Problem("The older app's list of local jobs is switched off, so nothing was changed")
     if not held.get("kind_titles"): raise Problem("The profiles name no kinds of local jobs. Give the older app's example profile first, and then the owner's")
     try:
-        kinds = held["kind_titles"]; floor = held.get("hourly_floor") or 0; once = lambda name:list(dict.fromkeys(held.get(name) or []))
+        kinds = held["kind_titles"]; floor = held.get("hourly_floor") or 0; off = held.get("kinds")
+        def texts(what):
+            if not isinstance(what,list) or not all(isinstance(x,str) for x in what): raise ValueError
+            return list(dict.fromkeys(what))
+        once = lambda name:texts(held.get(name) or [])
+        if off is not None and (lost := len(set(texts(off))-kinds.keys())): raise Problem(f"The profile switches on {lost} kind{'s'*(lost>1)} of local jobs without titles. Look for a misspelled name")
         part = dict(hourly_floor=floor,hourly_good=max(floor,held.get("hourly_good") or floor+2),commute_max=int(held.get("commute_max_min") or 25),part_time=held.get("part_time",True) is not False,weights={**local.MOST,**(held.get("weights") or {})},
-            kinds={k:v for k,v in kinds.items() if v},off=[k for k,v in kinds.items() if v and held.get("kinds") is not None and k not in held["kinds"]],**{n:once(n) for n in ("exclude","exclude_in_posting","exclude_companies","staffing_agencies")})
-    except (TypeError,ValueError,AttributeError): raise Problem("The profile's part for local jobs has another shape") from None
+            kinds={k:texts(v) for k,v in kinds.items() if v},off=[k for k,v in kinds.items() if v and off is not None and k not in off],**{n:once(n) for n in ("exclude","exclude_in_posting","exclude_companies","staffing_agencies")})
+    except (TypeError,ValueError,AttributeError,OverflowError): raise Problem("The profile's part for local jobs has another shape") from None
     written(path,{**settings,"local":part})
     print(f"Local jobs: {len(part['kinds'])-len(part['off'])} of {len(part['kinds'])} kinds switched on, {sum(map(len,part['kinds'].values()))} titles, {len(part['exclude'])+len(part['exclude_in_posting'])} patterns that rule a job out")
+    if part["commute_max"]>settings["commute"]["max"]: print("The drive allowed for them is longer than the main limit, which counts for local jobs too")
 def rarity_counts(copy,path):
     """Put into the settings file how rare each word is among the postings the older app rates by: active, each once."""
     path,settings,part = opened(path)

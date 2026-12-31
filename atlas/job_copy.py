@@ -18,7 +18,7 @@ import core, job_list, job_records, screen
 from core import Request, Strict, digest, fail, mutate
 from job_decisions import mine, touched
 from job_records import KINDS, PART, Moment
-from job_store import FIELDS, about
+from job_store import FIELDS, about, decided, give_way
 
 router = APIRouter(prefix="/v1/job-search")
 SAID = dict(decisions=("notes","next_action"),passes=("detail","note"))        # the owner's own words
@@ -66,7 +66,7 @@ def only_fetched(c):
         row = json.loads(data)
         if not row["duplicate_of"] and row["dedupe_key"] and not row["dedupe_key"].startswith("|"): staged.setdefault(row["dedupe_key"],id)
     here = {id for id, in c.execute("SELECT id FROM job_staged WHERE kind='postings'")}
-    said = {job for job, in c.execute("SELECT job_id FROM job_changes UNION SELECT id FROM job_decisions UNION SELECT job_id FROM job_passes")}
+    said = decided(c)
     added = {id for id, in c.execute("SELECT id FROM job_fetched WHERE added=1")}      # never one that a copy gave first
     for id,key in c.execute("SELECT id,dedupe_key FROM job_postings WHERE duplicate_of IS NULL").fetchall():
         if id not in added or id in here or key not in staged: continue
@@ -76,10 +76,7 @@ def only_fetched(c):
         if not yours: c.execute("""INSERT INTO job_fetched SELECT ?,3 FROM job_postings WHERE id=? AND (active OR last_seen>=coalesce((SELECT json_extract(data,'$.since') FROM job_fetch),''))
             ON CONFLICT(id) DO UPDATE SET added=0 WHERE added=2""",(staged[key],id))
         c.execute("INSERT INTO job_signs(id,found) SELECT ?,found FROM job_signs WHERE id=? AND found IS NOT NULL ON CONFLICT(id) DO UPDATE SET found=max(coalesce(found,''),excluded.found)",(staged[key],id))
-        if id in said or c.execute("SELECT 1 FROM job_postings WHERE duplicate_of=?",(id,)).fetchone():
-            c.execute("UPDATE job_postings SET duplicate_of=? WHERE id=? OR duplicate_of=?",(staged[key],id,id))
-        else:
-            for table in ("postings","ratings","fetched","signs"): c.execute(f"DELETE FROM job_{table} WHERE id=?",(id,))
+        give_way(c,id,staged[key],said)
 
 def left_the_copy(c,as_of,sure):
     """Mark what a copy once gave and this one lacks. Returns (how many now, how many came back, how many are missing but

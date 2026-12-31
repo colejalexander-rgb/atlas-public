@@ -711,7 +711,8 @@ class Fetching(ApiCase):
         # A remote board that is not on the owner's list is a site Atlas does not read. A changed list does not start the count again.
         self.ok("owner","job-search/searches",revision=1,searches=json.dumps(only("greenhouse","workday")))
         self.fetch(); got = self.compare(); self.assertEqual((since,dict(site=2,employer=1,local=1,board=2)),(got["since"],got["why"]))
-        self.ok("owner","job-search/settings",revision=self.get("owner","job-search/settings")["revision"],settings=json.dumps(kept.own())); self.assertEqual(dict(got["why"],site=3,local=0),self.compare()["why"],"With a list of its own it is a site that Atlas does not read")
+        self.ok("owner","job-search/settings",revision=self.get("owner","job-search/settings")["revision"],settings=json.dumps(kept.own())); self.assertEqual(got["why"],self.compare()["why"],"Atlas has not looked for local jobs yet")
+        self.sql("UPDATE job_fetch SET data=json_set(data,'$.near_since',?)",since); self.assertEqual(dict(got["why"],site=3,local=0),self.compare()["why"],"With a list of its own it is a site that Atlas does not read")
     def test_compared_before_there_is_anything(self):
         """MATCH-5. A missing or unfitting list is told in words."""
         empty = dict(since=None,days=0,copy_as_of=None,both=0,only_atlas=0,only_older=0,not_read=0,missed=[],why=dict(site=0,employer=0,local=0,board=0))
