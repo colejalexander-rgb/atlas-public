@@ -1,6 +1,6 @@
-"""BANK-4 and the record side of BANK-5. Everything here is made up."""
+"""BANK-4, the record side of BANK-5, and GAP-6 and 7. Everything here is made up."""
 import copy, unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 import bank_merge
@@ -70,6 +70,105 @@ class Merge(unittest.TestCase):
         for result in (said(account(rows=[row("t1")]),errlist=[dict(code="act.failed",account_id="other")]),said(account(rows=[row("t1")]))):
             self.assertEqual(1,len(rows(merge(one,result)[0])))
         self.assertEqual(2,len(rows(merge(one,said(account(rows=[row("t1")]),errors=["Try later"]))[0])))
+
+    def test_a_problem_at_one_bank_leaves_the_others_alone(self):
+        """GAP-7."""
+        two = lambda *rows,**more:said(account(rows=rows,**more),account("b1",rows=rows,conn_id="c2",name="Second Checking"))
+        one,_ = merge({},two(row("t1"),row("t2",pending=True)))
+        left = lambda errors,**more:{k for k,r in rows(merge(one,dict(two(row("t1"),**more),errlist=errors))[0]).items() if r["status"]=="pending"}
+        a,b = f"{A}:t2","simplefin:c2:b1:t2"
+        for errors,stay in (([dict(code="con.auth",conn_id="c2")],{b}),([dict(code="con.auth",conn_id="c1")],{a}),([dict(code="con.auth",conn_id="c7")],set()),([dict(code="con.")],{a,b}),
+                ([dict(code="gen.api",conn_id="c2")],{a,b}),([dict(code="act.failed",account_id="b1",conn_id="c2")],{b}),([dict(code="con.a",conn_id="c1"),dict(code="con.a",conn_id="c2")],{a,b})):
+            self.assertEqual(stay,left(errors),errors)
+        # An account that names no connection could belong to any.
+        bare = lambda *rows,**more:said(account(rows=rows,conn_id=None),**more)
+        self.assertEqual(2,len(rows(merge(merge({},bare(row("t1"),row("t2",pending=True)))[0],bare(row("t1"),errlist=[dict(code="con.auth",conn_id="c2")]))[0])))
+
+    def test_a_longer_look_removes_no_history(self):
+        """GAP-6: asked for 89 days, the bank gives the last 40 only."""
+        old = [row(f"o{n}",day=f"2026-10-{n+5:02d}",amount=f"-{n+1}") for n in range(8)]
+        one = bank_merge.merge({},said(account(rows=[*old,row("p",day="2026-10-20",pending=True),row("t1"),row("gone")])),"2026-10-02",NOW,ZONE)[0]
+        two,summary = bank_merge.merge(one,said(account(rows=[row("t1")])),"2026-10-02",NOW,ZONE)
+        self.assertEqual({f"{A}:{r['id']}" for r in old}|{f"{A}:t1"},set(rows(two))); self.assertEqual((2,[]),(summary["removed"],summary["warnings"]))
+
+    def far(self,held,*sent,start="2026-10-02",**more): return bank_merge.merge(held,said(account(rows=sent),**more),start,NOW,ZONE)
+    def with_history(self,*days,files=None):
+        """An older export, with these (day, amount) rows."""
+        files = files or first()
+        for n,(day,amount) in enumerate(days): files[DATA]["transactions"][f"csv-{n}"] = dict(id=f"csv-{n}",accountId=A,amount=amount,date=day,source="history-csv",status="posted")
+        return files
+    def named(self,summary): return [(new["date"],new["amount"],held["date"]) for _,_,new,held in summary["left"]]
+    def test_a_longer_look_counts_no_purchase_twice(self):
+        """GAP-6: the export dates each purchase some days after or before the bank does."""
+        amount = lambda d:str(d%9*3+1)
+        for off in (-3,-1,0,1,3):
+            held = self.with_history(*((f"2026-10-{d+off:02d}",amount(d)) for d in range(5,29)))
+            two,summary = self.far(held,row(),*(row(f"n{d}","-"+amount(d),f"2026-10-{d:02d}") for d in range(5,29)))
+            self.assertEqual((0,25,[]),(summary["added"],len(rows(two)),summary["warnings"]),off)
+            self.assertEqual([(f"2026-10-{d:02d}",amount(d),f"2026-10-{d+off:02d}") for d in range(5,29)],sorted(self.named(summary)))
+            three,summary = merge(two,said(account(rows=[row()]))); self.assertEqual((rows(two),[]),(rows(three),summary["left"]))
+    ENDS = (("2026-10-04","71"),("2026-10-25","72"))
+    def test_two_real_purchases_both_stay(self):
+        """GAP-6: an export from 4 to 25 October with one purchase of 5."""
+        held = self.with_history(("2026-10-10","5"),*self.ENDS)
+        for sent,left in (([("n1","2026-10-10"),("n2","2026-10-10")],1),([("n1","2026-10-09"),("n2","2026-10-11")],1),([("n1","2026-10-14")],1),([("n1","2026-10-06"),("n2","2026-10-14")],2),([("n1","2026-10-13")],0)):
+            two,_ = self.far(held,row(),*(row(id,"-5",day) for id,day in sent)); self.assertEqual(left,sum(k.startswith(f"{A}:n") for k in rows(two)),sent)
+        self.assertEqual(1,self.far(held,row(),row("n1","-5.01","2026-10-10"))[1]["added"]); self.assertEqual(1,self.far(held,row(),row("n1","5","2026-10-10"))[1]["added"])
+        self.assertIn(f"{A}:n2",rows(self.far(held,row(),row("n1","-5","2026-10-10"),row("n2","-5","2026-10-11"))[0]))      # the nearest is the one held
+    def test_a_purchase_after_the_export_is_added(self):
+        """GAP-6: the export ends on 30 September with 5, and the bank brings the 5 of 3 October. Also when that is all there is."""
+        for more in ((),(("2026-09-20","8"),("2026-09-25","9"))):
+            held = self.with_history(("2026-09-30","5"),*more)
+            for sent in ((row("n","-5","2026-10-03"),),(row("n","-5","2026-10-03"),row("m","-5","2026-09-30"))):
+                two,summary = self.far(held,row(),*sent,start="2026-09-20"); self.assertIn(f"{A}:n",rows(two)); self.assertEqual([("2026-09-30","5","2026-09-30")][:len(sent)-1],self.named(summary))
+    def test_a_row_is_not_matched_to_one_that_can_still_go(self):
+        """GAP-6: the bank numbers a purchase anew and dates it back over the edge of the 44 days. The held one goes later."""
+        held = first(row(),row("o","-5","2026-11-16"),row("p","-6"),row("q","-7","2026-11-10"))
+        two,summary = self.far(held,row(),row("p","-6"),row("n","-5","2026-11-15"),errlist=[dict(code="act.failed",account_id="a1")])
+        self.assertEqual([],summary["left"]); self.assertIn(f"{A}:n",rows(two))
+        self.assertEqual({f"{A}:t1",f"{A}:p",f"{A}:q",f"{A}:n"},set(rows(self.far(two,row(),row("p","-6"),row("q","-7","2026-11-10"),row("n","-5","2026-11-15"))[0])))
+    def test_the_same_fare_every_day(self):
+        """GAP-6: an export of days 0 to 20, also with days before the request, and the bank sends days 0 to 40."""
+        start = datetime(2026,9,20).date(); day = lambda n:(start+timedelta(n)).isoformat()
+        for before in (0,3,30):
+            held = self.with_history(*((day(n),"2.75") for n in range(-before,21)))
+            two,summary = self.far(held,row(),*(row(f"n{n}","-2.75",day(n)) for n in range(41)),start=day(0))
+            self.assertEqual({day(n) for n in range(21,41)},{r["date"] for k,r in rows(two).items() if k.startswith(f"{A}:n")},before); self.assertEqual(21,len(summary["left"]))
+    def test_an_export_may_be_off_by_other_days_here_and_there(self):
+        held = self.with_history(*((f"2026-10-{d+1:02d}",str(d)) for d in range(5,15)),("2026-10-18","16"),("2026-10-26","90"))
+        two,summary = self.far(held,row(),*(row(f"n{d}",f"-{d}",f"2026-10-{d:02d}") for d in (*range(5,15),16)))
+        self.assertEqual((0,11),(summary["added"],len(summary["left"]))); self.assertIn(("2026-10-16","16","2026-10-18"),self.named(summary))
+    def test_history_in_an_account_of_its_own(self):
+        """GAP-6: only said, and nothing is left out."""
+        held = self.with_history(*((f"2026-10-{d:02d}",str(d)) for d in range(5,15)))
+        for r in rows(held).values(): r["accountId"] = "statements:x" if r["source"]=="history-csv" else r["accountId"]
+        held[DATA]["accounts"]["statements:x"] = dict(id="statements:x",name="Old checking",source="statements",type="depository",subtype="checking")
+        two,summary = self.far(held,row(),*(row(f"n{d}",f"-{d}",f"2026-10-{d:02d}") for d in range(5,20)))
+        self.assertEqual((15,[],[[A,"statements:x",10,"2026-10-05","2026-10-14"]]),(summary["added"],summary["left"],summary["double"]))
+        self.assertEqual([],self.far(two,row(),*(row(f"n{d}",f"-{d}",f"2026-10-{d:02d}") for d in range(5,20)))[1]["double"])
+        self.assertEqual([],self.far(held,row(),*(row(f"n{d}",f"-{d}.5",f"2026-10-{d:02d}") for d in range(5,20)))[1]["double"])      # other purchases
+    def test_a_bank_that_numbers_old_rows_anew(self):
+        """GAP-6: newer rows are known, and the older ones come back under other IDs."""
+        old = [(f"2026-10-{d:02d}",f"-{d}") for d in range(5,25)]
+        held = self.far({},row(),*(row(f"o{d}",a,d) for d,a in old))[0]
+        for code in ([],[dict(code="con.auth",conn_id="c1")]):
+            two,summary = self.far(held,row(),*(row(f"n{d}",a,d) for d,a in old),row("new","-5","2026-10-30"),errlist=code)
+            self.assertEqual((1,0,22,20),(summary["added"],summary["removed"],len(rows(two)),len(summary["left"]))); self.assertIn(f"{A}:new",rows(two))
+    def test_a_row_the_bank_was_not_asked_for_stands_for_nothing(self):
+        """GAP-6: the same amount again two days later, and the first lies before the days asked for."""
+        held = self.far({},row(),row("o","-5","2026-10-10"))[0]
+        self.assertEqual(1,self.far(held,row(),row("n","-5","2026-10-12"),start="2026-10-11")[1]["added"])
+    def test_a_pending_row_that_was_imported_since_goes(self):
+        held = self.with_history(("2026-10-11","5"),*self.ENDS,files=self.far({},row(),row("p","-5","2026-10-10",pending=True))[0])
+        self.assertEqual({"csv-0","csv-1","csv-2",f"{A}:t1"},set(rows(self.far(held,row(),row("p","-5","2026-10-10"))[0])))
+    def test_imported_history_of_the_last_weeks_is_still_refused(self):
+        with self.assertRaisesRegex(shape.Problem,"possible duplicate"): self.far(self.with_history(("2026-11-16","5")),row(),row("n","-5","2026-11-16"))
+        self.assertEqual(0,self.far(self.with_history(("2026-11-15","5")),row(),row("n","-5","2026-11-15"))[1]["added"])
+    def test_a_day_that_begins_earlier_than_the_request(self):
+        """GAP-6: in Tokyo a row of the first day can lie before the first moment asked for."""
+        zone = ZoneInfo("Asia/Tokyo"); given = [row(),row("e",posted=at("2026-11-15",20)),row("l",posted=at("2026-11-16",1))]
+        held = bank_merge.merge({},said(account(rows=given)),"2026-10-02",NOW,zone)[0]; self.assertEqual("2026-11-16",rows(held)[f"{A}:e"]["date"])
+        self.assertEqual({f"{A}:t1",f"{A}:e"},set(rows(bank_merge.merge(held,said(account(rows=[row()])),START,NOW,zone)[0])))
 
     def test_rows_before_the_asked_for_days_stay(self):
         one = first(row("old",day="2026-10-01"),row("t1"))

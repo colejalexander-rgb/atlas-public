@@ -1,5 +1,5 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
 finBox.id='fin'
 const dollars=v=>v==null?'Not known':usd(Math.round(v*100)),dayText=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):'no date'
 const monthText=(m,month='long')=>new Date(+m.slice(0,4),m.slice(5)-1,1).toLocaleDateString('en-US',{year:'numeric',month}),daysOld=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5),oldText=d=>{const n=daysOld(d);return n===0?'today':n<0?'dated in the future':many(n,'day')+' old'}
@@ -20,7 +20,7 @@ async function loadFin(){
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();showTag()
 }
-function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Coming back to it: newer records come in, and what is typed in the search stays.
 function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
@@ -102,7 +102,7 @@ function drawFin(){
  try{
   const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date()
   try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;refused=e.message;f=FinanceFigures.figures(files,null,{now})}
-  fin.files=files;work={own:refused?null:own,now}   // the same three for every part, so that what one has read serves the next
+  fin.files=files;fin.work=work={own:refused?null:own,now}   // the same three for every part, so that what one has read serves the next
  }catch(e){finBox.replaceChildren(fin.note,el('p','The records are here, but the figures could not be worked out. '+e.message));return}
  const data=fin.files['finance-data'],rows=f.transactions,newest=rows.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
@@ -114,7 +114,7 @@ function drawFin(){
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
-const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account'}
+const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan'}
 const COUNTS=[['expense','Spending'],['income','Income'],['reimbursable','Work expense, not spending'],['reimbursement_received','Work repayment'],['debt_payment','Card or loan payment, not spending'],['transfer','Transfer, not spending'],['unresolved_credit','Unclassified card credit'],['ignore','Ignore it']]
 const finValue=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0,finShown=v=>finValue(v)?finValue(v).toFixed(2):''
 const finOwn=name=>fin.files?.['analysis-settings']?.[name]
@@ -380,7 +380,7 @@ function finAccounts(f,data){
  const waiting=Object.values(data.unsupportedAccounts||{}).filter(w=>!data.accounts[w.id])   // one that is in the records has its button above
  if(waiting.length)out.push(el('h4','Waiting for a type'),...waiting.map(w=>{const name=flat(w.name||'Account'),box=finItem(name,finOwn('accountTypeOverrides')?.[w.id]?'type chosen':'not counted',[w.institution]);box.append(finTypeForm(data,w.id,name,'',true));return box}))
  if(f.loans.value?.rows.length)out.push(el('h4','Loans, owed'),...f.loans.value.rows.map(l=>item(l.name,dollars(l.balance),(l.balanceAsOf?'balance of '+dayText(l.balanceAsOf):'no date for the balance')+(l.lastPaymentDate?' less payments up to '+dayText(l.lastPaymentDate):''))))
- return finCard('Accounts and cards',...out,...finWhy(f.accounts,f.loans))
+ return finCard('Accounts and cards',...out,...finWhy(f.accounts,f.loans),finLoanForm(null,null))
 }
 function finAttention(f){
  const all=f.attention.items.map(i=>el('p',flat(i.text))),rest=el('details','');for(const p of all)p.className='item'
