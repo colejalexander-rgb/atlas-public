@@ -11,22 +11,24 @@ function applyBox(){if(!applying.box){applying.box=el('div','');applying.box.cla
 async function openApply(id){
  const from=jobs.view==='apply'?applying.from:jobs.view
  if(applying.id!==id)Object.assign(applying,{id,data:null,seen:'',open:false})
- applying.from=from;talking.money=null;if(jobs.view==='all')applying.back=jobs.from
+ applying.from=from;talking.money=null;applying.seen='';if(jobs.view==='all')applying.back=jobs.from
  applyBox();if(!applying.data)applying.box.replaceChildren(applyBack(),jobTitle('Reading the posting…'));turnJobs('apply');jobFocus()
 }
 const applyBack=()=>jobButton('Back',()=>{if(applying.from==='all')showJob(applying.id);else{turnJobs(applying.from||'today');jobFocus()}},'apply back')
+// Whether it was read. null: a newer reading took its place.
 async function loadApply(){
  const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked
  try{
-  const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return
-  if(applySentOff(d.decision)){d.talk=await talkRead(id);if(old())return}
+  const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return null
+  if(applySentOff(d.decision)){d.talk=await talkRead(id);if(old())return null}
   if(jobs.told.unread)applySay('')
-  const seen=JSON.stringify([today(),d]);if(seen===applying.seen)return
-  applying.data=d;applying.seen=seen;drawApply()
+  const seen=JSON.stringify([today(),d.talk?.talks.map(talkOver),d]);if(seen===applying.seen)return true
+  applying.data=d;applying.seen=seen;drawApply();return true
  }catch(e){
-  if(old())return
+  if(old())return null
   if(applying.data)applySay('Not read again. '+e.message,true)
   else applying.box.replaceChildren(applyBack(),jobTitle('This job could not be opened'),el('p',e.message),jobButton('Try again',loadApply))
+  return false
  }
 }
 // The words stand at the top of the window, wherever the button was.

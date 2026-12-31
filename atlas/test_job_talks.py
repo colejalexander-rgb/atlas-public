@@ -49,7 +49,7 @@ class Talks(ApiCase):
         self.save(1,[talk(self.day(8))],offer()); self.undo(1); self.assertEqual("offer",self.save(1,[talk(self.day(8))],offer()) and self.stands(1)[0]); self.assertEqual("Answer the offer",self.stands(1)[1])
     def test_an_old_follow_up(self):
         self.applied(1); self.clock += 15*86400; self.save(1,[talk(self.day(-1))]); self.assertEqual(("Follow up",self.day(7)),self.stands(1)[1:])
-        self.save(1,[talk(self.day(0),time="09:00")],time="08:00"); self.assertEqual(self.day(0),self.stands(1)[2]); self.save(1,[talk(self.day(0),time="09:00",notes="Went well")],time="11:00"); self.assertEqual(("Follow up",self.day(7)),self.stands(1)[1:])
+        self.save(1,[talk(self.day(0),time="09:00")],time="08:00"); self.assertEqual(self.day(0),self.stands(1)[2]); self.save(1,[talk(self.day(0),time="09:00",notes="Now")],time="09:44"); self.assertEqual(self.day(0),self.stands(1)[2],"It is under way"); self.save(1,[talk(self.day(0),time="09:00",notes="Went well")],time="09:46"); self.assertEqual(("Follow up",self.day(7)),self.stands(1)[1:])
     def test_accepted(self):
         """TALK-9."""
         self.applied(1,2); self.save(1,[],offer(answer_by=self.day(2))); self.save(1,[],offer(accepted=True)); self.assertEqual(("offer","First day",None),self.stands(1)); at = lambda:[x["kind"] for x in self.today()["steps"] if x["id"]==id(1)]; self.assertEqual([],at())

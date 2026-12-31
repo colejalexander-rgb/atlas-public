@@ -8,8 +8,8 @@ const talkWhen=t=>dayOf(t.day+'T12:00')+(t.time?' at '+talkClock(t.time):'')+', 
 const talkFill=(text,d,day)=>{const fill={title:flat(d.copy?.title||d.title),company:flat(d.copy?.company||d.company),day:day?dayOf(day+'T12:00'):''};return (day?text:text.replace(/ on \{day\}/g,'')).replace(/\{(title|company|day)\}/g,(_,k)=>fill[k])}
 const talkOf=t=>({talks:t.talks,offer:t.offer})
 const talkNow=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
-// One of today without a time is over tomorrow.
-const talkOver=t=>t.day<today()||t.day===today()&&!!t.time&&t.time<talkNow()
+// An interview without a time is over the next day, and one without a length takes an hour.
+const talkOver=t=>t.time?new Date(t.day+'T'+t.time).getTime()+(t.minutes||60)*6e4<Date.now():t.day<today()
 // One form for each application. It stays, with what was typed, until it is saved or left.
 const talkHeld=(id=applying.id)=>talking.forms?.get(id)||null
 const talkDrop=id=>talking.forms?.delete(id)
@@ -22,11 +22,11 @@ function talkParts(d){
 }
 function talkList(d){
  const t=d.talk,open=['applied','recruiter_screen','interview','offer'].includes(d.decision.status);if(!t||!open&&!t.talks.length&&!t.offer)return []
- const ahead=t.talks.filter(x=>!talkOver(x)),past=t.talks.filter(talkOver),f=talkHeld(),at=k=>f?.key===k?[f.box]:null
+ const ahead=t.talks.filter(x=>!talkOver(x)),past=t.talks.filter(talkOver),f=talkHeld(),at=k=>f?.key===k?[f.box]:null,mine=f?.was?talkFind(t.talks,f.was):-1
  const add=(name,k,go)=>jobButton(name,()=>talkOpen(d,k,go),k),out=[]
  if(open&&!t.talks.length&&!t.offer&&!f)return [applyPart('Did they answer?',el('p','Add the interview or the offer here. The stage and your next step follow.'),jobRowOf(add('Add an interview','add talk',()=>talkForm(d,null)),add('Add an offer','add offer',()=>talkOffer(d))))]
  if(t.offer||f?.key==='add offer'){const part=at('add offer')||at('offer')||[talkDeal(d,open)];out.push(...part)}
- const rows=x=>t.talks.indexOf(x),row=x=>{const i=rows(x),k='talk '+i,now=at(k);if(now)return now[0]
+ const rows=x=>t.talks.indexOf(x),row=x=>{const i=rows(x),k='talk '+i;if(i===mine)return f.box
   const r=el('div','');r.className='talkrow';r.append(el('b',TALKKIND[x.kind]+' · '+talkWhen(x)),...[[x.minutes&&many(x.minutes,'minute'),x.who&&'with '+x.who].filter(Boolean).join(', '),x.where,x.notes].filter(Boolean).map(w=>el('p',w)))
   const b=add(talkOver(x)?'Note how it went':'Change',k,()=>talkForm(d,i));b.ariaLabel=b.textContent+': '+TALKKIND[x.kind]+' on '+dayOf(x.day+'T12:00');r.append(b);return r}
  if(t.talks.length||f?.key==='add talk')out.push(applyPart('Interviews',...ahead.map(row),...past.reverse().map(row),...(at('add talk')||(open&&t.talks.length<12?[jobRowOf(add('Add an interview','add talk',()=>talkForm(d,null)))]:[]))))
@@ -61,7 +61,7 @@ function talkForm(d,at){
   // Its place is found by what it said, because another tab can have added or taken out one.
   talkSave(f,t=>{const i=talkFind(t.talks,f.was);return {...t,talks:i<0?[...t.talks,now]:t.talks.map((x,j)=>j===i?now:x)}},'The interview is saved.',now)
  }
- const out=was&&jobButton('Take it out',()=>talkSave(f,t=>{const i=talkFind(t.talks,f.was);return {...t,talks:t.talks.filter((x,j)=>j!==i)}},'The interview is taken out.'),'talk out')
+ const out=was&&jobButton('Take it out',()=>talkSave(f,t=>{const i=talkFind(t.talks,f.was);return {...t,talks:t.talks.filter((x,j)=>j!==i)}},'The interview is taken out.',null,true),'talk out')
  f.was=was;const box=el('div','');box.className='talkform';box.append(talkTwo(day,time,kind,mins),who,where,notes,el('p','Leave a passcode in the invitation. Atlas refuses what looks like a password.'),...talkButtons(save,...(out?[out]:[])));return box
 }
 function talkReady(d){
@@ -73,7 +73,7 @@ function talkReady(d){
 }
 const talkFind=(talks,was)=>was?talks.findIndex(t=>talkSame(t,was)):-1
 // edit makes this one change to what Atlas holds, so that what another tab saved beside it stays. item is the interview it saves.
-const talkSave=(f,edit,done,item)=>{f.item=item;return talkSend(f,'job-search/talks/save',()=>({posting:f.id,version:f.now.version,revision:f.now.revision,day:today(),time:talkNow(),told:JSON.stringify(f.sending=edit(talkOf(f.now)))}),talkOf,r=>done+(r?.kept_step?' Your own next step stays as you typed it.':r?.moved?' The stage and your next step follow.':''))}
+const talkSave=(f,edit,done,item,out)=>{f.item=item;f.out=out;return talkSend(f,'job-search/talks/save',()=>({posting:f.id,version:f.now.version,revision:f.now.revision,day:today(),time:talkNow(),told:JSON.stringify(f.sending=edit(talkOf(f.now)))}),talkOf,r=>done+(r?.kept_step?' Your own next step stays as you typed it.':r?.moved?' The stage and your next step follow.':''))}
 // Sends one form. What was typed stays until Atlas has said that it is kept.
 async function talkSend(f,path,body,heldIn,done){
  if(f.busy)return
@@ -86,6 +86,8 @@ async function talkSend(f,path,body,heldIn,done){
  if(failed){
   const late=now&&(f.lost&&talkSame(heldIn(now),f.lost)||!!f.lostItem&&talkFind(now.talks,f.lostItem)>=0)
   if(failed.lost){f.lost=f.sending;f.lostItem=f.item}
+  // It is out already, whoever took it out.
+  if(now&&f.out&&f.was&&talkFind(now.talks,f.was)<0){talkDrop(f.id);applying.seen='';if(applying.id===f.id){await loadApply();if(current!==session)return;applySay('The interview is not there any more.');talkBack('add talk')}loadJobs();return}
   // An earlier press whose answer was lost was kept after all, and nothing was changed since.
   if(!late||!(f.lostItem?f.item&&talkSame(f.lostItem,f.item):talkSame(f.lost,f.sending))){
    const before=f.was;if(now){f.now=now;if(late&&f.lostItem)f.was=f.lostItem}
@@ -93,11 +95,12 @@ async function talkSend(f,path,body,heldIn,done){
    f.said.textContent=failed.lost?'Atlas did not answer. This may be saved or not. Press Save again, it counts once.':late?'Your earlier press was saved after all. What you changed since is not. Press Save to keep it too.':gone?'This interview was changed or taken out elsewhere, so yours is not saved. Press Save to put yours beside what is there now, or Leave as it was to see it.':now?'Something was changed elsewhere, so this is not saved yet. Press Save to '+(f.item||f.key.startsWith('talk ')?'save it beside that':'put yours in its place')+', or Leave as it was to see the other.':'Not saved. '+failed.message.replace(/^Nothing was saved\. /,'');return
   }
  }
- const k=f.key;talkDrop(f.id);loadJobs();loadHunt()
- if(applying.id!==f.id||jobs.view!=='apply')return
- applying.seen='';await loadApply();if(current!==session||applying.id!==f.id)return
- if(!applying.seen)drawApply()
- applySay(done(got)+(applying.seen?'':' It could not be read again yet, so the page still shows what was there before.'));talkBack(k)
+ const k=f.key;talkDrop(f.id)
+ const here=()=>current===session&&applying.id===f.id&&jobs.view==='apply'
+ let read=null;if(here()){applying.seen='';read=await loadApply()}
+ if(current!==session)return
+ if(here()){if(read===false)drawApply();applySay(done(got)+(read!==false?'':' It could not be read again yet, so the page still shows what was there before.'));talkBack(k)}
+ loadJobs();loadHunt()
 }
 const talkLock=(f,on)=>{for(const n of f.box.querySelectorAll('input,textarea'))n.readOnly=on;for(const n of f.box.querySelectorAll('select'))n.disabled=on}
 // Atlas keeps the interviews by their day. The order in which they were sent is no difference.
@@ -124,8 +127,8 @@ function talkOffer(d){
  const show=()=>{hours.hidden=perN.value!=='hour'};perN.onchange=show;show()
  const save=()=>{
   const read=(n,name,none)=>{const t=n.value.replace(/[$,%\s]/g,'');if(!t&&none!=null)return none;const v=Number(t);if(!t||!Number.isFinite(v)||v<0){f.said.textContent=name+' is not a number.';n.focus();throw null}return v}
-  let offer;try{offer={pay:read(payN,'Pay'),per:perN.value,hours:perN.value==='hour'?read(hoursN,'Hours a week',40):o?.hours??40,extra:read(extraN,'The extra',0),costs:read(costsN,'What you pay for insurance',0),share:read(shareN,'The share after tax',75),start:startN.value,answer_by:byN.value,accepted:!!o?.accepted,notes:notesN.value.trim()}}catch(e){if(e)throw e;return}
-  talkSave(f,t=>({...t,offer}),'The offer is saved.')
+  let offer;try{offer={pay:read(payN,'Pay'),per:perN.value,hours:perN.value==='hour'?read(hoursN,'Hours a week',40):o?.hours??40,extra:read(extraN,'The extra',0),costs:read(costsN,'What you pay for insurance',0),share:read(shareN,'The share after tax',75),start:startN.value,answer_by:byN.value,notes:notesN.value.trim()}}catch(e){if(e)throw e;return}
+  talkSave(f,t=>({...t,offer:{...offer,accepted:!!t.offer?.accepted}}),'The offer is saved.')
  }
  return applyPart('The offer',talkTwo(pay,per,hours,extra),talkTwo(costs,share),talkTwo(by,start),el('p','The share after tax is your own estimate. 75% is only a place to begin. Your last pay slip helps, but leave the insurance out of it, because it has its own field.'),notes,...talkButtons(save,...(o?[jobButton('Take it out',()=>talkSave(f,t=>({...t,offer:null}),'The offer is taken out. The stage stays as it is.'),'offer out')]:[])))
 }
@@ -156,10 +159,9 @@ async function talkMark(d,accepted,done){
  const current=session;talking.marking=true;applySay('Saving…')
  try{const r=await api('job-search/talks/save',{posting:d.id,version:d.talk.version,revision:d.talk.revision,day:today(),time:talkNow(),told:JSON.stringify({...talkOf(d.talk),offer:{...d.talk.offer,accepted}})});if(current!==session)return;done+=r.kept_step?' Your own next step stays as you typed it.':accepted&&d.talk.offer.start?' Your next step is the first day.':''}
  catch(e){if(current!==session)return;done=e.lost?'Atlas did not answer. This may be saved or not. The page shows it once Atlas answers.':'Not saved. '+e.message}
- talking.marking=false;loadJobs();if(applying.id!==d.id)return
- applying.seen='';await loadApply();if(current!==session)return
- if(!applying.seen)drawApply()
- jobs.told={text:done};drawJobs();talkBack('offer')
+ talking.marking=false
+ if(applying.id===d.id){applying.seen='';const read=await loadApply();if(current!==session)return;if(read===false)drawApply();jobs.told={text:done};drawJobs();talkBack('offer')}
+ loadJobs()
 }
 // What goes out each month, as the card How long the cash lasts has it. Read again each time an application is opened.
 async function talkMoney(){

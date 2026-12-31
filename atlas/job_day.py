@@ -123,7 +123,7 @@ def standings(c,every,day,since):
         if p["duplicate_of"] in heads or not row or row["status"]!=p["status"]: continue
         step = next_day(row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
-            talk=[row["next_action"],row["next_action_at"]] in talks.get(row["id"],()) and row["next_action"].startswith(("Interview","Phone screen")),accepted=row["id"] in accepted and row["next_action"] in (None,"","First day"))
+            talk=[row["next_action"],row["next_action_at"]] in talks.get(row["id"],()) and row["next_action"].startswith(("Interview","Phone screen")),accepted=row["id"] in accepted and row["next_action"] in (None,"","First day","Answer the offer"))
         if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
         if row["status"] not in SENT: continue
         events = stages(c,row)

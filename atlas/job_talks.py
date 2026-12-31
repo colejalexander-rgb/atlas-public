@@ -100,10 +100,14 @@ def worth(offer):
 def order(talk): return talk["day"],talk["time"] or "24"
 def clock(time):
     hour,minute = map(int,time.split(":")); return f"{hour%12 or 12}:{minute:02} {'PM' if hour>11 else 'AM'}"
+def over(t,today,time):
+    """An interview without a time is over the next day, and one without a length takes an hour. The clock is the owner's own."""
+    if not t["time"]: return t["day"]<today.isoformat()
+    return datetime.fromisoformat(f"{t['day']}T{t['time']}")+timedelta(minutes=t["minutes"] or 60)<datetime.fromisoformat(f"{today}T{time}")
 def next_step(told,was,today,time):
     """[text, day] for the decision, or None when nothing here asks for one."""
     if offer := told["offer"]: return ["First day",offer["start"] or None] if offer["accepted"] else ["Answer the offer",offer["answer_by"] or None]
-    ahead = next((t for t in told["talks"] if order(t)>=(today.isoformat(),time)),None)
+    ahead = next((t for t in told["talks"] if not over(t,today,time)),None)
     if ahead: return [("Phone screen" if ahead["kind"]=="phone" else "Interview")+(f" at {clock(ahead['time'])}" if ahead["time"] else ""),ahead["day"]]
     return ["Follow up",(today+timedelta(days=7)).isoformat()] if was or told["talks"] else None
 def stage(status,told):
