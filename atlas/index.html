@@ -91,6 +91,13 @@ div.told{position:sticky;top:0;z-index:2;background:var(--sheet);display:flex;al
 /* Search. It covers the page, so the browser keeps the keyboard inside it until it closes. */
 #search{display:none}body.signed #search{display:flex}#search kbd{margin-left:auto}
 kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+/* The agents of an app: beside it from 1150px, over it below that. */
+#dock{margin:0;border:0;padding:16px 18px calc(24px + var(--under));background:var(--sheet);color:var(--ink);overflow-y:auto;overscroll-behavior:contain;max-width:none;max-height:none;inset:auto 0 0;width:100%;max-height:85dvh;border-top:1px solid var(--edge);border-radius:15px 15px 0 0}#dock::backdrop{background:#0009}
+#dock>.row{align-items:center}#dock h2{margin:0;font-size:18px}#dock label{display:block;margin:10px 0}#dock .field{width:100%}.app-head{align-items:center}.app-head h2{margin:0}.app-head button{margin:0;display:inline-flex;align-items:center;gap:8px}
+@media(min-width:700px){#dock{inset:0 0 0 auto;width:min(420px,calc(100vw - 68px));height:100dvh;max-height:none;border-top:0;border-left:1px solid var(--line);border-radius:0;padding-top:calc(16px + var(--over))}}
+@media(min-width:1150px){#dock{position:fixed;z-index:3;width:350px}body.signed.docked :is(header,main){margin-right:350px;transition:none}body.docked #fin .split,body.docked #gig .split,body.docked #resale .split,body.docked #gig .thirds{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1440px){body.docked #fin .split,body.docked #gig .split,body.docked #resale .split{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){#dock[open]{animation:dock .28s cubic-bezier(.2,.8,.25,1)}@keyframes dock{from{transform:translateY(24px);opacity:0}}@media(min-width:700px){#dock[open]{animation-name:dock-side}@keyframes dock-side{from{transform:translateX(24px);opacity:0}}}}
 #find{width:min(640px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 24px));margin:max(12px,env(safe-area-inset-top)) auto auto;padding:12px;background:var(--sheet);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius)}#find[open]{display:flex;flex-direction:column}#find::backdrop{background:#0009}
 #find .row{align-items:center}#find input[type=text]{margin:0;flex:1;min-width:0}#found{overflow-y:auto;min-height:0;margin-top:8px}
 .hit{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:var(--radius);cursor:pointer}.hit>*{min-width:0;overflow-wrap:anywhere}.hit small{text-align:right}.hit[aria-selected=true]{background:var(--open);border-color:var(--accent)}
@@ -132,7 +139,7 @@ body.signed main{padding:0 max(12px,env(safe-area-inset-right)) calc(140px + env
 /* The state and the stop switch share a line. What refreshes and signs out comes last on the page. */
 body.signed #workspace{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start}body.signed #workspace>*{grid-column:1/-1}body.signed #status{grid-column:1}body.signed #controls{grid-column:2}body.signed #controls .primary{margin:0!important;padding-inline:12px}
 body.signed #status:has(+#controls p){grid-column:1/-1}body.signed #controls:has(p){grid-column:1/-1}body.signed #controls:has(p) .primary{margin:4px 8px 4px 0!important}
-body.signed #workspace>.row{order:1;justify-content:flex-start;margin-top:18px}body.signed #ws-message{font-size:12px;margin:4px 2px 0}
+body:not(.signed) #workspace>.row{flex-wrap:wrap}body:not(.signed) #connect{white-space:nowrap}body.signed #workspace>.row{order:1;justify-content:flex-start;margin-top:18px}body.signed #ws-message{font-size:12px;margin:4px 2px 0}
 header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(30px,auto) auto;gap:0 2px;line-height:1.2;padding-block:max(6px,env(safe-area-inset-top)) 6px}#home{grid-area:1/1/3/2;place-self:start;align-items:flex-start;padding-top:3px;min-height:46px}header .tag{grid-area:2/1;align-self:start;font-size:11px;padding:0 0 4px 36px;pointer-events:none}body.inapp #crumb{display:block;grid-area:1/1;margin-left:92px;padding-top:5px;pointer-events:none;font-size:16px;color:var(--soft);white-space:nowrap}body.inapp #crumb b{color:var(--ink)}#crumb .root{display:none}header>#search,header>#theme{grid-row:1/3;width:44px;padding:0;border:0;color:var(--soft);font-size:0;gap:0}#theme{grid-column:3}
 }
 @media(max-width:359px){body.signed #tabs>*{flex:1 1 auto;font-size:10px;letter-spacing:-.1px}}@media(max-width:259px){body.signed #tabs>*{flex-basis:30%}}
@@ -174,6 +181,7 @@ body.signed #hosts:not([hidden]){display:grid;grid-template-columns:repeat(auto-
 </style>
 <header><button id=menu data-do="menu" aria-controls="tabs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM10 4v16"/></svg><span>Fold menu</span></button><button id=home data-do="home" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q12 12 2 12Q12 12 12 22Q12 12 22 12Q12 12 12 2Z"/></svg>Atlas</button><span id=crumb></span><span class=tag>Sandbox · Sample data</span><button id=search data-do="search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Search <kbd>Ctrl K</kbd></button><button id=theme data-do="theme"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>Light mode</span></button></header>
 <nav></nav><main><details id="control" open><summary>Workspace</summary><section id="workspace"><div id="status" aria-live="polite"></div><div id="controls"></div><div id="tabs" class="tabs" role="navigation" aria-label="Sections"></div><div id="hosts"></div><div id="signin"><h2>Sign in</h2><p>The credential stays in page memory. No real devices are connected, and agents run on a pretend AI.</p><div id="passkey" hidden><button id="passkey-in" class="primary" type="button">Sign in with Face ID or Windows Hello</button><details id="passkey-new"><summary>Add this device</summary><p>On a device that is signed in, open Records and press Make a code. Type it here.</p><label for="passkey-code">Code</label><input id="passkey-code" class="field" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><label for="passkey-name">Name for this device</label><input id="passkey-name" class="field" type="text" maxlength="40" autocomplete="off"><button id="passkey-add" type="button">Add this device</button></details><p>Or use a credential:</p></div><label for="token">Sandbox credential</label><input id="token" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div class="row"><button id="connect" type="button" title="Refresh"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Connect / refresh</button><button id="disconnect" type="button" title="Sign out"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Disconnect</button><button id="show-token" type="button" aria-label="Show sign-in">Show</button></div><p id="ws-message" role="status"></p><div id="ws-content"></div><div id="chat" hidden></div><div id="old" role="status" hidden></div></section></details><div id=view></div><p id=msg role=status></p><hr><div class=row id=demo-row><small>Home lab / 01</small><button data-do="reset">Reset demo</button></div></main>
+<dialog id="dock" aria-labelledby="dock-title"></dialog>
 <dialog id="find" aria-label="Search Atlas"><div class="row"><input id="find-text" class="field" type="text" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" aria-label="Find a section, service, app or feature" placeholder="Find a section, service, app or feature" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="find-close" type="button">Close</button></div><div id="found" role="listbox" aria-label="Results"></div><p id="find-note" role="status"></p><details id="keys"><summary>Keyboard shortcuts</summary><p><kbd>Ctrl K</kbd> or <kbd>/</kbd> opens this. On a Mac, <kbd>⌘ K</kbd>.</p><p id="keys-ten"><kbd>1</kbd> to <kbd>9</kbd> and <kbd>0</kbd> open the first ten sections in order.</p><p id="keys-shown" hidden>The number keys open the sections in order.</p><p><kbd>?</kbd> shows this list. <kbd>Esc</kbd> closes it.</p><label class="tick"><input id="single" type="checkbox"> Use the single keys: / ? and 0 to 9</label></details></dialog>
 <script>
 /*GIGCHECK*/
@@ -396,7 +404,7 @@ async function again(b){
 function notCurrent(e){
  const why=(e.refused?'Atlas refused to update this page, so nothing here is current. ':'Atlas cannot be reached, so nothing here is current. ')+e.message
  showStatus(null,why);showLive(null,why);showFuel(null,null,null,why);forgetFound()
- servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why)
+ servicesBox.replaceChildren(el('h2','Services'),el('p',why));lostAgents(why);lostChanges(why);loseDock(why)
  wm.textContent='Not updated. '+e.message;failed=e.message;drawFeatures(true);drawOld();if(tab==='Today')drawToday()
 }
 // A page left open must not keep an old all-clear on screen.
@@ -404,7 +412,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text.
@@ -825,17 +833,24 @@ const appsBox=el('div',''),sampleBox=el('div',''),samples=el('div','')
 const servicesBox=el('div',''),serviceFormBox=el('div',''),histories=new Map()
 let formFor='',listed=0
 function openMore(open){
- $('#tabs').className=open?'tabs open':'tabs'
+ const was=$('#tabs').className==='tabs open';$('#tabs').className=open?'tabs open':'tabs'
  for(const n of $('#tabs').children)if(n.textContent==='More')n.ariaExpanded=String(open)
+ if(was!==!!open)been()
 }
 document.addEventListener('click',e=>{if(!e.target.closest('#tabs'))openMore(false)})
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tabs').className!=='tabs'){openMore(false);$('#tabs .more').focus()}})
+// Escape closes what is on top, one thing at a time. The search and a sheet close themselves, and a form that is open in the page comes before the agents beside it.
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||find.open||dock.open&&!wideDock?.matches)return
+ if($('#tabs').className!=='tabs'){openMore(false);$('#tabs .more').focus()}
+ else if(dock.open&&!(e.target.type==='search'&&e.target.value))shutDock()
+})
 // The chosen section can be behind More on a phone, or in a hidden menu on a desktop. Then the button that opens it takes the focus.
 const focusTab=()=>[...document.querySelectorAll?.('#tabs [aria-current=true],#tabs .here')||[]].concat($('#menu')).find(n=>n?.getClientRects?.().length)?.focus()
 function showTab(name){
  // A refresh redraws the same section. It must not close More or take the focus.
  const held=[...$('#tabs').children].find(n=>n===document.activeElement)?.textContent,open=name===tab&&$('#tabs').className!=='tabs',at=name===tab?$('#tabs').scrollTop:-1
  if(tab==='Agents'&&name!==tab)lostAgents()
+ if(name!=='Apps')hideDock()
  const back=name==='Today'&&name!==tab;if(back)daily.all=false
  // Work and Development share one list. Coming from elsewhere, what is left of it is old.
  if(name!==tab&&!['Work','Development'].includes(tab))dropChanges()
@@ -850,6 +865,7 @@ function showTab(name){
  for(const n of ws.children)n.hidden=n.section!==tab
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
+ been()
  return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():resale.shown?loadResale():hunt.shown?Promise.all([loadFetch(),loadHunt()]):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():null
 }
 // Where the owner is, above the page, and the side folded while an app is open.
@@ -1653,17 +1669,120 @@ async function loadApps(){
  if(owner)pages['Resale test']=[resaleBox]
  const row=el('div',''),page=el('div','')
  row.id='apps';row.className='tabs';row.role='group';row.ariaLabel='Apps'
- const show=name=>{appOpen=name;showFrame();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';resale.shown=own==='Resale test';samples.hidden=owner;page.replaceChildren(el('h2',name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(resale.shown){drawResale();return loadResale()}if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
+ const show=name=>{appOpen=name;showFrame();if(dock.open)turnDock();been();for(const b of row.children)b.ariaCurrent=String(b.textContent===name);const own=owner&&name;gig.shown=own==='GigCheck';hunt.shown=own==='Job Search';fin.shown=own==='Finance';bur.shown=own==='Burble';resale.shown=own==='Resale test';samples.hidden=owner;page.replaceChildren(appHead(name),...(own?[]:[el('p','Sample data. Only the owner’s sign-in shows the real records.')]),...pages[name]);if(fin.shown){loadBank();return loadFin()}if(bur.shown)return loadBur();if(resale.shown){drawResale();return loadResale()}if(hunt.shown){drawHunt();loadFetch();return loadHunt()}if(gig.shown){if(!gig.data)drawGig();return loadGig()}}
  // GigCheck joins the row once it holds a shift, and leaves the others where they are.
  offerApps=()=>{
   const names=Object.keys(pages).filter(n=>!overview.apps||overview.apps.includes(n)),had=[...row.children],chosen=had.find(b=>b.ariaCurrent==='true')?.textContent
   if(names.join()===had.map(b=>b.textContent).join())return
-  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>show(name);return b}))
+  row.replaceChildren(...names.map(name=>{const b=withIcon(el('button',name));b.ariaCurrent=String(name===chosen);b.onclick=()=>{trail.app=null;show(name)};return b}))
   if(!names.includes(chosen)&&names.length)show(names[0])
  }
  appsBox.replaceChildren(row,page)
  offerApps()
 }
+// The agents of the open app, in place (ORB-14). The app under or beside them is not drawn again, so it keeps its place and what is typed.
+const dock=$('#dock'),wideDock=globalThis.matchMedia?.('(min-width:1150px)'),side={topic:'',data:null,why:'',said:'',asked:0},dockList=el('div',''),dockTopic=el('select',''),dockNote=el('p','')
+dockNote.role='status'
+function appHead(name){
+ const h=el('h2',name);h.className='app-name';if(!tabs.includes('Agents'))return h
+ const box=el('div',''),b=withIcon(el('button','Agents'));box.className='row app-head';b.type='button';b.id='dock-open';b.ariaLabel='Agents for '+name;b.ariaExpanded=String(!!dock.open);b.setAttribute('aria-controls','dock');b.onclick=()=>dock.open?shutDock():openDock();box.append(h,b);return box
+}
+const topicOf=name=>side.data?.topics?.find(t=>t.name===name)?.id??''
+function openDock(){
+ if(dock.open||tab!=='Apps'||!tabs.includes('Agents'))return
+ const h=el('h2','Agents'),x=el('button','Close'),head=el('div',''),l=el('label','Topic'),all=el('button','Open all agents');h.id='dock-title';h.tabIndex=-1;head.className='row';x.type=all.type='button';x.onclick=shutDock;all.onclick=()=>goTo('Agents')
+ head.append(h,x);dockTopic.className='field';dockTopic.onchange=()=>{side.topic=dockTopic.value;drawDock()};l.append(dockTopic)
+ dock.replaceChildren(head,l,dockNote,dockList,all);side.topic=null;side.said='';dockList.replaceChildren(el('p','Loading agents…'))
+ layDock();been();if(side.data)turnDock();return loadDock()
+}
+// Making room moves the lines of the app. What was at the top of the screen stays there.
+function layDock(){
+ const top=[...appsBox.querySelectorAll('.host,.item,.row,h3,p')].find(n=>{const b=n.getBoundingClientRect();return b.height&&b.top>=0}),was=top?.getBoundingClientRect().top,moved=scrollY>0
+ document.body.classList.toggle('docked',true);wideDock?.matches?dock.show():dock.showModal();markDock()
+ if(top&&moved&&wideDock?.matches)scrollBy(0,top.getBoundingClientRect().top-was)
+}
+// The Agents section can come or go while an app is open.
+function mendHead(){if(dock.open&&!tabs.includes('Agents'))shutDock();const h=appsBox.querySelector?.('.app-head,.app-name');if(h&&!!h.querySelector('button')!==tabs.includes('Agents')){h.replaceWith(appHead(appOpen));if(tab==='Apps'&&document.activeElement===document.body)focusTab()}}
+function markDock(){const b=$('#dock-open');if(b)b.ariaExpanded=String(!!dock.open)}
+function hideDock(){
+ side.asked++;if(dock.open)dock.close();document.body.classList.toggle('docked',false);markDock()
+}
+function shutDock(){if(!dock.open)return;const y=scrollY,top=[...appsBox.querySelectorAll('.host,.item,.row,h3,p')].find(n=>{const b=n.getBoundingClientRect();return b.height&&b.top>=0}),was=top?.getBoundingClientRect().top;hideDock();if(top&&y>0&&wideDock?.matches)scrollBy(0,top.getBoundingClientRect().top-was);been();if(document.activeElement===document.body||document.activeElement?.closest('#tabs'))$('#dock-open')?.focus({preventScroll:true})}
+dock.onclose=()=>{if(!dock.open&&document.body.classList.contains('docked'))hideDock();been()}
+dock.onclick=e=>{const b=dock.getBoundingClientRect();if(e.target===dock&&!wideDock?.matches&&(e.clientX<b.left||e.clientY<b.top))shutDock()}
+// The same panel changes from beside to over when the window does.
+wideDock?.addEventListener?.('change',()=>{if(!dock.open)return;const held=dock.contains(document.activeElement)&&document.activeElement;trail.quiet++;dock.close();layDock();if(find.open){find.close();find.showModal();words.focus()}else if(held)held.focus({preventScroll:true});trail.quiet--})
+function turnDock(){side.topic=topicOf(appOpen);drawDock()}
+async function loadDock(){
+ const current=session,mine=++side.asked,old=()=>current!==session||mine!==side.asked||!dock.open
+ readDay(['features'],()=>dock.open&&drawDock())
+ try{const d=await api('crew/map?days=1',undefined,false,10);if(old())return;side.data=d;side.why='';if(side.topic===null)side.topic=topicOf(appOpen)}
+ catch(e){if(old())return;side.data=null;side.why=e.message}
+ drawDock()
+}
+function drawDock(){
+ if(!dock.open||!overview)return
+ if(!side.data){side.said='';dockNote.textContent='';if(side.why){const again=el('button','Try again');again.type='button';again.onclick=()=>{dock.querySelector('h2').focus({preventScroll:true});loadDock()};const held=dockList.contains(document.activeElement);dockList.replaceChildren(el('p','The agents are unavailable. '+side.why),again);if(held)dock.querySelector('h2').focus({preventScroll:true})}return}
+ const agents=dayModel(new Date(),side.data.nodes.filter(n=>n.agent).map(n=>n.agent)).agents.filter(a=>a.id),topics=[...(side.data.topics||[]).map(t=>[t.id,t.name]),['none','Unassigned']]
+ if(!topics.some(([id])=>id===side.topic))topics.unshift([side.topic||'',appOpen])
+ const g=AtlasToday.group(agents,side.data.topics||[],{topic:side.topic||'?'})[0],mine=g?.agents||[],name=topics.find(([id])=>id===side.topic)?.[1]||appOpen,said=JSON.stringify([topics,side.topic,name,mine])
+ if(said===side.said)return
+ side.said=said;const held=dockList.contains(document.activeElement)&&document.activeElement.key
+ dockTopic.replaceChildren(...topics.map(([id,t])=>{const o=el('option',t);o.value=id;return o}));dockTopic.value=side.topic||''
+ dockNote.textContent=mine.length?many(mine.length,'agent')+'. Simulated: only a pretend AI can run.':''
+ dockList.replaceChildren(...(mine.length?mine.map(a=>{const card=agentCard(a),b=card.children[0].children[0];card.className=card.className.replace(' here','');b.ariaPressed=null;b.onclick=()=>goAgent(a.id);b.ariaLabel=a.name+', open in Agents';return card}):[el('h3',side.topic==='none'?'None':'Not configured'),el('p',side.topic==='none'?'Every agent has a topic.':'No agent works on '+name+'. Nothing is set up or started by itself.')]))
+ if(held)([...dockList.querySelectorAll('button')].find(n=>n.key===held)||dock.querySelector('h2')).focus({preventScroll:true})
+}
+// Back goes to the last place in Atlas and closes what is on top first (ORB-15). The browser keeps section and app names only, never a record, and the address does not change.
+const trail={s:0,n:0,y:0,quiet:0,left:new Map(),app:null},hist=globalThis.history
+// Atlas stopped answering: a state read before is not shown as now.
+function loseDock(why){side.asked++;side.data=null;side.why=why;if(dock.open)drawDock()}
+const layers=()=>[...(dock.open?['dock']:[]),...($('#tabs').className==='tabs open'?['more']:[]),...(find.open?['find']:[])]
+const placeNow=()=>({tab,app:tab==='Apps'?trail.app?.name||appOpen:'',layers:layers()}),alike=(a,b)=>!!a&&a.tab===b.tab&&a.app===b.app&&String(a.layers)===String(b.layers)
+const spotNow=()=>{const n=document.activeElement;return {y:trail.y,held:n&&n!==document.body&&!n.closest('#tabs,dialog')?n:null}}
+function been(){
+ const want=trail.app?.name;if(want&&(tab==='Apps'?appOpen===want:hist?.state?.atlas?.app===want))trail.app=null
+ if(trail.quiet||!overview||!hist?.pushState)return
+ const now=placeNow(),at=hist.state?.atlas,put=(kind,more)=>{try{hist[kind+'State']({atlas:{s:trail.s,n:trail.n,...now,...more}},'')}catch{}}
+ if(!trail.s){trail.s=Date.now();trail.n=at?.n??trail.n;hist.scrollRestoration='manual';return put('replace')}
+ if(!at||at.s!==trail.s)return put('replace')
+ if(alike(at,now))return
+ const stays=at.tab===now.tab&&(at.app===now.app||!at.app)
+ // Closing something leaves an entry like the one before it. The next place takes it over, and Back passes it.
+ if(stays&&now.layers.every(l=>at.layers.includes(l)))return put('replace',{by:at.by,spare:at.spare||!!at.by&&!now.layers.includes(at.by)})
+ // The height and the keyboard are kept with the place that is left. A spare entry stands for the one before it.
+ trail.left.set(at.spare?at.n-1:at.n,spotNow());if(at.spare)return put('replace',{by:stays?now.layers.at(-1):''})
+ trail.n++;put('push',{by:stays?now.layers.at(-1):''})
+}
+globalThis.addEventListener?.('scroll',()=>{trail.y=scrollY},{passive:true})
+globalThis.addEventListener?.('popstate',async e=>{
+ const to=e.state?.atlas;if(!to||!overview)return
+ const step=to.n<trail.n?-1:1,was=placeNow(),current=session;trail.left.set(trail.n,spotNow());trail.app=null;going++;trail.n=to.n
+ if(to.s!==trail.s||!tabs.includes(to.tab))return hist.go(step)
+ // Back closes one thing, whatever the place before was. It never opens again what was closed here.
+ const less=was.layers.slice(0,-1),here=to.tab===was.tab&&to.app===was.app,one=step<0&&was.layers.length&&!(here&&String(to.layers)===String(less)),want=one?less:step<0&&here?to.layers.filter(l=>was.layers.includes(l)):to.layers
+ trail.quiet++
+ try{
+  if(find.open&&!want.includes('find'))shut()
+  if(!want.includes('more'))openMore(false)
+  if(dock.open&&!want.includes('dock'))shutDock()
+  if(one){trail.n++;hist.pushState({atlas:{s:trail.s,n:trail.n,...placeNow()}},'');return}
+  if(to.tab!==tab){going++;const ready=showTab(to.tab);if(to.tab==='Apps'&&!appsLoaded)await ready}
+  if(current!==session)return
+  if(to.app&&to.app!==appOpen)[...document.querySelectorAll('#apps button')].find(b=>b.textContent===to.app)?.click()
+  if(want.includes('dock')&&!dock.open)openDock()
+ }finally{trail.quiet--}
+ const now=placeNow()
+ if(one)return
+ if(alike(was,now))return hist.go(step)
+ been()
+ if(was.tab===now.tab&&was.app===now.app)return
+ const left=trail.left.get(to.n),held=left?.held,y=left?.y||0;if(!now.layers.length){if(held?.isConnected&&held.getClientRects().length)held.focus({preventScroll:true});else focusTab()}
+ // A list can still be on its way. Until it is there, or the owner moves, the place is looked for again.
+ let still=true;const stop=()=>still=false,moves=['wheel','touchstart','keydown','pointerdown'];for(const m of moves)addEventListener(m,stop,{once:true,passive:true})
+ for(let i=0;i<30&&still&&current===session&&alike(now,placeNow());i++){scrollTo(0,y);if(Math.abs(scrollY-y)<2&&i>2)break;await new Promise(r=>setTimeout(r,100))}
+ for(const m of moves)removeEventListener(m,stop)
+})
 // GigCheck on the owner's own records, kept in Atlas (GIG-03). The forms are made once, so a reload never empties one that is half filled.
 const gigBox=el('div',''),gig={data:null,lost:'',view:'Offer',views:{},top:null,asked:0,shift:'',open:new Set()}
 gigBox.id='gig'
@@ -1917,7 +2036,7 @@ function resaleForm(){
  costs.append(el('summary','Costs for this item'),extra);close.type='button'
  f.box.append(look,later,costs,shops);f.end();f.box.append(close);f.box.hidden=true
  const go=f.go,title=f.box.children[0]
- let id='',editing=null,started=0,running=false,typed=false,base=0,least=1,turn=0,asked=false,pressed=false,kept=false
+ let id='',editing=null,started=0,running=false,typed=false,base=0,least=1,turn=0,asked=false,pressed=false,kept=false,sending=null
  // The lookup is timed from opening the form until saving, unless the minutes are corrected by hand. An item that is not
  // finished yet goes on from the minutes it has.
  const tick=()=>{if(running)n.lookup.value=String(base+Math.max(least,Math.ceil((Date.now()-started)/60000)))}
@@ -1931,9 +2050,10 @@ function resaleForm(){
   // Hours on the clock are not a lookup. They are left out here, and a save asks about them.
   if(running&&+body.lookup>30)body.lookup=''
   pressed=true;close.textContent='Close, keep in the list'
-  fetch('/v1/resale/items?today='+today(),{method:'POST',keepalive:true,cache:'no-store',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
+  sending=fetch('/v1/resale/items?today='+today(),{method:'POST',keepalive:true,cache:'no-store',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
    body:JSON.stringify({...body,sold:'',id:sent,day:today(),turn:++turn,since:running?Math.floor(started/1000):null,request_id:crypto.randomUUID()})})
-  .then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(current!==session)return;if(sent===id)kept=true
+  .then(r=>{if(!r.ok)throw Error();return r.json()})
+  sending.then(d=>{if(current!==session)return;if(sent===id)kept=true
    // An answer that comes after the form closed is not shown yet, so read again.
    if(mine===resale.asked)resaleTook(d,mine);else if(sent!==id&&!resale.data?.items.some(x=>x.id===sent))loadResale()})
   // A read that was on its way has been set aside for this, so read again.
@@ -1959,6 +2079,16 @@ function resaleForm(){
  // What the link kept, or a save that got no answer, may be in Atlas, so the list is read again and says so.
  close.onclick=async()=>{
   if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
+  // "Keep in the list" is not true until Atlas has answered the press. Until then the form keeps what was typed.
+  if(pressed&&!kept){
+   const current=session,form=id,gone=()=>current!==session||form!==id||go.ariaDisabled==='true'
+   f.said.textContent='Keeping it. Wait a moment.'
+   try{await resaleWithin(sending)}catch{
+    if(gone())return
+    pressed=false;close.textContent='Clear and close';f.said.textContent='Atlas did not answer, so this may not be in the list. Press Save item to try again, or Clear and close.';return
+   }
+   if(gone())return
+  }
   const current=session,was=editing?'':id,linked=pressed;f.release();shut();resale.views.check.focus();await loadResale();if(current!==session)return
   const left=resale.data.items.find(x=>x.id===was)
   resale.views.told.textContent=left&&!left.finished?resaleName(left)+' is kept in the list as not finished. Press Change to finish it.':!left&&linked?'The item may take a moment to show in the list.':''
@@ -1967,7 +2097,7 @@ function resaleForm(){
   // Opening another item never throws away what was typed.
   if(go.ariaDisabled==='true'){f.said.textContent='Still saving. Wait a moment.';return}
   if(!f.box.hidden&&typed){f.said.textContent='Save this item or close it first.';n.name.focus();return}
-  f.release();typed=asked=pressed=kept=false;turn=0;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
+  f.release();typed=asked=pressed=kept=false;turn=0;sending=null;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
   const from=i||resale.data.usual,was=i?.condition
   n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>{const o=el('option',c||'Choose');o.value=c;return o}))
   for(const k in n)n[k].value=i?i[k]:from[k]||''
@@ -2541,7 +2671,7 @@ function finEdit(key,text,label,build){
   const {read,after=[],more=[]}=build({field,fields,draft,send})
   form.className='edit';form.noValidate=true;form.ariaLabel=label||text;fields.className='fields';said.role='status';save.type='submit';save.className='primary'
   form.onsubmit=e=>{e?.preventDefault?.();let given;try{given=read()}catch(x){said.textContent=x.message;return}send(...given)}
-  form.onkeydown=e=>{if(e.key==='Escape'){shut();opener.focus()}}
+  form.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();shut();opener.focus()}}
   form.append(fields,...after,said,save,finButton('Cancel','',()=>{shut();opener.focus()}),...more.map(([name,change,done])=>finButton(name,'',()=>send(change,done))))
   box.replaceChildren(opener,form);opener.ariaExpanded='true';fin.shut=shut
   if(byHand)first[0]?.focus()
@@ -3208,7 +3338,11 @@ todayBox.id='today';hero.className='hero';dayBox.className='day-cards';mesh.setA
 hero.append(mesh,heroSaid,pause);todayBox.append(hero,dayBox)
 const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),sameDay=t=>new Date(t*1000).toDateString()===new Date().toDateString(),when=t=>t==null?'at an unknown time':sameDay(t)?'at '+clock(t):moment(t)
 const lastOf=id=>[...ws.children].find(n=>n.task===id)?.previousElementSibling
-function goApp(name,then){goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b})}
+// The app that was open before is passed on the way and is no place the owner went to. Back knows the wanted one from the start, also while it loads.
+function goApp(name,then){
+ const mine=trail.app={name}
+ goTo('Apps',()=>{const b=[...document.querySelectorAll('#apps button')].find(b=>b.textContent===name);if(b&&b.ariaCurrent!=='true')b.click();return b&&then?then():b}).finally(()=>{if(trail.app===mine)trail.app=null,been()})
+}
 function goFeature(id){opened.add(id);goTo('Development',()=>{const n=[...featuresBox.children].find(n=>n.feature===id);if(n)n.open=true;return n?.firstChild})}
 // Each row leads to the thing itself, where its buttons are. Today decides nothing.
 function goNeed(n){
@@ -3889,7 +4023,7 @@ const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisi
 let things=[],hits=[],picked=0,asking=0,going=0,shutAt=-1e9,outside=false,single=true
 try{single=(localStorage.atlasSingleKeys??localStorage.relaySingleKeys)!=='off'}catch{}
 // The second press of a double tap, or a held Enter, must not reach what was under the search. That could be the stop switch.
-function shut(){shutAt=performance.now();find.close()}
+function shut(){shutAt=performance.now();find.close();been()}
 document.addEventListener('click',e=>{if(e.isTrusted&&performance.now()-shutAt<500){e.preventDefault();e.stopImmediatePropagation()}},true)
 document.addEventListener('keydown',e=>{if(e.repeat&&e.key==='Enter'&&e.target.closest?.('button,summary,a'))e.preventDefault()},true)
 // Go to a section, wait for its list, then put the keyboard on the thing itself.
@@ -3937,7 +4071,7 @@ async function openFind(keys){
  if(!document.body.classList.contains('signed')||find.open)return
  const current=session,mine=++asking
  openMore(false);things=fixedThings();find.missing='';find.loading=true;hits=[];words.value='';$('#keys').open=!!keys;$('#single').checked=single
- find.showModal();words.focus();listFound()
+ find.showModal();been();words.focus();listFound()
  // Services, features and agents are asked for each time, so an old state is never listed as current.
  const mayAsk=overview.identity.scopes.includes('owner'),has=name=>tabs.includes(name),[s,f,m,g]=await Promise.allSettled([has('Services')?api('services',undefined,false,10):{services:[]},api('features',undefined,false,10),has('Agents')?api('crew/map?days=1',undefined,false,10):{nodes:[]},mayAsk?api('changes',undefined,false,10):{changes:[]}])
  if(current!==session||mine!==asking||!find.open)return
@@ -3964,7 +4098,7 @@ words.onkeydown=e=>{
 }
 $('#find-close').onclick=shut
 // A closed search keeps nothing on the page.
-find.onclose=()=>{if(!find.open){things=[];hits=[];$('#found').replaceChildren();$('#find-note').textContent=''}}
+find.onclose=()=>{if(!find.open){been();things=[];hits=[];$('#found').replaceChildren();$('#find-note').textContent=''}}
 const beyond=e=>{const r=find.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom}
 find.onpointerdown=e=>{outside=beyond(e)}
 find.onclick=e=>{if(outside&&e.target===find&&beyond(e))shut()}
@@ -3983,7 +4117,7 @@ function signedIn(yes){
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes
  for(const p of practice)$(p).hidden=yes||privateMode||demoGone
  if(yes)return
- clearChat();find.close?.();things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
+ trail.quiet++;clearChat();find.close?.();if(dock.open)dock.close();document.body.classList.toggle('docked',false);dock.replaceChildren();dockList.replaceChildren();dockTopic.replaceChildren();Object.assign(side,{topic:'',data:null,why:'',said:''});side.asked++;trail.left.clear();trail.app=null;trail.s=0;trail.quiet--;try{hist?.replaceState?.({atlas:{s:0,n:trail.n}},'')}catch{}things=[];hits=[];words.value='';$('#found').replaceChildren();$('#find-note').textContent=''
  $('.tag').textContent=bare?LIVE_ONLY:SAMPLE;offerApps=null;ws.replaceChildren();statusBox.replaceChildren();controlBox.replaceChildren();$('#hosts').replaceChildren();$('#tabs').replaceChildren();openMore(false);appOpen='';inApp=false;document.body.classList.toggle('inapp',false);$('#crumb').replaceChildren();appsBox.replaceChildren();forgetGig();forgetHunt();forgetFin();forgetBur();forgetResale();forgetToday();forgetFeatures();growth.busy=0;featuresBox.replaceChildren();changesBox.replaceChildren();changeFormBox.replaceChildren();changesOf.clear();servicesBox.replaceChildren();lostAgents();failed='';moved=false;drawOld();crew.pick=null;crew.topics=[];crew.model=null;crew.view='topics';crew.find={text:'',state:'',topic:''};for(const n of Object.values(sieve))n.value='';topicBox.replaceChildren();crewMap.replaceChildren();talkBox.replaceChildren();crewFormBox.replaceChildren();giveBox.replaceChildren();waysBox.replaceChildren();crew.tasks=[];fuelBox.replaceChildren();readingBox.replaceChildren();fuelCards.clear();period.value='Last 7 days';serviceFormBox.replaceChildren();histories.clear();issued.replaceChildren();opened.clear();appsLoaded=false;tab='Today'
 }
 function showToken(on){$('#token').type=on?'text':'password';const b=$('#show-token');b.textContent=on?'Hide':'Show';b.ariaLabel=b.textContent+' sign-in'}

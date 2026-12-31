@@ -92,10 +92,14 @@ The second and third lines are needed only once. Leave the window open while you
 One section shows at a time. How you switch depends on the screen:
 
 - **On a phone,** Today, Apps, Development and Agents sit along the bottom, and **More** opens the others.
+- **Agents** at the top right of an app shows who works on it. On a wide screen they open beside the app, on a small one over it. What you typed in the app stays.
+- **Back** and **Escape** close what is on top first: the search, then the agents. Then Back goes to the last place in Atlas, where you left it.
 - **On a computer,** all of them are in a menu on the left. The small button beside the name folds the menu to its symbols, and Atlas remembers your choice in that browser. In an app the menu folds by itself. Press the name **Atlas** to go back to Today.
 - **In between,** such as on a tablet, the menu on the left shows the symbols alone.
 
-![Atlas on a wide desktop screen. The sections are in a menu on the left with Work selected. The top shows All reporting and healthy and the Stop all work button, with the Work section below.](images/atlas-desktop.png)
+![Atlas on a wide desktop screen, with made-up data. The sections are in a menu on the left with Today selected. The top shows Status unknown and the Stop all work button. Below, Good evening with three counts and the Start review button, then four things that need attention.](images/atlas-desktop.png)
+
+![Job Search on a wide screen with its agents beside it. The panel names the topic and shows Scout working, on what, what came last and what comes next.](images/atlas-app-agents.png)
 
 **Search** at the top finds a section, a service, an app, a feature or an agent and takes you there. It never starts, stops or changes anything. Even "Go to Stop all work" only takes you to that button.
 
@@ -133,6 +137,8 @@ This part describes a practice copy, which has all eleven.
 
 ### Today
 
+<img src="images/atlas-today.png" width="320" alt="Today on a phone, with made-up data. Good evening, four things need a look, two agents work, no feature is blocked, and the first four rows of Needs attention.">
+
 Atlas opens here. It says what needs you, who is working and how far development is.
 
 - **The three counts** at the top say how many things need a look, how many agents work now and how many features are blocked. Press one to go to what it counts. The line above them says when Atlas was last read.
@@ -154,7 +160,7 @@ This shows how the machines are doing.
 
 This needs the two tasks in [HOST.md](../HOST.md) sections 6 and 9 on the desktop.
 
-<img src="images/atlas-status.png" width="320" alt="The Status section on a phone, showing All reporting and healthy, the section buttons along the bottom, and a sample computer with backup age 5 hours, restore test passed, disk 72 percent and temperature unknown.">
+<img src="images/atlas-status.png" width="320" alt="The Status section on a phone, showing Status unknown because Windows has no current reading, the section buttons along the bottom, and a sample computer with backup age 5 hours, restore test passed, disk 72 percent and temperature unknown.">
 
 It starts empty. Press **Send sample readings** to add a pretend computer. The box still says "Status unknown" until the desktop has readings too. In **Home**, open **Practice: pretend to be the sensors** and press **Windows is running** and **Network is up** to add them. The desktop's readings count for two minutes and the pretend computer's for five. After that the box turns back to "Status unknown". That is correct, because nothing is sending new readings.
 
@@ -230,7 +236,7 @@ Search by agent, feature or task, or choose a state or a topic. Press a card for
 
 **Map of messages** shows who talks to whom:
 
-<img src="images/atlas-agents.png" width="320" alt="The Agents section on a phone. Cole is at the top, Atlas at the bottom and five agents between them, joined by lines that show how many messages went between each pair.">
+<img src="images/atlas-agents.png" width="320" alt="The Agents section on a phone. Cole is at the top, Atlas at the bottom and four agents between them, two ready and two off. Lines show how many messages went between each pair.">
 
 - **You** are at the top and **Atlas** is at the bottom. Atlas hands out the jobs.
 - **ready** means the agent may start a job now, and names the AI company it would use. **waiting** means it is on but may not start yet. **off** means you switched it off.
@@ -278,7 +284,9 @@ Each feature says, before you open it, its stage, how many of its agreed checks 
 
 In a practice copy, **Add a made-up feature to follow** adds a recipe filter that you can take from a failed check to your own decision, one press at a time.
 
-<img src="images/atlas-features.png" width="320" alt="The Features part of Development on a phone. JOB-02 is in progress, and a list says who must act on each of four blockers: the reviewer, the implementer twice, and the owner.">
+![The same feature on a wide screen, as a drawing. The agreed plan leads to four jobs, then to the checks, the independent review, the owner's decision and the deployment. A dotted line goes from the failed check back to the job.](images/atlas-chain.png)
+
+<img src="images/atlas-features.png" width="320" alt="The made-up feature Add recipe filters on a phone. Two of three criteria are proven and one failed. A list says who must act on each of five blockers, and How it hangs together lists the plan, four jobs and the checks with their state.">
 
 Press **Add the JOB-02 sample**, then press its title to open it. Read the **Next** line first. **What blocks completion** then names each missing item and whose turn it is:
 
