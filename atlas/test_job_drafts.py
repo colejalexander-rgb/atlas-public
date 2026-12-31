@@ -68,6 +68,13 @@ class Sent(Case):
         for text in ("ASP.NET, VB.NET/C#, Node.js/React and Socket.io","Grown 2019-2023 in 3 places","Sold on Amazon.com, Power.BI/Excel and index.html/css","Sales of +10 000 000 a year","The robin sang"): self.assertEqual(text,job_me.without(text,me()))
         self.assertEqual("[left out]_resume and [left out]",job_me.without("Bo_Li_resume and Bo Q. Li",me(name="Bo Li")))
         self.answers(("Who knows Robin Zqperson?","Mail robin.zqperson@example.com",True)); t = self.preview(questions="May we call you Robin Zqperson at (555) 010-7788?")["text"]; self.assertFalse([w for w in ("Robin","Zq","zq","010") if w in t],t); self.assertIn("A1: ",t); self.assertIn("Q1: ",t)
+    def test_what_nobody_sees_hides_nothing(self):
+        """As text pasted from a PDF or Word has it."""
+        who = me(name="Jane Griffiné Doe",contact=["12 Oak Street"])
+        for given in ("555\u200b-123-4567","5\u00ad55\u2060-123\ufeff-4567","555\u00a0123\u202f4567","12 Oak Str\u00adeet","12\u00a0Oak\u200b Street","Ja\u200bne Doe","Gri\ufb03n\u00e9","Griffine\u0301","robin\u200b@exam\u00adple.com","robin\uff20example.com","\uff15\uff15\uff15-123-4567","www.exam\u200bple.com/me"):
+            with self.subTest(ascii(given)): self.assertEqual("Call [left out] now",job_me.without(f"Call {given} now",who)); self.assertEqual("Call [left out] now",job_me.without("Call Jane Doe now" if "Doe" in given else f"Call {job_me.same(given)} now",me(name=given if "Doe" in given else "",contact=[given])))
+        self.ready(name="Ja\u200bne Doe",contact=["12 Oak Str\u00adeet"],resumes=[dict(name="plants",text="Jane D\u00adoe\n12 Oak Street, 555\u200b-123-4567\nWatered plants")],facts=""); self.answers(("Who are you?","Ja\u00adne of 12 Oak\u00a0Street",True))
+        t = self.preview(questions="Is 555\u200b-123-4567 yours?")["text"]; self.assertFalse([w for w in ("Jane","Doe","Oak","4567") if w in t],t); self.assertIn("Watered plants",t)
     def test_a_line_that_looks_like_a_secret_stops_it(self):
         with patch.object(job_drafts.screen,"hidden",lambda x:"pump" in x): self.facts(); self.assertIn("password",self.preview(code=422)["detail"])
     def test_an_answer_that_says_it_itself(self):
