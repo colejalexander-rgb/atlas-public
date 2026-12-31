@@ -1,0 +1,2 @@
+/* A job the owner adds (JOB-16). */
+.jobadd>.day-card{width:min(100%,720px)}.jobadd p[role=status]:empty{display:none}.jobadd :is(button,input,textarea){scroll-margin-block:72px 90px}
