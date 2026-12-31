@@ -58,7 +58,7 @@ The $25.00 is the hourly target GigCheck already uses, before tax. The other lim
 
 ## Rules for every experiment
 
-1. One in the paper stage at a time.
+1. On paper at once: one that needs your time, and up to two that do not. The register in this folder still holds only one.
 2. The question, continue rule and stop rule are written before the first number.
 3. A stopped experiment keeps its result. A clear no is worth having.
 4. There is no "live" stage yet. Real money, even a small amount, needs a new decision by Cole and a change to this folder.
@@ -75,7 +75,7 @@ When one ends, add a line to its `results` in register.json, such as `{"date": "
 - **Records.** A date, a source and who entered it. What an agent enters never counts.
 - **One verdict.** Keep going, stop or promising, always worked out the same way.
 
-Retail arbitrage gives the same answer through it as through `lab.py`. Nothing in Atlas uses it yet, and it has only seen made-up data.
+Retail arbitrage gives the same answer through it as through `lab.py`. Atlas keeps your own experiments with these rules ([INCOME-04](../process/specs/INCOME-04.md)). There is no page for them yet, and they have only seen made-up data.
 
 ## Later
 

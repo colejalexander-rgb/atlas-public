@@ -34,8 +34,11 @@ class Written(unittest.TestCase):
         for name in shared.LIMITS:
             with self.subTest(missing=name): self.assertEqual(1,len(shared.check([{**GUESS,"limits":{k:v for k,v in GUESS["limits"].items() if k!=name}}])))
 
-    def test_one_on_paper_still_holds_and_a_bad_one_gets_no_verdict(self):
-        self.assertIn("Only one",shared.check([GUESS,shared.arbitrage(ENTRY)])[0])
+    def test_the_room_on_paper_and_a_bad_one_gets_no_verdict(self):
+        first,alone = shared.arbitrage(ENTRY),[dict(GUESS,id=f"m{n}",needs_owner=False) for n in range(3)]
+        self.assertIn("Only 1 that needs",shared.check([GUESS,first])[0])
+        self.assertEqual([],shared.check([first,*alone[:2]])); self.assertIn("Only 2 that do not",shared.check([first,*alone])[0])
+        self.assertEqual([],shared.check([first,dict(GUESS,stage="waiting")])); self.assertIn("used twice",shared.check([GUESS,dict(GUESS,stage="waiting")])[0])
         self.assertRaisesRegex(ValueError,"budget",answer,of={**GUESS,"budget_dollars":1})
 
 
@@ -48,6 +51,9 @@ class Locked(unittest.TestCase):
                 v = answer(*held,of={**GUESS,**change})
                 self.assertEqual((0,0,0,3,"keep going"),(v["done"],v["passes"],v["minutes"],v["left_out"],v["answer"]))
                 self.assertIn("3 made under other rules",v["why"])
+
+    def test_going_back_to_the_first_rules_in_a_new_round_brings_nothing_back(self):
+        self.assertEqual((0,1),tuple(answer(record(),of=dict(GUESS,round=3))[k] for k in ("done","left_out")))
 
     def test_the_name_stage_and_next_step_are_no_rules(self):
         self.assertEqual(shared.mark(GUESS),shared.mark({**GUESS,"name":"x","stage":"stopped","next_step":"y","results":[1]}))
