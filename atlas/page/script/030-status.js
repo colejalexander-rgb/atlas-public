@@ -80,7 +80,7 @@ function drawOld(){
 async function again(b){
  const current=session,held=document.activeElement===b;b.disabled=true
  try{await refresh();if(current===session)wm.textContent='Updated'}
- catch(e){if(current!==session)return;if(e.status===403){leave(e.message);return}checks++;notCurrent(e)}
+ catch(e){if(current!==session)return;checks++;notCurrent(e)}
  finally{b.disabled=false;if(held&&current===session&&(!document.activeElement||document.activeElement===document.body))b.isConnected&&b.offsetParent?b.focus({preventScroll:true}):focusTab()}
 }
 function notCurrent(e){

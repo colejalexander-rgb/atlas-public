@@ -1,5 +1,6 @@
 let asks=0,drawn=0
-async function refresh(){
+// first: this one signs in, and says so.
+async function refresh(first){
  const current=session,asked=++asks,data=await api("overview",undefined,false,10)
  // Two refreshes can overlap. Only the newest one draws, or a list would appear twice.
  if(current!==session||asked<drawn)return
@@ -13,9 +14,8 @@ async function refresh(){
  showControls(data)
  ws.replaceChildren()
  daySeen(data);daily.money=null;ws.append(todayBox)
- let placed=0
  // Everything added since the last call belongs to this section.
- const place=name=>{const all=[...ws.children];for(const n of all.slice(placed)){n.section=name;n.hidden=name!==tab}placed=all.length}
+ const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
  if(overview.alerts)ws.append(...alertView(overview.alerts,overview.status?.sources||[],can('owner')))
  if(can('owner')){ws.append(pushBox);showPush()}
@@ -173,7 +173,13 @@ async function refresh(){
  ws.append(dnsBox)
  if(overview.dns&&!bare)ws.append(...dnsChanges(overview.dns,can('home'),can('owner'),data.approvals||[]))
  place('Network')
- await showTab(tab)
+ ws.append(...recordsView(can('owner')))
+ place('Records')
+ // The page is whole, so the sign-in goes now. A section can wait up to a minute for an answer of its own.
+ const ready=showTab(tab)
+ signedIn(true);if(first)wm.textContent='Signed in to Atlas'
+ if(can('owner')&&passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
+ await ready
  if(old())return
  if(can('worker'))try{
   const w=await api('workers/status')
@@ -185,18 +191,20 @@ async function refresh(){
  }catch{}
  if(old())return
  place('Work')
+}
+function recordsView(owner){
+ const current=session,out=[]
  if(overview.projects?.length){
-  ws.append(el('h2','Project index'),...overview.projects.map(p=>item(p.project,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString())))
+  out.push(el('h2','Project index'),...overview.projects.map(p=>item(p.project,'revision '+p.revision,'Source: '+p.source,'Verified: '+p.verified,p.blocker?'Blocked by: '+p.blocker:'','Next: '+p.next,'Updated '+new Date(p.at).toLocaleString())))
  }
- ws.append(el('h2','Shared notes'),...overview.memory.map(m=>{const n=item(m.project,'revision '+m.revision,m.note);n.classList?.add('note');return n}),...(overview.memory.length?[]:[el('p','No shared note is stored.')]),
-  el('h2','What was done'),el('p',many(overview.audit_count,'recorded event')+(can('owner')?'':'. Only the owner can read them')+'.'))
- place('Records')
- if(!can('owner'))return
+ out.push(el('h2','Shared notes'),...overview.memory.map(m=>{const n=item(m.project,'revision '+m.revision,m.note);n.classList?.add('note');return n}),...(overview.memory.length?[]:[el('p','No shared note is stored.')]),
+  el('h2','What was done'),el('p',many(overview.audit_count,'recorded event')+(owner?'':'. Only the owner can read them')+'.'))
+ if(!owner)return out
  const log=el('div',''),show=(text,kind)=>{const n=el('button',text);n.style.margin='4px 8px 4px 0';n.onclick=async()=>{
    try{const rows=await api('audit?kind='+kind);if(current===session)log.replaceChildren(...eventList(rows,kind))}
    catch(e){if(current===session)log.replaceChildren(el('p','The events are unavailable. '+e.message))}
  };return n}
- ws.append(show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),log)
+ out.push(show('View recent events (owner)','events'),show('View denied requests (owner)','denied'),log)
  const people=el('div',''),list=el('button','List identities')
  list.style.margin='4px 8px 4px 0'
  list.onclick=async()=>{
@@ -208,7 +216,5 @@ async function refresh(){
    if(!rows.length)people.textContent='No identities issued.'
   }catch(e){if(current===session)wm.textContent=e.message}
  }
- ws.append(list,people,...signInForm(),...(passkeys.on?[devicesBox]:[]))
- if(passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
- place('Records')
+ return [...out,list,people,...signInForm(),...(passkeys.on?[devicesBox]:[])]
 }

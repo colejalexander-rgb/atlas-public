@@ -60,6 +60,13 @@ def states(page,url,api,b):
     page.evaluate(HOLD,"/v1/features"); page.get_by_text("Reject this commit").focus(); page.keyboard.press("Enter"); page.wait_for_timeout(800); page.evaluate("release()"); page.wait_for_timeout(500)
     expect(not focus(page).startswith("BODY"),"UI-2 keyboard: focus is lost after an action in Features")
 
+def entering(b,url):
+    # Today waits for the slowest app. The rest of the page must not: the sign-in goes and every section is there (PAGE-1).
+    page = b.new_page(); page.set_default_timeout(8000); page.goto(url); page.evaluate(HOLD,"/v1/ledger/screen"); page.fill("#token",TOKEN); page.click("#connect")
+    page.wait_for_function("window.held.length"); page.wait_for_timeout(300)
+    expect(not page.locator("#token").is_visible() and page.locator("body.signed").count()==1,"the sign-in form stays while Finance is on its way"); expect("Signed in to Atlas" in text(page,"#ws-message"),"nothing says that the sign-in worked")
+    expect("What was done" in page.evaluate("[...ws.children].filter(n=>n.section==='Records').map(n=>n.textContent).join()"),"Records waits for Finance"); page.evaluate("release()"); page.close()
+
 def records(page,b,url,api):
     # In words, with an empty state, and the raw rows one tap away.
     section(page,"Records"); expect("No shared note is stored." in text(page) and "[]" not in text(page),"records: nothing is not said in words")
@@ -80,14 +87,17 @@ def denied(url,api,b):
         api.post(f"identities/{'sample-phone' if width==390 else 'sample-desk'}/revoke"); page.evaluate("checkStatus()"); page.wait_for_timeout(400); picture(page,f"denied-after-{width}")
         expect("synthetic private note" not in page.content(),f"UI-3 denied: private notes stay on the page at {width}"); expect(page.locator("#token").is_visible(),f"UI-2 denied: no way to sign in again at {width}")
         expect("no longer accepted" in text(page,"#ws-message"),f"UI-2 denied: the page says: {text(page,'#ws-message')} {text(page,'#status')}"); page.close()
-    # Stopped work is refused, not unreachable. The page keeps its place and recovers.
-    token = api.post("identities",name="sample-tablet",scopes=["read"])["token"]; page = b.new_page(); sign_in(page,url,token)
-    api.post("controls/stop"); page.evaluate("checkStatus()"); page.wait_for_timeout(300); said = text(page,"#status"); expect("stopped by the owner" in said and "cannot be reached" not in said,f"UI-2 stopped: {said}")
-    api.post("controls/resume",revision=2); page.evaluate("checkStatus()"); page.locator("#status").get_by_text("Alert",exact=False).first.wait_for(); page.close()
+    # Atlas gives this sign-in nothing during a stop. The check by itself takes the records away, as Refresh does, and says why.
+    token = api.post("identities",name="sample-tablet",scopes=["read"])["token"]
+    for how in ("checkStatus()","document.querySelector('#connect').click()"):
+        page = b.new_page(); sign_in(page,url,token); section(page,"Records"); page.get_by_text("synthetic private note",exact=False).wait_for()
+        api.post("controls/stop"); page.evaluate(how); page.wait_for_timeout(400); said = text(page,"#ws-message"); expect("stopped by the owner" in said and "cannot be reached" not in page.locator("main").inner_text(),f"UI-2 stopped, {how}: {said}")
+        expect("synthetic private note" not in page.content() and page.locator("#token").is_visible(),f"UI-3 stopped, {how}: private notes stay on the page")
+        api.post("controls/resume",revision=page.evaluate("async t=>(await (await fetch('/v1/overview',{headers:{Authorization:'Bearer '+t}})).json()).controls.revision",TOKEN)); page.fill("#token",token); page.click("#connect"); page.get_by_text("synthetic private note",exact=False).wait_for(state="attached"); page.close()
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     print("Chromium",b.version,"at",SIZES); api,errors = Api(url),[]; page = b.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url)
-    workflows(page,api,b,url); states(page,url,api,b); records(page,b,url,api); denied(url,api,b)
+    entering(b,url); workflows(page,api,b,url); states(page,url,api,b); records(page,b,url,api); denied(url,api,b)
     for width,theme in looks(page,SIZES):
         section(page,"Status"); expect(not sideways(page),f"UI-2 {width} {theme} scrolls sideways")
     # The header follows the readings, and forgets them on leaving.
