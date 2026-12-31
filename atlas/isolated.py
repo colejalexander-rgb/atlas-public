@@ -17,7 +17,8 @@ from worker import post
 FOLDER,OLD_FOLDER = "atlas-work-","relay-work-"   # the older name, from when Atlas's portal was called Relay
 LIMIT = 48_000   # characters of diff or log sent to Atlas
 NAMES = 12_000   # characters of a change that is cut that go to the names of its files
-WHOLE = 16<<20   # characters of a change that can be searched for secrets in a few seconds
+WHOLE = 4<<20    # characters of a change that are searched for secrets. That length takes 2 to 7 seconds here, so there is room for a slower computer
+SEARCH = 20      # and the seconds that may take
 LOUD = 32<<20    # bytes a program may print before it is ended, so that it cannot fill the disk
 
 class Ended(Exception): pass
@@ -64,15 +65,22 @@ def inside(path):
     p = posixpath.normpath(path)
     if not path or p.startswith(("/","../")) or p=="..": raise Ended("A protected path must be inside the repository")
     return p
+def alive(folder):
+    """Whether the worker that marked this folder still runs, or None if no mark can be read. A job can write marks too, so one that lives is enough."""
+    said = []
+    for mark in Path(folder).glob("worker*"):
+        try: pid,began = mark.read_text().split(); said.append(birth(pid)==began)
+        except (OSError,ValueError): pass
+    return any(said) if said else None
 def half_made(repo):
     """Remove worktrees whose worker was killed while Git was still making them. One such leftover can make Git refuse every later job."""
     gone,shared = [],Path(repo)/git(repo,"rev-parse","--git-common-dir").strip()
     for entry in sorted(shared.glob("worktrees/*")):
         try:
             if not (entry/"locked").read_text().startswith("initializing"): continue      # Git's own word until it is done
-            tree = Path((entry/"gitdir").read_text().strip()).parent; pid,began = (tree.parent/"worker").read_text().split()
+            tree = Path((entry/"gitdir").read_text().strip()).parent
         except (OSError,ValueError): continue
-        if tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)) or birth(pid)==began: continue
+        if tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)) or alive(tree.parent) is not False: continue
         shutil.rmtree(entry,ignore_errors=True); shutil.rmtree(tree.parent,ignore_errors=True); gone.append(tree.parent.name)
     return gone
 def tidy(repo):
@@ -84,9 +92,8 @@ def tidy(repo):
         found = dict(line.partition(" ")[::2] for line in block.splitlines())
         tree = Path(found.get("worktree",""))
         if not found.get("branch","").startswith(("refs/heads/atlas/","refs/heads/relay/")) or tree.name!="tree" or not tree.parent.name.startswith((FOLDER,OLD_FOLDER)): continue
-        try: pid,began = (tree.parent/"worker").read_text().split()
-        except (OSError,ValueError): pid,began = None,None
-        if tree.exists() if pid is None else birth(pid)==began: continue   # alive, or not certain
+        lives = alive(tree.parent)
+        if tree.exists() if lives is None else lives: continue   # alive, or not certain
         git(repo,"worktree","remove","--force",str(tree),check=False); git(repo,"worktree","prune",check=False)
         shutil.rmtree(tree.parent,ignore_errors=True); gone.append(found["branch"].removeprefix("refs/heads/"))
     return gone
@@ -106,16 +113,35 @@ def shorten_before(text): return text if len(text)<=LIMIT else text[:LIMIT//4]+C
 def names(change):
     """What stands above a change that is cut, so that no file in it goes unnamed or at least uncounted."""
     def name(both): half = len(both)//2; a,b = both[:half],both[half+1:]; return b.replace("b/","",1) if a.replace("a/","",1)==b.replace("b/","",1) else both      # a renamed file has two
-    files = list(dict.fromkeys(name(line[11:]) for line in change.split("\n") if line.startswith("diff --git "))); room,shown = NAMES,[]
-    for f in files:
-        if len(f)+3<=room: room -= len(f)+3; shown.append(f"  {f}\n")
+    files = list(dict.fromkeys(name(line[11:]) for line in change.split("\n") if line.startswith("diff --git ")))
+    def fit(lines):
+        room,out = NAMES,[]
+        for line in lines:
+            if len(line)<room: room -= len(line)+1; out.append(line)
+        return out
+    shown = fit(f"  {f}" for f in files); shown = shown and fit(screen.cover("\n".join(shown))[0].split("\n"))      # again, because the words for a covered name can be longer than it was
     missing = f"(and {len(files)-len(shown):,} more that are not named here, so this list is not whole)\n" if len(shown)<len(files) else ""
-    return f"This change is too long to be kept whole. It touches {len(files):,} files:\n"+"".join(shown)+missing+"\n"
-def kept(change):
+    return f"This change is too long to be kept whole. It touches {len(files):,} files:\n"+"".join(line+"\n" for line in shown)+missing+"\n"
+SEARCHER = [sys.executable,"-I","-B",str(Path(__file__).resolve().with_name("screen.py"))]
+def searched(change,lease=None):
+    """The change without its secrets, and whether it adds one, or None if that took too long. It is a program of its own: a
+    change can be made to be slow, and the lease must go on being kept alive and the search must end before it does."""
+    me,began,given = os.getpid(),time.monotonic(),change.encode()
+    with subprocess.Popen(SEARCHER,env=clean("/nonexistent"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,preexec_fn=lambda:tied(me)) as p:
+        try:
+            while True:
+                try: said,_ = p.communicate(given,timeout=.1); return json.loads(said) if p.returncode==0 else None
+                except subprocess.TimeoutExpired: given = None
+                if lease: lease.check()
+                spent = time.monotonic()-began
+                if spent>SEARCH or lease and spent>1 and lease.left()<2: return None      # so that there is time to say so
+        finally: p.kill()
+LARGE,SLOW = "The change is too large to be searched for passwords and keys, so it cannot pass","The change could not be searched for passwords and keys in time, so it cannot pass"
+def kept(change,lease=None):
     """A change as it goes to Atlas, and why it cannot pass, if so. All of it is searched for secrets before anything is cut."""
-    if len(change)>WHOLE: left,why = change,"The change is too large to be searched for passwords and keys, so it cannot pass"
-    else: left,went = screen.cover(change,diff=True); why = screen.LEAKED if screen.adds(change,went) else None
-    return (left if len(left)<=LIMIT else screen.cover(names(change))[0]+shorten(left)),why
+    found = searched(change,lease) if len(change)<=WHOLE else None      # Atlas itself still searches what it is sent
+    left,why = (found[0],screen.LEAKED if found[1] else None) if found else (change,LARGE if len(change)>WHOLE else SLOW)
+    return (left if len(left)<=LIMIT else names(change)+shorten(left)),why
 
 class Lease:
     """Keeps the lease alive in the background and notices when Atlas ends it."""
@@ -234,11 +260,13 @@ def shown_before(repo,base,commit):
     """How a change was shown until 31 December 2026: by the rules in the commit itself, which could leave lines out."""
     return git(repo,*DIFF,base,commit,env=dict(GIT_ATTR_SOURCE=commit)).replace("\r\n","\n").replace("\r","\n")
 def says(change): return [line.rstrip("\r") for line in change.split("\n") if line.startswith(("+","-"))]
-def accepted(tree,i):
+def accepted(tree,i,lease=None):
     """Only Git's own copy of a result is exact. The text in Atlas is what was read and accepted, so the two have to agree."""
     def is_stored(change):
         if any(screen.same(cut(change),i["diff"]) for cut in (shorten,shorten_before)): return True      # kept whole, or cut as until 31 December 2026
-        text,why = kept(change); return not why and screen.same(text,i["diff"])
+        text,why = kept(change,lease)
+        if why==SLOW: raise Unfit(f"The change of {i['task']} could not be compared in time")
+        return not why and screen.same(text,i["diff"])
     if is_stored(change := shown(tree,i["base"],i["commit"])): return
     if not is_stored(before := shown_before(tree,i["base"],i["commit"])): raise Unfit(f"The stored change of {i['task']} is not what was accepted")
     if says(before)!=says(change): raise Unfit(f"The stored change of {i['task']} does not show all it did, so that job has to be done again")
@@ -255,7 +283,7 @@ def left_out(given,done=()):
     if not given["workflow"]: return ""
     absent,had = [i["task"] for i in given["inputs"] if i["diff"] is None],[i["task"] for i in given["inputs"] if i["diff"] is not None and i["task"] in done]
     return (f"Not put in, as Atlas has no stored change: {', '.join(absent)}\n" if absent else "")+(f"Not put in, as the repository has merged it before: {', '.join(had)}\n" if had else "")
-def build_on(tree,given,folder):
+def build_on(tree,given,folder,lease=None):
     """Put the accepted results of the same workflow into the worktree first, and return the commit that holds them.
     The worker's own change is then measured from there, so it never claims somebody else's work."""
     if not given["workflow"]: return None
@@ -264,7 +292,7 @@ def build_on(tree,given,folder):
         g("read-tree",head)
         for i in given["inputs"]:
             if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
-            if known := there(tree,i["base"]) and there(tree,i["commit"]): accepted(tree,i)
+            if known := there(tree,i["base"]) and there(tree,i["commit"]): accepted(tree,i,lease)
             if i["task"] in done: continue      # left_out() names it
             if not known: raise Unfit(f"The change of {i['task']} is not in this repository, so it cannot be handed on")
             patch = Path(folder)/"input.diff"
@@ -287,9 +315,10 @@ def record(repo,tree,base,branch,said,folder):
     return commit,changed,fresh
 def set_aside(folder,fresh):
     """Move all that the job could have left beside the test's folder, so that no link in the commit leads there. It is not emptied: a job can make that fail.
-    The worker's own mark stays, for tidy()."""
+    The worker's own mark goes too, as a job can write in it. The new one comes first, so that alive() can always tell."""
+    mark = Path(folder)/("worker-"+secrets.token_hex(16)); mark.write_text(f"{os.getpid()} {birth(os.getpid())}")
     for left in list(Path(folder).iterdir()):
-        if left!=fresh and left.name!="worker": left.rename(left.with_name("left-"+secrets.token_hex(16)))
+        if left not in (fresh,mark): left.rename(left.with_name("left-"+secrets.token_hex(16)))
 def work(a,token,repo,lease,folder):
     tree,attempt = Path(folder)/"tree",lease.claim["attempt"]
     (Path(folder)/"worker").write_text(f"{os.getpid()} {birth(os.getpid())}")
@@ -299,7 +328,7 @@ def work(a,token,repo,lease,folder):
         try: given = post(a.base,token,f"leases/{lease.claim['lease_id']}/inputs",None,max(0,lease.left()))
         except urllib.error.HTTPError as e: raise Ended("Atlas ended this run" if e.code<500 else f"Atlas is in trouble: {e.code}") from None
         absent = left_out(given,merged(tree,given["inputs"]) if given["workflow"] else ())
-        base = build_on(tree,given,folder) or base
+        base = build_on(tree,given,folder,lease) or base
         with plain(repo,folder) as g: lay_out(g,base,tree)      # the files go in as they will be recorded, or converted line endings would look like the worker's change
         home = Path(folder)/"home"; home.mkdir()
         env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
@@ -325,7 +354,7 @@ def work(a,token,repo,lease,folder):
         if not lease.empty: freed = dict(released="no")
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else
                    "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested else None)
-        diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets)); problem = problem or unfit
+        diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
         log = absent+f"$ worker, exit {code}\n{log}\n$ test, exit {tested}\n{text}".replace(token,"[removed]")
         log = without(log,a.secrets)
         return dict(outcome="failed" if problem else "passed",evidence=problem or f"The test passed. {len(changed)} files changed",

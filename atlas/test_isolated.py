@@ -206,7 +206,8 @@ here.write_text(bad+'# touched\\n'); open('.gitignore','w').write('__pycache__/\
     # What follows needs Git where the job runs, and a sandbox has none. A link out of a job's folder is harmless there.
     def test_a_link_never_leads_the_test_back_to_the_work(self):
         for work,test in (("echo ign > .gitignore; echo help > ign; ln -s ../../tree/ign link","cat link"),("echo help > $HOME/ign; ln -s ../../home/ign link","cat link"),("echo help > ../ign; ln -s ../../ign link","cat link"),
-                ("echo ign > .gitignore; echo help > ign; ln -s $PWD/ign link; chmod 555 .","cat link")):
+                ("echo ign > .gitignore; echo help > ign; ln -s $PWD/ign link; chmod 555 .","cat link"),("echo help > ../worker; ln -s ../../worker link","grep help link"),
+                ("rm ../worker; mkdir ../worker; echo help > ../worker/ign; ln -s ../../worker link","cat link/ign"),("echo help > ../worker-1; ln -s ../../worker-1 link","grep help link")):
             with self.subTest(work): a,_ = self.job(work,["sh","-c",test]); self.assertIn("The test failed",a["evidence"]); self.assertEqual(len(self.git("worktree","list").splitlines()),1)
     def test_a_job_that_changes_gits_settings_gains_nothing(self):
         shared = "$(git rev-parse --git-common-dir)"; nested = "git init -q sub; cd sub; echo help > helper; git add .; git -c user.name=a -c user.email=a@example.invalid commit -qm x; cd .."
@@ -228,6 +229,36 @@ here.write_text(bad+'# touched\\n'); open('.gitignore','w').write('__pycache__/\
         first = self.git("rev-parse","HEAD").strip(); me = "git -c user.name=a -c user.email=a@example.invalid commit -qm mine"
         a,got = self.job(f"echo gone > brief; git add .; {me}; rm brief; echo x > new; git add -A; {me}; git replace -f HEAD HEAD~2"); self.assertEqual((a["outcome"],self.git("rev-parse",got["commit"]+"^").strip()),("passed",first)); self.assertEqual(self.git("rev-list","--count",got["commit"]).strip(),"2")
         a,got = self.job(f"echo gone > brief; git add .; {me}; rm brief"); self.assertIn("no change",a["evidence"]); self.assertEqual((got["commit"],got["diff"]),(first,""))
+    def test_a_worker_killed_at_any_moment_of_moving_things_aside_is_cleaned_up_after(self):
+        code = """import os,subprocess,sys; from pathlib import Path; import isolated
+repo,home,spoil,steps = sys.argv[1],Path(sys.argv[2]),sys.argv[3],int(sys.argv[4]); real,went = Path.rename,[]
+(home/'worker').write_text(f'{os.getpid()} {isolated.birth(os.getpid())}'); subprocess.run(['sh','-c',spoil],cwd=home,check=True)
+def rename(a,b):
+    if len(went)==steps: os.kill(os.getpid(),9)
+    went.append(real(a,b)); assert isolated.tidy(repo)==[], 'A worker that lives was taken for dead'
+Path.rename = rename; isolated.set_aside(home,home/'test-1'); print('left',sorted(x.name.split('-')[0] for x in home.iterdir()),flush=True); os.kill(os.getpid(),9)"""
+        for spoil in ("true","echo '1 1' > worker","rm worker; mkdir worker; echo x > worker/x","echo '1 1' > worker-1"):
+            for steps in range(5):
+                with self.subTest((spoil,steps)):
+                    home = self.dir/f"{isolated.FOLDER}{self.id}"; home.mkdir(); self.git("worktree","add","-q","-B","atlas/x",str(home/"tree")); (home/"home").mkdir(); (home/"test-1").mkdir()
+                    r = subprocess.run([sys.executable,"-B","-c",code,str(self.repo),str(home),spoil,str(steps)],cwd=HERE,capture_output=True,text=True); self.assertEqual((r.returncode,r.stderr),(-9,""))
+                    if steps==4: self.assertIn("'test', 'worker']",r.stdout); self.assertFalse((home/"worker").exists())
+                    self.assertEqual(isolated.tidy(self.repo),["atlas/x"]); self.assertFalse(home.exists())
+    def test_a_change_that_takes_too_long_to_search_is_a_recorded_failure(self):
+        slow = self.dir/"slow.py"; slow.write_text("import time; time.sleep(60)"); wait = mock.Mock(left=lambda:1.5); start = time.monotonic()
+        with mock.patch.object(isolated,"SEARCHER",[sys.executable,str(slow)]):
+            text,why = isolated.kept("+x\n",wait); self.assertEqual(text,"+x\n"); self.assertIn("could not be searched",why); self.assertLess(time.monotonic()-start,5)
+            with mock.patch.object(isolated,"SEARCH",.3): self.assertIn("could not be searched",isolated.kept("+x\n")[1])
+            wait.check.side_effect = isolated.Ended("gone")
+            with self.assertRaisesRegex(isolated.Ended,"gone"): isolated.kept("+x\n",wait)
+        with mock.patch.object(isolated,"SEARCHER",["false"]): self.assertIn("could not be searched",isolated.kept("+x\n")[1])
+    def test_a_change_made_of_key_marks_is_recorded_in_time(self):
+        self.api("tasks",id=self.id,title="x",max_seconds=20); self.start(sys.executable,"-c","open('k','w').write('-----BEGIN PRIVATE KEY-----\\n-----END PRIVATE KEY-----\\n'*36000)",test=["true"])
+        self.assertIn(self.attempts()[0]["outcome"],("passed","failed")); self.assertIn("BEGIN PRIVATE KEY",self.api(f"tasks/{self.id}/attempts/1/result")["diff"])
+    def test_names_that_look_like_secrets_still_fit(self):
+        a,got = self.job([sys.executable,"-c","for n in range(440): open(f'{n:03}a','w').write('x '*60); open(f'{n:03}b_token=a1b2c3d4','w')"]); self.assertEqual(a["outcome"],"failed"); self.assertIn("password, token or key",a["evidence"])
+        self.assertIn("880 files:\n  000a\n",got["diff"]); self.assertIn("this list is not whole",got["diff"]); self.assertNotIn("a1b2c3d4",got["diff"]); self.assertLess(len(got["diff"]),65536)
+        self.assertRegex(isolated.names("".join(f"diff --git a/{'d'*13000}{n} b/{'d'*13000}{n}\n" for n in range(2))),r"2 files:\n\(and 2 more")
     def test_all_of_it_with_longer_commit_names(self):
         with mock.patch.dict(os.environ,GIT_DEFAULT_HASH="sha256"): self.repo = sample_work.make(self.dir/(self.id+"-256"))
         a,got = self.job("echo '* -diff' > .gitattributes; echo help > new.py; echo secretly > .gitignore; echo x > secretly",["sh","-c","cat new.py; ! cat secretly"]); self.assertEqual((a["outcome"],len(got["commit"])),("passed",64),got["log"]); self.assertIn("+help",got["diff"].split("\n"))

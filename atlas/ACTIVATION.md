@@ -1,6 +1,6 @@
 # Before a real provider may run
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## When the allowance is tight
 
@@ -52,7 +52,7 @@ Since BOX-02 the test of a job runs in a new folder that holds the files of the 
 - **Test data or settings** that Git ignores: record them in the repository if they hold no secret, or let the test make them.
 - **Your own ignore list** in `.git/info/exclude`: a job no longer reads it. Put the lines into the repository's `.gitignore`, or such files become part of the change.
 
-A change of more than 16 million characters cannot pass, because it cannot be searched for keys. Split such a job, or make large files in the test command.
+A change of more than 4 million characters cannot pass, because it is not searched for keys. Neither can one whose search takes more than 20 seconds or the rest of the job's time. Split such a job, or make large files in the test command.
 
 An agent that checks gives no verdict on a change with a picture or another file that is not text. After three tries the job waits for a person. A result from before 31 December 2026 that did not show all it changed is not handed on to the next job: open that job again.
 
