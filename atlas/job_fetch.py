@@ -256,7 +256,7 @@ def as_job(c,held):
     text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
     return posting.Job(*(held[k] or "" for k in ("source","external_id","company","title","url","location")),description=text[0] if text else "",work_mode_hint=held["work_mode_hint"],**{k:held[k] for k in ("salary_min","salary_max","salary_text")})
 def drive_again():
-    """Give what Atlas's fetch added and no copy holds the drive of today's settings, once after those changed (JOB-24). No rule is asked, so a job
+    """Give what Atlas's fetch added and no copy holds the drive of today's settings, once after those changed (JOB-26). No rule is asked, so a job
     that is too far now says so too, and nothing is dropped for good."""
     with store() as c:
         revision,settings,_ = job_store.saved(c)

@@ -1,4 +1,4 @@
-"""What else the owner changes about the job search on a page (JOB-24): the drive to each town, what counts as a local job, and the employers that stay hidden.
+"""What else the owner changes about the job search on a page (JOB-26): the drive to each town, what counts as a local job, and the employers that stay hidden.
 
 The first two are parts of the Job Search settings, and the rest of those is kept as it is. A hidden employer is an answer, as in job_decisions.py.
 """

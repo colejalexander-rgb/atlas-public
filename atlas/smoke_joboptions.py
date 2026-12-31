@@ -1,4 +1,4 @@
-"""JOB-24 in Chromium: the drives to towns, local jobs and hidden employers under Settings. Every record is made up."""
+"""JOB-26 in Chromium: the drives to towns, local jobs and hidden employers under Settings. Every record is made up."""
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timezone
 import job_records, test_job_search as kept
@@ -62,4 +62,4 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.set_viewport_size(dict(width=390,height=844)); job_settings(page,"Drive to each town"); expect(box.locator(".jobsetpane .jobtitle").inner_text()=="Drive to each town","a phone")
     page.click("#disconnect"); expect(page.evaluate("!opt.data&&!Object.keys(opt.parts).length&&!hid.box&&!document.querySelector('.townline')"),"OPT-9 something stays after signing out"); expect(not errors,"script errors: "+"; ".join(errors))
 
-print("\n".join(problems) or "JOB-24 in the browser: all checks passed"); sys.exit(bool(problems))
+print("\n".join(problems) or "JOB-26 in the browser: all checks passed"); sys.exit(bool(problems))

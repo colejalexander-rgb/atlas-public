@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-## JOB-24 v1
+## JOB-26 v1
 
 31 December 2026. The owner asked that Job Search has settings where everything can be changed, saw the first ones (JOB-23) and said yes to these three. Follows [JOB-06](JOB-06.md), [JOB-13](JOB-13.md), [JOB-22](JOB-22.md) and [JOB-23](JOB-23.md). Refines G2 and CONTINUITY-01.
 

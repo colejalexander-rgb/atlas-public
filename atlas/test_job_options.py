@@ -1,4 +1,4 @@
-"""JOB-24: the drives to towns, what counts as a local job, and the hidden employers. Every record is made up."""
+"""JOB-26: the drives to towns, what counts as a local job, and the hidden employers. Every record is made up."""
 import json, unittest
 import app, job_fetch, job_options
 import test_job_search as shared

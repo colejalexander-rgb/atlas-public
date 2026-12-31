@@ -1,4 +1,4 @@
-// More settings of Job Search (JOB-24): the drive to each town, what counts as a local job, and the hidden employers. job_options.py checks and keeps them.
+// More settings of Job Search (JOB-26): the drive to each town, what counts as a local job, and the hidden employers. job_options.py checks and keeps them.
 // What is typed stays until it is saved, put back or the owner signs out, whatever the page reads in between.
 const opt={data:null,parts:{}},hid={}
 const optPart=k=>{if(!opt.parts[k]){const p=opt.parts[k]={box:el('div',''),adds:[]};p.box.className='joblimits joboptions';p.box.append(el('p','Reading your settings…'))}return opt.parts[k]}

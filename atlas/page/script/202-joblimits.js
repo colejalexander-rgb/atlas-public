@@ -64,7 +64,7 @@ function fillLimits(){
  if(held)([...lim.box.querySelectorAll('.limitbar button,input')].find(b=>b.key===held)||jobTop())?.focus({preventScroll:true})
 }
 // A list of words, each of which one press takes away, and a field to add to it.
-// page: whose list this is, when it is not the limits' own (JOB-24).
+// page: whose list this is, when it is not the limits' own (JOB-26).
 function limitList(name,words,after,page={busy:()=>lim.busy,adds:lim.adds,tried:limitTry,typed:limitButtons}){
  const box=el('div',''),chips=el('div',''),row=el('div',''),l=el('label',name),n=el('input','')
  n.key='field '+name

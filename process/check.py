@@ -114,7 +114,7 @@ SPECS = {
     'process/specs/JOB-21.md': ('6e874e0ec763', 'JOB-21 v1', {'KNOWN-1','KNOWN-2','KNOWN-3','KNOWN-4','KNOWN-5','KNOWN-6','KNOWN-7','KNOWN-8','KNOWN-9'}),
     'process/specs/JOB-22.md': ('979db6aba1fa', 'JOB-22 v1', {'NEAR-1','NEAR-2','NEAR-3','NEAR-4','NEAR-5','NEAR-6','NEAR-7','NEAR-8','NEAR-9','NEAR-10'}),
     'process/specs/JOB-23.md': ('79fe2184a3fe', 'JOB-23 v1', {'VIEW-1','VIEW-2','VIEW-3','VIEW-4','VIEW-5','VIEW-6','VIEW-7','VIEW-8','VIEW-9','VIEW-10','VIEW-11'}),
-    'process/specs/JOB-24.md': ('cc0d6bc4d8e5', 'JOB-24 v1', {'OPT-1','OPT-2','OPT-3','OPT-4','OPT-5','OPT-6','OPT-7','OPT-8','OPT-9','OPT-10'}),
+    'process/specs/JOB-26.md': ('24ed0cfb0202', 'JOB-26 v1', {'OPT-1','OPT-2','OPT-3','OPT-4','OPT-5','OPT-6','OPT-7','OPT-8','OPT-9','OPT-10'}),
     'process/specs/JOB-11.md': ('3b909e6bb2da', 'JOB-11 v1', {'SITE-1','SITE-2','SITE-3','SITE-4','SITE-5','SITE-6'}),
     'process/specs/JOB-08.md': ('caba55c1e96b', 'JOB-08 v1', {'MATCH-1','MATCH-2','MATCH-3','MATCH-4','MATCH-5','MATCH-6'}),
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),
