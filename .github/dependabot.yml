@@ -1,0 +1,44 @@
+# GitHub proposes newer versions of the outside code Atlas pins (DEPS-01). It never merges.
+# How to read and merge a proposal: DEVELOPMENT.md, "Update proposals". process/updates.py checks that no folder is missing here.
+# Each entry makes one pull request at most. cooldown leaves a new version alone for its first days, when a bad one is usually found.
+version: 2
+updates:
+  - package-ecosystem: uv   # Reads atlas/requirements.in and makes requirements.txt again, so the versions fit together.
+    directories: ["/atlas"]
+    schedule: {interval: monthly, time: "09:00"}
+    cooldown: {default-days: 7}
+    allow: [{dependency-type: all}]   # Also what our own packages need.
+    groups:
+      python-packages: {patterns: ["*"]}
+
+  - package-ecosystem: npm
+    directories: ["/atlas/gate", "/atlas/box-claude"]
+    schedule: {interval: monthly, time: "09:00"}
+    cooldown: {default-days: 7}
+    allow: [{dependency-type: all}]
+    groups:
+      sandbox-programs: {patterns: ["*"]}
+
+  - package-ecosystem: docker
+    directories: ["/atlas"]
+    schedule: {interval: monthly, time: "09:00"}
+    cooldown: {default-days: 7}
+    ignore:   # Newer builds of the same line only. Another line of Python or Node is a change of its own.
+      - {dependency-name: python, update-types: ["version-update:semver-major", "version-update:semver-minor"]}
+      - {dependency-name: node, update-types: ["version-update:semver-major"]}
+    groups:
+      base-images: {patterns: ["*"]}
+
+  - package-ecosystem: docker-compose   # Pi-hole, Home Assistant and Jellyfin.
+    directories: ["/home", "/network"]
+    schedule: {interval: quarterly, time: "09:00"}
+    cooldown: {default-days: 7}
+    groups:
+      home-services: {patterns: ["*"]}
+
+  - package-ecosystem: github-actions
+    directories: ["/"]
+    schedule: {interval: quarterly, time: "09:00"}
+    cooldown: {default-days: 7}
+    groups:
+      github-actions: {patterns: ["*"]}
