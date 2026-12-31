@@ -17,6 +17,14 @@ class Results(ApiCase):
     def finish(self,code=200,outcome="passed",**over):
         r = self.post("robot","workers/finish",lease_id=self.lease,outcome=outcome,evidence="x",result={**RESULT,**over})
         self.assertEqual(r.status_code,code,r.text)
+    def test_a_change_keeps_its_white_space_and_a_repeat_stays_a_repeat(self):
+        text = "@@ -1 +1,2 @@\n x\n+y\n \n"; body = lambda diff,log="ok":dict(rid="again",lease_id=self.lease,outcome="passed",evidence=" x ",result={**RESULT,"diff":diff,"log":log})
+        for diff in (text,text,text.strip()): self.assertEqual(self.post("robot","workers/finish",**body(diff)).status_code,200)
+        self.assertEqual(self.post("robot","workers/finish",**body("+z")).status_code,409); got = self.get("phone","tasks/t/attempts/1/result"); self.assertEqual((got["diff"],got["log"]),(text,"ok"))
+    def test_a_finish_kept_before_the_line_break_was_is_still_a_repeat(self):
+        first = self.post("robot","workers/finish",rid="again",lease_id=self.lease,outcome="passed",evidence="x",result={**RESULT,"diff":"+x"}); self.assertEqual(first.status_code,200)
+        again = self.post("robot","workers/finish",rid="again",lease_id=self.lease,outcome="passed",evidence="x",result={**RESULT,"diff":"+x\n"}); self.assertEqual((again.status_code,again.json()),(200,first.json()))
+    def test_a_change_of_white_space_alone_is_no_change(self): self.finish(422,diff=" \n")
     def test_a_result_is_kept_and_shown(self):
         self.finish()
         a = self.get("phone","overview")["attempts"][0]
@@ -164,6 +172,102 @@ class Worker(unittest.TestCase):
         self.start("sh","-c","echo x > new; git add new; git -c user.name=a -c user.email=a@example.invalid commit -qm mine",test=["true"])
         self.assertEqual(self.attempts()[0]["outcome"],"passed"); self.assertIn("+x",self.api(f"tasks/{self.id}/attempts/1/result")["diff"])
 
+    def job(self,work,test=("true",)):
+        """One job of its own on the same repository: how it ended and what Atlas keeps of it."""
+        self.id = f"{self.id_()[-30:]}-{self.n}".strip("_").replace("_","-"); self.api("tasks",id=self.id,title="x"); self.start(*(["sh","-c",work] if isinstance(work,str) else work),test=list(test))
+        a, = self.attempts(); return a,self.api(f"tasks/{self.id}/attempts/1/result")
+    PLANTED = """import py_compile,pathlib,sys
+here = pathlib.Path('followup.py'); bad = here.read_text(); here.write_text(sys.argv[1]); py_compile.compile('followup.py',invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+here.write_text(bad+'# touched\\n'); open('.gitignore','w').write('__pycache__/\\n')"""
+    def test_a_pass_never_rests_on_an_ignored_file(self):
+        a,got = self.job([sys.executable,"-c",self.PLANTED,sample_work.RIGHT],[sys.executable,"-B","test_followup.py"]); self.assertIn("The test failed",a["evidence"]); self.assertIn("NotImplementedError",got["log"])
+        a,got = self.job("mkdir build; echo help > build/helper; echo build/ > .gitignore",["cat","build/helper"]); self.assertIn("The test failed",a["evidence"]); self.assertNotIn("helper",got["diff"])
+        a,_ = self.job("mkdir build; echo help > build/helper; echo build/ > .gitignore; echo x > new",["cat","new"]); self.assertEqual(a["outcome"],"passed")
+    def test_a_rule_about_files_hides_no_change(self):
+        for rule in ("*.py -diff","* binary","*.py diff=x","*.py filter=x ident","*.py text eol=crlf working-tree-encoding=UTF-16","[attr]plain -diff\n*.py plain"):
+            with self.subTest(rule):
+                a,got = self.job(f"printf '%s\\n' '{rule}' > .gitattributes; printf 'hidden = 1\\n' > new.py; echo '# hidden too' >> followup.py",["grep","-c","hidden","new.py","followup.py"]); self.assertEqual(a["outcome"],"passed",got["log"])
+                for line in ("+hidden = 1","+# hidden too"): self.assertIn(line,got["diff"].split("\n"))
+        key = "ghp_"+"b2"*18; a,got = self.job(f"echo '* -diff' > .gitattributes; echo 'KEY = {key}' > conf.py"); self.assertEqual(a["outcome"],"failed"); self.assertIn("password, token or key",a["evidence"])
+    def test_a_carriage_return_hides_no_change(self):
+        a,got = self.job("printf 'safe = 1\\r evil = 2\\n' > new.py"); self.assertIn("+safe = 1\r evil = 2",got["diff"].split("\n"))
+        key = "ghp_"+"b2"*18; a,got = self.job(f"printf 'safe = 1\\r KEY = {key}\\n' > new.py"); self.assertEqual(a["outcome"],"failed"); self.assertIn("password, token or key",a["evidence"])
+    def test_filler_hides_neither_a_key_nor_a_file(self):
+        key = "ghp_"+"b2"*18; fill = lambda name,n:f"open('{name}','w').write(''.join(f'line {{n}}\\n' for n in range({n})))\n"
+        a,got = self.job([sys.executable,"-c",fill("a.txt",3000)+f"open('m.py','w').write('KEY = {key}\\n')\n"+fill("z.txt",9000)]); self.assertEqual((a["outcome"],got["exit_code"]),("failed",0)); self.assertIn("password, token or key",a["evidence"]); self.assertNotIn(key,json.dumps([a,got]))
+        a,got = self.job([sys.executable,"-c",fill("a.txt",3000)+"open('m.py','w').write('quiet = 1\\n')\n"+fill("z.txt",9000)]); self.assertEqual(a["outcome"],"passed"); self.assertIn("3 files:\n  a.txt\n  m.py\n  z.txt\n",got["diff"]); self.assertIn(isolated.CUT,got["diff"])
+        a,got = self.job([sys.executable,"-c",f"for n in range(3000): open(f'a-long-name-for-a-file-{{n:05}}','w').write('x '*20)"]); self.assertEqual(a["outcome"],"passed"); self.assertRegex(got["diff"],r"3,000 files:\n  a-long.*\n(  a-long.*\n)+\(and 2,\d\d\d more"); self.assertLess(len(got["diff"]),65536)
+        with mock.patch.object(isolated,"WHOLE",50): self.assertIn("too large to be searched",isolated.kept("+x\n"*20)[1])
+    def test_what_is_stored_can_be_applied(self):
+        for work in ("echo help > new.py","printf 'one\\n\\n  \\n' > new.py","printf 'no end' > new.py","printf '\\n\\nx\\n' | cat - followup.py > n; mv n followup.py"):
+            with self.subTest(work):
+                a,got = self.job(work); self.assertEqual(a["outcome"],"passed"); self.git("checkout","-q","--detach",got["base"])
+                subprocess.run(["git","-C",str(self.repo),"apply","--index","-"],input=got["diff"].encode(),check=True,capture_output=True); self.assertEqual(self.git("write-tree"),self.git("rev-parse",got["commit"]+"^{tree}")); self.git("reset","-q","--hard"); self.git("checkout","-q","main")
+    # What follows needs Git where the job runs, and a sandbox has none. A link out of a job's folder is harmless there.
+    def test_a_link_never_leads_the_test_back_to_the_work(self):
+        for work,test in (("echo ign > .gitignore; echo help > ign; ln -s ../../tree/ign link","cat link"),("echo help > $HOME/ign; ln -s ../../home/ign link","cat link"),("echo help > ../ign; ln -s ../../ign link","cat link"),
+                ("echo ign > .gitignore; echo help > ign; ln -s $PWD/ign link; chmod 555 .","cat link"),("echo help > ../worker; ln -s ../../worker link","grep help link"),
+                ("rm ../worker; mkdir ../worker; echo help > ../worker/ign; ln -s ../../worker link","cat link/ign"),("echo help > ../worker-1; ln -s ../../worker-1 link","grep help link")):
+            with self.subTest(work): a,_ = self.job(work,["sh","-c",test]); self.assertIn("The test failed",a["evidence"]); self.assertEqual(len(self.git("worktree","list").splitlines()),1)
+    def test_a_job_that_changes_gits_settings_gains_nothing(self):
+        shared = "$(git rev-parse --git-common-dir)"; nested = "git init -q sub; cd sub; echo help > helper; git add .; git -c user.name=a -c user.email=a@example.invalid commit -qm x; cd .."
+        for work,test in ((f"mkdir -p {shared}/info; echo secretly > {shared}/info/exclude; echo help > secretly","cat secretly"),("git config core.excludesFile $PWD/list; echo secretly > list; echo help > secretly","cat secretly"),
+                (nested,"cat sub/helper"),(f"{nested}; printf '[submodule \"sub\"]\\npath = sub\\nurl = x\\nignore = all\\n' > .gitmodules","cat sub/helper"),
+                ("git update-index --skip-worktree followup.py; git update-index --assume-unchanged test_followup.py; echo help > followup.py","cat followup.py; grep help followup.py"),
+                ("git config filter.x.clean 'echo nothing'; echo '*.py filter=x' > .gitattributes; echo help > new.py","grep help new.py"),
+                (f"mkdir -p {shared}/info; echo '*.py -diff' > {shared}/info/attributes; echo help > new.py","grep help new.py"),
+                ("git config diff.x.binary true; git config diff.x.textconv 'echo nothing'; echo '*.py diff=x' > .gitattributes; echo help > new.py","grep help new.py"),
+                ("echo help > $HOME/helper; echo x > new","cat $HOME/helper"),("git rm -q --cached followup.py; echo help > .git-old; echo .git-old > .gitignore","cat .git-old")):
+            with self.subTest(work):
+                a,got = self.job(work,["sh","-c",test]); self.assertNotIn("Binary files",got["diff"])
+                # Either the test did not find it, or it is in the commit and everybody can read it.
+                if a["outcome"]=="passed": self.assertIn("+help",got["diff"].split("\n"))
+                else: self.assertIn("The test failed",a["evidence"])
+                if "sub" in work: self.assertIn("+Subproject commit",got["diff"])
+                shutil.rmtree(self.repo); self.repo = sample_work.make(self.repo)
+    def test_the_record_stands_on_what_the_job_started_from(self):
+        first = self.git("rev-parse","HEAD").strip(); me = "git -c user.name=a -c user.email=a@example.invalid commit -qm mine"
+        a,got = self.job(f"echo gone > brief; git add .; {me}; rm brief; echo x > new; git add -A; {me}; git replace -f HEAD HEAD~2"); self.assertEqual((a["outcome"],self.git("rev-parse",got["commit"]+"^").strip()),("passed",first)); self.assertEqual(self.git("rev-list","--count",got["commit"]).strip(),"2")
+        a,got = self.job(f"echo gone > brief; git add .; {me}; rm brief"); self.assertIn("no change",a["evidence"]); self.assertEqual((got["commit"],got["diff"]),(first,""))
+    def test_a_worker_killed_at_any_moment_of_moving_things_aside_is_cleaned_up_after(self):
+        code = """import os,subprocess,sys; from pathlib import Path; import isolated
+repo,home,spoil,steps = sys.argv[1],Path(sys.argv[2]),sys.argv[3],int(sys.argv[4]); real,went = Path.rename,[]
+(home/'worker').write_text(f'{os.getpid()} {isolated.birth(os.getpid())}'); subprocess.run(['sh','-c',spoil],cwd=home,check=True)
+def rename(a,b):
+    if len(went)==steps: os.kill(os.getpid(),9)
+    went.append(real(a,b)); assert isolated.tidy(repo)==[], 'A worker that lives was taken for dead'
+Path.rename = rename; isolated.set_aside(home,home/'test-1'); print('left',sorted(x.name.split('-')[0] for x in home.iterdir()),flush=True); os.kill(os.getpid(),9)"""
+        for spoil in ("true","echo '1 1' > worker","rm worker; mkdir worker; echo x > worker/x","echo '1 1' > worker-1"):
+            for steps in range(5):
+                with self.subTest((spoil,steps)):
+                    home = self.dir/f"{isolated.FOLDER}{self.id}"; home.mkdir(); self.git("worktree","add","-q","-B","atlas/x",str(home/"tree")); (home/"home").mkdir(); (home/"test-1").mkdir()
+                    r = subprocess.run([sys.executable,"-B","-c",code,str(self.repo),str(home),spoil,str(steps)],cwd=HERE,capture_output=True,text=True); self.assertEqual((r.returncode,r.stderr),(-9,""))
+                    if steps==4: self.assertIn("'test', 'worker']",r.stdout); self.assertFalse((home/"worker").exists())
+                    self.assertEqual(isolated.tidy(self.repo),["atlas/x"]); self.assertFalse(home.exists())
+    def test_a_mark_that_is_no_plain_file_is_not_read(self):
+        os.mkfifo(self.dir/"worker"); os.symlink("/proc/self/stat",self.dir/"worker-1"); self.assertIsNone(isolated.alive(self.dir))
+    def test_a_change_that_takes_too_long_to_search_is_a_recorded_failure(self):
+        slow = self.dir/"slow.py"; slow.write_text("import time; time.sleep(60)"); wait = mock.Mock(left=lambda:1.5); start = time.monotonic()
+        with mock.patch.object(isolated,"SEARCHER",[sys.executable,str(slow)]):
+            text,why = isolated.kept("+x\n",wait); self.assertEqual(text,"+x\n"); self.assertIn("could not be searched",why); self.assertLess(time.monotonic()-start,5)
+            with mock.patch.object(isolated,"SEARCH",.3): self.assertIn("could not be searched",isolated.kept("+x\n")[1])
+            wait.check.side_effect = isolated.Ended("gone")
+            with self.assertRaisesRegex(isolated.Ended,"gone"): isolated.kept("+x\n",wait)
+        with mock.patch.object(isolated,"SEARCHER",["false"]): self.assertIn("could not be searched",isolated.kept("+x\n")[1])
+    def test_a_change_made_of_key_marks_is_recorded_in_time(self):
+        self.api("tasks",id=self.id,title="x",max_seconds=20); self.start(sys.executable,"-c","open('k','w').write('-----BEGIN PRIVATE KEY-----\\n-----END PRIVATE KEY-----\\n'*36000)",test=["true"])
+        self.assertIn(self.attempts()[0]["outcome"],("passed","failed")); self.assertIn("BEGIN PRIVATE KEY",self.api(f"tasks/{self.id}/attempts/1/result")["diff"])
+    def test_names_that_look_like_secrets_still_fit(self):
+        a,got = self.job([sys.executable,"-c","for n in range(440): open(f'{n:03}a','w').write('x '*60); open(f'{n:03}b_token=a1b2c3d4','w')"]); self.assertEqual(a["outcome"],"failed"); self.assertIn("password, token or key",a["evidence"])
+        self.assertIn("880 files:\n  000a\n",got["diff"]); self.assertIn("this list is not whole",got["diff"]); self.assertNotIn("a1b2c3d4",got["diff"]); self.assertLess(len(got["diff"]),65536)
+        self.assertRegex(isolated.names("".join(f"diff --git a/{'d'*13000}{n} b/{'d'*13000}{n}\n" for n in range(2))),r"2 files:\n\(and 2 more")
+    def test_all_of_it_with_longer_commit_names(self):
+        with mock.patch.dict(os.environ,GIT_DEFAULT_HASH="sha256"): self.repo = sample_work.make(self.dir/(self.id+"-256"))
+        a,got = self.job("echo '* -diff' > .gitattributes; echo help > new.py; echo secretly > .gitignore; echo x > secretly",["sh","-c","cat new.py; ! cat secretly"]); self.assertEqual((a["outcome"],len(got["commit"])),("passed",64),got["log"]); self.assertIn("+help",got["diff"].split("\n"))
+    def test_files_arrive_and_are_recorded_byte_for_byte(self):
+        (self.repo/".gitattributes").write_text("*.txt text eol=crlf\n*.id ident\n"); (self.repo/"a.txt").write_bytes(b"one\ntwo\n"); (self.repo/"b.id").write_bytes(b"$Id$\n"); self.git("add","-A"); self.git("-c","user.name=a","-c","user.email=a@example.invalid","commit","-qm","rules")
+        a,got = self.job("grep -c two a.txt; printf 'three\\n' >> a.txt",["sh","-c","printf 'one\\ntwo\\nthree\\n' | cmp - a.txt"]); self.assertEqual(a["outcome"],"passed",got["log"]); self.assertEqual([l for l in got["diff"].split("\n") if l[:1] in tuple("+-")],["--- a/a.txt","+++ b/a.txt","+three"])
+
     def test_no_change_and_a_crash_are_failures(self):
         self.api("tasks",id=self.id,title="x")
         self.start("true",test=["true"]); self.start("sh","-c","echo x > new; exit 3",test=["true"],rev=3)
@@ -200,7 +304,7 @@ class Neighbours(unittest.TestCase):
     """Two workers on one repository. Git stops if it reads the other's worktree while that is half written."""
     HALF = "fatal: failed to read .git/worktrees/tree/commondir: Success"
     def ask(self,*args,errors):
-        said = [subprocess.CompletedProcess([],128 if e else 0,"" if e else "done",e) for e in errors]
+        said = [subprocess.CompletedProcess([],128 if e else 0,b"" if e else b"done",e.encode()) for e in errors]
         with mock.patch.object(isolated.subprocess,"run",side_effect=said) as run, mock.patch.object(isolated.time,"sleep"):
             try: return isolated.git("repo",*args),run.call_count
             except isolated.Ended as e: return str(e),run.call_count

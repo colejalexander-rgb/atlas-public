@@ -145,6 +145,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [OWN-03](process/specs/OWN-03.md) | A checker that follows the owner's words, tried by a second opinion | None, Cole agreed on 29 December |
 | [OWN-04](process/specs/OWN-04.md) | Ask for and read a second opinion on Atlas's page | None, Cole agreed on 29 December |
 | [BOX-01](process/specs/BOX-01.md) | Every agent's program, test and check runs in a throwaway container that shares nothing with the computer | Cole's decision of 30 December |
+| [BOX-02](process/specs/BOX-02.md) | A job is tested on its recorded commit alone, and its change shows every added and removed line whatever the job says about its files | Cole's approval of 31 December |
 | [GATE-01](process/specs/GATE-01.md) | A provider's program in the sandbox reaches that one provider through a gateway and nothing else, and never holds the sign-in. Only a stand-in provider is reachable until Cole says otherwise | Cole's request of 30 December |
 | [GATE-02](process/specs/GATE-02.md) | The real Claude Code program, at one pinned version, is rehearsed in the sandbox and through the gateway against a stand-in that plays Anthropic. No account or model, and nothing is switched on | Cole's choice of 30 December |
 | [GATE-03](process/specs/GATE-03.md) | Claude's own program may do one job for real: in the sandbox, through the gateway, started by hand, and only where the owner has put a subscription's sign-in and made one network. An ordinary paid key is refused. Codex and the loop stay off | Cole's choice of 30 December. Merged only with his written yes |
@@ -158,6 +159,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [FIN-09](process/specs/FIN-09.md) | What is left per day, the run rate and daily spending on the Finance page | FIN-04, FIN-08 |
 | [FIN-10](process/specs/FIN-10.md) | What came in, went out and was kept in each month, with the savings rate | FIN-08, FIN-09 |
 | [FIN-11](process/specs/FIN-11.md) | When each loan is paid off, what a larger payment changes, and the cash over 24 months with every loan in it until it is paid | FIN-02, FIN-03 |
+| [FIN-13](process/specs/FIN-13.md) | Adding, changing and removing a loan on the Finance page, with undo | FIN-07, FIN-11 |
 | [SUBS-01](process/specs/SUBS-01.md) | Which charges come again and again, which cost more than a year ago and which are easy to have forgotten, with the reason. The arithmetic | FIN-02, FIN-03, FIN-08 |
 | [SUBS-02](process/specs/SUBS-02.md) | Subscriptions, price rises and charges worth a look on the Finance page | FIN-09, SUBS-01 |
 | [JOB-07](process/specs/JOB-07.md) | Atlas fetches new job postings by itself from public job boards, off until the owner switches it on | JOB-03, JOB-06 |
