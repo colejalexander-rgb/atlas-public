@@ -42,10 +42,10 @@ def plan(first):
     return dict(hosts=hosts,allow=[tuple(a) for a in allow],most=most,key=key,reads=said.get("reads"),drops=drops,parent=parent,authority=authority)
 
 # What a request to Anthropic's messages may hold beside its tools and messages: the fields that only shape the answer, as its
-# published library named them on 30 December 2026. Not here on purpose: who is billed, and a conversation kept at the provider.
+# published library named them on 30 December 2026. Not here on purpose: who is billed, a conversation kept at the provider, and
+# other models to fall back on. speed is here for its ordinary value alone: the fast one is paid for apart from a subscription.
 KNOWN = frozenset("""model messages max_tokens system tools tool_choice stream metadata temperature top_p top_k stop_sequences thinking output_config
-    output_format context_management cache_control service_tier speed compaction diagnostics inference_geo fallbacks fallback_credit_token resumption
-    server_timeout_minutes""".split())
+    output_format context_management cache_control service_tier speed compaction diagnostics inference_geo resumption server_timeout_minutes""".split())
 def anthropic_messages(body):
     """Why a request to Anthropic's messages may not go out, or None. The provider can be asked to fetch an address, call another
     server or run a tool on its own side. Each of those is a way to another site, so a request may only bring tools that run in the sandbox."""
@@ -53,6 +53,7 @@ def anthropic_messages(body):
     if "container" in body: return "It asks the provider to run something on its side"
     for name in body:      # what is not known here is refused until someone has looked at what it asks for
         if name not in KNOWN: return f"It brings {str(name)[:40]!r}, which this gateway does not know"
+    if body.get("speed","standard")!="standard": return "It asks for a speed that is paid for apart"
     tools,messages = body.get("tools",[]),body.get("messages")
     if not isinstance(tools,list) or any(not isinstance(t,dict) or t.get("type","custom")!="custom" for t in tools): return "It brings a tool that does not run in the sandbox"
     if not isinstance(body.get("model"),str) or not MODEL.fullmatch(body["model"]) or not isinstance(messages,list): return "The request is not what this provider takes"
@@ -62,7 +63,11 @@ def anthropic_messages(body):
     return blocks(body.get("system",""),{"text"})
 # What a message may hold: words, pictures and documents as their own bytes, and what the program's own tools were asked and answered.
 # Not here on purpose: anything the provider's own tools did, a tool brought in or taken out inside a message, and a file kept at the provider.
-BLOCKS = frozenset("text image document search_result thinking redacted_thinking tool_use tool_result tool_reference compaction".split())
+# Each kind with the fields it may have. A field that is not here could bring in what the kind itself may not: a summary can list tools, for one.
+FIELDS = {kind:frozenset(("type "+fields).split()) for kind,fields in dict(text="text cache_control citations",image="source cache_control",document="source cache_control citations context title",
+    search_result="content source title cache_control citations",thinking="thinking signature",redacted_thinking="data",tool_use="id name input cache_control caller",
+    tool_result="tool_use_id content is_error cache_control",tool_reference="tool_name cache_control",compaction="content encrypted_content signature cache_control").items()}
+BLOCKS = frozenset(FIELDS)
 INSIDE = {"tool_result":{"text","image","document","search_result","tool_reference"},"search_result":{"text"}}
 def blocks(content,kinds):
     """Why the parts of a message may not go out, or None. What a tool was asked is the program's own business and is not looked into."""
@@ -71,9 +76,10 @@ def blocks(content,kinds):
     for b in content:
         kind = b.get("type") if isinstance(b,dict) else None
         if not isinstance(kind,str) or kind not in kinds: return f"A message holds {str(kind)[:40]!r}, which this gateway does not know"
+        if more := set(b)-FIELDS[kind]: return f"A message holds {kind} with {str(sorted(more,key=str)[0])[:40]!r}, which this gateway does not know"
         if kind in ("image","document"):
             source = b.get("source")
-            if not (isinstance(source,dict) and source.get("type") in (("base64",) if kind=="image" else ("base64","text","content"))): return "It points the provider to an address or a stored file"
+            if not (isinstance(source,dict) and source.get("type") in (("base64",) if kind=="image" else ("base64","text","content")) and not set(source)-{"type","data","media_type","content"}): return "It points the provider to an address or a stored file"
             if source["type"]=="content" and (why := blocks(source.get("content"),{"text","image"})): return why
         elif kind in INSIDE and "content" in b and (why := blocks(b["content"],INSIDE[kind])): return why
     return None
@@ -96,7 +102,7 @@ class Keeper:
                None if self.fits(method,path) else "Atlas lets only the provider's own requests through")
         line = dict(n=self.n,method=method[:10],host=host[:260],path=path[:200])
         if why: return self.no(m["id"],line,why,429 if self.n>self.plan["most"] else 403)
-        drop = [h for h in (m.get("headers") or {}) if isinstance(h,str) and self.plan["drops"].fullmatch(h.lower())]
+        drop = [h for h in (m.get("headers") or {}) if isinstance(h,str) and self.plan["drops"].fullmatch(re.sub("[_.]","-",h.lower()))]      # the proxy takes - _ and . in a name as one, and so may a provider
         if len(drop)>100: return self.no(m["id"],line,"The request is not what this provider takes")
         if self.plan["reads"] and method=="POST": self.open[m["id"]] = (line,drop); return dict(t="verdict",id=m["id"],action="need_body",max=BODY),None
         return self.yes(m["id"],line,drop)

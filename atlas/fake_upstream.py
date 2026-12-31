@@ -26,7 +26,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
         sent = self.headers.get_all("authorization") or []
         real = sent==["Bearer "+os.environ["ATLAS_FAKE_KEY"]]
         say(request=self.command,host=self.headers.get("host"),path=self.path,sign_in="real" if real else "other" if sent else "none",size=len(body),
-            others=sorted(h.lower() for h in self.headers if h.lower() in ("x-api-key","cookie","proxy-authorization") or h.lower().startswith("anthropic-")))
+            others=sorted(h.lower() for h in self.headers if h.lower() in ("x-api-key","cookie","proxy-authorization") or h.lower().startswith("anthropic")))
         out = json.dumps(dict(said="pong") if real else dict(error="This sign-in is not known")).encode()
         self.send_response(200 if real else 401); self.send_header("content-type","application/json"); self.send_header("content-length",str(len(out))); self.send_header("set-cookie","session=from-the-provider")
         self.end_headers(); self.wfile.write(out)
