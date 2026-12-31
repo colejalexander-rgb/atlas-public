@@ -9,7 +9,7 @@ from test_job_search import one, own
 
 PLANTS = "Seedlings, compost and pruning. Labelled seed trays, planting and a greenhouse with ferns and roses."
 def talk(day,**more): return dict(dict(day=day,time="10:00",kind="video",minutes=45,who="Ms Fern",where="A link",notes=""),**more)
-def offer(**more): return dict(dict(pay=66000,per="year",hours=40,extra=0,costs=140,share=75,start="",answer_by="",notes=""),**more)
+def offer(**more): return dict(dict(pay=66000,per="year",hours=40,extra=0,costs=140,share=75,start="",answer_by="",accepted=False,notes=""),**more)
 class Talks(ApiCase):
     begin,send,finish,about,decide,undo = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide","undo"))
     def hold(self,**records): self.send(records); self.finish()
@@ -43,6 +43,17 @@ class Talks(ApiCase):
         self.applied(1,2); self.save(1,[talk(self.day(1))]); s = self.today()["steps"]; self.assertEqual(("soon",1),(s[0]["kind"],s[0]["days"]))
         self.clock += 2*86400; s = self.today()["steps"]; self.assertEqual(("after",-1,"interview"),(s[0]["kind"],s[0]["days"],s[0]["status"])); past = self.page(1)["talks"][0]; self.save(1,[dict(past,notes="Went well")]); self.assertEqual(("interview","Follow up",self.day(7)),self.stands(1)); self.assertNotIn("after",[x["kind"] for x in self.today()["steps"]])
         self.save(1,[past],offer(answer_by=self.day(1))); self.clock += 2*86400; s = self.today()["steps"]; self.assertEqual([("late","Answer the offer")],[(x["kind"],x["next_action"]) for x in s if x["id"]==id(1)],"An offer can be late")
+    def test_undo_brings_back_a_step_of_atlas(self):
+        """TALK-3. A step that Atlas set is known as its own after Undo."""
+        self.applied(1); self.save(1,[talk(self.day(3))]); self.save(1,[talk(self.day(5))]); self.undo(1); self.assertEqual(self.day(3),self.stands(1)[2]); self.assertEqual(0,self.save(1,[talk(self.day(8))])["kept_step"]); self.assertEqual(self.day(8),self.stands(1)[2])
+        self.save(1,[talk(self.day(8))],offer()); self.undo(1); self.assertEqual("offer",self.save(1,[talk(self.day(8))],offer()) and self.stands(1)[0]); self.assertEqual("Answer the offer",self.stands(1)[1])
+    def test_an_old_follow_up(self):
+        self.applied(1); self.clock += 15*86400; self.save(1,[talk(self.day(-1))]); self.assertEqual(("Follow up",self.day(7)),self.stands(1)[1:])
+        self.save(1,[talk(self.day(0),time="09:00")],time="08:00"); self.assertEqual(self.day(0),self.stands(1)[2]); self.save(1,[talk(self.day(0),time="09:00",notes="Went well")],time="11:00"); self.assertEqual(("Follow up",self.day(7)),self.stands(1)[1:])
+    def test_accepted(self):
+        """TALK-9."""
+        self.applied(1,2); self.save(1,[],offer(answer_by=self.day(2))); self.save(1,[],offer(accepted=True)); self.assertEqual(("offer","First day",None),self.stands(1)); at = lambda:[x["kind"] for x in self.today()["steps"] if x["id"]==id(1)]; self.assertEqual([],at())
+        self.assertEqual([],self.page(2)["others"]); self.save(1,[],offer(accepted=True,start=self.day(3))); self.assertEqual(("First day",self.day(3)),self.stands(1)[1:]); self.assertEqual(["soon"],at()); self.clock += 5*86400; self.assertEqual([],at()); self.save(1,[],offer()); self.assertEqual(("Answer the offer",None),self.stands(1)[1:])
     def test_only_an_application(self):
         self.hold(postings=many(1,2)); self.decide(1,status="shortlisted"); self.assertIn("applied first",self.save(1,[talk(self.day(3))],code=409)["detail"]); self.save(2,[talk(self.day(3))],code=409)
         self.decide(1,status="applied"); self.decide(1,status="rejected",next_action="",next_action_at=""); self.save(1,[talk(self.day(3))]); self.assertEqual(("rejected",None,None),self.stands(1)); self.get("owner",f"job-search/talks/postings/nothing?day={self.day()}",404)
@@ -68,6 +79,10 @@ class Talks(ApiCase):
     def test_on_a_repeat(self):
         """The interviews stand with the decision, whichever copy is shown."""
         self.applied(1); self.save(1,[talk(self.day(3))]); self.send(dict(postings=[*many(2),one(1,duplicate_of=id(2))]),name="b"); self.finish(name="b",update=True); self.assertEqual(1,len(self.page(2)["talks"])); self.save(2,[talk(self.day(3)),talk(self.day(4))]); self.assertEqual(1,self.sql("SELECT count(*) FROM job_talks")[0][0])
+        self.save(2,[],offer()); self.applied_again()
+    def applied_again(self):
+        """Two copies with an offer each are one job, and never the rival of itself."""
+        self.sql("INSERT INTO job_decisions(id,status,updated_at) VALUES(?,?,?)",id(2),"offer","2026-12-28T00:00:00+00:00"); self.sql("INSERT INTO job_talks VALUES(?,1,?,'[]',0)",id(2),json.dumps(dict(talks=[],offer=offer()))); self.assertEqual([],self.page(2)["others"])
     def test_private(self):
         """TALK-10 and 11."""
         self.applied(1); d = self.page(1); body = dict(posting=id(1),version=d["version"],revision=0,day=self.day(),told=json.dumps(dict(talks=[talk(self.day(1),who="Zebra",notes="Giraffe")],offer=offer(notes="Okapi"))))

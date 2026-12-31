@@ -168,10 +168,10 @@ const jobNext=()=>{jobFocus();if(jobDay.getBoundingClientRect?.().top<0)jobDay.s
 function jobShows(id){if(jobs.shown!==id){jobs.shown=id;jobs.fresh=Date.now()}}
 const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
 // One press at a time. It ends when Atlas has said what it holds now.
-async function doJob(p,change,done,undo){
+async function doJob(p,change,done,undo,draft){
  if(undo?jobs.busy:jobEarly())return
  const current=session,name='“'+clipped(p.title)+'”';jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
- const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,notes:p.decision?.notes||''};let told=null
+ const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,draft,notes:p.decision?.notes||''};let told=null
  try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
  catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
  if(current!==session)return
@@ -186,7 +186,7 @@ async function settleJob(){
  const c=d?.change,now=c?.decision;jobs.settle=null
  if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
  jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
- if(s.change?.note)delete applying.own?.get(s.id)?.note      // the next follow-up starts from the wording again
+ if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
  else{jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}

@@ -35,6 +35,7 @@ class Offer(Part):
     share:Annotated[int|float,Field(ge=1,le=100)]=75       # percent that is left after tax, as the owner sees it
     start:Day=""
     answer_by:Day=""
+    accepted:bool=False
     notes:Short(4000)=""
 class Told(Part):
     talks:list[Talk]=Field(max_length=12)
@@ -56,6 +57,7 @@ class Save(Request):
     version:str=Field(min_length=1,max_length=64)            # of the decision that the page showed
     revision:int=Field(ge=0,strict=True)
     day:Annotated[str,Field(pattern=r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')]      # the owner's own date
+    time:Annotated[str,Field(pattern=r'^([01][0-9]|2[0-3]):[0-5][0-9]$')]="00:00"      # and clock, so that an interview of this morning is over
     told:str=Field(max_length=200_000)                       # Told as JSON text. The request log keeps its digest only
     digested:ClassVar=("posting","version","told")
 class SaveReady(Request):
@@ -64,12 +66,12 @@ class SaveReady(Request):
     digested:ClassVar=("ready",)
 
 def tables(c):
-    # step: the next step this module set last, as [text, day], or null. job_day.py reads it too.
-    c.execute("CREATE TABLE IF NOT EXISTS job_talks(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL, step TEXT, saved REAL NOT NULL)")
+    # steps: the next steps this module has set, each [text, day], because Undo can bring an earlier one back. job_day.py reads them too.
+    c.execute("CREATE TABLE IF NOT EXISTS job_talks(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL, steps TEXT NOT NULL, saved REAL NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS job_ready(one INTEGER PRIMARY KEY CHECK(one=1), revision INTEGER NOT NULL, data TEXT NOT NULL, saved REAL NOT NULL)")
 def held(c,id):
-    row = c.execute("SELECT revision,data,step FROM job_talks WHERE id=?",(id,)).fetchone()
-    return (row[0],json.loads(row[1]),row[2] and json.loads(row[2])) if row else (0,dict(talks=[],offer=None),None)
+    row = c.execute("SELECT revision,data,steps FROM job_talks WHERE id=?",(id,)).fetchone()
+    return (row[0],json.loads(row[1]),json.loads(row[2])) if row else (0,dict(talks=[],offer=None),[])
 def ready(c):
     row = c.execute("SELECT revision,data FROM job_ready").fetchone()
     return dict(revision=row[0],**json.loads(row[1])) if row else dict(revision=0,**FIRST)
@@ -98,10 +100,10 @@ def worth(offer):
 def order(talk): return talk["day"],talk["time"] or "24"
 def clock(time):
     hour,minute = map(int,time.split(":")); return f"{hour%12 or 12}:{minute:02} {'PM' if hour>11 else 'AM'}"
-def next_step(told,was,today):
+def next_step(told,was,today,time):
     """[text, day] for the decision, or None when nothing here asks for one."""
-    if offer := told["offer"]: return ["Answer the offer",offer["answer_by"] or None]
-    ahead = next((t for t in told["talks"] if t["day"]>=today.isoformat()),None)
+    if offer := told["offer"]: return ["First day",offer["start"] or None] if offer["accepted"] else ["Answer the offer",offer["answer_by"] or None]
+    ahead = next((t for t in told["talks"] if order(t)>=(today.isoformat(),time)),None)
     if ahead: return [("Phone screen" if ahead["kind"]=="phone" else "Interview")+(f" at {clock(ahead['time'])}" if ahead["time"] else ""),ahead["day"]]
     return ["Follow up",(today+timedelta(days=7)).isoformat()] if was or told["talks"] else None
 def stage(status,told):
@@ -118,20 +120,22 @@ def asked(settings,title,text,resume,stories):
     return [dict(skill=t,has=job_apply.named(has,t) if has else None,stories=[x["title"] for x in stories if x["text"] and scoring.has(f"{x['title']}\n{x['text']}",t)]) for t in found[:12]]
 def others(c,on,day):
     """The owner's other offers and interviews that are still open."""
-    found = []
-    for id,data in c.execute("SELECT id,data FROM job_talks WHERE id<>?",(on,)).fetchall():
+    found,seen = [],{job_store.lead(c,on)}
+    for id,data in c.execute("SELECT id,data FROM job_talks ORDER BY saved DESC").fetchall():
         d = job_store.held(c,"decisions",id); told = json.loads(data); p = d and d["status"] in OPEN and job_store.held(c,"postings",job_store.lead(c,id))
+        if not p or p["id"] in seen: continue
+        seen.add(p["id"])      # a job has one line, however many of its copies have an offer
         ahead = next((t for t in told["talks"] if t["day"]>=day),None)
-        if not p or not told["offer"] and not ahead: continue
-        offer = told["offer"] and dict(told["offer"],**dict(zip(("yearly","monthly"),worth(told["offer"]))))
-        found.append(dict(id=p["id"],title=p["title"],company=p["company"],offer=offer,talk=ahead and {k:ahead[k] for k in ("day","time","kind")}))
+        offer = told["offer"] and not told["offer"]["accepted"] and dict(told["offer"],**dict(zip(("yearly","monthly"),worth(told["offer"]))))
+        if not offer and not ahead: continue
+        found.append(dict(id=p["id"],title=p["title"],company=p["company"],offer=offer or None,talk=ahead and {k:ahead[k] for k in ("day","time","kind")}))
     return sorted(found,key=lambda o:(not o["offer"],(o["talk"] or {}).get("day",""),o["id"]))
 
 @router.get("/postings/{id}")
 def one(id:str,day:date,authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        p = job_list.listed(c,id); s = job_decisions.standing(c,p); revision,told,step = held(c,s["on"]); mine = ready(c)
+        p = job_list.listed(c,id); s = job_decisions.standing(c,p); revision,told,_ = held(c,s["on"]); mine = ready(c)
         row = job_store.held(c,"postings",p["id"]); copy = job_apply.copy_of(c,s["decision"])
         text = c.execute("SELECT text FROM job_texts WHERE digest=?",(row["text"],)).fetchone()
         _,settings,_ = job_store.saved(c); r = job_day.facts(c)[p["id"]]
@@ -150,18 +154,18 @@ def save(req:Save,authorization:str|None=Header(None)):
         if abs(today-datetime.fromtimestamp(core.now(),timezone.utc).date())>timedelta(days=1): fail(422,"Nothing was saved. The day on this device is not today's")
         p,s = job_decisions.current(c,req); on,was = s["on"],s["decision"]
         if not was or was["status"] not in SENT: fail(409,"Nothing was saved. Mark the job as applied first")
-        revision,before,set_last = held(c,on)
+        revision,before,ours = held(c,on)
         if revision!=req.revision: fail(409,"The interviews were changed elsewhere")
-        step,row,left = next_step(told,before["talks"] or before["offer"],today),dict(was,status=stage(was["status"],told)),0
+        step,row,left = next_step(told,before["talks"] or before["offer"],today,req.time),dict(was,status=stage(was["status"],told)),0
         now = [was["next_action"],was["next_action_at"]]
-        if was["status"] not in OPEN or not step: step = set_last
-        elif now[0] in (None,"","Follow up") or now==set_last:
-            # A follow-up that is set already keeps its day.
-            if step[0]!="Follow up" or now[0]!="Follow up": row["next_action"],row["next_action_at"] = step
-            step = [row["next_action"],row["next_action_at"]]
-        else: left,step = int(now!=step),set_last if now!=step else step
+        if was["status"] in OPEN and step:
+            if now[0] in (None,"","Follow up") or now in ours:
+                # A follow-up that is set for a day to come keeps it.
+                if not step[0]==now[0]=="Follow up" or (now[1] or "")<today.isoformat(): row["next_action"],row["next_action_at"] = step
+                at = [row["next_action"],row["next_action_at"]]; ours = [*(o for o in ours if o!=at),at][-50:]
+            else: left = int(now!=step)
         if row!=was: job_decisions.keep(c,on,[was["status"],row["status"],*(["next"] if (row["next_action"],row["next_action_at"])!=(was["next_action"],was["next_action_at"]) else [])],[("decisions",on,dict(row,updated_at=job_store.moment()))])
-        c.execute("INSERT OR REPLACE INTO job_talks VALUES(?,?,?,?,?)",(on,revision+1,json.dumps(told),step and json.dumps(step),core.now()))
+        c.execute("INSERT OR REPLACE INTO job_talks VALUES(?,?,?,?,?)",(on,revision+1,json.dumps(told),json.dumps(ours),core.now()))
         return dict(revision=revision+1,moved=int(row["status"]!=was["status"]),kept_step=left)
     return mutate(authorization,"owner","job-search:talks",req,op)
 @router.post("/ready")

@@ -11,7 +11,7 @@ function applyBox(){if(!applying.box){applying.box=el('div','');applying.box.cla
 async function openApply(id){
  const from=jobs.view==='apply'?applying.from:jobs.view
  if(applying.id!==id)Object.assign(applying,{id,data:null,seen:'',open:false})
- applying.from=from;if(jobs.view==='all')applying.back=jobs.from
+ applying.from=from;talking.money=null;if(jobs.view==='all')applying.back=jobs.from
  applyBox();if(!applying.data)applying.box.replaceChildren(applyBack(),jobTitle('Reading the posting…'));turnJobs('apply');jobFocus()
 }
 const applyBack=()=>jobButton('Back',()=>{if(applying.from==='all')showJob(applying.id);else{turnJobs(applying.from||'today');jobFocus()}},'apply back')
@@ -21,7 +21,7 @@ async function loadApply(){
   const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return
   if(applySentOff(d.decision)){d.talk=await talkRead(id);if(old())return}
   if(jobs.told.unread)applySay('')
-  const seen=JSON.stringify(d);if(seen===applying.seen)return
+  const seen=JSON.stringify([today(),d]);if(seen===applying.seen)return
   applying.data=d;applying.seen=seen;drawApply()
  }catch(e){
   if(old())return
@@ -44,7 +44,7 @@ function drawApply(){
  const sent=applySentOff(d.decision),two=el('div',''),place=el('p',jobMeta(d));two.className='applytwo'
  two.append(...(sent?applySent(d):applySteps(d)),applyAnswers(d))
  applying.box.replaceChildren(applyBack(),jobTitle((sent?'Your application: ':'Apply: ')+d.title),place,two)
- if(held||applying.form?.box.contains(on)||talking.form?.box.contains(on)){const to=on.isConnected&&applying.box.contains(on)?on:[...applying.box.querySelectorAll('button,input,select,textarea,summary,h3')].find(n=>n.key===held)||applying.box.querySelector('.jobtitle');to.focus({preventScroll:true});if(mark&&to.setSelectionRange)to.setSelectionRange(...mark)}
+ if(held||applying.form?.box.contains(on)||talkHeld()?.box.contains(on)){const to=on.isConnected&&applying.box.contains(on)?on:[...applying.box.querySelectorAll('button,input,select,textarea,summary,h3')].find(n=>n.key===held)||applying.box.querySelector('.jobtitle');to.focus({preventScroll:true});if(mark&&to.setSelectionRange)to.setSelectionRange(...mark)}
 }
 const UNNAMED='\u0000other'
 function applySteps(d){
@@ -74,10 +74,10 @@ function applySteps(d){
 }
 function applySent(d){
  const n=d.decision,open=['applied','recruiter_screen','interview','offer'].includes(n.status),out=talkParts(d)
- if(open&&!d.talk?.offer&&!d.talk?.talks.some(t=>t.day>=today())){
+ if(open&&!d.talk?.offer&&!d.talk?.talks.some(t=>!talkOver(t))){
   const box=el('textarea',''),label=el('label','Follow-up note'),own=applyOwn(),fill={title:flat(d.copy?.title||d.title),company:flat(d.copy?.company||d.company),day:n.applied_at?dayOf(n.applied_at):''}
   box.className='field';box.rows=9;box.key='note';box.value=own.note??(n.applied_at?d.note:d.note.replace(/ on \{day\}/g,'')).replace(/\{(title|company|day)\}/g,(_,k)=>fill[k]);box.oninput=()=>{own.note=box.value};label.append(box)
-  const went=jobButton('I sent the note',()=>{const day=inWeek();return doJob(d,{note:'Sent a follow-up.',day:today(),next_action:'Follow up',next_action_at:day},'Noted. The next follow-up is on '+dayOf(day+'T12:00')+'.')},'note sent'),copy=jobButton('Copy the note',()=>applyCopy(box.value,box,'The note'),'copy note');copy.className='solid'
+  const went=jobButton('I sent the note',()=>{const day=inWeek();return doJob(d,{note:'Sent a follow-up.',day:today(),next_action:'Follow up',next_action_at:day},'Noted. The next follow-up is on '+dayOf(day+'T12:00')+'.',null,'note')},'note sent'),copy=jobButton('Copy the note',()=>applyCopy(box.value,box,'The note'),'copy note');copy.className='solid'
   out.push(applyPart('Follow up',el('p',n.next_action?'Your next step: '+n.next_action+(n.next_action_at?' on '+dayOf(n.next_action_at.slice(0,10)+'T12:00'):'')+'.':'No next step is set.'),label,el('p','Atlas sends nothing. Copy it into your own mail.'),jobRowOf(copy,went)))
  }
  const kept=el('details',''),s=el('summary','The posting as it read when you applied'),c=d.copy;s.key='kept';kept.open=applying.open;kept.ontoggle=()=>{applying.open=kept.open}
