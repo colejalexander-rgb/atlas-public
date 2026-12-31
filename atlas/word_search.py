@@ -1,0 +1,141 @@
+"""LinkedIn and Indeed, searched by words through JobSpy. JOB-10. Off unless ATLAS_JOBSPY=on beside ATLAS_JOB_FETCH=on.
+
+JobSpy is outside code that makes its own requests, so it runs in a program of its own, word_search_child.py, which
+gets nothing of Atlas's: not its settings, not its sign-ins. Here are the limits, whose turn it is, and what a found row
+means as a posting. job_fetch.py judges and keeps it like any other. A search by words never shows what has gone.
+"""
+import json, math, os, re, subprocess, sys, threading
+from pathlib import Path
+import core, job_sources as sources
+from adapters.jobsearch import posting
+from adapters.jobsearch.posting import REMOTE, Job
+from job_sources import Gone, Limit, Refused, Trouble, word
+
+# The names the older app gives these sites, so that both apps give a posting the same ID.
+SITES = {"jobspy-linkedin":"linkedin","jobspy-indeed":"indeed"}
+LABELS = {"jobspy-linkedin":"LinkedIn","jobspy-indeed":"Indeed"}
+GAP = 20*3600                     # seconds between two runs that ask a site: about once a day
+REST = 86400                      # seconds a site is left alone after it refused, whatever wait it names
+PAUSE = dict(linkedin=5.0,indeed=3.0)      # seconds between two requests
+MOST = dict(linkedin=80,indeed=60)         # requests in one run
+RESULTS = dict(linkedin=50,indeed=100)     # postings of one search, whatever the owner's list says
+TIME = 720                        # seconds for one site in one run
+ANSWER = 300                      # seconds for one search. Its pages each have a pause
+LINE = 24<<20                     # bytes in one answer of the program
+OVERLAP = 24                      # hours asked for again, so that nothing falls between two searches
+CHILD = [sys.executable,"-I","-B",str(Path(__file__).with_name("word_search_child.py"))]
+NEEDED = ("PATH","SYSTEMROOT","TEMP","TMP")      # all that the program gets of Atlas's surroundings
+WHY = dict(refused=sources.SLOWED,limit="needs more requests than one run allows",moved="sent Atlas to another address",gone="sent Atlas to another address",
+    unreachable="could not be reached",unreadable="answer not readable",missing="JobSpy is not installed")
+YEAR = dict(yearly=1,monthly=12,weekly=52,daily=260,hourly=2080)
+EACH = dict(monthly=" a month",weekly=" a week",daily=" a day",hourly=" an hour")
+
+def allowed(): return os.environ.get("ATLAS_JOBSPY")=="on"
+def planned(searches):
+    """[(name shown, site, its settings)] as in job_fetch, with only the searches meant for that site."""
+    cfg = searches.get("jobspy") if allowed() else None
+    if not cfg: return []
+    out = []
+    for site,name in SITES.items():
+        mine = [dict(s,results=min(s["results_wanted"] or cfg["results_wanted"],RESULTS[name]),hours=s["hours_old"] or cfg["hours_old"]) for s in cfg["searches"] if name in (s["sites"] or cfg["sites"])]
+        if mine: out.append((LABELS[site],site,dict(searches=mine)))
+    return out
+def key(s): return core.digest(json.dumps([s["term"],s["remote"],s["location"],s["distance"]]))[:16]
+
+class Program:
+    """JobSpy, running apart for one site in one run."""
+    def __init__(self,site,web):
+        self.site,self.name,self.web,self.asked,self.over = site,SITES[site],web,0,None
+        seconds = min(TIME,web.until-sources.time.monotonic())
+        env = {k:v for k in NEEDED if (v := os.environ.get(k))}
+        try: self.run = subprocess.Popen(CHILD,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={**env,"OPENBLAS_NUM_THREADS":"1"},cwd=Path(__file__).parent)
+        except OSError: raise Trouble("JobSpy could not be started") from None
+        try: said = self.ask(dict(site=self.name,gap=PAUSE[self.name],most=min(MOST[self.name],sources.MOST_RUN-web.run),seconds=seconds))
+        except Trouble: self.close(); raise
+        if said["end"]!="ok": self.close(); raise Trouble(WHY.get(said["end"],WHY["unreadable"]))
+    def ask(self,task):
+        """The program's answer to one task. One that takes too long or says too much ends the program."""
+        timer = threading.Timer(ANSWER,self.run.kill); timer.start()
+        try:
+            self.run.stdin.write(json.dumps(task).encode()+b"\n"); self.run.stdin.flush()
+            line = self.run.stdout.readline(LINE)
+            said = json.loads(line) if line.endswith(b"\n") else None
+        except (OSError,ValueError,RecursionError): said = None
+        finally: timer.cancel()
+        if not isinstance(said,dict) or not isinstance(said.get("end"),str):
+            # What it asked is unknown, so the site counts as asked.
+            self.over = "unreadable"; self.count(self.asked+1); self.close(); raise Trouble("JobSpy stopped without an answer")
+        self.over = said.get("over"); self.count(said.get("asked",0))
+        if self.over=="refused": self.web.asked[self.site] = REST
+        return said
+    def count(self,asked):
+        self.web.source += asked-self.asked; self.web.run += asked-self.asked; self.asked = asked
+    def close(self):
+        self.run.kill(); self.run.wait()
+        for pipe in (self.run.stdin,self.run.stdout):
+            try: pipe.close()
+            except OSError: pass      # what was still to be written to a stopped program
+    def full(self,job):
+        """The posting with its full text."""
+        if self.over: raise (Refused if self.over=="refused" else Limit)(WHY.get(self.over,WHY["unreadable"]))
+        try: said = self.ask(dict(full=job.external_id.removeprefix("li-")))
+        except Trouble as error: raise Limit(str(error)) from None
+        if said["end"]=="gone": raise Gone(WHY["gone"])
+        if said["end"]=="unreadable": raise ValueError
+        if said["end"]!="ok": self.over = said["end"]; return self.full(job)      # says why, and nothing more is asked
+        text,pay = sources.plain(said["job"]["description"]),paid(said["job"])
+        if not text: raise ValueError
+        return Job(**{**{k:v for k,v in vars(job).items() if k!="cut"},**pay,"description":text})
+
+class Found:
+    """The postings of one site, search by search, so that those of one are read in full before the next is asked. After
+    the last one, `cut` says why it stopped early, or None."""
+    def __init__(self,site,cfg,web,home,details):
+        self.site,self.cfg,self.web,self.home,self.details,self.cut,self.program = site,cfg,web,home,details,None,None
+    def full(self,job): return self.program.full(job)
+    def __iter__(self):
+        if self.site in self.web.slow: raise Trouble(sources.SLOWED)
+        tried,whole = self.cfg["tried"],self.cfg["whole"]
+        self.program,read,failed = Program(self.site,self.web),False,0
+        try:
+            # The search that waited longest comes first, so that a refusal or a limit never leaves the same ones out.
+            for s in sorted(self.cfg["searches"],key=lambda s:tried.get(key(s),0)):
+                begun,k = core.now(),key(s)
+                hours = min(s["hours"],math.ceil(max(0,begun-whole[k])/3600)+OVERLAP) if k in whole else s["hours"]
+                tried[k] = begun
+                try: said = self.program.ask({**{n:s[n] for n in ("term","remote","location","distance","results")},"hours":hours})
+                except Trouble as error: self.cut = str(error); break
+                rows = said.get("jobs") if isinstance(said.get("jobs"),list) else []
+                self.web.bad += said.get("left",0)
+                for row in rows[:s["results"]]:
+                    with self.web.one():
+                        job = made(self.site,row,s,self.home)
+                        if not job.description and self.site=="jobspy-linkedin": self.details[job.id] = None
+                        yield job
+                end = said["end"] if said["end"]!="ok" else self.program.over      # also refused while a posting of this search was read in full
+                read = read or not end or bool(rows)
+                if not end: whole[k],failed = begun,0; continue
+                self.cut,failed = WHY.get(end,WHY["unreadable"]),failed+1
+                if self.program.over or end=="unreachable" or failed==2: break
+            if not read: raise Trouble(self.cut)
+        finally: self.program.close()
+
+def paid(row):
+    """Pay for a year, whatever the site pays by. Another currency is no pay that the rules can judge."""
+    by,low,high = row.get("interval"),sources.number(row.get("min_amount")),sources.number(row.get("max_amount"))
+    if by not in YEAR or row.get("currency") not in ("USD",None) or not (low or high): return {}
+    # A yearly amount under 1,000 is thousands or a mistake. The rules read the posting's own text then.
+    if by=="yearly" and (low or high)<1000: return {}
+    each = lambda v:f"${v:,.2f}".removesuffix(".00")
+    said = f"{each(low)}-{each(high)}" if low and high and low!=high else each(low or high)
+    return dict(salary_min=low and low*YEAR[by],salary_max=high and high*YEAR[by],salary_text=said+EACH.get(by,""))
+def link(v): return v if word(v).startswith("https://") and len(v)<=sources.URL else ""
+def made(site,row,s,home):
+    """A row of JobSpy as the older app reads it."""
+    id = word(row.get("id"))
+    if not re.fullmatch(r"li-\d{1,30}" if site=="jobspy-linkedin" else r"in-[0-9a-zA-Z]{1,60}",id): raise ValueError
+    where = s["remote"] and s["location"]
+    job = Job(site,id,word(row.get("company")),word(row.get("title")),link(row.get("job_url_direct")) or link(row.get("job_url")),word(row.get("location")),sources.plain(row.get("description")),
+        sources.moment(row.get("date_posted")),REMOTE if row.get("is_remote") is True else None,home_search=bool(where) and home in posting.loose_states(where),**paid(row))
+    if not job.title.strip(): raise ValueError
+    return sources.known(job)

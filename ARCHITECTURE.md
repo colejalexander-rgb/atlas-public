@@ -43,7 +43,7 @@ The owner's chat is the one part that can reach an AI service, and it is off unt
 
 The owner's Burble settings and drop zone list are the fourth, kept by atlas/burble.py. atlas/burble_weather.py can also ask outside the home. It asks two public weather services and is off unless `ATLAS_BURBLE_WEATHER=on`. atlas/compose.yaml passes that on, empty unless the owner sets it. burble/weather.js scores that weather inside the page, and the page asks for it only when it is opened, when a setting is saved or when the owner presses the button.
 
-atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). It is off unless `ATLAS_JOB_FETCH=on`.
+atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). It is off unless `ATLAS_JOB_FETCH=on`. With `ATLAS_JOBSPY=on` as well, atlas/word_search.py also searches LinkedIn and Indeed ([JOB-10](process/specs/JOB-10.md)). JobSpy, the outside code that reads them, runs in a program of its own, atlas/word_search_child.py, which gets none of Atlas's settings or sign-ins and has one way out: that site alone, at a set pace. It still runs as the same user as Atlas, so it is kept apart, not locked in.
 
 ## Installed programs nobody has inspected
 

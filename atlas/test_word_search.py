@@ -1,0 +1,194 @@
+"""JOB-10: LinkedIn and Indeed through JobSpy. The real JobSpy runs in its own program against pretend sites. Every search,
+posting and employer is made up, and nothing reaches the network."""
+import hashlib, json, os, sys, tempfile, unittest
+from pathlib import Path
+from unittest.mock import patch
+import test_job_fetch as fetching      # first, as it loads the app
+import job_fetch, job_records, job_search_import as imp, word_search as words
+from test_job_fetch import PACK, only
+
+# Runs in place of word_search_child.py: the same program, with JobSpy's last step to the network replaced.
+PRETEND = '''
+import json, os, sys, urllib.parse
+folder,atlas = sys.argv[1:3]
+sys.path.insert(0,atlas)
+import requests, requests.adapters, time, word_search_child as child
+plan = json.load(open(folder+"/plan.json",encoding="utf-8"))
+def answer(self,request,**more):
+    seen = dict(method=request.method,url=request.url,headers=dict(request.headers),body=json.loads(request.body)["query"] if request.body else "",env=sorted(os.environ),proxies=dict(more["proxies"]),
+        stream=more["stream"])
+    with open(folder+"/asked.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(seen)+"\\n")
+    if plan.get("stop"): os._exit(3)
+    if plan.get("offline"): raise requests.ConnectionError("no route to "+request.url)
+    url = urllib.parse.urlsplit(request.url); q = dict(urllib.parse.parse_qsl(url.query))
+    site = "indeed" if "indeed" in url.netloc else "linkedin"
+    code,headers,body = 200,{},""
+    if "/jobs/view/" in url.path:
+        n = url.path.rsplit("/",1)[1]
+        code,headers = plan.get("full",{}).get(n,[200,{}])
+        pay = plan.get("pay",{}).get(n,"")
+        body = f'<html><div class="compensation__salary">{pay}</div><div class="show-more-less-html__markup x"><p>{plan["text"]}</p></div></html>'
+    elif site=="linkedin":
+        code,headers = plan.get("search",{}).get(q["keywords"],[200,{}])
+        rows = plan["linkedin"].get(q["keywords"],[]); at = int(q["start"]); page = rows[at:at+10]
+        body = "".join(f"""<div class="base-card base-search-card" data-entity-urn="urn:li:jobPosting:{r['n']}"><h3 class="base-search-card__title">{r['title']}</h3>
+            <h4 class="base-search-card__subtitle"><a href="https://www.linkedin.com/company/x?trk=1">{r.get('company','Far Gardens')}</a></h4>
+            {'<span class="job-search-card__location">'+r['where']+'</span>' if r.get('where') else ''}<time datetime="2026-12-30"></time></div>""" for r in page) or "<!DOCTYPE html>\\n\\n<!---->"
+        if plan.get("odd")==q["keywords"]: body = "<html>Please wait</html>"
+    else:
+        body = json.dumps(dict(data=dict(jobSearch=dict(pageInfo=dict(nextCursor=None),results=[dict(job=r) for r in plan["indeed"]]))))
+        code,headers = plan.get("api",[200,{}])
+    r = requests.Response(); r.status_code,r.url,r.request = code,request.url,request
+    r.headers.update(headers); r.encoding = "utf-8"
+    import io; r.raw = io.BytesIO(body.encode()*plan.get("times",1))
+    return r
+requests.adapters.HTTPAdapter.send = answer
+child.LARGEST = plan.get("largest",child.LARGEST)
+child.main()
+'''
+def card(n,title="Seed Packer",where="Exampleton, OH",**more): return dict(n=n,title=title,where=where,**more)
+def row(key,title="Seed Packer",city="Exampleton",state="OH",text=PACK,pay=None,remote=False,direct=None,company="Far Nursery"):
+    """One posting as Indeed gives it."""
+    return dict(key=key,title=title,sourceEmployerName=company,dateOnIndeed=1798600000000,description=dict(html=f"<p>{text}</p>"),employer=None,location=dict(countryCode="US",admin1Code=state,city=city),
+        recruit=dict(viewJobUrl=direct),attributes=[dict(key="DSQF7")] if remote else [],compensation=dict(baseSalary=pay and dict(unitOfWork=pay[0],range=dict(min=pay[1],max=pay[2])),currencyCode=pay[3] if pay else None))
+def ident(site,id): return hashlib.sha1(f"jobspy-{site}:{id}".encode()).hexdigest()[:12]
+def lists(*searches,sites=("linkedin",),**more): return dict(companies=[],remote_boards={},jobspy=dict(sites=list(sites),searches=[dict(term=s) if isinstance(s,str) else s for s in searches],**more))
+
+class Words(fetching.Fetching):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); self.folder = Path(folder.name)
+        (self.folder/"pretend.py").write_text(PRETEND,encoding="utf-8")
+        self.plan(); child = [sys.executable,"-I","-B",str(self.folder/"pretend.py"),str(self.folder),str(Path(words.__file__).parent)]
+        for p in (patch.object(words,"CHILD",child),patch.object(words,"PAUSE",dict(linkedin=0,indeed=0)),patch.dict(os.environ,{"ATLAS_JOBSPY":"on"})): p.start(); self.addCleanup(p.stop)
+    def plan(self,linkedin=None,indeed=(),text=PACK,**more):
+        linkedin = linkedin if isinstance(linkedin,dict) else {"seed":linkedin or []}
+        (self.folder/"plan.json").write_text(json.dumps(dict(linkedin=linkedin,indeed=list(indeed),text=text,**more)),encoding="utf-8")
+    def out(self,since=0):
+        file = self.folder/"asked.jsonl"
+        return [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()][since:] if file.exists() else []
+    def terms(self,since=0): return [u.split("keywords=")[1].split("&")[0] for u in (a["url"] for a in self.out(since)) if "keywords=" in u]
+    def views(self,since=0): return [a["url"].rsplit("/",1)[1] for a in self.out(since) if "/jobs/view/" in a["url"]]
+    def fetch(self,later=words.REST+60): return super().fetch(later)
+    def said(self,last): return {r["name"]:r for r in last["sources"]}
+
+    def test_off_asks_nothing(self):
+        """WORDS-1. Both switches are needed, and only the word on counts."""
+        self.plan([card(1)]); self.ready(dict(only("greenhouse"),jobspy=lists("seed")["jobspy"]))
+        for jobspy in (None,"","ON","1","true"):
+            os.environ.pop("ATLAS_JOBSPY",None)
+            if jobspy is not None: os.environ["ATLAS_JOBSPY"] = jobspy
+            self.assertEqual(["Sample Gardens (greenhouse)"],[r["name"] for r in self.fetch()["sources"]])
+        os.environ["ATLAS_JOBSPY"] = "on"; os.environ.pop("ATLAS_JOB_FETCH"); self.refused(409,"owner","job-search/fetch"); job_fetch.tick()
+        self.assertEqual([],self.out())
+    def test_the_lists(self):
+        """WORDS-2. Checked by name, private, and unchanged for whoever has none."""
+        good = json.dumps(lists("seed"))
+        self.assertEqual({"companies","remote_boards","jobspy"},set(job_records.searches(good))); self.assertNotIn("jobspy",job_records.searches(json.dumps(only("greenhouse"))))
+        self.assertNotIn("jobspy",job_records.searches(json.dumps(dict(only("greenhouse"),jobspy=dict(enabled=False,searches=[])))))
+        for wrong,says in ((lists("seed",sites=("google",)),"jobspy.sites.0"),(lists(dict(term="")),"jobspy.searches.0.term"),(lists(),"jobspy.searches needs"),(lists("seed",sites=()),"jobspy.sites"),
+                (lists(dict(term="seed",hours_old=0)),"hours_old"),(dict(lists("seed"),more=1),"nothing else")):
+            with self.assertRaisesRegex(ValueError,says): job_records.searches(json.dumps(wrong))
+        file = self.folder/"mine.json"; file.write_text(json.dumps(lists("seed","bulb")),encoding="utf-8")
+        self.assertEqual(2,len(imp.private_searches([file])["jobspy"]["searches"]))
+    def test_linkedin(self):
+        """WORDS-3 to WORDS-5. A posting as the older app has it, with its text read only when the rules may keep it."""
+        self.plan([card(1),card(2,"Head Seed Packer"),card(3,where="Boston, MA"),card(4,where=None)],pay={"1":"$20.00/hr - $30.00/hr"})
+        self.ready(lists("seed")); last = self.fetch(); said = self.said(last)["LinkedIn"]
+        self.assertEqual((True,None,1,3,1),tuple(said[k] for k in ("ok","why","added","found","skipped")))
+        self.assertEqual(["1"],self.views()); got = self.postings(); id = ident("linkedin","li-1"); self.assertEqual({id},set(got))
+        p = got[id]; self.assertEqual(("jobspy-linkedin","li-1","Far Gardens","Seed Packer","https://www.linkedin.com/jobs/view/1","Exampleton, OH, USA",41600.0,62400.0,"$20-$30 an hour",1,None),
+            tuple(p[k] for k in ("source","external_id","company","title","url","location","salary_min","salary_max","salary_text","active","link_status")))
+        self.assertTrue(p["posted_at"].startswith("2026-12-30"))
+        one = self.get("owner","job-search/postings/"+id); self.assertEqual(PACK,one["posting"]["text"]); self.assertIsNotNone(one["rating"]["rank"]); self.assertIsNotNone(one["rating"]["rule_verdict"])
+        self.assertEqual(0,self.fetch()["added"]); self.assertEqual(["1"],self.views(),"Nothing held is read in full again")
+    def test_indeed(self):
+        """WORDS-3 and WORDS-5."""
+        self.plan(indeed=[row("a1",pay=("HOUR",30,35,"USD"),direct="https://jobs.example.invalid/a1"),row("a2",pay=("MONTH",5000,6000,"USD"),city="Sampleville",direct="http://jobs.example.invalid/a2"),
+            row("a3",city="Testburg",pay=("YEAR",10,20,"EUR")),row("a4",title="Head Seed Packer"),dict(key="a5")])
+        self.ready(lists("seed",sites=("indeed",))); said = self.said(self.fetch())["Indeed"]; self.assertEqual((True,3,1),tuple(said[k] for k in ("ok","added","skipped")))
+        got = self.postings(); self.assertEqual({ident("indeed",f"in-a{n}") for n in (1,2,3)},set(got)); a1,a2,a3 = (got[ident("indeed",f"in-a{n}")] for n in (1,2,3))
+        self.assertEqual(("https://jobs.example.invalid/a1",62400.0,72800.0),tuple(a1[k] for k in ("url","salary_min","salary_max")))
+        self.assertEqual(("https://www.indeed.com/viewjob?jk=a2",60000.0,72000.0,"$5,000-$6,000 a month"),tuple(a2[k] for k in ("url","salary_min","salary_max","salary_text")))
+        self.assertEqual((None,None,None),tuple(a3[k] for k in ("salary_min","salary_max","salary_text"))); self.assertEqual(1,len(self.out()))
+    def test_what_leaves_the_computer(self):
+        """WORDS-4. Only the search itself. The program gets none of Atlas's settings, and no proxy or redirect is used."""
+        self.plan([card(1)],indeed=[row("a1")]); os.environ["HTTPS_PROXY"] = "http://proxy.example.invalid:1"; self.addCleanup(os.environ.pop,"HTTPS_PROXY",None)
+        self.ready(lists(dict(term="seed",remote=True,location="Ohio, United States"),sites=("linkedin","indeed"),hours_old=48,results_wanted=20)); self.fetch(); asked = self.out()
+        self.assertEqual({"www.linkedin.com","apis.indeed.com"},{a["url"].split("/")[2] for a in asked}); self.assertEqual([{}]*3,[a["proxies"] for a in asked]); self.assertTrue(all(a["stream"] for a in asked))
+        for a in asked: self.assertEqual([],[k for k in a["env"] if k.startswith("ATLAS") or "PROXY" in k])
+        self.assertIn("f_WT=2",asked[0]["url"]); self.assertIn("f_TPR=r172800",asked[0]["url"]); self.assertIn('"48h"',asked[-1]["body"]); self.assertIn("DSQF7",asked[-1]["body"])
+        self.assertNotIn("Cookie",asked[1]["headers"])
+        audit = json.dumps(self.get("owner","audit")); self.assertNotIn("Seed Packer",audit)
+    def test_home_search(self):
+        """A remote search placed in the home state says something about where the job may be done."""
+        self.plan([card(1,where="United States",title="Seed Packer (Remote)")]); self.ready(lists(dict(term="seed",remote=True,location="Ohio, United States"))); self.fetch()
+        rated = self.get("owner","job-search/postings/"+ident("linkedin","li-1"))["rating"]; self.assertEqual("likely",rated["home"])
+    def test_a_refusal_ends_it_for_a_day(self):
+        """WORDS-6. One refused request, no second try, and what was read before it stays."""
+        many = {t:[card(n,f"Seed Packer {n}")] for n,t in enumerate(("seed","bulb","nursery"),1)}
+        self.plan(many,search={"bulb":[429,{"Retry-After":"30"}]}); self.ready(lists("seed","bulb","nursery")); said = self.said(self.fetch())["LinkedIn"]
+        self.assertEqual((True,1,"the site asked Atlas to slow down"),tuple(said[k] for k in ("ok","added","why"))); self.assertEqual(["seed","bulb"],self.terms())
+        # Not again within a day, by hand or by itself. Then the one never asked comes first.
+        self.plan(many); before = len(self.out()); self.fetch(job_fetch.PAUSE)
+        last = self.fetch(words.GAP); self.assertEqual("the site asked Atlas to slow down",self.said(last)["LinkedIn"]["why"]); self.assertEqual([],self.out(before))
+        self.fetch(); self.assertEqual(["nursery","seed","bulb"],self.terms(before)); self.assertEqual(3,len(self.postings()))
+    def test_refused_at_once(self):
+        """WORDS-6. Nothing was read, so the source failed and nothing changed. The kinds of refusal."""
+        for how in ([403,{}],[999,{}],[302,{"Location":"https://www.linkedin.com/authwall?x=1"}]):
+            with self.subTest(how):
+                self.plan([card(1)],search={"seed":how}); self.ready(lists("seed")); before = len(self.out()); said = self.said(self.fetch())["LinkedIn"]
+                self.assertEqual((False,"the site asked Atlas to slow down"),(said["ok"],said["why"])); self.assertEqual(1,len(self.out(before))); self.assertEqual({},self.postings())
+    def test_refused_while_reading_in_full(self):
+        """WORDS-6. The posting read before stays, the others wait, and the search looks as far back as before."""
+        self.plan([card(n,f"Seed Packer {n}") for n in (1,2,3)],full={"2":[429,{}]}); self.ready(lists("seed","bulb",hours_old=100)); said = self.said(self.fetch())["LinkedIn"]
+        self.assertEqual((True,1,2),tuple(said[k] for k in ("ok","added","waiting"))); self.assertEqual((["1","2"],["seed"]),(self.views(),self.terms()))
+        self.plan([card(n,f"Seed Packer {n}") for n in (1,2,3)]); before = len(self.out()); self.fetch(words.REST+7200); self.assertEqual(3,len(self.postings()))
+        self.assertEqual(["bulb","seed"],self.terms(before)); self.assertEqual(["2","3"],self.views(before)); self.assertEqual(2,sum("r360000" in a["url"] for a in self.out(before)))
+        before = len(self.out()); self.fetch(words.REST); self.assertEqual(2,sum("r172800" in a["url"] for a in self.out(before)),"Since the last full answer, and a day more")
+    def test_once_a_day(self):
+        """WORDS-7."""
+        self.plan([card(1)]); self.ready(lists("seed")); self.fetch(); n = len(self.out())
+        last = self.fetch(job_fetch.EVERY); self.assertEqual("asked a short time ago",self.said(last)["LinkedIn"]["why"]); self.assertEqual(n,len(self.out()))
+        self.fetch(job_fetch.EVERY); self.assertGreater(len(self.out()),n)
+    def test_limits(self):
+        """WORDS-4. Requests in one run, postings of one search and the size of an answer."""
+        self.plan([card(n,f"Seed Packer {n}") for n in range(1,61)]); self.ready(lists("seed",results_wanted=1000))
+        with patch.object(words,"MOST",dict(linkedin=8,indeed=1)): said = self.said(self.fetch())["LinkedIn"]
+        self.assertEqual(8,len(self.out())); self.assertEqual((True,50,3,47,"needs more requests than one run allows"),tuple(said[k] for k in ("ok","found","added","waiting","why")))
+        self.plan([card(1)],largest=10); said = self.said(self.fetch())["LinkedIn"]; self.assertEqual((False,"answer not readable"),(said["ok"],said["why"]))
+    def test_what_goes_wrong(self):
+        """WORDS-6. Told in plain words, with nothing of the address, and the other sources go on."""
+        self.ready(dict(only("greenhouse"),jobspy=lists("seed","bulb")["jobspy"]))
+        for plan,why in ((dict(offline=True),"could not be reached"),(dict(stop=True),"JobSpy stopped without an answer"),(dict(search={"seed":[500,{}],"bulb":[302,{"Location":"https://elsewhere.example.invalid/"}]}),"sent Atlas to another address")):
+            with self.subTest(why):
+                self.plan([card(1)],**plan); last = self.fetch(); said = self.said(last); self.assertEqual((False,why),(said["LinkedIn"]["ok"],said["LinkedIn"]["why"])); self.assertTrue(said["Sample Gardens (greenhouse)"]["ok"])
+        self.assertEqual({"www.linkedin.com"},{a["url"].split("/")[2] for a in self.out()})
+        with patch.object(words,"CHILD",[str(self.folder/"nothing here")]): self.assertEqual("JobSpy could not be started",self.said(self.fetch())["LinkedIn"]["why"])
+        self.assertEqual([],[p for p in self.postings().values() if p["source"]!="greenhouse"])
+    def test_one_odd_search_does_not_stop_the_rest(self):
+        self.plan({"seed":[],"bulb":[card(2)]},odd="seed"); self.ready(lists("seed","bulb")); said = self.said(self.fetch())["LinkedIn"]
+        self.assertEqual((True,1,"answer not readable"),tuple(said[k] for k in ("ok","added","why")))
+        before = len(self.out()); self.fetch(); self.assertEqual(["seed","bulb"],self.terms(before))
+    def test_a_program_that_hangs_is_ended(self):
+        """WORDS-4."""
+        hang = self.folder/"hang.py"; hang.write_text("import time\ntime.sleep(60)\n",encoding="utf-8"); self.ready(lists("seed"))
+        with patch.object(words,"CHILD",[sys.executable,str(hang)]),patch.object(words,"ANSWER",0.5): self.assertEqual("JobSpy stopped without an answer",self.said(self.fetch())["LinkedIn"]["why"])
+    def test_a_search_closes_nothing_and_old_ones_go(self):
+        """WORDS-5."""
+        self.plan([card(1),card(2,"Seed Packer II")]); self.ready(lists("seed")); self.fetch(); self.plan([card(1)]); self.fetch(); active = lambda n:self.postings()[ident("linkedin",f"li-{n}")]["active"]
+        self.assertEqual((1,1),(active(1),active(2))); self.fetch(job_fetch.UNSEEN); self.assertEqual((1,0),(active(1),active(2)))
+    def test_the_same_job_on_an_employers_board_is_listed_once(self):
+        """WORDS-5. The employer's own board is read first, and the copy is not read in full."""
+        self.plan([card(1,company="Sample Gardens")]); self.ready(dict(only("greenhouse"),jobspy=lists("seed")["jobspy"])); last = self.fetch()
+        self.assertEqual((1,[]),(last["added"],self.views())); self.assertEqual({"greenhouse"},{p["source"] for p in self.postings().values()})
+    def test_compared_with_the_older_app(self):
+        """JOB-08 counts these sites as read once they are switched on."""
+        self.ready(lists("seed")); held = dict(near=0,kept=1,source="jobspy-linkedin",external_id="li-9",url="",first_seen="b",last_seen="d")
+        cfg = json.loads(self.sql("SELECT data FROM job_searches")[0][0])
+        self.assertEqual(("board","unread"),(job_fetch.why(held,cfg,{"jobspy-linkedin":["c"]}),job_fetch.why(held,cfg,{}))); self.assertEqual("site",job_fetch.why(dict(held,source="jobspy-indeed"),cfg,{}))
+        os.environ.pop("ATLAS_JOBSPY"); self.assertEqual("site",job_fetch.why(held,cfg,{"jobspy-linkedin":["c"]}))
+
+# Only the tests above. Those of the class they build on run in test_job_fetch.py.
+for name in [n for n in dir(fetching.Fetching) if n.startswith("test_") and n not in vars(Words)]: setattr(Words,name,None)
+if __name__=="__main__": unittest.main()

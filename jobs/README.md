@@ -84,6 +84,20 @@ While Atlas fetches, a card under New postings says what each app found, agreed 
 
 ## A rating for what Atlas finds
 
+LinkedIn and Indeed are searched by words, once the owner switches that on ([JOB-10](../process/specs/JOB-10.md)). The lists then have a third part, with the older app's own names. This one is made up:
+
+```json
+"jobspy": {
+  "sites": ["linkedin", "indeed"], "hours_old": 72, "results_wanted": 30,
+  "searches": [
+    {"term": "seed packer", "remote": true},
+    {"term": "plant care", "location": "Exampleton, OH", "distance": 25, "sites": ["indeed"]}
+  ]
+}
+```
+
+A search gives at most 50 postings from LinkedIn and 100 from Indeed, whatever the list says. A search for remote jobs placed in the home state marks what it finds as likely open to that state.
+
 Atlas rates the postings its fetch added, by the rules the older app uses without AI, agreed in [JOB-09](../process/specs/JOB-09.md). Nothing is asked outside.
 
 - The settings need a `rating` part. Make it from the one in example_settings.json, change every value, and save it with `python job_search_import.py --settings FILE.json --url ADDRESS --replace-settings`. Without it Atlas rates nothing, and the card under New postings says so.

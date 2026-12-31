@@ -209,7 +209,7 @@ def save_settings(given,http,token,replace=False,what="settings"):
     return f"The {what} were saved"
 
 def private_searches(paths):
-    """Only the employers and the remote boards are taken from a file. Whatever else it holds stays where it is."""
+    """Only the employers, the remote boards and the word searches are taken from a file. Whatever else it holds stays where it is."""
     out = dict(companies=[],remote_boards={})
     for path in map(Path,paths):
         try: text = path.read_text(encoding="utf-8-sig")
@@ -222,12 +222,13 @@ def private_searches(paths):
                 except yaml.YAMLError: raise ValueError("The file is not YAML") from None
             else:
                 given = job_records.loaded(text)
-                if isinstance(given,dict) and set(given)-{"companies","remote_boards"}: raise ValueError("Give companies and remote_boards, and nothing else")
+                if isinstance(given,dict) and set(given)-job_records.GROUPS: raise ValueError(job_records.ONLY)
             if not isinstance(given,dict): raise ValueError("The file holds no settings")
             if not isinstance(given.get("companies") or [],list) or not isinstance(given.get("remote_boards") or {},dict): raise ValueError("companies is a list, and remote_boards a group")
         except ValueError as error: raise Problem(f"The searches cannot be used. {error}") from None
         out["companies"] += given.get("companies") or []
         out["remote_boards"].update(given.get("remote_boards") or {})
+        if given.get("jobspy") is not None: out["jobspy"] = given["jobspy"]
     try: return job_records.searches(json.dumps(out,default=str))
     except ValueError as error: raise Problem(f"The searches cannot be used. {error}") from None
 
@@ -348,7 +349,7 @@ def run(chosen):
         unread = {}
         for e in given["companies"]:
             if e["ats"] not in sources.COMPANY: unread[e["ats"]] = unread.get(e["ats"],0)+1
-        print(f"The searches can be used: {len(given['companies'])-sum(unread.values())} employers and {len(given['remote_boards'])} remote boards")
+        print(f"The searches can be used: {len(given['companies'])-sum(unread.values())} employers and {len(given['remote_boards'])} remote boards"+(f", and {len(given['jobspy']['searches'])} searches for LinkedIn and Indeed" if "jobspy" in given else ""))
         for site,n in unread.items(): print(f"  Employers on {site}, which Atlas does not read yet: {n}")
         if not chosen.url: print("Nothing was saved. Give --url to save them"); return
         client,token = reach(chosen.url)

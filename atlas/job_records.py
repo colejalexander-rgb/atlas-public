@@ -139,6 +139,7 @@ def settings(text):
 Term = Annotated[str,Field(min_length=1,max_length=100)]
 Terms = Annotated[list[Term],Field(max_length=30)]
 Category = Annotated[str,Field(pattern=r'^[a-z0-9&-]{1,80}$')]
+Sites = list[Literal["linkedin","indeed"]]
 class Listed(BaseModel): model_config = ConfigDict(extra="ignore",strict=True)     # the older app has more settings than Atlas reads
 class Employer(Listed):
     name:Annotated[str,Field(min_length=1,max_length=200)]
@@ -153,6 +154,21 @@ class Employer(Listed):
 class Himalayas(Listed): enabled:bool=True; searches:Terms=[]; pages:int=Field(default=2,ge=1,le=3)
 class Jobicy(Listed): enabled:bool=True; industries:Annotated[list[Category],Field(max_length=10)]=[]
 class Categories(Listed): enabled:bool=True; categories:Annotated[list[Category],Field(max_length=10)]=[]
+class WordSearch(Listed):
+    term:Term
+    remote:bool=False
+    location:Annotated[str,Field(max_length=100)]|None=None
+    distance:int=Field(default=40,ge=0,le=200)               # miles
+    sites:Sites=[]                                           # those of the group when empty, as with the next two
+    results_wanted:int|None=Field(default=None,ge=1,le=1000)
+    hours_old:int|None=Field(default=None,ge=1,le=720)
+class WordSearches(Listed):
+    """What LinkedIn and Indeed are asked through JobSpy (JOB-10)."""
+    enabled:bool=True
+    sites:Annotated[Sites,Field(min_length=1)]=["linkedin","indeed"]
+    results_wanted:int=Field(default=30,ge=1,le=1000)
+    hours_old:int=Field(default=72,ge=1,le=720)
+    searches:Annotated[list[WordSearch],Field(max_length=100)]=[]
 BOARDS = dict(himalayas=(Himalayas,"searches"),jobicy=(Jobicy,None),remotive=(Categories,"categories"),weworkremotely=(Categories,"categories"))
 EXAMPLE_SEARCHES = Path(__file__).parent/"adapters/jobsearch/example_searches.json"
 
@@ -161,10 +177,11 @@ def part(model,given,where):
     except ValidationError as error:
         first = error.errors()[0]
         raise ValueError(f"{'.'.join([where,*(str(p)[:40] for p in first['loc'])])}: {first['msg'][:200]}") from None
+GROUPS,ONLY = {"companies","remote_boards","jobspy"},"Give companies, remote_boards and jobspy, and nothing else"
 def searches(text):
     """The employers and searches, checked. A board is read only when it is named here."""
     given = loaded(text)
-    if not isinstance(given,dict) or set(given)-{"companies","remote_boards"}: raise ValueError("Give companies and remote_boards, and nothing else")
+    if not isinstance(given,dict) or set(given)-GROUPS: raise ValueError(ONLY)
     companies,boards = given.get("companies") or [],given.get("remote_boards") or {}
     if not isinstance(companies,list) or not isinstance(boards,dict) or len(companies)>300: raise ValueError("companies is a list of at most 300, and remote_boards a group")
     out = dict(companies=[],remote_boards={})
@@ -181,7 +198,12 @@ def searches(text):
         if not cfg.pop("enabled") or boards.get("enabled") is False: continue
         if needs and not cfg[needs]: raise ValueError(f"remote_boards.{name}.{needs} needs at least one entry")
         out["remote_boards"][name] = cfg
-    if not out["companies"] and not out["remote_boards"]: raise ValueError("The file names no employer and no board")
+    if given.get("jobspy") is not None:      # left out unless it is given, so that a list saved before stays as it was
+        cfg = part(WordSearches,given["jobspy"],"jobspy")
+        if cfg.pop("enabled"):
+            if not cfg["searches"]: raise ValueError("jobspy.searches needs at least one entry")
+            out["jobspy"] = cfg
+    if not any(out.values()): raise ValueError("The file names no employer and no board")
     if out==example_searches(): raise ValueError("These are the made-up example searches. Give your own")
     return out
 def example_searches():
