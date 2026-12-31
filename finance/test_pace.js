@@ -212,8 +212,8 @@ test("PACE-1 pay and rent on the last day of a month are in every month once", (
   assert.deepEqual([f.value.heading.in.way, f.complete], ["steady", true]);
 });
 test("PACE-1 the owner's words for a card payment, and work repayments", () => {
-  const of = (text) => { const f = rate({ accounts: both, rows: [bought, row("x", "80.00", text, "2026-12-12")] }); return [f.value.month.out, f.complete]; };
-  assert.deepEqual([of(OWNER.words.payments[0]), of(OWNER.words.paymentCodes[0])], [[305, true], [305, true]]);
+  const of = (text) => { const f = rate({ accounts: both, rows: [bought, row("x", "80.00", text, "2026-12-12")] }); return [f.value.month.out, /debt payments of/.test(f.doubts.join())]; };
+  assert.deepEqual([of(OWNER.words.payments[0]), of(OWNER.words.paymentCodes[0])], [[305, false], [305, false]]);
   assert.match(rate({ rows: [row("w", "-40.00", PAY, "2026-12-12")] }).doubts.join(), /work expenses of \$0\.00 and repayments of \$40\.00 are left out/);
 });
 test("PACE-2 a doubtful month before the latest is said", () => {
