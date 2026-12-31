@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{atlas:name}}</title>
+<style>
+/* The look of Atlas, see DESIGN.md. Lavender marks what is selected or in focus. Mint, amber and red only mean a state. */
+:root{--bg:#0b0d14;--sheet:#121620;--line:#242a39;--ink:#f5f6ff;--soft:#a6aec2;--accent:#b8b3ff;--ok:#80e1c4;--warn:#ffbe96;--bad:#ff8f96;--radius:9px;--panel:15px;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#f1f1f7;--sheet:#f9f9fd;--line:#d8d9e6;--ink:#171a28;--soft:#515870;--accent:#5145b8;--ok:#17694f;--warn:#874e12;--bad:#a92f3a;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:800px;margin:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:24px;font-weight:600;line-height:1.2;margin:4px 0 14px;overflow-wrap:anywhere}
+h2{font-size:18px;font-weight:600;margin:0 0 6px}
+section{padding:16px;margin:12px 0;background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel)}
+p{margin:6px 0;color:var(--soft)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* The mark differs in shape as well as color. */
+#state::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border:2px solid var(--warn);border-radius:50%}
+#state.ok::before{background:var(--ok);border-color:var(--ok)}
+#state.bad::before{background:var(--bad);border-color:var(--bad);border-radius:1px}
+</style>
+<main>
+<h1>{{atlas:name}}</h1>
+<section aria-live="polite"><h2 id="state">Asking the program…</h2><p id="more"></p></section>
+<section><h2>Nothing here yet</h2><p>The first feature takes the place of this box.</p></section>
+</main>
+<script>
+const show = (kind,title,more) => { const state = document.getElementById("state"); state.className = kind; state.textContent = title; document.getElementById("more").textContent = more; };
+fetch("/health",{signal:AbortSignal.timeout(5000)}).then(r => r.ok ? r.json() : Promise.reject()).then(
+  () => show("ok","The program answers","Asked at "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+"."),
+  () => show("bad","The program does not answer","Start it with python app.py, then open this page again."));
+</script>
+</html>

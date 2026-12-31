@@ -33,6 +33,7 @@ SPECS = {
     'process/specs/GIG-03.md': ('ebaecbf3a576', 'GIG-03 v1', {'SCREEN-1','SCREEN-2','SCREEN-3','SCREEN-4','SCREEN-5','SCREEN-6'}),
     'process/specs/GIG-02.md': ('ebaecbf3a576', 'GIG-02 v1', {'SHIFT-1','SHIFT-2','SHIFT-3','SHIFT-4','SHIFT-5'}),
     'process/specs/NET-01.md': ('ebaecbf3a576', 'NET-01 v2', {'NET-1','NET-2','NET-3','NET-4','NET-5'}),
+    'process/specs/NET-02.md': ('8e5d468a4785', 'NET-02 v2', {'NEXT-1','NEXT-2','NEXT-3','NEXT-4','NEXT-5','NEXT-6','NEXT-7'}),
     'process/specs/INCOME-01.md': ('ebaecbf3a576', 'INCOME-01 v1', {'INCOME-1','INCOME-2','INCOME-3','INCOME-4'}),
     'process/specs/SERV-01.md': ('ebaecbf3a576', 'SERV-01 v2', {'SERV-1','SERV-2','SERV-3','SERV-4','SERV-5','SERV-6'}),
     'process/specs/SERV-02.md': ('ebaecbf3a576', 'SERV-02 v1', {'SALERT-1','SALERT-2','SALERT-3','SALERT-4'}),
@@ -66,6 +67,7 @@ SPECS = {
     'process/specs/JOB-07.md': ('7cd63870b26c', 'JOB-07 v3', {'FETCH-1','FETCH-2','FETCH-3','FETCH-4','FETCH-5','FETCH-6','FETCH-7','FETCH-8','FETCH-9','FETCH-10','FETCH-11','FETCH-12'}),
     'process/specs/FIN-06.md': ('2b0af2b7b864', 'FIN-06 v1', {'BANK-1','BANK-2','BANK-3','BANK-4','BANK-5','BANK-6','BANK-7'}),
     'process/specs/FIN-07.md': ('be0bc444d35c', 'FIN-07 v1', {'EDIT-1','EDIT-2','EDIT-3','EDIT-4','EDIT-5','EDIT-6','EDIT-7','EDIT-8'}),
+    'process/specs/FIN-08.md': ('df4a2a3a749e', 'FIN-08 v2', {'PACE-1','PACE-2','PACE-3','PACE-4','PACE-5','PACE-6','PACE-7'}),
     'process/specs/FIN-05.md': ('ebaecbf3a576', 'FIN-05 v1', {'FINVIEW-1','FINVIEW-2','FINVIEW-3','FINVIEW-4','FINVIEW-5','FINVIEW-6','FINVIEW-7'}),
     'process/specs/SIGN-01.md': ('ebaecbf3a576', 'SIGN-01 v1', {'SIGN-1','SIGN-2','SIGN-3','SIGN-4','SIGN-5','SIGN-6'}),
     'process/specs/CHAT-01.md': ('ebaecbf3a576', 'CHAT-01 v1', {'CHAT-1','CHAT-2','CHAT-3','CHAT-4','CHAT-5','CHAT-6','CHAT-7'}),
@@ -83,11 +85,13 @@ SPECS = {
     'process/specs/SAFE-01.md': ('caba55c1e96b', 'SAFE-01 v1', {'SAFE-1','SAFE-2','SAFE-3','SAFE-4','SAFE-5','SAFE-6','SAFE-7','SAFE-8'}),
     'process/specs/SAFE-02.md': ('defeff22920c', 'SAFE-02 v1', {'OFF-1','OFF-2','OFF-3','OFF-4','OFF-5','OFF-6','OFF-7','OFF-8'}),
     'process/specs/JOB-12.md': ('9b2eb2b2e556', 'JOB-12 v1', {'DAY-1','DAY-2','DAY-3','DAY-4','DAY-5','DAY-6','DAY-7','DAY-8','DAY-9','DAY-10','DAY-11'}),
+    'process/specs/JOB-11.md': ('3b909e6bb2da', 'JOB-11 v1', {'SITE-1','SITE-2','SITE-3','SITE-4','SITE-5','SITE-6'}),
     'process/specs/JOB-08.md': ('caba55c1e96b', 'JOB-08 v1', {'MATCH-1','MATCH-2','MATCH-3','MATCH-4','MATCH-5','MATCH-6'}),
     'process/specs/ONE-01.md': ('caba55c1e96b', 'ONE-01 v1', {'ONE-1','ONE-2','ONE-3','ONE-4','ONE-5','ONE-6'}),
     'process/specs/DEPS-01.md': ('9d8545a7911b', 'DEPS-01 v1', {'UPD-1','UPD-2','UPD-3','UPD-4','UPD-5','UPD-6'}),
     'process/specs/REF-01.md': ('6801a4c6a4b9', 'REF-01 v1', {'REF-1','REF-2','REF-3','REF-4','REF-5'}),
     'process/specs/DEV-02.md': ('f163fa9014a7', 'DEV-02 v1', {'DEV-10','DEV-11','DEV-12','DEV-13','DEV-14','DEV-15','DEV-16'}),
+    'process/specs/DEV-03.md': ('3d2af021011e', 'DEV-03 v1', {'DEV-17','DEV-18','DEV-19','DEV-20','DEV-21','DEV-22','DEV-23'}),
 }
 
 
