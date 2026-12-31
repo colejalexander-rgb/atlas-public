@@ -135,6 +135,8 @@ if __name__ == "__main__":
     if late := outdated(): sys.exit("\n".join(late))
     from dates import problems
     if undated := problems(): sys.exit("\n".join(undated))
+    from status import problems as unsaid
+    if stale := unsaid(): sys.exit("\n".join(stale))
     from updates import gaps
     if unwatched := gaps(): sys.exit("\n".join(unwatched))
     # Slowest first, so nothing long is left waiting at the end.

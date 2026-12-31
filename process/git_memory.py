@@ -6,7 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BRIEF = 'process/BRIEF.md'
-FOLDER = 'process/handoffs/'
+FOLDER = 'process/handoffs/'            # work with a next step still open
+ARCHIVE = 'docs/history/handoffs/'      # notes whose next step is done, unchanged
 ID = r'[A-Za-z0-9_-]{1,64}'
 
 
@@ -19,7 +20,7 @@ def pin(ref):
 
 
 def read(sha):
-    paths = git('ls-tree', '-r', '--name-only', sha, '--', BRIEF, FOLDER).splitlines()
+    paths = git('ls-tree', '-r', '--name-only', sha, '--', BRIEF, FOLDER, ARCHIVE).splitlines()
     return {p: git('show', sha + ':' + p) for p in paths}
 
 
@@ -47,10 +48,11 @@ def inspect(files):
         if len(text) > 8192 or set(fields) - {'Choice'} != {'Project','Base','ID','Evidence','Next'}:
             raise ValueError('Invalid handoff schema')
         key = fields['ID']
-        if (not re.fullmatch(ID, key) or path != FOLDER + key + '.md'
+        if (not re.fullmatch(ID, key) or path not in (FOLDER + key + '.md', ARCHIVE + key + '.md')
                 or fields['Project'] not in ('ATLAS', 'RELAY') or not re.fullmatch('[1-9][0-9]{0,8}', fields['Base'])):
             raise ValueError('Invalid note identity or base')
-        notes[key] = int(fields['Base'])
+        if path.startswith(FOLDER):
+            notes[key] = int(fields['Base'])
     if accepted not in notes or notes[accepted] != revision - 1:
         raise ValueError('Missing or stale accepted handoff')
     return revision, accepted, checkpoint, notes
@@ -59,8 +61,13 @@ def inspect(files):
 def compare(before, after):
     revision, accepted, _, notes = inspect(after)
     for path, body in before.items():
-        if path != BRIEF and after.get(path) != body:
+        # A finished note may move to the archive, with the same bytes.
+        moved = ARCHIVE + path.removeprefix(FOLDER)
+        if path != BRIEF and [after[p] for p in {path, moved} if p in after] != [body]:
             raise ValueError('Preserve the original handoff')
+    ids = [p.rpartition('/')[2].casefold() for p in after if p != BRIEF]
+    if len(ids) != len(set(ids)):
+        raise ValueError('A note is open or archived, never both, and an ID is used once')
     if BRIEF in before:
         old = inspect(before)[0]
         if before[BRIEF] != after[BRIEF] and revision != old + 1:

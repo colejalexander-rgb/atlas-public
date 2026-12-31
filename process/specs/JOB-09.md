@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's yes to the rating settings, after a trial on a copy of them.*
+
 ## JOB-09 v1
 
 30 December 2026. Follows [JOB-03](JOB-03.md) and [JOB-07](JOB-07.md), which left the rating for later. From the plan to finish Atlas, which the owner approved on 30 December 2026: the older Job Search app is the first to be replaced. Refines CONTINUITY-01. Owner acceptance is pending.

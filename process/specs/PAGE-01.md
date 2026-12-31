@@ -1,6 +1,8 @@
 # Only real things on the page
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for a look at the rest of the page on the owner's copy.*
 
 ## PAGE-01 v1
 

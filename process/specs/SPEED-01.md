@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed.*
+
 ## SPEED-01 v1
 
 31 December 2026. The owner agreed on 30 December 2026 to a list of overnight work that this belongs to: how Atlas behaves with years of data, tested with made-up data, and fixing what turns out to be slow. Refines POOL-01, FUEL-03 and UI-01. Owner acceptance is pending.

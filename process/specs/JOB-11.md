@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a first look at Rippling and iCIMS, which could not be read from the cloud.*
+
 ## JOB-11 v1
 
 31 December 2026. Adds sources to [JOB-07](JOB-07.md) version 3, whose rules FETCH-1 to FETCH-12 all hold here. Part of CONTINUITY-01, for roadmap G2. The owner asked for it on 30 December 2026: more employer job sites, with the readers of the older app. Owner acceptance is pending.

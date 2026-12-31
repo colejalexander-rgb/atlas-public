@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed.*
+
 ## FIN-08 v1
 
 Replaced by version 2 below, after an independent review on 30 December 2026.

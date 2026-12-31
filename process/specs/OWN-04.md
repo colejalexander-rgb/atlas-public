@@ -1,6 +1,8 @@
 # Second opinions on the page
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice.*
 
 ## OWN-04 v1
 

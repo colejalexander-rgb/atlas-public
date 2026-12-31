@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed.*
+
 ## INCOME-03 v1
 
 30 December 2026. Follows [INCOME-01](INCOME-01.md) and [INCOME-02](INCOME-02.md). The owner asked that evening for "a platform and eventually persistent agent for running various types of income experiments", and agreed to a small first piece with made-up data before reading the plan. Owner acceptance is pending, so this piece is kept easy to change or remove.

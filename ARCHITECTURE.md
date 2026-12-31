@@ -86,13 +86,11 @@ Each caller retries its own request and the server removes the repeats. Keep it 
 |---|---|---|
 | What is main, and what is tested | GitHub | Private project index, the brief, handoffs |
 | What was agreed | process/specs and SPEC.md | Issues, PR text |
-| What is still open per requirement | process/REQUIREMENTS.md | ROADMAP-STATUS.md |
+| The state of a feature and what it waits for | The line under the date of its spec | process/STATUS.md, built from those lines |
 | Product decisions | process/BRIEF.md for project choices, private decisions for personal ones | ROADMAP-STATUS.md |
 | Backup age | The backup tool's own status, on the computer that makes the copy | The portal |
 | Task and attempt history | atlas.db | Usage and comparison pages |
 | What blocks a feature | process/rules.py, over the record or Atlas's history | The Development page |
-
-ROADMAP-STATUS.md and the register both carry a status per item. That is the overlap most likely to disagree.
 
 ## Ranked findings
 
@@ -103,7 +101,7 @@ Impact is what goes wrong at home. Effort and going back are for the fix.
 | 1 | Three lists decided what the image holds: atlas/Dockerfile, .dockerignore and what atlas/insights.py and atlas/appviews.py read. Nothing compared them | High. Atlas fails only after it is built at home | Medium, with each new sample page | Small | Easy | **Done.** process/test_copies.py runs Atlas in the image's layout |
 | 2 | Six files were copied by hand, five checked and one not | Medium. Two versions of the same rule or guide | High. Two were edited in this queue alone | Small | Easy | **Done.** process/copies.py declares, checks and refreshes them, and finds new ones |
 | 3 | A new Atlas module is named in four places: two imports, the table setup and the router list in atlas/app.py, and often the overview in atlas/core.py | Medium. A forgotten table fails on an old database | Medium | Medium | Medium | **Done.** A module is named once, in MODULES in atlas/app.py, one line to an area, and atlas/test_modules.py fails if one with tables or a router is missing. What the overview shows is still written in atlas/core.py |
-| 4 | ROADMAP-STATUS.md and process/REQUIREMENTS.md both hold a status per item | Medium. A person acts on the older one | High | Medium | Easy | Deferred. The dashboard is merged, but it shows only the features recorded in it, not every roadmap item |
+| 4 | The roadmap and the register both held a status per item | Medium. A person acts on the older one | High | Medium | Easy | **Done.** process/status.py builds one list from the specs ([DOCS-01](process/specs/DOCS-01.md)) |
 | 5 | atlas/core.py imports most modules at its end, and they import it. atlas/app.py and atlas/core.py also imported each other | Low today. Import order decides whether it starts | Low | High | Hard | **Partly done.** atlas/storage.py opens the database and needs neither. app.py tells it how to make the tables, and opening a database before that is refused. core.py no longer needs app.py. Deferred for core.py and the modules. It works and is covered by every test |
 | 6 | Starting a temporary Atlas is written out in eight test files | Low. A slow start is fixed in one and not the others | Medium | Small | Easy | New browser checks share atlas/browser_case.py. Move the two older ones when they next change |
 | 7 | atlas/recovery.py lists by hand which tables to reset | High. A restored copy could keep a live permission | Low. Table names rarely change | Small | Easy | **Done.** atlas/recovery.py says for every table whether a restored copy resets or keeps it, and why. atlas/test_recovery_tables.py fails for a table in neither list. The check found that a provider stayed switched on in a restored copy. It is now off |

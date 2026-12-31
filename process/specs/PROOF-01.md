@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: practice. Waits for a project's own tests on the owner's computer.*
+
 ## PROOF-01 v2
 
 31 December 2026. From the night's security check. Version 2 adds a test program's settings and looks for stand-ins in every folder that tests may run in. Refines TEAM-01 and GATE-03. It has to be in before the loop starts a real AI. Owner acceptance is pending.

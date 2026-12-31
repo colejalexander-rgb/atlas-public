@@ -1,6 +1,8 @@
 # Session recovery and safe corrections
 
-*Last edited 28 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: development.*
 
 ## MEM-02 v1
 

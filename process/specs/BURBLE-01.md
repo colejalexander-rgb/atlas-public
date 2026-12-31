@@ -1,6 +1,8 @@
 # Drop zone weather scores
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## BURBLE-01 v1
 

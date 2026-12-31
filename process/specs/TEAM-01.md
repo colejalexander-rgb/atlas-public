@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: practice. Waits for TEAM-03 before a real AI runs.*
+
 ## TEAM-01 v1
 
 30 December 2026. The owner asked for a development line of connected agents and queued its building. Refines LOOP-01, READ-01, OWN-01, CHECK-01 and GATE-03. Owner acceptance is pending.

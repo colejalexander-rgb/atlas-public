@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: off. Waits for a private word list on the installed copy and the owner's agreement.*
+
 ## ADVISE-01 v1
 
 30 December 2026. The owner asked for expert advisors that are used sparingly, and for the ChatGPT one to work automatically. Refines CHAT-01, CREW-01 and TEAM-01. Changes one exclusion of CHAT-01: an advisor may use its sign-in. Owner acceptance is pending.

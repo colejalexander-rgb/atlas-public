@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from git_memory import BRIEF, FOLDER, inspect, compare
+from git_memory import ARCHIVE, BRIEF, FOLDER, inspect, compare
 
 
 def snapshot(n=8, key='git-memory-20261229'):
@@ -40,6 +40,24 @@ class GitMemory(unittest.TestCase):
         for edit in ({FOLDER+'git-memory-20261229.md': 'changed'}, {}):
             with self.assertRaises(ValueError):
                 compare(snapshot(), {**snapshot(9,'next'), **edit})
+
+    def test_a_finished_note_moves_to_the_archive_unchanged(self):
+        name, done = 'done-20261230.md', snapshot(9, 'done-20261230')[FOLDER+'done-20261230.md']
+        before = {**snapshot(), FOLDER+name: done}
+        after = {**snapshot(), ARCHIVE+name: done}
+        self.assertEqual(compare(before, before), ['done-20261230'])
+        self.assertEqual(compare(before, after), [])
+        self.assertEqual(compare(after, after), [])
+        for wrong in ({**snapshot(), ARCHIVE+name: done+' changed'}, {**after, FOLDER+name: done}, snapshot(), {**snapshot(), ARCHIVE+'Done-20261230.md': done}):
+            with self.assertRaises(ValueError):
+                compare(before, wrong)
+        for wrong in (before, snapshot(), {**after, ARCHIVE+name: 'changed'}, {**after, FOLDER+name: done}, {**after, FOLDER+name: done+' again'}):
+            with self.assertRaises(ValueError):
+                compare(after, wrong)
+
+    def test_a_new_file_in_the_archive_must_be_a_note(self):
+        with self.assertRaises(ValueError):
+            inspect({**snapshot(), ARCHIVE+'free-text-20261230.md': 'anything'})
 
     def test_parallel_proposals(self):
         old = snapshot()

@@ -1,6 +1,8 @@
 # Atlas as a software development platform
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: planned. Waits for Atlas's own checks for private projects, agents on real projects, and releases with a way back.*
 
 ## DEV-01 v1
 

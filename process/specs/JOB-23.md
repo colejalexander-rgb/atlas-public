@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for a week with the owner's own records.*
+
 ## JOB-23 v1
 
 31 December 2026. The owner looked at Job Search on a desktop and found no settings tab, and a screen that needs a redesign. Follows [JOB-12](JOB-12.md) to [JOB-22](JOB-22.md) and [OWNER-01](OWNER-01.md). Refines G2 and [DESIGN.md](../../DESIGN.md). Owner acceptance is pending.

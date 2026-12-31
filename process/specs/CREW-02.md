@@ -1,6 +1,8 @@
 # Setting up agents on the page
 
-*Last edited 29 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: practice.*
 
 ## CREW-02 v1
 

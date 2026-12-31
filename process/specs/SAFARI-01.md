@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: development. Waits for a real iPhone: keyboard, date pickers, notch and the Home Screen.*
+
 ## SAFARI-01 v1
 
 30 December 2026. The owner agreed on 30 December 2026 to a list of overnight work that this belongs to. The Orbit redesign was tested at seven widths, but only in Chromium, and the owner's phone uses Safari. Refines UI-01, PAGE-01 and ORBIT-01. Owner acceptance is pending.

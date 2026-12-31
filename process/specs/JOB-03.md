@@ -1,6 +1,8 @@
 # Atlas judges a posting by the older Job Search app's rules
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed.*
 
 ## JOB-03 v1
 

@@ -1,6 +1,8 @@
 # A backup that catches up and shows its age
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for one night off, a late backup seen on Status, and sleep and wake.*
 
 ## SAFE-01 v1
 

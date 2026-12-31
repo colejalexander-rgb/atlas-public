@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## JOB-12 v1
 
 30 December 2026. The first of five parts of the plan for Job Search, which the owner accepted on 30 December 2026 for now, after calling the plain list lacking. Follows [JOB-05](JOB-05.md), [JOB-06](JOB-06.md) and [JOB-09](JOB-09.md). Refines G2 and CONTINUITY-01. Owner acceptance is pending.

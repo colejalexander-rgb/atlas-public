@@ -2,6 +2,8 @@
 
 *Last edited 31 December 2026.*
 
+*State: installed. Waits for the owner's own use.*
+
 ## FIN-14 v1
 
 31 December 2026. Requested by the owner on 31 December 2026. Follows [FIN-07](FIN-07.md) for how a change is stored and undone, and [FIN-02](FIN-02.md) for what counts as spending. Owner acceptance is pending.

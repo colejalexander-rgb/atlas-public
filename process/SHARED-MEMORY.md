@@ -1,12 +1,12 @@
 # Shared personal memory after the UI redesign
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## SYNC-03 v2 · Claude sprint
 
 The owner queued this sprint on 30 December 2026 for after the UI redesign. The goal is to tell one assistant something once and have the other use it correctly in an ordinary new conversation, in either direction. A successful project resume alone leaves that goal open.
 
-[Planning baseline](https://github.com/colejalexander-rgb/atlas-public/tree/de24d995f24718d62cb3b5688a51439fb1da8ace) · brief 10 · [v1 and outcome index](../SPEC.md) · [A1–4 and F1–6](REQUIREMENTS.md) · [GitHub protocol](MEMORY.md). Retain v1 for technical handoffs. This revision adds personal recall, consolidation and maintenance. Design choices below are proposed. No live results or new permissions are implied.
+[Planning baseline](https://github.com/colejalexander-rgb/atlas-public/tree/de24d995f24718d62cb3b5688a51439fb1da8ace) · brief 10 · [v1 and outcome index](../SPEC.md) · [A1–4 and F1–6](../docs/history/REQUIREMENTS-2026-12-31.md) · [GitHub protocol](MEMORY.md). Retain v1 for technical handoffs. This revision adds personal recall, consolidation and maintenance. Design choices below are proposed. No live results or new permissions are implied.
 
 ## Start here
 
@@ -108,4 +108,4 @@ Keep one private row for each ChatGPT desktop, Claude desktop, ChatGPT iPhone an
 
 Run focused tests and current DEVELOPMENT.md checks, including browser checks for any screen. Require independent review of risky changes and final CI. Verify the installed version separately if deployment is approved. Roll back by disabling the new integration, returning to reviewed reads and restoring prior content through a fresh approved revision. Rehearse with fictional data first.
 
-Deliver the private setup guide, tested fallback prompts, coverage gaps and matrix. Update the public register and roadmap with sanitized status only. Leave a dated handoff with the first unresolved check. Ask the owner to judge the two-way demonstration. Report assisted continuity separately if ordinary chats still require prompting. Keep automatic continuity open wherever it fails.
+Deliver the private setup guide, tested fallback prompts, coverage gaps and matrix. Update its row in process/status.py with sanitized status only. Leave a dated handoff with the first unresolved check. Ask the owner to judge the two-way demonstration. Report assisted continuity separately if ordinary chats still require prompting. Keep automatic continuity open wherever it fails.

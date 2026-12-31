@@ -89,7 +89,7 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
 
 Two helpers in `install/first-job` do steps 3 to 6 as scripts, and Atlas itself never calls them. `make_signin.py` runs `claude setup-token`, hands the owner the address to open, takes the one-time code and writes the sign-in into its file without ever showing it. Only the owner types that code in: an assistant does not enter a sign-in code for them. `first_job.py` starts a disposable Atlas and a disposable repository and runs one small job.
 
-The first run was on 30 December 2026, once, on a disposable repository ([note](../process/handoffs/first-job-20261231.md)). It passed. It ticks no box above: the boxes are for agents that run unattended.
+The first run was on 30 December 2026, once, on a disposable repository ([note](../docs/history/handoffs/first-job-20261231.md)). It passed. It ticks no box above: the boxes are for agents that run unattended.
 
 ### The loop, by itself
 

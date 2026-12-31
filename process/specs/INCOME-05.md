@@ -1,6 +1,8 @@
 # Reading the government's surplus auctions
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: off. Waits for the owner's free key, then a first real answer.*
 
 ## INCOME-05 v1
 

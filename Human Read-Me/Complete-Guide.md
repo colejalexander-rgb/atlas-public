@@ -51,7 +51,7 @@ New here? Read page 1, then page 6.
 
 ### Keeping these pages true
 
-Pages 5 and 6 go out of date fastest. Whoever changes the project should update them in the same pull request. The technical version of the same facts is [ROADMAP-STATUS.md](../ROADMAP-STATUS.md). If the two disagree, trust that one and fix this one.
+Pages 5 and 6 go out of date fastest. Whoever changes the project should update them in the same pull request. The technical version of the same facts is [STATUS.md](../process/STATUS.md), and what comes next is in [ROADMAP-STATUS.md](../ROADMAP-STATUS.md). If the two disagree, trust those and fix this one.
 
 ---
 
@@ -139,7 +139,7 @@ Real bank statements, personal exports and passwords do not belong in GitHub.
 | `migration` | Checks that nothing is lost when an app moves to a new place |
 | `host-readiness` | A look-only list of what a Windows computer has and runs |
 | `monitoring` | A watcher that notices, from another computer, when Atlas goes silent |
-| `process` | The working rules, agreed specifications and list of requirements |
+| `process` | The working rules, agreed specifications and the list of what is built |
 | `burble` | Burble: weather scores for a drop zone. The page in Atlas uses them |
 | `experiments` | Ideas for earning money, their limits and the rules for stopping. The Income experiments page uses them |
 | `template` | Starts a new software project with its rules and checks in place |
@@ -736,7 +736,7 @@ You should see three made-up jobs. One is ready with a score of 95, one needs re
 
 You can search and read all postings, ratings and decisions copied from your older app, change a decision and undo it. A newer copy from the older app can be brought over every day without losing what you changed. Once you switch it on, Atlas also fetches new postings itself every 12 hours, from company job boards, more employers' own hiring sites and remote job boards. It keeps or drops and rates each one by the older app's rules, without AI. While it fetches, new postings stand first in the list of all jobs, and a card compares what Atlas found with what your older app found, with the reason for each difference. Give it three days before judging. [Using Atlas](#apps) has the steps.
 
-**LinkedIn and Indeed.** Atlas can search these by words too, but this is off, and it has not been tried on the real sites yet. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others, so it is locked in a place of its own. It cannot see your records or sign-ins, or reach anything but the one site it reads. Until you switch it on, your older app is the one that looks there.
+**LinkedIn and Indeed.** Atlas searches these by words too, as a trial since 31 December 2026. Both sites forbid automated reading. Atlas asks slowly, about once a day and without your sign-in, and stops for a day when a site refuses. The part that reads them is written by others, so it is locked in a place of its own. It cannot see your records or sign-ins, or reach anything but the one site it reads.
 
 **Not yet.** It does not send applications or alert you about a follow-up. It only lists it. What you decide in Atlas does not go back to the older app. The follow-up split has been built, and your decision on that demonstration is still open.
 
@@ -945,7 +945,7 @@ A night off does no harm, and most things catch up after you sign in to Windows 
 - **The backup** that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from [HOST.md section 6](../HOST.md#6-installed-on-the-desktop). Open **Status** to see how old the newest copy is.
 - **Your phone** cannot reach Atlas while the desktop is off.
 
-**An email when it is off by accident.** Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is ready but not switched on: it needs a free account that only you can make, and one Windows task. [HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off) has the steps. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.
+**An email when it is off by accident.** Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is set up, with one Windows task that checks in ([HOST.md section 11](../HOST.md#11-an-email-when-this-computer-is-off)). A real night off has not tested it yet. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.
 
 ### Getting a newer version
 
@@ -1181,7 +1181,7 @@ This came with the second update of that day.
 | 135 | You can count hotels and flights as spending |
 | 137 | Employers on Workday are read more slowly, each about once a day |
 | 132 | A Product Owner for Job Search, an agent that proposes improvements and never decides. It is off |
-| 136 | The program for LinkedIn and Indeed runs in a sealed container of its own. It is off |
+| 136 | The program for LinkedIn and Indeed runs in a sealed container of its own |
 | 129 and 138 | Fixes in the small program that updates Atlas, one of them for a false alarm at your first press |
 | 131 | Small faults found by the second security check, among them one in how old backups are thinned out |
 
@@ -1211,12 +1211,12 @@ These cannot be answered from the cloud. They need your devices.
 
 - Whether Atlas ever slows down your games.
 - How well the new app pages suit you on your own phone, and with your own records.
-- Whether the things that are ready and off work with the real services, such as LinkedIn, Google Drive or your AI accounts.
+- Whether the things that are ready and off work with the real services, such as Google Drive or your AI accounts.
 - Whether real lights, a TV or a radio receiver work with it.
 
 What has been tried on your own computer is written in your private notes, with dates.
 
-For the full list, item by item, see [ROADMAP-STATUS.md](../ROADMAP-STATUS.md).
+For the full list, item by item, see [STATUS.md](../process/STATUS.md).
 
 ---
 
@@ -1251,11 +1251,9 @@ Each of these is built and does nothing yet. You can take them one at a time, or
 
 | What | What it gives you | What it needs from you |
 |---|---|---|
-| [An email when the desktop is off](../HOST.md#11-an-email-when-this-computer-is-off) | You hear of it by day after about 20 minutes. A night off stays quiet | A free account at Healthchecks.io |
-| [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | A new password that only you keep, and a Google connection of your own |
+| [An encrypted copy in Google Drive](../HOST.md#an-encrypted-copy-in-google-drive) | A copy that nobody can read who gets into your Google account. The one there now is not encrypted and stays until you say otherwise | Set aside for now. Later a new password that only you keep, and a Google connection of your own |
 | [AI allowance read by itself](../HOST.md#14-read-the-ai-allowance-by-itself) | The fuel gauge knows how much of your week is left, without typing | Your yes. It reads four figures and no sign-in file |
 | [NextDNS counts](../HOST.md#12-show-what-nextdns-blocked) | Lookups and blocked names on the Network page | Your yes and a key |
-| [LinkedIn and Indeed](../HOST.md#new-job-postings) | The two sites that only your older Job Search app reads today | Your yes to switch it on as a trial, as a step of its own |
 | [Surplus auctions](#apps) | A second income experiment to look at | A free key, typed into its page |
 
 The chat with ChatGPT, the two advisors and real AI agents are off too. Each needs a sign-in and your own written yes.
@@ -1277,7 +1275,7 @@ There are seven milestones. Each is done only when you can see the result yourse
 |---|---|
 | 1. **Safe to rely on.** You can get everything back, even without this computer | Built and on your desktop. A night off, sleep and wake are still to be tried |
 | 2. **Useful every day.** You use Job Search and Finance in Atlas instead of the older apps | Built and on your desktop. One normal week decides |
-| 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is ready and not set up |
+| 3. **Tells you when something breaks**, on your phone | Alerts are on your desktop, and you turn them on from the iPhone. The email for a desktop that is off is set up |
 | 4. **Older apps retired**, one at a time, Job Search first | Not started. It follows milestone 2 |
 | 5. **Agents do real work**, inside limits you set | One trial job ran, started by hand. The first two agents are built and work with the pretend AI only |
 | 6. **Home and network.** One lamp, and ad blocking | Nothing is connected. NextDNS is chosen for ad blocking |
@@ -1626,7 +1624,7 @@ This page explains the words you will meet in Atlas, in alphabetical order. Look
 
 **README.** The first page to read in a folder.
 
-**Register.** The [list](../process/REQUIREMENTS.md) that shows, for every requirement, what exists and what is still unproven.
+**List of states.** The [page](../process/STATUS.md) that shows, for every feature, whether it is installed, switched off or for practice, and what it waits for. Built by a program.
 
 **Relay.** What the Atlas web page was called until 30 December 2026. Older notes still use it.
 

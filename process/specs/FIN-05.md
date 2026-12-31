@@ -1,6 +1,8 @@
 # The Finance screen
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
+
+*State: installed. Waits for the owner's word on closing an old account.*
 
 ## FIN-05 v1
 

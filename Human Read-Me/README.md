@@ -39,4 +39,4 @@ Pages 5 and 6 go out of date fastest. Whoever changes the project should update 
 After changing a page, build the single-file versions again: `python combine.py --write` in this folder, or ask an assistant to do it.
 
 <!-- end -->
-The technical version of the same facts is [ROADMAP-STATUS.md](../ROADMAP-STATUS.md). If the two disagree, trust that one and fix this one.
+The technical version of the same facts is [STATUS.md](../process/STATUS.md), and what comes next is in [ROADMAP-STATUS.md](../ROADMAP-STATUS.md). If the two disagree, trust those and fix this one.
