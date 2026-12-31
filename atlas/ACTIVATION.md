@@ -1,6 +1,6 @@
 # Before a real provider may run
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## When the allowance is tight
 
@@ -55,7 +55,7 @@ Provider facts below were read on 28 December 2026 from the linked pages. They c
 - [ ] `claude auth status` names the subscription, not a key. Behind a gateway the program holds a placeholder and says only that it is signed in by a token (Claude Code 2.1.358). Atlas accepts that there and nowhere else.
 - [ ] The sign-in for the gateway was made with `claude setup-token`. It lasts a year, is tied to the subscription and is shown once ([authentication](https://code.claude.com/docs/en/authentication), read 30 December 2026). It goes into the gateway's file and nowhere else. Revoke it in the account's settings when the trial ends.
 - [ ] The gateway refuses a file whose sign-in does not begin `sk-ant-oat01-`. An ordinary paid key begins otherwise, so it is kept out. Other kinds of sign-in begin the same way, so the beginning does not show who pays: that Cole made it with `claude setup-token` on the subscription's account does, and the usage page after the run. Behind a gateway the program holds only a placeholder, so neither its sign-in check nor its output can tell a subscription's sign-in from a paid key in the file. That beginning is as public reports give it. If the real one looks different, nothing starts: stop, and change the pattern in a reviewed change. Never work around it.
-- [ ] Only `api.anthropic.com` is let through, for `POST /v1/messages` and `POST /v1/messages/count_tokens` and nothing under them ([network](https://code.claude.com/docs/en/network-config), read 30 December 2026). Sign-in, updates and extra reporting go to other addresses and stay blocked. A request that asks Anthropic to search or fetch the web, call another server or run a tool on its side is refused, so the program's own web tools will not work in a job. In the rehearsal (Claude Code 2.1.358) the program also asked Anthropic for its settings and policy limits, was refused and carried on. Never tried with an account.
+- [ ] Only `api.anthropic.com` is let through, for `POST /v1/messages` and `POST /v1/messages/count_tokens` and nothing under them ([network](https://code.claude.com/docs/en/network-config), read 30 December 2026). Sign-in, updates and extra reporting go to other addresses and stay blocked. A request that asks Anthropic to search or fetch the web, call another server or run a tool on its side is refused, so the program's own web tools will not work in a job. In the rehearsal (Claude Code 2.1.358) the program also asked Anthropic for its settings and policy limits, was refused and carried on. The first real run on 30 December 2026 went the same way: three requests let through, those two refused.
 - [ ] Before the run, what a request may hold was compared with Anthropic's [messages reference](https://platform.claude.com/docs/en/api/messages) again. `anthropic_messages` in atlas/gatekeeper.py refuses each part that asks for more than an answer, and `KNOWN` and `FIELDS` name only parts that someone has looked at. The reader checks which parts and fields a request has, not the shape of every value inside a field. The second reader found no documented value that asks for more than an answer. Requiring plain text where the reference does is a cheap hardening to do first.
 - [ ] It is decided which models a job may ask for. The gateway writes the model down and does not limit it, and Anthropic's [model page](https://code.claude.com/docs/en/model-config) says some models can be billed to usage credits on some plans. Credits are off in the account, and the gateway refuses the fast speed, which is paid for apart.
 
@@ -71,6 +71,10 @@ Only with Cole's written yes for this run, and with Cole watching. Every box abo
    `python atlas/isolated.py TASK REVISION --base URL --repo PATH --box atlas-box-claude --gate atlas-gate --provider claude --prompt "..." --test '["..."]'`
 6. Read the attempt's log in Atlas: how many requests the gateway let out and which it refused. Compare the account's usage page.
 7. Afterwards switch Claude off in Atlas, remove the file, revoke the sign-in in the account's settings and `docker network rm atlas-gate-out`. Until the next written yes, that computer runs nothing real again.
+
+Two helpers in `install/first-job` do steps 3 to 6 as scripts, and Atlas itself never calls them. `make_signin.py` runs `claude setup-token`, hands the owner the address to open, takes the one-time code and writes the sign-in into its file without ever showing it. Only the owner types that code in: an assistant does not enter a sign-in code for them. `first_job.py` starts a disposable Atlas and a disposable repository and runs one small job.
+
+The first run was on 30 December 2026, once, on a disposable repository ([note](../process/handoffs/first-job-20261231.md)). It passed. It ticks no box above: the boxes are for agents that run unattended.
 
 ## Codex
 

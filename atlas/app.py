@@ -3,7 +3,7 @@ import asyncio, importlib, os, sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 from settings import database, setting
-import sections
+import page_parts, sections
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
@@ -21,7 +21,7 @@ from time import monotonic
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = ("worker_api","pool","workflow","modes","presence","schedules","monitor","controls","limits","results","reviews","pauses","costs","fuel","alerts","power","metrics","appviews",
-           "usage","radio","compare","projects","resolver","features","feature_steps","walkthrough","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_fetch","ledger","ledger_edit","bank","burble","resale","push")
+           "usage","radio","compare","projects","resolver","features","feature_steps","walkthrough","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_day","job_fetch","ledger","ledger_edit","bank","burble","resale","income","push")
 
 _init_lock = Lock()
 
@@ -103,8 +103,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 
 HERE = Path(__file__).parent
-# The offer calculator is GigCheck's own code, the finance figures are finance/figures.js and finance/plan.js, the drop zone scores are burble/weather.js and what Today says is today.js, how a feature hangs together is chain.js and the balance day by day is history.js, placed inside the one script the page may run.
-PAGE = (HERE/"index.html").read_text(encoding="utf-8").replace("/*GIGCHECK*/",(HERE.parent/"gigcheck/core.js").read_text(encoding="utf-8"),1).replace("/*FIGURES*/",(HERE.parent/"finance/figures.js").read_text(encoding="utf-8"),1).replace("/*PLAN*/",(HERE.parent/"finance/plan.js").read_text(encoding="utf-8"),1).replace("/*BURBLE*/",(HERE.parent/"burble/weather.js").read_text(encoding="utf-8"),1).replace("/*TODAY*/",(HERE/"today.js").read_text(encoding="utf-8"),1).replace("/*CHAIN*/",(HERE/"chain.js").read_text(encoding="utf-8"),1).replace("/*HISTORY*/",(HERE/"history.js").read_text(encoding="utf-8"),1)
+PAGE = page_parts.joined()
 # Name the page's one script by its hash. Anything injected into the page cannot run.
 SCRIPT = base64.b64encode(hashlib.sha256(re.search(r"<script>([\s\S]*?)</script>",PAGE)[1].encode()).digest()).decode()
 HEADERS = {

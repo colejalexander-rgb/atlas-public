@@ -151,7 +151,11 @@ def scenes(folder):
 
         for name,mode,test in (("Worker killed before it finished","hang",None),("Worker killed after the work, before it reported","corrected",["sh","-c","kill -9 $PPID; sleep 5"])):
             id = "crash-"+mode; c = g.task(id,["corrected"],ttl=2); t,_,_ = c.look(id); p = c.start(t,mode,test); g.running(id)
-            if mode=="hang": time.sleep(.8); p.send_signal(signal.SIGKILL)
+            if mode=="hang":
+                for _ in range(200):      # a busy computer may need longer to make the worktree that the kill is to leave behind
+                    if g.worktrees(): break
+                    time.sleep(.05)
+                time.sleep(.8); p.send_signal(signal.SIGKILL)
             p.wait(timeout=30); assert g.worktrees()==1,"The killed worker leaves a worktree"
             g.s.stop(); g.s.start()                             # Atlas restarts too
             c = Coordinator(g.s,g.repo,g.worker,g.reviewer,["corrected"]); path,why = c.run(id,120); t,attempts,_ = c.look(id)

@@ -1,6 +1,6 @@
 # Portable integration acceptance
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Scope follows development roadmap v9. Record the commit, environment and evidence for each release. Use live pass, simulated pass, failed or blocked per check.
 
@@ -32,7 +32,7 @@ Scope follows development roadmap v9. Record the commit, environment and evidenc
 | Work page offers what will be accepted | Tasks are listed oldest first, so a task that waits for the last one waits for the newest one not cancelled. On a page loaded or refreshed while all work is stopped, task buttons the server would refuse are not shown; an older open page still gets a refusal. The owner can add a limited sign-in; its credential is shown once, kept nowhere and cleared on leaving. Checked in Chromium on Linux with sample data. |
 | Heavy work can be held | The owner can pause new heavy jobs and resume them from a current page. Light sample jobs and the portal keep working. |
 | [POOL-01 v1](process/specs/POOL-01.md) · independent and connected workers, Gaming mode, schedules and the automatic hold built on sample data, the desktop trial and adoption planned | Independent workers run concurrently, each with its own lease, once the owner allows more than one. Connected workers exchange reviewed outputs through Atlas. Gaming holds expensive work while light tasks continue. |
-| A silent host is noticed | monitoring/watch.py, run on another machine, reports after three failed checks and again on recovery, once each. Not scheduled or tested on real machines. linux/checkin.py goes the other way, on a Linux host: it checks in with an outside service, which sends the email when check-ins stop. |
+| A silent host is noticed | monitoring/watch.py, run on another machine, reports after three failed checks and again on recovery, once each. Not scheduled or tested on real machines. linux/checkin.py goes the other way, on a Linux host: it checks in with an outside service, which sends the email when check-ins stop. install/desktop_checkin.py does so for the Windows desktop and allows for a night off (ALERT-02). |
 | Backups can carry app folders | Folders named in the backup settings are copied with the database and checked file by file on restore. A missing folder fails the run. Links are not followed. |
 | App workflows run on samples | Job Search shows profile fit and response rates by week applied, and an applied job cannot move back to before applying. GigCheck checks a typed offer on the device with its own code, counting all miles and minutes, and can compare accepted offers with the logged shift. The page compares a typed forecast with the finished shift the same way. Finance marks scheduled bills paid, different, missing or upcoming, and shows cash runway and gig profit against a monthly target. In the runway a payment of at least the amount settles a bill; a smaller one leaves the rest owed on the due date, or at once if that has passed. |
 | App pages show sample data | Job Search, GigCheck and Finance pages show what each app's real module computes from sample data in memory. For a limited sign-in nothing is stored, no page can write, and no live app is connected. The owner's sign-in shows the owner's records instead. |
@@ -157,12 +157,18 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [CHAT-01](process/specs/CHAT-01.md) | One private conversation in Atlas, answered by ChatGPT, off until the owner switches it on | Cole's approval of 30 December. Cole's own sign-in before use |
 | [CHAT-02](process/specs/CHAT-02.md) | The chat's page, on the desktop and the phone | Cole's approval of 30 December. Cole's own sign-in before use |
 | [ALERT-01](process/specs/ALERT-01.md) | A message on the owner's iPhone when something breaks, sent through Apple's push service and readable there alone | SERV-02. Cole's choice of 30 December. Turning it on is the owner's own step |
+| [ALERT-02](process/specs/ALERT-02.md) | An email when the desktop itself is off, through an outside service, that stays quiet over a planned night off | ALERT-01, NET-01. Cole's request of 30 December. The owner's own account, and a yes before its task runs on the desktop |
 | [SERV-05](process/specs/SERV-05.md) | The bank sync, job fetching, the daily copy and the pull request reader on Services, with history and a notice when one stops | SERV-01, SERV-02 |
 | [JOB-09](process/specs/JOB-09.md) | A rating with reasons, by the older app's rules, for postings that only Atlas found | JOB-03, JOB-07 |
 | [INCOME-02](process/specs/INCOME-02.md) | The resale test on a page: one item in a few fields, the answer at once, and the verdict after 20 | INCOME-01. Cole's choice of 30 December |
+| [INCOME-03](process/specs/INCOME-03.md) | What every income experiment shares: limits, rules that lock, records and one verdict | INCOME-01. The owner's request of 30 December |
+| [INCOME-04](process/specs/INCOME-04.md) | Atlas keeps the owner's income experiments: written, started when complete, recorded and ended with an outcome | INCOME-03. The owner's yes to the plan, 30 December |
 | [ORBIT-01](process/specs/ORBIT-01.md) | The Orbit redesign: what needs the owner, the agents and development progress on one first page, and the apps inside the same frame | Cole's request of 30 December. The owner's yes before it is installed |
+| [REF-01](process/specs/REF-01.md) | The larger refactor after the review of 30 December: the same Atlas in parts that several can change at once | ARCH-01. Cole's request of 30 December |
 | [PAGE-01](process/specs/PAGE-01.md) | On an installed Atlas the owner sees only real things, and reaches the apps with one tap on a phone | Cole's request of 30 December |
 | [SAFE-01](process/specs/SAFE-01.md) | Status shows the desktop and the age of its backup, a missed night is caught up, and a rebuild can be tried beside the running Atlas | Cole's request of 30 December. The owner's yes before its tasks run on the desktop |
+| [SAFE-02](process/specs/SAFE-02.md) | An encrypted copy in Google Drive that comes back with the saved password alone | SAFE-01. The owner's yes before anything is installed, connected or replaced |
+| [JOB-12](process/specs/JOB-12.md) | At most five jobs a day to decide about, one at a time, what to do next, and where each application stands | JOB-06, JOB-09. The owner's plan of 30 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
 | [DEV-01](process/specs/DEV-01.md) | Goals for Atlas as a software development platform: GitHub checks public projects, Atlas checks private ones, and the persistent agents build | Cole's request of 30 December. Each phase has its own approval |
@@ -178,7 +184,7 @@ GitHub Actions produces a read-only summary on main. From a full checkout run `g
 
 ## LOC-01 v2
 
-30 December 2026. Refines v1. The owner sees total lines over real dates under Development, with the revision, its date and when it was counted, day totals by UTC date, taken from every merge, and the model table. The image build counts the checkout it is built from, so every update recounts it. Only the counts reach Atlas, which needs no Git history or credentials. History before the public copy is kept in process/loc-seed.json and joined at the import commit. The counting rules of v1 hold, except that imports are named from the kept history. v1's sentence about running loc.py before building, and the packaged #76 baseline, no longer hold.
+30 December 2026. Refines v1. The owner sees total lines over real dates under Development, with the revision, its date and when it was counted, day totals by UTC date, taken from every merge, and the model table. The image build counts the checkout it is built from, so every update recounts it. Only the counts reach Atlas, which needs no Git history or credentials. History before the public copy is kept in process/loc-seed.json and joined at the import commit. The counting rules of v1 hold, except that imports are named from the kept history and that CSS files count since the page's style left its HTML file (REF-01). v1's sentence about running loc.py before building, and the packaged #76 baseline, no longer hold.
 
 The first build stage installs Git into the same pinned Python image Atlas runs on, and is thrown away after counting. That asks one new address, Debian's package mirror, while building and only then. On the first build the desktop downloads about 35 MB, and Docker's build cache holds about 120 MB. `docker builder prune` gets that space back. It removes unused build cache only, that of other projects too, so the next build downloads again. Running it is the owner's step.
 
