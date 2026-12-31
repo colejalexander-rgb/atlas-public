@@ -20,7 +20,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </style></head>
 <body><main>
 <h1 id="the-complete-atlas-guide">The complete Atlas guide</h1>
-<p><em>Last edited 30 December 2026.</em></p>
+<p><em>Last edited 31 December 2026.</em></p>
 <p>All the Human Read-Me pages in one file.</p>
 <!-- Built by combine.py. Edit the separate pages, then run: python combine.py --write -->
 
@@ -785,7 +785,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p>If you are stuck, take a screenshot without the token in it and show it to an assistant. <a href="#7-how-to-contribute-without-coding">How To Contribute</a> explains how to report a problem.</p>
 <hr />
 <h2 id="3-your-apps">3. Your apps</h2>
-<p><em>Last edited 30 December 2026.</em></p>
+<p><em>Last edited 31 December 2026.</em></p>
 <p>This page tells you what each part of Atlas is for, what it can do today, and how to try it safely. You do not need to know how to code.</p>
 <p><strong>What you can try on this page uses made-up data.</strong> In the Atlas on your desktop, Job Search, GigCheck and Finance can also keep your own records, copied from the older apps. Only your own sign-in shows them. Atlas connects to your bank only if you switch that on, and to nothing in your home. Words you do not know are in the <a href="#8-glossary">glossary</a>.</p>
 <h3 id="before-you-try-anything">Before you try anything</h3>
@@ -877,7 +877,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>What it is for.</strong> Seeing whether your computers and backups are well, and never showing an old reading as if it were new.</p>
 <p><strong>What it can do today.</strong> The demo page shows made-up computers, power and weather. A second tool, <code>watch.py</code>, is meant to run on another computer and notice if Atlas goes silent. It says so after three failed checks in a row.</p>
 <p><strong>Try it.</strong> Open <code>dashboard.html</code> in the <code>monitoring</code> folder. Change <strong>Scenario</strong> from Mixed state to Known outage and see how the cards change.</p>
-<p><strong>Not yet.</strong> The page never refreshes and watches nothing real. <code>watch.py</code> is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, <code>checkin.py</code>, lets a free outside service email you when Atlas goes silent. It is made for Linux so far, and it would also write whenever you switch the desktop off.</p>
+<p><strong>Not yet.</strong> The page never refreshes and watches nothing real. <code>watch.py</code> is not scheduled on any computer, and it cannot send you a message. It would need a second computer, because Atlas runs on the desktop. A third tool, <code>checkin.py</code>, lets a free outside service email you when Atlas goes silent. It is made for Linux. The desktop has one of its own: see <a href="#when-the-desktop-is-off">When the desktop is off</a>.</p>
 <h3 id="pi-hole-home-dns">Pi-hole home DNS</h3>
 <p><strong>What it is for.</strong> Blocking many adverts for every device at home. DNS is the internet's address book, and Pi-hole is a free program that refuses to look up known advert addresses.</p>
 <p><strong>What it can do today.</strong> The settings file and an install guide are ready, and the settings have started a real Pi-hole once, in a throwaway test in the cloud. Atlas's <strong>Network</strong> section can display Pi-hole readings and practise changes, but it sends nothing to a Pi-hole.</p>
@@ -963,6 +963,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <li><strong>The backup</strong> that was missed is made within about an hour of the computer and Docker being ready, once the desktop has the hourly task from <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/HOST.md#6-installed-on-the-desktop">HOST.md section 6</a>. Open <strong>Status</strong> to see how old the newest copy is.</li>
 <li><strong>Your phone</strong> cannot reach Atlas while the desktop is off.</li>
 </ul>
+<p><strong>An email when it is off by accident.</strong> Atlas cannot tell you that its own computer is off. A free outside service, Healthchecks.io, can. It is ready but not switched on: it needs a free account that only you can make, and one Windows task. <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/HOST.md#11-an-email-when-this-computer-is-off">HOST.md section 11</a> has the steps. If the desktop goes silent between 8:00 and 20:00, the email comes about 20 minutes later. If it goes silent later than that, the service waits until the next day, so that a night off sends nothing.</p>
 <h3 id="bring-back-one-app">Bring back one app</h3>
 <p>If the records of one app are damaged, that app alone can go back to a backup. The other apps keep everything, and you stay signed in. It had not been tried on Windows on 30 December 2026.</p>
 <ol>
@@ -1689,7 +1690,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Relay.</strong> What the Atlas web page was called until 30 December 2026. Older notes still use it.</p>
 <p><strong>Release.</strong> A version that was chosen and marked as ready to use.</p>
 <p><strong>Repository.</strong> The project's folder on GitHub, with all its files and their history. Often shortened to repo.</p>
-<p><strong>restic.</strong> The free program that makes the planned encrypted backups. They cannot be opened without the password.</p>
+<p><strong>restic.</strong> The free program that encrypts the backups that go to Google Drive, once that is set up. They cannot be opened without the password. A second free program, rclone, carries them there.</p>
 <p><strong>Restore.</strong> To get data back from a backup. A restore test does this in a separate place, to prove it works.</p>
 <p><strong>Revert.</strong> To make a new change that undoes an earlier one. The history keeps both.</p>
 <p><strong>Review.</strong> See "Independent review".</p>
@@ -1726,4 +1727,4 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <p><strong>Worker.</strong> A program that takes a task from Atlas, does it and reports the result. Today only scripted practice workers exist.</p>
 <p><strong>Worktree.</strong> A second working folder for the same repository, so that a worker's changes stay apart from yours.</p>
 </main><a class="top" href="#contents">Contents</a></body></html>
-<!-- made from cc1bd52c231ec1472f82984557c01b28c65d7a11578e5630d0cd47aad4113b36 -->
+<!-- made from 2728d389d27eec0e4734c379cf0b433fcde4be0bf784bf3e6566f70405249a6e -->

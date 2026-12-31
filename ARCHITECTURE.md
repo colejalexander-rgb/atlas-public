@@ -1,6 +1,6 @@
 # Architecture and what to simplify next
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 Written 28 December 2026 at the ARCH-01 change, and updated after pull requests 25 to 30 were merged. This describes code tested on made-up data. What is installed on the desktop, and which records it holds, is in the private notes.
 
@@ -24,9 +24,11 @@ Identify the decision the service improves, the existing owner of the data and w
 | Service reporter, scheduled on Linux only | linux/service_reporter.py on a timer | Nothing | The report scope. The apps' addresses stay on that computer | The listed apps, Atlas | The Services list reads unknown after five minutes | linux/test_service_reporter.py |
 | Usage counter | linux/usage.py, copied into an app | Two totals in the app's memory | Told only to the service reporter | The app it sits in | Opens and errors read unknown | linux/test_usage.py |
 | Backup on the desktop | install/desktop_backup.py, a Windows scheduled task every night | Plain copies on a second disk, seven daily and four weekly | Runs as the owner. The copies are not encrypted | Docker, the second disk | `status` fails after 48 hours. Nothing sends an alert | install/test_desktop_backup.py |
+| Encrypted copy away from the desktop | install/offsite_backup.py, two Windows scheduled tasks. Built, not set up | The restic copies in Google Drive, and log.jsonl | Runs as the owner. The password and the Google connection are files only the owner can read. Google access is limited to its own files | restic, rclone, Google Drive, the copies on the second disk | The copies on the second disk stay. Status can show one over 48 hours old | install/test_offsite_backup.py |
 | Encrypted backup, Linux | linux/backup.py on two timers | The restic copies and status.json | Runs as root. The password file is private | restic, Docker, a disk or share | The last good date stays and is flagged after 48 hours | linux/test_backup.py, install/rehearse.py |
 | Outside watcher | monitoring/watch.py, on another machine | A small state file | Reads the public health address only | Atlas | Nobody is told that Atlas's computer is silent | monitoring/test_watch.py |
 | Check-in, Linux | linux/checkin.py on a timer | Nothing | Its outside addresses are secret and stay on that computer. Sends nothing else out | Atlas, Pi-hole, an outside service | The outside service sends an email | linux/test_checkin.py |
+| Check-in, desktop, not scheduled yet | install/desktop_checkin.py, for a five-minute Windows task, [HOST.md section 11](HOST.md#11-an-email-when-this-computer-is-off) | A short log | Its outside address is secret and stays on that computer. Sends nothing else out | Healthchecks.io | The service sends an email, by day after about 20 minutes and after a night off the next day | install/test_desktop_checkin.py |
 | Pi-hole, waiting for a computer that is always on | network/compose.yaml, separate project atlas-dns | network/etc-pihole | The home network, for DNS | That computer's address | Set the router's DNS back. See network/PIHOLE.md | network/test_network.py, settings only |
 | Home Assistant, Jellyfin | home/compose.yaml, off unless their profile is named | Their own named volumes | Loopback by default, media read-only | Docker | Their own exports, added to the backup's include list | home/test_compose.py, syntax only |
 
