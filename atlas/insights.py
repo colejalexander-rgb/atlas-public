@@ -30,5 +30,8 @@ def usage(c):
     """Every simulated attempt, added up by provider. A total with one unknown part is unknown."""
     keys = ("fresh_tokens","cached_tokens","output_tokens","duration_ms")
     names = ("provider","attempts","passed",*keys)
-    return [dict(zip(names,r)) for r in c.execute(f"""SELECT provider,count(*),sum(outcome='passed'),{','.join(f"CASE WHEN count({k})=count(*) THEN sum({k}) END" for k in keys)}
-        FROM attempts WHERE simulated=1 GROUP BY provider ORDER BY provider""")]
+    # SQLite refuses a sum past 64 bits, and one absurd count would then stop the whole page. Two halves always fit.
+    rows = c.execute(f"""SELECT provider,count(*),sum(outcome='passed'),{','.join(f"CASE WHEN count({k})=count(*) THEN sum({k}>>32) END,sum({k}&4294967295)" for k in keys)}
+        FROM attempts WHERE simulated=1 GROUP BY provider ORDER BY provider""")
+    whole = lambda high,low: None if high is None else (high<<32)+low
+    return [dict(zip(names,(*r[:3],*(whole(*r[i:i+2]) for i in range(3,len(r),2))))) for r in rows]

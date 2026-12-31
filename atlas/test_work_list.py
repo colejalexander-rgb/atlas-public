@@ -32,14 +32,24 @@ class WorkList(ApiCase):
         self.fill(200); self.sql("INSERT INTO tasks(id,title) VALUES('waits','Waits')"); self.sql("INSERT INTO task_needs VALUES('waits','old-5')")
         seen = {t["id"]:t for t in self.get("owner","overview")["tasks"]}
         self.assertEqual((seen["old-5"]["status"],seen["waits"]["blocked_by"]),("cancelled",["old-5"]))
-    def test_the_older_ones_can_all_be_read_and_none_comes_twice(self):
-        self.fill(230); seen = self.get("owner","overview"); found,before,pages = [],None,0
+    def test_a_job_open_for_years_is_still_sent_when_it_is_cancelled(self):
+        t = self.ok("owner","tasks",id="first",title="Open for years"); self.fill(200); self.ok("owner","tasks/first/cancel",revision=t["revision"])
+        self.assertIn("first",self.ids(self.get("owner","overview")))
+        self.sql("INSERT INTO audit(seq,at,actor,action,result) VALUES((SELECT max(seq) FROM audit)+?,'','a','b','{}')",work_list.LOOK+1); self.assertNotIn("first",self.ids(self.get("owner","overview")))
+    def test_the_last_checks_of_an_agent_that_works_seldom_are_sent(self):
+        self.fill(200); self.sql("UPDATE task_reviews SET agent='checker' WHERE task IN (SELECT id FROM tasks WHERE rowid<=7)"); sent = self.ids(self.get("owner","overview"))
+        self.assertEqual([i for i in range(10) if f"old-{i}" in sent],[0,2,3,4,5,6])
+    def test_an_absurd_count_of_tokens_does_not_stop_the_page(self):
+        self.fill(3); self.sql("UPDATE attempts SET fresh_tokens=?,cached_tokens=?",2**63-1,2**40+5)
+        [u] = self.get("owner","overview")["usage"]; self.assertEqual((u["fresh_tokens"],u["cached_tokens"],u["output_tokens"]),(3*(2**63-1),3*(2**40+5),None))
+    def test_every_closed_job_can_be_read_once_also_while_the_overview_changes(self):
+        self.ok("owner","tasks",id="open",title="Open"); self.fill(230); found,before,pages = [],None,0
         while True:
             page = self.get("owner","tasks"+(f"?before={before}" if before else "")); found += self.ids(page); pages += 1
             self.assertEqual({a["task"] for a in page["attempts"]},set(self.ids(page))); before = page["before"]
+            if pages==1: self.fill(60,230); self.sql("UPDATE tasks SET accepted_at=? WHERE id='old-9'",self.clock+10**6)      # others close and one is accepted anew between two answers
             if not before: break
-        self.assertEqual(len(found),seen["older_tasks"]); self.assertEqual(sorted(found+self.ids(seen)),sorted(f"old-{i}" for i in range(230))); self.assertGreater(pages,2)
-        self.assertEqual(found[0],"old-175","the newest first: the 50 newest and the 50 accepted last were sent already")
+        self.assertEqual(found,[f"old-{i}" for i in reversed(range(230))]); self.assertEqual(pages,5)
     def test_reading_them_needs_the_same_sign_in_as_the_overview(self):
         self.scoped("reader","read"); self.scoped("w","worker"); self.get("reader","tasks"); self.get("w","tasks",403)
         self.assertEqual(self.http.get("/v1/tasks").status_code,401); self.get("owner","tasks?before=x",422)
@@ -65,6 +75,7 @@ class WorkList(ApiCase):
         [f] = self.get("owner","features")["features"]; self.assertEqual(f["jobs"]["tasks"],[])
         self.fill(NEWEST*2); self.sql("UPDATE attempts SET agent=NULL")
         [f] = self.get("owner","features")["features"]; self.assertEqual([t["id"] for t in f["jobs"]["tasks"]],f["tasks"]); self.assertEqual({a["task"] for a in f["jobs"]["attempts"]},set(f["tasks"]))
+        self.sql("INSERT INTO task_needs VALUES(?,'old-6')",f["tasks"][0]); [f] = self.get("owner","features")["features"]; self.assertIn("old-6",[t["id"] for t in f["jobs"]["tasks"]],"what a job of the feature waited for")
     def test_a_long_answer_is_packed_and_a_short_one_is_not(self):
         auth = dict(Authorization="Bearer "+self.tokens["owner"]); self.fill(60)
         plain,packed = (self.http.get("/v1/overview",headers={**auth,"Accept-Encoding":e}) for e in ("identity","gzip"))

@@ -9,7 +9,8 @@ from core import acting, authenticate, stringify, store
 
 router = APIRouter(prefix="/v1/tasks")
 NEWEST = 50      # closed jobs sent with the overview, and in one page of older ones
-RUNS = 5         # of each agent, so that one that works seldom still shows what it did last
+RUNS = 5         # and checks of each agent, so that one that works seldom still shows what it did last
+LOOK = 5000      # how far back in the log a cancelled job is looked for, so that the search does not grow either
 CLOSED = "('accepted','cancelled')"
 COLUMNS = ("task","number","provider","model","outcome","evidence","fresh_tokens","cached_tokens","output_tokens","duration_ms","simulated","effort","agent","version","recorded_at","commit_id","command","recorder")
 OF = "task IN (SELECT value FROM json_each(?))"
@@ -33,7 +34,9 @@ def current(c):
         OR rowid IN (SELECT rowid FROM tasks WHERE status='accepted' ORDER BY accepted_at DESC,rowid DESC LIMIT :n)
         OR id IN (SELECT n.needs FROM task_needs n JOIN tasks t ON t.id=n.task WHERE t.status NOT IN {CLOSED})      -- what an open job waits for may have been cancelled
         OR id IN (SELECT task FROM (SELECT task,row_number() OVER (PARTITION BY agent ORDER BY recorded_at DESC) place FROM attempts WHERE agent IS NOT NULL) WHERE place<=:runs)
-        ORDER BY rowid""",dict(n=NEWEST,runs=RUNS)).fetchall()]
+        OR id IN (SELECT task FROM (SELECT task,row_number() OVER (PARTITION BY agent ORDER BY epoch DESC) place FROM task_reviews WHERE agent IS NOT NULL) WHERE place<=:runs)
+        OR id IN (SELECT substr(action,8) FROM audit WHERE seq>(SELECT max(seq) FROM audit)-:look AND action LIKE 'cancel:%' ORDER BY seq DESC LIMIT :n)      -- open for long, cancelled just now
+        ORDER BY rowid""",dict(n=NEWEST,runs=RUNS,look=LOOK)).fetchall()]
 def counts(c,sent):
     """What the page says about all jobs, whether they were sent or not."""
     total,accepted = c.execute("SELECT count(*),coalesce(sum(status='accepted'),0) FROM tasks").fetchone()
@@ -41,9 +44,12 @@ def counts(c,sent):
 
 @router.get("")
 def older(before:int|None=Query(None,ge=1,le=2**62),authorization:str|None=Header(None)):
-    """Closed jobs that the overview leaves out, the newest first. before is the place the last page ended at."""
+    """Every closed job, the newest first. before is the place the last page ended at.
+
+    Those in the overview come too. Which ones it holds changes from one minute to the next, so leaving them out here
+    would lose a job between two answers. The page passes over what it shows already."""
     with store(False) as c, acting(authenticate(c,authorization,"read")):
-        rows = c.execute(f"SELECT rowid,id FROM tasks WHERE status IN {CLOSED} AND (:b IS NULL OR rowid<:b) AND id NOT IN (SELECT value FROM json_each(:sent)) ORDER BY rowid DESC LIMIT :n",
-            dict(b=before,sent=stringify(current(c)),n=NEWEST+1)).fetchall()
+        rows = c.execute(f"SELECT rowid,id FROM tasks WHERE status IN {CLOSED} AND (:b IS NULL OR rowid<:b) ORDER BY rowid DESC LIMIT :n",
+            dict(b=before,n=NEWEST+1)).fetchall()
         page = rows[:NEWEST]
         return dict(jobs(c,[id for _,id in page]),before=page[-1][0] if len(rows)>NEWEST else None)

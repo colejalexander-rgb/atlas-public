@@ -103,15 +103,23 @@ async function refresh(){
  }
  for(const t of byNeed(overview.tasks))drawJob(ws,t,overview)
  if(overview.older_tasks){
-  // Closed long ago. Each press reads one page more, so years of them do not hold up everything else.
-  const older=el('div',''),n=el('button','Show older closed tasks'),said=el('p',many(overview.older_tasks,'older closed task')+(overview.older_tasks===1?' is':' are')+' not listed.');let before=null;said.setAttribute('role','status')
-  n.style.margin='4px 8px 4px 0'
-  n.onclick=async()=>{const held=document.activeElement===n;n.disabled=true
-   try{const page=await api('tasks'+(before?'?before='+before:''),undefined,false,10);if(old())return
-    for(const t of page.tasks)drawJob(older,t,page)
-    before=page.before;n.hidden=!before;said.textContent=before?'More are not listed yet.':'Every closed task is listed.'
-   }catch(e){if(!old())said.textContent='The older tasks could not be read. '+e.message}finally{n.disabled=false;if(held&&!n.hidden&&document.activeElement===document.body)n.focus({preventScroll:true})}}
-  ws.append(older,said,n)
+  // Closed long ago. Each press shows the next 50, so years of them do not hold up everything else.
+  // The answers hold every closed task, also those above. A task that was drawn is passed over, and what was read beyond 50 waits for the next press.
+  const more=el('div',''),n=el('button','Show older closed tasks'),said=el('p',many(overview.older_tasks,'older closed task')+(overview.older_tasks===1?' is':' are')+' not listed.'),shown=new Set(overview.tasks.map(t=>t.id));let before=null,ended=false,held=[]
+  said.setAttribute('role','status');said.tabIndex=-1;more.older=true;more.append(said,n)
+  n.onclick=async()=>{const at=document.activeElement===n;n.disabled=true
+   try{
+    while(held.length<=50&&!ended){
+     const page=await api('tasks'+(before?'?before='+before:''),undefined,false,10);if(old())return
+     for(const t of page.tasks)if(!shown.has(t.id)){shown.add(t.id);held.push([t,page])}
+     before=page.before;ended=!before
+    }
+    const box=el('div','');for(const [t,page] of held.splice(0,50))drawJob(box,t,page)
+    for(const c of [...box.children]){c.section='Work';c.hidden=tab!=='Work';ws.insertBefore(c,more)}
+    linkTasks();n.hidden=!held.length;said.textContent=held.length?'More are not listed yet.':'Every closed task is listed.'
+   }catch(e){if(!old())said.textContent='The older tasks could not be read. '+e.message}
+   finally{n.disabled=false;if(at&&!old()&&document.activeElement===document.body)(n.hidden?said:n).focus({preventScroll:true})}}
+  ws.append(more)
  }
  if(overview.schedules?.length)ws.append(...scheduleView(overview.schedules))
  if(overview.modes)ws.append(...modeView(overview.modes,overview.pool,can('owner'),overview.presence))

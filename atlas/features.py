@@ -112,6 +112,11 @@ def outdated(c,r,history):
     return [t for t,(status,tries) in found.items() if old(status,tries,t)]
 def told_late(late): return dict(name="outdated inputs",text=f"{', '.join(late)}: opened again, tried again or sent back, or made from a result that was. Then record the new commit, or pass the job again naming this one",who="implementer")
 
+def behind(c,tasks,sent):
+    """The feature's jobs, and what they wait for, that were closed too long ago for the overview."""
+    needed = c.execute("SELECT needs FROM task_needs WHERE task IN (SELECT value FROM json_each(?)) ORDER BY rowid",(json.dumps(tasks),)).fetchall()
+    return [t for t in dict.fromkeys([*tasks,*(n for n, in needed)]) if t not in sent and c.execute("SELECT 1 FROM tasks WHERE id=?",(t,)).fetchone()]
+
 def show(c,id,attempts,typed,sent=()):
     history = events(c,id); r = record(history); stops = judge(r); late = outdated(c,r,history); agreed = next(e for e in reversed(history) if e["kind"]=="agreed")
     told = [dict(zip(("text","who"),explain(r,name)),name=name) for name in stops]+([told_late(late)] if late else [])
@@ -127,7 +132,7 @@ def show(c,id,attempts,typed,sent=()):
         owner=owner and dict(decision=owner["decision"],commit=owner["commit"],at=owner["at"],counts=r["owner_accepted_commit"]==r["commit"]),
         deployment=r.get("deployment"),rollback=r.get("rollback"),release_blockers=[b for b in judge(r,True) if b not in stops or b in r["criteria"]],
         attempts=[{k:a[k] for k in ("task","number","provider","model","effort","outcome","evidence","commit","duration_ms","recorder")} for a in mine],
-        jobs={k:v for k,v in work_list.jobs(c,[t for t in dict.fromkeys(r["tasks"]) if t not in sent and c.execute("SELECT 1 FROM tasks WHERE id=?",(t,)).fetchone()]).items() if k!="reviews"},      # the ones closed too long ago for the overview
+        jobs={k:v for k,v in work_list.jobs(c,behind(c,r["tasks"],sent)).items() if k!="reviews"},
         usage=dict(simulated_attempts=len(mine),**{k:total(mine,k) for k in usage.TOKENS},typed_entries=sum(e["task"] in r["tasks"] for e in typed),estimate_cents=None,observed_cost_cents=None),
         history=[dict(seq=e["seq"],at=e["at"],actor=e["actor"],kind=e["kind"],version=e["version"],commit=e["commit"],about=e.get("criterion") or e.get("decision") or e.get("status"),**{k:e[k] for k in ("status","actual","evidence","approved") if k in e}) for e in history])
 

@@ -47,9 +47,13 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     old = lambda: page.locator("#ws-content .item:visible",has_text="Old task ").count(); expect(old()==50,f"{old()} old tasks are drawn at first")
     said,sent = page.locator("#ws-content").inner_text(),send("overview"); expect(sent["older_tasks"]>=120 and f"{sent['older_tasks']} older closed tasks are not listed." in said,"it does not say how many are left out")
     expect(sent["attempt_count"]>170 and f"{sent['attempt_count']} simulated attempts" in said,"the count of attempts leaves some out")
+    # A change that names a task closed long ago leads to the button that lists it.
+    section(page,"Development"); page.evaluate("goTask('old-001')"); there = comes(lambda:page.evaluate("document.activeElement.textContent"),"Show older closed tasks")
+    expect(there=="Show older closed tasks" and "old-001 is not listed yet" in page.locator("body").inner_text(),f"a task that is not listed leads to {there[:80]}")
     for total in (100,150,170):
         more.focus(); page.keyboard.press("Enter"); seen = comes(old,total); expect(seen==total,f"{seen} old tasks after a press, not {total}")
-        if total<170: expect(page.evaluate("document.activeElement.textContent")=="Show older closed tasks","the keyboard loses its place")
+        there = page.evaluate("document.activeElement.textContent"); expect(there==("Show older closed tasks" if total<170 else "Every closed task is listed."),f"the keyboard loses its place: {there[:80]}")
+    expect(page.evaluate("[...ws.children].filter(n=>n.task?.startsWith('old-')).length")==170,"a change that names an old task does not find it in the list")
     expect(not more.is_visible() and page.get_by_text("Every closed task is listed.").count()==1,"the end of the list is not told"); expect(page.get_by_text("Result 0").count()==1,"an old task has no result")
     for width,theme in looks(page,(320,1440)): expect(not sideways(page),f"with old tasks {width} {theme} scrolls sideways")
     page.locator("summary",has_text="Open old-000 again").click(); page.get_by_text("Take back and open again").locator("visible=true").click(); page.get_by_text("Updated").wait_for()
