@@ -1,6 +1,6 @@
 # Universal UI/UX Design Standards
 
-*Last edited 30 December 2026.*
+*Last edited 31 December 2026.*
 
 ## Review a real decision first
 
@@ -14,7 +14,7 @@ Repeat the same example with stale data and a failed refresh. Check that a perso
 
 Cole chose this look on 30 December 2026 ([ORBIT-01](process/specs/ORBIT-01.md)). It overrides the directive below where the two differ, and only there.
 
-- Colors: near-black charcoal, one lavender for what is selected or in focus, mint, amber and red only for a state. Each has a light counterpart. The values stand once, at the top of `atlas/index.html`, and the pages that open on their own use the same ones.
+- Colors: near-black charcoal, one lavender for what is selected or in focus, mint, amber and red only for a state. Each has a light counterpart. The values stand once, at the top of `atlas/page/style/010-base.css`, and the pages that open on their own use the same ones.
 - Type: Segoe UI or the system's own, tabular figures, small Consolas for technical details. Corners are 9px on controls and 15px on panels.
 - The sections stand at the left with a symbol and a name, and fold to the symbols in an app. On a phone they are along the bottom.
 - Today alone may have a large heading, a serif accent and one moving drawing. The drawing is decoration: it can be paused, and it rests when the system asks for less motion.
