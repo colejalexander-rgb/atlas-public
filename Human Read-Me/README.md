@@ -45,10 +45,10 @@ flowchart TD
     GitHub -->|"tested version is installed"| Atlas
     Atlas --> DB
     Apps -.->|"move in, one at a time"| Atlas
-    DB -.->|"every night"| Copy
+    DB -->|"every night"| Copy
 ```
 
-In words: you open Atlas over the private connection. The assistants propose changes on GitHub, and a version that passed its tests is installed on your desktop. Atlas keeps its history in one file and copies it to a second disk every night. Your older apps move in one at a time.
+In words: you open Atlas over the private connection. The assistants propose changes on GitHub, and a version that passed its tests is installed on your desktop. Atlas keeps its history in one file and copies it to a second disk and to Google Drive every night. Your older apps move in one at a time.
 
 ## Where things are kept
 

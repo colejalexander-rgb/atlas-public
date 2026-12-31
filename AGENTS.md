@@ -21,7 +21,7 @@ Act as Cole's engineering partner. Own the development and raise improvements, r
 1. Decide whether the change is [small or large](DEVELOPMENT.md#small-changes-and-large-ones). A large or risky one needs a written spec first and an independent second reader before the merge. A small one needs neither.
 2. **Reuse before building.** Check Atlas's code and maintained open source first, prefer a proven fit and name the choice in the pull request ([how](DEVELOPMENT.md#reuse-before-building)). Avoid unneeded dependencies, abstractions and refactoring.
 3. Follow [DESIGN.md](DESIGN.md), Cole's design directive, for every screen. Name a material departure, with the reason, in the pull request.
-4. Keep every persistent agent easy to move to another AI provider. The provider is a setting. Goals, notes and results live in Atlas or plain files, never only in one provider's memory (Cole, 28 December 2026).
+4. Keep every persistent agent easy to move to another AI provider. The provider is a setting, and work may move to another one when usage limits call for it, with the same task, evidence and handoff. Goals, notes and results live in Atlas or plain files, never only in one provider's memory (Cole, 28 December 2026).
 5. In Python 3.12 with Node 24 run `python -m pip install -r atlas/requirements.txt`, then the tests of what you changed, such as `cd atlas && python -m unittest test_core`. For a changed page run its `smoke_` file with CHROMIUM_PATH set. The pull request runs all the rest. GitHub has no restic, so after a change to backups also run `python verify.py` with restic and rclone. When GitHub's checks are unavailable, `python verify.py --browser` runs all but the Docker checks.
 6. Keep made-up evidence and live results apart. A skipped check is unverified. Never claim completion without evidence, and never treat an old pass as proof for new code.
 
@@ -39,12 +39,12 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 ## Pull requests
 
 - One change each, from current main, with the template. Stack one on another only when it truly depends on it, and name that one.
-- Cole lets Claude and Codex merge their own once every check has passed on the final commit. Other assistants leave the merge to Cole. List anything skipped.
+- Cole lets Claude and Codex merge their own once every check has passed on the final commit and it holds the current main. When main has moved, take it in and look again. Other assistants leave the merge to Cole. List anything skipped or blocked, with the exact reason.
 - Merge with **Create a merge commit**. Never squash or rebase, because the spec checker looks up commits. Never push to main.
 - Commit with a no-reply address as author and committer, such as `Claude <noreply@anthropic.com>`, never Cole's own.
 - Add the trailers `AI-Provider: NAME` and `AI-Model: NAME` for the actual provider and model, also on conflict resolutions. Mark mixed work `AI-Model: Mixed` and omit what you do not know (LOC-01 in SPEC.md).
 
-**Ask Cole first** about security or permission changes, deploying, spending, deleting data and GitHub settings. No paid fallback, automatic provider calls or control of devices without that yes. Do not ask again for work that is already authorized.
+**Ask Cole first** about security or permission changes, deploying, spending, deleting data, GitHub settings, sharing something new and sending personal data to an outside service. No paid fallback, automatic provider calls or control of devices without that yes. Do not ask again for work that is already authorized.
 
 ## Working with Cole
 
@@ -56,27 +56,27 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 
 Cole gives every agent standing permission to start subagents where they would actually help or cut development time (30 December 2026). A subagent follows these rules and gets no extra permission.
 
-- For a substantial feature one coordinator leads, usually with two to five workers. It keeps the goal, the architecture and the roadmap in view, settles shared interfaces first, picks model and effort, reads the actual diffs, integrates, verifies and tells Cole of real decisions and open risks.
+- For a substantial feature one coordinator leads, usually with two to five workers. It keeps the goal, the architecture and the roadmap in view, settles shared interfaces first, picks model and effort, starts independent work at the same time and dependent work in order, hands substantial building to workers, reads the actual diffs, integrates, verifies and tells Cole of real decisions and open risks.
 - An assignment states the objective, context, scope and exclusions, the files it owns, dependencies, acceptance criteria, checks and the report expected back. Two workers never edit the same files. Use separate branches or worktrees.
 - Start a fresh thread when context is cluttered or stale, and hand over objective, state, commits, decisions, checks, open issues and next actions. Never rely only on the conversation. When Cole must start one, give a ready-to-use prompt.
 - When interrupted, resume from the recorded commit and the first unresolved check.
 
 | Work | Model | Effort |
 |---|---|---|
-| Coordination, independent review, complex feature or backend | Opus or an equal frontier model | High |
-| Architecture, major planning, difficult debugging | Opus | Extra high |
+| Coordination, independent review, complex feature or backend | Opus, for a review also an equal frontier model | High |
+| Architecture, major planning, migrations, large refactors, difficult debugging | Opus | Extra high |
 | Frontend | Sonnet | High |
 | Standard feature, documentation and tests | Sonnet | Medium |
 | Exploring the repository | Sonnet or Haiku | Low to medium |
 | Exceptional problems | Fable, when available | High to max |
 
-Use the latest suitable version. After repeated failures rethink, start fresh and raise the model or effort. Spend available allowance on better planning, quality and verification, never on waste. Keep the reserve in [activation](atlas/ACTIVATION.md), with no paid overflow.
+Use the latest suitable version, and adjust for ability, availability and usage limits. After repeated failures rethink, start fresh and raise the model or effort. Spend available allowance on better planning, quality and verification, never on waste. Keep the reserve in [activation](atlas/ACTIVATION.md), with no paid overflow.
 
 ## Independent review
 
-The implementer finishes and checks the work. A separate reader compares the actual diff with the spec and reaches their own conclusions. Confirmed findings are fixed and the affected checks run again. A second Claude is the default, and any frontier AI may do it. Record which model reviewed, and say when it was the author's own. Look at correctness, regressions, failures, security and permissions, data integrity and separation, repeated requests, restore, performance, maintainability, tests and the user's experience.
+The implementer finishes and checks the work. A separate reader compares the actual diff with the spec and reaches their own conclusions. Confirmed findings are fixed and the affected checks run again. A second Claude is the default, and any frontier AI may do it. Record which model reviewed, and say when it was the author's own. For every change recheck permissions, repeated requests, restore and separation where they apply. Look at correctness, regressions, failures, security and permissions, data integrity and separation, repeated requests, restore, performance, maintainability, tests and the user's experience.
 
-Claude is the main development environment. ChatGPT and Codex complement it with second opinions, audits and hard debugging. When one would clearly help, give Cole a short handoff. Do not have two providers build the same thing.
+Claude is the main development environment. ChatGPT and Codex complement it with second opinions, audits and hard debugging. When one would clearly help, give Cole a short handoff. Do not have two providers build the same thing without a clear benefit.
 
 ## Text from strangers
 

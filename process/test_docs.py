@@ -39,6 +39,8 @@ class Docs(unittest.TestCase):
     def test_a_lost_file_or_heading_is_named(self):
         self.assertIn("gone.md",self.wrong("a.md","[x](gone.md)")[0])
         self.assertIn("#gone",self.wrong("a.md","[x](LONG.md#gone)")[0])
+        self.assertIn("gone.md",self.wrong("a.md","[x][y]\n\n[y]: gone.md")[0])
+        self.assertIn("gone.svg",self.wrong("a.md",'<img alt="x" src="gone.svg">')[0])
         self.assertIn("../../etc",self.wrong("a.md","[x](../../etc)")[0])
 
     def test_a_second_heading_of_the_same_name_has_its_own_address(self):
@@ -49,6 +51,10 @@ class Docs(unittest.TestCase):
         (self.root/"a.md").unlink()
         self.assertEqual([],self.wrong("process/specs/A-1.md","Run atlas/gone.py now."))
         self.assertIn("gone.md",self.wrong("process/specs/A-1.md","[x](gone.md)")[0])
+
+    def test_a_closed_note_never_stops_a_renamed_file(self):
+        self.assertEqual([],self.wrong("process/handoffs/a.md","[x](../../gone.py)"))
+        self.assertEqual([],self.wrong("docs/history/a.md","[x](../gone.py)"))
 
     def test_a_guide_names_only_what_the_page_has(self):
         guide = docs.GUIDES+"1-A.md"
@@ -65,6 +71,7 @@ class Docs(unittest.TestCase):
         self.assertIn('| ATLAS_CHAT | "on" lets the chat ask | off in compose.yaml |',text)
         self.assertIn("must be set in compose.yaml",text)
         self.assertIn("out of date",self.wrong("compose.yaml","    A: ${ATLAS_CHAT:-on}   # \"on\" lets the chat ask\n")[0])
+        self.assertIn("| ATLAS_V2_KEY | A key | one in compose.yaml |",docs.switches(self.put("compose.yaml","    A: ${ATLAS_V2_KEY-one}   # a key\n") or self.root))
         self.assertIn("beside ATLAS_NEW",self.wrong("compose.yaml","    A: ${ATLAS_NEW:-}\n")[0])
 
 

@@ -28,7 +28,9 @@ The memory is plain files in the owner's private GitHub repository. A chat reads
 - Never put the private repository's address or content into public Atlas. Tests use made-up facts.
 - What the owner says now beats every note. Report a disagreement and never overwrite newer work.
 - Say saved only after the line was seen in the repository. After a lost answer look before trying again. If saving fails, give the owner the line.
-- No passwords, raw statements, medical records or bulk chat logs. Deleting from Git's history needs the owner's separate yes.
+- No passwords, raw statements, medical records, bulk chat logs or records about other people. Take only exports the owner allowed, and read them on this computer.
+- Sharing something new and writing personal data to an outside service each need the owner's yes. Nothing is published unattended.
+- Deleting from Git's history needs the owner's separate yes.
 
 ## Not shown yet
 
