@@ -1,13 +1,13 @@
 // How an agent works, in the owner's words. A saved version never changes, so a correction starts from it and becomes a new one.
 function waysForm(){
- const box=el('details',''),note=el('p',''),who=el('select',''),how=el('textarea',''),effort=el('select',''),what=el('input',''),EFFORT={Low:'low',Medium:'medium',High:'high'}
+ const box=el('details',''),note=el('p',''),who=el('select',''),how=el('textarea',''),effort=el('select',''),what=el('input',''),model=el('input',''),EFFORT={Low:'low',Medium:'medium',High:'high'}
  let known=[],from=null,sent=null
- box.className='ways';note.role='status';how.rows=8;how.maxLength=4000;what.type='text';what.maxLength=200
- box.append(el('summary','Write how an agent works'),el('p','These words go before every job of this agent, once the version is in use. Atlas keeps each version, and you try it on a job first. The agent that checks results is tried by a second opinion instead. It decides nothing.'))
- for(const [label,n] of [['Agent to write for',who],['How it works, in your words',how],['Effort',effort],['What is new in this version (optional)',what]]){const l=el('label',label);n.className='field';l.append(n);box.append(l)}
+ box.className='ways';note.role='status';how.rows=8;how.maxLength=4000;what.type='text';what.maxLength=200;model.type='text';model.maxLength=80;model.autocapitalize='none';model.spellcheck=false
+ box.append(el('summary','Write how an agent works'),el('p','These words go before every job of this agent, once the version is in use. Atlas keeps each version, and you try it on a job first. The agent that checks results is tried by a second opinion instead. It decides nothing. The pretend AI only repeats these words.'))
+ for(const [label,n] of [['Agent to write for',who],['How it works, in your words',how],['Effort',effort],['Model (optional, such as sonnet or opus)',model],['What is new in this version (optional)',what]]){const l=el('label',label);n.className='field';l.append(n);box.append(l)}
  effort.append(...Object.keys(EFFORT).map(t=>el('option',t)))
- const clear=()=>{how.value=what.value='';effort.value='Medium';from=null;note.textContent=''},typed=()=>from?how.value!==from.instructions||EFFORT[effort.value]!==from.effort||!!what.value:!!(how.value.trim()||what.value)
- clear();how.oninput=what.oninput=()=>{note.textContent=''}
+ const clear=()=>{how.value=what.value=model.value='';effort.value='Medium';from=null;note.textContent=''},typed=()=>from?how.value!==from.instructions||EFFORT[effort.value]!==from.effort||model.value.trim()!==(from.model||'')||!!what.value:!!(how.value.trim()||what.value||model.value.trim())
+ clear();how.oninput=what.oninput=model.oninput=()=>{note.textContent=''}
  box.renew=all=>{
   const id=who.value
   if(JSON.stringify(all.map(a=>[a.id,a.name]))!==JSON.stringify(known.map(a=>[a.id,a.name]))){who.replaceChildren(...all.map(a=>{const o=el('option',a.name+' ('+a.id+')');o.value=a.id;return o}));if(all.some(a=>a.id===id))who.value=id}
@@ -15,16 +15,16 @@ function waysForm(){
  }
  box.open_for=(a,v)=>{
   if(typed()){if(v||who.value!==a.id)note.textContent='You have unsaved text here. Save it or clear it first.'}
-  else{clear();who.value=a.id;if(v){from=v;how.value=v.instructions;effort.value=Object.keys(EFFORT).find(k=>EFFORT[k]===v.effort);note.textContent='Starts from version '+v.number+'.'}}
+  else{clear();who.value=a.id;if(v){from=v;how.value=v.instructions;effort.value=Object.keys(EFFORT).find(k=>EFFORT[k]===v.effort);model.value=v.model||'';note.textContent='Starts from version '+v.number+'.'}}
   box.open=true;how.focus();box.scrollIntoView({block:'center'})
  }
  box.append(action('Save version',async()=>{
-  const a=known.find(a=>a.id===who.value),all=[who,how,effort,what];note.textContent='';for(const n of all)n.disabled=true
+  const a=known.find(a=>a.id===who.value),all=[who,how,effort,model,what];note.textContent='';for(const n of all)n.disabled=true
   try{
    if(!how.value.trim())throw Error('Say how this agent works.')
    // Without an answer Atlas may have saved it. The same words then go out as the same request, also when a check brought a new revision.
-   const path='crew/'+a.id+'/versions',words={instructions:how.value,effort:EFFORT[effort.value],note:what.value.trim()||null},again=sent&&pendingWrites.has(sent)&&sent.startsWith(path+' ')?JSON.parse(sent.slice(path.length+1)):null
-   const body={revision:again&&Object.keys(words).every(k=>words[k]===again[k])?again.revision:a.revision,...words}
+   const path='crew/'+a.id+'/versions',words={instructions:how.value,effort:EFFORT[effort.value],note:what.value.trim()||null,...(model.value.trim()&&{model:model.value.trim()})},again=sent&&pendingWrites.has(sent)&&sent.startsWith(path+' ')?JSON.parse(sent.slice(path.length+1)):null
+   const body={revision:again&&again.model===words.model&&Object.keys(words).every(k=>words[k]===again[k])?again.revision:a.revision,...words}
    sent=path+' '+JSON.stringify(body);await api(path,body)
    clear();box.open=false;crew.pick=a.id;crew.talk=null;crew.asked++;crew.drawn='';crew.back='ways'
   }catch(e){note.textContent=e.message;throw e}finally{for(const n of all)n.disabled=false}
@@ -53,7 +53,7 @@ function waysList(a){
  else if(!all)out.push(el('p','Loading versions…'))
  const now=(all||[]).map(v=>({...v,in_use:v.number===a.version})),older=now.slice(5).filter(v=>!v.in_use)
  for(const v of now.filter(v=>crew.older||!older.includes(v))){
-  const n=v.number,open=crew.read.has(n),row=item('Version '+n,wayState(a,v),(v.note?v.note+' · ':'')+v.effort+' effort · '+moment(v.at_epoch),open&&v.instructions,...v.opinions.map(o=>opinion(o)))
+  const n=v.number,open=crew.read.has(n),row=item('Version '+n,wayState(a,v),(v.note?v.note+' · ':'')+(v.model?v.model+' · ':'')+v.effort+' effort · '+moment(v.at_epoch),open&&v.instructions,...v.opinions.map(o=>opinion(o)))
   row.append(press((open?'Hide':'Read')+' version '+n,'read '+n,()=>{open?crew.read.delete(n):crew.read.add(n);drawTalk()}))
   if(own){
    if(!isChecker(a)&&!v.worked)row.append(press('Try version '+n,'try '+n,()=>giveBox.children[0].open_for(a,n)))
@@ -121,6 +121,19 @@ function scheduleView(all){
    s.owed_when_off?'It was switched off while one was owed. That one should have passed by '+moment(s.should_have_passed_by_epoch)+'.':s.overdue?(s.passed_epoch==null?'None has passed yet':'The last one that passed was for '+moment(s.passed_epoch))+'. The next should have passed by '+moment(s.should_have_passed_by_epoch)+'.':'',
    'Every '+every(s.every)+(s.next_epoch?' · next '+moment(s.next_epoch):'')+(s.missed?' · '+many(s.missed,'time')+' missed':''),s.last?'Last job: '+s.last.task+', '+s.last.status:'No job yet',s.backup?'On time only means that the job passed. It does not prove that the backup can be restored.':''))]
 }
+// The long text of a job, read when it is asked for. It stays open while the list is drawn again.
+const jobTexts=new Map()
+function detailsOf(t){
+ if(!t.has_details)return []
+ const text=jobTexts.get(t.id),b=el('button',(text==null?'Read':'Hide')+' the details'),p=el('p',text||''),current=session;b.key='details '+t.id;p.role='status';p.style.whiteSpace='pre-wrap'
+ b.onclick=async()=>{
+  if(text!=null){jobTexts.delete(t.id);return drawTalk()}
+  try{const d=await api('tasks/'+t.id+'/details',undefined,false,10);if(current!==session)return;jobTexts.set(t.id,d.details);drawTalk()}catch(e){p.textContent=e.message}
+ }
+ return [p,b]
+}
+// The model that a try was to use, where another one answered.
+function asked(x){const m=crew.ways?.id===x.agent&&crew.ways.versions?.find(v=>v.number===x.version)?.model;return m&&x.model&&!x.model.includes(m)?m:''}
 function jobState(t){
  const me=overview.identity.scopes.includes('owner')?'you':'the owner',gone=(t.blocked_by||[]).filter(id=>crew.tasks.find(x=>x.id===id)?.status==='cancelled')
  if(t.held)return ['on hold, needs '+me,true,t.held]
@@ -129,6 +142,7 @@ function jobState(t){
  if(t.waits)return ['held back',false,t.waits]
  if(gone.length)return ['cannot start, needs '+me,true,'It waits for '+gone[0]+', which was cancelled']
  if(t.max_attempts!=null&&t.attempts>=t.max_attempts)return ['out of tries, needs '+me,true,many(t.attempts,'try','tries')+' used. Allow one more or cancel it']
+ if(t.missing?.length)return ['cannot start there, needs '+me,true,t.missing.map(m=>'On the computer of '+m.worker+': '+m.why).join('. ')]
  if(t.blocked_by?.length)return ['waits for another job',false,'It waits for '+t.blocked_by.join(', ')]
  if(t.status==='failed')return [t.review==='changes'?'sent back by the checker':'last try failed',false,'It can be tried again'+(t.retry_at*1000>Date.now()?' after '+moment(t.retry_at):'')+(t.max_attempts==null?'':'. '+many(t.max_attempts-t.attempts,'try','tries')+' left')]
  return [t.status==='ready'?'not started':t.status,false]
@@ -158,7 +172,7 @@ function runList(a){
   const t=crew.tasks.find(t=>t.id===x.task)
   if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,at(x)?moment(at(x)):'at an unknown time')
   const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
-  const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.verdict?'':x.simulated===0?' · real AI':' · pretend AI')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
+  const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.verdict?'':x.simulated===0?' · real AI':' · pretend AI')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+(asked(x)?', asked for '+asked(x):'')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
   if(x.has_result)n.append(resultView(x));return n}),...(mine.length>20?[el('p','And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
  box.open=opened.has(key);box.ontoggle=()=>{if(box.isConnected)box.open?opened.add(key):opened.delete(key)}
  return box
@@ -166,7 +180,7 @@ function runList(a){
 function jobList(id){
  const here=!tabs.includes('Work')
  const mine=openJobs(id).reverse().map(t=>[t,...jobState(t)]),rows=[...mine.filter(r=>r[2]),...mine.filter(r=>!r[2])],can=s=>overview.identity.scopes.includes(s)
- return [el('h3','Open jobs'),...rows.slice(0,10).map(([t,state,,why])=>{const box=item(t.title,state,t.id+(t.trial?' · trial of version '+t.trial:'')+(t.priority<5?' · before other jobs':t.priority>5?' · after other jobs':''),why&&why+'.');if(here)box.append(...deciding(t));return box}),
+ return [el('h3','Open jobs'),...rows.slice(0,10).map(([t,state,,why])=>{const box=item(t.title,state,t.id+(t.trial?' · trial of version '+t.trial:'')+(t.priority<5?' · before other jobs':t.priority>5?' · after other jobs':'')+(t.project?' · project '+t.project+', test '+t.test:''),why&&why+'.');box.append(...detailsOf(t));if(here)box.append(...deciding(t));return box}),
   el('p',!rows.length?'None.':(rows.length>10?'And '+(rows.length-10)+' more. ':'')+(here?'':can('owner')?'Accept or cancel them in Work.':can('task')?'Cancel them in Work.':'Work lists every job.'))]
 }
 async function loadTalk(more=0){
@@ -179,7 +193,7 @@ async function loadTalk(more=0){
  }catch(e){if(old())return;crew.talk={error:e.message}}
  drawTalk()
 }
-function lostAgents(why){lostAdvisors(why&&'The advisors are not current either.');crew.data=crew.talk=crew.ways=null;crew.read.clear();crew.drawn='';crew.asked++;crew.listed++;agentsBox.replaceChildren(...(why?[el('h2','Agents'),el('p',why)]:[]))}
+function lostAgents(why){lostAdvisors(why&&'The advisors are not current either.');jobTexts.clear();crew.data=crew.talk=crew.ways=null;crew.read.clear();crew.drawn='';crew.asked++;crew.listed++;agentsBox.replaceChildren(...(why?[el('h2','Agents'),el('p',why)]:[]))}
 async function loadAgents(){
  await Promise.all([askAgents(),loadAdvisors()])
  // A press rebuilds the section. The keyboard goes to the switch, which has another name by now, or to the agent just saved.
