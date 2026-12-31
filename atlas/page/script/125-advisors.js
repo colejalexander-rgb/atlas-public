@@ -14,7 +14,7 @@ function advisorCard(name,label){
  const count=el('input',''),pick=el('select',''),pickName=name==='astra'?'Model for Astra':'When Fable’s limit is reached'
  box.className='host';head.className='row';head.append(title,word);stop.className='stop';note.role=said.role='status';count.type='number';count.min=0;count.max=20;count.step=1;count.className=pick.className='field'
  let a=null,typed=false,listed=null,why='',asking=false,agreement=''
- const options=all=>{const keep=pick.value;pick.replaceChildren(...all.map(([v,t])=>{const o=el('option',t);o.value=v;return o}));pick.value=all.some(o=>o[0]===keep)?keep:''}
+ const options=all=>{const keep=pick.value;pick.replaceChildren(...all.map(([v,t])=>option(v,t)));pick.value=all.some(o=>o[0]===keep)?keep:''}
  const choices=()=>{
   if(name==='fable')return options([['wait','Wait for Fable'],['opus','Ask Opus instead']])
   const known=listed||[],more=a.model&&!known.some(m=>m.id===a.model)?[{id:a.model,name:a.model}]:[]
@@ -63,7 +63,7 @@ function advisorCard(name,label){
 function askForm(){
  const box=el('details',''),who=el('select',''),what=el('textarea',''),lean=el('textarea',''),hint=el('p',''),note=el('p','')
  box.className='ask';note.role='status';what.rows=4;what.maxLength=8000;lean.rows=2;lean.maxLength=2000
- who.append(...[['fable','Fable'],['astra','Astra']].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));who.value='fable'
+ who.append(...[['fable','Fable'],['astra','Astra']].map(([v,t])=>option(v,t)));who.value='fable'
  box.append(el('summary','Ask an advisor'),el('p','Write one hard question. No note, record or file of yours goes with it.'))
  for(const [text,n] of [['Advisor to ask',who],['Your question',what],['What you would do (optional)',lean]]){const l=el('label',text);n.className='field';n.ariaLabel=text;l.append(n);box.append(l)}
  box.renew=()=>{const a=advisors.data?.advisors.find(a=>a.name===who.value),why=a&&stops(a,advisors.data.questions);hint.textContent=why?dotted(why):'';hint.hidden=!why}

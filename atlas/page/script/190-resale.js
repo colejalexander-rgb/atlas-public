@@ -112,7 +112,7 @@ function resaleForm(){
   if(!f.box.hidden&&typed){f.said.textContent='Save this item or close it first.';n.name.focus();return}
   f.release();typed=asked=pressed=kept=false;turn=0;sending=null;close.textContent='Clear and close';editing=i||null;id=i?i.id:'r-'+crypto.randomUUID()
   const from=i||resale.data.usual,was=i?.condition
-  n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>{const o=el('option',c||'Choose');o.value=c;return o}))
+  n.condition.replaceChildren(...['','New','Open box','Used','For parts',...(was&&!['New','Open box','Used','For parts'].includes(was)?[was]:[])].map(c=>option(c,c||'Choose')))
   for(const k in n)n[k].value=i?i[k]:from[k]||''
   title.textContent=i?'Change '+resaleName(i):'Check an item';go.textContent=i?'Save change':'Save item'
   costs.open=RESALE_COSTS.some(([k])=>!n[k].value)
@@ -234,10 +234,10 @@ function drawResale(){
  v.answer.replaceChildren(...(answered?[resaleAnswer(answered)]:resale.answer&&resale.lost?[el('p','Saved. The answer could not be read yet.')]:[]))
  v.check.hidden=!v.form.box.hidden
  v.usual.draw(d.usual)
- v.form.shops.replaceChildren(...[...new Set(d.items.map(i=>i.place).filter(Boolean))].map(p=>{const o=el('option','');o.value=p;return o}))
+ v.form.shops.replaceChildren(...[...new Set(d.items.map(i=>i.place).filter(Boolean))].map(p=>option(p,'')))
  v.list.replaceChildren(...(d.items.length?d.items.map(resaleRow):[el('p','No items yet. In a shop, press Check an item.')]))
 }
 // Coming back from the lookup, and while the form stays open, the minutes move on.
 setInterval(()=>resale.views?.form.tick(),5000)
 document.addEventListener('visibilitychange',()=>resale.views?.form.tick())
-function forgetResale(){resale.asked++;resaleBox.replaceChildren();Object.assign(resale,{data:null,lost:'',views:null,answer:'',open:new Set()})}
+function forgetResale(){resale.asked++;resaleBox.replaceChildren();Object.assign(resale,{data:null,read:'',lost:'',views:null,answer:'',open:new Set()})}

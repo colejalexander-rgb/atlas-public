@@ -60,6 +60,43 @@ def states(page,url,api,b):
     page.evaluate(HOLD,"/v1/features"); page.get_by_text("Reject this commit").focus(); page.keyboard.press("Enter"); page.wait_for_timeout(800); page.evaluate("release()"); page.wait_for_timeout(500)
     expect(not focus(page).startswith("BODY"),"UI-2 keyboard: focus is lost after an action in Features")
 
+def entering(b,url):
+    # Today waits for the slowest app. The rest of the page must not: the sign-in goes and every section is there (PAGE-1).
+    page = b.new_page(); page.set_default_timeout(8000); page.goto(url); page.evaluate(HOLD,"/v1/ledger/screen"); page.fill("#token",TOKEN); page.click("#connect")
+    page.wait_for_function("window.held.length"); page.wait_for_timeout(300)
+    expect(not page.locator("#token").is_visible() and page.locator("body.signed").count()==1,"the sign-in form stays while Finance is on its way"); expect("Signed in to Atlas" in text(page,"#ws-message"),"nothing says that the sign-in worked")
+    expect("What was done" in page.evaluate("[...ws.children].filter(n=>n.section==='Records').map(n=>n.textContent).join()"),"Records waits for Finance"); page.evaluate("release()"); page.close()
+
+def checks(b,url,api):
+    # The check every 30 seconds draws what is new and leaves the rest alone, so the keyboard keeps its place and nothing is read out again (PAGE-2).
+    page = b.new_page(); sign_in(page,url); more = {"notices":[]}; stop = page.get_by_text("Stop all work",exact=True)
+    def patched(r): a = r.fetch(); d = a.json(); d["alerts"]["notices"] = more["notices"]; r.fulfill(response=a,json=d)
+    page.route("**/v1/overview",patched); check = lambda:(page.evaluate("checkStatus()"),page.wait_for_timeout(200))
+    check(); page.evaluate("()=>{window.told=0;new MutationObserver(l=>window.told+=l.length).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true});document.querySelector('#controls button').first=true}")
+    stop.focus(); check(); expect(page.evaluate("document.activeElement.first")==True,"a check without news takes the keyboard from Stop all work"); expect(page.evaluate("window.told")==0,"a check without news draws the status again, so it is read out again")
+    api.host("sample-late",cpu_pct=1); check(); expect(page.evaluate("window.told")>0 or page.locator("#hosts h2",has_text="sample-late").count()==1,"a new host is not drawn")
+    token = api.post("identities",name="sample-asker",scopes=["read","home"])["token"]; other = b.new_page(); sign_in(other,url,token)
+    other.evaluate("api('approvals',{action:'restart',revision:overview.device.revision},true)"); other.wait_for_timeout(300); other.close()
+    stop.focus(); check(); page.get_by_text("Deny",exact=True).wait_for(); expect(focus(page)=="BUTTON Stop all work","a new request takes the keyboard from Stop all work: "+focus(page))
+    page.get_by_text("Deny",exact=True).focus(); check(); expect(focus(page)=="BUTTON Deny","a check takes the keyboard from Deny: "+focus(page)); page.keyboard.press("Enter"); page.get_by_text("Deny",exact=True).wait_for(state="detached")
+    # Two requests wait, or two tasks. After an answer to one the keyboard never lands on the same button of the other, where a second Enter would answer that too.
+    askers = [api.post("identities",name=f"sample-asker-{n}",scopes=["read","home"])["token"] for n in (1,2)]
+    settled = lambda:(page.wait_for_timeout(50),page.evaluate("document.activeElement!==document.body"))[1]
+    for word in ("Deny","Approve for 10 minutes"):
+        for token in askers: other = b.new_page(); sign_in(other,url,token); other.evaluate("api('approvals',{action:'restart',revision:overview.device.revision},true)"); other.close()
+        mine = page.locator("#controls").get_by_text(word,exact=True); denies = page.locator("#controls").get_by_text("Deny",exact=True); check(); expect(comes(denies.count,2)==2,"two requests do not both wait")
+        mine.first.focus(); page.keyboard.press("Enter"); comes(denies.count,1); comes(settled,True); page.wait_for_timeout(200)
+        expect(focus(page)!="BUTTON "+word,f"after one answer the keyboard is on {word} of the other request"); page.keyboard.press("Enter"); page.wait_for_timeout(400); expect(denies.count()==1,f"a second Enter after {word} answers the other request too")
+        if denies.count(): denies.first.click(); comes(denies.count,0)
+    for n in (1,2): api.post("tasks",id=f"job-two-{n}",title=f"Two of a kind {n}")
+    page.evaluate("refresh()"); section(page,"Work"); stops = page.locator("#ws-content").get_by_text("Cancel task",exact=True); page.get_by_text("Two of a kind 2").first.wait_for(); many = stops.count()
+    stops.first.focus(); page.keyboard.press("Enter"); expect(comes(stops.count,many-1)==many-1,"a task is not cancelled"); comes(settled,True); page.wait_for_timeout(200)
+    expect(many>1 and focus(page)!="BUTTON Cancel task","after one task is cancelled the keyboard is on Cancel task of another"); section(page,"Status")
+    # A notice that comes in between shows at the next check, not at the next refresh.
+    page.get_by_text("No notices yet.").wait_for(); more["notices"] = [dict(at=ago(0),kind="problem",lines=["sample-late: web is stopped"],phones=0)]
+    plan = page.get_by_text("Plan 8 hours off for sample-late"); check(); plan.wait_for(); more["notices"] = [dict(more["notices"][0],lines=["sample-late: disk is full"])]; plan.focus(); check()
+    expect("sample-late: disk is full" in text(page) and "No notices yet." not in text(page),"a new notice waits for a refresh"); expect(focus(page).startswith("BUTTON Plan 8 hours off for sample-late"),"a new notice takes the keyboard: "+focus(page)); page.close()
+
 def records(page,b,url,api):
     # In words, with an empty state, and the raw rows one tap away.
     section(page,"Records"); expect("No shared note is stored." in text(page) and "[]" not in text(page),"records: nothing is not said in words")
@@ -87,7 +124,7 @@ def denied(url,api,b):
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     print("Chromium",b.version,"at",SIZES); api,errors = Api(url),[]; page = b.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url)
-    workflows(page,api,b,url); states(page,url,api,b); records(page,b,url,api); denied(url,api,b)
+    entering(b,url); workflows(page,api,b,url); states(page,url,api,b); checks(b,url,api); records(page,b,url,api); denied(url,api,b)
     for width,theme in looks(page,SIZES):
         section(page,"Status"); expect(not sideways(page),f"UI-2 {width} {theme} scrolls sideways")
     # The header follows the readings, and forgets them on leaving.

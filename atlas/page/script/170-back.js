@@ -48,3 +48,4 @@ globalThis.addEventListener?.('popstate',async e=>{
  for(let i=0;i<30&&still&&current===session&&alike(now,placeNow());i++){scrollTo(0,y);if(Math.abs(scrollY-y)<2&&i>2)break;await new Promise(r=>setTimeout(r,100))}
  for(const m of moves)removeEventListener(m,stop)
 })
+function forgetBack(){trail.left.clear();trail.app=null;trail.s=0;try{hist?.replaceState?.({atlas:{s:0,n:trail.n}},'')}catch{}}

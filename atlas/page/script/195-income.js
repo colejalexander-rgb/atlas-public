@@ -20,7 +20,7 @@ function longField(box,label,most=400){
  const l=el('label',label),n=el('textarea','');n.className='field';n.rows=2;n.maxLength=most;n.said=label;l.className='wide';l.append(n);box.append(l);return n
 }
 function choice(box,label,...options){
- const l=el('label',label),n=el('select','');n.className='field';n.said=label;n.append(...options.map(([value,text])=>{const o=el('option',text);o.value=value;return o}));l.append(n);box.append(l);return n
+ const l=el('label',label),n=el('select','');n.className='field';n.said=label;n.append(...options.map(([value,text])=>option(value,text)));l.append(n);box.append(l);return n
 }
 function wholeOf(n,digits=5){const v=n.value.trim().replaceAll(',','');if(!v)return null;if(!/^\d+$/.test(v)||v.length>digits){n.focus();throw Error(n.said+': enter a whole number.')}return +v}
 // Dollars as typed, in cents. A loss has a minus in front.
@@ -304,6 +304,6 @@ function drawLots(){
 function forgetIncome(){
  income.shown=false;income.view='Experiments';income.tabs=income.body=null;clearTimeout(lots.timer);sheet.now=null;sheet.typed=false
  for(const box of [incomeBox,plansBox,lotsBox])box.replaceChildren()
- plans.asked++;lots.asked++;Object.assign(plans,{data:null,lost:'',views:null,open:new Set(),records:new Map()});Object.assign(lots,{data:null,lost:'',views:null})
+ plans.asked++;lots.asked++;Object.assign(plans,{data:null,read:'',lost:'',views:null,open:new Set(),records:new Map()});Object.assign(lots,{data:null,read:'',lost:'',views:null})
  for(const k of [...pendingWrites.keys()])if(k.startsWith('auctions/key'))pendingWrites.delete(k)
 }
