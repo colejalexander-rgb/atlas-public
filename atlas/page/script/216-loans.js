@@ -7,7 +7,7 @@ function finLoans(newest,{own,now,plan}){
   const age=newest?'From records up to '+dayText(newest)+' · '+(newest===p.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.'
   // One that the figures cannot read, or none of them without the private settings, can still be put right.
   const seen=new Set((p.loans.value?.rows||[]).map(r=>finLoanEntry(r.id)?.[0])),stray=Object.entries(fin.files['finance-data'].manualLoans).filter(([key,l])=>l&&typeof l==='object'&&!seen.has(key)).map(([key,l])=>{
-   const box=item(flat(l.name||'A loan without a name'),'Not known',p.loans.value?'This entry cannot be read as a loan. Press Change to put it right.':'');box.append(finLoanForm(key,l));return box
+   const box=item(flat(l.name||'A loan without a name'),'Not known',!p.loans.value?'':FinanceFigures.parts.sanitizeManualLoans([l]).length?'This loan has the same ID as another one, so it is not counted. Remove it and add it again.':'This entry cannot be read as a loan. Press Change to put it right.');box.append(finLoanForm(key,l));return box
   })
   return [finPair(finLoanCard('Loans',p.loans,age,finOwed,...stray),finLoanCard('Cash with the loans',p.cash,age,finLoanCash))]
  }catch(e){return [finCard('Loans',el('p','These could not be worked out. '+e.message))]}

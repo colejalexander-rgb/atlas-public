@@ -1,5 +1,5 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
 finBox.id='fin'
 const dollars=v=>v==null?'Not known':usd(Math.round(v*100)),dayText=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):'no date'
 const monthText=(m,month='long')=>new Date(+m.slice(0,4),m.slice(5)-1,1).toLocaleDateString('en-US',{year:'numeric',month}),daysOld=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5),oldText=d=>{const n=daysOld(d);return n===0?'today':n<0?'dated in the future':many(n,'day')+' old'}
@@ -20,7 +20,7 @@ async function loadFin(){
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();showTag()
 }
-function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();Object.assign(fin,{shown:false,data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Ages count from today, so an open page is worked out again on a new day.
 function finDay(){drawBank();if(!document.hidden&&fin.shown&&fin.data?.records&&fin.day&&fin.day!==today())drawFin()}
 setInterval(finDay,60000);document.addEventListener('visibilitychange',finDay)

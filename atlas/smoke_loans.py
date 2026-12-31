@@ -105,6 +105,6 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     fin.get_by_role("button",name="Undo the last change, to a loan").click(); saved("Undone."); has(owed,"4 payments left"); owed.get_by_role("button",name="Change the loan Boat <b>x</b>").click(); change.get_by_role("button",name="Remove").click(); saved("was removed."); comes(lambda:owed.count(),0); expect(not held() and not fin.locator("b",has_text="x").count(),"LOANEDIT-1 a removed loan stays")
     for _ in range(2): fin.get_by_role("button",name="Undo the last change, to a loan").click(); saved("Undone.")
     # Signing out leaves nothing.
-    page.click("#disconnect"); expect(page.evaluate("fin.extra===''&&!finBox.children.length"),"LOAN-7 signing out leaves what was typed"); expect(not errors,str(errors))
+    page.click("#disconnect"); expect(page.evaluate("fin.work===null&&fin.extra===''&&!finBox.children.length"),"LOAN-7 signing out leaves what was typed"); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Finance shows when each loan is paid off and the cash with the loans, at 4 widths in 2 themes")
