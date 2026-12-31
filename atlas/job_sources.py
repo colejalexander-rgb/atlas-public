@@ -353,6 +353,15 @@ COMPANY = dict(greenhouse=greenhouse,lever=lever,ashby=ashby,smartrecruiters=sma
 REMOTE_BOARDS = dict(himalayas=himalayas,jobicy=jobicy,remotive=remotive,weworkremotely=weworkremotely)
 LABELS = dict(himalayas="Himalayas",jobicy="Jobicy",remotive="Remotive",weworkremotely="We Work Remotely")
 FULL,SCOPE,CHECK = {},{},{}      # what job_sites.py adds: how a full posting is read, scope() and the check of an address
+def readable(e):
+    """A list saved before Atlas read this site can hold an address that no board there has."""
+    return e["ats"] in COMPANY and not (e["ats"] in CHECK and CHECK[e["ats"]](e))
+def alone(e,companies):
+    """Whether the scope of this employer holds no other employer's postings. Otherwise a full read of one shows nothing
+    about the other's."""
+    if e["ats"] not in CHECK: return True
+    start = scope(e)[1]; others = [scope(o)[1] for o in companies if o["ats"]==e["ats"] and readable(o)]
+    return sum(o.startswith(start) or start.startswith(o) for o in others)<2
 def scope(e):
     """(column, the start of its values) of the postings one company board gave."""
     if e["ats"] in SCOPE: return SCOPE[e["ats"]](e)

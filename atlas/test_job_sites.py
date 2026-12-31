@@ -2,7 +2,7 @@
 import hashlib, json, re, time, unittest, urllib.parse
 from unittest.mock import patch
 import httpx
-import app, job_fetch, job_records, job_sources as sources
+import app, job_fetch, job_records, job_sites, job_sources as sources
 import test_job_fetch as fetching
 from test_job_fetch import PACK, Pace
 
@@ -52,7 +52,7 @@ class Sites:
         rows,at = self.has["icims"],int(url.params["pr"])*2
         return f"<html>Page\n   {at//2+1} of {max(1,-(-len(rows)//2))}<ul>"+"".join(card(*r) for r in rows[at:at+2])+"</ul></html>"
     def ultipro(self,url,request):
-        if url.path.endswith("/OpportunityDetail"): return '<script>var o = {"Description":null,"X":{"Description":'+json.dumps(FULL)+',"Y":1}}</script>'
+        if url.path.endswith("/OpportunityDetail"): return '<script>var o = {"Description":null,"W":{"Description":""},"X":{"Description":'+json.dumps(FULL)+',"Y":1}}</script>'
         at = json.loads(request.content)["opportunitySearch"]["Skip"]; rows = self.has["ultipro"]
         place = dict(LocalizedName="Main",Address=dict(City="Exampleton",State=dict(Code="OH")))
         return dict(totalCount=len(rows),opportunities=[dict(Id=f"U{n}",Title=t,Locations=[place],BriefDescription="Seeds.",PostedDate="2026-12-20T10:00:00.5Z") for n,t in rows[at:at+50]])
@@ -120,7 +120,7 @@ class Reading(fetching.ApiCase):
         last = self.fetch(); self.assertEqual([1]*8,[r["closed"] for r in last["sources"]])
         got = self.postings(); self.assertEqual([(1,0,1)]*8,[tuple(got[ident(s,n)]["active"] for n in (1,2,3)) for s in LISTS])
         for site in LISTS: self.sites.has[site] = []
-        self.assertEqual([0]*8,[r["closed"] for r in self.fetch()["sources"]],"A board that answers with nothing closes nothing")
+        self.assertEqual([0]*8,[r.get("closed",0) for r in self.fetch()["sources"]],"A board that answers with nothing closes nothing")
     def test_pages(self):
         """SITE-4. Every page is read."""
         for site,n in dict(icims=5,ultipro=101,oracle=101,adp=201,rippling=5).items():
@@ -157,12 +157,12 @@ class Reading(fetching.ApiCase):
         self.ready(lists()); self.fetch(); before = self.postings()
         for said in ("<html>We are improving our site</html>","","{}","[]","null",'{"items":7,"jobRequisitions":7,"opportunities":7,"Jobs":7}',"window.pageData = {","window.pageData = ["+"["*5000):
             self.sites.says = lambda url:said; last = self.fetch()
-            self.assertEqual({0},{r.get("closed",0)+r["added"] for r in last["sources"]}); self.assertTrue({r["why"] for r in last["sources"]}<={None,"answer not readable"}); self.assertEqual(before,{k:dict(v) for k,v in self.postings().items()})
+            self.assertEqual({0},{r.get("closed",0)+r["added"] for r in last["sources"]}); self.assertEqual({"answer not readable"},{r["why"] for r in last["sources"]},said[:30]); self.assertEqual(before,{k:dict(v) for k,v in self.postings().items()})
     def test_strange_postings(self):
         """SITE-2 and SITE-5. One of another shape or from elsewhere is left out alone."""
         for site,said in dict(icims="<html>Page 1 of 1"+card(1,"Seed Packer")+card(2,"Seed Packer",host="elsewhere.example.invalid")+card("../3","Seed Packer")+'<li class="iCIMS_JobCardItem"></li>',
-                taleo_tbe=row(1,"Seed Packer")+row(2,"Seed Packer",link="https://elsewhere.example.invalid/abc01/ats/careers/v2/viewRequisition?rid={}")
-                    +row(3,"Seed Packer",link="http://abc.tbe.taleo.net/abc01/ats/careers/v2/viewRequisition?rid={}")+row(4,"Seed Packer",link="https://abc.tbe.taleo.net/other/viewRequisition?rid={}"),
+                taleo_tbe=row(1,"Seed Packer")+row(5,"Seed Packer",link="https://abc.tbe.taleo.net/abc01/ats/careers/v2/viewRequisition?org=OTHER&amp;rid={}")+row(2,"Seed Packer",link="https://elsewhere.example.invalid/abc01/ats/careers/v2/viewRequisition?org=SAMPLE&amp;rid={}")
+                    +row(3,"Seed Packer",link="http://abc.tbe.taleo.net/abc01/ats/careers/v2/viewRequisition?rid={}"),
                 ultipro=dict(totalCount=4,opportunities=[dict(Id="U1",Title="Seed Packer"),dict(Id="U2&x=1"),{},"x"]),
                 oracle=dict(items=[dict(TotalJobsCount=4,requisitionList=[dict(Id=1,Title="Seed Packer"),dict(Id='1",x'),{},"x"])]),
                 adp=dict(meta=dict(totalNumber=4),jobRequisitions=[dict(itemID="1_1",requisitionTitle="Seed Packer"),dict(itemID="../1"),{},"x"]),
@@ -172,7 +172,7 @@ class Reading(fetching.ApiCase):
     def test_places(self):
         """The places as the older app reads them."""
         icims = lambda where,more="":self.read("icims","Page 1 of 1"+card(1,"Seed Packer",where,more))[0][0]
-        self.assertEqual(["Farsample-on-Lake, OH","Exampleton, OH; Remote"],[icims(w).location for w in ("US-OH-Farsample-on-Lake","US-OH-Exampleton | US-Remote")])
+        self.assertEqual(["Farsample-on-Lake, OH","Exampleton, OH; Remote","CA ON Toronto"],[icims(w).location for w in ("US-OH-Farsample-on-Lake","US-OH-Exampleton | US-Remote","CA-ON-Toronto")])
         j = icims("US-OH-Exampleton",field("Remote","Yes")+field("Posted Min Pay Rate","USD $21.50/Hr.")+field("Posted Max Pay Rate","USD $68,000.00/Yr."))
         self.assertEqual(("Exampleton, OH; Remote","remote",21.5*2080,68000),(j.location,j.work_mode_hint,j.salary_min,j.salary_max))
         def adp(*places): return self.read("adp",dict(meta=dict(totalNumber=1),jobRequisitions=[dict(itemID="1_1",requisitionTitle="Seed Packer",requisitionLocations=[dict(nameCode=dict(shortName=p),address={}) for p in places])]))[0][0]
@@ -200,8 +200,40 @@ class Reading(fetching.ApiCase):
             for other in (None,"",url.replace("https:","http:"),url.replace(host,"example.invalid"),url.replace(host,host+".example.invalid"),url.replace(host,"u"+chr(64)+host),url.replace(host,host+":444"),url.replace(host,"example.invalid/"+host)): bad(site,url=other)
         bad("ultipro",url="https://recruiting2.ultipro.com/SAM1000PLE/"); bad("adp",url=ADP.replace(ID,"1")); bad("paylocity",url="https://recruiting.paylocity.com/Recruiting/Jobs/All/1")
         bad("oracle",url="https://abcd.fa.us1.oraclecloud.com/hcmUI/"); bad("taleo_tbe",url=LISTS["taleo_tbe"]["url"].replace("cws=38","")); bad("taleo_tbe",state="Ohio")
-        two = lists("paylocity"); two["companies"] += [dict(two["companies"][0],name="Sample paylocity North")]
-        with self.assertRaisesRegex(ValueError,"Two employers on paylocity"): job_records.searches(json.dumps(two))
+    def test_a_list_saved_before(self):
+        """SITE-2. An address that does not fit stops only its own employer."""
+        s = lists("neogov","icims"); s["companies"][1]["url"] = None; self.ready(lists("neogov"))
+        self.sql("UPDATE job_searches SET data=?",json.dumps(s)); last = self.fetch()
+        self.assertEqual([("Sample neogov (neogov)",True,1)],[(r["name"],r["ok"],r["added"]) for r in last["sources"]]); self.assertEqual(dict(icims=1),self.get("owner","job-search/fetch")["lists"]["unread"])
+    def test_two_employers_that_cannot_be_told_apart(self):
+        """SITE-4."""
+        for site,change in dict(adp=dict(url=ADP.replace("19000101_000001","9_1")),taleo_tbe=dict(url=LISTS["taleo_tbe"]["url"].replace("38","39")),paylocity=dict(name="Sample paylocity North",url=LISTS["paylocity"]["url"].replace("1111","2222"))).items():
+            with self.subTest(site):
+                s = lists(site); self.ready(s); self.sites.has[site] = [(1,"Seed Packer"),(2,"Seed Packer II")]; self.fetch()
+                s["companies"].append(dict(s["companies"][0],**change)); self.ready(s); self.sites.has[site] = [(1,"Seed Packer")]
+                self.assertEqual([(True,0)]*2,[(r["ok"],r["closed"]) for r in self.fetch()["sources"]]); self.assertEqual(1,self.postings()[ident(site,2)]["active"])
+    def test_pages_that_contradict_each_other(self):
+        """SITE-4."""
+        half = Sites(); half.has = {s:[(n,"Seed Packer") for n in range(1,121)] for s in LISTS}
+        def later(empty): return lambda url:empty if len(self.sites.asked)>1 else getattr(half,HOSTS[url.host])(url,self.sites.asked[-1])
+        for site,empty in dict(ultipro=dict(totalCount=0,opportunities=[]),oracle=dict(items=[dict(TotalJobsCount=0,requisitionList=[])]),adp=dict(meta=dict(totalNumber=0)),rippling=dict(totalPages=60,items=[])).items():
+            with self.subTest(site): del self.sites.asked[:]; self.assertFalse(self.read(site,later(empty))[1])
+        self.assertFalse(self.read("icims","Page 1 of 2"+card(1,"Seed Packer"))[1],"The same page twice")
+        self.assertEqual(1,len(self.read("icims",("Page 1 of 1"+card(1,"Seed Packer")).replace('CardItem"','CardItem featured"'))[0]))
+    def test_pay(self):
+        """SITE-6."""
+        self.assertEqual([2080.0,26*2.0,24*2.0,60000.0,None,None,None],[job_sites.a_year(*p) for p in (("1","Per Hour"),(2,"Bi-Weekly"),(2,"Semi-Monthly"),(60000,""),(40.5,""),(40.5,"Per Shift"),(None,"Hour"))])
+        self.assertEqual([60000,62400,65000,21.96*2080,None],[job_sites.icims_pay(p) for p in ("$5,000 per month","$1,200/week","$250 per day","USD $21.96/Hr.","DOE")])
+        self.sites.says = lambda url:dict(description=dict(role=FULL),payRangeDetails=[dict(rangeStart=5000,rangeEnd=6000,frequency="MONTHLY")]) if url.host=="api.rippling.com" else None
+        self.ready(lists("rippling")); self.fetch(); self.assertEqual(60000,self.postings()[ident("rippling",1)]["salary_min"])
+    def test_unreadable_ones_do_not_keep_the_others_waiting(self):
+        """SITE-3."""
+        self.sites.has["paylocity"] = [(n,f"Seed Packer {n}") for n in range(1,5)]; self.ready(lists("paylocity"))
+        self.sites.says = lambda url:"<html>" if url.path.endswith(("/1","/2")) else None
+        with patch.object(job_fetch,"DETAILS",2): said = self.fetch()["sources"][0]
+        self.assertEqual((2,2),(said["added"],said["skipped"]))
+    def test_many_search_words(self):
+        self.sites.has["oracle"] = [(n,"Seed Packer") for n in range(600)]; self.read("oracle",lambda url:None,search=[f"seed {n}" for n in range(30)]); self.assertEqual(90,len(self.sites.asked))
     def test_long_pages_take_no_longer_than_they_should(self):
         """SITE-5. Pages made to keep a pattern busy."""
         many = 1_000_000

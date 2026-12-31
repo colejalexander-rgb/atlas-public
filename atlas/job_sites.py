@@ -15,7 +15,7 @@ PAGE = "text/html, application/xhtml+xml, application/xml"
 CARD = 20_000             # characters of one posting in a list that are looked at
 MOST_PAGES = 40
 UUID = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
-YEARLY = dict(hour=2080,hourly=2080,day=260,daily=260,week=52,weekly=52,biweekly=26,month=12,monthly=12,year=1,yearly=1,annual=1,annually=1)
+YEARLY = dict(hour=2080,hourly=2080,hr=2080,day=260,daily=260,week=52,weekly=52,wk=52,biweekly=26,semimonthly=24,month=12,monthly=12,mo=12,year=1,yearly=1,yr=1,annual=1,annually=1)
 
 # ---- Pages from strangers
 def page(web,url,params=None): return web.ask(url,params,accept=PAGE).decode("utf-8","replace")
@@ -61,7 +61,19 @@ def places(found): return "; ".join(dict.fromkeys(p for p in found if p))
 def in_state(place,state):
     return f"{place}, {state}" if place and state and "remote" not in place.lower() and not posting.states_in(place) else place
 def count(v): return v if type(v) is int and v>=0 else None
-def a_year(v,per): return n*YEARLY.get(word(per).lower().replace("-",""),1) if (n := number(v)) else None
+def enough(n,counts):
+    """Were as many postings read as every page counted? A page without a count proves nothing."""
+    return bool(counts) and None not in counts and n>=max(counts)
+def listed(data,key,total):
+    """The postings of one page. An answer without them is not a board, unless it counts none."""
+    found = data.get(key)
+    if not isinstance(found,list) and total!=0: raise ValueError
+    return found or []
+def a_year(v,per):
+    """Pay by the year. An unknown unit gives none, as a wrong figure would drop the posting."""
+    n,unit = number(v),re.sub(r"[^a-z]","",word(per).lower()).removeprefix("per")
+    if n and not unit: return n if n>=10_000 else None
+    return n*YEARLY[unit] if n and unit in YEARLY else None
 def parts(url,host):
     """The address split up, when it is https at that system."""
     u = urllib.parse.urlsplit(url or "")
@@ -77,20 +89,23 @@ def icims_place(raw):
     out = []
     for part in re.split(r"[|;]",raw):
         bits = [b.strip() for b in part.split("-") if b.strip()]
-        if bits and bits[0]=="US": bits = bits[1:]
-        out.append(f"{'-'.join(bits[1:])}, {bits[0]}" if len(bits)>1 and len(bits[0])==2 else " ".join(bits))
+        home = bits[:1]==["US"]      # CA-ON-Toronto is not in California
+        if home: bits = bits[1:]
+        out.append(f"{'-'.join(bits[1:])}, {bits[0]}" if home and len(bits)>1 and len(bits[0])==2 else " ".join(bits))
     return "; ".join(filter(None,out))
 def icims_pay(said):
     m = re.search(r"\d[\d,]{0,15}(?:\.\d{1,4})?",said); n = number(m[0].replace(",","")) if m else None
-    return n and (n*2080 if n<300 or re.search(r"(?i)/ ?h(ou)?r|hourly|per hour",said) else n)      # under $300 can only be by the hour
+    per = re.search(r"(?i)\b(bi-?weekly|semi-?monthly|hour|hourly|hr|day|daily|week|weekly|wk|month|monthly|mo|year|yearly|yr|annual|annually)\b",said)
+    return a_year(n,per[1] if per else "hour" if n and n<300 else "year")      # under $300 can only be by the hour
 def icims(e,web):
     host,out,details,pages,at,whole = icims_host(e),[],{},1,0,True
     while at<min(pages,MOST_PAGES):
         text = page(web,f"https://{host}/jobs/search",dict(pr=at,in_iframe=1))
-        m = re.search(r"\bPage\s+\d{1,5}\s+of\s+(\d{1,5})\b",text)
-        if m: pages = int(m[1])
-        cards = pieces(text,'<li class="iCIMS_JobCardItem">',"</li>")
-        whole = whole and bool(m and cards)      # without the count of pages there may be more
+        m = re.search(r"\bPage\s+(\d{1,5})\s+of\s+(\d{1,5})\b",text)
+        if m: pages = max(pages,int(m[2]))
+        cards = pieces(text,'<li class="iCIMS_JobCardItem',"</li>")
+        if not at and not m and not cards: raise ValueError
+        whole = whole and bool(m and cards) and int(m[1])==at+1      # without the count of pages there may be more
         for card in web.rows(cards):
             with web.one():
                 card = card[:CARD]
@@ -116,12 +131,12 @@ def ultipro_board(e):
     u = parts(e["url"],r"recruiting\d{0,3}\.ultipro\.com"); m = u and re.match(rf"/[A-Za-z0-9]{{1,60}}/JobBoard/{UUID}(?=/|$)",u.path)
     return f"https://{u.netloc}{m[0]}" if m else None
 def ultipro(e,web):
-    base,out,details,at,total = ultipro_board(e),[],{},0,None
+    base,out,details,at,counts = ultipro_board(e),[],{},0,[]
     while at<1000:
         data = web.json(f"{base}/JobBoardView/LoadSearchResults",body=dict(
             opportunitySearch=dict(Top=50,Skip=at,QueryString="",OrderBy=[dict(Value="postedDateDesc",PropertyName="PostedDate",Ascending=False)],Filters=[]),
             matchCriteria=dict(PreferredJobs=[],Educations=[],LicenseAndCertifications=[],Skills=[],hasNoLicenses=False,SkippedSkills=[])))
-        found,total = data.get("opportunities") or [],count(data.get("totalCount"))
+        counts.append(count(data.get("totalCount"))); found = listed(data,"opportunities",counts[-1])
         for j in web.rows(found):
             with web.one():
                 id,where = word(j["Id"]),[]
@@ -135,11 +150,11 @@ def ultipro(e,web):
                 job = sources.known(Job("ultipro",id,e["name"],word(j.get("Title")),url,place,plain(j.get("BriefDescription")),moment(j.get("PostedDate")),REMOTE if "remote" in place.lower() else None))
                 out.append(job); details[job.id] = url
         at += len(found)
-        if not found or total is None or at>=total: break
-    return out,total is not None and len({j.id for j in out})>=total,details
+        if not found or None in counts or at>=max(counts): break
+    return out,enough(len({j.id for j in out}),counts),details
 def ultipro_full(job,at,web):
-    text = page(web,at); a = text.index('"Description":"')      # there can be empty ones before it
-    return rest(job,plain(data_from(text[a:],'"Description":')))
+    text = page(web,at); m = re.search(r'"Description":(?="[^"])',text)      # there can be empty ones before it
+    return rest(job,plain(data_from(text[m.start():],m[0])))
 
 # ---- Oracle Recruiting: https://HOST.fa.REGION.oraclecloud.com/hcmUI/CandidateExperience/en/sites/SITE
 def oracle_board(e):
@@ -147,14 +162,15 @@ def oracle_board(e):
     return (u.netloc,m[1]) if m else None
 def found_by(finder): return urllib.parse.quote(finder,safe=";=,")      # Oracle's own signs stay as they are
 def oracle(e,web):
-    (host,site),seen,out,details,total = oracle_board(e),set(),[],{},None
+    (host,site),seen,out,details = oracle_board(e),set(),[],{}
     api,terms = f"https://{host}/hcmRestApi/resources/latest",e.get("search") or [""]
+    most = 50*min(10,100//len(terms))      # so that many search words do not use up the requests of one source
     for term in terms:
-        at,words = 0," ".join(re.sub(r'[",;]'," ",term).split())      # these would end the search words
-        while at<500:
+        at,counts,words = 0,[]," ".join(re.sub(r'[",;]'," ",term).split())      # these would end the search words
+        while at<most:
             finder = f"findReqs;siteNumber={site},limit=50,offset={at}{f',keyword={chr(34)}{words}{chr(34)}' if words else ''},sortBy=POSTING_DATES_DESC"
-            items = web.json(f"{api}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder={found_by(finder)}").get("items") or [{}]
-            found,total = items[0].get("requisitionList") or [],count(items[0].get("TotalJobsCount"))
+            items = web.json(f"{api}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder={found_by(finder)}")["items"]
+            counts.append(count(items[0].get("TotalJobsCount"))); found = listed(items[0],"requisitionList",counts[-1])
             for j in web.rows(found):
                 with web.one():
                     id = str(j["Id"])
@@ -166,8 +182,8 @@ def oracle(e,web):
                         moment(j.get("PostedDate")),mode(j.get("WorkplaceType"))))
                     out.append(job); details[job.id] = f"{api}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder="+found_by(f'ById;Id="{id}",siteNumber={site}')
             at += len(found)
-            if not found or total is None or at>=total: break
-    return out,not any(t.strip() for t in terms) and total is not None and len(seen)>=total,details
+            if not found or None in counts or at>=max(counts): break
+    return out,not any(t.strip() for t in terms) and enough(len(seen),counts),details
 def oracle_page(host,site): return f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/"
 def oracle_full(job,at,web):
     d = web.json(at)["items"][0]
@@ -179,11 +195,11 @@ def adp_ids(e):
     u = parts(e["url"],r"workforcenow\.adp\.com"); cid = u and one_of(u.query,"cid",UUID)
     return (cid,one_of(u.query,"ccId",r"[A-Za-z0-9_]{1,60}") or "19000101_000001") if cid else None
 def adp(e,web):
-    (cid,cc),out,details,at,total = adp_ids(e),[],{},0,None
+    (cid,cc),out,details,at,counts = adp_ids(e),[],{},0,[]
     api,ask = ADP+"careercenter/public/events/staffing/v1/job-requisitions",dict(cid=cid,ccId=cc,lang="en_US",locale="en_US",timeStamp="1")
     while at<1000:
         data = web.json(api,{**ask,"$top":100,"$skip":at})
-        found,total = data.get("jobRequisitions") or [],count((data.get("meta") or {}).get("totalNumber"))
+        counts.append(count((data.get("meta") or {}).get("totalNumber"))); found = listed(data,"jobRequisitions",counts[-1])
         for j in web.rows(found):
             with web.one():
                 id,where = word(j["itemID"]),[]
@@ -200,17 +216,17 @@ def adp(e,web):
                     place,posted_at=moment(j.get("postDate")),work_mode_hint=REMOTE if place.lower().startswith("remote") else None))
                 out.append(job); details[job.id] = f"{api}/{id}",ask
         at += len(found)
-        if not found or total is None or at>=total: break
-    return out,total is not None and len({j.id for j in out})>=total,details
+        if not found or None in counts or at>=max(counts): break
+    return out,enough(len({j.id for j in out}),counts),details
 def adp_full(job,at,web): return rest(job,plain(web.json(*at).get("requisitionDescription")))
 
 # ---- Rippling: https://ats.rippling.com/SLUG/jobs
 def rippling(e,web):
-    slug,held,pages,at = e["slug"],{},None,0
+    slug,held,at,whole = e["slug"],{},0,True
     while at<MOST_PAGES:
         data = web.json(f"https://ats.rippling.com/api/v2/board/{slug}/jobs",dict(page=at))
-        pages = count(data.get("totalPages"))
-        for j in web.rows(data.get("items") or []):
+        pages = count(data.get("totalPages")); found = listed(data,"items",pages); whole = whole and bool(found)
+        for j in web.rows(found):
             with web.one():
                 if not re.fullmatch(SLUG,word(j["id"])): raise ValueError
                 held.setdefault(j["id"],[]).append(j)      # a job is listed once for each place
@@ -227,10 +243,10 @@ def rippling(e,web):
             job = sources.known(Job("rippling",f"{slug}:{id}",e["name"],word(copies[0].get("name")).strip(),f"https://ats.rippling.com/{slug}/jobs/{id}",places(where),
                 work_mode_hint=modes.pop() if len(modes)==1 else None))
             out.append(job); details[job.id] = f"https://api.rippling.com/platform/api/ats/v1/board/{slug}/jobs/{id}"
-    return out,pages is not None and at>=pages,details
+    return out,whole and pages is not None and at>=pages,details
 def rippling_full(job,at,web):
     d = web.json(at); said,pay = d.get("description") or {},(d.get("payRangeDetails") or [{}])[0]
-    per = "hour" if "HOUR" in word(pay.get("frequency")).upper() else "year"
+    per = pay.get("frequency")
     low,high = a_year(pay.get("rangeStart"),per),a_year(pay.get("rangeEnd"),per)
     return rest(job,"\n\n".join(filter(None,(plain(said.get(k)) for k in ("role","company")))),posted_at=job.posted_at or moment(d.get("createdOn")),
         salary_min=low,salary_max=high,salary_text=sources.pay_words(low,high))
@@ -256,10 +272,6 @@ def paylocity(e,web):
             out.append(job); details[job.id] = job.url
     return out,True,details
 def paylocity_full(job,at,web): return rest(job,plain(posting_data(page(web,at)).get("description")))
-def mixed(companies):
-    """Its postings name the employer nowhere but in the name the owner gave, so scope() goes by that."""
-    names = sorted(posting.tidy(e["name"],posting.TITLE) for e in companies if e["ats"]=="paylocity")
-    return any(b.startswith(a) for a,b in zip(names,names[1:]))
 
 # ---- NEOGOV: the feed of one agency at governmentjobs.com. It holds the full postings
 def neogov(e,web):
@@ -280,7 +292,7 @@ def neogov(e,web):
                 return ""
             link,per = tag("link").strip(),line(tag("salaryInterval"))
             day = re.search(r"\b(\d{1,2} [A-Z][a-z]{2} \d{4})\b",tag("advertiseFromDate"))
-            low,high = tag("minimumSalary").strip(),tag("maximumSalary").strip()
+            low,high = tag("minimumSalary").replace(",",""),tag("maximumSalary").replace(",","")
             said = " - ".join(f"${n:,.2f}" for n in map(number,(low,high)) if n)
             out.append(sources.known(Job("neogov",f"{slug}:{tag('jobId').strip() or link}",e["name"],line(tag("title")),link,in_state(line(tag("location")),state),
                 "\n\n".join(filter(None,(plain(tag(k)) for k in ("description","examplesofduties","qualifications","supplementalinformation")))),
@@ -298,13 +310,14 @@ def taleo_board(e):
 def taleo(e,web):
     (base,org,cws),out,details = taleo_board(e),[],{}
     text = page(web,base+"searchResults",dict(org=org,cws=cws))
+    if "oracletaleocwsv2" not in text: raise ValueError
     rows = text.split('<h4 class="oracletaleocwsv2-head-title">')[1:]
     for row in web.rows(rows):
         with web.one():
             row = row[:CARD]; link = re.search(r'<a href="([^"\s<>]{1,900})"',row)
             u = urllib.parse.urlsplit(urllib.parse.urljoin(base,html.unescape(link[1])))
             rid = one_of(u.query,"rid",r"\d{1,20}")
-            if not rid or u.scheme!="https" or not u.path.endswith("/viewRequisition") or f"https://{u.netloc}/{u.path.split('/')[1]}/"!=base.removesuffix("ats/careers/v2/") or ".." in u.path: raise ValueError
+            if not rid or not one_of(u.query,"org",re.escape(org)) or u.scheme!="https" or not u.path.endswith("/viewRequisition") or f"https://{u.netloc}/{u.path.split('/')[1]}/"!=base.removesuffix("ats/careers/v2/") or ".." in u.path: raise ValueError
             after = row.split("</h4>",1)[1].split("<div")      # the kind of work, and then the place
             place = line(after[2].partition(">")[2].split("</div>",1)[0]) if len(after)>2 else ""
             job = sources.known(Job("taleo_tbe",f"{org}:{rid}",e["name"],inside(row,"a"),urllib.parse.urlunsplit(u._replace(fragment="")),in_state(place,e.get("state"))))
@@ -319,6 +332,7 @@ def short(e): return None if re.fullmatch(SLUG,e["slug"] or "") else "slug must 
 def address(find,like): return lambda e:None if find(e) else "url must be like "+like
 sources.COMPANY.update(icims=icims,ultipro=ultipro,oracle=oracle,adp=adp,rippling=rippling,paylocity=paylocity,neogov=neogov,taleo_tbe=taleo)
 sources.FULL.update({k:only_this(f) for k,f in dict(icims=icims_full,ultipro=ultipro_full,oracle=oracle_full,adp=adp_full,rippling=rippling_full,paylocity=paylocity_full,taleo_tbe=taleo_full).items()})
+# A Paylocity posting names its employer nowhere but in the name the owner gave, so its scope is that name.
 sources.SCOPE.update(icims=lambda e:("external_id",icims_host(e)+":"),ultipro=lambda e:("url",ultipro_board(e)+"/OpportunityDetail?"),oracle=lambda e:("url",oracle_page(*oracle_board(e))),
     adp=lambda e:("external_id",adp_ids(e)[0]+":"),paylocity=lambda e:("company",posting.tidy(e["name"],posting.TITLE)),taleo_tbe=lambda e:("external_id",taleo_board(e)[1]+":"))
 sources.CHECK.update(rippling=short,neogov=short,icims=address(icims_host,"https://careers-NAME.icims.com"),ultipro=address(ultipro_board,"https://recruiting.ultipro.com/COMPANY/JobBoard/ID"),

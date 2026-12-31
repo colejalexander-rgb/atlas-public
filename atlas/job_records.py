@@ -163,8 +163,9 @@ def part(model,given,where):
     except ValidationError as error:
         first = error.errors()[0]
         raise ValueError(f"{'.'.join([where,*(str(p)[:40] for p in first['loc'])])}: {first['msg'][:200]}") from None
-def searches(text):
-    """The employers and searches, checked. A board is read only when it is named here."""
+def searches(text,saved=False):
+    """The employers and searches, checked. A board is read only when it is named here. In a list saved by an earlier
+    version an address on a site it did not read may be wrong. That employer is not read, and the others are."""
     given = loaded(text)
     if not isinstance(given,dict) or set(given)-{"companies","remote_boards"}: raise ValueError("Give companies and remote_boards, and nothing else")
     companies,boards = given.get("companies") or [],given.get("remote_boards") or {}
@@ -176,10 +177,9 @@ def searches(text):
         if e["ats"]=="workday":
             if not e["url"] or not sources.workday_board(e["url"]): raise bad("url must be a careers address at myworkdayjobs.com, with the site's name after it")
         elif e["ats"] in sources.CHECK:
-            if wrong := sources.CHECK[e["ats"]](e): raise bad(wrong)
+            if not saved and (wrong := sources.CHECK[e["ats"]](e)): raise bad(wrong)
         elif e["ats"] in sources.COMPANY and not re.fullmatch(sources.SLUG,e["slug"] or ""): raise bad("slug must be the board's short name")
         out["companies"].append(e)
-    if job_sites.mixed(out["companies"]): raise ValueError("Two employers on paylocity need names of which neither begins with the other")
     for name,(model,needs) in BOARDS.items():
         if name not in boards: continue
         cfg = part(model,boards[name] or {},f"remote_boards.{name}")

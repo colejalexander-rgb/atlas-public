@@ -15,11 +15,11 @@
 **Exclusions.** No sign-in, key, cookie or browser. No new employer: the lists stay the owner's own. No change to the page, the rules or the rating. A ninth system of the older app, PeopleSoft, needs cookies, a redirect and an address outside any known vendor, which FETCH-3 rules out. It is left for a decision of its own.
 
 1. SITE-1. Same posting, same ID. Each posting gets the ID the older app gives it, so a copy and a fetch bring one posting with one decision.
-2. SITE-2. The owner's address is checked. An employer's address or short name must be one of that system's own, in https, with the part that names the employer. Anything else is refused by name when the lists are saved. An address found in an answer is asked only when it is on the employer's own board at the same host, and redirects are not followed.
+2. SITE-2. The owner's address is checked. An employer's address or short name must be one of that system's own, in https, with the part that names the employer. Anything else is refused by name when the lists are saved. In a list saved before, such an employer is counted as not read, and the others are read. An address found in an answer is asked only when it is on the employer's own board at the same host, and redirects are not followed.
 3. SITE-3. The rules judge the title and place first, and the full posting is read only for what they keep, within the 40 a run of JOB-07. A full posting without a text that Atlas can find, or that sends Atlas elsewhere, is left out alone and counted. A refused request loses the source for that run, as FETCH-4 says.
-4. SITE-4. A posting is marked as no longer listed only when its board was surely read in full: every page came, and the site's own count was reached where it gives one. Where that cannot be known, nothing is marked. One employer's reading never marks another employer's postings.
+4. SITE-4. A posting is marked as no longer listed only when its board was surely read in full: every page came, and the site's own count was reached where it gives one. Where that cannot be known, nothing is marked. One employer's reading never marks another employer's postings, so where two in the lists cannot be told apart, nothing is marked.
 5. SITE-5. Pages from strangers are read in time that grows with their length only. A changed or broken page gives "answer not readable" or a count of what was left out, and no record is lost.
-6. SITE-6. Pay by the hour, day, week or month is counted by the year, as the older app does.
+6. SITE-6. Pay by the hour, day, week or month is counted by the year. An unknown unit gives no pay.
 
 **Different from the older app, on purpose.** What FETCH-3 asks, as above. A posting whose full text cannot be found is left out and counted instead of kept without text.
 
