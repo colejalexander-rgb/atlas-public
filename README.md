@@ -1,6 +1,6 @@
 # Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 Atlas continues all software developed by the owner and hosts future development and experiments. Its web page is the portal, called Relay until 30 December 2026. [Acceptance criteria](SPEC.md#continuity-01-v1) define when a legacy workflow can retire.
 

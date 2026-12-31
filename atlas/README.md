@@ -1,6 +1,6 @@
 # Atlas • portable sandbox 0.1
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 This is an isolated practice task. The private phone demo uses browser storage. This copy uses FastAPI and SQLite and keeps its own history. Neither uses live models, Drive, job applications or home devices. Keep the service on loopback. The original sample is public on loopback. The Workspace panel requires a bearer token. Use made-up data in a practice copy. The owner's own records belong only in the installed copy, see [HOME](../HOME.md).
 

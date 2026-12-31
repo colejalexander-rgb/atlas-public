@@ -1,6 +1,6 @@
 # Blocked counts from NextDNS
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 ## NET-02 v1
 

@@ -1,6 +1,6 @@
 # Rules for AI assistants in {{atlas:name}}
 
-*Last edited 31 December 2026.*
+*Last edited 30 December 2026.*
 
 These rules are for every assistant, whichever company makes it. They all stand here. CLAUDE.md and files like it only point to this one.
 
