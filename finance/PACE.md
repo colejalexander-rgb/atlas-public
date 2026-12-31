@@ -24,12 +24,12 @@ Pay that comes every two weeks is in some months three times. A purchase can rea
 |---|---|
 | everyday | Purchases less refunds that belong to no commitment. An amount below 0 means more came back than went out |
 | bills | Charges that fit the text of a commitment, also a rent paid by transfer |
-| loans | Payments that belong to a loan, that say loan or mortgage payment, that fit a loan commitment in text and amount, or that name a lender from the private settings. One that came back is taken off |
-| not counted | Card payments, transfers, ignored rows and work expenses. The purchases on a card count when they are made. A payment that could be for a loan or for a card is not counted either, with a doubt |
+| loans | Payments that belong to a loan, that say loan or mortgage payment, that fit a loan commitment, or that name a lender from the private settings. One that came back is taken off |
+| not counted | Card payments, transfers, ignored rows and work expenses. The purchases on a card count when they are made. A payment that could be for a loan or for a card is not counted either, with a doubt. That is one with a word that means a card payment, or autopay payment or e-payment, that also names a lender or a commitment. A loan commitment of about its amount settles it |
 
-A commitment's text can take other purchases for itself, as [PLAN.md](PLAN.md) explains. Then they count as bills instead of everyday. The money out stays the same. A charge that fits several commitments pays the one nearest in amount, and of equal ones the one that waited longest.
+A commitment's text can take other purchases for itself, as [PLAN.md](PLAN.md) explains. Then they count as bills instead of everyday. The money out stays the same. A charge that fits several commitments pays one of them: first one not paid in the 10 days before, then one of about this amount, then the one due nearest to that day. Commitments with one text that are paid in parts can be mixed up. Then too much can be kept back. A text of its own for each prevents it.
 
-A refund to a bank account counts as money in, as on the Spending card. Only a refund to a card lowers the spending. A doubt names one that fits a commitment.
+A refund to a bank account counts as money in, as on the Spending card. Only a refund to a card lowers the spending. A doubt names one that fits a commitment and has the amount of a charge from the 31 days before.
 
 ## What is kept back from the amount per day
 
@@ -43,8 +43,9 @@ Today's purchases do not change today's share. They are taken off it, and off th
 
 Each figure has the doubts of figures.js for its own period. Further doubts are:
 
+- a cause that is in several of the months compared is said once, with each month
 - a monthly commitment that is in one of the months twice or not at all, and one that comes every few months and is in it whole
-- work expenses and repayments that are left out, card credits nobody classified, a debt payment that could be for a loan or for a card, and card payments when no card is here
+- work expenses and repayments that are left out, card credits nobody classified, a debt payment that could be for a loan or for a card, and payments to a card that is not here. If a payment does not say whose card it is, this is noticed only when no card is here at all
 - a commitment's payment that looks as if it came back
 - a card whose balance shows purchases its feed never listed. The runway counts them, and no figure here does
 - an account whose first rows come after the first month compared

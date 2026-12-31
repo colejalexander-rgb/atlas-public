@@ -13,6 +13,7 @@
   const COMPARED_MONTHS = 3;
   const SETTLED_DAY = 27;            // every month has it, and no payment on a last day falls on it
   const CARD_WORDS = /\b(?:card payment|credit card|payment thank you)\b/;
+  const EITHER_WORDS = /\b(?:autopay payment|e-?payment)\b/;
   const LOAN_WORDS = /\b(?:loan|mortgage)\s+(?:pmt|payments?|repayments?|autopay)\b/;
 
   const cents = (value) => Math.round(toNumber(value) * 100);
@@ -23,21 +24,37 @@
 
   const near = (n, item) => Math.abs(n - item.amount * 100) <= Math.max(SAME_AMOUNT * 100, item.amount * SAME_SHARE * 100);
 
+  // How far a day is from the day a commitment falls due, over the end of a month too. 15 when nobody entered it.
+  function daysFromDue(item, date) {
+    const due = item.dueDay || Number(item.nextDate.slice(8)), off = Math.abs(due - Number(date.slice(8)));
+    return due ? Math.min(off, 30 - Math.min(off, 30)) : 15;
+  }
+
   // What each row is: its cents, its kind, the one commitment it pays, and where it belongs. Money out is positive.
   function readRows(base, items, from) {
-    const { older, settings, transactions, today, words } = base;
-    const sought = items.map((item) => ({ item, match: normalizeText(item.match) })).filter(({ match }) => match), paid = new Map();
+    const { older, settings, transactions, accounts, today, words } = base;
+    const sought = items.map((item) => ({ item, match: normalizeText(item.match) })).filter(({ match }) => match), paid = new Map(items.map((item) => [item, []]));
+    const issuerOf = (text) => words.cardIssuers.find((issuer) => issuer.words.test(text.toLowerCase()))?.name;
+    const cards = accounts.filter((account) => account.subtype === "credit_card"), issuers = new Set(cards.map((account) => issuerOf(`${account.institution || ""} ${account.name || ""}`)));
+    // The rows come in order of date, so the newest charge of a commitment is its last.
+    const just = (item, start) => paid.get(item).length > 0 && paid.get(item)[paid.get(item).length - 1].date >= start;
+    const cameBack = (item, n, start) => { const list = paid.get(item); for (let i = list.length - 1; i >= 0 && list[i].date >= start; i--) if (list[i].cents === -n) return true; return false; };
+    // A charge pays one commitment: first one not paid in these days, then one with about this amount, then the nearest day and amount.
+    const best = (fits, n, date, start = shiftIsoDate(date, -EARLY_DAYS)) => fits.length < 2 ? fits[0] || null : fits.map((item) => ({ item, order: [just(item, start) ? 1 : 0, near(n, item) ? 0 : 1, daysFromDue(item, date), Math.abs(n - item.amount * 100)] }))
+      .sort((a, b) => { const i = a.order.findIndex((value, at) => value !== b.order[at]); return i < 0 ? 0 : a.order[i] - b.order[i]; })[0].item;
     return transactions.filter((row) => (row.status === "posted" || row.status === "pending") && isRealDay(row.date) && row.date >= from && row.date <= today)
-      .sort((a, b) => a.date.localeCompare(b.date)).map((row) => {
-        const amount = toNumber(row.amount), text = transactionText(row), n = cents(row.amount), kind = older.classifyTransaction(row, settings).classification;
-        // A charge pays one commitment: the one nearest in amount, and of equal ones the one that waited longest.
-        const fits = sought.filter(({ item, match }) => commitmentMatches(item, match, amount, text)).map(({ item }) => item);
-        const off = (item) => Math.abs(n - item.amount * 100), since = (item) => paid.get(item) || "";
-        const item = fits.reduce((best, next) => !best || off(next) < off(best) || off(next) === off(best) && since(next) < since(best) ? next : best, null);
-        if (item) paid.set(item, row.date);
-        const returned = amount < 0 && kind === "income" ? sought.find(({ match }) => text.includes(match))?.item : null;
-        const entry = { row, id: row.id, date: row.date, text, posted: row.status === "posted", cents: n, kind, item, returned };
-        return { ...entry, where: place(entry, words) };
+      .map((row) => ({ row, id: row.id, date: row.date, text: transactionText(row), posted: row.status === "posted", cents: cents(row.amount), kind: older.classifyTransaction(row, settings).classification }))
+      .sort((a, b) => a.date.localeCompare(b.date) || b.cents - a.cents).map((entry) => {
+        const { row, text, date, cents: n, kind } = entry;
+        let item = n > 0 ? best(sought.filter((one) => commitmentMatches(one.item, one.match, n / 100, text)).map((one) => one.item), n, date) : null;
+        // The same amount within a month after a commitment's charge is that payment coming back.
+        const returned = n < 0 && ["income", "transfer", "debt_payment"].includes(kind) && row.accountSubtype !== "credit_card"
+          ? sought.find((one) => text.includes(one.match) && cameBack(one.item, n, shiftIsoDate(date, -31)))?.item || null : null;
+        const where = place({ ...entry, item: item || returned }, words);
+        if (where === "card") item = null;
+        if (item) paid.get(item).push({ date, cents: n });
+        const issuer = where === "card" && !row.confirmedCardPayment ? issuerOf(text) : null;
+        return { ...entry, item, returned: where === "in" ? returned : null, where, away: where === "card" && !row.confirmedCardPayment && (issuer ? !issuers.has(issuer) : !cards.length) };
       });
   }
 
@@ -61,11 +78,12 @@
     const card = CARD_WORDS.test(text) || words.cardNames.test(text), loan = LOAN_WORDS.test(text) || words.loanNames.test(text);
     if (card) return loan ? "unplaced" : "card";
     if (loan) return "loans";
-    const issuer = words.cardIssuers.some((entry) => entry.words.test(text)), means = words.payments.test(text) || words.paymentCodes.test(text);
-    if (item?.kind === "loan") return near(n, item) ? "loans" : "unplaced";
-    if (item) return issuer || means ? "unplaced" : "bills";
-    if (words.lenders.test(text)) return issuer || means ? "unplaced" : "loans";
-    return issuer || means ? "card" : "unplaced";
+    const paysCard = words.cardIssuers.some((entry) => entry.words.test(text)) || words.payments.test(text) || words.paymentCodes.test(text);
+    const either = paysCard || words.banks.test(text) || EITHER_WORDS.test(text);
+    if (item?.kind === "loan") return near(Math.abs(n), item) || !either ? "loans" : "unplaced";
+    if (item) return either ? "unplaced" : "bills";
+    if (words.lenders.test(text)) return either ? "unplaced" : "loans";
+    return paysCard ? "card" : "unplaced";
   }
 
   // ---- Run rate ----
@@ -82,10 +100,11 @@
     for (let back = 0; back <= COMPARED_MONTHS; back++) {
       const from = shiftIsoDate(monthsBefore(last, back + 1), 1), to = monthsBefore(last, back);
       if (back && from < first) break;   // the records do not hold the whole of it
-      const sums = { everyday: 0, bills: 0, loans: 0, in: 0, work: 0, repaid: 0, unplaced: 0, card: 0, credits: 0 };
-      for (const { posted, date, where, kind, cents: n } of rows) {
+      const sums = { everyday: 0, bills: 0, loans: 0, in: 0, work: 0, repaid: 0, unplaced: 0, card: 0, away: 0, credits: 0 };
+      for (const { posted, date, where, away, kind, cents: n } of rows) {
         if (!posted || date < from || date > to) continue;
         if (where) sums[where] += ["in", "repaid", "unplaced"].includes(where) ? Math.abs(n) : n;
+        if (away) sums.away += Math.abs(n);
         if (kind === "unresolved_credit") sums.credits += Math.abs(n);
       }
       const out = sums.everyday + sums.bills + sums.loans;
@@ -106,31 +125,35 @@
       months: months.map(shown).reverse() } };
   }
 
-  function runRateDoubts(months, rows, items, hasCard) {
-    const found = [], say = (kind, text) => found.push(issue(kind, text));
+  function runRateDoubts(months, rows, items) {
+    const causes = new Map();   // one line for each cause, with the months it is in
+    const say = (kind, text, { to }, what = "") => { if (!causes.has(text)) causes.set(text, { kind, in: [] }); causes.get(text).in.push(`${what ? `${what} ` : ""}in the month up to ${to}`); };
     for (const month of months) {
-      const { from, to } = month, at = `In the month up to ${to}`, money = (key) => moneyText(dollars(month[key]));
-      if (month.work || month.repaid) say("work_expenses", `${at}, work expenses of ${money("work")} and repayments of ${money("repaid")} are left out.`);
-      if (month.unplaced) say("unplaced_payment", `${at}, debt payments of ${money("unplaced")} could be for a loan or for a card, and are not counted.`);
-      if (month.card && !hasCard) say("card_payment", `${at}, card payments of ${money("card")} are not counted, and no card with its purchases is here.`);
-      if (month.credits) say("unresolved_credit", `${at}, card credits of ${money("credits")} are unclassified and not counted.`);
+      const { from, to } = month, money = (key) => moneyText(dollars(month[key]));
+      if (month.work || month.repaid) say("work_expenses", "Work expenses are left out", month, `${money("work")} paid and ${money("repaid")} repaid`);
+      if (month.unplaced) say("unplaced_payment", "Debt payments that could be for a loan or for a card are not counted", month, money("unplaced"));
+      if (month.away) say("card_payment", "Payments to a card that is not here are not counted, and nor are its purchases", month, money("away"));
+      if (month.credits) say("unresolved_credit", "Card credits are unclassified and not counted", month, money("credits"));
       const inside = rows.filter((entry) => entry.posted && entry.date >= from && entry.date <= to);
-      for (const { returned, cents: n } of inside) if (returned) say("returned_payment", `${at}, ${moneyText(dollars(-n))} that looks like ${returned.name} coming back is counted as money in.`);
+      for (const { returned, cents: n } of inside) if (returned) say("returned_payment", `${returned.name} seems to have come back, and that is counted as money in`, month, moneyText(dollars(-n)));
       for (const item of items) {
-        const charges = inside.filter((entry) => entry.item === item && ["bills", "loans"].includes(entry.where)), days = paymentDays(charges, item);
-        if (item.everyMonths > 1) { if (days.length) say("commitment", `${at}, all of ${item.name} is counted, and it comes every ${item.everyMonths} months.`); }
-        else if (days.length > 1) say("commitment", `${at}, ${item.name} is counted ${days.length} times.`);
-        else if (!days.length && item.decision !== "cancelled" && item.match && (month === months[0] || rows.some((entry) => entry.item === item && entry.date < from))) say("commitment", `${at}, ${item.name} is not counted, so the money out may be too low.`);
+        const times = payments(inside.filter((entry) => entry.item === item && ["bills", "loans"].includes(entry.where)), item);
+        if (item.everyMonths > 1) { if (times) say("commitment", `${item.name} comes every ${item.everyMonths} months, and all of it is counted`, month); }
+        else if (times > 1) say("commitment", `${item.name} is counted more than once`, month, `${times} times`);
+        else if (!times && item.decision !== "cancelled" && item.match && !(item.nextDate > to) && (month === months[0] || rows.some((entry) => entry.item === item && entry.date < from))) say("commitment", `${item.name} is not counted, so the money out may be too low`, month);
       }
     }
-    return found;
+    return [...causes].map(([text, cause]) => issue(cause.kind, `${text}: ${cause.in.join(", ")}.`));
   }
 
-  // The days a commitment was paid on. Charges close together are one payment, made in parts.
-  function paymentDays(charges, item) {
-    const days = [];
-    for (const { date, cents: n } of charges) if (n > item.amount * 50 && (!days.length || daysBetween(days[days.length - 1], date) > EARLY_DAYS)) days.push(date);
-    return days;
+  // How often a commitment was paid. Charges close together are one payment, made in parts.
+  function payments(charges, item) {
+    const found = [];
+    for (const { date, cents: n } of charges) {
+      const last = found[found.length - 1];
+      if (last && daysBetween(last.date, date) <= EARLY_DAYS) last.cents += n; else found.push({ date, cents: n });
+    }
+    return found.filter((payment) => payment.cents > item.amount * 50).length;
   }
 
   // Cards whose balance shows purchases that no row does. They are missing from every figure here.
@@ -164,7 +187,7 @@
     // A day without records is not a day without spending.
     const known = (day, n) => day.waiting || day.before ? null : dollars(n);
     return { through, week: average(7), month: average(30),
-      days: days.map(({ everyday, bills, pending, ...day }) => ({ ...day, spent: known(day, everyday + bills), everyday: known(day, everyday), bills: known(day, bills), pending: known(day, pending) })) };
+      days: days.map(({ everyday, bills, pending, ...day }) => ({ ...day, spent: known(day, everyday + bills), everyday: known(day, everyday), bills: known(day, bills), pending: pending ? dollars(pending) : known(day, 0) })) };
   }
 
   // ---- What is left ----
@@ -176,17 +199,17 @@
     for (const item of items) {
       const ends = item.decision !== "cancelled" ? "" : isRealDay(item.cancelledOn) && item.cancelledOn > today ? item.cancelledOn : today;
       if (ends === today) continue;
-      if (!item.match) {   // nothing tells whether it was paid
-        const due = item.kind === "loan" ? null : dueThisMonth(item);
-        say(`${item.name} has no text to find it by, so ${due && due >= today ? "it is kept back even if it was paid early" : "nothing is kept back for it"}.`);
-        if (due && due >= today) held.push({ name: item.name, cents: Math.round(item.amount * 100), date: due });
-        continue;
-      }
-      const charges = rows.filter((entry) => entry.item === item), latest = charges[charges.length - 1];
+      const charges = rows.filter((entry) => entry.item === item && entry.where !== "unplaced"), latest = charges[charges.length - 1];
       if (latest ? latest.kind !== "expense" : item.kind === "loan") continue;   // a loan payment is not in the limit
       if (item.everyMonths > 1 && !item.nextDate) { say(`${item.name} does not come every month and has no next date, so nothing is kept back for it.`); continue; }
       const dated = item.dueDay || item.nextDate, due = dated ? dueThisMonth(item) : null;
       if (dated && !due || ends && due && due >= ends) continue;
+      if (!item.match) {   // nothing tells whether it was paid
+        const ahead = due && due >= today;
+        say(`${item.name} has no text to find it by, so ${ahead ? "it is kept back even if it was paid early" : "nothing is kept back for it"}.`);
+        if (ahead) held.push({ name: item.name, cents: Math.round(item.amount * 100), date: due });
+        continue;
+      }
       const since = due ? shiftIsoDate(due, -EARLY_DAYS) : `${month}-01`, whole = item.amount * 100;
       for (const entry of rows) if (entry.returned === item && entry.date >= since) say(`${moneyText(dollars(-entry.cents))} that looks like ${item.name} coming back is counted as money in, so it still counts as spent.`);
       const came = charges.filter((entry) => entry.date >= since);
@@ -250,7 +273,7 @@
       const built = buildRunRate(rows, last, first), gaps = cardGaps(base, rows), start = built.value.months[0].from;
       rate = { through, ...built.value, entered: String(rawRunway.monthlyIncome ?? "").trim() === "" ? null : runway.monthlyIncome };
       const late = [...firstRows(posted)].filter(([, day]) => day > start).map(([id, day]) => issue("new_account", `${accounts.find((account) => account.id === id)?.name || "An account"} has rows only since ${day}, so the months before can be too low.`));
-      rateDoubts = [...always, ...guesses(start), ...mixed, ...gaps, ...runRateDoubts(built.spans, rows, items, accounts.some((account) => account.subtype === "credit_card")), ...lostRows(rawRunway.items, items.length, "commitment"), ...late, ...spendingDoubts(transactions, accounts, { start, end: today })];
+      rateDoubts = [...always, ...guesses(start), ...mixed, ...gaps, ...runRateDoubts(built.spans, rows, items), ...lostRows(rawRunway.items, items.length, "commitment"), ...late, ...spendingDoubts(transactions, accounts, { start, end: today })];
       daily = buildDaily(rows, through, latestOf(dated.filter((row) => row.status === "posted" || row.status === "pending")), first, today);
       const shown = daily.days[0].date;
       dayDoubts = [...always, ...guesses(shown), ...mixed, ...gaps, ...spendingDoubts(transactions, accounts, { start: shown, end: today })];
