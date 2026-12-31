@@ -125,7 +125,7 @@ def switches(root=ROOT,files=None):
                 if "RELAY_" in rest and ":?" in rest: default = "must be set"
                 entry = found.setdefault(name,["",[]])
                 entry[0] = entry[0] or said.strip()
-                entry[1].append((f,default))
+                if sign or not any(g==f for g,_ in entry[1]): entry[1].append((f,default))      # a plain ${NAME} repeats the rule given before it
     rows = []
     for name,(means,uses) in sorted(found.items()):
         means = means or MEANS.get(name)
