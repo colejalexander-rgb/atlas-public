@@ -157,6 +157,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SERV-05](process/specs/SERV-05.md) | The bank sync, job fetching, the daily copy and the pull request reader on Services, with history and a notice when one stops | SERV-01, SERV-02 |
 | [JOB-09](process/specs/JOB-09.md) | A rating with reasons, by the older app's rules, for postings that only Atlas found | JOB-03, JOB-07 |
 | [INCOME-02](process/specs/INCOME-02.md) | The resale test on a page: one item in a few fields, the answer at once, and the verdict after 20 | INCOME-01. Cole's choice of 30 December |
+| [ORBIT-01](process/specs/ORBIT-01.md) | The Orbit redesign: what needs the owner, the agents and development progress on one first page, and the apps inside the same frame | Cole's request of 30 December. The owner's yes before it is installed |
 | [PAGE-01](process/specs/PAGE-01.md) | On an installed Atlas the owner sees only real things, and reaches the apps with one tap on a phone | Cole's request of 30 December |
 | [SAFE-01](process/specs/SAFE-01.md) | Status shows the desktop and the age of its backup, a missed night is caught up, and a rebuild can be tried beside the running Atlas | Cole's request of 30 December. The owner's yes before its tasks run on the desktop |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |

@@ -32,6 +32,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 
 A second sprint, approved the same day, is merged too: alerts on the owner's iPhone ([ALERT-01](process/specs/ALERT-01.md)), Atlas's own timed jobs on Services ([SERV-05](process/specs/SERV-05.md)), ratings for postings Atlas found ([JOB-09](process/specs/JOB-09.md)), the resale test on a page ([INCOME-02](process/specs/INCOME-02.md)) and a dated chart of lines of code ([LOC-01](SPEC.md#loc-01-v2)). Its desktop update comes next, and none of it is recorded as proven. After both come the rest of milestones 3 to 7. Open beside the sprint:
 
+- The Orbit redesign, asked for on 30 December 2026 and [specified](process/specs/ORBIT-01.md): a first page with what needs the owner, the agents and development progress, then the apps inside the same frame. It is built in parts and installed only after the owner's yes.
 - The open checks in steps 6, 7 and 9 of [HOME.md](HOME.md). Step 7 comes before Atlas replaces an app.
 - The owner's decision on the Job Search demo, [HOME.md](HOME.md#b-see-the-job-search-demo) line B.
 - The memory trial in four clients, [HOME.md](HOME.md#a-can-each-assistant-pick-up-the-thread) line A.
