@@ -88,7 +88,7 @@ class Loop:
         self.kept = {}                      # verdicts that Atlas has not taken yet: {(task, revision): (not before, review, what to say)}
         self.owed,self.due,self.count = [],0,""      # what Atlas has not taken yet of the answer of an advisor or a Product Owner: (path, body, request), not before when, and what to say
         self.told = None                    # what Atlas knows of the jobs that this computer cannot do: {task: why}
-        self.advice,self.c.advice,self.asked = advice,advice,{}      # whether this loop brings questions to Fable and runs Product Owners, and the causes it has seen to: {cause: not again before}
+        self.advice,self.c.advice,self.asked,self.rest = advice,advice,{},0      # whether this loop brings questions to Fable and runs Product Owners, and the causes it has seen to: {cause: not again before}. rest: no Product Owner before this
         self.secret = [t for t in (getattr(server,"token",None),worker,reviewer) if t]
     def turn(self):
         """Do one step. Returns what it was and why."""
@@ -150,6 +150,7 @@ class Loop:
         return self.answer(f"advisors/{q['question']}/give",held["claim"],f"Question {q['question']} for {held['model']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way))
     def look(self):
         """Bring the next Product Owner what changed in its area, if one may run now (OWNER-01)."""
+        if time.monotonic()<self.rest: return None
         c = self.c; o = c.s.ok("owners/next",token=c.worker)
         if not o["agent"]: return None
         try: fake,way = c.ways.fake("claude","owner"),c.ways.gateway("claude",o["model"])
@@ -158,7 +159,7 @@ class Loop:
         held = c.s.ok(f"owners/{o['agent']}/begin",dict(provider="claude",**({"real":True} if c.ways.real else {})),token=c.worker)
         try: code,text = c.s.call(f"owners/runs/{held['run']}/sent?claim={held['claim']}",token=c.worker)
         except OSError as e: code,text = 503,dict(detail=str(e))
-        if code!=200: return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",dict(outcome="unsent",text=str(text.get("detail"))[:300]))      # so that the run is not held against it
+        if code!=200: self.rest = time.monotonic()+SKIP; return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",dict(outcome="unsent",text=str(text.get("detail"))[:300]))      # so that the run is not held against it
         return self.answer(f"owners/runs/{held['run']}/give",held["claim"],f"{o['agent']}, run {held['run']}",asking.ask(fake,text["about"],text["text"],held["model"],c.box,way,held["effort"]))
     def answer(self,path,claim,name,got):
         """Keep what came back until Atlas has it."""

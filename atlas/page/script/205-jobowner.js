@@ -37,7 +37,7 @@ function ticketForms(t){
  const change=el('details',''),title=ownerArea(1,150),notice=ownerArea(3,1000),now=ownerArea(3,1000),checks=ownerArea(4,2600),stays=ownerArea(2,1000),size=el('select','')
  size.append(...['small','large'].map(x=>el('option',x)))
  change.append(el('summary','Change ticket '+t.ticket),ownerField('Title',title,t.title),ownerField('What you will notice',notice,t.notice),ownerField('What happens today',now,t.today),ownerField('How we know it is done, one check a line, two to five',checks,t.checks.join('\n')),ownerField('What stays unchanged',stays,t.unchanged),ownerField('Size',size,t.size),
-  ownerPress('Save ticket '+t.ticket,'save '+key,async()=>{await api('tickets/'+t.ticket+'/change',{revision:t.revision,title:title.value,notice:notice.value,today:now.value,checks:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),unchanged:stays.value,size:size.value});owning.forms.get(key).typed=false}))
+  ownerPress('Save ticket '+t.ticket,'save '+key,async()=>{await api('tickets/'+t.ticket+'/change',{revision:t.revision,title:title.value,notice:notice.value,today:now.value,checks:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),unchanged:stays.value,size:size.value});f.typed=false}))
  const approve=el('details',''),who=el('select',''),project=el('input',''),test=el('input','')
  for(const n of [project,test]){n.type='text';n.maxLength=40;n.autocapitalize='none';n.spellcheck=false}
  approve.append(el('summary','Approve ticket '+t.ticket),el('p','This makes one job. Its result needs a review and then your yes. Everything in the ticket may end up in public code.'),ownerField('Agent that does it',who),ownerField('Project, by its name on the agents’ computer',project),ownerField('Its test, by its name there',test),
@@ -45,9 +45,10 @@ function ticketForms(t){
  const down=el('details',''),why=ownerArea(2,400)
  down.append(el('summary','Turn down ticket '+t.ticket),ownerField('Why (optional, only for you)',why),ownerPress('Turn down ticket '+t.ticket+' for good','down '+key,()=>api('tickets/'+t.ticket+'/turn-down',{revision:t.revision,...(why.value.trim()&&{why:why.value})}),true))
  const f={change,approve,down,who,ticket:t.ticket,typed:false,all:[title,notice,now,checks,stays,size]}
- for(const n of f.all){n.key=n.ariaLabel+' '+t.ticket;n.oninput=()=>{f.typed=true}}
+ for(const n of [...f.all,who,project,test,why])n.key=n.ariaLabel+' '+t.ticket      // the same field of another ticket is not it
+ for(const n of f.all)n.oninput=()=>{f.typed=true}
  change.append(note)
- if(before){f.all.forEach((n,i)=>{n.value=before.all[i].value});f.typed=true;change.open=true;note.textContent='This ticket was changed elsewhere meanwhile. Saving keeps what is typed here.'}
+ if(before&&before.all.some((n,i)=>n.value!==f.all[i].value)){f.all.forEach((n,i)=>{n.value=before.all[i].value});f.typed=true;change.open=true;note.textContent='This ticket was changed elsewhere meanwhile. Saving keeps what is typed here.'}
  owning.forms.set(key,f);return f
 }
 function ticketRow(t){

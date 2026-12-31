@@ -80,6 +80,7 @@ def barred(c,o,r):
     a = next(a for a in crew.members(c) if a["id"]==o["agent"]); p = pauses.one(c,r["provider"]); found = crew.halted(c,a)
     if why := unwilling(o): return why
     if r["mark"]!=o["agreed_to"]: return "This text was made for an older list than the one you said yes to"
+    if a["provider"]!=r["provider"]: return f"It works on {a['provider']} now"
     return found[0] if found else f"{r['provider']} is switched off" if not p["enabled"] else f"{r['provider']} is paused: {p['detail']}" if p["paused"] else None
 def closed(c,o):
     """Why this agent is asked nothing now, whatever changed, or None."""
@@ -153,7 +154,7 @@ def sent(seq:int,claim:str,authorization:str|None=Header(None)):
 Said = Annotated[str,AfterValidator(chat.writable)]
 class Give(Request):
     claim:str=Field(pattern=r'^[0-9a-f]{16}$')
-    outcome:Literal["answered","failed","unclear","limit","unsent"]      # as advisors.Give. unsent: the text never went to the program
+    outcome:Literal["answered","failed","unclear","limit","unsent"]      # as advisors.Give. unsent: the text never went to the program, which the worker is trusted to say as it is with every outcome
     text:Annotated[Said,Field(min_length=1,max_length=ANSWER)]
     model:chat.Model|None=None
     resets_at:float|None=Field(default=None,ge=0,le=1e11)

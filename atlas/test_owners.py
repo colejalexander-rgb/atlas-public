@@ -61,6 +61,7 @@ class Switches(Case):
         self.ready(); r = self.start(); path = f"owners/runs/{r['run']}/sent?claim={r['claim']}"; real = owners.crew.one
         with patch.object(owners.crew,"one",lambda c,id:dict(real(c,id),may_start=False,why="its share so far is used")): self.assertIn("share",self.see()["why"]); self.get("w",path)
         for off,on in ((lambda:self.switch(False),self.switch),(lambda:self.provider(False),self.provider),(lambda:self.sql("UPDATE providers SET paused='quota',detail='Used up' WHERE name='claude'"),lambda:self.sql("UPDATE providers SET paused=NULL,detail=NULL"))): off(); self.get("w",path,409); on(); self.get("w",path)
+        self.ok("owner","providers/codex/switch",revision=1,enabled=True); turn = lambda name:self.ok("owner",f"crew/{A}/change",revision=self.see()["crew_revision"],name="PO",duty="x",part="staff",provider=name); turn("codex"); self.assertIn("codex",self.get("w",path,409)["detail"]); turn("claude"); self.get("w",path)
         with patch.object(packs,"RULE",99): self.agree(); self.assertIn("older list",self.get("w",path,409)["detail"])
     def test_taking_the_yes_back_needs_no_fresh_look(self): self.ready(); self.ok("owner",f"owners/{A}/agree",revision=1,agree=False,mark="0"*16,zone="UTC"); self.assertIsNone(self.see()["agreed_epoch"])
     def test_a_text_that_never_left_costs_nothing(self): self.ready(); self.give(self.start(),"x",outcome="unsent",model=None); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.assertEqual(A,self.next()["agent"]); self.run_once(); self.assertEqual("done",self.last()["state"])
@@ -163,7 +164,7 @@ class Looping(Case):
         r = self.get("owner","owners/runs/1"); self.assertEqual(("done",True,"Pretend work. I was given 1 records and looked at none of them."),(r["state"],r["simulated"],r["note"])); self.assertEqual(seen["told"],r["about"]+"\n\n"+r["text"]); self.assertEqual("",seen["cmd"][seen["cmd"].index("--tools")+1]); self.assertEqual("medium",seen["cmd"][seen["cmd"].index("--effort")+1])
         self.assertEqual("wait",self.turn()[0]); self.clock += 7*DAY; self.turn(); self.assertEqual("Show how old a posting is",self.get("owner",f"tickets?agent={A}")["waiting"][0]["title"])
     def test_a_text_that_was_not_handed_out_is_no_run(self):
-        real = self.s.call; self.s.call = lambda path,*a,**k:(409,dict(detail="No")) if "/sent?" in path else real(path,*a,**k); self.turn(); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.s.call = real; self.loop.due = 0; self.turn(); self.assertEqual("done",self.last()["state"])
+        real = self.s.call; self.s.call = lambda path,*a,**k:(409,dict(detail="No")) if "/sent?" in path else real(path,*a,**k); self.turn(); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs")); self.s.call = real; self.loop.due = 0; self.assertEqual("wait",self.turn()[0]); self.assertEqual([],self.sql("SELECT 1 FROM owner_runs"),"It tries again at once"); self.loop.rest = 0; self.turn(); self.assertEqual("done",self.last()["state"])
     def test_an_odd_model_name_does_not_cost_the_answer(self):
         for told,kept in (("claude-x[1m]","unknown"),(None,"unknown"),("claude-x","claude-x")):
             real = asking.PROVIDERS["claude"].read
