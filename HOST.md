@@ -205,7 +205,7 @@ After the owner says yes, Atlas can stay on the desktop beside the other apps. S
    `-Force` replaces a task of the same name, such as the nightly one from before. After a night off, the copy that was missed is made within an hour of the computer and Docker being ready. A run that finds Docker still starting writes one failed line to `D:\AtlasBackup\log.jsonl`, and the next hour tries again. `python install/desktop_backup.py status D:\AtlasBackup` says how old the newest copy is and fails after 48 hours. With section 9, Status shows a copy over 48 hours old, a failed backup and a restore test over 30 days old. To hear of these on the iPhone, see section 10. To undo: `Unregister-ScheduledTask "Atlas backup"` and `Unregister-ScheduledTask "Atlas restore test"`. The copies stay.
 5. Docker must be started by Windows or the Start menu. Started from an assistant's terminal it ends with that program. Atlas runs only while you are signed in to Windows.
 
-To update: `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between. Going back past some versions needs the Job Search settings saved again: see the end of [New job postings](#new-job-postings).
+To update by hand (section 13 does this by itself): `run` a backup, note the commit, `git pull --ff-only`, then step 2 again. To go back: `docker compose down`, check out the old commit, `docker compose build`, `python install/desktop_backup.py restore D:\AtlasBackup`, then `docker compose up -d --wait`. It puts the newest copy back, so make no new backup in between. Going back past some versions needs the Job Search settings saved again: see the end of [New job postings](#new-job-postings).
 
 A restore signs out every limited sign-in and every device with a passkey, and switches providers and agents off, so nothing you removed since can come back. Sign in with the owner token, then add the devices and sign-ins again. What was recorded since the copy is lost. The replaced file stays in the volume as before-restore-DATE.db. If a restore is interrupted, run it again: the old or the new database is in place at every moment. To stop: `docker compose down`, never with `-v`, and `tailscale serve --https=443 off`.
 
@@ -386,5 +386,46 @@ A new problem rings within about a minute of being noticed. What is over, or no 
 **To undo it.** Press **Turn off** on the card, which deletes the phone from Atlas. If Atlas is taken off the Home Screen instead, it forgets the phone when Apple refuses the next alert.
 
 The keys and the phones are in push.json beside the database, in no backup. Restoring a backup on the same computer leaves them, and the phone goes on ringing. On a new computer turn alerts on again. Never copy that whole folder for a second Atlas, and never start a second one in the same folder: it would ring too.
+
+## 13. Stay on the newest main
+
+After the owner says yes, the installed Atlas can update itself. A small program, install/updater.py, runs every minute. It installs only a version of main that GitHub's checks passed, makes a backup and tries the new version on a copy first, and puts the old version and its data back if the new one does not work. Atlas is away for about half a minute. GitHub gets no way into the computer, and the program has no GitHub key. The rules are in [UPDATE-01](process/specs/UPDATE-01.md).
+
+It installs nothing until you ask in Atlas, for one update or for all of them. Run these lines in PowerShell as the Windows user who runs Atlas, once section 6 has installed a version that has install/updater.py. They never show a token.
+
+1. Make the updater's own sign-in, which can only send readings. Its name must start with `updater-`. The token goes into a folder of your own, outside the repository and the backups:
+
+        $owner = (Get-Content C:\Atlas\atlas\.env) -match '^ATLAS_OWNER_TOKEN=' -replace '^ATLAS_OWNER_TOKEN=' | Select-Object -First 1
+        function Ask($path,$body) { $body.request_id = [guid]::NewGuid().ToString('N'); Invoke-RestMethod "http://127.0.0.1:8876/v1/$path" -Method Post -ContentType application/json -Headers @{Authorization="Bearer $owner"} -Body (ConvertTo-Json $body) }
+        New-Item -ItemType Directory -Force $HOME\AtlasUpdater | Out-Null
+        (Ask identities @{name='updater-1'; scopes=@('report')}).token | Set-Content $HOME\AtlasUpdater\token -NoNewline -Encoding ascii
+        icacls "$HOME\AtlasUpdater\token" /inheritance:d /q
+
+   The last line is explained in section 8, and so is what to do when the program says that others can read the token.
+2. See how things stand. This changes nothing and tells Atlas nothing. `installed` must be the version you run, and `trouble` must be null:
+
+        cd C:\Atlas
+        git fetch origin main
+        python install/updater.py --backup D:\AtlasBackup --print
+
+3. Every minute, once:
+
+        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument '"C:\Atlas\install\updater.py" --backup "D:\AtlasBackup"'
+        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+        Register-ScheduledTask "Atlas updater" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Force
+
+   `$HOME\AtlasUpdater\log.txt` has a line for each step of an update, not for each run.
+4. Ask for one update and watch it. `Ask updates/pull @{}` in the same window asks for the newest version. The answer to `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
+5. Only when that went well, and with the owner's yes, let it update by itself: `Ask updates/auto @{revision=1; auto=$true}`. It then waits until no page of Atlas has been in view for five minutes and nothing runs in it, and updates at most once an hour. `auto=$false`, with the `revision` that `updates` shows, switches it off.
+
+**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container. `holds` names them as `data`, `settings` and `programs`. To accept them for that one version: `Ask updates/pull @{commit='THE WHOLE COMMIT'; accept=@('data')}`.
+
+**When a version does not work** the one before comes back by itself, with its data and sign-ins, and the phone rings if alerts are on. That version is not tried again by itself. The database it left stays in the volume as failed-update.db until the next time.
+
+**When it says that a person is needed,** an update was cut short, and too much time passed or going back failed. Nothing is changed any more. Look at the last lines of log.txt and at `docker compose ps`. If Atlas works, delete `$HOME\AtlasUpdater\under-way.json`. If it does not, go back as section 6 says, with the commit that log.txt names, and then delete the file.
+
+**Going back later** because of a fault you find yourself: switch the updates off first, or the same version returns. Then go back as section 6 says.
+
+To remove it: `Unregister-ScheduledTask "Atlas updater"`, and revoke updater-1 under **List identities**. After a restore the updates are off, and the updater needs a new sign-in with a new name, such as `updater-2`.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

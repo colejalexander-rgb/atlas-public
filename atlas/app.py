@@ -21,7 +21,7 @@ from time import monotonic
 # and its router is served. test_modules.py fails if one is forgotten. Keep the order: a later module may add columns
 # to an earlier one's table. If the module makes a table, also say in recovery.py what a restored copy does with it.
 MODULES = ("worker_api","pool","workflow","modes","presence","schedules","monitor","controls","limits","results","reviews","pauses","costs","fuel","alerts","power","metrics","appviews",
-           "usage","radio","compare","projects","resolver","features","feature_steps","walkthrough","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_day","job_fetch","ledger","ledger_edit","bank","burble","resale","push")
+           "usage","radio","compare","projects","resolver","features","feature_steps","walkthrough","voice","services","changes","crew","crewmap","checks","versions","opinions","passkeys","gig","chat","job_search","job_day","job_fetch","ledger","ledger_edit","bank","burble","resale","push","follow")
 
 _init_lock = Lock()
 
@@ -165,6 +165,7 @@ class Guard:
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
+    if response.status_code<400: follow.heard(request.url.path,"sec-fetch-site" in request.headers,IMPORTS)
     return response
 
 async def private_access(request,call_next):
@@ -273,5 +274,6 @@ def event(req:Request):
 from core import router
 app.include_router(router)
 modules = [importlib.import_module(name) for name in MODULES]
+import follow      # after core, which it needs
 for module in modules:
     if hasattr(module,"router"): app.include_router(module.router)   # worker_api's is inside core's

@@ -166,6 +166,7 @@ From JOB-02 on, each spec is one file in process/specs, committed alone before i
 | [SAFE-02](process/specs/SAFE-02.md) | An encrypted copy in Google Drive that comes back with the saved password alone | SAFE-01. The owner's yes before anything is installed, connected or replaced |
 | [JOB-12](process/specs/JOB-12.md) | At most five jobs a day to decide about, one at a time, what to do next, and where each application stands | JOB-06, JOB-09. The owner's plan of 30 December |
 | [JOB-08](process/specs/JOB-08.md) | What the older Job Search app found and Atlas did not, with the reason, and new postings first | JOB-07 |
+| [UPDATE-01](process/specs/UPDATE-01.md) | The installed Atlas follows main by itself while nobody uses it, or at the press of a button, and takes back a version that does not work | DESKTOP-01. Cole's request of 30 December. The owner's yes before it is installed, and again before it is switched on |
 | [ONE-01](process/specs/ONE-01.md) | Bring back one app from a backup and keep what the others recorded since | DESKTOP-01 |
 | [DEV-01](process/specs/DEV-01.md) | Goals for Atlas as a software development platform: GitHub checks public projects, Atlas checks private ones, and the persistent agents build | Cole's request of 30 December. Each phase has its own approval |
 | [DEV-02](process/specs/DEV-02.md) | See the open pull requests of public projects, their checks and their agents in Atlas | DEV-01. The owner's yes before its reader runs on the desktop |

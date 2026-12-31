@@ -30,6 +30,7 @@ RESET = dict(
     readings="An old host reading is not its health now",
     service_latest="An old reading of a service is not its state now",
     change_latest="Its last reading of GitHub is not how the changes stand now",
+    updates="An older yes to update by itself would still count",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
     passkey_sessions="A page signed in then would still be signed in")
@@ -163,6 +164,7 @@ def check(src,dst):
                 if "readings" in tables: b.execute("DELETE FROM readings")
                 if "service_latest" in tables: b.execute("DELETE FROM service_latest")
                 if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
+                if "updates" in tables: b.execute("UPDATE updates SET auto=0,revision=revision+1,asked=NULL,pull=NULL,heard=NULL,report=NULL")
                 if "passkeys" in tables: b.execute("UPDATE passkeys SET removed=1")
                 for gone in ("passkey_code","passkey_sessions"):
                     if gone in tables: b.execute(f"DELETE FROM {gone}")

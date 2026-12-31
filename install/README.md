@@ -72,6 +72,10 @@ Each round is compared with its own A. If A alone, or the difference between the
 
 Whether a stutter was felt and the 48 hours of normal use still need a person.
 
+## Follow main by itself
+
+`updater.py` keeps the installed Atlas on the newest main, once the owner allows it. How to set it up, what it leaves to you and how to remove it is in HOST.md section 13. test_updater_docker.py does real updates of a made-up Atlas, with `ATLAS_NEEDS_UPDATES=1` and Docker.
+
 ## If something stops half way
 
 - **The plan stopped or was interrupted.** Run it again. There is nothing to undo.
