@@ -50,7 +50,7 @@ def run(cmd,cwd,seconds,errors=subprocess.DEVNULL,box=None):
             p.wait()
         out.seek(0); return out.read(LOUD).decode(errors="replace"),p.returncode
 
-def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=None,way=None):
+def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=None,way=None,model=None):
     """What the agent says about a result: (verdict, reason). way makes the gateway that the program reaches its provider through (gate.py)."""
     complete(diff)
     if way and not image: raise Off("A gateway is for a program in a sandbox, so the check needs a sandbox image too")
@@ -65,7 +65,7 @@ def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=N
                 if box: box.put(folder/"work")
                 said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box)
                 if not chosen.included(code,said,gated=g is not None): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))
-                said,code = run([*stand_in,*chosen.command(prompt(instructions),effort,look=True)[1:]],folder,seconds,box=box)
+                said,code = run([*stand_in,*chosen.command(prompt(instructions),effort,look=True,model=model)[1:]],folder,seconds,box=box)
     seen = chosen.read(code,said)
     if seen.state in ("quota","billing"): raise Paused(seen)
     if seen.state!="ok": raise NoVerdict(seen.detail)

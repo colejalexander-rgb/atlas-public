@@ -1,9 +1,9 @@
 """LOOP-01. The loop takes the right job, stops when it should and survives being killed."""
-import http.client, os, shutil, signal, subprocess, sys, tempfile, time, unittest
+import contextlib, http.client, json, os, shutil, signal, sqlite3, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
-import agents, controls, loop, providers
+import agents, controls, loop, projects_here, providers, sample_work, ways
 
 HERE = Path(__file__).parent
 class Picking(ApiCase):
@@ -174,6 +174,59 @@ class Running(unittest.TestCase):
     def test_a_token_with_a_stray_character_is_refused_unprinted(self):
         env = {**os.environ,"ATLAS_LOOP_TOKEN":"se cret","ATLAS_WORKER_TOKEN":"w","ATLAS_REVIEWER_TOKEN":"r"}
         r = subprocess.run([sys.executable,"-B",str(HERE/"loop.py"),"--no-box","--repo","."],env=env,capture_output=True,text=True,timeout=20); self.assertEqual(r.returncode,2); self.assertNotIn("se cret",r.stderr)
+
+    # TEAM-1, TEAM-3, TEAM-4 and TEAM-5
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_each_job_goes_to_its_own_project_test_and_model(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d); rows = {n:{"from":str(sample_work.make(d/n)),"folder":str(d/"copies"),"tests":{"unit":[sys.executable,"-B","test_followup.py"]},"protect":["test_followup.py"] if n=="one" else ["followup.py"]} for n in ("one","two")}
+            (d/"projects.json").write_text(json.dumps(rows)); (d/"atlas").mkdir(); g = agents.Stage(d/"atlas"); asked = []
+            try:
+                with patch.dict(os.environ,ATLAS_PROJECTS=str(d/"projects.json")):
+                    for n in rows: projects_here.refresh(n)
+                    g.s.ok("providers/codex/switch",dict(revision=1,enabled=True))
+                    for id,provider,model in (("builder","claude","sonnet"),("checker","codex","gpt-6-astra")):
+                        g.s.ok("crew",dict(id=id,name=id.title(),duty="x",part="staff",provider=provider)); g.s.ok(f"crew/{id}/switch",dict(revision=1,enabled=True))
+                        g.s.ok(f"crew/{id}/versions",dict(revision=2,instructions="Keep it short",effort="low",model=model))
+                    with contextlib.closing(sqlite3.connect(d/"atlas"/"atlas.db")) as db, db:      # as if the checker's version had been tried
+                        db.execute("INSERT INTO opinions(agent,version,task,number,asked,verdict) VALUES('checker',1,'x',1,1,'approved')"); db.execute("UPDATE crew SET version=1 WHERE id='checker'")
+                    def job(id,project,test="unit",**more): g.s.ok("tasks",dict(id=id,title="Do it",agent="builder",trial=1,needs_review=True,project=project,test=test,**more))
+                    job("good","one",details="First.\n--Second; $(rm -rf /)"); job("guarded","two"); job("nowhere","three"); job("untested","one","slow")
+                    l = loop.Loop(g.s,None,g.worker,g.reviewer,["corrected"]); real = agents.checker.ask
+                    def ask(*a,**k): asked.append((a[2],a[-1])); return real(*a,**k)
+                    with patch.object(agents.checker,"ask",ask):
+                        for _ in range(3): l.turn()
+                    o = g.s.ok("overview"); seen = {t["id"]:t for t in o["tasks"]}; tries = {a["task"]:a for a in o["attempts"]}
+                    self.assertEqual({k:t["status"] for k,t in seen.items()},{"good":"review","guarded":"failed","nowhere":"ready","untested":"ready"}); self.assertEqual(seen["good"]["review"],"approved")
+                    self.assertIn("protected file: followup.py",tries["guarded"]["evidence"])
+                    self.assertEqual(asked,[("Do it\n\nFirst.\n--Second; $(rm -rf /)","gpt-6-astra")])
+                    self.assertEqual([seen["nowhere"]["missing"][0]["why"],seen["untested"]["missing"][0]["why"]],["The project three is not set up on this computer","The project one has no test called slow on this computer"])
+                    self.assertEqual(seen["good"]["missing"],[])
+                    command = l.c.command(seen["good"],"ok"); self.assertEqual((command[command.index("--model")+1],command[command.index("--repo")+1]),("sonnet",str(projects_here.find("one","unit")[0].copy)))
+                    self.assertIn("More about the job:\nFirst.\n--Second; $(rm -rf /)",command[command.index("--prompt")+1])
+                    l.c.agent = "builder"
+                    with self.assertRaisesRegex(providers.Off,"which codex does not have"): l.c.command(seen["good"],"ok",provider="codex")
+                    rows["three"] = {**rows["one"],"copy":str(projects_here.find("one","unit")[0].copy)}; said = json.loads((d/"projects.json").read_text()); (d/"projects.json").write_text(json.dumps({**said,"three":rows["three"]}))
+                    self.assertEqual(l.turn()[0],"work"); t = next(t for t in g.s.ok("overview")["tasks"] if t["id"]=="nowhere"); self.assertEqual((t["missing"],t["status"]),([],"review"))
+            finally: g.s.stop()
+    # TEAM-8
+    def test_real_or_pretend_and_never_one_for_the_other(self):
+        with tempfile.TemporaryDirectory() as d:
+            key = Path(d)/"claude"; key.write_text("sk-ant-oat01-"+"x"*50); key.chmod(0o600); there = {"image":0,"network":1}
+            def docker(kind,*a,**k): return subprocess.CompletedProcess([],there[kind])
+            def no(why,*a):
+                with self.assertRaisesRegex(providers.Off,why): ways.chosen(*a)
+            self.assertEqual(ways.LOOP,(),"Naming a provider here needs the owner's written yes"); no("may not start claude",["claude"],"box","gate")
+            with patch.dict(os.environ,ATLAS_GATE_KEYS=d),patch.object(ways,"LOOP",("claude",)),patch.object(ways.gate,"docker",docker):
+                no("in a sandbox",["claude"],None,None); no("through a gateway",["claude"],"box",None); no("network atlas-gate-out",["claude"],"box","gate"); no("may not start codex",["codex","claude"],"box","gate"); no("not a provider",["x"],"box","gate")
+                there.update(image=1,network=0); no("gateway gate is missing",["claude"],"box","gate"); there["image"] = 0; real = ways.chosen(["claude"],"box","gate")
+                key.unlink(); no("no usable sign-in",["claude"],"box","gate")
+            self.assertEqual(real.options("claude","ok"),["--gate","gate"]); self.assertIsNone(real.fake("claude","ok"))
+            with self.assertRaisesRegex(providers.Off,"starts nothing for codex"): real.fake("codex","ok")
+            pretend = ways.chosen([],"box",None); self.assertIn("fake_provider.py",pretend.options("claude","ok")[1]); self.assertIsNone(pretend.gateway("claude"))
+            no("Name one",[],"box","gate"); no("rehearsal",["claude"],"box","gate",{}); no("sandbox image too",[],None,"gate",{})
+        r = subprocess.run([sys.executable,"-B",str(HERE/"loop.py"),"--no-box","--repo",".","--real","claude"],env={**os.environ,**{f"ATLAS_{k}_TOKEN":"t" for k in ("LOOP","WORKER","REVIEWER")}},capture_output=True,text=True,timeout=20)
+        self.assertEqual(r.returncode,1); self.assertIn("may not start claude's own program",r.stderr)
 
     # LOOP-6
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")

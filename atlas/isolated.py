@@ -10,7 +10,7 @@ from pathlib import Path
 import screen
 from box import NOTES, Bad, Box, quiet
 import gate
-from providers import PROVIDERS, Off, program
+from providers import PROVIDERS, Off, asked, program
 from settings import setting
 from worker import post
 
@@ -298,6 +298,8 @@ def main():
     p.add_argument("--version",type=int,help="which version of that agent. Atlas refuses any but the one that applies now")
     p.add_argument("--prompt",default="Finish the task")
     p.add_argument("--effort",choices=["low","medium","high"],help="left out, the provider decides and Atlas shows unknown")
+    p.add_argument("--model",help="the model that the version names. The gateway then lets no other one through")
+    p.add_argument("--brief",help="the mark of the project, test and details that the prompt was made from. Atlas refuses another one")
     p.add_argument("--box",metavar="IMAGE",help="run the work and its test in this sandbox image. See box.Dockerfile")
     p.add_argument("--gate",metavar="IMAGE",help="give the provider's program a gateway to its provider from this image. See gate.Dockerfile. Needs --box and --provider")
     p.add_argument("--stand-in",type=named,help="the pretend provider that the gateway leads to, as JSON with network, proxy and authority. Without it the gateway leads to the provider itself, for the provider's own program alone")
@@ -312,23 +314,24 @@ def main():
     try:
         a.protect = [inside(p) for p in a.protect]
         a.way,a.secrets = None,[]
+        models = asked(a.provider,a.model) if a.provider and a.model else None      # also refuses a model that is not this provider's
         if a.gate:
             if not (a.box and a.provider): raise Off("A gateway is for a provider's program in a sandbox, so it needs --box and --provider")
             signed,pretend = gate.key(a.provider),gate.stand_in(a.stand_in) if a.stand_in is not None else None      # one that is named but empty is refused, never taken for none
             if a.fake is not None and pretend is None: raise Off("A gateway that leads to the provider itself is for the provider's own program. A made-up program gets a stand-in")
-            a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend)),[signed]
+            a.way,a.secrets = (lambda:gate.Gate(a.gate,gate.ROUTES.get(a.provider),signed,pretend,models)),[signed]
         usable(a.repo)
         tidy(a.repo)
         if a.provider:
             chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake,gated=bool(a.way))      # with no --fake: the provider's own program, which needs the gateway
-            a.work = [*stand_in,*chosen.command(a.prompt,a.effort)[1:]]
+            a.work = [*stand_in,*chosen.command(a.prompt,a.effort,model=a.model)[1:]]
             r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]],a.way)      # also so that nothing is claimed without a working gateway
             if not chosen.included(r.returncode,r.stdout+r.stderr,gated=bool(a.way)):
                 detail = f"{a.provider} is not signed in with a subscription"
                 post(a.base,token,"pause",dict(reason="billing",detail=detail),area="providers/"+a.provider)
                 raise Ended(detail)
         elif a.box: sign_in(a.box,["true"])      # so that nothing is claimed without a working sandbox
-        lease = Lease(a.base,token,post(a.base,token,"claim",dict(task_id=a.task,revision=a.revision,adapter=a.provider or "isolated",ttl=a.ttl,**({"agent":a.agent} if a.agent else {}),**({"version":a.version} if a.version else {}),can_yield=a.can_yield)),a.ttl)
+        lease = Lease(a.base,token,post(a.base,token,"claim",dict(task_id=a.task,revision=a.revision,adapter=a.provider or "isolated",ttl=a.ttl,**({"agent":a.agent} if a.agent else {}),**{k:v for k,v in (("version",a.version),("model",a.model),("brief",a.brief)) if v},can_yield=a.can_yield)),a.ttl)
         try:
             with tempfile.TemporaryDirectory(prefix=FOLDER) as folder: report = work(a,token,a.repo,lease,folder)
             print(json.dumps(post(a.base,token,"finish",dict(lease_id=lease.claim["lease_id"],**report),max(0,lease.left()))))

@@ -8,7 +8,9 @@ It decides nothing about permission: Atlas refuses what an identity may not do. 
 import json, os, re, shutil, signal, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
 from pathlib import Path
-import checker, screen
+import checker, projects_here, screen
+import ways as routes
+from providers import Off, fits
 from settings import NEW, OLD
 
 HERE = Path(__file__).resolve().parent
@@ -45,40 +47,58 @@ def next_step(task,providers,controls,now,lease=None,fuel=(),crew=()):
     if gauge and not gauge["may_start"]: return "wait",gauge["why"]
     return "work","Ready for an attempt"
 
-def prompt(task,instructions=None):
-    """What an agent is told: fixed words, the owner's instructions if there are any, then the job's text on one line."""
+def prompt(task,instructions=None,details=None):
+    """What an agent is told: fixed words, the owner's instructions if there are any, then the job's text on one line and its details as they are stored."""
     text = screen.tidy(task["title"])
     if unfit := unreadable(task): raise ValueError(f"{task['id']} is not started: {unfit}")
-    return "Do this one job from Atlas, in this folder only. "+(f"How you work, in the owner's words:\n{instructions}\nThat was how you work. " if instructions else "")+"The job: "+text
+    return "Do this one job from Atlas, in this folder only. "+(f"How you work, in the owner's words:\n{instructions}\nThat was how you work. " if instructions else "")+"The job: "+text+(f"\nMore about the job:\n{details}" if details else "")
 def unreadable(task):
     """Why no agent may be given this job's text, or None. Atlas refuses such a job now, but may hold an older one."""
     text = screen.tidy(task["title"])
     return "it has no text" if not text else "its text looks like a password, token or key" if screen.secret(task["title"]) or screen.secret(text) else None
 
 class Coordinator:
-    def __init__(self,server,repo,worker,reviewer,modes,ttl=20,agent=None):
-        self.agent = agent
-        self.s,self.repo,self.worker,self.reviewer,self.modes,self.ttl = server,Path(repo),worker,reviewer,modes,ttl
+    def __init__(self,server,repo,worker,reviewer,modes,ttl=20,agent=None,ways=routes.Ways()):
+        self.agent,self.ways = agent,ways
+        self.s,self.repo,self.worker,self.reviewer,self.modes,self.ttl = server,repo and Path(repo),worker,reviewer,modes,ttl
     def look(self,id):
         d = self.s.ok("overview"); held = next((l for l in d["pool"]["leases"] if l["task"]==id),None)
         t = next(t for t in d["tasks"] if t["id"]==id)
         return t,[a for a in d["attempts"] if a["task"]==id],next_step(t,d["providers"],d["controls"],time.time(),held,d["fuel"])
+    def lacks(self,task):
+        """Why this computer cannot do a job, or None."""
+        try: self.place(task)
+        except projects_here.Unknown as e: return str(e)
+    def place(self,job):
+        """Where a job is done, with which test, and what it may not change. All of it stands on this computer: the job brings only two names."""
+        if job.get("project"): p,test = projects_here.find(job["project"],job["test"]); return p.copy,test,p.protect
+        if not self.repo: raise projects_here.Unknown("The job names no project, and this loop was given no folder for such jobs")
+        return self.repo,[sys.executable,"-B","test_followup.py"],("test_followup.py",)
+    def own(self,agent,version):
+        """How this version of an agent works. Without one it has no instructions and the provider's own model."""
+        return self.s.ok(f"crew/{agent}/versions/{version}") if version else dict(instructions=None,effort="medium",model=None)
+    def told(self,job):
+        """The job's names and details as one answer from Atlas, so that they belong together."""
+        said = self.s.ok(f"tasks/{job['id']}/details") if job.get("brief") else dict(project=None,test=None,details=None,brief=None)
+        if said["details"] and checker.hidden(said["details"]): raise ValueError(f"{job['id']} is not started: its details look like they hold a password, token or key")
+        return said
     def command(self,task,mode,test=None,provider=PROVIDER):
-        fake,n = [sys.executable,str(HERE/"fake_provider.py"),provider,mode],task.get("version") if self.agent and task.get("agent")==self.agent else None
+        n = task.get("version") if self.agent and task.get("agent")==self.agent else None
         if self.agent and not task.get("agent"): n = next((a["version"] for a in self.s.ok("overview")["crew"] if a["id"]==self.agent),None)      # the job names nobody, so the agent's own
-        own = self.s.ok(f"crew/{self.agent}/versions/{n}") if n else dict(instructions=None,effort="medium")
-        return [sys.executable,"-B",str(HERE/"isolated.py"),"--base",self.s.base,"--repo",str(self.repo),"--provider",provider,"--effort",own["effort"],*(["--agent",self.agent] if self.agent else []),*(["--version",str(n)] if n else []),*(["--box",self.box] if self.box else []),
-                "--prompt",prompt(task,own["instructions"]),"--fake",json.dumps(fake),"--test",json.dumps(test or [sys.executable,"-B","test_followup.py"]),"--protect","test_followup.py","--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
+        own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded = self.place(job)
+        if own["model"] and not fits(provider,own["model"]): raise Off(f"Version {n} works with the model {own['model']}, which {provider} does not have")
+        return [sys.executable,"-B",str(HERE/"isolated.py"),"--base",self.s.base,"--repo",str(repo),"--provider",provider,"--effort",own["effort"],*(["--agent",self.agent] if self.agent else []),*(["--version",str(n)] if n else []),*(["--model",own["model"]] if own["model"] else []),*(["--brief",job["brief"]] if job["brief"] else []),*(["--box",self.box] if self.box else []),
+                "--prompt",prompt(task,own["instructions"],job["details"]),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(x for p in guarded for x in ("--protect",p)),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
     def start(self,task,mode,test=None,provider=PROVIDER): return subprocess.Popen(self.command(task,mode,test,provider),env={**{k:v for k,v in os.environ.items() if not (k.startswith((NEW,OLD)) and k.endswith("_TOKEN"))},"ATLAS_WORKER_TOKEN":self.worker},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     box = None            # the sandbox image that every program and test runs in
     checks = "check"      # how the pretend checker behaves
     def read(self,job,number,title,provider,agent=None,version=None,seconds=600):
         """Have an agent read a result, and return its verdict and reason. Sends nothing, except that a provider must pause."""
         diff = self.s.ok(f"tasks/{job}/attempts/{number}/result",token=self.reviewer)["diff"]
-        own = self.s.ok(f"crew/{agent}/versions/{version}") if version else dict(instructions=None,effort="medium")
-        text = screen.tidy(title)
-        if checker.hidden(title): text = "The text of this job is not shown."
-        try: return checker.ask(provider,[sys.executable,str(HERE/"fake_provider.py"),provider,self.checks],text,diff,own["instructions"],own["effort"],seconds,self.box)
+        own,more = self.own(agent,version),self.s.ok(f"tasks/{job}/details")["details"]
+        text = screen.tidy(title)+(f"\n\n{more}" if more else "")
+        if checker.hidden(title) or more and checker.hidden(more): text = "The text of this job is not shown."
+        try: return checker.ask(provider,self.ways.fake(provider,self.checks),text,diff,own["instructions"],own["effort"],seconds,self.box,self.ways.gateway(provider,own["model"]),own["model"])
         except checker.Paused as e: self.s.ok(f"providers/{provider}/pause",e.pause,token=self.worker); raise
     def judge(self,task,a,note="",agent=None,provider="codex",version=None):
         """Have the result read and make up the review of it, without sending it."""
