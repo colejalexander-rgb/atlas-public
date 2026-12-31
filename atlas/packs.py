@@ -56,7 +56,7 @@ def job_search(c,zone,known,since):
     postings = []
     for p in found[:POSTINGS]:
         r = facts[p["id"]]; text = c.execute("SELECT t.text FROM job_postings p JOIN job_texts t ON t.digest=p.text WHERE p.id=?",(p["id"],)).fetchone()
-        postings.append(dict(title=p["title"],company=p["company"],place=p["location"],pay=p["pay"],mode=r["work_mode"],seen=p["first_seen"][:10],years=r["yoe"],
+        postings.append(dict(title=p["title"],company=p["company"],place=p["location"],pay=job_list.pay(p)[0],mode=r["work_mode"],seen=p["first_seen"][:10],years=r["yoe"],
             has=", ".join(words_of(r["kw_hits"])),lacks=", ".join(words_of(r["kw_missing"])),text=text[0] if text and p["id"] not in typed else None))
     applied,saved = job_day.standings(c,every,today(zone),morning(zone)); running = [a for a in applied if a["open"]]+saved
     due = {s["id"]:s["kind"] for s in job_day.steps(running)}
