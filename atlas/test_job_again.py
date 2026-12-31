@@ -1,6 +1,6 @@
 """JOB-17: a job that closed and is listed again under a new ID. Every record, employer and board is made up."""
 import json, unittest
-import app, job_fetch, job_store
+import app, core, job_fetch, job_list, job_store
 import test_job_day as days, test_job_fetch as fetching, test_job_search as shared
 from api_case import ApiCase
 from test_job_day import fit, id, many
@@ -81,6 +81,11 @@ class Again(ApiCase):
     def test_due_leads_there_too(self):
         """AGAIN-6, for the card on Today."""
         self.hold(old(1),new(2,1),decisions=[decided(1,status="shortlisted",applied_at=None,next_action="Call",next_action_at="2026-12-29")]); self.assertEqual([(id(2),None)],[(d["id"],d["gone"]) for d in self.get("owner","job-search/due?day=2026-12-28")["due"]])
+    def test_one_posting_reads_as_in_the_list(self):
+        """AGAIN-1 to 3. A single posting is read with the others of its job only, and says the same."""
+        k = lambda n:dict(dedupe_key=f"garden {n}|seed packer|exampleton"); self.hold(old(1,**k(1)),new(2,1,**k(1)),[dict(one(3,company="Garden 1"),active=0,first_seen=at(3),last_seen=at(9),**k(1))],many(4,dedupe_key="|x|y"),many(5,dedupe_key="|x|y"),new(6,2,**k(1)),new(7,4),old(8),new(9,8),ratings=[fit(n) for n in range(1,10)],decisions=[decided(3),decided(4)])
+        with core.store(False) as c: every = job_list.shown(c); self.assertEqual(every,[job_list.listed(c,p["id"]) for p in every])
+        self.assertEqual(9,len(every))
     def test_private(self):
         """AGAIN-8."""
         self.scoped("helper","read","task"); self.get("helper",days.TODAY,403); self.get("helper","job-search/postings/"+id(1),403)
