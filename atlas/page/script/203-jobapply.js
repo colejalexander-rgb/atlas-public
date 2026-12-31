@@ -4,7 +4,7 @@ const applying={}
 // What the owner chose and typed for each job.
 const applyOwn=()=>{const all=applying.own??=new Map();if(!all.has(applying.id))all.set(applying.id,{});return all.get(applying.id)}
 // The older app has applications without the day they were sent.
-const applySentOff=n=>!!n&&(!!n.applied_at||['applied','recruiter_screen','interview','offer','rejected','withdrawn','closed'].includes(n.status))
+const applySentOff=n=>!!n&&(!!n.applied_at&&!['shortlisted','ready_to_apply'].includes(n.status)||['applied','recruiter_screen','interview','offer','rejected','withdrawn','closed'].includes(n.status))
 const resumeName=k=>k.charAt(0).toUpperCase()+k.slice(1).replaceAll('_',' ')
 const listOf=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l.at(-1)
 function applyBox(){if(!applying.box){applying.box=el('div','');applying.box.className='jobapply'}return applying.box}
@@ -19,16 +19,18 @@ async function loadApply(){
  const current=session,mine=applying.asked=(applying.asked||0)+1,id=applying.id,old=()=>current!==session||mine!==applying.asked
  try{
   const d=await api('job-search/apply/postings/'+encodeURIComponent(id),undefined,false,15);if(old())return
+  if(jobs.told.unread)applySay('')
   const seen=JSON.stringify(d);if(seen===applying.seen)return
   applying.data=d;applying.seen=seen;drawApply()
  }catch(e){
   if(old())return
-  if(applying.data)applySay('Not read again. '+e.message)
+  if(applying.data)applySay('Not read again. '+e.message,true)
   else applying.box.replaceChildren(applyBack(),jobTitle('This job could not be opened'),el('p',e.message),jobButton('Try again',loadApply))
  }
 }
 // The words stand at the top of the window, wherever the button was.
-const applySay=t=>{jobs.told={text:t};drawJobs()}
+// A press that can still be undone keeps its words and its Undo in front. unread: gone with the next reading that gets through.
+function applySay(t,unread){const {undo,base,text}=jobs.told,first=undo?base||text:'';jobs.told={text:[first,t].filter(Boolean).join(' '),base:first,undo,unread};drawJobs()}
 // When the browser does not let Atlas copy, the text is marked, so that the owner can.
 async function applyCopy(text,where,name){
  try{await navigator.clipboard.writeText(text);applySay(name+' is copied.')}
@@ -65,7 +67,7 @@ function applySteps(d){
  }
  pick.onchange=()=>{own.resume=pick.value;tell();if(pick.value===UNNAMED)name.focus()};name.oninput=()=>{own.other=name.value};tell()
  const went=jobButton('I sent it',async()=>{
-  const n=chosen(),day=inWeek();await doJob(d,{status:'applied',...(n?{resume_variant:n}:{}),next_action:'Follow up',next_action_at:day},'“'+clipped(d.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(day+'T12:00')+'.')},'sent');went.className='solid'
+  const n=chosen(),day=inWeek();await doJob(d,{status:'applied',resume_variant:n,next_action:'Follow up',next_action_at:day},'“'+clipped(d.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(day+'T12:00')+'.')},'sent');went.className='solid'
  return [applyPart('1. The resume',label,free,why,el('p','Atlas compares only the words of each resume. Read the posting before you choose.')),
   applyPart('2. Send it yourself',el('p','Atlas never applies for you. The answers to copy are on this page.'),original(d.url),jobRowOf(went,jobButton('Open everything about it',()=>showJob(d.id))))]
 }
@@ -84,7 +86,7 @@ function applySent(d){
 }
 function applyAnswers(d){
  if(applying.form)return applying.form.box
- const rows=d.answers.map((a,i)=>{const r=el('div',''),t=el('div',''),said=el('p',a.answer||'No answer yet');r.className='applyanswer';t.append(el('b',a.question),said);if(!a.answer)said.className='none';r.append(t);if(a.answer){const b=jobButton('Copy',()=>applyCopy(a.answer,said,'The answer'),'copy '+i);b.ariaLabel='Copy the answer to: '+a.question;r.append(b)}return r})
+ const rows=d.answers.map((a,i)=>{const r=el('div',''),t=el('div',''),said=el('p',a.answer||'No answer yet');r.className='applyanswer';t.append(el('b',a.question),said);if(!a.answer)said.className='none';r.append(t);if(a.answer){const b=jobButton('Copy',()=>applyCopy(a.answer,said,'The answer to “'+clipped(a.question)+'”'),'copy '+i);b.ariaLabel='Copy the answer to: '+a.question;r.append(b)}return r})
  return applyPart('Answers they usually ask for',...(rows.length?rows:[el('p','You have no answers here.')]),jobRowOf(jobButton('Change answers and wording',()=>{applyForm(d);drawApply();applying.form.box.querySelector('input,textarea').focus()},'change')))
 }
 function applyForm(d){

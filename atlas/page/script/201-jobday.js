@@ -185,13 +185,14 @@ async function settleJob(){
  const c=d?.change,now=c?.decision;jobs.settle=null
  if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
  jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
+ if(s.change?.note)delete applying.own?.get(s.id)?.note      // the next follow-up starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
  else{jobs.shown='';if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
 // Every part of the press has to be there: another change can have the same stage and the same next step.
-const jobKept=(now,change,notes)=>['status','next_action','next_action_at','resume_variant'].every(k=>!change[k]||now[k]===change[k])&&(!change.note||(now.notes||'').slice(notes.length).includes(change.note))
+const jobKept=(now,change,notes)=>['status','next_action','next_action_at','resume_variant'].every(k=>change[k]==null||(now[k]||'')===change[k])&&(!change.note||(now.notes||'').slice(notes.length).includes(change.note))
 function undoJob(){const u=jobs.told.undo;if(u)doJob(u,null,'Undone. “'+clipped(u.title)+'” is as it was before.',u)}
 // Four weeks up to today. What is older stands at the edge, and the words below hold every date.
 const LINE=28
