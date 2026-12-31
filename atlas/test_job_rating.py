@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 import httpx
 from api_case import ApiCase
-import job_fetch, job_sources as sources
+import job_fetch, job_list, job_sources as sources
 from adapters.jobsearch import rating as scoring
 import test_job_fetch as jobs, test_job_search as kept
 
@@ -46,7 +46,7 @@ class Rating(ApiCase):
         self.assertEqual(["atlas","atlas"],[r["by"] for r in rows]); self.assertGreater(rows[0]["rank"],rows[1]["rank"]); self.assertEqual(FIRST,rows[0]["id"])
         d = self.opened(); self.assertFalse(d["fetched"]); self.assertIn("rule_components",d["rating"])
         self.assertEqual((d["rating"]["rank"],d["rating"]["rule_verdict"]),(d["shown"]["rank"],d["shown"]["verdict"]))
-        self.assertTrue(d["shown"]["why"] or d["shown"]["why_not"]); self.assertIsNotNone(d["rating"]["kw_score"]); self.assertNotIn(job_fetch.job_search.UNCOMPARED,d["shown"]["flags"])
+        self.assertTrue(d["shown"]["why"] or d["shown"]["why_not"]); self.assertIsNotNone(d["rating"]["kw_score"]); self.assertNotIn(job_list.UNCOMPARED,d["shown"]["flags"])
         self.assertIsNone(self.unrated())
     def test_without_the_part_nothing_is_rated_and_fetching_goes_on(self):
         """RATE-2, and those fetched before get a rating in the next run."""
@@ -88,7 +88,7 @@ class Rating(ApiCase):
         """RATE-6."""
         self.begin(with_settings(lambda s:s["rating"].pop("resumes")))
         d = self.opened(); self.assertEqual((None,None),(d["rating"]["kw_score"],d["rating"]["kw_missing"])); self.assertEqual("atlas",d["shown"]["by"])
-        self.assertIn(job_fetch.job_search.UNCOMPARED,d["shown"]["flags"])
+        self.assertIn(job_list.UNCOMPARED,d["shown"]["flags"])
     def test_the_copy_wins(self):
         """RATE-4. The older app's rating takes Atlas's place, and no later run changes it."""
         self.begin(); self.assertEqual("atlas",self.listed()["by"])

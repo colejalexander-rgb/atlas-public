@@ -46,7 +46,7 @@ class Evidence(unittest.TestCase):
             c.execute("CREATE TABLE attempts(task TEXT NOT NULL, number INTEGER NOT NULL, provider TEXT NOT NULL, model TEXT, outcome TEXT NOT NULL, evidence TEXT NOT NULL, fresh_tokens INTEGER, cached_tokens INTEGER, output_tokens INTEGER, duration_ms INTEGER, simulated INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(task,number))")
             c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence) VALUES('j',1,'claude','passed','trust me')")
             c.execute("UPDATE tasks SET status='review',revision=2 WHERE id='j'")
-        with patch('app._initialized',None):
+        with patch('storage._initialized',None):
             self.assertIsNone(self.last()['recorder'])
         r=self.post('tasks/j/accept',dict(request_id='no',revision=2))
         self.assertEqual((r.status_code,'no commit or command' in r.json()['detail']),(409,True))
