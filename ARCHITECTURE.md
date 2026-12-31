@@ -48,6 +48,8 @@ The owner's Burble settings and drop zone list are the fourth, kept by atlas/bur
 
 atlas/job_sources.py asks public job boards for new postings, and atlas/job_fetch.py judges and keeps them ([JOB-07](process/specs/JOB-07.md)). atlas/job_sites.py adds eight more hiring systems to the first ([JOB-11](process/specs/JOB-11.md)). It is off unless `ATLAS_JOB_FETCH=on`.
 
+atlas/auctions.py asks the government's service for public surplus auctions ([INCOME-05](process/specs/INCOME-05.md)). It is off until the owner types a key, which it keeps in auctions.json beside the database, outside every backup.
+
 ## Installed programs nobody has inspected
 
 GigCheck's source was read on 30 December 2026 and its rules are in atlas/gig.py. The rest still holds. Job Search, Finance, Host Metrics, Gig Gateway, Pilot Dashboard, Burble, Harness and the old controller may run on the Windows desktop. Their entry points, databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. Burble's source was read on 30 December 2026 too, and burble/weather.js holds its weather rules. The older finance app's source was read that day too, and atlas/ledger_shape.py says what its files hold. The older Job Search app's source was read too, and jobs/README.md says what differs. No Atlas package may be treated as a replacement until migration/move.py proves the data matches.

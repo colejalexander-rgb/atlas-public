@@ -58,8 +58,19 @@ class Page(ApiCase):
         self.assertEqual(r.returncode,0,r.stderr)
         # NET-5: another sign-in is told that the DNS totals are the owner's, not that they are unknown.
         self.scoped("phone","read")
-        data |= dict(overview=self.get("phone","overview"),gig={},**{"ledger/screen":{},"burble":{}},changes={},expect=["Only the owner’s sign-in shows these.","Cash runway","Only the owner’s sign-in shows the real records.","Week of","Overdue: ","Due today: ","Finished shifts","Home DNS · Pi-hole","Blocking enabled","Totals are shown only to the owner"],absent=["sample/busy-app","Choose the projects","How long the cash lasts","Paper shop","Sample Strip","Lamp Tester","to go this week","Queries ","sample-pihole, day by day","on blocklists"])
+        owners = data; data = data | dict(overview=self.get("phone","overview"),gig={},**{"ledger/screen":{},"burble":{}},changes={},expect=["Only the owner’s sign-in shows these.","Cash runway","Only the owner’s sign-in shows the real records.","Week of","Overdue: ","Due today: ","Finished shifts","Home DNS · Pi-hole","Blocking enabled","Totals are shown only to the owner"],absent=["sample/busy-app","Choose the projects","How long the cash lasts","Paper shop","Sample Strip","Lamp Tester","to go this week","Queries ","sample-pihole, day by day","on blocklists"])
         r = subprocess.run(["node","render.cjs"],cwd=HERE,input=json.dumps(data),capture_output=True,text=True,timeout=60)
         self.assertEqual(r.returncode,0,r.stderr)
+        # NEXT-6: NextDNS's reader only counts, so the page says nothing it cannot know and never calls it a Pi-hole.
+        def network(who,expect,absent):
+            view = self.get(who,"overview"); view["dns"] = dict(view["dns"],resolvers=[x for x in view["dns"]["resolvers"] if x["kind"]=="nextdns"])
+            r = subprocess.run(["node","render.cjs"],cwd=HERE,input=json.dumps((owners if who=="owner" else data)|dict(overview=view,expect=["Home DNS · NextDNS",*expect],
+                absent=["Home DNS · Pi-hole","Whether it answers","Blocking enabled","answered 100%","on blocklists"," · devices ",*absent])),capture_output=True,text=True,timeout=60)
+            self.assertEqual(r.returncode,0,r.stderr)
+        self.ok("owner","dns/report",resolver="nextdns",kind="nextdns",answering=True,api_ok=True,blocking="unknown",queries_total=5000,queries_blocked=1000,queries_month=61000)
+        network("owner",["counts are current","Last 24 hours: 5,000 lookups · blocked 1,000 (20%)","This month: 61,000 lookups in this profile","300,000 a month","nextdns, day by day (UTC)","1 reading","Lookups 5,000 · blocked 1,000 (20%)"],[])
+        network("phone",["counts are current","Totals are shown only to the owner"],["5,000 lookups","61,000","Last 24 hours:","nextdns, day by day"])
+        self.ok("owner","dns/report",resolver="nextdns",kind="nextdns",answering=True,api_ok=False)
+        network("owner",["counts could not be read","Last 24 hours: unknown lookups · blocked unknown"],["counts are current"])
 
 if __name__=="__main__": unittest.main()
