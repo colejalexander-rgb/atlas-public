@@ -237,8 +237,8 @@ install/offsite_backup.py sends each finished copy from `D:\AtlasBackup` to Goog
 
         New-Item -ItemType Directory -Force $HOME\AtlasOffsite | Out-Null
         $id = Read-Host "Client ID"
-        $secret = Read-Host "Client secret"
-        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$secret" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
+        $second = Read-Host "Client secret"
+        rclone config create atlas-drive drive scope=drive.file "client_id=$id" "client_secret=$second" --config $HOME\AtlasOffsite\rclone.conf | Out-Null
 
 5. **First copy.** In `C:\Atlas`. `init` asks for the password twice: copy it from the password manager both times. The first `run` can take a while. `drill` with `--ask` brings the copy back from Google with the password you paste, and must say `"matches": true`.
 
