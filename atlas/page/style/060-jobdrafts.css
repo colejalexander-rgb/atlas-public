@@ -1,0 +1,5 @@
+/* Drafts for an application (JOB-24) and the weekly look at the direction (JOB-25). */
+.draftpart{display:grid;gap:12px;min-width:0}.draftpart:empty,.draftpart[hidden]{display:none}.draftpart>*,.draftpiece>*{min-width:0;max-width:100%}.jobapply label.tick{display:flex}
+.draftpiece{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.draftpiece p{margin:0}.draftpiece small{color:var(--soft)}.draftpiece .drafttext,.careerbox .said{white-space:pre-wrap;color:var(--ink);max-width:75ch}.draftpiece .draftwas{color:var(--soft);white-space:pre-wrap}.draftpiece .none{color:var(--soft)}.draftwarn{color:var(--warn)}.draftpiece ul{margin:4px 0;padding-left:20px}
+.careerbox{display:grid;gap:10px;margin:0;border-color:var(--line)}.careerbox h3,.careerbox p{margin:0}.careerbox .said{padding:0;border:0}.jobresulted{display:grid;gap:14px;align-content:start;min-width:0}
+.jobsetpane .jobapply{width:100%}.jobsetpane .jobapply>.day-card{width:100%}.jobapply .sends{display:grid;gap:4px}.jobapply .sends h5{margin:8px 0 0}.jobapply .sends h5+*{margin-top:0}.jobapply .day-card>ul,.sends ul{margin:0;padding-left:20px}

@@ -38,7 +38,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 | Allowance readings | [FUEL-03](process/specs/FUEL-03.md) | One reading compared with the real accounts |
 | NextDNS counts | [NET-02](process/specs/NET-02.md) | A key and one task |
 | LinkedIn and Indeed | [JOB-10](process/specs/JOB-10.md) | The trial on the desktop. The program has a container of its own |
-| Drafts for an application and a weekly career review | [JOB-24](process/specs/JOB-24.md), [JOB-25](process/specs/JOB-25.md) | Their pages, the loop's step for drafts, a real Claude in the loop, and an allowance reading |
+| Drafts for an application and a weekly career review | [JOB-24](process/specs/JOB-24.md), [JOB-25](process/specs/JOB-25.md) | The loop's step for drafts, a real Claude in the loop, and an allowance reading |
 | Surplus auctions | [INCOME-05](process/specs/INCOME-05.md) | The owner's key |
 
 Open beside this:

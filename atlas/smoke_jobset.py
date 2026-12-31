@@ -6,7 +6,7 @@ from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, 
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
-PARTS = ("Your limits","Drive to each town","Local jobs","Employers","Hidden employers","Searches","Fetching","Answers for applying","Product Owner")
+PARTS = ("Your limits","Drive to each town","Local jobs","Employers","Hidden employers","Searches","Fetching","Answers for applying","Drafting","Product Owner")
 at = lambda days:(datetime.now(timezone.utc)-timedelta(days=days)).isoformat(timespec="seconds"); id = lambda n:f"{n:012x}"
 def call(url,path,**body):
     r = urllib.request.Request(url+"/v1/"+path,json.dumps(body).encode() if body else None,{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
