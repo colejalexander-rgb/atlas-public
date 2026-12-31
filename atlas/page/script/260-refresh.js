@@ -26,7 +26,7 @@ async function refresh(){
  if(can('owner'))ws.append(serviceFormBox)
  place('Services')
  const waits=overview.tasks.filter(t=>!['accepted','cancelled'].includes(t.status)&&jobState(t)[1]).length
- ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+(n=>[...(n.real?[many(n.real,'attempt')+' by a real AI']:[]),many(n.all-n.real,'simulated attempt')].join(' · '))({all:overview.attempt_count??overview.attempts.length,real:(overview.usage||[]).reduce((n,u)=>n+(u.simulated?0:u.attempts),0)})+' · $0 paid provider spend'))
+ ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+(n=>[...(n.real?[many(n.real,'attempt')+' by a real AI']:[]),many(n.all-n.real,'simulated attempt')].join(' · '))({all:overview.attempt_count??overview.attempts.length,real:(overview.usage||[]).reduce((n,u)=>n+(u.simulated===false?u.attempts:0),0)})+' · $0 paid provider spend'))
  if(overview.presence?.enabled&&overview.presence.holds)ws.append(el('p','Automatic hold: '+overview.presence.holds+(overview.presence.returns_epoch?'. The first may start after '+moment(overview.presence.returns_epoch):'')))
  const late=(overview.schedules||[]).filter(s=>s.overdue)
  if(late.length)ws.append(el('p',late.map(s=>(s.backup?'Backup late: ':'Late: ')+s.title+', should have passed by '+moment(s.should_have_passed_by_epoch)).join(' · ')))
@@ -44,7 +44,7 @@ async function refresh(){
  const fmt=v=>v==null?'unknown':v.toLocaleString()
  if(!overview.usage.length)ws.append(el('p','No attempts recorded.'))
  for(const u of overview.usage){
-  ws.append(el('strong',u.provider+' · '+(u.simulated?'pretend AI':'real AI')+' · '+u.passed+' of '+u.attempts+' passed'),
+  ws.append(el('strong',u.provider+' · '+(u.simulated===false?'real AI':'pretend AI')+' · '+u.passed+' of '+u.attempts+' passed'),
    el('p','Input '+fmt(u.fresh_tokens)+' · Cached '+fmt(u.cached_tokens)+' · Output '+fmt(u.output_tokens)+' · Milliseconds '+fmt(u.duration_ms)))
  }
  if(overview.fuel){showFuel(overview.fuel,overview.costs||[],can('owner'));ws.append(fuelBox)}
