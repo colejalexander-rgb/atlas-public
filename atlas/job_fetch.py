@@ -6,7 +6,7 @@ then stored in one step or not at all. A posting has the ID that the older app g
 a fetch bring the same posting, with one decision. The rules of JOB-03 keep or drop, and at the end of a run those of
 JOB-09 rate what Atlas found: no AI. What they drop can be kept as a local job, on a list of its own (JOB-22).
 """
-import asyncio, json, os, sys, threading
+import asyncio, dataclasses, json, os, sys, threading
 from datetime import datetime, timezone
 from typing import ClassVar
 from fastapi import APIRouter, Header
@@ -193,6 +193,11 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
     for job,g,place,near in new:
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
         key = posting.job_key(job,settings); first = held_as(c,key,near)
+        # A posting can name many places (CAREERS-5). The same job may be held under any one of them.
+        if job.source=="careers" and not (first and first[1]):
+            for place_name in job.location.split("; ")[1:]:
+                other = held_as(c,posting.job_key(dataclasses.replace(job,location=place_name,cut=job.cut),settings),near)
+                if other and other[1]: first = other; break
         if first and first[1]:      # the same job is listed already
             found(c,first[1])
             if near: out.append((job.id,"held",None))      # so that its full text is not asked for in every run
