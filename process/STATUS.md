@@ -145,7 +145,8 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [GATE-03](specs/GATE-03.md) | Switching Claude on behind the gateway | off | The account's usage page compared with Atlas. Runs by hand only |
 | [GIVE-01](specs/GIVE-01.md) | Giving an agent a job on the page | practice |  |
 | [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | installed | A real job that is sent back |
-| [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and the first real jobs. The Test Engineer and the release step come later |
+| [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and a first real ticket |
+| [LINE-03](specs/LINE-03.md) | The Test Engineer, who writes the tests before the work | practice | Its review, the update on the desktop and a first real ticket |
 | [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | installed |  |
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |

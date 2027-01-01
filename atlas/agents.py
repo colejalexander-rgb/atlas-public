@@ -22,7 +22,7 @@ def next_step(task,providers,controls,now,lease=None,fuel=(),crew=()):
     """What should happen to a task, from Atlas's own records: (step, why). Owner means a person must act.
     A task that names an agent goes by that agent's switch and providers, and waits for them."""
     s = task["status"]
-    if s=="accepted": return "done","Accepted by the owner"
+    if s=="accepted": return "done","Accepted"
     if s=="cancelled": return "done","Cancelled: "+(task["ended_reason"] or "no reason given")
     if controls["stopped"]: return "owner","All work is stopped. Resume it in Atlas when ready"
     if s=="running":
@@ -71,7 +71,8 @@ def earlier(attempts,reviews,result):
     if said: out.append(f"The review asked for changes:\n> {safe(said['evidence'])}")
     if kept:
         # Covered line by line before it is cut, as when it was stored: a line of code that names a token is no secret, and half a secret would not be known as one.
-        tested = clean(screen.cover(kept["log"].rpartition("$ test, exit ")[2])[0])[-OUTPUT:] if last["outcome"]=="failed" else ""
+        parts = clean(screen.cover(kept["log"].rpartition("$ test, exit ")[2])[0]).split(isolated.BOTH,1) if last["outcome"]=="failed" else []
+        tested = isolated.BOTH.join(x[-OUTPUT//len(parts):] for x in parts)
         if tested.strip(): out.append(f"The end of its test's output:\n{quote(tested)}")
         out.append(f"Its change, which this folder does not hold, so make the whole change again and better:\n{quote(clean(screen.cover(kept['diff'],diff=True)[0]))}" if len(kept["diff"])<=CHANGE and isolated.CUT not in kept["diff"] else "Its change is too long to be shown here. This folder does not hold it.")
     return out
@@ -104,13 +105,23 @@ class Coordinator:
         return t,[a for a in d["attempts"] if a["task"]==id],next_step(t,d["providers"],d["controls"],time.time(),held,d["fuel"])
     def lacks(self,task):
         """Why this computer cannot do a job, or None."""
-        try: self.place(task)
+        try: self.place(task); self.also(task)
         except projects_here.Unknown as e: return str(e)
     def place(self,job):
         """Where a job is done, with which test, what it may not change and what the test must print. All of it stands on this computer: the job brings only two names."""
-        if job.get("project"): p,test,shows = projects_here.find(job["project"],job["test"]); return p.copy,test,p.protect,shows
+        if job.get("project"): p,test,shows = projects_here.find(job["project"],job["test"]); return p.copy,self.filled(test,job["test"],isolated.first(job)),p.protect,shows
         if not self.repo: raise projects_here.Unknown("The job names no project, and this loop was given no folder for such jobs")
         return self.repo,[sys.executable,"-B","test_followup.py"],("test_followup.py",),{}
+    @staticmethod
+    def filled(test,name,file):
+        """The command with the ticket's own file in it. That test is for such a file alone, and such a file is judged by nothing else."""
+        if (file is not None)!=any("{file}" in x for x in test): raise projects_here.Unknown(f"The test {name} runs more than the ticket's own tests. It needs {{file}} in its command" if file else f"The test {name} is only for the tests of a ticket")
+        return [x.replace("{file}",Path(file).name) for x in test] if file else test
+    def also(self,job):
+        """The ticket's tests that this job has to pass too, with their proof, or None. They were written before it (LINE-03)."""
+        id = f"{job['id']}-tests"
+        if id not in (job.get("needs") or ()) or not any(t["id"]==id and isolated.first(t) for t in self.s.ok("overview")["tasks"]): return None      # another job may well have such a name
+        said = self.s.ok(f"tasks/{id}/details"); _,test,shows = projects_here.find(said["project"],said["test"]); return dict(test=self.filled(test,said["test"],isolated.tests_at(id)),proof=shows)
     def own(self,agent,version):
         """How this version of an agent works. Without one it has no instructions and the provider's own model."""
         return self.s.ok(f"crew/{agent}/versions/{version}") if version else dict(instructions=None,effort="medium",model=None)
@@ -127,11 +138,11 @@ class Coordinator:
     def command(self,task,mode,test=None,provider=PROVIDER):
         n = task.get("version") if self.agent and task.get("agent")==self.agent else None
         if self.agent and not task.get("agent"): n = next((a["version"] for a in self.s.ok("overview")["crew"] if a["id"]==self.agent),None)      # the job names nobody, so the agent's own
-        own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded,shows = self.place(job); only = isolated.design(task)
-        guarded = [*guarded,*(isolated.DESIGN.format(id) for id in task.get("needs") or ())]      # a design it builds from is not its to change
+        own,job = self.own(self.agent,n),self.told(task); repo,usual,guarded,shows = self.place(dict(job,id=task["id"],output=task.get("output"))); first = isolated.first(task); only = isolated.design(task) or first; also = self.also(task)
+        guarded = [*guarded,*(isolated.DESIGN.format(id) for id in task.get("needs") or ()),*filter(None,map(isolated.tests_at,task.get("needs") or ()))]      # a design and tests that it builds from are not its to change
         if own["model"] and not fits(provider,own["model"]): raise Off(f"Version {n} works with the model {own['model']}, which {provider} does not have")
         return [sys.executable,"-B",str(HERE/"isolated.py"),"--base",self.s.base,"--repo",str(repo),"--provider",provider,"--effort",own["effort"],*(["--agent",self.agent] if self.agent else []),*(["--version",str(n)] if n else []),*(["--model",own["model"]] if own["model"] else []),*(["--brief",job["brief"]] if job["brief"] else []),*(["--box",self.box] if self.box else []),
-                "--prompt",with_earlier(prompt(task,own["instructions"],job["details"],self.s.ok(f"advisors/for/{task['id']}",token=self.worker)["text"] if self.advice else None),self.before(task["id"]) if task.get("attempts") else None),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(["--proof",json.dumps(shows)] if test is None else []),*(x for p in guarded for x in ("--protect",p)),*(["--only",only] if only else []),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
+                "--prompt",with_earlier(prompt(task,own["instructions"],job["details"],self.s.ok(f"advisors/for/{task['id']}",token=self.worker)["text"] if self.advice else None),self.before(task["id"]) if task.get("attempts") else None),*self.ways.options(provider,mode),"--test",json.dumps(test or usual),*(["--proof",json.dumps(shows)] if test is None else []),*(x for p in guarded for x in ("--protect",p)),*(["--only",only] if only else []),*(["--fails"] if first else []),*(["--also",json.dumps(also)] if also else []),"--ttl",str(self.ttl),"--",task["id"],str(task["revision"])]      # after --, an ID cannot be read as an option
     def start(self,task,mode,test=None,provider=PROVIDER): return subprocess.Popen(self.command(task,mode,test,provider),env={**{k:v for k,v in os.environ.items() if not (k.startswith((NEW,OLD)) and k.endswith("_TOKEN"))},"ATLAS_WORKER_TOKEN":self.worker},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     advice = False        # whether an advisor's answer is looked up for a job's next attempt
     box = None            # the sandbox image that every program and test runs in
@@ -148,7 +159,7 @@ class Coordinator:
         checker.complete(got["diff"])      # nothing else is worth reading then
         words = next((a["sent_back"] for a in reversed(self.s.ok("overview")["attempts"]) if a["task"]==job and a["number"]<number and a.get("sent_back")),None)
         if words: said["details"] = (said["details"] or "")+f"\n\nThe owner sent an earlier try back and said what should be different. It is part of the job:\n{words}"
-        return got["diff"],said["details"],reading.around(self.place(said)[0],got["base"],got["commit"],got["diff"]) if said["project"] else None
+        return got["diff"],said["details"],reading.around(projects_here.find(said["project"],said["test"])[0].copy,got["base"],got["commit"],got["diff"]) if said["project"] else None
     def read(self,job,number,title,provider,agent=None,version=None,seconds=600,brought=None):
         """Have an agent read a result, and return its verdict and reason. Sends nothing, except that a provider must pause."""
         diff,more,around = brought or self.bring(job,number); own = self.own(agent,version)
