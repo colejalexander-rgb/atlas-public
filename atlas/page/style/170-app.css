@@ -34,6 +34,9 @@ body.signed.inapp header{display:flex;flex-wrap:nowrap;gap:0;padding-block:calc(
 /* The bar below has Today, so the star is not needed here. */
 body.inapp :is(#theme,#home){display:none!important}body.inapp #apps-open{margin-right:auto}body.inapp :is(#search,#state-open,#dock-open){width:44px;flex:none;padding:0;justify-content:center;font-size:0;gap:0}
 .apptabs.apptabs button{flex:1 1 auto;padding:8px 6px}
+/* A long app name takes two lines rather than losing its end. What Atlas answers to a press shows above the bottom bar, not over the app's tabs. */
+body.inapp #apps-open span{white-space:normal;text-align:left;line-height:1.15}
+body.signed.inapp #ws-message{top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:max-content}
 }
 @media(min-width:700px){
 body.signed.inapp{--nav:0px;--side:0px;--bar:calc(var(--top) + var(--held,0px))}html:has(body.signed.inapp){scroll-padding-top:calc(64px + var(--held,0px))}
