@@ -5,7 +5,7 @@ const atTime=t=>new Date(t*1000).toLocaleString(undefined,{day:'numeric',month:'
 const shortDay=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short'})
 function codeFold(title,...nodes){const d=el('details','');d.append(el('summary',title),...nodes);d.open=codeFolds.has(title);d.ontoggle=()=>{d.open?codeFolds.add(title):codeFolds.delete(title)};return d}
 // What was chosen on the chart. The page is rebuilt every 30 seconds, so the choices live out here.
-const codePick={view:'Stacked',by:'Areas',range:'All',across:'Time',off:new Set(['Documentation']),marks:new Set(['Milestones','Big merges','Days']),win:null,at:null,wide:0}
+const codePick={view:'Stacked',by:'Areas',range:'All',across:'Time',off:new Set(['Documentation']),marks:new Set(['Milestones','Big merges','Days']),win:null,at:null}
 // A colour follows the area, never its rank. Tests, documentation and what is not sorted are greys.
 const codeAreaTones={'Atlas core':1,'Job Search':2,'Finance':3,'Tools and setup':4,'Food':5,'Income experiments':6,'Burble':7,'GigCheck':8,'Tests':'t','Documentation':'d','Not sorted yet':'d'}
 // One entry for each point of the trend: its lines by area and by model, and the merge there.
@@ -26,7 +26,7 @@ function codeTop(v){const u=10**Math.floor(Math.log10(Math.max(1,v)));return [1,
 function codeChart(data){
  const S=codePick,all=codePoints(data),root=el('div','');root.className='lc'
  const first=all.points.findIndex(p=>p.m),byModel=first>=0
- let wide=S.wide||ws?.clientWidth||600
+ let wide=ws?.clientWidth||600
  const button=(label,pressed,press,key=label)=>{const b=el('button',label);b.type='button';if(pressed!=null)b.ariaPressed=String(pressed);b.setAttribute('data-key',key);b.onclick=()=>{press();draw()};return b}
  const seg=(label,key,options)=>{const g=el('div','');g.className='seg';g.setAttribute('role','group');g.setAttribute('aria-label',label)
   g.append(...options.map(o=>button(o,S[key]===o,()=>{S[key]=o;S.at=null;if(key==='range'||key==='by')S.win=null;if(key==='by'&&!S.range)S.range='All';if(key==='by')S.off=new Set(o==='Areas'?['Documentation']:[])},key+o)));return g}
@@ -159,7 +159,7 @@ function codeChart(data){
   if(held)root.querySelector?.('[data-key="'+CSS.escape(held)+'"]')?.focus({preventScroll:true})
  }
  draw()
- if(globalThis.ResizeObserver)new ResizeObserver(([box])=>{const width=Math.round(box.contentRect.width);if(width&&width!==wide){S.wide=wide=width;draw()}}).observe(root)
+ if(globalThis.ResizeObserver)new ResizeObserver(([box])=>{const width=Math.round(box.contentRect.width);if(width&&width!==wide){wide=width;draw()}}).observe(root)
  return root
 }
 // Where the figures come from: the reader's last count of main, or the one made with this copy.
