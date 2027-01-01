@@ -366,6 +366,16 @@
     return first;
   }
 
+  /** The three cases of a runway that buildRunway() gave, with this monthly income instead. */
+  function runwayWith({ today, freeCash, items, everyday }, monthlyIncome) {
+    const active = items.filter((item) => item.decision !== "cancelled"), kept = active.filter((item) => item.decision === "keep");
+    return {
+      asIs: projectRunway(freeCash, active, everyday.monthly, monthlyIncome, today),
+      afterCuts: projectRunway(freeCash, kept, everyday.monthly, monthlyIncome, today),
+      essentials: projectRunway(freeCash, kept, 0, monthlyIncome, today)
+    };
+  }
+
   function buildRunway(older, transactions, accounts, settings, plan, { now, today, snapshots, lists, noted }) {
     const currentMonth = today.slice(0, 7);
     const totals = summarizeAccountTotals(accounts);
@@ -439,9 +449,7 @@
     const committed = sum(active);
     const spending = roundCents(committed + everyday.monthly);
     const spendingAfterCuts = roundCents(sum(kept) + everyday.monthly);
-    const asIs = projectRunway(freeCash, active, everyday.monthly, plan.monthlyIncome, today);
-    const afterCuts = projectRunway(freeCash, kept, everyday.monthly, plan.monthlyIncome, today);
-    const essentials = projectRunway(freeCash, kept, 0, plan.monthlyIncome, today);
+    const scenarios = runwayWith({ today, freeCash, items, everyday }, plan.monthlyIncome);
 
     const attention = [];
     for (const item of items) {
@@ -470,7 +478,7 @@
       burn: roundCents(spending - plan.monthlyIncome),
       burnAfterCuts: roundCents(spendingAfterCuts - plan.monthlyIncome),
       cancelMonthly: sum(active.filter((item) => item.decision === "cancel")),
-      scenarios: { asIs, afterCuts, essentials },
+      scenarios,
       upcoming: active.filter((item) => item.nextDue).map((item) => ({ id: item.id, name: item.name, date: item.nextDue, amount: item.amount, kind: item.kind, decision: item.decision }))
         .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount),
       unlisted, attention
@@ -596,5 +604,5 @@
   }
 
   // What pace.js and loans.js use of this file.
-  return { plan, parts: { EARLY_DAYS, SAME_SHARE, SAME_AMOUNT, limitGaps, budgetDoubts, sanitizeRunway, sanitizeManualBills, lostRows, commitmentMatches, commitmentDueDates, lastDueDate, severalMerchants, delayedCardCharges, firstRows, monthEnd, RUNWAY_HORIZON_DAYS, projectRunway } };
+  return { plan, parts: { EARLY_DAYS, SAME_SHARE, SAME_AMOUNT, limitGaps, budgetDoubts, sanitizeRunway, sanitizeManualBills, lostRows, commitmentMatches, commitmentDueDates, lastDueDate, severalMerchants, delayedCardCharges, firstRows, monthEnd, RUNWAY_HORIZON_DAYS, projectRunway, runwayWith } };
 }));

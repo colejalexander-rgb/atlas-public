@@ -81,32 +81,39 @@ class Updates(ApiCase):
         lines = lambda:[n["lines"] for n in self.get("owner","overview")["alerts"]["notices"]]
         def press(**more): self.ok("owner","updates/pull",**more); return self.tell(holds=["programs"])["pull"]["asked"]
         self.tell(holds=["programs"]); self.assertFalse(again(),"nobody asked")
-        self.tell(holds=["programs","data"],answered=press(commit=B,accept=["programs"])); self.assertTrue(again()); self.assertIsNone(self.get("owner","updates")["pull"])
-        self.tell(holds=["data"]); alerts.tick(); alerts.tick(); self.assertEqual([[follow.AGAIN]],lines())
+        self.tell(holds=["programs","settings"],answered=press(commit=B,accept=["programs"])); self.assertTrue(again()); self.assertIsNone(self.get("owner","updates")["pull"])
+        self.tell(holds=["settings"]); alerts.tick(); alerts.tick(); self.assertEqual([[follow.AGAIN]],lines())
         self.tell(newest="c"*40); self.assertTrue(again(),"a newer version does not answer it"); self.clock += 7200; alerts.tick(); self.assertEqual(1,len(lines()))
-        self.tell(newest="c"*40); self.ok("owner","updates/pull"); asked = self.tell(newest="c"*40)["pull"]["asked"]; self.tell(newest="c"*40,holds=["data"],answered=asked); alerts.tick(); alerts.tick()
+        self.tell(newest="c"*40); self.ok("owner","updates/pull"); asked = self.tell(newest="c"*40)["pull"]["asked"]; self.tell(newest="c"*40,holds=["settings"],answered=asked); alerts.tick(); alerts.tick()
         self.assertEqual([[follow.AGAIN]]*2,lines(),"a second press that installs nothing rings again"); self.assertEqual(asked,again())
         self.tell(newest=B,installed=B,behind=0); self.assertFalse(again()); alerts.tick(); self.clock += alerts.SETTLE; alerts.tick(); self.assertEqual([follow.over(None,"updates","yes")],lines()[0])
     def test_a_press_that_ended_otherwise_asks_for_no_yes(self):
         again = lambda:self.get("owner","updates")["report"]["again"]
-        def press(**more): self.ok("owner","updates/pull",**more); return self.tell(holds=["data"])["pull"]["asked"]
-        self.tell(holds=["data"]); self.tell(holds=["data"],answered=press(commit=B,accept=["data"])); self.assertFalse(again(),"all of it was accepted")
-        self.tell(holds=["data"],checks="failed",answered=press()); self.assertFalse(again())
-        self.tell(holds=["data"],trouble="changed",answered=press()); self.assertFalse(again())
-        self.tell(holds=["data"],answered=press()); self.assertTrue(again())
-        self.tell(holds=["data"],last=dict(outcome="failed",commit=B,why="trial",at=alerts.iso(self.clock))); self.assertFalse(again(),"it was tried, and the page says how that went")
+        def press(**more): self.ok("owner","updates/pull",**more); return self.tell(holds=["settings"])["pull"]["asked"]
+        self.tell(holds=["settings"]); self.tell(holds=["settings"],answered=press(commit=B,accept=["settings"])); self.assertFalse(again(),"all of it was accepted")
+        self.tell(holds=["settings"],checks="failed",answered=press()); self.assertFalse(again())
+        self.tell(holds=["settings"],trouble="changed",answered=press()); self.assertFalse(again())
+        self.tell(holds=["settings"],answered=press()); self.assertTrue(again())
+        self.tell(holds=["settings"],last=dict(outcome="failed",commit=B,why="trial",at=alerts.iso(self.clock))); self.assertFalse(again(),"it was tried, and the page says how that went")
     def test_a_press_that_lapsed_while_it_was_built_is_told_too(self):
         again = lambda:self.get("owner","updates")["report"].get("again")
         self.tell(); self.ok("owner","updates/pull"); asked = self.tell(step="preparing")["pull"]["asked"]; self.clock += follow.ASKED+60
-        self.tell(holds=["data"],answered=asked); self.assertEqual(asked,again())
-        self.ok("owner","updates/pull",commit=B,accept=["data"]); self.tell(holds=["data"]); self.ok("owner","updates/cancel"); self.assertIsNone(again(),"taken back"); self.tell(holds=["data"]); self.assertIsNone(again())
+        self.tell(holds=["settings"],answered=asked); self.assertEqual(asked,again())
+        self.ok("owner","updates/pull",commit=B,accept=["settings"]); self.tell(holds=["settings"]); self.ok("owner","updates/cancel"); self.assertIsNone(again(),"taken back"); self.tell(holds=["settings"]); self.assertIsNone(again())
     def test_a_late_answer_after_an_update_that_worked_is_no_missing_yes(self):
         self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60
         self.tell(installed=B,newest="c"*40,holds=["programs"],answered=asked,last=dict(outcome="updated",commit=B,why=None,at=alerts.iso(self.clock)))
         self.assertIsNone(self.get("owner","updates")["report"]["again"])
     def test_an_automatic_try_that_fails_does_not_use_up_a_press(self):
         self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60; last = dict(outcome="failed",commit=B,why="build",at=alerts.iso(self.clock))
-        self.tell(last=last); self.tell(last=last,holds=["data"],answered=asked); self.assertEqual(asked,self.get("owner","updates")["report"]["again"])
+        self.tell(last=last); self.tell(last=last,holds=["settings"],answered=asked); self.assertEqual(asked,self.get("owner","updates")["report"]["again"])
+    def test_a_press_that_failed_after_a_change_to_the_data_asks_for_no_yes(self):
+        self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60
+        self.tell(holds=["data"],answered=asked,last=dict(outcome="failed",commit=B,why="backup",at=alerts.iso(self.clock))); self.assertIsNone(self.get("owner","updates")["report"]["again"])
+    def test_what_an_update_changed_is_kept_as_names_only(self):
+        last = dict(outcome="updated",commit=B,why=None,at=alerts.iso(self.clock)); self.tell(last=last); self.assertIsNone(self.get("owner","updates")["report"]["last"]["changed"])
+        self.tell(last=dict(last,changed=["task_returns"])); self.assertEqual(["task_returns"],self.get("owner","updates")["report"]["last"]["changed"])
+        for wrong in (["a b"],["<img>"],["x"*81],["x"]*51): self.tell(code=422,last=dict(last,changed=wrong))
     def test_words_from_outside_are_cleaned(self):
         self.tell(news=["Two\nlines\x1b[31m","","password = hunter2hunter2hunter2"]); self.assertEqual(["Two lines [31m"],self.get("owner","updates")["report"]["news"])
 
