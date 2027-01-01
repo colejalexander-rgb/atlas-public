@@ -48,6 +48,12 @@ class Careers(jobs.Fetching):
         self.web["/us/en/jobs/xml/?rss=true"] = feed((1,"Seed Packer"),(2,"Head Seed Packer"),(3,"Seed Packer II",dict(remotetype="Fully remote")))
         self.ready(self.lists(BASE+"/us/en/jobs/xml/?rss=true")); got = self.went(); self.assertEqual((True,3,2),(got["ok"],got["found"],got["added"]))
         held = self.held(); self.assertEqual(BASE+"/us/en/jobs/1/x/",held[HOST+":1"]["url"]); self.assertEqual(2,len(self.asks))
+    def test_one_posting_for_several_places(self):
+        """CAREERS-5. A feed can name one posting once for each of its places."""
+        self.web["/us/en/jobs/xml/?rss=true"] = feed((1,"Seed Packer",dict(city="Farville",state="Texas")),(1,"Seed Packer"),(2,"Head Seed Packer"),(2,"Seed Packer II",dict(url=BASE+"/us/en/jobs/2/y/")))
+        self.ready(self.lists(BASE+"/us/en/jobs/xml/?rss=true")); got = self.went(); self.assertEqual(3,got["found"])
+        self.assertEqual("Farville, Texas; Exampleton, Ohio",self.held()[HOST+":1"]["location"])
+        self.web["/us/en/jobs/xml/?rss=true"] = feed((9,"Head Seed Packer",dict(city="Farville",state="Texas")),(9,"Head Seed Packer")); self.assertEqual(0,self.went()["added"])
     def test_what_robots_does_not_allow(self):
         """CAREERS-2."""
         self.sitemap(); self.web["/robots.txt"] = "User-agent: job-reader\nDisallow: /us/\n\nUser-agent: *\nAllow: /\n"

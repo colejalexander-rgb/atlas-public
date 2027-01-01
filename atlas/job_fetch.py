@@ -6,7 +6,7 @@ then stored in one step or not at all. A posting has the ID that the older app g
 a fetch bring the same posting, with one decision. The rules of JOB-03 keep or drop, and at the end of a run those of
 JOB-09 rate what Atlas found: no AI. What they drop can be kept as a local job, on a list of its own (JOB-22).
 """
-import asyncio, json, os, sys, threading
+import asyncio, dataclasses, json, os, sys, threading
 from datetime import datetime, timezone
 from typing import ClassVar
 from fastapi import APIRouter, Header
@@ -149,8 +149,13 @@ def own_local(c,key):
     return {} if key.startswith("|") else dict(c.execute("SELECT p.id,p.first_seen FROM job_postings p JOIN job_locals l ON l.id=p.id JOIN job_fetched f ON f.id=p.id AND f.added=1 WHERE p.dedupe_key=?",(key,)))
 def repeat(job,settings,near):
     """The ID under which this job is listed already, or None."""
-    with store() as c: found = held_as(c,posting.job_key(job,settings),near)      # waits its turn, as a run is in no hurry
-    return found and found[1]
+    keys = [posting.job_key(job,settings)]
+    # A feed's posting can name many places (CAREERS-5). The same job may be held under any one of them.
+    if job.source=="careers": keys += [posting.job_key(dataclasses.replace(job,location=p,cut=job.cut),settings) for p in job.location.split("; ")[1:]]
+    with store() as c:      # waits its turn, as a run is in no hurry
+        for key in dict.fromkeys(keys):
+            if found := held_as(c,key,near): return found[1]
+    return None
 def rows(job,g,place,key,of,now,listed_at_source,near=None):
     """(the posting, its rating or what the local list says of it), ready to be stored."""
     row = dict(dict.fromkeys(job_records.Posting.model_fields),id=job.id,source=job.source,external_id=job.external_id,company=job.company,title=job.title,url=job.url,location=job.location,
