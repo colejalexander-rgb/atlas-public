@@ -1,6 +1,6 @@
 # Agents read the text of their jobs
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice.*
 

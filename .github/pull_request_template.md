@@ -1,4 +1,4 @@
-<!-- Last edited 1 January 2027 -->
+<!-- Last edited 31 December 2026 -->
 **Phone summary** — What can the owner do now? What remains blocked or needs a decision?
 
 ## User outcome and scope

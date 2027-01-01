@@ -1,6 +1,6 @@
 # Automatic readings of the weekly allowance
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: off. Waits for one reading of each account compared with its usage page.*
 

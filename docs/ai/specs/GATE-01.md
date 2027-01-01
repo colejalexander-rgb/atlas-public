@@ -1,6 +1,6 @@
 # One way out of the sandbox, to one AI provider
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for limits and a long job. One real job ran by hand on 30 December 2026.*
 

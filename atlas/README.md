@@ -1,6 +1,6 @@
 # Atlas
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 The portal itself: the API, the page, its workers, backups and the agents. Start with [how it is built](../docs/ai/ARCHITECTURE.md), then [its document](../docs/ai/atlas.md).
 

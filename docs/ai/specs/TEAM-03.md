@@ -1,6 +1,6 @@
 # The real Claude in the loop
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for more real jobs than the first.*
 

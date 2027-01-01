@@ -1,6 +1,6 @@
 # Help and words
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 ## If something looks wrong
 

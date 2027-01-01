@@ -1,6 +1,6 @@
 # A Product Owner that remembers its area
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: off. Waits for the owner's yes to the fields that are sent, a private word list and a loop that may start a real AI.*
 

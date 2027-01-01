@@ -1,6 +1,6 @@
 # A posting the older app no longer brings leaves the open list
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for a look at the first daily import.*
 

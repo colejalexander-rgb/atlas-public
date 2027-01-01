@@ -1,6 +1,6 @@
 # Install
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Programs for the owner's Windows computer: the plan, backup and restore, the updater and the reporters. Windows starts some of them by their path, so their names and places stay.
 

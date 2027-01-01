@@ -1,6 +1,6 @@
 # Overdue and due-today follow-ups
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for the owner's decision on the demo.*
 

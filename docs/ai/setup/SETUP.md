@@ -1,6 +1,6 @@
 # Run Atlas on a Linux computer
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 **Not part of the current plan.** Atlas runs on the Windows desktop, and [HOME.md](../../human/HOME.md) is the order to follow there. This guide keeps a move to another computer possible. Never run its installer on the desktop.
 

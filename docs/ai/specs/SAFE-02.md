@@ -1,6 +1,6 @@
 # An encrypted copy in Google Drive
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: aside. Waits for the owner's word, a password and a Google connection.*
 

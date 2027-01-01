@@ -1,6 +1,6 @@
 # Atlas
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Atlas is one private web page for its owner's apps, home services and software work. It continues the software the owner developed before and is the base for what comes next. Until 30 December 2026 the page was called Relay.
 

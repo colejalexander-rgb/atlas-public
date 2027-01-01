@@ -1,6 +1,6 @@
 # Home
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Programs for the home. None runs with Atlas itself. Their documents are in [docs/ai/setup](../docs/ai/setup).
 

@@ -1,6 +1,6 @@
 # Apps
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 The rules of each app. The pages that show them are in [atlas](../atlas). Each app's document is in [docs/ai/apps](../docs/ai/apps).
 

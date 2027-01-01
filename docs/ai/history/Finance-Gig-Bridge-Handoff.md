@@ -2,7 +2,7 @@
 
 # Finance ↔ GigCheck actual-shift bridge
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Standalone proof, 27 December 2026. No bank or live application changes.
 

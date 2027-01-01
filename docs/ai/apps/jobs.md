@@ -1,6 +1,6 @@
 # Job Search rules and records
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 The rules that read, rate and filter job postings, and how the older Job Search app's records come into Atlas. Nothing in apps/jobs fetches postings or submits applications. Atlas fetches ([JOB-07](../specs/JOB-07.md)). Put real preferences, resumes and settings in private files outside this repository.
 

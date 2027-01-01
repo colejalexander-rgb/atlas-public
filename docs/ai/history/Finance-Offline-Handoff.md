@@ -2,7 +2,7 @@
 
 # Finance roadmap advance — standalone offline reference
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 27 December 2026. No production changes, no data connectors or purchases.
 

@@ -1,6 +1,6 @@
 # The record of a job shows all it did
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for a first real job recorded this way.*
 

@@ -1,6 +1,6 @@
 # Folders that say what they hold
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: development. Waits for the owner's look at the result.*
 

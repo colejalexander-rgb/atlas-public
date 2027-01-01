@@ -1,6 +1,6 @@
 # Burble's load boards
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for a real board opened by the owner.*
 

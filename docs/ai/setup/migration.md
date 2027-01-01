@@ -1,6 +1,6 @@
 # App migration kit
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Moves one app at a time from its old place into Atlas, or later to another computer, and proves nothing was lost. The old and new place are usually two folders on the same desktop. The script reads data and never changes it. It has only been run on a made-up app. Run the commands in tools/migration.
 

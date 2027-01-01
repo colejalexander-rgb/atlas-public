@@ -1,6 +1,6 @@
 # The Software Architect, and the owner's own words on a result
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for the update on the desktop and a first real ticket.*
 

@@ -1,6 +1,6 @@
 # A pass shows that the tests ran
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for a project's own tests on the owner's computer.*
 

@@ -1,6 +1,6 @@
 # The three ideas, looked at honestly
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Rules and prices were read on 29 December 2026 and change, so check the linked page before acting. "Reported" means nobody here could confirm it.
 
