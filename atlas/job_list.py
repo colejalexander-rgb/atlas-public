@@ -47,7 +47,7 @@ def arrange(found,sort):
     if sort=="newest": found.sort(key=lambda p:p["first_seen"],reverse=True)
     elif sort=="pay": found.sort(key=lambda p:-(paid(p) or 0))
     elif sort=="drive": found.sort(key=lambda p:0 if p["mode"]=="remote" else 10**9 if p["drive"] is None else p["drive"])
-    else: found.sort(key=lambda p:(p["verdict"]=="skip",p["rank"] is None,-(p["rank"] or 0)))      # long shots last
+    else: found.sort(key=lambda p:(p["rank"] is None,bool(p["local"]),p["verdict"]=="skip",-(p["rank"] or 0)))      # long shots after the rest, then local jobs, then what has no score
 def role_names(settings):
     """The types of role to choose from: the title families, then the kinds of local job."""
     return [*settings["titles"]["families"],*("local:"+k for k in settings.get("local",{}).get("kinds",{}))] if settings else []
@@ -148,7 +148,7 @@ def reasons(c,p):
     p["pay"],p["posted_pay"] = pay(p)
     p["industry"] = job_industry.guesses(c,[p["id"]])[p["id"]]      # a guess, see job_industry.py
     for name in RAW: del p[name]
-    p.update(summary=None,why=[],why_not=[],gaps=[],flags=[])
+    p.update(summary=None,why=[],why_not=[],gaps=[],flags=[],noted=[])
     if p["local"]:
         signals,flags = c.execute("SELECT signals,reasons FROM job_locals WHERE id=?",(p["id"],)).fetchone()
         p.update(why=words_of(signals),flags=words_of(flags))
@@ -157,7 +157,13 @@ def reasons(c,p):
         if p["by"]=="atlas" and row[6] is None: p["flags"].append(UNCOMPARED)      # Atlas holds no words of a resume
         # A label of the pay settings at the fetch would say the opposite of a rating made with today's.
         if p["by"]=="atlas" and "pay meets your target" in p["why"]: p["flags"] = [f for f in p["flags"] if not f.startswith("compromise pay")]
+    if not p["local"] and p["by"]!="ai" and not p["dropped"]: p["noted"] = noted(c,p["id"])
     return p
+PAY_LINE = re.compile(r"\$\s?\d|\b(?:pay|paid|salary|salaries|compensation|wages?|hourly|per (?:hour|year)|\d{2,3}k)\b|/\s?(?:hr|hour|yr|year)\b",re.I)
+def noted(c,id):
+    """What the older app's AI had noted as missing or against, without what it said about pay (JOB-30). Nothing counts it."""
+    row = c.execute("SELECT gaps,why_not FROM job_ratings WHERE id=?",(id,)).fetchone()
+    return list(dict.fromkeys(line for text in row or () for line in words_of(text) if isinstance(line,str) and not PAY_LINE.search(line)))
 def is_weak(p): return p["status"]=="none" and (p["verdict"]=="skip" or p["dropped"])
 def undecided(p): return p["status"] in ("none","hidden")
 def set_aside(p):

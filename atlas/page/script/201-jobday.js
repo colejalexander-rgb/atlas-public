@@ -72,7 +72,7 @@ function drawJobs(fresh){
  // Without records there is only the list, which says what to do, and the settings.
  for(const [k,name] of Object.entries(JOBVIEWS)){
   if(empty&&!['all','settings'].includes(k))continue
-  const n=k==='today'?d?.waiting:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>k==='settings'?openJobSettings():turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
+  const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>k==='settings'?openJobSettings():turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
@@ -161,6 +161,7 @@ function jobSteps(d){const b=el('div','');b.className='jobsteps';b.append(...d.s
 // The order of the list and the type of role (JOB-30). They stay until signing out.
 const JOBSORTS=[['best','Best chance'],['pay','Pay'],['drive','Drive'],['newest','Newest']]
 const roleOptions=(roles,n)=>[['0','All types'],...roles.map((name,i)=>[String(i+1),name])].map(([v,name])=>option(v,name))
+const NOTED='Noted earlier by the older app’s AI, not counted in the score'
 // The guess is by fixed words, so it is said as one.
 const industryGuess=p=>p.industry&&p.industry!=='Unknown'?'Industry, as a guess: '+p.industry:'Industry unknown'
 const industryOptions=(names,n)=>[option('0','All industries'),...names.map((name,i)=>option(String(i+1),name))]
@@ -209,7 +210,7 @@ function jobDecide(d,p){
  const guess=el('p',industryGuess(p));guess.className='jobmeta'
  head.append(title,about,guess,el('p',(p.local?'Local fit, ':p.old?'Old score, ':p.verdict?CHANCE[p.verdict]+', ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
  left.append(el('h4','Against what you want'),jobFacts(p,d))
- right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'))
+ right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints(NOTED,p.noted||[],''),...jobPoints('Remarks',p.flags,''),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  const text=jobText(p);text.append(jobRowOf(jobButton('Open everything about it',()=>showJob(p.id),'everything')))
  card.append(back,top,sums,bar,why,left,right,text);return card

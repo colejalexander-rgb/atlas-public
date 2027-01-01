@@ -160,7 +160,11 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                     if looked and not news:      # an older copy may not close what is still listed
                         was = dict(zip(names,here)); looked = new["active"]>=was["active"] and (new["link_status"] not in ("closed","broken") or new["link_status"]==was["link_status"])
                     if not (taken or looked): changed[kind] += 1; first = first or f"{kind}, ID {id}"
-                    if req.update or taken or looked: c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
+                    if req.update or taken or looked:
+                        c.execute(f"UPDATE job_{kind} SET {','.join(n+'=?' for n in names)} WHERE id=?",(*row,id))
+                        # Atlas's score was made from the old words. The mark says to rate it again (JOB-30).
+                        if kind=="postings" and any(n in ("title","text") and a!=b for n,a,b in zip(names,row,here)):
+                            c.execute("""UPDATE job_ratings SET rule_components=json_set(rule_components,'$.scale',0) WHERE id=? AND CASE WHEN json_valid(rule_components) THEN json_type(rule_components,'$.scale') END IS NOT NULL""",(id,))
         if first and latest and as_of<latest[0]: fail(409,f"This copy is older than what Atlas holds. The first difference is {first}. Nothing was imported")
         if first and not req.update: fail(409,"Atlas holds other values for "+", ".join(f"{n} {k}" for k,n in changed.items() if n)+f". The first is {first}. Nothing was imported")
         for kind,name in (("postings","duplicate_of"),("decisions","id"),("ratings","id"),("locals","id")):

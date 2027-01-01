@@ -10,10 +10,10 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Header
 import core, job_fetch, job_list, job_store
 from adapters.jobsearch import local, posting, rating
-from core import authenticate, fail, store
+from core import authenticate, digest, fail, store
 
 router = APIRouter(prefix="/v1/job-search/score")
-_stock = [None,None]      # of the last settings and number of postings, as counting the words of every posting takes a while
+_stock = [None,None]      # of the last settings and texts, as counting the words of every posting takes a while
 
 def saved_parts(text):
     """The parts of a rating by AI, as far as they were saved as numbers."""
@@ -51,10 +51,11 @@ def view(id:str,authorization:str|None=Header(None)):
         if c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone():      # as job_fetch.rate_found rates what Atlas fetched
             row = job_fetch.today(held,row,settings); row["loc_note"] = posting.where(job_fetch.as_job(c,held),settings).note
         lessons = rating.lessons(job_store.rows(c,"passes","active=1 ORDER BY id"))
-        count = c.execute("SELECT count(*) FROM job_postings").fetchone()[0]
+        # Which texts are held: their digests change when a copy changes the words of a posting.
+        texts = digest("".join(t or "" for t, in c.execute("SELECT text FROM job_postings ORDER BY id")))
     stock = None
     if any(settings["rating"].get("resumes",{}).values()) and not (stock := rating.kept_stock(settings)):      # outside the store, as it reads in parts
-        if _stock[0]!=(revision,count): _stock[:] = (revision,count),rating.stock(job_fetch.listed_texts())
+        if _stock[0]!=(revision,texts): _stock[:] = (revision,texts),rating.stock(job_fetch.listed_texts())
         stock = _stock[1]
     told = {}
     rating.stored(held,row,settings,datetime.fromtimestamp(core.now(),timezone.utc),stock,lessons,told)

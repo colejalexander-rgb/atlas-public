@@ -42,10 +42,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     section(page,"Status"); section(page,"Apps"); said("61 postings"); expect(tag().endswith("except Job Search"),"LIST-5 the header calls the records sample data: "+tag())
     expect("A copy of your records from Dec 28, 2026. It does not update by itself. The newest posting was found on Dec 27, 2026, so any of these may be gone by now." in hunt.text_content(),"LIST-3 the date of the copy: "+text()[:400])
     top = hunt.locator(".post").first.inner_text(); expect(top.startswith("Head Gardener") and all(w in top for w in ("$51,000 to $61,234.50 a year (AI read)","88 of 100, old score","Good, near home.","Applied · found Dec 26, 2026")),"LIST-1 the first row: "+top)
-    second = hunt.locator(".post").nth(1).inner_text(); expect("Bulb Sorter" in second and "$18.50 to $20 an hour" in second and "Local fit, 61 of 100" in second,"LIST-1 a local job: "+second)
-    third = hunt.locator(".post").nth(2).inner_text(); expect("Seed Packer 57" in third and "Pay unknown" in third and "57 of 100, old score" in third and "close to the last job" in third and "No decision yet" in third,"LIST-1 what is unknown: "+third); every("list")
+    second = hunt.locator(".post").nth(1).inner_text(); expect("Seed Packer 57" in second and "Pay unknown" in second and "57 of 100, old score" in second and "close to the last job" in second and "No decision yet" in second,"LIST-1 what is unknown: "+second); every("list")
     # LIST-6.
     hunt.locator(".post").nth(24).scroll_into_view_if_needed(); expect(comes(rows,61)==61 or (page.mouse.wheel(0,90000),comes(rows,61))[1]==61,f"LOOK-7 the list goes on: {rows()}"); said("That is all 61."); expect(hunt.get_by_text("Next 25").count()==0 and len(set(hunt.locator(".post b").all_inner_texts()))==61,"LOOK-7 a job twice")
+    local = hunt.locator(".post").filter(has_text="Bulb Sorter").inner_text(); expect("$18.50 to $20 an hour" in local and "Local fit, 61 of 100" in local,"LIST-1 a local job: "+local)
     # LIST-1. Order, status and search start at the first page again.
     hunt.get_by_label("Order").select_option(label="Newest"); said("61 postings"); comes(first,EVIL)
     # LIST-4 and LIST-2.

@@ -17,7 +17,7 @@ def job(n,title,**more): return blank("postings",**{**dict(id=id(n),source="a",e
 def scored(n,rank,**more): return blank("ratings",**{**dict(id=id(n),passed=1,eligible=1,rank=rank,rule_components='{"scale": 2}',rule_verdict="maybe",rule_why="[]",rule_why_not="[]",rule_gaps="[]",reasons="[]",scored_at=at(1),yoe=3,family="plants",
     salary_lane="compromise",sal_min=52000,sal_max=58000,loc_weight=.8,loc_note="on-site in Exampleton, ~20 min drive (town estimate, verify site)",commute_min=20,work_mode="on-site",kw_hits="[]",kw_missing="[]"),**more})
 RECORDS = dict(passes=[],locals=[],decisions=[],postings=[job(1,"Seed Packer"),job(2,"Nursery Helper"),job(3,"Bulb Sorter",description=None)],
-    ratings=[scored(1,90.0),scored(2,89.0),scored(3,12.0,components='{"skill_fit":72,"actionable":58,"compensation":55}',ai_fit=70,ai_verdict="maybe",ai_scored_at=at(2),rule_components=None,rule_verdict=None)])
+    ratings=[scored(1,90.0,gaps='["No forklift ticket","Pay is under your floor"]',why_not='["Heavy lifting all day"]'),scored(2,89.0),scored(3,12.0,components='{"skill_fit":72,"actionable":58,"compensation":55}',ai_fit=70,ai_verdict="maybe",ai_scored_at=at(2),rule_components=None,rule_verdict=None)])
 PICTURES = os.environ.get("SCORE_PICTURES")
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     choose("Nursery Helper"); ring.click(); sums.locator("table").wait_for(); expect("With today’s settings" in sums.inner_text(),"SCORE-3: "+sums.inner_text())
     choose("Bulb Sorter"); ring.click(); sums.locator("table").wait_for(); said = sums.inner_text(); expect("old score" in said and "older app’s AI" in said and "72" in said and "Total" not in said and "Adds" not in said,"SCORE-4: "+said)
     # SCORE-2 and 5. The verdict in words, a row's pay and drive, the order and the type of role.
+    choose("Seed Packer"); said = box.locator(".jobpick").inner_text(); expect("older app’s AI, not counted" in said and "No forklift ticket" in said and "under your floor" not in said,"SCORE-9: "+said[:600])
     choose("Seed Packer"); expect(any(w in box.locator(".jobhead").inner_text() for w in ("Strong chance","Possible","Long shot")),"SCORE-2 the verdict: "+box.locator(".jobhead").inner_text())
     expect("a year · 20 min drive" in picks.first.inner_text(),"SCORE-5 pay and drive: "+picks.first.inner_text())
     sort = box.get_by_label("Sort by"); role = box.get_by_label("Type of role"); sort.select_option("pay"); role.select_option(label="Other"); expect(comes(lambda:"No job of this type" in box.inner_text(),True),"SCORE-5 the filter: "+box.inner_text()[:300])
@@ -59,11 +60,15 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     trade.select_option(label="All industries"); comes(picks.count,3); choose("Bulb Sorter")
     box.locator(".jobtext").get_by_role("button",name="Open everything about it").click(); hunt.get_by_text("What the posting said").wait_for(); hunt.locator(".scorebutton").click(); hunt.locator(".jobhow table").wait_for(); expect(not sideways(page),"SCORE-1 in All jobs"); expect("Industry unknown" in hunt.inner_text(),"SCORE-8 on the open posting")
     hunt.get_by_role("button",name="Back to").click(); all_jobs(page); many_of = hunt.locator(".job-row"); hunt.get_by_label("Industry").select_option(label="Health care"); expect(comes(many_of.count,1)==1,f"SCORE-8 in All jobs: {many_of.count()}")
-    if PICTURES:
-        for name,size in (("phone",(390,1500)),("desktop",(1440,1150))):
+    if PICTURES:      # the list with its three controls, and the sum open beside or above it
+        for name,size in (("phone",(390,844)),("desktop",(1440,1150))):
             shot = b.new_page(viewport=dict(width=size[0],height=size[1]),device_scale_factor=2); sign_in(shot,url); section(shot,"Apps"); day = shot.locator("#jobday"); day.locator(".jobline-pick").filter(has_text="Seed Packer").click()
             day.locator(".jobpick .scorebutton").click(); day.locator(".jobpick .jobhow table").wait_for(); shot.wait_for_timeout(500)
-            shot.evaluate("document.querySelector('.jobpick .jobhead').scrollIntoView();scrollBy(0,-90)"); shot.screenshot(path=f"{PICTURES}/{name}.png"); shot.close()
+            if name=="desktop": shot.evaluate("scrollTo(0,0)"); shot.screenshot(path=f"{PICTURES}/{name}.png")
+            else:      # a phone shows the list or the job, so both are put side by side
+                shot.evaluate("document.querySelector('.jobpick .jobhead').scrollIntoView();scrollBy(0,-90)"); shot.screenshot(path=f"{PICTURES}/phone-sum.png")
+                day.get_by_role("button",name="All picks").click(); day.locator(".jobsift").wait_for(); shot.evaluate("document.querySelector('.joblist').scrollIntoView();scrollBy(0,-70)"); shot.wait_for_timeout(500); shot.screenshot(path=f"{PICTURES}/phone-list.png")
+            shot.close()
     expect(not errors,f"errors on the page: {errors}")
 
 print("\n".join(problems) or "smoke_jobscore passed"); sys.exit(bool(problems))

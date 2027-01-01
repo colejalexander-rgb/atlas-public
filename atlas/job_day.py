@@ -82,7 +82,7 @@ def sift(c,every,known,own):
         if not worth(p): continue
         if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left.append((p,why))
         else: found.append(p)
-    found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); found.sort(key=lambda p:(not p["local"],p["verdict"]=="apply",p["rank"]),reverse=True)      # local jobs last (JOB-22)
+    found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); job_list.arrange(found,"best")      # as All jobs does: local jobs last (JOB-22)
     return found,left
 def candidates(c,every,known,own):
     """(the postings to decide about, how many each reason leaves out)."""
@@ -159,7 +159,7 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         decided = decided_since(c,since); applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])
         last = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),**marks,left_out=left,problem=problem,
+        return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),unfiltered=worth_,**marks,left_out=left,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
             way=dict(found=len(every),worth=worth_+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
             steps=steps([a for a in applied if a["open"]]+saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))

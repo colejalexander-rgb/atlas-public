@@ -12,12 +12,12 @@ CHOICES = (*INDUSTRIES,UNKNOWN)      # what the owner can filter by, in this ord
 HEALTH,INSURANCE,BANKING,SOFTWARE,GOVERNMENT,EDUCATION,MAKING,RETAIL,BUILDING,NONPROFIT,TRANSPORT = INDUSTRIES
 READ = 30_000      # characters of a posting that are read
 
-def whole(words): return re.compile(r"\b(?:"+words+r")\b",re.I)
+def whole(words): return re.compile(r"(?<!\w)(?:"+words+r")(?!\w)",re.I)
 def phrase(words):
     """(what a text with it must hold, the pattern). Looking for the plain letters first keeps thousands of postings fast."""
     plain = re.match(r"[a-z0-9 ]+",words)[0]
     if words[len(plain):].startswith("?"): plain = plain[:-1]      # that letter may be left out
-    return plain,re.compile(r"\b(?:"+words+r")\b")      # for a text in small letters
+    return plain,re.compile(r"(?<!\w)(?:"+words+r")(?!\w)")      # for a text in small letters. Not \b, which fails after ")"
 # In this order: the first that the name holds decides, so that "Health Insurance" is insurance and "University Hospital" health care.
 NAMES = [(industry,whole(words)) for industry,words in (
     (GOVERNMENT,r"(?:city|county|town|village|borough|township|state|commonwealth) of|department of"),
@@ -71,15 +71,22 @@ def by_text(text):
 def guess(company,text): return by_name(company) or by_text(text)
 
 _known = {}      # by the employer and the digest of the text, so that a posting is read once
+BATCH = 200      # texts held at a time
 def guesses(c,ids):
     """{ID: the guess at its industry}. A text is read only for a posting that is new here and whose employer's name says nothing."""
     rows = c.execute("SELECT id,company,text FROM job_postings WHERE id IN (SELECT value FROM json_each(?))",(json.dumps(ids),)).fetchall()
-    new = {}
-    for _,company,text in rows:
-        if (company,text) not in _known: new[company,text] = by_name(company)
-    unread = {text for (_,text),found in new.items() if not found}
-    texts = dict(c.execute("SELECT digest,text FROM job_texts WHERE digest IN (SELECT value FROM json_each(?))",(json.dumps([t for t in unread if t]),))) if unread else {}
-    for (company,text),found in new.items(): _known[company,text] = found or by_text(texts.get(text,text))
+    new = {(company,text):by_name(company) for _,company,text in rows if (company,text) not in _known}
+    unread = {}      # by the digest of the text, the employers that wait for it
+    for (company,text),found in new.items():
+        if found: _known[company,text] = found
+        else: unread.setdefault(text,[]).append(company)
+    wanted = [t for t in unread if t]
+    for start in range(0,len(wanted),BATCH):
+        for digest,said in c.execute("SELECT digest,text FROM job_texts WHERE digest IN (SELECT value FROM json_each(?))",(json.dumps(wanted[start:start+BATCH]),)):
+            industry = by_text(said)
+            for company in unread.pop(digest): _known[company,digest] = industry
+    for text,companies in unread.items():      # no kept text: the posting holds its own, or none
+        for company in companies: _known[company,text] = by_text(text)
     out = {id:_known[company,text] for id,company,text in rows}
     if len(_known)>100_000: _known.clear()      # far more than one person's list holds
     return out

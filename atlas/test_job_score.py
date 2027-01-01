@@ -18,6 +18,7 @@ class Guess(unittest.TestCase):
             self.assertEqual(want,g(name,""),name)
         for text,want in (("Our patients come first. Work beside the nurses.","Health care"),("We're a family-owned trucking company.","Transport and logistics"),
             ("We offer medical and dental insurance, paid bank holidays and student loan help.","Unknown"),("Help users with our software.","Unknown"),
+            ("Donors fund us. We are a 501(c)(3) here.","Nonprofit"),
             ("Patient care and our patients. Policyholders and underwriting.","Unknown"),("","Unknown")):
             self.assertEqual(want,g("Acme",text),text)
 
@@ -33,6 +34,11 @@ class Fetched(Sum,ApiCase):
         self.sites = jobs.Sites(); self.sites.has["greenhouse"] = [dict(n=1,text=rated_by_atlas.PAY)]
         for p in (patch.object(sources,"time",jobs.Pace()),patch.object(sources,"TRANSPORT",httpx.MockTransport(self.sites)),patch.object(sources,"GAP",0),patch.object(sources,"SLOW_GAP",0),patch.dict(os.environ,{"ATLAS_JOB_FETCH":"on"})): p.start(); self.addCleanup(p.stop)
         fetch._running,fetch._thread = False,None; self.addCleanup(self.ended); self.get("owner","job-search")
+    def test_a_rating_that_breaks_does_not_stop_the_fetch(self):
+        """SCORE-3."""
+        self.begin(); asked = []; self.clock += job_fetch.ONCE
+        with patch.object(job_fetch,"catch_up",side_effect=RuntimeError),patch.object(job_fetch,"start",lambda:asked.append(1)): job_fetch.tick()
+        self.assertEqual([1],asked)
     def test_the_sum_is_that_of_the_saved_score(self):
         """SCORE-1 to 3 and 5."""
         self.begin(); id_ = rated_by_atlas.FIRST; before = self.stored(); d = self.score(id_)
@@ -68,7 +74,7 @@ class Copied(Sum,ApiCase):
         roles = self.ok("owner","job-search/find")["roles"]; self.assertEqual(["plants","shop","grounds"],roles[:3]); self.assertEqual("Other",roles[-1])
         self.assertEqual([1,3],found(role=1)); self.assertEqual([4],found(role=len(roles)))
         day = lambda more="":self.get("owner",test_job_day.TODAY+more)
-        d = day(); self.assertEqual((roles,3),(d["roles"],d["waiting"])); self.assertEqual([2,1,3],[int(p["id"],16) for p in d["picks"]])
+        d = day(); self.assertEqual((roles,3),(d["roles"],d["waiting"])); self.assertEqual([1,2,3],[int(p["id"],16) for p in d["picks"]])
         d = day("&role=1&sort=pay"); self.assertEqual([3,1],[int(p["id"],16) for p in d["picks"]]); self.assertEqual((2,3),(d["waiting"],d["way"]["worth"]))
         self.assertEqual(["remote",None],[d["picks"][0]["mode"],d["picks"][0]["drive"]])
     def test_equal_scores_newest_first(self):
@@ -90,6 +96,31 @@ class Copied(Sum,ApiCase):
         d = self.ok("owner","job-search/find"); self.assertEqual(list(job_industry.CHOICES),d["industries"]); self.assertEqual(["Health care","Banking and lending","Software and IT","Unknown"],[p["industry"] for p in d["rows"]])
         self.assertEqual("Health care",self.get("owner","job-search/postings/"+id(1))["shown"]["industry"])
         self.get("owner",test_job_day.TODAY+"&industry=99",422)
+    def test_a_copy_that_changes_the_words_is_rated_again(self):
+        """SCORE-3."""
+        first = [rated(1,rank=70,rule_components="{}",rule_verdict="maybe",eligible=1,yoe=1,family="plants")]
+        self.send(dict(postings=many(1),ratings=first)); self.finish(); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own())); job_fetch.tick()
+        before = self.score(1)["score"]
+        self.clock += 60; self.send(dict(postings=[one(1,description="Water the seedlings. Minimum of 12 years of experience.")],ratings=first),name="b"); self.finish(name="b",update=True); job_fetch.tick()
+        d = self.score(1); self.assertEqual(("rules",d["total"]),(d["how"],d["score"])); self.assertNotEqual(before,d["score"]); self.assertIn("12+ years",json.dumps(d["parts"]))
+    def test_marked_rated_only_once_it_ran(self):
+        """SCORE-3."""
+        self.send(dict(postings=many(1),ratings=[rated(1,rank=70,rule_components="{}",rule_verdict="maybe",eligible=1)])); self.finish()
+        without = own(); del without["rating"]
+        self.ok("owner","job-search/settings",revision=0,settings=json.dumps(without)); job_fetch.tick()
+        self.ok("owner","job-search/settings",revision=1,settings=json.dumps(own())); job_fetch.tick(); self.assertEqual("rules",self.score(1)["how"])
+    def test_older_ai_notes_without_pay(self):
+        """SCORE-9."""
+        self.send(dict(postings=many(1),ratings=[rated(1,rank=70,rule_components="{}",rule_verdict="maybe",eligible=1,gaps='["No beekeeping","Pay is under $40,000"]',why_not='["Weekend work","Salary not stated"]')])); self.finish()
+        self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own())); job_fetch.tick()
+        self.assertEqual(["No beekeeping","Weekend work"],self.get("owner","job-search/postings/"+id(1))["shown"]["noted"])
+    def test_one_order_by_best_chance(self):
+        """SCORE-2: long shots after the rest, local jobs after those, no score last, the same on Today."""
+        self.send(dict(postings=many(1,2,3,4,5),ratings=[rated(1,rank=90,rule_components="{}",rule_verdict="skip"),rated(2,rank=40,rule_components="{}",rule_verdict="maybe"),rated(4,rank=50,rule_components="{}",rule_verdict="apply"),rated(5,rank=None)],
+            locals=[nearby(3,score=99)])); self.finish(); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
+        self.assertEqual([4,2,1,3,5],[int(p["id"],16) for p in self.ok("owner","job-search/find",weak=True)["rows"]])
+        d = self.get("owner",test_job_day.TODAY+"&role=1"); self.assertEqual(3,d["unfiltered"])
+        self.assertEqual([4,2,3],[int(p["id"],16) for p in self.get("owner",test_job_day.TODAY)["picks"]])
     def test_only_the_owner(self):
         self.scoped("w","worker","read","task"); self.get("w","job-search/score/"+id(1),403)
 if __name__=="__main__": unittest.main()

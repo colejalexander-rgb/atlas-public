@@ -360,7 +360,7 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=Fals
     if gated.lane=="compromise" and older: rank = cut("Pay under your target",rank-COMPROMISE_OFF)
     if verdict=="skip":
         because_of = [*([f"a realistic chance under {cut_at['skip_below']}"] if parts["actionable"]<cut_at["skip_below"] else []),*([f"{len(gaps)} gaps"] if len(gaps)>=cut_at["skip_gaps"] else []),*(["an answer you gave before"] if taught else [])]
-        rank = cut(f"Times {SKIP_TIMES} because it is rated “skip”: {' and '.join(because_of)}",rank*SKIP_TIMES)
+        rank = cut(f"Times {SKIP_TIMES} because it is a “Long shot”: {' and '.join(because_of)}",rank*SKIP_TIMES)
     if told is not None:
         because["location"].append(f"{getattr(place,'note',None) or 'How the place counts'}: {every['location']}")
         counted = {k:v for k,v in every.items() if k in weights}
