@@ -161,16 +161,16 @@ def follow(results,today):
         count = c.execute("SELECT count(*) FROM income_lab_rules").fetchone()[0]
         for rule,stage,since,again in live:
             f = figures(c,rule,again or since)
-            why = None
-            if stage=="live" and f["n"]>=LIVE_N and core.now()-since>=LIVE_DAYS*86400:
+            # The deadline looks at everything since the rule was frozen, and never at no trades. It comes first: a rule
+            # that passes its check on the same day is stopped by it all the same.
+            every,why = figures(c,rule,since),None
+            if today.isoformat()>DEADLINE and every["n"] and every["mean"]<LEAST: why = f"Under {LEAST} cents a contract after February 28"
+            elif stage=="live" and f["n"]>=LIVE_N and core.now()-since>=LIVE_DAYS*86400:
                 if engine.good(f): c.execute("UPDATE income_lab_rules SET stage='repeat',again=? WHERE rule=?",(core.now(),rule)); continue
                 why = "Did not make money live on paper"
             elif stage=="repeat" and f["n"]>=REPEAT_N:
                 if engine.good(f,engine.bar(count)): c.execute("UPDATE income_lab_rules SET stage='yours',why='' WHERE rule=?",(rule,)); continue
                 why = "Did not pass the fresh repeat"
-            # The deadline looks at everything since the rule was frozen, and never at no trades.
-            every = figures(c,rule,since)
-            if not why and today.isoformat()>DEADLINE and every["n"] and every["mean"]<LEAST: why = f"Under {LEAST} cents a contract after February 28"
             if why: c.execute("UPDATE income_lab_rules SET stage='stopped',why=? WHERE rule=?",(why,rule))
 def figures(c,rule,since):
     days = c.execute("SELECT sum(gain),count(*) FROM income_lab_predictions WHERE rule=? AND at>? GROUP BY day",(rule,since)).fetchall()

@@ -28,6 +28,10 @@ class Map(ApiCase):
         self.assertEqual(self.lines("builder","checker"),[("builder","checker","result",1),("checker","builder","changes",1),("builder","checker","result",2)])
         self.assertEqual(self.lines("checker","@cole"),[("checker","@cole","approved",2)]); self.assertEqual(self.lines("@cole","builder"),[("@cole","builder","accepted",2)])
         m = self.talk("@atlas","builder")["messages"]; self.assertEqual([(x["text"],x["at_epoch"],x["provider"]) for x in reversed(m)],[("Fix it",start,"claude"),("Fix it (try 2)",start+80,"claude")])
+    def test_the_owners_words_on_a_result_are_part_of_it(self):
+        self.ok("phone","tasks",id="t",title="Fix it",needs_review=True); self.work("t"); self.review("t",1,"approved"); self.ok("owner","tasks/t/send-back",revision=self.rev("t"),words="Shorter, please"); at = self.clock
+        self.clock += 5; self.work("t"); self.review("t",2,"approved"); self.ok("owner","tasks/t/accept",revision=self.rev("t")); self.assertEqual(self.lines("@cole","builder"),[("@cole","builder","changes",1),("@cole","builder","accepted",2)])
+        m = self.talk("@cole","builder")["messages"][1]; self.assertEqual((m["text"],m["at_epoch"],m["id"]),("Shorter, please",at,"t/1/changes"))
     def test_runs_that_did_not_pass_say_so(self):
         for id,outcome,kw in (("a","failed",{}),("b","paused",dict(pause=dict(reason="quota",detail="Used up")))): self.ok("phone","tasks",id=id,title="x"); self.work(id,outcome,**kw)
         self.ok("owner","providers/claude/resume",revision=next(p for p in self.get("owner","overview")["providers"] if p["name"]=="claude")["revision"])

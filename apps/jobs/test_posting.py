@@ -72,6 +72,10 @@ class Place(unittest.TestCase):
             w = at(text); self.assertEqual((bucket,minutes),(w.bucket,w.minutes),text)
         self.assertIn("estimate, verify",at("Exampleton, OH").note); self.assertEqual(["long commute"],at("Fort Example, OH").flags)
         self.assertEqual("commute_unverified",where(job(location="Nowhere Falls, OH"),changed("commute.unlisted_is_far",False)).bucket)
+    def test_only_the_code_of_the_home_state(self):
+        """RULE-3. A posting naming only the state is kept as unverified, by its code too."""
+        for place,bucket in (("OH","commute_unverified"),("US-OH","commute_unverified"),("OH, United States","commute_unverified"),("TX; OH, US","commute_unverified"),("TX","elsewhere"),("OHIO VALLEY WAY","elsewhere"),("Oh, somewhere","elsewhere")): self.assertEqual(bucket,where(job(location=place),S).bucket,place)
+        self.assertEqual("elsewhere",where(job(location="IN an office"),changed("home.state","IN")).bucket); self.assertEqual("commute_unverified",where(job(location="IN, USA"),changed("home.state","IN")).bucket)
     def test_a_title_can_say_virtual(self): self.assertEqual(ONSITE,posting.work_mode(job(title="Virtual Garden Helper",location="Chicago, IL")))
 
 class Settings(unittest.TestCase):

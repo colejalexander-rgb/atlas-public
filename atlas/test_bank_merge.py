@@ -55,6 +55,16 @@ class Merge(unittest.TestCase):
             for a in files[DATA]["accounts"].values(): del a["updatedAt"]
         self.assertTrue(shape.same(one,two))
 
+    def test_a_hold_without_a_day_keeps_the_day_it_first_came(self):
+        """BANK-4: on 31 December at nine in the evening in New York it is 1 January in UTC already."""
+        hold = lambda **more:row("h",pending=True,**{"posted":0,**more}); day = lambda files:rows(files)[f"{A}:h"]["date"]
+        for zone,want in (("America/New_York","2026-12-31"),("Asia/Tokyo","2027-01-01")):
+            one,_ = bank_merge.merge({},said(account(rows=[hold()])),START,datetime(2027,1,1,2,tzinfo=timezone.utc),ZoneInfo(zone)); self.assertEqual(want,day(one),zone)
+            two,summary = bank_merge.merge(one,said(account(rows=[hold()])),START,datetime(2027,1,3,15,tzinfo=timezone.utc),ZoneInfo(zone)); self.assertEqual((want,0),(day(two),summary["changed"]),zone)
+        # A day that the bank does give counts, then and later.
+        self.assertEqual("2026-12-29",day(merge(one,said(account(rows=[hold(transacted_at=at("2026-12-29"))])))[0]))
+        self.assertEqual(("2027-01-02","posted"),(lambda r:(r["date"],r["status"]))(rows(merge(one,said(account(rows=[row("h",posted=at("2027-01-02"))])))[0])[f"{A}:h"]))
+
     def test_a_pending_row_posts_or_goes(self):
         """BANK-4."""
         one = first(row("t1",pending=True),row("t2",pending=True),row("t3",day="2026-12-01"))

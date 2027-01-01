@@ -60,8 +60,7 @@ def applications(c,every,day,since):
     by_id = {p["id"]:p for p in every}
     for a in job_day.standings(c,every,day,since)[0]:
         p = by_id[a["id"]]; mine = sorted(m[1:] for m in copies[p["job"]] if m[0]>=p["first_seen"] or m[3]==p["id"]); _,_,_,source,seen = mine[0]; ids = [m[2] for m in mine]
-        # Choosing "applied" again after another stage is how the owner corrects one.
-        last = max((n for n,e in enumerate(a["events"]) if e["status"]=="applied"),default=0); events = [e for n,e in enumerate(a["events"]) if n>=last or e["status"]=="applied"]; reached = {e["status"] for e in events}
+        events = job_day.counted(a["events"]); reached = {e["status"] for e in events}
         answered,first = any(s in reached for s in ANSWERS),events[0]; new = first["sure"] and when(first["at"])>when(since)-timedelta(days=EARLY-1)
         rows.append(dict(id=a["id"],events=events,first_seen=seen,answered=answered,interview=bool(reached&{"interview","offer"}),new=new,early=new and not answered and a["open"],
             source="Jobs you added" if own&set(ids) else BOARDS.get(source) or ("Employers’ own sites" if source in job_sources.COMPANY else "Other sites"),

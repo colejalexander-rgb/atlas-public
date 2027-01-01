@@ -1,6 +1,6 @@
 # Drop zone weather scores
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed.*
 
@@ -41,6 +41,13 @@
 5. JUMP-5. As version 1. No duration in an answer can keep it busy.
 
 Weather that is complete, fresh and labelled is shown as the older app scores it, also where a rule in burble/README.md is listed as open.
+
+## BURBLE-01 v3
+
+1 January 2027. The owner decided that a station's current reading blocks only today. Version 2 otherwise stands.
+
+1. JUMP-1. For today and in `rank`, as version 1. For a later day `board` leaves every station report out and judges the cloud from the forecast.
+2. JUMP-3. A later day without a forecast of low or middle cloud shows Not known. Example: fog at 300 ft this morning leaves a clear forecast for tomorrow Excellent.
 
 ## Settings the older page keeps
 

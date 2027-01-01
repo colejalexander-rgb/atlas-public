@@ -268,9 +268,9 @@ function jobLine(a){
 }
 const eventText=e=>STAGES[e.status]+(e.sure?' ':' by ')+dayOf(e.at)+(e.sure?'':', as the older app last had it')
 function jobRow(a){
- const b=jobButton('',()=>showJob(a.id),'job '+a.id),who=el('span',''),state=el('em',''),n=a.days
+ const b=jobButton('',()=>showJob(a.id),'job '+a.id),who=el('span',''),state=el('em',''),n=a.accepted&&a.days<0?null:a.days,over=a.talk&&n<0      // an interview that is over is not late, and after the first day nothing is left to do (JOB-18)
  b.className='jobapp'+(a.quiet?' hot':a.status==='offer'||a.status==='interview'?' on':'')
- state.textContent=!a.open?STAGES[a.status]:n!=null?(a.next_action||'Next step')+(n<0?', '+many(-n,'day')+' late':n===0?' today':n===1?' tomorrow':' on '+dayOf(a.next_day+'T12:00')):a.quiet?'Quiet for '+many(a.silent,'day'):STAGES[a.status];if(a.open&&n<0)b.className='jobapp hot'
+ state.textContent=!a.open?STAGES[a.status]:over?'Say how it went':n!=null?(a.next_action||'Next step')+(n<0?', '+many(-n,'day')+' late':n===0?' today':n===1?' tomorrow':' on '+dayOf(a.next_day+'T12:00')):a.quiet?'Quiet for '+many(a.silent,'day'):STAGES[a.status];if(a.open&&n<0)b.className='jobapp hot'
  who.append(el('b',a.title),el('small',flat(a.company)));b.append(who,jobLine(a),state,el('small',a.events.map(eventText).join(' · ')));b.lastChild.className='when';return b
 }
 function jobApplied(d){

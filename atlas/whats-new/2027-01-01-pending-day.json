@@ -1,0 +1,1 @@
+{"title": "Pending purchases keep their day", "text": "Some banks send a pending purchase without a day. Atlas gave it a new day at every update, and in the evening already the next day. It now keeps the day it first came, until the bank books it."}
