@@ -1,5 +1,7 @@
 // NEWS-01. What is new since the owner last looked: once at the top of the page, and every entry under Settings.
-const newsBox=$('#whatsnew'),newsPast=el('div','')
+// Two boxes: the outer one belongs to Today, the inner one is there only while something is new.
+const newsSlot=el('div',''),newsBox=el('div',''),newsPast=el('div','')
+newsBox.id='whatsnew';newsBox.className='host';newsBox.hidden=true;newsSlot.append(newsBox)
 let newsAsked=false
 const newsNotes=e=>{const list=el('ul','');list.className='news';list.append(...e.notes.map(n=>{const li=el('li','');li.append(el('b',n.title),el('span',n.text));return li}));return list}
 function drawNews(d){

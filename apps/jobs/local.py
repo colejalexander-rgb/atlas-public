@@ -63,6 +63,7 @@ def score(s,top,minutes,part_time,steady,day,nights,weekends,signs):
     weights = s["weights"]
     return round(100*sum(weights[k]*(reached[k]/MOST[k]) for k in MOST)/sum(weights.values()),1)
 
+ONLY_START = "only the start of its text was read, open the original"      # Adzuna gives no more (JOB-28)
 def judge(job,place,settings,now):
     """What the local list says of a posting, under the names job_records.Local has, or None when it does not belong there.
     place comes from posting.where. The part has to pass check(), see problem()."""
@@ -81,6 +82,7 @@ def judge(job,place,settings,now):
     if high is not None and high<s["hourly_floor"]: return None
 
     remarks,signs,head = [],[],f"{title} {kinds} {text[:START]}"
+    if job.source=="adzuna": remarks.append(ONLY_START)
     if high is None: remarks.append("pay not posted")
     part_time = bool(PART_TIME.search(title) or PART_TIME.search(kinds))
     if part_time:

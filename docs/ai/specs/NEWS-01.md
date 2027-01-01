@@ -20,7 +20,7 @@
 
 **Data.** One new table holds one entry per update: when the owner first opened it, its notes and whether the owner closed it, so one tap counts on the phone and the computer alike. The Updater agent can later put its own wording on an entry. A new table counts as a change to stored data, so the updater as it works today holds that one update for a press (UPDATE-01). The owner said on 1 January 2027 to push updates without asking for one: the press is made for them after the checks, a practice run and a backup.
 
-1. NEWS-1. At launch. Given notes that were not closed, when the owner opens Atlas signed in, one panel at the top of the page lists them, newest first, with one button, **Got it**. It covers nothing, and the page can be used while it is there.
+1. NEWS-1. At launch. Given notes that were not closed, when the owner opens Atlas signed in, one panel at the top of Today, where Atlas opens, lists them, newest first, with one button, **Got it**. It covers nothing, and the page can be used while it is there.
 2. NEWS-2. Once. Given **Got it** on one device, when Atlas is opened or reloaded on any device, those notes do not open again. Pressing twice or repeating the request changes nothing more. A note that arrives later opens alone.
 3. NEWS-3. Nothing new. Given no unclosed note, no panel opens and nothing else on the screen changes.
 4. NEWS-4. History. Settings has **What's new** with every note of the installed version, newest first, grouped by update, each with the day it was first opened.

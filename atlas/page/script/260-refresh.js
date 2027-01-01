@@ -14,7 +14,7 @@ async function refresh(first){
  showStatus(data.status,null,shownDevice(data))
  showControls(data)
  ws.replaceChildren()
- daySeen(data);daily.money=null;ws.append(todayBox)
+ daySeen(data);daily.money=null;ws.append(newsSlot,todayBox)
  // Everything added since the last call belongs to this section.
  const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)&&n.className!=='wrong'){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
