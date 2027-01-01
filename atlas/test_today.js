@@ -27,6 +27,9 @@ const tests={
   const t=run({tasks:[task('x','running',{agent:'a'}),task('y','running',{agent:'b'}),task('z','running')],crew:[agent('a'),agent('b'),agent('c',{enabled:false})],pool:{leases:[lease('x'),lease('y',{expires_epoch:s-1}),lease('z')]}},{features:[feature('F','in progress',{tasks:['x']})]})
   assert.equal(t.working,2);assert.deepEqual(t.agents.map(a=>[a.name,a.state]),[['Agent b','silent'],['Agent a','working'],['w-z','working'],['Agent c','off']])
   assert.equal(t.agents[1].job.feature,'Feature F');assert.deepEqual(t.features[0].agents,['Agent a'])},
+ 'ORB-4 every worker without an agent counts, not only the first'(){
+  const t=run({tasks:['x','y'].map(id=>task(id,'running')),crew:[agent('a')],pool:{leases:[lease('x'),lease('y')]}})
+  assert.equal(t.working,2);assert.deepEqual(t.agents.map(a=>a.name),['w-x','w-y','Agent a'])},
  'ORB-6 after a failed refresh nothing works and no count is known'(){
   const t=run({tasks:[task('x','running',{agent:'a'})],crew:[agent('a')],pool:{leases:[lease('x')]}},{features:[feature('F','in progress',{tasks:['x']})],lost:true})
   assert.equal(t.working,null);assert.equal(t.blocked,null);assert.equal(t.sure,false);assert.equal(t.agents[0].state,'unknown');assert.deepEqual(t.features[0].agents,[])},
@@ -65,6 +68,9 @@ const tests={
   assert.deepEqual([a('a').next,a('a').blocker,a('a').feature,a('a').event.text],['Hand in “Task x”',null,'Feature F','Took “Task x”']);assert.equal(a('b').decision.who,'decision');assert.equal(a('b').blocker,null);assert.deepEqual(a('b').event,{at:s-40,text:'Try 1 of “Task y” passed'})
   assert.deepEqual(a('c').blocker,{text:'claude: 3% left',who:'time',until:s+9});assert.equal(a('c').next,'Start “Task z” when it may');assert.equal(a('d').blocker.who,'owner');assert.equal(a('e').next,'Go on with “Task v”');assert.deepEqual([a('e').blocker.text,a('e').blocker.who],['“Task v”: The graphics memory of G is not confirmed free','owner'])
   const u=run({tasks:[task('x','running',{agent:'a'})],crew:[agent('a')],pool:{leases:[lease('x')]}},{lost:true}).agents[0];assert.deepEqual([u.state,u.next,u.blocker],['unknown','Unknown',null])},
+ 'ORB-5 a try is over when its worker handed it in, not when it began'(){
+  const t=run({tasks:[task('x','ready',{agent:'a'}),task('y','ready'),task('z','ready')],crew:[agent('a')],attempts:[{task:'x',number:1,agent:'a',outcome:'passed',recorded_at:s-900,duration_ms:600000},{task:'y',number:1,outcome:'passed',command:'adapter isolated',recorded_at:s-800,duration_ms:100000},{task:'z',number:1,outcome:'passed',command:'python -m unittest',recorded_at:s-600,duration_ms:500000}]})
+  assert.deepEqual(t.outcomes.map(x=>[x.id,s-x.at]),[['x',300],['z',600],['y',700]]);assert.equal(t.agents[0].last.ended,s-300)},
  'ORB-8 every topic has a place, and a name decides nothing'(){
   const topics=[{id:'finance',name:'Finance'},{id:'recipes',name:'Recipes'}],agents=run({tasks:[task('x','ready',{agent:'b'})],crew:[agent('finance'),agent('b',{topic:'finance'})]}).agents,say=(...f)=>group(agents,topics,...f).map(g=>[g.name,g.configured,g.agents.map(a=>a.id)])
   assert.deepEqual(say(),[['Finance',true,['b']],['Recipes',false,[]],['Unassigned',true,['finance']]]);assert.deepEqual(say({text:'TASK x'}),[['Finance',true,['b']]]);assert.deepEqual(say({state:'off'}),[]);assert.deepEqual(say({topic:'recipes'}),[['Recipes',false,[]]])},
