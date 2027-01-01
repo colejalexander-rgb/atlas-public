@@ -381,6 +381,10 @@ def change(req:Change,authorization:str|None=Header(None)):
         cells = [[path,read(files,path),new] for path,new in wanted]
         differ = [cell for cell in cells if not shape.same(cell[1],cell[2])]
         if not differ: return dict(changed=0)
+        if what in ("income","commitment"):
+            path = (SETTINGS,"runway","checkedOn")
+            if confirmed := read(files,path):
+                differ.append([path,confirmed,[]])
         # An account keeps every place, so that undo can tell an account that was here from one that waited for a type.
         if given.op!="account": cells = differ
         for path,_,new in cells: write(files,path,new)
