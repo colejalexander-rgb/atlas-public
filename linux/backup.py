@@ -24,9 +24,12 @@ KEEP = ("--keep-daily","7","--keep-weekly","4")
 MAX_HOURS = 48
 # Runs inside the container: a consistent copy of the live database, streamed out and not left behind.
 STREAM = """
-import os,sqlite3,sys,tempfile
+import contextlib,glob,os,sqlite3,sys,tempfile,time
 name=next((n for n in ('atlas.db','relay.db') if os.path.exists('/state/'+n)),'atlas.db')
-with tempfile.NamedTemporaryFile(dir='/state') as f:
+for old in glob.glob('/state/copying-*'):      # a copy that was cut off by a power cut. It is as large as the database
+    with contextlib.suppress(OSError):
+        if time.time()-os.path.getmtime(old)>3600: os.remove(old)
+with tempfile.NamedTemporaryFile(dir='/state',prefix='copying-') as f:
     a=sqlite3.connect('file:/state/'+name+'?mode=ro',uri=True); b=sqlite3.connect(f.name)
     a.backup(b); b.close(); sys.stdout.buffer.write(open(f.name,'rb').read())
 """
@@ -102,6 +105,8 @@ class Tool:
         self.held = open(self.state/"lock","w")
         try: fcntl.flock(self.held,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError: raise Problem("Another backup or restore test is already running")
+        # With the lock held, no run is under way. A working folder still here was left by one that was killed, with a whole copy in it.
+        for left in self.state.glob("work-*"): shutil.rmtree(left,ignore_errors=True)
 
     def password(self):
         p = Path(self.c["password_file"])
@@ -166,7 +171,8 @@ class Tool:
         now = stamp()
         try:
             self.ready()
-            with tempfile.TemporaryDirectory(dir=self.state) as d:
+            self.restic("unlock")      # only a lock left by a run that was cut off. It would stop every later one
+            with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
                 found = self.copy(Path(d)/DB)
                 if self.c.get("include"): found["files"],found["owners"] = self.extras(Path(d)/"extra")
                 (Path(d)/"facts.json").write_text(json.dumps(found))
@@ -200,7 +206,8 @@ class Tool:
         now = stamp()
         try:
             self.ready()
-            with tempfile.TemporaryDirectory(dir=self.state) as d:
+            self.restic("unlock")
+            with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
                 self.restic("check","-q","--read-data")
                 db,found,_ = self.newest(d)
                 self.reopen(db,Path(d)/"trial.db")
@@ -215,7 +222,7 @@ class Tool:
         folder = Path(str(dest)+"-folders")
         for p in (Path(dest),folder):
             if p.exists(): raise Problem(f"{p} already exists. Choose a new file")
-        with tempfile.TemporaryDirectory(dir=self.state) as d:
+        with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
             db,_,owners = self.newest(d)
             self.reopen(db,dest)
             said,made,extra = f"Restored to {dest}. Every identity in it is signed out",False,db.parent/"extra"
