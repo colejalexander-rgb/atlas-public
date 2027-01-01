@@ -33,7 +33,7 @@ MODULES = tuple("""
     push
     follow whatsnew
     advisors
-    owners tickets
+    owners tickets app_notes
     deliveries
     job_drafts
     """.split())
