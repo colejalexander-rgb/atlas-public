@@ -74,10 +74,4 @@
 
 **Known limits.** The way back is for programs that do not work, not for harmful ones: a merged updater can do on the computer whatever its user can. Containers and data stay at the new version when the files go back. Not yet tried on Windows.
 
-**Between a harmful merge and the computer,** once FREE files arrive by themselves. As read on 1 January 2027:
-
-- Stands: only the owner's account and the agents working through it merge. Main takes changes by pull request only, with no rewriting, and only after the portable, docker and browser checks passed. The updater takes only a commit whose own checks passed on main. Large changes get a second reader and a security read.
-- Does not stand: GitHub requires no approval, the reads are a rule that agents follow and nothing enforces, and the checks run as the merged version defines them.
-- Would strengthen it: keep updater.py waiting and free only the backup; or require the owner's approval on GitHub for install/ and .github/, which only works if agents merge with an account other than the owner's; or have the updater ask for a yes whenever .github/ or install/ changed.
-
-The owner decides this in plain words before v5 merges.
+The owner decides in plain words before v5 merges, as the freed files run on the computer as the owner.

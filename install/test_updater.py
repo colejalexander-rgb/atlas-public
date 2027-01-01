@@ -113,6 +113,12 @@ class Updater(Case):
         newer = self.commit("a","1"); self.turn(); self.assertEqual((new,[]),(self.runs()[0],self.atlas.did),"nothing starts before the new updater has looked at main")
         self.guard(); self.turn(700); self.assertFalse((self.home/"on-trial.json").exists()); self.assertEqual("backup",self.atlas.did[0])
         self.turn(4000); self.assertEqual(newer,self.runs()[0])
+    def test_the_way_back_is_there_from_before_the_files_change(self):
+        self.guard(); new = self.commit("install/updater.py","x")
+        with patch.object(self.atlas,"works",side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt): self.turn(700,may=True)
+        self.assertTrue((self.home/"on-trial.json").exists()); self.assertEqual(new,self.code.head())
+        for _ in range(guard.TRIES): guard.main(self.home)
+        self.assertEqual(self.first,self.code.head()); self.turn(); self.assertNotEqual("updated",(self.make().state.get("last") or {}).get("outcome"))
     def test_other_programs_wait_also_with_a_guard(self):
         for name in ("install/reporter.py","install/guard.py","linux/run.sh","atlas/loop.py","install/Updater.py"):
             self.assertEqual(["programs"],u.holds([name],True),name)

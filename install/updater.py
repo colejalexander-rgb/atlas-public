@@ -292,6 +292,8 @@ class Turn:
         found = self.beside("reverted.json")
         if found and self.state.get("reverted")!=found:
             self.state.put(reverted=found); self.finish("went-back",found["commit"],"check","the new updater did not report in",final=True)
+    def on_trial(self,old,new):
+        if self.guarded() and any(map(FREE.fullmatch,self.code.files(old,new))): write(self.state.folder/"on-trial.json",dict(root=str(self.code.root),old=old,new=new,since=now()))
     def confirm(self):
         """The first good turn of a new updater: it has looked at main, Atlas has answered it, and its backup works.
         Gives whether no version is on trial, as another update must not start while one is."""
@@ -396,9 +398,10 @@ class Turn:
         # opened: the new version may have written to the database, so going back needs the copy.
         self.note = dict(old=self.head,new=self.new,image=old,at=now(),name=f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}",stopped=False,opened=False,back=None,tries=0,counts={},loose=self.code.loose()); write(self.state.journal,self.note)
         self.state.put(began=now()); self.log(f"Replacing {self.head[:12]} by {self.new[:12]}")
+        self.on_trial(self.head,self.new)      # before the files change, so that a cut at any moment leaves the way back
         try: self.code.unlock(); self.code.git("merge","--quiet","--ff-only",self.new)
         except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
-            self.put_back(); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
+            self.put_back(); self.state.journal.unlink(); (self.state.folder/"on-trial.json").unlink(missing_ok=True); raise Failed("computer",str(e)[-300:])
         try:
             self.keep(stopped=True); self.atlas.compose("stop"); self.keep(counts=json.loads(self.atlas.volume_run(FREEZE,self.note["name"])))
             docker("tag",self.atlas.tag("next"),self.atlas.tag("latest")); self.keep(opened=True); self.atlas.up()
@@ -442,7 +445,7 @@ class Turn:
         if n.get("left"): return False
         docker("version")      # when Docker is not up yet this turn ends here and counts for nothing
         if 0<=now()-n.get("tried",0)<60*min(n["tries"],3 if n["opened"] else 30)-30: return None      # longer pauses, so that Atlas is not restarted every minute, yet all TRIES fit within FRESH
-        if n["opened"] and not n["back"]:
+        if n["opened"] and not n["back"] and self.code.head()==n["new"]:      # guard.py may have taken the files back
             good = False
             with contextlib.suppress(OSError,ValueError,KeyError,IndexError,RuntimeError,http.client.HTTPException,subprocess.SubprocessError):
                 self.atlas.up(); good = self.atlas.works(n["new"],n["counts"]) is None
@@ -464,8 +467,8 @@ class Turn:
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
         old = getattr(self,"note",{}).get("old")
         if outcome=="updated" and old:
-            (self.state.folder/"reverted.json").unlink(missing_ok=True)
-            if self.guarded() and any(map(FREE.fullmatch,self.code.files(old,commit))): write(self.state.folder/"on-trial.json",dict(root=str(self.code.root),old=old,new=commit,since=now()))
+            (self.state.folder/"reverted.json").unlink(missing_ok=True); self.on_trial(old,commit)      # the half hour counts from here
+        elif outcome in ("failed","went-back"): (self.state.folder/"on-trial.json").unlink(missing_ok=True)
 
 def options(argv):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
