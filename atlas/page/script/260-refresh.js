@@ -206,7 +206,7 @@ async function refresh(first){
  const ready=showTab(tab)
  signedIn(true);if(first)wm.textContent='Signed in to Atlas'
  if(can('owner')&&passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
- await Promise.all([loadUpdates(),loadSent(),ready])
+ await Promise.all([loadUpdates(),loadNews(),loadSent(),ready])
  if(old())return
  if(can('worker'))try{
   const w=await api('workers/status')

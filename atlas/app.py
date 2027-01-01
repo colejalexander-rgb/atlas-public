@@ -31,7 +31,7 @@ MODULES = tuple("""
     resale income auctions
     food
     push
-    follow
+    follow whatsnew
     advisors
     owners tickets
     deliveries

@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: proposed. Nothing is built.*
+*State: practice. Waits for the update on the desktop.*
 
 ## NEWS-01 v1
 

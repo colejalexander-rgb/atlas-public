@@ -1,0 +1,21 @@
+// NEWS-01. What is new since the owner last looked: once at the top of the page, and every entry under Settings.
+const newsBox=$('#whatsnew'),newsPast=el('div','')
+let newsAsked=false
+const newsNotes=e=>{const list=el('ul','');list.className='news';list.append(...e.notes.map(n=>{const li=el('li','');li.append(el('b',n.title),el('span',n.text));return li}));return list}
+function drawNews(d){
+ const open=d.entries.filter(e=>!e.closed)
+ newsPast.replaceChildren(...(d.entries.length?d.entries.flatMap(e=>[el('h4',dayOf(e.at_epoch*1000)),newsNotes(e)]):[el('p','Nothing yet.')]))
+ newsBox.hidden=!open.length
+ if(!open.length)return newsBox.replaceChildren()
+ const got=action('Got it',async()=>{const current=session,after=await api('whats-new/close',{upto:open[0].id},true);if(current===session)drawNews(after)})
+ newsBox.replaceChildren(el('h2','What’s new'),...open.map(newsNotes),got)
+}
+// Asked once for each sign-in. A version installed meanwhile reloads the page, which asks again.
+async function loadNews(){
+ const current=session
+ if(newsAsked||!overview.identity.scopes.includes('owner'))return
+ newsAsked=true
+ try{const d=await api('whats-new/look',{},true);if(current===session)drawNews(d)}
+ catch(e){if(current===session){newsAsked=false;newsPast.replaceChildren(el('p','What is new could not be read. '+e.message))}}
+}
+function forgetNews(){newsAsked=false;newsBox.hidden=true;newsBox.replaceChildren();newsPast.replaceChildren()}

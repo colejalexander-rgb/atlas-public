@@ -39,6 +39,7 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 
 ## Pull requests
 
+- A change Cole can see adds its note of what is new to `atlas/whats-new/` ([NEWS-01](docs/ai/specs/NEWS-01.md)).
 - One change each, from current main, with the template. Stack one on another only when it truly depends on it, and name that one.
 - Cole lets Claude and Codex merge their own once every check has passed on the final commit and it holds the current main. When main has moved, take it in and look again. Other assistants leave the merge to Cole. List anything skipped or blocked, with the exact reason.
 - Merge with **Create a merge commit**. Never squash or rebase, because the spec checker looks up commits. Never push to main.

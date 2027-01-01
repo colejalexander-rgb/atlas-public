@@ -22,7 +22,7 @@ STATES = {
     "planned":"agreed and not finished",
 }
 AREAS = {"Job Search":"JOB","Finance":"FIN SUBS","Other apps":"BURBLE GIG INCOME FOOD","Status, services and alerts":"SERV ALERT PAGE DASH","Home network":"NET",
-         "Backups and updates":"SAFE ONE UPDATE INSTALL HOME DESKTOP","The page and signing in":"ORBIT FRAME UI SIGN CHAT",
+         "Backups and updates":"SAFE ONE UPDATE NEWS INSTALL HOME DESKTOP","The page and signing in":"ORBIT FRAME UI SIGN CHAT",
          "Agents":"AGENT CREW LOOP MAP CHECK FUEL GIVE READ OWN BOX GATE PROOF TEAM LINE ADVISE OWNER POOL STICK","Development":"DEV DEPS ARCH REF SAFARI SPEED MEM DOCS"}
 # Agreed text that shares a page with other text has no page of its own to carry the line. Do not add to this list: a new spec gets its own file.
 SHARED = {
