@@ -171,7 +171,7 @@ class Tool:
         now = stamp()
         try:
             self.ready()
-            self.restic("unlock")      # only a lock left by a run that was cut off. It would stop every later one
+            self.unlock()
             with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
                 found = self.copy(Path(d)/DB)
                 if self.c.get("include"): found["files"],found["owners"] = self.extras(Path(d)/"extra")
@@ -202,11 +202,15 @@ class Tool:
         from recovery import check
         return check(src,dest)
 
+    def unlock(self):
+        """Clear only a lock left by a run that was cut off, which would stop every later step. If this fails, the step itself says why."""
+        with contextlib.suppress(Problem,OSError): self.restic("unlock")
+
     def drill(self):
         now = stamp()
         try:
             self.ready()
-            self.restic("unlock")
+            self.unlock()
             with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
                 self.restic("check","-q","--read-data")
                 db,found,_ = self.newest(d)
@@ -219,8 +223,7 @@ class Tool:
 
     def restore(self,dest):
         self.ready()
-        # A check that was cut off must not stand in the way of the restore. If this fails, reading the copy says why.
-        with contextlib.suppress(Problem,OSError): self.restic("unlock")
+        self.unlock()
         folder = Path(str(dest)+"-folders")
         for p in (Path(dest),folder):
             if p.exists(): raise Problem(f"{p} already exists. Choose a new file")
