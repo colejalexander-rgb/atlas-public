@@ -27,7 +27,7 @@ WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
 # What runs on the computer itself, outside the container: all of install/ and linux/, and these. test_updater.py fails when a
 # program there uses a file that is not here.
-PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|deliver|deliveries|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
+PROGRAMS = re.compile(r"tools/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|deliver|deliveries|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
 # The trial gets these as they are installed, because a start may clear rows by them. Without passkeys it ends every saved sign-in.
 # No key and no switch for a timed job: a trial must hold no secret and look for no work.
@@ -38,7 +38,7 @@ def program(path):
     one of these programs or of a module of Python's own. Windows does not tell big letters from small ones."""
     path = path.casefold(); top,_,rest = path.partition("/"); name = rest.split("/")[0].split(".")[0]
     if top in ("install","linux"): return not ASIDE.fullmatch(path)
-    if top not in ("atlas","process") or path.endswith(".md"): return bool(PROGRAMS.fullmatch(path))
+    if top not in ("atlas","tools") or path.endswith(".md"): return bool(PROGRAMS.fullmatch(path))
     return bool(PROGRAMS.fullmatch(path) or PROGRAMS.fullmatch(f"{top}/{name}.py")) or "__pycache__" in path or top=="atlas" and name in NAMES
 NAMES = {n.casefold() for n in ("loc",*sys.stdlib_module_names,*(p.stem for f in ("install","linux") for p in (ROOT/f).glob("*.py") if not p.name.startswith("test_")))}
 

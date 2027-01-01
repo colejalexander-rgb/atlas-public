@@ -274,9 +274,9 @@ class Running(unittest.TestCase):
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_a_design_goes_first_and_the_work_is_built_on_it(self):
         with tempfile.TemporaryDirectory() as d:
-            d = Path(d); repo = sample_work.make(d/"one"); (repo/"atlas").mkdir(); (repo/"process").mkdir(); shutil.copy(HERE/"test_design.py",repo/"atlas"); (repo/"process"/"keep").write_text("x"); isolated.git(repo,"add","."); isolated.git(repo,"commit","-qm","x"); at = "process/designs/ticket-1-design.md"
+            d = Path(d); repo = sample_work.make(d/"one"); (repo/"atlas").mkdir(); (repo/"docs").mkdir(); shutil.copy(HERE/"test_design.py",repo/"atlas"); (repo/"docs"/"keep").write_text("x"); isolated.git(repo,"add","."); isolated.git(repo,"commit","-qm","x"); at = "docs/ai/designs/ticket-1-design.md"
             seen = f"import unittest,followup\nclass T(unittest.TestCase):\n def test(self):\n  self.assertIn('# Pretend design',open('{at}').read()); s = []; followup.add(s,'a'); followup.add(s,'a'); self.assertEqual(s,['a'])\nunittest.main()"
-            (d/"projects.json").write_text(json.dumps({"one":{"from":str(repo),"folder":str(d/"copies"),"tests":{"unit":[sys.executable,"-B","-c",seen],"design":agents_home.ATLAS["tests"]["design"]},"protect":["process","atlas"]}})); (d/"words").write_text("Zebracorp\n"); (d/"atlas").mkdir(); serve = acceptance.serve
+            (d/"projects.json").write_text(json.dumps({"one":{"from":str(repo),"folder":str(d/"copies"),"tests":{"unit":[sys.executable,"-B","-c",seen],"design":agents_home.ATLAS["tests"]["design"]},"protect":["docs","atlas"]}})); (d/"words").write_text("Zebracorp\n"); (d/"atlas").mkdir(); serve = acceptance.serve
             with patch.object(acceptance,"serve",lambda folder,env,port=0:serve(folder,{**env,"ATLAS_PRIVATE_WORDS":str(d/"words")},port)): g = agents.Stage(d/"atlas")
             try:
                 with patch.dict(os.environ,ATLAS_PROJECTS=str(d/"projects.json")):

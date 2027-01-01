@@ -204,7 +204,7 @@ class Sent(Case):
         self.assertEqual([],self.sql("SELECT * FROM advisor_questions"))
     def test_ordinary_code_goes(self):
         here = Path(__file__).parent
-        for name in ("advisors.py","chatgpt.py","chat.py","core.py","loop.py","screen.py","worker_api.py","gate.py","compose.yaml","Dockerfile","index.html","../process/check.py","../SPEC.md","../GOALS.md"):
+        for name in ("advisors.py","chatgpt.py","chat.py","core.py","loop.py","screen.py","worker_api.py","gate.py","compose.yaml","Dockerfile","index.html","../tools/check.py","../docs/ai/SPEC.md","../docs/human/GOALS.md"):
             if (here/name).is_file(): self.assertIsNone(screen.strict((here/name).read_text(encoding="utf-8"),name),name)
         for text in ("token = given['token']","password: str = None","def f(token=None, key=''): pass","token = secrets.token_hex(8)","return dict(token=token,\n    key=key)","error = 'refresh_token'\nkind = 'client_secret'"): self.assertIsNone(screen.strict(text,"a.py"),text)
     def test_the_strict_look_is_quick(self):

@@ -102,6 +102,10 @@ class Projects(unittest.TestCase):
         second,new = here.refresh("sample"); self.assertTrue(new); self.assertNotEqual(second.copy,first.copy); self.assertEqual(here.commit(second.copy),start); self.assertEqual(here.refresh("sample")[0].copy,second.copy)
         self.put(protect=["gone.py"])
         with self.assertRaisesRegex(here.Unknown,"protects nothing"): here.refresh("sample")
+        # The list is newer than the copy, and the refresh failed. What the copy has in place of gone.py is protected by nothing, so no job starts.
+        said = json.loads(self.file.read_text()); said["sample"]["copy"] = str(second.copy); self.file.write_text(json.dumps(said))
+        with self.assertRaisesRegex(here.Unknown,"it has no gone.py"): here.find("sample","unit")
+        said["sample"]["protect"] = self.row["protect"]; self.file.write_text(json.dumps(said)); self.assertEqual(second.copy,here.find("sample","unit")[0].copy)
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_the_person_says_what_a_test_prints(self):
         sample_work.make(self.d/"source"); self.put(proof={"unit":{"says":"^([0-9]+) checks$","least":3}}); here.refresh("sample"); self.assertEqual({"says":"^([0-9]+) checks$","least":3},here.find("sample","unit")[2])

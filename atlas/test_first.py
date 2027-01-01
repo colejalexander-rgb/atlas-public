@@ -58,7 +58,7 @@ class Passing(Case):
         self.assertEqual("accepted",self.review()["status"]); self.assertEqual([],self.t("ticket-7")["blocked_by"]); self.finish("ticket-7",exit_code=0); self.assertEqual("review",self.review("ticket-7")["status"])
     def test_what_never_passes_on(self):
         self.job(); self.finish(); self.assertEqual("failed",self.review(verdict="changes")["status"])
-        for id,allowed,more in (("a-tests",False,{}),("b-design",True,dict(output="process/designs/b-design.md")),("c",True,dict(output=None)),("d-tests",True,dict(output="atlas/test_core.py"))):
+        for id,allowed,more in (("a-tests",False,{}),("b-design",True,dict(output="docs/ai/designs/b-design.md")),("c",True,dict(output=None)),("d-tests",True,dict(output="atlas/test_core.py"))):
             with self.subTest(id): self.job(id,allowed,**more); self.finish(id,exit_code=int(isolated.first(self.t(id)) is not None)); self.assertEqual("review",self.review(id)["status"])
         self.job("e-tests"); self.ok("t","tasks/e-tests/attempt",revision=1,provider="script",outcome="passed",evidence="typed in",command="c"); self.assertEqual("review",self.review("e-tests",commit=None)["status"])
     def test_atlas_looks_at_the_files_itself(self):
@@ -107,8 +107,8 @@ class Line(unittest.TestCase):
     def test_from_the_design_to_the_work(self):
         """The whole way with the pretend AI: a design that the owner accepts, tests that pass on by themselves, and work that has to pass them."""
         with tempfile.TemporaryDirectory() as d:
-            d = Path(d); repo = sample_work.make(d/"one"); (repo/"atlas").mkdir(); shutil.copy(HERE/"test_design.py",repo/"atlas"); (repo/"process").mkdir(); (repo/"process"/"keep").write_text("x"); isolated.git(repo,"add","."); isolated.git(repo,"commit","-qm","x")
-            (d/"projects.json").write_text(json.dumps({"one":{"from":str(repo),"folder":str(d/"copies"),"tests":{"unit":[sys.executable,"-B","test_followup.py"],**{k:agents_home.ATLAS["tests"][k] for k in ("design","ticket")}},"protect":["process","atlas","test_followup.py"]}})); (d/"words").write_text("Zebracorp\n")
+            d = Path(d); repo = sample_work.make(d/"one"); (repo/"atlas").mkdir(); shutil.copy(HERE/"test_design.py",repo/"atlas"); (repo/"docs").mkdir(); (repo/"docs"/"keep").write_text("x"); isolated.git(repo,"add","."); isolated.git(repo,"commit","-qm","x")
+            (d/"projects.json").write_text(json.dumps({"one":{"from":str(repo),"folder":str(d/"copies"),"tests":{"unit":[sys.executable,"-B","test_followup.py"],**{k:agents_home.ATLAS["tests"][k] for k in ("design","ticket")}},"protect":["docs","atlas","test_followup.py"]}})); (d/"words").write_text("Zebracorp\n")
             with mock.patch.dict(os.environ,ATLAS_PROJECTS=str(d/"projects.json")), stage(d/"atlas",ATLAS_PRIVATE_WORDS=str(d/"words")) as g:
                 agents.projects_here.refresh("one"); copy = agents.projects_here.find("one","unit")[0].copy
                 g.s.ok("providers/codex/switch",dict(revision=1,enabled=True))

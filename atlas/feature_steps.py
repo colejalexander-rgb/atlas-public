@@ -2,7 +2,7 @@
 
 Who acts comes from the credential. The implementer uses the task scope, the reviewer the review scope, and only the
 owner agrees scope, settles deviations and decides. This Atlas is a simulation, so it records no live evidence and no
-release: those go in the record for process/check.py --release.
+release: those go in the record for tools/check.py --release.
 """
 from typing import Annotated, Literal
 from fastapi import APIRouter, Header
@@ -23,7 +23,7 @@ class Agreement(Rev):
     request:Text
     scope:Text
     exclusions:Text
-    spec:str=Field(max_length=120,pattern=r'^(process/specs/[A-Za-z0-9_-]+\.md|SPEC\.md#[a-z0-9-]+)$')
+    spec:str=Field(max_length=120,pattern=r'^((docs/ai|process)/specs/[A-Za-z0-9_-]+\.md|(docs/ai/)?SPEC\.md#[a-z0-9-]+)$')
     baseline:str=Field(pattern=r'^[0-9a-f]{12,64}$')
     criteria:dict[Name,Text]=Field(min_length=1,max_length=20)
     tasks:list[Name]=Field(min_length=1,max_length=20)
@@ -105,7 +105,7 @@ def commit(id:str,req:Work,authorization:str|None=Header(None)):
 def check(id:str,req:Check,authorization:str|None=Header(None)):
     def work(c,actor,history,r,given):
         if given["criterion"] not in r["criteria"]: fail(409,"This criterion is not in the agreed spec")
-        if given["environment"]=="live": fail(409,"This Atlas is a simulation. Keep live evidence in the record for process/check.py --release")
+        if given["environment"]=="live": fail(409,"This Atlas is a simulation. Keep live evidence in the record for tools/check.py --release")
     return step("task","check",id,req,authorization,work)
 @router.post("/{id}/deviation")
 def deviate(id:str,req:Deviation,authorization:str|None=Header(None)):

@@ -89,7 +89,7 @@ def plain(text): return " ".join(re.sub(r"[\W_]+"," ",bare(text)).split())
 def glued(text): return plain(text).replace(" ","")
 GLUED = 5             # from this many letters on, a private word counts inside other words too
 def words():
-    """The private list, one word or phrase a line, or None when it cannot be relied on. process/private.py reads the same file."""
+    """The private list, one word or phrase a line, or None when it cannot be relied on. tools/private.py reads the same file."""
     try: found = [plain(x) for x in Path(setting("PRIVATE_WORDS")).read_text(encoding="utf-8-sig").splitlines() if x.strip() and not x.startswith("#")]
     except (OSError,ValueError): return None
     return found if found and all(found) else None

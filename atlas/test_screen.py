@@ -33,7 +33,7 @@ class Screen(unittest.TestCase):
     def test_ordinary_notes_pass(self):
         self.kept("token_count=1234567","Token_usage: 120000","secret_scan: passed all","password is changed!","The password is **changed**.","fresh_tokens: 1200000","output_tokens=1,200,000","Tokens: 120k/month","tokens: unknown","fresh_tokens=1200,cached_tokens=300,output_tokens=50","read -p 'Password: ' P && unset P",
             "Secrets: none are stored","passwords: rotated 2027-01-04","password_manager: Bitwarden","token_type: bearer","The token is 43-character text","The token is SHA-256 hashed","The token is read-only","| token | stored in the manager |",
-            "| Token | Password |\n| --- | --- |","| token | process/specs/JOB-02.md |","| token | JOB-0002 |","first_pass: complete","bypass: disabled","PASS: 26 tests","BYPASS=disabled","Status pass: verify.py","Token handling is tested","PWD=/home/user1/atlas")
+            "| Token | Password |\n| --- | --- |","| token | docs/ai/specs/JOB-02.md |","| token | JOB-0002 |","first_pass: complete","bypass: disabled","PASS: 26 tests","BYPASS=disabled","Status pass: verify.py","Token handling is tested","PWD=/home/user1/atlas")
     def test_long_names_that_are_not_secrets_pass(self):
         self.kept("7a3bafe"+"0c"*17,"0a1b2c3d"*8,("0a1b2c3d"*8).upper(),"sha256:"+"0a1b2c3d"*8,"commit 7a3bafe"+"0c"*17,
             f"https://docs.google.com/document/d/{DOC}/edit",f"[Handoff](https://drive.google.com/file/d/{DOC}/view)",f"https://drive.google.com/open?id={DOC}",f"docs.google.com/document/d/{DOC}/edit",

@@ -119,10 +119,12 @@ def clash(a,b):
     if not a or not b: return False
     a,b = a.lower()+"/",b.lower()+"/"
     return a.startswith(b) or b.startswith(a)
-DESIGN = "process/designs/{}.md"      # the one file that a design job writes, by its own ID (LINE-02)
+DESIGN = "docs/ai/designs/{}.md"      # the one file that a design job writes, by its own ID (LINE-02)
+EARLIER = "process/designs/{}.md"     # where it lay until 31 December 2026. A job that was given before then keeps to it
+def designs(id): return DESIGN.format(id),EARLIER.format(id)
 def design(job):
     """That file, if this job is one that writes a design, or None."""
-    at = DESIGN.format(job["id"]); return at if job.get("output")==at else None
+    return next((at for at in designs(job["id"]) if job.get("output")==at),None)
 TESTS = "atlas/test_{}.py"      # the one file of a job that writes a ticket's tests before the work (LINE-03)
 def tests_at(id): return TESTS.format(re.sub("[^a-z0-9]","_",id.lower().removesuffix("-tests"))) if id.endswith("-tests") else None
 def first(job):
@@ -338,11 +340,11 @@ def build_on(tree,given,folder,lease=None,first=False):
     The worker's own change is then measured from there, so it never claims somebody else's work."""
     if not given["workflow"]: return None
     done,head = merged(tree,given["inputs"]),git(tree,"rev-parse","HEAD").strip(); stem = str(given.get("task")).removesuffix("-tests")
-    files = {stem+"-design":("design",DESIGN.format(stem+"-design")),**({stem+"-tests":("tests",tests_at(stem+"-tests"))} if first else {})}      # what this job cannot do without. first: a ticket's tests are among it
+    files = {stem+"-design":("design",designs(stem+"-design")),**({stem+"-tests":("tests",(tests_at(stem+"-tests"),))} if first else {})}      # what this job cannot do without. first: a ticket's tests are among it
     with plain(tree,folder) as g:
         g("read-tree",head)
         for i in given["inputs"]:
-            if i["diff"] is None and i["task"] in files and git(tree,"cat-file","-t",f"{head}:{files[i['task']][1]}",check=False).strip()!="blob": raise Unfit(f"The {files[i['task']][0]} {i['task']} was recorded by hand, so there is no file to build from")
+            if i["diff"] is None and i["task"] in files and not any(git(tree,"cat-file","-t",f"{head}:{at}",check=False).strip()=="blob" for at in files[i["task"]][1]): raise Unfit(f"The {files[i['task']][0]} {i['task']} was recorded by hand, so there is no file to build from")
             if i["diff"] is None: continue      # recorded by hand, so there is only its acceptance. work() says so in the log
             if known := there(tree,i["base"]) and there(tree,i["commit"]): accepted(tree,i,lease)
             if i["task"] in done: continue      # left_out() names it
