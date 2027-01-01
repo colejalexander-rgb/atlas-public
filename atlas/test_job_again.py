@@ -13,7 +13,7 @@ new = lambda n,of,**more:many(n,**{**dict(duplicate_of=id(of),first_seen=at(20),
 class Again(ApiCase):
     begin,send,finish,about,decide,undo = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide","undo"))
     def hold(self,*postings,**records): self.send(dict(records,postings=[p for some in postings for p in some])); self.finish()
-    def day(self): return self.get("owner",days.TODAY+"&goal=50")
+    def day(self): return self.get("owner",days.TODAY+"&size=50")
     def picks(self): return [int(p["id"],16) for p in self.day()["picks"]]
     def row(self,n): return self.get("owner","job-search/postings/"+id(n))["shown"]
     def test_which_one_is_offered(self):

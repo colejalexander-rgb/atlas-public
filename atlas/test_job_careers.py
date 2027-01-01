@@ -71,6 +71,11 @@ class Careers(jobs.Fetching):
         self.assertEqual(dict(ats="careers",url="https://jobs.other.invalid"),job_places.at_link("https://jobs.other.invalid/us/en/search?x=1")[0])
         self.assertEqual(dict(ats="careers",url=BASE+"/us/en/jobs/xml/?rss=true"),job_places.at_link(BASE+"/us/en/jobs/xml/?rss=true")[0])
         with self.assertRaises(Exception): job_places.at_link("https://www.seedworks.invalid/careers")
+    def test_a_page_without_that_data(self):
+        """CAREERS-4."""
+        self.sitemap(); own = dict(data=dict(job=dict(title="Seed Packer",city="Exampleton",state="Ohio",country="United States of America",postedDate="2026-12-29T00:00:00.000+0000",description="<p>Pack seeds.</p>")))
+        self.web["/us/en/job/R100/Seed-Packer"] = '<script type="application/ld+json"></script><script>phApp.ddo = {"jobDetail":{"status":200},"x":{"jobDetail":'+json.dumps(own)+"}};</script>"
+        self.ready(self.lists()); self.went(); self.assertEqual("Exampleton, Ohio",self.held()[HOST+":R100"]["location"])
     def test_places_of_a_page(self):
         """CAREERS-4."""
         self.sitemap(); self.web["/us/en/job/R100/Seed-Packer"] = page(jobLocation=[],jobLocationType="TELECOMMUTE",applicantLocationRequirements={"@type":"State","name":"Ohio"},

@@ -1,19 +1,19 @@
-"""What Job Search asks of the owner today (JOB-12): a few postings to decide about, the next steps, and where each application stands.
+"""What Job Search asks of the owner today (JOB-12): the postings to decide about, best first, the next steps, and where each application stands.
 
 It only reads what job_store.py keeps and stores nothing, so what it leaves out of the picks is still in the list.
 """
 import json
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Header, Query
 import core, job_decisions, job_list, job_store
 from adapters.jobsearch import gate
-from adapters.jobsearch.posting import company_key
 from core import authenticate, fail, store
 from job_records import Moment
 from job_store import SENT, lead, words_of
 
 router = APIRouter(prefix="/v1/job-search")
-GOAL,LEARNS,QUIET,SOON,SAME_WORK = 5,90,7,7,3        # picks a day, days a reason counts, days without an answer, days ahead, refusals of one kind
+PAGE,LEARNS,QUIET,SOON,SAME_WORK = 25,90,7,7,3        # picks read at a time, days a reason counts, days without an answer, days ahead, refusals of one kind
 OPEN = SENT[:4]
 ANSWERS = ("recruiter_screen","interview","offer","rejected")     # as in JOB-01
 
@@ -78,22 +78,18 @@ def beyond(p,r,s):
     # As at a fetch: "senior" is let through only in the owner's own kinds of work, where the posting is known to ask for few years.
     out,senior = gate.title_exclusion(p["title"],s)
     if out or senior and (r["family"]=="adjacent" or r["yoe"] is None or r["yoe"]>s["titles"]["senior_max_years"]): return "limit_title"
-def candidates(c,every,known,own):
-    against,left,found = lessons(c,known),{},[]
+def sift(c,every,known,own):
+    """(the postings to decide about in their order, [(posting, why it is left out)])."""
+    against,left,found = lessons(c,known),[],[]
     for p in every:
         if not worth(p): continue
-        if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left[why] = left.get(why,0)+1
+        if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left.append((p,why))
         else: found.append(p)
     found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); found.sort(key=lambda p:(not p["local"],p["verdict"]=="apply",p["rank"]),reverse=True)      # local jobs last (JOB-22)
     return found,left
-def few(found,most):
-    """The best of each employer. A posting without an employer's name stands for itself."""
-    seen,few = set(),[]
-    for p in found:
-        if len(few)>=most: break
-        key = company_key(p["company"]) or p["id"]
-        if key not in seen: seen.add(key); few.append(p)
-    return few
+def candidates(c,every,known,own):
+    """(the postings to decide about, how many each reason leaves out)."""
+    found,left = sift(c,every,known,own); return found,dict(Counter(why for _,why in left))
 
 def stages(c,row):
     """What is known of one application, in order. sure is False for a day that only says when the older app last changed it."""
@@ -146,24 +142,25 @@ def own_day(day,since):
     """Refuse a day that cannot be today where the owner is."""
     if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
 @router.get("/day")
-def the_day(day:date,since:Moment,goal:int=Query(GOAL,ge=1,le=1000),authorization:str|None=Header(None)):
+def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=Query(PAGE,ge=1,le=1000),authorization:str|None=Header(None)):
     """day is the owner's own date and since the moment it began, because Atlas does not know where the owner is.
-    goal is how many to decide about today. For five more, the page asks for five above what is decided."""
+    start and size name a part of the one list (JOB-27). A later part comes without the rest of the page."""
     with store(False) as c:
         authenticate(c,authorization,"owner")
         own_day(day,since)
         every,known = job_list.shown(c),facts(c)
         _,own,problem = job_store.saved(c); own = own or {}
-        found,left = candidates(c,every,known,own); decided = decided_since(c,since)
-        picks,hiding = [],job_decisions.hidings(c)
-        for p in few(found,max(0,goal-decided)):
+        found,left = candidates(c,every,known,own); 
+        part,marks = job_list.part_of(found,start,size); picks,hiding = [],job_decisions.hidings(c)
+        for p in part:
             r = known[p["id"]]
             picks.append(dict(job_list.reasons(c,p),version=job_decisions.standing(c,p,hiding)["version"],new=p["first_seen"]>=since,yearly=paid(r),years=r["yoe"],mode=r["work_mode"],
                 commute=r["near_min"] if p["local"] else r["commute_min"],have=words_of(r["kw_hits"]),missing=words_of(r["kw_missing"]),compared=r["kw_missing"] is not None))
-        applied,saved = standings(c,every,day,since)
+        if start: return dict(picks=picks,waiting=len(found),**marks)
+        decided = decided_since(c,since); applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])
         last = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),goal=goal,decided=decided,picks=picks,waiting=len(found),left_out=left,problem=problem,
+        return dict(held=len(every),decided=decided,picks=picks,waiting=len(found),**marks,left_out=left,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
             way=dict(found=len(every),worth=len(found)+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
             steps=steps([a for a in applied if a["open"]]+saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))

@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: built. Waits for the independent review, the update and the sites on the owner's list.*
+*State: development. Waits for the independent review, the update and the sites on the owner's list.*
 
 ## JOB-29 v1
 
@@ -17,7 +17,7 @@
 1. CAREERS-1. The list. Atlas reads robots.txt, then the feed that the link names, or the sitemaps that robots.txt names, or `/sitemap.xml`, all on the same host.
 2. CAREERS-2. Rules. What robots.txt does not allow for Atlas is not asked. Its pause between requests is kept, and a site that asks for more than 15 seconds is not read.
 3. CAREERS-3. Only what fits. A job is judged first by the title in its address or feed. Only then is its page read, the newest first and within the limits of a run.
-4. CAREERS-4. A job's page. The title, places, day, pay and text come from the schema.org JobPosting data on it. A page without that is left out and counted.
+4. CAREERS-4. A job's page. The title, places, day, pay and text come from the schema.org JobPosting data on it, or, where a site built by Phenom leaves that out, from the job data the page holds for itself. A page with neither is left out and counted.
 5. CAREERS-5. A feed holds whole postings, so no page is read.
 6. CAREERS-6. A refusal. After a 401, a 403 or a check Atlas leaves that host alone for 30 days and says so.
 7. CAREERS-7. Only a public https site, with no redirect, port or address inside the home.

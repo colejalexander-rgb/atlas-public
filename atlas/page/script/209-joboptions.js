@@ -60,6 +60,7 @@ async function loadOptions(k){
  const typed=Object.keys(opt.parts).filter(j=>!late.some(([l])=>l===j)&&optTyped(j))
  optHeld(d);for(const k of Object.keys(opt.parts)){if(!typed.includes(k))fillOption(k,late.some(([l])=>l===k));else optButtons(k)}
  for(const [j,before] of late)optSay(j,before?'Your earlier press was saved after all.':'Your earlier press was kept after all.')
+ lookWanted()
 }
 function optAlone(p,...n){const held=p.box.contains(document.activeElement);p.box.replaceChildren(...n);if(held&&document.activeElement===document.body)jobFocus()}
 // Drawn again only when it says something new, so that the keyboard stays where it is.

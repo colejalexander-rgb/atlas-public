@@ -1,6 +1,6 @@
 # Typed balances and another income
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: practice. Waits for the update on the desktop.*
 

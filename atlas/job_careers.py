@@ -8,7 +8,7 @@ form (schema.org JobPosting), so no page needs a reader of its own.
 The host is the owner's to name. Everything stays on it: no other host, no redirect, no cookies, and only a public address.
 A site that refuses Atlas is left alone for 30 days. Atlas does not try to get past a check.
 """
-import html, re, urllib.parse
+import html, json, re, urllib.parse
 import job_sites as sites, job_sources as sources
 from job_sites import PAGE, a_year, line, pieces, posting_data, rest
 from job_sources import mode, moment, number, plain, word
@@ -153,8 +153,20 @@ def spot(place):
     if not isinstance(a,dict): return word(a).strip()
     country = said(a.get("addressCountry"))
     return ", ".join(dict.fromkeys(filter(None,(said(a.get("addressLocality")),said(a.get("addressRegion")),"" if re.fullmatch(r"(?i)us|usa|united states( of america)?",country) else country))))
+def own_data(text):
+    """The same of one kind of site (Phenom) that gives no such data on some pages, out of the page's own."""
+    for m in list(re.finditer(r'"jobDetail"\s*:\s*(?=\{)',text))[:5]:
+        try: j = json.JSONDecoder(strict=False).raw_decode(text,m.end())[0]["data"]["job"]
+        except (ValueError,TypeError,LookupError,RecursionError): continue
+        if isinstance(j,dict) and word(j.get("title")) and word(j.get("description")):
+            return dict(title=j["title"],description=j["description"],datePosted=j.get("postedDate") or j.get("dateCreated"),
+                jobLocation=dict(address=dict(addressLocality=j.get("city"),addressRegion=j.get("state"),addressCountry=j.get("country"))))
+    raise ValueError
 def careers_full(job,at,web):
-    d = posting_data(ask(web,at)); away = any(word(x).upper()=="TELECOMMUTE" for x in many(d.get("jobLocationType")))
+    text = ask(web,at)
+    try: d = posting_data(text)
+    except ValueError: d = own_data(text)
+    away = any(word(x).upper()=="TELECOMMUTE" for x in many(d.get("jobLocationType")))
     where = [spot(p) for p in many(d.get("jobLocation"))]
     if away and not any(where): where = ["Remote, "+s for x in many(d.get("applicantLocationRequirements")) if (s := said(x))] or ["Remote"]
     pay = d.get("baseSalary"); pay = pay if isinstance(pay,dict) and word(pay.get("currency") or "USD").upper()=="USD" else {}

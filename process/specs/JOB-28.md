@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: built. Off until the owner has a key. Waits for the independent review and the update.*
+*State: off. Waits for the independent review, the update and the owner's key.*
 
 ## JOB-28 v1
 
