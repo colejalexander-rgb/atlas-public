@@ -54,6 +54,11 @@ class Talks(ApiCase):
         """TALK-9."""
         self.applied(1,2); self.save(1,[],offer(answer_by=self.day(2))); self.save(1,[],offer(accepted=True)); self.assertEqual(("offer","First day",None),self.stands(1)); at = lambda:[x["kind"] for x in self.today()["steps"] if x["id"]==id(1)]; self.assertEqual([],at())
         self.assertEqual([],self.page(2)["others"]); self.save(1,[],offer(accepted=True,start=self.day(3))); self.assertEqual(("First day",self.day(3)),self.stands(1)[1:]); self.assertEqual(["soon"],at()); self.clock += 5*86400; self.assertEqual([],at()); self.save(1,[],offer()); self.assertEqual(("Answer the offer",None),self.stands(1)[1:])
+    def test_due_on_the_page_today(self):
+        """TALK-3 and 9. The page Today of Atlas says the same as the one of Job Search."""
+        due = lambda:[(int(d["id"],16),d["next_action"],d["days"],d["after"]) for d in self.get("owner",f"job-search/due?day={self.day()}")["due"]]
+        self.applied(1,2); self.save(1,[],offer(accepted=True,start=self.day(1))); self.save(2,[talk(self.day(1))]); self.assertEqual([(1,"First day",1,False),(2,"Interview at 10:00 AM",1,False)],due())
+        self.clock += 2*86400; self.assertEqual([(2,"Say how your interview went",-1,True)],due()); self.decide(2,next_action="Call Ms Fern"); self.assertEqual([(2,"Call Ms Fern",-1,False)],due(),"The owner's own step can be late")
     def test_only_an_application(self):
         self.hold(postings=many(1,2)); self.decide(1,status="shortlisted"); self.assertIn("applied first",self.save(1,[talk(self.day(3))],code=409)["detail"]); self.save(2,[talk(self.day(3))],code=409)
         self.decide(1,status="applied"); self.decide(1,status="rejected",next_action="",next_action_at=""); self.save(1,[talk(self.day(3))]); self.assertEqual(("rejected",None,None),self.stands(1)); self.get("owner",f"job-search/talks/postings/nothing?day={self.day()}",404)

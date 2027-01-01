@@ -13,7 +13,7 @@ import core, job_industry, job_records
 from adapters.jobsearch import local as near, rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
-from job_list import SORTS, arrange, is_weak, lines, of_industry, of_role, role_names, role_words, listed, part_of, reasons, set_aside, shown
+from job_list import SORTS, arrange, is_weak, lines, of_industry, of_role, role_names, role_words, listed, part_of, reasons, set_aside, shown, talked
 from job_records import KINDS, STATUSES
 from job_store import gone, rows, saved, words_of
 
@@ -60,17 +60,21 @@ def due(day:date,authorization:str|None=Header(None)):
     """The next steps that are late or due within a week of day, which is the owner's own date. For Today (ORB-5)."""
     with store(False) as c:
         authenticate(c,authorization,"owner")
-        rows = c.execute(f"""SELECT d.id,p.title,p.company,d.next_action,substr(d.next_action_at,1,10),p.active,p.link_status,s.absent FROM job_decisions d JOIN job_postings p ON p.id=d.id LEFT JOIN job_signs s ON s.id=d.id
+        rows = c.execute(f"""SELECT d.id,p.title,p.company,d.next_action,d.next_action_at,p.active,p.link_status,s.absent,
+                EXISTS(SELECT 1 FROM job_decisions o JOIN job_postings q ON q.id=o.id WHERE o.id<>d.id AND coalesce(q.duplicate_of,q.id)=coalesce(p.duplicate_of,p.id)) FROM job_decisions d JOIN job_postings p ON p.id=d.id LEFT JOIN job_signs s ON s.id=d.id
             WHERE d.status NOT IN ({','.join('?'*len(OVER))}) AND d.next_action_at<>'' ORDER BY 5,d.id""",OVER).fetchall()
-        found,again = [],None
-        for id,title,company,step,at,active,link,absent in rows:
+        found,again,about_step = [],None,talked(c)
+        for id,title,company,step,at,active,link,absent,rival in rows:
             # The older app let anything be typed as a date. One that is none has no place in a list by date.
-            try: left = (date.fromisoformat(at)-day).days
+            try: left = (date.fromisoformat(at[:10])-day).days
             except ValueError: continue
-            if left<=7 and (absent or not active or link in ("closed","broken")):      # the job may be listed again, and then the step is about that one (JOB-17)
+            talk,accepted = about_step(id,step,at); after = talk and left<0      # as under What to do next (JOB-18): an interview is over and not late,
+            if accepted and left<0: continue                                     # and once the first day has come nothing is left to do
+            if left<=7 and (rival or absent or not active or link in ("closed","broken")):      # the job may be listed again, and then the step is about that one (JOB-17)
                 again = again or {row["id"]:p for row,p in lines(c,shown(c))}
-                if p := again.get(id): id,title,company,active,link,absent = (p[k] for k in ("id","title","company","active","link_status","absent"))
-            if left<=7: found.append(dict(id=id,title=title,company=company,next_action=step,day=at,days=left,gone=gone(dict(active=active,link_status=link,absent=absent))))
+                if not (p := again.get(id)): continue      # the decision on the posting shown for it counts, as under What to do next
+                id,title,company,active,link,absent = (p[k] for k in ("id","title","company","active","link_status","absent"))
+            if left<=7: found.append(dict(id=id,title=title,company=company,next_action="Say how your interview went" if after else step,day=at[:10],days=left,after=after,gone=gone(dict(active=active,link_status=link,absent=absent))))
         return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,due=found)
 
 @router.get("/postings/{id}")

@@ -84,11 +84,22 @@ class Day(ApiCase):
         self.assertEqual((2,2,1),tuple(self.day()["way"][k] for k in ("applied","answered","offers")))
         for status in ("applied","interview","applied"): self.decide(5,status=status); self.clock += 60
         self.assertEqual([("applied",True),("interview",True),("applied",True)],line(5)); self.decide(6,status="interview"); self.decide(6,status="applied"); self.assertEqual([("interview",True),("applied",True)],line(6))
+    def test_a_stage_taken_back_is_not_counted(self):
+        """DAY-7. Applied again after an offer is how the owner corrects it, as in JOB-19. The line keeps what was said."""
+        self.hold(postings=many(1,2)); way = lambda:tuple(self.day()["way"][k] for k in ("applied","answered","offers"))
+        for status in ("applied","offer"): self.decide(1,status=status); self.clock += 60
+        self.assertEqual((1,1,1),way()); self.decide(1,status="applied"); self.assertEqual((1,0,0),way()); self.assertEqual(3,len(self.day()["applications"][0]["events"]))
+        self.clock += 60; self.decide(1,status="rejected"); self.assertEqual((1,1,0),way())
     def test_copies_of_one_job(self):
         """The list shows what is decided on the posting shown for the others. So does this."""
         copy = lambda n,of:one(n,company=f"Garden {of}",duplicate_of=id(of)); write = dict(next_action="Write",next_action_at="2026-12-20")
         self.hold(postings=many(1,2,3)+[copy(11,1),copy(12,2),copy(13,3)],decisions=[decided(1,status="passed"),decided(11),decided(2),decided(12,status="shortlisted",**write),decided(13,next_action="Call",next_action_at="20261229")])
         d = self.day(); self.assertIn((id(3),"2026-12-29",1),[(s["id"],s["next_day"],s["days"]) for s in d["steps"]],"A date without dashes comes out with them"); self.assertEqual({id(2),id(3)},{a["id"] for a in d["applications"]}); self.assertNotIn("Write",[s["next_action"] for s in d["steps"]])
+    def test_a_step_that_gave_way_is_not_due(self):
+        """The page Today of Atlas asks for the same steps. 1 was refused, and 11 repeats it. 2 and 12 were not listed at the same time."""
+        step = lambda n:decided(n,status="shortlisted",applied_at=None,next_action=f"Write {n}",next_action_at="2026-12-29")
+        self.hold(postings=many(1,2,3,last_seen="2026-12-27T10:00:00+00:00")+[one(11,company="Garden 1",duplicate_of=id(1),last_seen="2026-12-27T10:00:00+00:00"),one(12,company="Garden 2",duplicate_of=id(2),first_seen="2026-01-02T10:00:00+00:00",last_seen="2026-01-03T10:00:00+00:00",active=0)],decisions=[decided(1,status="passed"),step(11),decided(2,status="passed"),step(12),step(3)])
+        due = lambda:sorted(d["next_action"] for d in self.get("owner","job-search/due?day=2026-12-28")["due"]); self.assertEqual(["Write 12","Write 3"],due()); self.assertEqual(due(),sorted(s["next_action"] for s in self.day()["steps"]))
     def test_a_copy_of_a_copy_keeps_its_application(self):
         self.hold(postings=many(3)+[one(1,company="Garden 3",duplicate_of=id(3)),one(2,company="Garden 3",duplicate_of=id(1))],decisions=[decided(2)])
         self.assertEqual([id(2)],[a["id"] for a in self.day()["applications"]])
