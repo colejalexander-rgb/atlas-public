@@ -280,6 +280,14 @@ class Kept(ApiCase):
         self.decide(2,employer="show"); self.decide(3,employer="hide"); self.decide(2,employer="show"); self.assertTrue(self.about(3)["undo"]["later"]); self.assertIn("another posting",self.undo(3,409))
         self.undo(2); self.undo(3); self.undo(2); self.assertEqual([refusal(5,company="Sample Gardens")],self.page("passes"))
         self.decide(2,status="passed",reasons=["pay"]); ids = [p["id"] for p in self.page("passes")]; self.undo(2); self.decide(2,status="passed",reasons=["pay"]); self.assertEqual(1,len({p["id"] for p in self.page("passes")}&{*ids}),"An ID is not used twice")
+    def test_the_version_after_a_change_on_a_repeated_posting(self):
+        """DECIDE-9. Undoing the only decision can move which copy holds it. The version given back is the one read next."""
+        self.send(dict(postings=[one(1),one(2,duplicate_of=f"{1:012x}")])); self.finish()
+        saved = self.ok("owner","job-search/decide",request_id="save-repeat",posting=f"{2:012x}",version=self.about(2)["version"],change=json.dumps(dict(status="shortlisted")))
+        self.assertEqual(saved["version"],self.about(2)["version"])
+        about = self.about(1)
+        undone = self.ok("owner","job-search/undo",request_id="undo-repeat",posting=f"{1:012x}",version=about["version"])
+        self.assertEqual(undone["version"],self.about(1)["version"])
     def test_what_an_import_may_change(self):
         """DECIDE-4."""
         base = dict(postings=[one(n) for n in range(1,6)],decisions=[decided(1),decided(2),decided(3)],passes=[refusal(1,job_id=f"{4:012x}",reasons='["pay"]'),refusal(2)])
@@ -308,10 +316,15 @@ class Kept(ApiCase):
         """DECIDE-5."""
         self.send(dict(postings=[one(1),one(2)],decisions=[decided(1)])); self.finish(); old = self.about(1)["version"]
         body = dict(posting=f"{1:012x}",version=old,change=json.dumps(dict(note="Rang",day="2026-12-28")))
-        for _ in range(2): self.assertEqual(dict(changed=1),self.post("owner","job-search/decide",rid="same",**body).json())
+        receipt = self.post("owner","job-search/decide",rid="same",**body).json()
+        self.assertEqual(dict(changed=1,version=self.about(1)["version"]),receipt)
+        self.assertEqual(receipt,self.post("owner","job-search/decide",rid="same",**body).json())
+        self.assertEqual([('{"changed":1}',)],self.sql("SELECT result FROM audit WHERE action='job-search:decide'"))
         self.assertEqual(1,self.about(1)["decision"]["notes"].count("Rang")); self.assertIn("Nothing was saved",self.decide(1,409,version=old,status="offer")); self.assertIn("Nothing was saved",self.undo(1,409,version=old))
         seen = self.about(1)["version"]; body = dict(posting=f"{1:012x}",version=seen)
-        for _ in range(2): self.assertEqual(200,self.post("owner","job-search/undo",rid="back",**body).status_code)
+        undone = self.post("owner","job-search/undo",rid="back",**body).json()
+        self.assertEqual(dict(changed=1,version=self.about(1)["version"]),undone)
+        self.assertEqual(undone,self.post("owner","job-search/undo",rid="back",**body).json())
         self.assertNotEqual(old,self.about(1)["version"],"The same words after a change and its undo are another state"); self.assertEqual(409,self.post("owner","job-search/decide",posting=f"{1:012x}",version=old,change='{"status":"offer"}').status_code)
         self.assertEqual(self.about(1)["version"],next(r["version"] for r in self.ok("owner","job-search/find")["rows"] if r["id"]==f"{1:012x}"),"The row and the opened posting agree")
         seen = self.about(2)["version"]; self.decide(1,employer="hide"); self.decide(2,409,version=seen,status="applied")   # the employer was hidden meanwhile

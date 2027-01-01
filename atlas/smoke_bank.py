@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Done: the records are read once.
     send(url,"ledger/import",request_id="one",records=json.dumps(RECORDS)); bank.state = joined(); shows("Bank data from 11:14 AM today"); shows("Last sync: 2 accounts, 14 new, 3 changed, 1 removed.")
     view("Overview"); fin.get_by_text("Paper Shop").first.wait_for(); seen = len(bank.gets); page.wait_for_timeout(2600); expect(len(screens)==before+1 and len(bank.gets)==seen,f"after the sync: {len(screens)-before} reads of the records, {len(bank.gets)-seen} of the status")
-    expect("Atlas adds to these records from your bank." in fin.inner_text() and "does not update by itself" not in fin.inner_text(),"the line on where the records come from: "+fin.inner_text()[:300])
+    fin.get_by_text("Sources",exact=True).click(); expect("Atlas adds to these records from your bank." in fin.inner_text() and "does not update by itself" not in fin.inner_text(),"the line on where the records come from: "+fin.inner_text()[:300])
     view("Settings"); every("connected"); reached("Sync now","Disconnect")
     # A sync brings a row while something is typed in the search: the text and the keyboard stay.
     bank.sent.clear(); button("Sync now").click(); shows("Getting your bank data…"); expect(bank.sent[0][0]=="/sync" and button("Sync now").get_attribute("aria-disabled")=="true","the sync button")

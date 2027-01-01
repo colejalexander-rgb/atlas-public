@@ -1,4 +1,4 @@
-"""JOB-32 in Chromium: where each fact comes from, the counts that open, and a Today that starts with a job on a phone. Every record is made up."""
+"""JOB-32 in Chromium: where each fact comes from, the counts that open, and a Today that shows a job and a due follow-up on a phone. Every record is made up."""
 import json, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
@@ -24,20 +24,20 @@ RECORDS = dict(passes=[],locals=[],
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     context = b.new_context(viewport=dict(width=390,height=844),permissions=["clipboard-read","clipboard-write"]); page = context.new_page()
     errors = []; asked = []; page.on("pageerror",lambda e:errors.append(str(e))); page.on("request",lambda r:asked.append((r.method,r.url)))
-    box = page.locator("#jobday"); text = lambda:box.inner_text(); peek = box.locator(".jobpeek"); strip = box.locator(".jobstrip"); rows = box.locator(".jobline-pick")
+    box = page.locator("#jobday"); text = lambda:box.inner_text(); way = box.locator(".jobway"); rules = box.get_by_text("Search rules and results",exact=True); rows = box.locator(".jobline-pick")
     def says(words): got = comes(lambda:words in text(),True); expect(got,f"not said: {words}: {text()[:900]}")
     sign_in(page,url)
     given = kept.own(); given["pay"]["floor"] = 40000; given["titles"].update(exclude=[],exclude_unless_in_lane=[]); call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(given))
     call(url,"job-search/import",request_id="i1",import_id="a",as_of=at(0),parts=1,counts={k:len(v) for k,v in RECORDS.items()}); call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a")
     section(page,"Apps"); rows.first.wait_for()
 
-    # SHOW-3. On a phone one button holds the counts, the limits and what to do next, and the first job is on the screen.
-    first = rows.first.bounding_box(); expect(first["y"]+first["height"]<=844,f"SHOW-3 the first job is below the screen: {first}")
-    expect(peek.is_visible() and not strip.is_visible() and not box.locator(".joblooks").is_visible() and not box.locator(".jobnext").is_visible(),"SHOW-3 not folded")
-    expect(peek.bounding_box()["height"]<=72,f"SHOW-3 more than two lines: {peek.bounding_box()}")
-    expect("to do now" in peek.inner_text() and "warn" in peek.get_attribute("class"),"SHOW-3 a due follow-up is not noticeable: "+peek.inner_text())
+    # SHOW-3. On a phone the first job and the due follow-up are on the screen, and the counts and limits are one press away (JOB-23).
+    def above(n): r = n.bounding_box(); return bool(r) and r["y"]+r["height"]<=page.locator("#tabs").bounding_box()["y"]
+    expect(above(rows.first),f"SHOW-3 the first job is below the screen: {rows.first.bounding_box()}")
+    copy = box.get_by_role("button",name="Copy the note for Seed Packer 30",exact=True); expect(copy.is_visible() and above(copy),"SHOW-3 the due follow-up is not in sight")
+    expect(not way.is_visible() and rules.is_visible(),"SHOW-3 the counts are not folded")
     picture(page,"show-phone-folded")
-    peek.click(); expect(strip.is_visible() and box.locator(".jobnext").is_visible() and peek.get_attribute("aria-expanded")=="true","SHOW-3 it does not open")
+    rules.click(); expect(way.is_visible() and box.locator(".joblooks").is_visible(),"SHOW-3 it does not open")
 
     # SHOW-4. The note of a due follow-up, copied in one press. Nothing is sent.
     before = len(asked); box.get_by_role("button",name="Copy the note for Seed Packer 30",exact=True).click(); says("The note is copied. Atlas sends nothing.")
@@ -46,16 +46,16 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for width,theme in looks(page,(320,390,768,1440)):
         expect(not sideways(page),f"SHOW {width} {theme} scrolls sideways")
         for what,look in (("too small",SMALL),("cut off",CUT),("no name",NAMELESS)): found = page.evaluate(look); expect(not found or (what=="too small" and width>699),f"SHOW {width} {theme}: {what} {found[:5]}")
-        expect(peek.is_visible()==(width<700),f"SHOW-3 the button at {width}")
         picture(page,f"show-open-{width}-{theme}")
-    page.set_viewport_size(dict(width=390,height=844)); peek.click(); expect(not strip.is_visible(),"SHOW-3 it does not close")
+    page.set_viewport_size(dict(width=390,height=844)); rules.click(); expect(not way.is_visible(),"SHOW-3 it does not close")
 
     # SHOW-2. Each count opens the jobs behind it.
     def count(name):
         box.locator(".jobviews button",has_text="Today").click()
-        if not strip.is_visible(): peek.click()
+        if not way.is_visible(): rules.click()
         box.locator(".jobway button",has_text=name).click()
     count("held"); expect(comes(lambda:page.evaluate("jobs.view+' '+hunt.weak"),"all true")=="all true","SHOW-2 held")
+    box.locator(".jobviews button",has_text="Today").click(); box.get_by_role("button",name="Saved").click(); comes(lambda:page.evaluate("!!hunt.saved"),True); count("held"); expect(comes(lambda:page.evaluate("!!hunt.saved"),False) is False,"SHOW-2 held after Saved")
     count("worth a look"); aside = box.locator(".jobaside"); aside.wait_for(); expect(aside.evaluate("n=>n.open") and "under your lowest pay" in aside.inner_text(),"SHOW-2 the left-out jobs: "+aside.inner_text())
     count("applied"); says("4 applications are open"); expect(box.locator(".jobapp").count()==4,"SHOW-2 applied")
     count("answered"); says("2 applications were answered"); box.get_by_role("button",name="Show all applications",exact=True).click(); says("4 applications are open")
@@ -64,10 +64,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # SHOW-1. On the open job each fact says where it comes from.
     box.locator(".jobviews button",has_text="Today").click(); rows.first.wait_for()
     for title,pay in (("Greenhouse Coordinator","the job site’s own pay field"),("Seed Packer 2","the posting’s text")):
-        box.locator(".jobline-pick",has_text=title).click(); says("Pay is from "+pay+"."); says("The drive is to Exampleton, from your list of towns."); says("The years were read from “")
+        box.locator(".jobline-pick",has_text=title).click(); compare = box.get_by_text("Compare requirements",exact=True); (compare.click() if not box.locator(".jobcompare").evaluate("n=>n.open") else None); says("Pay is from "+pay+"."); says("The drive is to Exampleton, from your list of towns."); says("The years were read from “")
         picture(page,f"show-sources-{title.split()[0].lower()}")
         box.locator(".jobback").click()
-    page.set_viewport_size(dict(width=1440,height=900)); expect(strip.is_visible() and not peek.is_visible() and box.locator(".jobnext").is_visible(),"SHOW-3 a wide screen changed")
+    page.set_viewport_size(dict(width=1440,height=900)); expect(rules.is_visible() and copy.is_visible(),"SHOW-3 a wide screen")
     expect(not errors,f"errors: {errors}")
 
 if problems: raise SystemExit("\n".join(problems))

@@ -36,6 +36,11 @@ class Docs(unittest.TestCase):
     def test_good_documents_pass(self):
         self.assertEqual([],self.wrong("docs/ai/a.md","[x](LONG.md#what-is-next) [web](https://example.com/a/b.md) `[y](z)` atlas/page/a.js\n\n```\n[y](z) c/d.py\n```\n"))
 
+    def test_folder_links_use_forward_slashes(self):
+        self.put("atlas/page/scripts/app.js","")
+        said = self.wrong("docs/ai/a.md","[scripts](../../atlas/page/scripts/) [missing](../../atlas/page/missing/)")
+        self.assertEqual(["docs/ai/a.md links to ../../atlas/page/missing/, which is not there"],said)
+
     def test_a_lost_file_or_heading_is_named(self):
         self.assertIn("gone.md",self.wrong("docs/ai/a.md","[x](gone.md)")[0])
         self.assertIn("#gone",self.wrong("docs/ai/a.md","[x](LONG.md#gone)")[0])

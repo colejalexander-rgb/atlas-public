@@ -93,6 +93,58 @@ class Lab(ApiCase):
         with closing(lab.prices()) as db, db: db.execute("DELETE FROM files WHERE day>=?",(TODAY.isoformat(),)); db.execute("DELETE FROM trades WHERE day>=?",(TODAY.isoformat(),))
         self.read(TODAY+timedelta(63))
         self.assertLessEqual(set(rows),set(self.sql("SELECT rule,contract,gain FROM income_lab_predictions")))
+    def test_deadline_precedes_promotion_and_uses_unrounded_gain(self):
+        rule = "2|yes|0|ALL"
+        cutoff = date(2027, 2, 28)
+        self.on(cutoff + timedelta(1))
+        frozen = self.clock - 40 * 86400
+        trades = [
+            (rule, f"contract-{day}-{n}", (cutoff - timedelta(29-day)).isoformat(),
+             frozen + (day+10) * 86400, 3, 95 if n < 6 else -5)
+            for day in range(30) for n in range(100)
+        ]
+        with core.store() as db:
+            db.execute("INSERT INTO income_lab_rules(rule,stage,since,why) VALUES(?,?,?,?)",
+                       (rule, "live", frozen, ""))
+            db.executemany("INSERT INTO income_lab_predictions VALUES(?,?,?,?,?,?)", trades)
+        lab.follow({}, cutoff + timedelta(1))
+        self.assertEqual([("stopped",)], self.sql("SELECT stage FROM income_lab_rules"))
+        self.assertEqual([], self.asked)
+
+    def test_deadline_boundary_and_exact_average(self):
+        deadline = date(2027, 2, 28)
+        self.on(deadline + timedelta(1))
+        frozen = self.clock - 40 * 86400
+        trials = [
+            ("2|yes|0|ALL", "repeat", -1),
+            ("2|yes|0|UHAAA", "repeat", 0),
+            ("2|yes|0|UHBBB", "live", 1),
+        ]
+        with core.store() as db:
+            for rule,stage,delta in trials:
+                db.execute("INSERT INTO income_lab_rules(rule,stage,why,since,again) VALUES(?,?,?,?,?)",
+                           (rule,stage,"",frozen,frozen+1 if stage=="repeat" else None))
+                db.executemany("INSERT INTO income_lab_predictions VALUES(?,?,?,?,?,?)", [
+                    (rule,f"round-{n}",str(deadline-timedelta(n%30)),frozen+3600+n,3,2+(delta if n==0 else 0))
+                    for n in range(1000)
+                ])
+        # The rounded value would let this repeat reach the owner.
+        with core.store(False) as db:
+            self.assertEqual(2,lab.figures(db,trials[0][0],frozen)["mean"])
+        lab.follow({},deadline)
+        self.assertNotIn("Under 2 cents",self.sql("SELECT why FROM income_lab_rules WHERE rule='2|yes|0|ALL'")[0][0])
+        # Compare the following day with the same trial states and samples.
+        with core.store() as db:
+            db.executemany("UPDATE income_lab_rules SET stage=?,why='' WHERE rule=?", [(stage,rule) for rule,stage,_ in trials])
+        lab.follow({},deadline + timedelta(1))
+        states = {rule:(stage,why) for rule,stage,why in self.sql("SELECT rule,stage,why FROM income_lab_rules")}
+        self.assertIn("Under 2 cents",states[trials[0][0]][1]); self.assertEqual("stopped",states[trials[0][0]][0])
+        for rule,_,_ in trials[1:]:
+            self.assertNotIn("Under 2 cents",states[rule][1])
+        lab.follow({},deadline + timedelta(2))
+        self.assertEqual(3000,self.sql("SELECT count(*) FROM income_lab_predictions")[0][0])
+        self.assertEqual([],self.asked)
+
     def test_the_deadline_needs_trades(self):
         """A rule with nothing bought yet is not stopped by the date."""
         self.trades,self.results = market(150,.10); self.switch()

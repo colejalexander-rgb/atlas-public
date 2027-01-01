@@ -6,12 +6,16 @@
 .lookcount{justify-self:start}span.lookcount{color:var(--soft);min-height:44px;display:inline-flex;align-items:center}
 .looklist{margin-top:8px;padding-left:12px;border-left:2px solid var(--line)}.lookjob{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.lookjob:first-child{border-top:0}.lookjob>*{display:block;margin:0}.lookjob .post{padding:0;border:0;background:none}.lookjob .post:hover b{text-decoration:underline}.lookjob b{font-weight:500}
 .listend{min-height:1px;padding-top:4px}.listend p{margin:0;color:var(--soft)}.listend p:not(:empty){padding:10px 0}
-.jobsteps{max-height:330px;overflow-y:auto;overscroll-behavior:auto;scrollbar-width:thin}
+.jobsteps summary{min-height:44px;align-content:center;cursor:pointer}
 @media(max-width:359px){.looktiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:699px){.jobsteps{max-height:152px}}
+
 @container jobs (max-width:899px){.joblooks:has(~.jobdesk.one){display:none}}
 @media(max-width:1099px){#jobday:has(~div>#hunt.reading) .joblooks{display:none}}
 @container jobs (min-width:1000px){.looktiles{grid-template-columns:minmax(0,1fr) auto auto auto auto auto}}
 @container jobs (min-width:700px){#jobday .looktiles button{padding:8px 16px}.lookhead{grid-template-columns:minmax(0,1fr) auto 96px}.lookhead>div{grid-column:auto}.lookcount{justify-self:end}.lookhead>.lookcount:last-child{grid-column:2}}
 /* Beside a list that goes on, the open job stays in sight and scrolls by itself. */
 @container jobs (min-width:900px){.jobdesk.one>.jobpick,.jobdesk>.jobpick{position:sticky;top:calc(var(--bar,0px) + 12px);max-height:calc(100dvh - var(--bar,0px) - 24px);overflow-y:auto;scrollbar-width:thin}.jobdesk.bare .jobside>:first-child{order:2}}
+
+.jobstrip.compact{grid-template-columns:minmax(0,1fr);gap:0}@container jobs (min-width:900px){.jobstrip.compact>.jobgo{justify-content:flex-end}}
+.job-search-rules>summary{align-content:center}
+.job-search-rules .joblooks{margin-top:8px}

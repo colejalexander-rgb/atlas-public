@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in, unfold
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -49,18 +49,18 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call(url,"job-search/apply/answers",request_id="z",revision=2,answers=json.dumps(dict(answers=[dict(question="Why?",answer="Because")],note="Hello, {title} at {company} on {day}. {else}"))); page.evaluate("loadApply()"); comes(lambda:field("Follow-up note").input_value().startswith("Hello, Seed Packer 1 at Sample Gardens 1 on "),True); expect(field("Follow-up note").input_value().endswith("{else}"),"APPLY-5 the note: "+field("Follow-up note").input_value())
     box.get_by_text("The posting as it read when you applied",exact=True).click(); expect("Labelled trays" in box.locator("pre").inner_text(),"APPLY-4 the kept posting"); every("sent")
     # APPLY-5. The note as it was changed, and the next follow-up. A lost answer is asked, not guessed.
-    field("Follow-up note").fill("My own note"); page.route("**/job-search/decide",lambda r:r.abort()); ready(); press("I sent the note").click(); says("was not saved. Press again."); page.unroute("**/job-search/decide"); expect(field("Follow-up note").input_value()=="My own note","APPLY-9 the note is gone"); ready(); press("I sent the note").dblclick(delay=20); page.wait_for_timeout(500); says("Noted. The next follow-up is on"); press("I sent the note").click(); page.wait_for_timeout(300); expect(about(1)["decision"]["notes"].count("Sent a follow-up.")==1,"APPLY-6 a double press counts twice"); expect("Sent a follow-up." in about(1)["decision"]["notes"],"APPLY-5 the note: "+json.dumps(about(1)["decision"]))
+    field("Follow-up note").fill("My own note"); page.route("**/job-search/decide",lambda r:r.abort()); ready(); press("I sent the note").click(); says("Couldn’t confirm this change."); page.unroute("**/job-search/decide"); expect(field("Follow-up note").input_value()=="My own note","APPLY-9 the note is gone"); ready(); press("I sent the note").dblclick(delay=20); page.wait_for_timeout(500); says("Noted. The next follow-up is on"); press("I sent the note").click(); page.wait_for_timeout(300); expect(about(1)["decision"]["notes"].count("Sent a follow-up.")==1,"APPLY-6 a double press counts twice"); expect("Sent a follow-up." in about(1)["decision"]["notes"],"APPLY-5 the note: "+json.dumps(about(1)["decision"]))
     # Another answer is saved, and the note stays as it was typed. A press that was lost while another tab changed something else is not called saved.
     expect(field("Follow-up note").input_value().startswith("Hello, Seed"),"APPLY-5 the next note starts with the last one"); box.get_by_role("button",name="Copy the note").click(); says("The text is marked"); says("Noted. The next follow-up is on"); expect(press("Undo").count()==1,"copying takes Undo away")
     page.route("**/apply/postings/*",lambda r:r.abort()); page.evaluate("loadApply()"); says("Not read again."); expect("Noted." in text() and press("Undo").count()==1,"a lost reading takes Undo away"); page.unroute("**/apply/postings/*"); page.evaluate("loadApply()"); comes(lambda:"Not read again" in text(),False); expect("Not read again" not in text() and press("Undo").count()==1,"the words of a lost reading stay")
     field("Follow-up note").fill("My own note"); press("Change answers and wording").click(); field("Answer").first.fill("Since then"); press("Save").click(); says("Your answers are saved."); expect(field("Follow-up note").input_value()=="My own note","APPLY-6 saving an answer takes the note")
     def other(r): call(url,"job-search/decide",request_id="o",posting=id(1),version=about(1)["version"],change='{"resume_variant":"Other"}'); r.abort()
-    page.route("**/job-search/decide",other); ready(); press("I sent the note").click(); says("was not saved. Press again."); page.unroute("**/job-search/decide")
+    page.route("**/job-search/decide",other); ready(); press("I sent the note").click(); says("Couldn’t confirm this change."); page.unroute("**/job-search/decide")
     # Everything about it, and back, without going round for ever.
     press("Change its stage or next step").click(); hunt = page.locator("#hunt"); hunt.get_by_role("button",name="Back to Today",exact=True).wait_for(); hunt.get_by_role("button",name="Your application").click(); comes(title,"Your application: Seed Packer 1"); press("Back").click(); hunt.get_by_role("button",name="Back to Today",exact=True).click()
     comes(lambda:"Seed Packer 1" not in title(),True); expect(page.evaluate("jobs.view")=="decide","the way back goes round")
     # The quiet application on Today leads here, and one from before has no copy.
-    page.locator(".jobviews button",has_text="Today").click(); unfold(page); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time")
+    page.locator(".jobviews button",has_text="Today").click(); box.locator(".jobsteps summary").click(); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time")
     # APPLY-8. A hostile posting is text, and long words fit.
     box.locator(".jobline-pick",has_text="onerror").click(); press("Get ready to apply").click(); says("not a safe web link"); expect(title()=="Apply: "+EVIL and not page.evaluate("window.ran") and not box.locator("img").count(),"APPLY-8 a hostile title"); every("hostile")
     # The posting page leads here and back.

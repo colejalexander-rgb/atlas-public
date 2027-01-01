@@ -2,7 +2,7 @@
 import json, re, sqlite3, sys, tempfile, time, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_fetch as boards, test_job_search as kept
-from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, looks, picture, rated, section, server, sideways, sign_in, unfold
+from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, looks, picture, rated, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     sign_in(page,url); s = kept.own(); s["titles"].update(exclude=[r"\bhead\b",r"\bnight\b",r"\bcook|chef\b"],exclude_unless_in_lane=[]); call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(s)); call(url,"job-search/searches",request_id="w",revision=0,searches=json.dumps(boards.only("greenhouse","lever","jobicy")))
     call(url,"job-search/import",request_id="i1",import_id="a",as_of=at(0),parts=1,counts={k:len(v) for k,v in RECORDS.items()}); call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a"); dropped(d); rated(d)
     # LOOK-1. What is looked for, above the jobs, each a press from where it is changed.
-    section(page,"Apps"); unfold(page); says(f"{MANY} jobs worth your time"); tiles = box.locator(".looktiles button"); comes(tiles.count,6); got = tiles.all_inner_texts(); expect(len(got)==6 and all(w in " ".join(got) for w in ("seed packer","$50,000 or more","Up to 40 min or remote","Up to 3 years","2 employers, 1 search","68, see why")),f"LOOK-1 the tiles: {got}")
+    section(page,"Apps"); says(f"{MANY} jobs worth your time"); box.get_by_text("Search rules and results",exact=True).click(); tiles = box.locator(".looktiles button"); comes(tiles.count,6); got = tiles.all_inner_texts(); expect(len(got)==6 and all(w in " ".join(got) for w in ("seed packer","$50,000 or more","Up to 40 min or remote","Up to 3 years","2 employers, 1 search","68, see why")),f"LOOK-1 the tiles: {got}")
     for name,head in (("Pay","Your limits"),("Reads","Employers")): box.locator(".looktiles button",has_text=name).click(); expect(comes(lambda:box.locator(".jobsetpane .jobtitle").inner_text(),head)==head,"LOOK-1 to "+head); tab("Today").click(); picks.first.wait_for()
     expect(picks.count()==25,f"LOOK-6 read at first: {picks.count()}"); every("today")
     # LOOK-2 to 5. Every rule, its number, its jobs and the towns.

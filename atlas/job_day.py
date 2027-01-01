@@ -118,7 +118,7 @@ def standings(c,every,day,since):
         # The names for the follow-up note, as the application's page fills them in (JOB-32).
         copy = job_apply.copy_of(c,row) or {}
         a["fill"] = dict(title=copy.get("title") or p["title"],company=copy.get("company") or p["company"],applied_at=row["applied_at"])
-        if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
+        if row["status"] in job_list.PREPARING: saved.append(a)
         if row["status"] not in SENT: continue
         events = stages(c,row)
         # A posting that only closed was never applied to.
@@ -170,4 +170,4 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),unfiltered=worth_,**marks,left_out=left,aside=aside,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
             way=dict(found=len(every),worth=worth_+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
-            steps=due,applications=applied,note=job_apply.held(c)["note"] if any("fill" in s for s in due) else None,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))
+            steps=due,saved=len(saved),applications=applied,note=job_apply.held(c)["note"] if any("fill" in s for s in due) else None,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))

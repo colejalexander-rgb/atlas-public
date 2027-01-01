@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in, sign_out, unfold
+from browser_case import CUT, NAMELESS, SMALL, TOKEN, all_jobs, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in, sign_out
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -51,14 +51,14 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     key("s"); says("is saved."); expect(comes(picks.count,2)==2,"VIEW-3 a key beside the list"); press("Undo").click(); says("Undone."); comes(picks.count,3)
     # Another pick is opened while a press is saved: it stays. The next pick has the focus, and what is said covers no button.
     picks.nth(0).click(); key("s"); says("is saved."); comes(picks.count,2); expect(comes(title,pick.locator(".picktitle").inner_text())==pick.locator(".picktitle").inner_text(),"VIEW-11 the focus after a key: "+title())
-    over = page.evaluate("(()=>{const m=document.querySelector('#jobday .jobtold').getBoundingClientRect();return [...document.querySelectorAll('.jobstrip button')].filter(b=>b.getBoundingClientRect().left<m.right&&b.getBoundingClientRect().top<m.bottom).length})()"); expect(not over,"VIEW-11 the words cover a button"); press("Undo").click(); says("Undone."); comes(picks.count,3)
+    over = page.evaluate("(()=>{const m=document.querySelector('#jobday .jobtold').getBoundingClientRect();return [...document.querySelectorAll('.jobstrip button')].filter(b=>b.getBoundingClientRect().width&&b.getBoundingClientRect().left<m.right&&b.getBoundingClientRect().top<m.bottom).length})()"); expect(not over,"VIEW-11 the words cover a button"); press("Undo").click(); says("Undone."); comes(picks.count,3)
     slow = []; page.route("**/job-search/decide",lambda r:slow.append(r)); picks.nth(0).click(); key("s"); says("Saving…"); comes(lambda:page.evaluate("1") and len(slow),1); name = picks.nth(2).locator("b").inner_text(); picks.nth(2).click(); slow[0].continue_(); says("is saved."); comes(picks.count,2); expect(pick.locator(".picktitle").inner_text()==name,"VIEW-2 the opened pick gives way"); page.unroute("**/job-search/decide"); press("Undo").click(); says("Undone."); comes(picks.count,3)
     picks.nth(0).click(); picks.nth(1).focus(); comes(lambda:page.evaluate("jobEarly()"),False); page.keyboard.press("s"); page.wait_for_timeout(300); expect(picks.count()==3 and "Saving" not in text(),"VIEW-3 a key on another row")
     # VIEW-2 on a phone: one of the two.
     tab("Today").click(); page.set_viewport_size(dict(width=390,height=844)); expect(side.is_visible() and not pick.is_visible(),"VIEW-2 a phone shows both"); before = call(url,"job-search/postings/"+id(1))["change"]["version"]; page.keyboard.press("s"); page.wait_for_timeout(400); expect(picks.count()==3 and call(url,"job-search/postings/"+id(1))["change"]["version"]==before,"VIEW-3 a key decides about a pick that is not shown")
     picks.nth(2).click(); expect(pick.is_visible() and not side.is_visible() and now()==["Today"],"VIEW-2 the pick on a phone"); every("pick"); expect(page.evaluate("document.querySelector('.picktitle').getBoundingClientRect().top")>=0,"VIEW-2 the title is above the window"); press("All picks").click(); expect(side.is_visible() and not pick.is_visible() and active().startswith("pick "),"VIEW-2 the way back: "+active())
     picks.nth(1).click(); name = title(); press("Open everything about it").click(); page.locator("#hunt").get_by_role("button",name="Back to Today").click(); expect(head_is(name) and page.evaluate("document.activeElement.getBoundingClientRect().top")>=0,"VIEW-11 back from everything about it: "+title()); press("All picks").click()
-    unfold(page); press("Add a job").click(); expect(now()==["Today"],f"VIEW-1 the tab of adding a job: {now()}"); press("Back").click()
+    press("Add a job").click(); expect(now()==["Today"],f"VIEW-1 the tab of adding a job: {now()}"); press("Back").click()
     # VIEW-4 and VIEW-5.
     press("Fetching is off").click(); comes(head,"Fetching"); expect(head()=="Fetching" and now()==["Settings"],"VIEW-4 the way to the fetching"); tab("Applied").click(); says("What gets answers"); says("0 of 1 application"); every("applied")
     # VIEW-6. The list starts with the jobs.

@@ -42,14 +42,14 @@ To add a phone or computer, open **Settings** on a device that is signed in and 
 
 ## Today
 
-What needs you, who is working and how far development is. Press a row to open it. **Start review** opens the first. **Coming up** has what is due within a week. What could not be read says so.
+What needs you, who is working and how far development is. Press a row to open it. **Coming up** has what is due within a week. What could not be read says so.
 
 ## Job Search
 
 Atlas finds jobs and keeps track. You send every application.
 
-- **Today** lists every job worth a look, best chance first. Sort or filter it; industry is guessed. Counts open their lists. On a phone, one bar holds them, your limits and what is due. **Copy the note** serves a due follow-up.
-- **Your limits** stand above the jobs. **Left out** shows the jobs each rule dropped, and towns not on your list.
+- **Today** lists every job worth a look, best chance first. Sort or filter it; industry is guessed. **Copy the note** serves a due follow-up.
+- **Search rules and results** has your limits and counts. A count opens its list. **Left out** shows what each rule dropped.
 - **The open pick** shows pay, years and skills beside yours, where they come from, and reasons. The score is your chance of hire; press it for the sum. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss things, so read it.
 - **Get ready to apply** says which resume fits best, has your usual answers to copy and keeps the posting as it read that day. **I sent it** sets a follow-up a week later.
 - **Resumes** keeps your facts once. Tick what is right, then download versions as PDF or Word. Atlas keeps them with each application.

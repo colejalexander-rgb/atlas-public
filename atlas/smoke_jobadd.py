@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in, unfold
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     held = lambda:call(url,"job-search")["counts"]["postings"]
     s = kept.own(); call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(s))
     call(url,"job-search/import",request_id="i1",import_id="a",as_of=at,parts=1,counts={k:len(v) for k,v in RECORDS.items()}); call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a")
-    sign_in(page,url); section(page,"Apps"); unfold(page); press("Add a job").click(); expect(title()=="Add a job" and page.evaluate("document.activeElement.className")=="jobtitle","ADD-8 the focus on the page"); every("empty")
+    sign_in(page,url); section(page,"Apps"); press("Add a job").click(); expect(title()=="Add a job" and page.evaluate("document.activeElement.className")=="jobtitle","ADD-8 the focus on the page"); every("empty")
     # ADD-1. While fetching is off nothing is asked, and other sites are typed. Then a pretend answer, which leaves what was typed alone.
     press("Read the link").click(); says("Put the link in first."); field(LINK).fill("http://a.example.invalid"); press("Read the link").click(); says("starts with https://"); field(LINK).fill("https://a.example.invalid/1"); field(LINK).press("Enter"); says("cannot read this site")
     field(LINK).fill("https://boards.greenhouse.io/fern/jobs/1"); press("Read the link").click(); says("Fetching is switched off"); field("Employer").fill("My own name for it")

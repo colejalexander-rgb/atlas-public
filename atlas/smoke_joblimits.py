@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in, unfold, unfold
+from browser_case import TOKEN, browser, comes, job_settings, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     field("Near, minutes").fill("30"); says("must get longer"); press("Save").click(); says("Not saved. The three drives"); expect(now()["revision"]==1,"LIM-6 saved"); field("Near, minutes").fill("10")
     # Saved: a word that was typed and not added yet counts, and the picks follow.
     field("Add a word").fill("evening"); press("Save").click(); says("Saved. The picks follow"); says("5 of 8 jobs"); l = now(); expect(l["revision"]==2 and l["limits"]["pay_floor"]==55000 and set(l["limits"]["leave_out"])=={"senior","staff","head","manager","driver","part-time","night","evening"} and "cashier" in l["limits"]["look_for"]["shop"],"LIM-2 what was saved: "+json.dumps(l))
-    box.locator(".jobviews button",has_text="Today").click(); unfold(page); says("3, see why"); box.locator(".lookmore").click(); press("Change the pay").click()
+    box.locator(".jobviews button",has_text="Today").click(); box.get_by_text("Search rules and results",exact=True).click(); says("3, see why"); box.locator(".lookmore").click(); press("Change the pay").click()
     # LIM-7. Taken back, with an answer that is lost on the way: it counts once.
     page.route("**/job-search/limits",lambda r:(r.fetch(max_retries=2),r.abort()) if r.request.method=="POST" else r.continue_()); press("Undo").click(); says("may be saved or not"); page.unroute("**/job-search/limits"); press("Undo").click(); says("Undone."); l = now(); expect(l["revision"]==3 and l["limits"]["pay_floor"]==50000 and "night" in l["limits"]["leave_out"],"LIM-7 undo: "+json.dumps(l))
     expect(l["title_rules"]==first["title_rules"],"LIM-7 the exceptions and patterns are not back: "+json.dumps(l["title_rules"]))
