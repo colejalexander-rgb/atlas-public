@@ -17,6 +17,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 
 - Fetches new postings every 12 hours, from employers' own job sites, remote job boards and Indeed.
 - Filters and rates them by your rules, and shows pay, years and skills beside yours.
+- Lists jobs in one endless list, with your limits beside it and how many jobs each one leaves out.
 - Keeps every decision, application, follow-up, interview and offer.
 - Helps you apply: the closest resume, your saved answers to copy and a follow-up note.
 - Shows what gets answers, and has its settings in one tab.
@@ -35,11 +36,10 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 
 ## What is next, in order
 
-1. One endless list of jobs, and your limits shown beside it with how many jobs each one hides.
-2. Drafts switched on, once you have read what would be sent and said yes.
-3. The weekly look switched on, with its own yes.
-4. Form filling that stops before Submit, for Greenhouse, Lever and Ashby. It gets built only if the drafts help and at least a third of the jobs you pick use those three.
-5. A week beside the older app with nothing wanted missed. Then you decide whether that app goes.
+1. Drafts switched on, once you have read what would be sent and said yes.
+2. The weekly look switched on, with its own yes.
+3. Form filling that stops before Submit, for Greenhouse, Lever and Ashby. It gets built only if the drafts help and at least a third of the jobs you pick use those three.
+4. A week beside the older app with nothing wanted missed. Then you decide whether that app goes.
 
 ## What you decided
 
@@ -56,8 +56,6 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 ## What bothers you
 
 - "the ui and functionality overall is just lacking" (30 Dec). After a round of changes: "looks improved, but not there yet" (31 Dec).
-- Five jobs at a time. Item 1 above removes it.
-- The limits are hard to see. Item 1 above shows them.
 
 ## Open questions
 

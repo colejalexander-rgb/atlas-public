@@ -19,6 +19,7 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 - Shows accounts, loans until they are paid off, bills, budget, subscriptions and price rises.
 - Works out how long the cash lasts, with and without the loans.
 - Takes a balance you type for an account that no bank sends, and lets you try another monthly income.
+- Shows on **Today** the day the cash runs out, what moved it since about a week ago, and when not to count on the date. This arrives with a desktop update.
 - Lets you correct categories, bills, loans and limits, and undo it.
 
 **Worth knowing**
@@ -30,7 +31,7 @@ Show what a month costs and brings in, what each day costs, and how long the cas
 
 ## What is next, in order
 
-1. The day the cash runs out on the **Today** page, and what moved it since last week. It says so when the numbers behind it are missing or old.
+1. After that update, you confirm in Finance that income and commitments are right. Atlas asks again every 31 days.
 2. A normal week of use. Then you say what is missing.
 
 ## What you decided
