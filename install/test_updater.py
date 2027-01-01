@@ -74,6 +74,14 @@ class Updater(Case):
         said = self.turn(may=True); self.assertEqual((new,new,"new data"),self.runs()); self.assertEqual(["backup",*SWITCH],self.atlas.did)
         self.assertEqual(("updated",new),(said["last"]["outcome"],said["last"]["commit"])); self.assertFalse((self.home/"under-way.json").exists())
         self.assertEqual(self.first,self.atlas.images["before"]); self.assertEqual([self.first],self.marked,"the copy from before it is kept")
+    def test_a_try_that_changes_nothing_marks_no_copy(self):
+        self.commit("a","1"); real = self.code.git
+        def stuck(*args):
+            if args[0]=="merge": raise RuntimeError("in the way")
+            return real(*args)
+        with patch.object(self.code,"git",stuck):
+            for _ in range(3): self.turn(4000,may=True)
+        self.assertEqual((self.first,[]),(self.runs()[0],self.marked))
     def test_the_oldest_image_goes_after_the_next_good_update(self):
         self.commit("a","1"); self.turn(700,may=True); self.commit("a","2"); self.turn(4000); self.assertIn("rm "+self.first,self.atlas.did)
     def test_only_a_version_that_passed_is_taken(self):

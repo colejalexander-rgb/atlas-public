@@ -330,7 +330,6 @@ class Turn:
             if press and (not said["pull"] or said["pull"]["asked"]!=press["asked"]): return self.tell()      # taken back meanwhile
             if not (said["free"] if press else said["may"]): return self.tell()
             if press: self.state.put(used=press["asked"])
-            desktop_backup.mark(self.a.backup)
             self.switch()
         except (Failed,sqlite3.Error,OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as e:
             why,detail = e.args if isinstance(e,Failed) else ("computer",f"{type(e).__name__}: {str(e)[:300]}")
@@ -371,6 +370,7 @@ class Turn:
         except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
             self.put_back(); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
         try:
+            desktop_backup.mark(self.a.backup)      # only now, so that tries that change nothing do not use up the marks
             self.keep(stopped=True); self.atlas.compose("stop"); self.keep(counts=json.loads(self.atlas.volume_run(FREEZE,self.note["name"])))
             docker("tag",self.atlas.tag("next"),self.atlas.tag("latest")); self.keep(opened=True); self.atlas.up()
             bad = self.atlas.works(self.new,self.note["counts"])
