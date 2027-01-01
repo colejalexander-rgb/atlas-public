@@ -88,18 +88,21 @@ def load(text):
         if not level: return value
     raise Problem("is nested too deeply")
 
-@lru_cache(4096)
+SHORT,MANY = 200,1<<18      # letters of a text whose answer is remembered, and how many answers
+def remembered(judge):
+    """Every save looks at all texts and names again, and nearly all are as before (SPEED-02). This is in memory only."""
+    kept = lru_cache(MANY)(judge)
+    def asked(text): return (kept if len(text)<=SHORT else judge)(text)
+    asked.judge,asked.kept,asked.__doc__ = judge,kept,judge.__doc__; return asked
+@remembered
 def named(name):
     """Whether a field with this name would hold a secret, however the name is written."""
     name = unicodedata.normalize("NFKC",name)
     whole = re.sub(r"[\W_]","",name).lower()
     return whole in WORDS or any(w in whole for w in WITHIN) or any(w.lower() in WORDS for w in re.findall("[A-Z]+(?![a-z])|[A-Z]?[a-z]+",name))
-SHORT,MANY = 300,1<<18      # characters of a text whose answer is remembered, and how many answers. Every save looks at all texts, and nearly all are as before
+@remembered
 def shaped(text):
     """Whether a text carries a secret. Free text may talk about keys and tokens, so words alone do not count."""
-    return (looked if len(text)<=SHORT else looked.__wrapped__)(text)
-@lru_cache(MANY)
-def looked(text):
     forms = [text]
     while len(forms)<6 and (plain := unquote(forms[-1]))!=forms[-1]: forms.append(plain)
     return any(CLOUD_KEY.search(t) or any(not m[0].startswith(CLOUD) for shape in (*SHAPES,SIGNED_IN) for m in shape.finditer(t))

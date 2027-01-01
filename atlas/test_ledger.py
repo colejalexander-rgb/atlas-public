@@ -130,8 +130,12 @@ class Saved(unittest.TestCase):
         """QUICK-4."""
         found = "see https://bank.example/?a=1&access_token=made-up"
         for text in (found,"Paper shop","x"*shape.SHORT+found):
-            self.assertEqual([shape.looked.__wrapped__(text)]*3,[shape.shaped(text) for _ in range(3)],text[:20])
-        held = shape.looked.cache_info().currsize; shape.shaped("y"*(shape.SHORT+1)); self.assertEqual(held,shape.looked.cache_info().currsize,"A long text is not remembered")
+            self.assertEqual([shape.shaped.judge(text)]*3,[shape.shaped(text) for _ in range(3)],text[:20])
+        for ask in (shape.shaped,shape.named): held = ask.kept.cache_info().currsize; ask("y"*(shape.SHORT+1)); self.assertEqual(held,ask.kept.cache_info().currsize,"A long text is not remembered")
+    def test_rows_of_a_section_that_is_no_more_go(self):
+        """QUICK-2. One would hold the ID that a record of today needs."""
+        self.wrote(one()); self.c.execute("UPDATE ledger_transactions SET part='older'"); self.wrote(one())
+        self.assertEqual([("transactions","t1")],self.c.execute("SELECT part,id FROM ledger_transactions").fetchall())
     def test_same(self):
         for a,b,is_ in ((1,1,True),(1,1.0,False),(1,True,False),("1",1,False),("a","a",True),(0.0,-0.0,False),(None,None,True),(dict(a=1,b=2),dict(b=2,a=1),True),([1],[1.0],False),(10**30,10**30,True)): self.assertIs(is_,shape.same(a,b),(a,b))
 

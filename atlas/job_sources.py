@@ -29,6 +29,7 @@ WARNED_GAP = 3.0                  # seconds between two Workday requests after i
 KEPT = 90                         # seconds an unused connection to it is kept, which is longer than any wait
 DRAIN,DRAINED = 3,64<<10          # seconds and bytes spent on what comes with a refusal, so that the connection can be kept
 SLOW = 450                        # seconds one source may take of one run, so that a slow one leaves time for the others. Workday and the word searches have limits of their own
+LATE = "answers too slowly"
 WORKDAY_MOST,WORKDAY_TIME = 600,900      # requests and seconds Workday may take of one run, waits included
 SLOWED = "the site asked Atlas to slow down"
 RESTS = "Workday asked Atlas to slow down"      # said of the employers that were not asked because of it
@@ -114,7 +115,7 @@ class Web:
         """One request, when its turn comes and if the run's limits allow it."""
         now = time.monotonic()
         if now>self.until: raise Stopped("the run took too long")
-        if not workday and now-self.began>SLOW: raise Late("answers too slowly")
+        if not workday and now-self.began>SLOW: raise Late(LATE)
         if self.source>=MOST_SOURCE: raise Limit("needs more requests than one run allows")
         if self.run>=MOST_RUN: raise Stopped("needs more requests than one run allows")
         gap = SLOW_GAP if host=="jobicy.com" else WARNED_GAP if workday and self.warned else GAP

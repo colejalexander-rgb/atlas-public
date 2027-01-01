@@ -112,6 +112,7 @@ def read(site,cfg,web,settings,known,dropped):
                 try: job = found.full(job) if site in words.SITES else sources.placed(sources.full(job,details[job.id],web,sources.kind(cfg)),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
                 except sources.Trouble as error:
+                    if isinstance(error,sources.Late): cut = str(error)
                     if again: lost += LOST if isinstance(error,(sources.Refused,sources.Limit)) else 1; left += 1; continue
                     if not isinstance(error,(sources.Refused,sources.Limit)): raise
                     # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, FETCH-16, WORDS-6).
@@ -330,7 +331,8 @@ def ask_all(web):
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
     data["workday"] = turns = {k:t for k,t in turns.items() if t["at"]<=core.now()+AHEAD and (k in held_now or core.now()-t["at"]<ONCE)}
-    for name,site,cfg in in_turn(planned(searches),turns):
+    slow = {r["name"] for r in (data.get("last") or {}).get("sources",()) if r.get("why")==sources.LATE}      # these come last this time (FETCH-11)
+    for name,site,cfg in sorted(in_turn(planned(searches),turns),key=lambda s:s[0] in slow):
         boards = data.get("boards",{})
         if 0<=core.now()-boards.get(site,0)<gap(site):
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue

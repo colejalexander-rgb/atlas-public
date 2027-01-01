@@ -373,6 +373,14 @@ class Fetching(ApiCase):
         self.assertEqual((False,"answers too slowly"),tuple(slow(last)[k] for k in ("ok","why"))); self.assertTrue(next(r for r in last["sources"] if "workday" in r["name"])["ok"])
         self.sites.says = lambda url:None; last = self.fetch(); self.assertIsNone(slow(last)["why"]); self.assertIn(ident("smartrecruiters",3),self.postings())
         self.assertEqual(0,self.postings()[ident("smartrecruiters",1)]["active"])
+    def test_a_slow_site_comes_last_the_next_time(self):
+        """FETCH-11. So several slow ones cannot keep the same others waiting for ever."""
+        self.ready(only("smartrecruiters","workable","workday")); self.sites.has["smartrecruiters"] = [1]
+        def says(url):
+            if url.host=="api.smartrecruiters.com": self.pace.now += 500
+        order = lambda last:[r["name"].split("(")[1][:-1] for r in last["sources"]]; usual,later = ["smartrecruiters","workable","workday"],["workable","workday","smartrecruiters"]
+        self.sites.says = says; self.assertEqual([usual,later],[order(self.fetch()) for _ in range(2)])
+        self.sites.says = lambda url:None; self.assertEqual([later,usual],[order(self.fetch()) for _ in range(2)])
     def stored(self): return json.loads(self.sql("SELECT data FROM job_fetch")[0][0])
     def first_asked(self,since): return list(dict.fromkeys(u.host.split(".")[0] for u in self.sites.asked[since:] if "workday" in u.host))
     def test_the_other_sources_keep_their_places(self):
