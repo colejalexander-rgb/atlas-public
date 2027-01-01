@@ -123,6 +123,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [SAFE-01](specs/SAFE-01.md) | A backup that catches up and shows its age | installed | One night off, a late backup seen on Status, and sleep and wake |
 | [SAFE-02](specs/SAFE-02.md) | An encrypted copy in Google Drive | aside | The owner's word, a password and a Google connection |
 | [SAFE-03](specs/SAFE-03.md) | Is the backup in Google Drive, without AI | off | The owner to set it up at Google |
+| [SAFE-04](specs/SAFE-04.md) | Hourly copies from a Linux server to Google Drive | off | The owner to sign in at Google on the server |
 | [UPDATE-01](specs/UPDATE-01.md) | Atlas keeps itself on main | installed | A look at the first update it makes by itself |
 
 ## The page and signing in
