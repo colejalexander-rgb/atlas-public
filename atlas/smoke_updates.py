@@ -29,16 +29,16 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     check("not-set-up",["The updater is not set up on the computer yet"],["Pull from main","automatic"])
     report(newest=OLD,behind=0,news=[]); check("up-to-date",["Up to date","newest main","New versions are installed only when you ask."],["Pull from main"])
     # The press, by keyboard. It says what it waits for, can be taken back, and a check in between leaves the keyboard alone.
-    report(news=["Show the bill's date",'<img src=x onerror="document.title=1"> \u202e'+"w"*150]); check("behind",["2 newer changes on main","Show the bill's date","<img src=x","away for about half a minute","It may change stored data."],["waits for your yes"])
+    report(news=["Show the bill's date",'<img src=x onerror="document.title=1"> \u202e'+"w"*150]); check("behind",["2 newer changes on main","Show the bill's date","<img src=x","away for about half a minute","It may change stored data"],["waits for your yes"])
     assert not page.locator("#ws-content img").count()
     page.get_by_role("button",name="Pull from main",exact=True).focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(400); assert at()=="Pull from main",at()
     page.keyboard.press("Enter"); page.get_by_text("It starts within a minute.",exact=False).wait_for(); assert report()["pull"]["commit"] is None
     page.get_by_text("You asked for it at").wait_for(); assert comes(at,"Take it back")=="Take it back",at(); page.wait_for_timeout(300); press("Take it back"); page.get_by_role("button",name="Pull from main",exact=True).wait_for(); assert report()["pull"] is None
     # What the owner has to say yes to is named, and the yes counts for that commit alone.
-    report(holds=["data","settings","programs"]); check("holds",["This one waits for your yes","how your records are stored","how Atlas is set up","programs that run beside Atlas","Yes, pull from main"])
+    report(holds=["data","settings","programs"]); check("holds",["This one waits for your yes","It would remove stored data","more access to the computer","programs that run beside Atlas","Yes, pull from main"])
     # A press that did not name all of it installs nothing, and the page says so until something else happens.
     asked = ask("updates/pull",commit=NEW,accept=["programs"])["pull"]["asked"]; report(holds=["data","settings","programs"],answered=asked)
-    check("again",["Not installed yet: it needs one more yes","You asked for an update at","Nothing was installed","how your records are stored","Yes, pull from main"],["This one waits for your yes","You asked for it at"])
+    check("again",["Not installed yet: it needs one more yes","You asked for an update at","Nothing was installed","It would remove stored data","Yes, pull from main"],["This one waits for your yes","You asked for it at"])
     report(newest="c"*40); check("again-newer",["needed one more yes. There is a newer version since.","Pull from main"],["Not installed yet"])
     report(holds=["data","settings","programs"]); check("again-back",["Not installed yet"])
     press("Yes, pull from main"); page.get_by_text("You asked for it at").wait_for(); pull = report()["pull"]; assert (pull["commit"],pull["accept"])==(NEW,["data","programs","settings"]),pull

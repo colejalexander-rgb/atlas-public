@@ -273,9 +273,11 @@ A simple way to keep a copy away from the computer. **It is not encrypted.** Any
 3. On the Google Drive website open **Computers**, then this PC. The newest `atlas-DATE.db` and its `.json` must both be there. Download the pair into a new folder and run `python install/desktop_backup.py drill` with that folder. `"matches": true` means that the copy in Google works.
 4. Copies of other apps can go beside them, but never passwords, connection files or the live data of a running app.
 
-**The folder is mirrored both ways.** Never delete or change anything under **Computers** on the website, because that can remove the copy on this computer too. Only a copy the account cannot reach, such as one on a disk you unplug, protects you from somebody who gets into it. The Drive app shows a stopped or full sync only in its own window. Status (section 9) shows whether the app runs, not whether the newest copy arrived.
+**The folder is mirrored both ways.** Never delete or change anything under **Computers** on the website, because that can remove the copy on this computer too. Only a copy the account cannot reach, such as one on a disk you unplug, protects you from somebody who gets into it.
 
 **When this computer is lost,** the Google sign-in is enough. Download the newest pair and restore it into a new Atlas as in section 6. The connection to the bank and the sign-in to ChatGPT are not in the copy, and limited sign-ins and passkeys do not survive a restore, so set them up again.
+
+**To hear when a copy does not arrive,** set up [home/monitoring/drive_watch.gs](../../home/monitoring/drive_watch.gs) by the steps at its top. Status only shows that the Drive app runs.
 
 ### An encrypted copy in Google Drive
 
@@ -567,7 +569,7 @@ install/updater.py runs every minute and can keep the installed Atlas on the new
 4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the window of step 1 asks for the same. `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
 5. Only when that went well, and with the owner's yes, press **Switch automatic updates on** in the same place. It then waits until no page of Atlas has been in view for five minutes, no game is on and nothing runs in it, and updates at most once an hour. The same button switches it off.
 
-**What it leaves to you.** It never installs these by itself: a version that changes how data is stored, one that changes the container settings, and one that changes programs that run outside the container or adds a file that Python would load in their place. The page names them and asks for your yes, for that one version. Any press covers a change to the data, because only the trial shows it. The page then names the changed tables.
+**What waits for your yes.** A version that removes stored data (a table, a column or records), one whose Compose files give more access to the computer, one that would replace your `.env`, and one that changes programs that run outside the container or adds a file that Python would load in their place. The page names it and asks, for that one version. Everything else installs by itself.
 
 **When a version does not work** the one before comes back by itself, with its data and sign-ins. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE-1.db. The databases from before the last five updates stay as before-update-DATE.db.
 
