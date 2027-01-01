@@ -80,7 +80,7 @@ const AtlasToday=(()=>{
   }
   const told=c=>needs.some(n=>n.key==='task:'+c.task?.id||n.kind==='feature'&&fs.find(f=>f.id===n.id)?.pr===c.url)
   for(const c of cs||[])if(['ready','failed'].includes(c.need)&&!told(c))add(c.need==='ready'?0:2,{key:'change:'+c.repo+'#'+c.number,kind:'change',change:c,simulated:c.simulated,title:c.title,line:c.repo+' #'+c.number,state:c.need==='ready'?'Decide':'Failed'})
-  for(const d of due||[])if(d.days<=0)add(1,{key:'job:'+d.id,kind:'job',id:d.id,title:d.next_action||'Follow up',line:d.title+' at '+d.company,state:d.days<0?-d.days+(d.days===-1?' day late':' days late'):'Today',late:d.days<0})
+  for(const d of due||[])if(d.days<=0)add(1,{key:'job:'+d.id,kind:'job',id:d.id,title:d.next_action||'Follow up',line:d.title+' at '+d.company,state:d.after?(d.days===-1?'Yesterday':-d.days+' days ago'):d.days<0?-d.days+(d.days===-1?' day late':' days late'):'Today',late:d.days<0&&!d.after})
   for(const s of bare?[]:o?.schedules||[])if(s.overdue)add(2,{key:'schedule:'+s.id,kind:'schedule',id:s.id,title:s.title,line:s.backup?'The backup is late':'The scheduled work is late',state:'Late'})
   needs.sort((a,b)=>a.rank-b.rank)
 

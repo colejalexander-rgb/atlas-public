@@ -109,14 +109,11 @@ def standings(c,every,day,since):
     """(applications, saved postings with a next step), each with the posting it leads to."""
     applied,saved,ahead = [],[],datetime.combine(day,datetime.min.time(),timezone.utc)-when(since)      # ahead: from UTC to the owner's own clock
     # The next steps that stand for an interview (JOB-18). One whose day has passed is not late.
-    talks,accepted = {},set()
-    for id,steps,yes in c.execute("SELECT id,steps,json_extract(data,'$.offer.accepted') FROM job_talks"):
-        talks[id] = json.loads(steps)
-        if yes: accepted.add(id)
+    about_step = job_list.talked(c)
     for row,p in job_list.lines(c,every):
-        step = next_day(row["next_action_at"])
+        step = next_day(row["next_action_at"]); talk,accepted = about_step(row["id"],row["next_action"],row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
-            talk=[row["next_action"],row["next_action_at"]] in talks.get(row["id"],()) and row["next_action"].startswith(("Interview","Phone screen")),accepted=row["id"] in accepted and row["next_action"] in (None,"","First day","Answer the offer"))
+            talk=talk,accepted=accepted)
         if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
         if row["status"] not in SENT: continue
         events = stages(c,row)

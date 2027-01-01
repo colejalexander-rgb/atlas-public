@@ -17,6 +17,9 @@ const tests={
   const t=run({tasks:[task('x','failed'),task('y','review')],approvals:[{id:1,status:'waiting',action:'restart',target:'desktop',actor:'phone'}]},{features:[feature('F','waiting for the owner')],changes:[change(1,'failed'),change(2,'ready'),change(3,'waiting')],due:[{id:'j',days:-2,title:'Clerk',company:'Lamps',next_action:'Call'},{id:'k',days:3}]})
   assert.deepEqual(t.needs.map(n=>n.key),['approval:1','feature:F','task:y','change:a/b#2','job:j','task:x','change:a/b#1'])
   assert.equal(t.needs[4].state,'2 days late');assert.equal(t.waiting,7);assert.deepEqual(t.soon.map(d=>d.id),['k'])},
+ 'TALK-3 an interview that is over is not late'(){
+  const t=run({},{due:[{id:'j',days:-1,after:true,title:'Clerk',company:'Lamps',next_action:'Say how your interview went'},{id:'k',days:-3,after:true,title:'Clerk',company:'Ferns'}]})
+  assert.deepEqual(t.needs.map(n=>[n.state,n.late]),[['Yesterday',false],['3 days ago',false]])},
  'ORB-5 a change is told once, with its task or its feature'(){
   const t=run({tasks:[task('x','review')]},{features:[feature('F','waiting for the owner',{pr:'https://github.com/a/b/pull/2'})],changes:[change(1,'failed',{task:{id:'x'}}),change(2,'ready')]})
   assert.deepEqual(t.needs.map(n=>n.key),['feature:F','task:x'])},
