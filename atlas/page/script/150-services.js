@@ -4,7 +4,7 @@ async function loadServices(){
  const mine=++listed,old=()=>current!==session||mine!==listed
  let d
  if(!servicesBox.children.length)servicesBox.replaceChildren(el('p','Loading services…'))
- try{d=await api('services',undefined,false,10)}catch(e){if(!old())servicesBox.replaceChildren(el('h2','Services'),el('p','The list is unavailable. '+e.message));return}
+ try{d=await api('services',undefined,false,10);if(!d.services||!d.retired)throw Error('Atlas sent no list.')}catch(e){if(!old())servicesBox.replaceChildren(el('h2','Services'),el('p','The list is unavailable. '+e.message));return}
  if(old())return
  const all=[...d.services,...d.retired],sample=all.some(s=>s.simulated),key=all.map(s=>s.id+' '+s.revision).join()
  for(const id of histories.keys())if(!all.some(s=>s.id===id))histories.delete(id)
