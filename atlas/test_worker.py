@@ -1,4 +1,4 @@
-import hashlib,os,sqlite3,tempfile,unittest
+import hashlib,logging,os,sqlite3,tempfile,unittest
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
@@ -83,6 +83,12 @@ class Worker(unittest.TestCase):
         self.assertEqual(1031,beat(1021,10),"a shorter one is taken as it is"); self.assertEqual(409,beat(1031))
         with closing(sqlite3.connect(os.environ["ATLAS_DB"])) as c: c.execute("UPDATE tasks SET max_seconds=100 WHERE id='j'"); c.execute("UPDATE worker_leases SET expires=1095"); c.commit()
         self.assertEqual(1100,beat(1050),"the last seconds are never lost"); was = kept(); self.assertEqual(1100,beat(1060)); self.assertEqual(was,kept())
+    def test_only_good_answers_to_the_standing_questions_stay_out_of_the_log(self):
+        """STICK-01."""
+        log = logging.getLogger("uvicorn.access"); shown = lambda how,path,code:bool(log.filter(logging.LogRecord("uvicorn.access",20,"",0,'%s - "%s %s HTTP/%s" %d',("127.0.0.1:1",how,path,"1.1",code),None)))
+        for how,path in (("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat")):
+            self.assertFalse(shown(how,path,200)); self.assertTrue(shown(how,path,401)); self.assertTrue(shown(how,path,500))
+        for how,path in (("POST","/v1/overview"),("GET","/v1/overview?x=1"),("GET","/v1/identities"),("POST","/v1/workers/claim")): self.assertTrue(shown(how,path,200),path)
     def test_heartbeats_leave_no_trace_in_the_history(self):
         x=self.claim("j",1,"a").json(); before=[self.get(f"audit?kind={k}").json() for k in ("all","events")]
         for n in range(120): self.assertEqual(self.post("workers/heartbeat",dict(request_id=f"hb{n}",lease_id=x["lease_id"],ttl=30),self.a).status_code,200)

@@ -1,11 +1,14 @@
 """Durable leases for simulated workers, one per task and per worker, each fenced by worker and lease ID."""
-import uuid
+import logging, uuid
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import Field
 import briefs, core, controls, crew, fuel, isolated, limits, modes, pauses, pool, results, screen, versions, workflow
 from core import (Strict, Request, Rev, store, acting, authenticate, mutate, fail, match, task, note)
 worker_router=APIRouter(prefix="/workers")
+# Questions asked every few seconds all day leave no line in the log while the answer is good: each line makes the disk write (STICK-01). A refusal stays.
+ASKED = {("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat")}
+logging.getLogger("uvicorn.access").addFilter(lambda r:not (isinstance(r.args,tuple) and len(r.args)==5 and r.args[4]==200 and r.args[1:3] in ASKED))
 PROVIDERS=pauses.Name.__args__
 def now():
     return core.now()
