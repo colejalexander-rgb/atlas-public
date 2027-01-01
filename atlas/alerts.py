@@ -58,6 +58,7 @@ def check(c):
     starting = started<=now<started+QUIET
     for envelope, in c.execute("SELECT envelope FROM readings ORDER BY source").fetchall():
         r = json.loads(envelope); s = monitor.show(r); name = s["id"]
+        s["rose"] = metrics.rose(c,name,s["drive"])
         heard[name] = monitor.epoch(r["last_attempt_at"])
         last = monitor.epoch(r["last_success_at"])
         away = name in plans or (r["payload"]["planned"] and last is not None and now-last<SELF_PLANNED)

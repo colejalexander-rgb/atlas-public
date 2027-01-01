@@ -27,6 +27,15 @@ class Backup(Strict):
 class Service(Strict):
     name:Name
     state:Literal["running","unhealthy","stopped","unknown"]
+Count = Annotated[int,Field(ge=0,le=10**15)]
+class Drive(Strict):
+    """What the drive says of itself. No name or serial number of it is taken."""
+    healthy:bool|None=None
+    temp_c:float|None=Field(default=None,ge=-50,le=150)
+    transfer_errors:Count|None=None
+    reallocated:Count|None=None
+    uncorrectable:Count|None=None
+    timeouts:Count|None=None
 class Payload(Strict):
     condition:Literal["up","down","unknown"]="unknown"
     planned:bool=False
@@ -36,6 +45,8 @@ class Payload(Strict):
     temp_c:float|None=Field(default=None,ge=-50,le=150)
     uptime_s:int|None=Field(default=None,ge=0)
     services:list[Service]=Field(default=[],max_length=30)
+    drive:Drive|None=None
+    power:Literal["mains","battery"]|None=None
     backup:Backup|None=None
     backup_off:bool=False   # the owner has chosen to run without backups for now
     @model_validator(mode="after")
@@ -71,6 +82,7 @@ def classify(r):
     return "stale" if now-last>r["max_age_minutes"]*60 else "healthy"
 
 RESTORE_DAYS = 30
+DRIVE_HOT = 65     # °C. Above what an SSD sees at work
 BACKUP_MAX_HOURS = 48   # roadmap C7: a reporter may ask for less, never more
 def recent(at):
     """Whether a restore was tested lately. Without a date, or with one still to come, nobody can tell."""
@@ -93,6 +105,7 @@ def show(r):
     return dict(id=r["id"],simulated=r["simulated"],feed=feed,last_contact=r["last_success_at"],
                 condition=p["condition"] if ok else "unknown",planned=ok and p["planned"],
                 **{k:p[k] if ok else None for k in METRICS},
+                drive=p.get("drive") if ok else None,power=p.get("power") if ok else None,
                 services=[dict(name=s["name"],state=s["state"] if ok else "unknown") for s in p["services"]],
                 backup={**backup(p["backup"],feed),**({"status":"off"} if feed=="healthy" and p.get("backup_off") else {})})
 
@@ -110,6 +123,11 @@ def problems(s):
             for x in s["services"] if x["state"]!="running"]
     if (s["disk_pct"] or 0)>=90: out.append(alert("disk",f"{name}: disk is {s['disk_pct']:.0f}% full"))
     if (s["temp_c"] or 0)>=90: out.append(alert("temperature",f"{name}: temperature is {s['temp_c']:.0f} °C"))
+    d = s.get("drive") or {}
+    if d.get("healthy") is False: out.append(alert("drive",f"{name}: the drive says it is failing"))
+    if s.get("rose"): out.append(alert("drive-errors",f"{name}: the drive's error count has risen"))
+    if (d.get("temp_c") or 0)>DRIVE_HOT: out.append(alert("drive-temperature",f"{name}: the drive is at {d['temp_c']:.0f} °C"))
+    if s.get("power")=="battery": out.append(alert("power",f"{name} is running on battery"))
     b = s["backup"]
     if b["status"]=="off": return out
     if b["status"]!="healthy":
@@ -123,7 +141,9 @@ def problems(s):
 def unread(s,key):
     """Whether this reading says nothing about an open problem, so it must not be taken as fixed."""
     if s["condition"]=="down": return key not in ("condition","contact")
-    return (key=="disk" and s["disk_pct"] is None) or (key=="temperature" and s["temp_c"] is None)
+    d = s.get("drive") or {}
+    unsaid = dict(disk=s["disk_pct"],temperature=s["temp_c"],power=s.get("power"),**{"drive":d.get("healthy"),"drive-errors":d or None,"drive-temperature":d.get("temp_c")})
+    return key in unsaid and unsaid[key] is None
 
 def missing(s,key):
     """Whether an open problem is about a service that this current reading leaves out, which is not proof that it is fixed."""
@@ -138,6 +158,8 @@ def over(s,key):
     if key.startswith("service:"): return f"{KNOWN.get(key[8:],key[8:])} is running again" if own else f"{name}: {key[8:]} is running again"
     if key in ("backup","restore") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
     return {"contact":f"{name} is reporting again","condition":f"{name} is up again","disk":f"{name}: disk is below 90% full again","temperature":f"{name}: temperature is below 90 °C again",
+            "drive":f"{name}: the drive says it is healthy again","drive-errors":f"{name}: the drive's error count has held for a day",
+            "drive-temperature":f"{name}: the drive is no longer too hot","power":f"{name} is on mains power again",
             "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested"}.get(key)
 
 def left_out(c,sources):
@@ -150,7 +172,8 @@ def left_out(c,sources):
 def view(c,real=False):
     """The status. real leaves out sample hosts, resolvers and services, for a page without practice parts (PAGE-01 REAL-4)."""
     sources = [show(json.loads(x[0])) for x in c.execute("SELECT envelope FROM readings ORDER BY source")]
-    import resolver, services
+    import metrics, resolver, services
+    for s in sources: s["rose"] = metrics.rose(c,s["id"],s["drive"])
     made_up = set()
     if real:
         sources = [s for s in sources if not s["simulated"]]
@@ -167,6 +190,15 @@ def live(c):
     return any(not s["simulated"] for s in view(c)["sources"]) or c.execute("""SELECT
         EXISTS(SELECT 1 FROM resolvers WHERE simulated=0) OR EXISTS(SELECT 1 FROM receivers WHERE simulated=0) OR
         EXISTS(SELECT 1 FROM services s JOIN service_latest l ON l.service=s.id WHERE s.simulated=0 AND s.retired IS NULL)""").fetchone()[0]==1
+
+@router.get("/history")
+def history(source:str,range:str="24h",authorization:str|None=Header(None)):
+    import metrics
+    with store(False) as c:
+        authenticate(c,authorization,"read")
+        if range not in metrics.RANGES: fail(422,"Ranges are "+", ".join(metrics.RANGES))
+        if not c.execute("SELECT 1 FROM metric_hours WHERE source=? LIMIT 1",(source,)).fetchone(): fail(404,"No history for this source")
+        return metrics.history(c,source,range)
 
 @router.post("/report")
 def report(req:Report,authorization:str|None=Header(None)):
