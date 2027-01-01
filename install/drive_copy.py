@@ -1,7 +1,7 @@
 """Send the copies that desktop_backup.py makes to Google Drive, and ask Google whether they arrived. SAFE-04. It uses rclone.
 
   sudo python3 install/drive_copy.py connect        sign in to Google once, with your own client. Again when the sign-in ends
-      --days 7                                  how long the sign-in lasts, if not as Google says. 0: it does not end
+      --days 7                                  how long the sign-in lasts, if not as Google says. It stays until changed. 0: it does not end
       --new-secret                              type a new client secret. Otherwise the saved ID and secret are used
   sudo python3 install/drive_copy.py signed-in --at "2027-01-01 12:24"    note when a sign-in was made before this program kept it
   sudo python3 install/drive_copy.py run FOLDER     send the newest finished copy and check what Google holds. Keeps seven days and four weeks
@@ -135,11 +135,12 @@ class Place:
         # Google names a lifetime only for a sign-in that ends by itself, as one does while its app is in testing.
         lasts = got.get("refresh_token_expires_in")
         kept = self.signed(now(),days,max(1,round(int(lasts)/86400)) if lasts else 0)
-        if self.address==PLACE: note(self.home,dict(at=f"{now():%Y-%m-%d %H:%M} UTC",action="connect",ok=True))
         # Saved first: what follows is put right in the Google console, not by signing in once more.
         status,text = google(ABOUT,bearer=token["access_token"])
         if api_off(text): raise RuntimeError(API_OFF)
         if status!=200: raise RuntimeError(f"Signed in, but Google Drive answered {status}. Try run, and see what it says")
+        if not kept["sign_in_ends"]: kept["note"] = "No end is known for this sign-in, so no reminder will come. If it does end after 7 days, add --days 7"
+        if self.address==PLACE: start_copy()      # copies that had stopped are tried at once, not in up to an hour
         return dict(connected=True,drive_api="on",**kept)
     def signed(self,at,days=None,usual=TESTING_DAYS):
         """Keep when the sign-in was made and how long it lasts. A number the owner chose stays at later sign-ins."""
@@ -147,7 +148,7 @@ class Place:
         kept = dict(at=at.isoformat(),days=usual if days is None else days,chosen=days)
         (self.home/"signin.json").write_text(json.dumps(kept),encoding="utf-8")
         end = ends(kept)
-        return dict(sign_in_ends=end and f"{end.astimezone():%A %d %B %Y, %H:%M}")
+        return dict(sign_in_ends=end and f"{end.astimezone():%A %d %B %Y, %H:%M %Z}")
     def signed_in(self,at,days=None):
         if not (self.home/"rclone.conf").is_file(): raise RuntimeError("Nothing is signed in here")
         try: when_ = datetime.fromisoformat(at).astimezone(timezone.utc)      # without a zone: this computer's
@@ -219,14 +220,22 @@ def newest(paths): return offsite_backup.current([(p,when(p)) for p in paths])[0
 
 def note(home,said):
     with open(home/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
+def start_copy():
+    """Ask systemd for a copy now, where the timers are set up. Where they are not, nothing happens."""
+    with contextlib.suppress(OSError,subprocess.SubprocessError):
+        subprocess.run(["systemctl","start","--no-block","atlas-drive-copy.service"],capture_output=True,timeout=30)
 def signin(home):
     try: return json.loads((Path(home)/"signin.json").read_text(encoding="utf-8"))
     except (OSError,ValueError): return None
 def ends(kept): return datetime.fromisoformat(kept["at"])+timedelta(days=kept["days"]) if kept and kept["days"] else None
 def sign_in(home):
-    """For Status: when the sign-in ends, and whether the last copy failed because it has."""
-    latest = next((s for s in offsite_backup.lines(home) if s["action"] in ("run","connect")),None)
-    ended = bool(latest) and not latest["ok"] and str(latest.get("error","")).startswith(AGAIN)
+    """For Status: when the sign-in ends, and whether copies stopped because it has. Only a copy that arrives ends that:
+    signing in again does not yet, and neither does a run that failed for another reason."""
+    ended = False
+    for s in offsite_backup.lines(home):
+        if s["action"]!="run": continue
+        if s["ok"]: break
+        if str(s.get("error","")).startswith(AGAIN): ended = True; break
     end = ends(signin(home)); sent = offsite_backup.last(home,"run",ok=True)
     # Copies that still arrive well after that time show that the number of days is wrong.
     if end and sent and datetime.strptime(sent["at"],"%Y-%m-%d %H:%M UTC").replace(tzinfo=timezone.utc)>end+timedelta(hours=2): end = None

@@ -56,7 +56,7 @@ class Status(unittest.TestCase):
             return self.alerts()
         self.assertNotIn("sign-in",send(25)); self.assertIn("ends within a day",send(23))
         self.assertIn("was due to end",send(-1))
-        said = send(-1,ended=True); self.assertIn("have stopped, because the Google sign-in ended",said); self.assertNotIn("backup failed",said)
+        said = send(-1,ended=True); self.assertIn("stopped when the Google sign-in ended",said); self.assertNotIn("backup failed",said)
         self.assertEqual("error",self.one()["backup"]["status"])
         self.assertNotIn("sign-in",send(7*24))
     def test_a_host_without_backups_says_so_and_raises_no_alarm(self):

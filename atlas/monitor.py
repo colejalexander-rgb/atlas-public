@@ -40,6 +40,7 @@ class Payload(Strict):
     services:list[Service]=Field(default=[],max_length=30)
     backup:Backup|None=None
     backup_off:bool=False   # the owner has chosen to run without backups for now
+    reporter_old:bool=False # the copy of the reporter that sends this differs from the one in Atlas's folder
     @model_validator(mode="after")
     def one_answer(self):
         if self.backup and self.backup_off: raise ValueError("A host either has backups or has them off")
@@ -95,7 +96,7 @@ def show(r):
     feed,p = classify(r),r["payload"]
     ok = feed=="healthy"
     return dict(id=r["id"],simulated=r["simulated"],feed=feed,last_contact=r["last_success_at"],
-                condition=p["condition"] if ok else "unknown",planned=ok and p["planned"],
+                condition=p["condition"] if ok else "unknown",planned=ok and p["planned"],reporter_old=ok and bool(p.get("reporter_old")),
                 **{k:p[k] if ok else None for k in METRICS},
                 services=[dict(name=s["name"],state=s["state"] if ok else "unknown") for s in p["services"]],
                 backup={**backup(p["backup"],feed),**({"status":"off"} if feed=="healthy" and p.get("backup_off") else {})})
@@ -110,13 +111,14 @@ def problems(s):
     out = []
     if s["condition"]=="down": return [alert("condition",f"{name} is down")]
     if s["condition"]=="unknown": out.append(alert("condition",f"{name} has not confirmed that it is up","unknown"))
+    if s["reporter_old"]: out.append(alert("reporter",f"{name}: the program that sends this is an old copy. Copy linux/reporter.py to it again"))
     out += [alert("service:"+x["name"],f"{name}: {x['name']} is {x['state']}","unknown" if x["state"]=="unknown" else "problem")
             for x in s["services"] if x["state"]!="running"]
     if (s["disk_pct"] or 0)>=90: out.append(alert("disk",f"{name}: disk is {s['disk_pct']:.0f}% full"))
     if (s["temp_c"] or 0)>=90: out.append(alert("temperature",f"{name}: temperature is {s['temp_c']:.0f} °C"))
     b = s["backup"]
     if b["status"]=="off": return out
-    if b["sign_in_ended"]: out.append(alert("signin-ended",f"{name}: copies to Google Drive have stopped, because the Google sign-in ended. Sign in again"))
+    if b["sign_in_ended"]: out.append(alert("signin-ended",f"{name}: copies to Google Drive stopped when the Google sign-in ended, and none has arrived since. Sign in again if you have not"))
     elif b["sign_in_ends"] and (late := hours(b["sign_in_ends"]))>=-SIGN_IN_WARN_HOURS:
         when = "was due to end" if late>=0 else "ends within a day"
         out.append(alert("signin",f"{name}: the Google sign-in {when}. Sign in again, or copies to Google Drive stop"))
@@ -150,7 +152,8 @@ def over(s,key):
     if key in ("backup","restore","signin","signin-ended") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
     return {"contact":f"{name} is reporting again","condition":f"{name} is up again","disk":f"{name}: disk is below 90% full again","temperature":f"{name}: temperature is below 90 °C again",
             "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested",
-            "signin":f"{name}: signed in to Google again","signin-ended":f"{name}: copies to Google Drive run again"}.get(key)
+            "reporter":f"{name}: the reporter is up to date again",
+            "signin":f"{name}: the Google sign-in is no longer about to end","signin-ended":f"{name}: copies to Google Drive run again"}.get(key)
 
 def left_out(c,sources):
     """Open service alerts that nothing checks now. The alert code decides when each one ends."""

@@ -125,10 +125,13 @@ class Drive(unittest.TestCase):
         with patch.object(g.Place,"rclone",lambda *a:(_ for _ in ()).throw(o.Refused(1,g.AGAIN+" (rclone mkdir)"))): self.send(code=1)
         self.assertTrue(self.status()["sign_in"]["ended"])
         part = reporter.backup(self.home.parent/"status.json"); self.assertTrue(part["sign_in_ended"]); self.assertTrue(part["sign_in_ends"])
-        g.note(self.home,dict(at=f"{self.time:%Y-%m-%d %H:%M} UTC",action="connect",ok=True)); g.report(self.home)
-        self.assertFalse(self.status()["sign_in"]["ended"])
+        # Signing in again sends nothing yet, and a run that fails for another reason proves nothing.
+        with patch.object(g.Place,"rclone",lambda *a:(_ for _ in ()).throw(o.Refused(1,"no network"))): self.send(code=1)
+        self.assertTrue(self.status()["sign_in"]["ended"])
+        (self.home/"signin.json").write_text(json.dumps(dict(at=(self.time-timedelta(days=7,hours=1)).isoformat(),days=7,chosen=None)))
+        self.send(); self.assertFalse((self.status()["sign_in"] or {}).get("ended",False))
         # Copies that still arrive long after the end show that the number of days was wrong.
-        self.time += timedelta(hours=3); self.send(); self.assertIsNone(self.status()["sign_in"])
+        self.time += timedelta(hours=3); self.copy(); self.send(); self.assertIsNone(self.status()["sign_in"])
         self.assertNotIn("sign_in_ended",reporter.backup(self.home.parent/"status.json"))
     def test_no_timer_runs_programs_that_others_can_change(self):
         with patch.object(g,"others_can_change",lambda code:True),redirect_stdout(io.StringIO()) as out:
@@ -149,7 +152,7 @@ class SignIn(unittest.TestCase):
         def google(url,form=None,bearer=None):
             self.asked.append((url,form))
             return (200,json.dumps(self.token)) if url==g.TOKEN else self.about
-        for where,name,fake in ((g,"google",google),(g,"browser",lambda url,state:"made-up-code"),(g.getpass,"getpass",lambda p:"made-up-secret-123")):
+        for where,name,fake in ((g,"start_copy",lambda:None),(g,"google",google),(g,"browser",lambda url,state:"made-up-code"),(g.getpass,"getpass",lambda p:"made-up-secret-123")):
             p = patch.object(where,name,fake); p.start(); self.addCleanup(p.stop)
     def go(self,code=0,typed="made-up-client.apps.googleusercontent.com",more=()):
         out = io.StringIO()
@@ -164,7 +167,7 @@ class SignIn(unittest.TestCase):
         self.assertEqual("made-up-client.apps.googleusercontent.com",self.asked[-2][1]["client_id"])
     def kept(self): return json.loads((self.home/"signin.json").read_text())
     def test_how_long_a_sign_in_lasts_is_googles_answer_unless_the_owner_chose(self):
-        self.assertIsNone(self.go()["sign_in_ends"])      # Google names no end
+        said = self.go(); self.assertIsNone(said["sign_in_ends"]); self.assertIn("no reminder",said["note"])      # Google names no end
         self.token["refresh_token_expires_in"] = 604799
         self.assertTrue(self.go()["sign_in_ends"]); self.assertEqual((7,None),(self.kept()["days"],self.kept()["chosen"]))
         self.go(more=["--days","3"]); self.go(); self.assertEqual(3,self.kept()["days"])

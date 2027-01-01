@@ -26,10 +26,10 @@
 6. DRIVE-6. The sign-in says plainly when the Drive API is off, and when the sign-in ends.
 7. DRIVE-7. The date of the sign-in and how many days it lasts are kept beside it. The days are Google's answer unless the owner chose a number. Signing in again uses the saved ID and secret and asks for nothing but the browser.
 8. DRIVE-8. Status shows when the sign-in ends. A day before, one reminder goes where other alerts go, the phone too if those are on.
-9. DRIVE-9. Once copies stop because the sign-in ended, Status and the alert say that, not only that a backup failed.
+9. DRIVE-9. Once copies stop because the sign-in ended, Status and the alert say that, not only that a backup failed, until a copy arrives again.
 
 **Not covered.** The drive_watch.gs email watches one folder. Its FOLDER is changed to AtlasCopies when the server takes over.
 
-**What is not proven.** DRIVE-8 reaches Atlas only from a server whose reporter is switched on. How rclone words an ended sign-in has not been seen from a real one. The keeping of copies, the comparison and the restore are tested with rclone 1.60.1 on a folder, the sign-in against a pretend Google.
+**What is not proven.** DRIVE-8 reaches Atlas only from a server whose reporter is switched on. No ended sign-in has been seen from the real Google. The keeping of copies, the comparison and the restore are tested with rclone 1.60.1 on a folder, the sign-in against a pretend Google.
 
-**Rollback target.** `systemctl disable --now` both timers. The copies in Google stay.
+**Rollback target.** `systemctl disable --now` both timers. The copies in Google stay. The two copied programs are renewed only after Atlas, and go back before it does.

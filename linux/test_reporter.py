@@ -153,6 +153,21 @@ class Reporter(unittest.TestCase):
         events.write_text("populated 0\nfrozen 0\n"); self.assertEqual("stopped",said(""))
         events.write_text("populated 1\n")      # what systemd does answer still counts
         self.assertEqual("stopped",said("failed\n")); self.assertEqual("unknown",said("activating\n"))
+    def test_an_old_copy_says_so_to_atlas(self):
+        same,other = self.dir/"same.py",self.dir/"other.py"; same.write_bytes(TOOL.read_bytes()); other.write_text("newer")
+        for path in (same,self.dir/"none.py"): self.assertNotIn("reporter_old",self.show("--compare",path)["payload"])
+        self.run_tool("--compare",other); self.assertTrue(self.shown()["reporter_old"])
+        self.run_tool("--units",self.dir/"u","--compare",other)
+        self.assertRegex((self.dir/"u/atlas-reporter.service").read_text(),rf"(?m)^ExecStart=.* --compare {other.resolve()}$")
+    def test_an_older_atlas_still_gets_the_rest(self):
+        import reporter
+        sent = []
+        def send(base,token,body):
+            sent.append(dict(body["reading"]["payload"]))
+            if "reporter_old" in sent[-1]: raise reporter.Refused("Atlas refused the reading: 422")
+        other = self.dir/"other.py"; other.write_text("newer")
+        with patch.object(reporter,"send",send),patch.object(sys,"argv",["reporter","--token-file",str(self.secret),"--root",str(self.root),"--compare",str(other)]): reporter.main()
+        self.assertEqual([True,False],["reporter_old" in p for p in sent])
     def test_reads_only(self):
         source = TOOL.read_text()
         for bad in ("shell=True","docker.sock","os.system","sudo"): self.assertNotIn(bad,source)

@@ -26,7 +26,7 @@ CapabilityBoundingSet=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 MemoryMax=64M
 TimeoutStartSec=30
-ExecStart=/usr/bin/python3 {tool} --id linux-host --token-file %d/token {backup} --service docker --service tailscaled{live}
+ExecStart=/usr/bin/python3 {tool} --id linux-host --token-file %d/token {backup} --service docker --service tailscaled{live}{compare}
 """
 TIMER = """[Unit]
 Description=Send host status to Atlas every minute
@@ -66,7 +66,8 @@ def temperature(root):
     return max(found) if found else None
 def group(root,name):
     """What the kernel says when systemd cannot be asked: its bus refuses the reporter's temporary user on some systems.
-    A running service has a group of processes, and a stopped one has none. Reading this needs no rights."""
+    A running service has a group of processes, and a stopped one has none. Reading this needs no rights.
+    Only services in system.slice that keep a process running can be read so, as Docker and Tailscale do."""
     top = root/"sys/fs/cgroup"
     # Only the one layout where a missing folder does mean that nothing runs.
     if not ((top/"cgroup.controllers").is_file() and (top/"system.slice").is_dir()): return "unknown"
@@ -93,6 +94,10 @@ def backup(path):
     if key := s.get("sign_in"): said.update(sign_in_ends=key["ends_at"],sign_in_ended=key["ended"])
     return said
 
+def old_copy(source):
+    """Whether this program differs from the one in Atlas's folder. A file that cannot be read says nothing."""
+    return bool(attempt(lambda:Path(source).read_bytes()!=Path(__file__).read_bytes()))
+
 def reading(a):
     root = Path(a.root)
     payload = dict(condition="up",cpu_pct=attempt(lambda:cpu(root)),memory_pct=attempt(lambda:memory(root)),
@@ -101,6 +106,8 @@ def reading(a):
         # Atlas answers for itself: this line only arrives if it is running.
         services=[dict(name="atlas",state="running"),*services(a.service,root)],
         backup=attempt(lambda:backup(a.backup_status)) if a.backup_status and not a.no_backup else None,backup_off=a.no_backup)
+    # Only said when true, so an Atlas that does not know the word yet is not troubled by it.
+    if a.compare and old_copy(a.compare): payload["reporter_old"] = True
     now = datetime.now(timezone.utc).isoformat()
     return dict(id=a.id,kind="host",simulated=not a.live,mode="active",last_attempt="success",last_attempt_at=now,
                 last_success_at=now,max_age_minutes=5,payload=payload)
@@ -138,6 +145,7 @@ def main():
     p.add_argument("--service",action="append",default=[],help="a systemd service to check. Repeatable")
     p.add_argument("--live",action="store_true",help="mark the reading as real, not sample data")
     p.add_argument("--print",action="store_true",help="show the reading without sending it")
+    p.add_argument("--compare",metavar="FILE",help="reporter.py in Atlas's folder. Status says when this copy differs from it")
     p.add_argument("--units",metavar="FOLDER",help="write the systemd schedule files, without installing them")
     p.add_argument("--root",default="/",help=argparse.SUPPRESS)
     a = p.parse_args()
@@ -145,7 +153,7 @@ def main():
         folder = Path(a.units); folder.mkdir(parents=True,exist_ok=True)
         (folder/"atlas-reporter.service").write_text(SERVICE.format(tool=Path(__file__).resolve(),
             backup="--no-backup" if a.no_backup else "--backup-status /var/lib/atlas-backup/status.json",
-            live=" --live" if a.live else ""))
+            live=" --live" if a.live else "",compare=f" --compare {Path(a.compare).resolve()}" if a.compare else ""))
         (folder/"atlas-reporter.timer").write_text(TIMER)
         print(f"Wrote 2 files to {folder}. Nothing is scheduled yet"); return
     if a.print: print(json.dumps(reading(a),indent=1)); return
@@ -154,6 +162,11 @@ def main():
             sys.exit(f"Other users can read the token. Run: chmod 600 {a.token_file}")
         token = Path(a.token_file).read_text().strip()
     except OSError: sys.exit(f"Cannot read the token file {a.token_file}")
-    send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=reading(a)))
+    said = reading(a)
+    try: send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
+    except Refused:
+        # An older Atlas refuses the whole reading for a word it does not know. The rest must still arrive.
+        if not said["payload"].pop("reporter_old",False): raise
+        send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
 
 if __name__=="__main__": main()
