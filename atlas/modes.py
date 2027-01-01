@@ -77,7 +77,7 @@ def claimed(c,lease,can_yield):
 def ask(c,lease,id,adapter):
     """Whether this worker should come to a stop. Once asked, it may stop even if the mode changes back meanwhile."""
     if not (gaming(c) or presence.game(c)) or load(c,id,adapter)=="light": return False
-    c.execute("INSERT INTO lease_notes(lease,asked) VALUES(?,?) ON CONFLICT(lease) DO UPDATE SET asked=coalesce(asked,excluded.asked)",(lease,core.now()))
+    c.execute("INSERT INTO lease_notes(lease,asked) VALUES(?,?) ON CONFLICT(lease) DO UPDATE SET asked=excluded.asked WHERE asked IS NULL",(lease,core.now()))
     return True
 def asked(c,lease): return bool(c.execute("SELECT 1 FROM lease_notes WHERE lease=? AND asked IS NOT NULL",(lease,)).fetchone())
 

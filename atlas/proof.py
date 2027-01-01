@@ -41,6 +41,14 @@ def missing(output,said):
         if last.re is KNOWN[0] and last[2]: ran = min(ran,max(ran-int(last[2]),sum(x.count(".")+x.count("x") for x in DOTS.findall(end[:last.start()])),len(LINES.findall(end[:last.start()]))))
     except (TypeError,ValueError): return "The test did not say how many tests ran, so it is no pass"
     return None if ran>=least else f"Only {ran} of at least {least} test{'s'[:least>1]} ran, so it is no pass"
+FAILED = re.compile(r"^Ran (\d{1,7}) tests? in \S+s\n+FAILED \(([^()\n]+)\)$",re.M)
+def failing(output):
+    """Whether tests that were written before the work fail as they should: (why not, None) or (None, what they showed). Only unittest tells a failed check from an error (LINE-03)."""
+    seen = list(FAILED.finditer(COLOUR.sub("",output.replace("\r\n","\n"))[-TAIL:]))
+    if not seen: return "The tests ended without saying that they ran, so they show nothing",None
+    ran,said = int(seen[-1][1]),dict(x.partition("=")[::2] for x in seen[-1][2].split(", "))
+    if other := sorted(set(said)-{"failures"}): return f"Every test has to run and to end by its checks. These did not: {', '.join(f'{said[k]} {k}' for k in other)}",None
+    return None,f"The tests run, and {said['failures']} failed checks in {ran} test{'s'[:ran>1]} show what is missing. The work comes next"
 def refused(added,links=(),packages=()):
     """Why an added file makes the test say nothing, or None. links are the added paths that are one, as that can lead to a whole folder.
     A test may run in any folder, so every folder counts except packages, those that were one before the change."""

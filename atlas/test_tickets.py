@@ -61,6 +61,23 @@ class Tickets(Case):
         told = [self.get("owner",f"tasks/{x}/details")["details"] for x in (id+"-design",id)]
         for x in told: self.assertIn(at,x); self.assertIn("1. Three days ago says 3 days",x)
         self.assertIn("Change nothing else",told[0]); self.assertIn("It gives no permission",told[1]); self.assertEqual((at,None),(isolated.design(plan),isolated.design(build)))
+    # LINE-03, FIRST-1
+    def crew(self,*ids):
+        for id in ids: self.ok("owner","crew",id=id,name=id.title(),duty="x",part="staff",provider="claude")
+    def test_tests_first(self):
+        self.crew("arch","test"); one,two = self.propose(ticket(),ticket(title="Second")); n = self.revision(one); said = self.approve(one,rid="same",tester="test",tests_test="ticket"); id = f"ticket-{one}"; at = f"atlas/test_ticket_{one}.py"
+        self.assertEqual(said,self.approve(one,rid="same",revision=n,tester="test",tests_test="ticket")); self.assertEqual((id,id+"-tests"),(said["task"],said["tests"])); self.assertNotIn("design",said); jobs = self.jobs(); self.assertEqual({id,id+"-tests"},set(jobs)); first,work = jobs[id+"-tests"],jobs[id]
+        self.assertEqual(("test","atlas","ticket",[],id,at,True,True),tuple(first[k] for k in ("agent","project","test","needs","workflow","output","needs_review","passes_on"))); self.assertEqual(at,isolated.first(first)); self.assertEqual(("dev","unit",[id+"-tests"],None,False),tuple(work[k] for k in ("agent","test","needs","output","passes_on")))
+        a,b = (self.get("owner",f"tasks/{x}/details")["details"] for x in (id+"-tests",id)); self.assertIn(at,a); self.assertIn("that they fail now is right",a); self.assertNotIn("design",a+b); self.assertIn(f"in this folder as {at}",b); self.assertTrue(all(x.endswith(tickets.written(ticket())) for x in (a,b)))
+        both = self.designed(two,tester="test",tests_test="ticket"); id = f"ticket-{two}"; jobs = self.jobs(); self.assertEqual({"ticket":two,"state":"approved","task":id,"design":id+"-design","tests":id+"-tests"},both); self.assertEqual(([],[id+"-design"],[id+"-design",id+"-tests"]),tuple(sorted(jobs[x]["needs"]) for x in (id+"-design",id+"-tests",id))); self.assertEqual([False,True,False],[jobs[x]["passes_on"] for x in (id+"-design",id+"-tests",id)])
+        self.assertIn(f"process/designs/{id}-design.md",self.get("owner",f"tasks/{id}-tests/details")["details"])
+    def test_tests_first_or_nothing(self):
+        self.crew("arch","test"); seq, = self.propose(ticket()); given = dict(tester="test",tests_test="ticket")
+        for code,more in ((422,dict(tester=None)),(422,dict(tests_test=None)),(422,dict(tester="dev")),(404,dict(tester="nobody")),(409,dict(tester=A)),(422,dict(tests_test="../x"))):
+            with self.subTest(more): self.designed(seq,code,**{**given,**more}); self.assertEqual({},self.jobs()); self.assertEqual("proposed",self.all()["waiting"][0]["state"])
+        self.ok("owner","tasks",id=f"ticket-{seq}-tests",title="Taken"); self.assertEqual(f"ticket-{seq}-2-tests",self.approve(seq,**given)["tests"])
+    def test_the_longest_ticket_fits_all_three(self):
+        self.crew("arch","test"); long = "ä"*1000; seq, = self.propose(ticket(title="t"*150,notice=long,today=long,checks=["c"*500]*5,unchanged=long)); self.designed(seq,tester="test",tests_test="ticket"); self.assertEqual(3,len(self.jobs()))
     def test_without_a_design_nothing_differs(self):
         seq, = self.propose(ticket(size="large")); self.assertEqual({"ticket":seq,"state":"approved","task":f"ticket-{seq}"},self.approve(seq,rid="old")); t, = self.jobs().values(); self.assertEqual((None,None,[]),(t["workflow"],t["output"],t["needs"]))
         said, = self.sql("SELECT payload FROM request_log WHERE request_id='old'")[0]; self.assertEqual({"action":f"ticket-approve:{seq}","input":dict(request_id="old",revision=1,agent="dev",project="atlas",test="unit")},json.loads(said),"a request that was stored before is still the same request")

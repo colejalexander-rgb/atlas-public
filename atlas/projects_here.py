@@ -10,16 +10,18 @@ A pass needs the proof that the tests ran. unittest and pytest are known. For an
 group around the number of tests, and it can ask for more than one test: "proof": {"unit": {"says": "^([0-9]+) checks passed$", "least": 12}}
 "named" protects files by a rule for their names, wherever they lie, such as "named": ["test_*.py"]. It is worked out from each copy, so a test that is
 new on the branch is protected as soon as the copy has it.
+A test for tests that are written before the work has {file} in its command, for the name of the ticket's own file (LINE-03).
 refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
 over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
 from dataclasses import dataclass, replace
 from pathlib import Path
 import isolated, proof
 from isolated import Ended, git, inside
 from settings import setting
 
+PAUSE = 2      # seconds before a copy is looked at again that seemed damaged
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 RULE = re.compile(r"[A-Za-z0-9_.-]*\*?[A-Za-z0-9_.-]+\*?[A-Za-z0-9_.-]*")      # so never only a star
 FIELDS = {"from","branch","folder","tests","protect","named","copy","proof"}
@@ -87,30 +89,68 @@ def meant(p,copy):
     return tuple(f for f in dict.fromkeys(out) if not any(f==x or f.startswith(x+"/") for x in p.protect))
 
 def commit(copy): return git(copy,"rev-parse","HEAD").strip()
+# What Git only disapproves of in files that a job may write. That is no damage, and the commit would come along into each new copy.
+# The two called Missing come from a repository inside a job's folder of that name. A file that is truly lost is still found, as a missing blob.
+STYLE = [x for id in "gitmodulesUrl gitmodulesName gitmodulesPath gitmodulesUpdate gitmodulesParse gitmodulesLarge gitmodulesBlob gitmodulesSymlink gitmodulesMissing gitattributesMissing gitattributesLineLength gitattributesLarge gitattributesBlob".split() for x in ("-c",f"fsck.{id}=ignore")]
+def sound(copy): git(copy,*STYLE,"fsck","--no-dangling","--no-progress"); return True
+def whole(copy,head):
+    """Whether a copy stands on that commit and nothing in it is damaged. A power cut can leave files empty. Asked twice, as a job that starts or ends just then looks the same."""
+    for again in (True,False):
+        try:
+            if isolated.usable(copy) is None and commit(copy)==head and not git(copy,"status","--porcelain","--untracked-files=no").strip() and sound(copy): return True
+        except Ended: pass
+        if again: time.sleep(PAUSE)
+    return False
+def source(p,*args):
+    """Ask the project's own source. The person's own Git settings apply here, such as a proxy or a sign-in for a private project. Nothing of the project runs."""
+    try: r = subprocess.run(["git","-c","core.logAllRefUpdates=false","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never",*args],
+        capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,env={**os.environ,"GIT_TERMINAL_PROMPT":"0","GIT_LFS_SKIP_SMUDGE":"1"},timeout=600)
+    except subprocess.TimeoutExpired: raise Unknown(f"{p.name} could not be copied from its source in ten minutes") from None
+    if r.returncode: raise Unknown(f"{p.name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
+    return r.stdout
+def fits(p,at):
+    """Refuse a list that protects nothing in this copy."""
+    if gone := [x for x in p.protect if not (at/x).exists()]: raise Unknown(f"{p.name} has no {gone[0]}, so naming it protects nothing. Correct the list")
+    if x := isolated.linked(at,p.protect+meant(p,at)): raise Unknown(f"{p.name}: {isolated.LINKED.format(x)}")
+def along(old,copy):
+    """Bring the results that wait in an older copy, so that the next job of their workflow can still be built on them."""
+    try: bring(old,copy,"+refs/heads/atlas/*:refs/heads/atlas/*"); return
+    except Ended: pass
+    try: refs = git(old,"for-each-ref","--format=%(refname)","refs/heads/atlas/").split()
+    except Ended: return
+    bring(old,copy,*(f"+{r}:{r}" for r in refs))
+def bring(old,copy,*refs):
+    """Fetch these from another copy, and where that fails, one by one. Of a damaged copy that brings what can still be read. Returns what did not come."""
+    fetch = lambda *some:git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),*some); left = []
+    if not refs: return left
+    try: fetch(*refs); return left
+    except Ended:
+        if "*" in refs[0]: raise
+    for r in refs:
+        try: fetch(r)
+        except Ended: left.append(r)
+    return left
 def refresh(name):
-    """Make a copy of the newest commit without a remote, and use it from now on. Returns the project and whether it is new."""
+    """Use a copy of the newest commit, without a remote, from now on. Returns the project and whether that copy is new. Nothing is copied while the one in use is the newest and whole."""
     said = read()
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     p = one(name,said[name]); p.folder.mkdir(parents=True,exist_ok=True)
+    now = source(p,"ls-remote","-q","--exit-code","--",p.source,"refs/heads/"+p.branch).splitlines(); now = next((at for at,_,ref in (x.partition("\t") for x in now) if ref=="refs/heads/"+p.branch),None)      # Git also finds names that only end like this
+    if now is None: raise Unknown(f"{p.name} could not be copied from its source. It has no branch {p.branch}")
+    if p.copy and p.copy.is_dir() and whole(p.copy,now): fits(p,p.copy); return p,False
     with tempfile.TemporaryDirectory(prefix=".making-",dir=p.folder) as d:
         made = Path(d)/"copy"
-        # The person's own Git settings apply here, such as a proxy or a sign-in for a private project. Nothing of the project runs.
-        # The source stays out of the copy's own records too, as it can hold a sign-in.
-        try: r = subprocess.run(["git","-c","core.logAllRefUpdates=false","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never","clone","-q","--no-hardlinks","--no-tags","--single-branch","--branch",p.branch,"--",p.source,str(made)],
-            capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,env={**os.environ,"GIT_TERMINAL_PROMPT":"0","GIT_LFS_SKIP_SMUDGE":"1"},timeout=600)
-        except subprocess.TimeoutExpired: raise Unknown(f"{name} could not be copied from its source in ten minutes") from None
-        if r.returncode: raise Unknown(f"{name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
-        git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true")
-        if gone := [x for x in p.protect if not (made/x).exists()]: raise Unknown(f"{name} has no {gone[0]}, so naming it protects nothing. Correct the list")
-        if x := isolated.linked(made,p.protect+meant(p,made)): raise Unknown(f"{name}: {isolated.LINKED.format(x)}")
+        source(p,"clone","-q","--no-hardlinks","--no-tags","--single-branch","--branch",p.branch,"--",p.source,str(made))      # the source stays out of the copy's own records, as it can hold a sign-in
+        git(made,"remote","set-head","origin","--delete"); git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true"); fits(p,made)
         head = commit(made); n = 1
-        # A copy that no longer stands on its own commit is left alone, and the new one gets a number.
-        while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and commit(copy)!=head: n += 1
+        # A copy that no longer stands on its own commit, or is damaged, is left alone, and the new one gets a number.
+        while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and not whole(copy,head): n += 1
         new = not copy.exists()
-        if new: os.rename(made,copy)
+        if new:
+            if not whole(made,head): raise Unknown(f"The new copy of {p.name} is damaged, so the one before stays in use. Look at the disk")      # and not one more each time
+            os.rename(made,copy)
     isolated.usable(copy)
-    # Results that wait in the older copy come along, so that the next job of their workflow can still be built on them.
-    if p.copy and p.copy!=copy and p.copy.is_dir(): git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(p.copy),"+refs/heads/atlas/*:refs/heads/atlas/*")
+    if p.copy and p.copy!=copy and p.copy.is_dir(): along(p.copy,copy)
     file,said = where().resolve(),read()      # read again, so that a change made meanwhile is kept
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     said[name]["copy"] = str(copy)

@@ -91,5 +91,13 @@ class Syntax(unittest.TestCase):
         self.assertEqual([("bind","/var/run/docker.sock",False),("volume","/work",False),("volume","/keys",True)],[(v["type"],v["target"],v.get("read_only",False)) for v in a["volumes"]]); self.assertEqual({"agents-keys":"atlas_agents-keys","agents-work":"atlas_agents-work","state":"atlas_state"},{k:v["name"] for k,v in on["volumes"].items()})
         self.assertEqual(("atlas-agents","never",True,["ALL"],["no-new-privileges:true"]),tuple(a[k] for k in ("image","pull_policy","read_only","cap_drop","security_opt"))); self.assertNotIn("made-up-",json.dumps(a)); self.assertLessEqual(int(a["mem_limit"]),512*2**20)
         for k in ("env_file","ports","privileged","devices","cap_add","pid","ipc","network_mode","depends_on"): self.assertFalse(a.get(k),k)
+    def test_the_program_for_pull_requests_is_apart_and_only_there_when_named(self):
+        """LINE-04. The list of private words adds one file that Atlas reads, and the program shares nothing with Atlas."""
+        atlas = HERE.parent/"atlas"; files = (atlas/"compose.yaml","-f",str(atlas/"compose.desktop.yaml"),"-f",str(atlas/"compose.installed.yaml")); env = dict(whole=True,ATLAS_OWNER_TOKEN="made-up-"*5); more = lambda *names:config(*files,*(x for n in names for x in ("-f",str(atlas/n))),**env)
+        off,words,on = more(),more("compose.private.yaml"),more("compose.private.yaml","compose.deliver.yaml"); self.assertNotIn("deliver",json.dumps(words)); a = words["services"]["atlas"]
+        self.assertEqual({**off["services"]["atlas"]["environment"],"ATLAS_PRIVATE_WORDS":"/private/words.txt"},a["environment"]); self.assertEqual([("state","/state",False),("private-words","/private",True)],[(v["source"],v["target"],v.get("read_only",False)) for v in a["volumes"]])
+        self.assertEqual({"atlas","deliver"},set(on["services"])); self.assertEqual(a,on["services"]["atlas"]); d = on["services"]["deliver"]; self.assertEqual([("volume","deliver-keys","/keys",True)],[(v["type"],v["source"],v["target"],v.get("read_only",False)) for v in d["volumes"]])
+        self.assertEqual(("10004:10004","atlas-atlas","never",True,["ALL"],["no-new-privileges:true"]),tuple(d[k] for k in ("user","image","pull_policy","read_only","cap_drop","security_opt"))); self.assertNotIn("made-up-",json.dumps(d))
+        for k in ("environment","env_file","ports","privileged","devices","cap_add","pid","ipc","network_mode","depends_on"): self.assertFalse(d.get(k),k)
 
 if __name__=="__main__": unittest.main()

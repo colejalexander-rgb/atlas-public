@@ -145,7 +145,9 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [GATE-03](specs/GATE-03.md) | Switching Claude on behind the gateway | off | The account's usage page compared with Atlas. Runs by hand only |
 | [GIVE-01](specs/GIVE-01.md) | Giving an agent a job on the page | practice |  |
 | [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | installed | A real job that is sent back |
-| [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and the first real jobs. The Test Engineer and the release step come later |
+| [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and a first real ticket |
+| [LINE-03](specs/LINE-03.md) | The Test Engineer, who writes the tests before the work | practice | Its review, the update on the desktop and a first real ticket |
+| [LINE-04](specs/LINE-04.md) | Accepted work becomes a pull request | off | Its review, the update on the desktop and the owner's own key for GitHub |
 | [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | installed |  |
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |
@@ -158,6 +160,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [POOL-01](specs/POOL-01.md) | Concurrent workers on a shared desktop | practice | A real gaming sensor and measurements on the desktop |
 | [PROOF-01](specs/PROOF-01.md) | A pass shows that the tests ran | practice | A project's own tests on the owner's computer |
 | [READ-01](specs/READ-01.md) | Agents read the text of their jobs | practice |  |
+| [STICK-01](specs/STICK-01.md) | Agents that write little to the disk | off | LINE-04, its reviews and the owner's press |
 | [TEAM-01](specs/TEAM-01.md) | The Software Developer and Code Reviewer | installed | More real jobs than the first |
 | [TEAM-02](specs/TEAM-02.md) | A real run reads as real | practice | A first real run, to see it marked as real |
 | [TEAM-03](specs/TEAM-03.md) | The real Claude in the loop | installed | More real jobs than the first |

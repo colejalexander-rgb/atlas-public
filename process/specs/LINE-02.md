@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: practice. Waits for the update on the desktop and the first real jobs. The Test Engineer and the release step come later.*
+*State: practice. Waits for the update on the desktop and a first real ticket.*
 
 ## LINE-02 v1
 

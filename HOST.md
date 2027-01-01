@@ -626,8 +626,21 @@ If it stops, it says what is missing. Put that right and double-click it again: 
 
 `python install/connect_agents.py --look` says how things stand, also when an update of Atlas needs step 2 once more. **Stop all work** in Atlas ends what runs at once. `python install/connect_agents.py --off` takes everything back. To end the sign-in at Claude as well, remove it in the account's settings on claude.ai.
 
-Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
+Each result waits for you in Atlas. Nothing goes to GitHub by itself before section 16. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
 
 A large ticket can get a design before anything is built ([LINE-02](process/specs/LINE-02.md)). The setup does not add the agent for that. Add one on the Agents page yourself, called Software Architect, and give it the text of `install/agents/software-architect.txt` as its first version. When you approve a ticket, choose **Have a design written first**, that agent and `design` as the test of the design. You read the design in Atlas, and the Software Developer starts only after you accepted it.
+
+A Test Engineer can write the tests before the work, so that the agent that does it is not the one that judges it ([LINE-03](process/specs/LINE-03.md)). Add that agent the same way, with the text of `install/agents/test-engineer.txt`. When you approve a ticket, choose **Have another agent write the tests first**, that agent and `ticket`. Those tests go on to the Software Developer once their review approves them, without asking you. The finished work still waits for you.
+
+## 16. Let accepted work become a pull request
+
+After your yes, a result that you accept in Atlas becomes a pull request at GitHub within about two minutes. A small program without AI opens it. It never merges. The rules are in [LINE-04](process/specs/LINE-04.md).
+
+1. Atlas searches everything for your private words before it leaves. They must be in a text file here, one a line.
+2. Open `C:\Atlas\install` and double-click **Connect-GitHub.cmd**. It offers the list it finds in your user folder, or asks for the file.
+3. It shows a page of GitHub and what to choose there: **atlas-public** alone, **Contents** and **Pull requests** on read and write, nothing else. Make the key, copy it and paste it into the window. It stays hidden, and nobody else should see it.
+4. Type `yes`. What you accepted before is not sent, unless you press **Send it to GitHub** at that job under **Development**.
+
+`python install/connect_github.py --look` says how things stand. `--key` takes a new key when the old one ended, `--words FILE` a newer list, and `--off` takes everything back except the list. After a restore double-click it again. On Linux, installed as in section 6 with `:` between the files, run `sudo python3 install/connect_github.py` instead.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve

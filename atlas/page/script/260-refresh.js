@@ -36,7 +36,7 @@ async function refresh(first){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox)
  place('Agents')
- ws.append(updateBox,changesBox)
+ ws.append(updateBox,sentBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
@@ -83,6 +83,7 @@ async function refresh(first){
   if(t.ended_reason)to.append(el('p','Cancelled: '+t.ended_reason))
   for(const a of from.attempts)if(a.task===t.id&&a.sent_back)to.append(ownerWords(a))
   if(isDesign(t)&&t.status==='review')to.append(el('p','This is a design. What waits for it starts only after '+(can('owner')?'you accept':'the owner accepts')+' it.'))
+  if(t.passes_on&&t.status!=='cancelled')to.append(el('p','These are tests that are written before the work. Once their review approves them they go on to it without asking, as '+(can('owner')?'you':'the owner')+' allowed at the ticket.'))
   for(const a of from.attempts)if(a.task===t.id&&a.has_result)to.append(resultView(a,isDesign(t)))
   if(moving&&!['accepted','cancelled'].includes(t.status)){
    const stop=press('Cancel task',()=>api('tasks/'+t.id+'/cancel',{revision:t.revision}))
@@ -100,8 +101,9 @@ async function refresh(first){
    to.append(press('Record sample failure',()=>attempt('codex','failed')),press('Record sample pass',()=>attempt('claude','passed')))
   }
   if(can('owner')&&t.held&&t.status==='failed')to.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
+  if(can('owner'))to.append(sentNote(t))
   if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))to.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
-  if(can('owner')&&t.status==='review')to.append(sendBack(t,'work'))
+  if(can('owner')&&(t.status==='review'||t.passes_on&&t.status==='accepted'&&!overview.controls?.stopped))to.append(sendBack(t,'work'))
  }
  for(const t of byNeed(overview.tasks))drawJob(ws,t,overview)
  if(overview.older_tasks){
@@ -204,7 +206,7 @@ async function refresh(first){
  const ready=showTab(tab)
  signedIn(true);if(first)wm.textContent='Signed in to Atlas'
  if(can('owner')&&passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
- await Promise.all([loadUpdates(),ready])
+ await Promise.all([loadUpdates(),loadSent(),ready])
  if(old())return
  if(can('worker'))try{
   const w=await api('workers/status')
