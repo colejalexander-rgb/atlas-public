@@ -341,7 +341,7 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
 
         ssh -t -L 53682:127.0.0.1:53682 SERVER "sudo python3 /usr/local/lib/atlas-drive/install/drive_copy.py connect"
 
-   Type the client ID and secret, then open the address it prints and allow it. It must end with `"ok": true`.
+   Type the client ID and secret, then open the address it prints and allow it. It must end with `"ok": true`, and says when the sign-in ends.
 3. **One copy by hand,** on the server. The last line must say `"matches": true`.
 
         cd /usr/local/lib/atlas-drive/install
@@ -362,7 +362,7 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
         sudo systemctl daemon-reload
         sudo systemctl enable --now atlas-reporter.timer
 
-`drive_copy.py status`, in that folder, lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. When the sign-in ends, do step 2 again and press Enter to keep the secret. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
+`drive_copy.py status`, in that folder, lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. A sign-in to a Google app in testing ends after 7 days. Step 2 again renews it and asks for nothing but the browser. Status gets the date and a reminder a day before, once step 5 is done. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
 
 To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) with its FOLDER set to AtlasCopies.
 
@@ -389,7 +389,7 @@ Install and schedule it:
     sudo systemctl enable --now atlas-reporter.timer
     systemctl status atlas-reporter.service
 
-The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal, because the reporter stops between runs. If Atlas shows docker as unknown, do step 5's updates and restart the server.
+The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal, because the reporter stops between runs.
 
 `--no-backup` makes Atlas show backups as "not set up". After step 12 run the second command again without it, then the third. Keep `--live` in it if you had it.
 

@@ -88,6 +88,20 @@ class Alerts(ApiCase):
         self.assertEqual(["Your PC: a restore has been tested","Your PC: backup is up to date again"],sorted(told("desktop",old)))
         self.assertEqual(["Your PC: backups are switched off, so they are no longer checked"]*2,told("desktop",old,dict(backup=None,backup_off=True)))
         for kind,lines in self.told(): self.assertFalse(kind=="recovery" and [l for l in lines if "Over" in l or "stopped" in l])
+    def test_an_ending_sign_in_is_a_reminder_then_its_end_then_one_way_back(self):
+        def send(ends,ended=False,result="success"):
+            self.report(backup=dict(result=result,completed_at=self.iso(-60),restore_verified=True,restore_at=self.iso(-60),sign_in_ends=self.iso(ends),sign_in_ended=ended))
+        send(20*HOUR); send(19*HOUR); self.assertEqual(["problem"],self.kinds())
+        send(-HOUR,True,"error"); self.assertIn("have stopped",self.told()[-1][1][0]); send(-HOUR,True,"error")
+        self.later(11*MIN); send(-HOUR,True,"error"); self.assertEqual(["problem","problem"],self.kinds())
+        for _ in range(12): send(7*24*HOUR); self.later(MIN)
+        self.assertEqual(("recovery",["pc: signed in to Google again","pc: copies to Google Drive run again"]),(self.told()[-1][0],sorted(self.told()[-1][1],reverse=True)))
+        self.assertEqual([],self.view()["open"])
+    def test_an_open_backup_problem_is_not_called_fixed_by_the_sign_in_ending(self):
+        old = dict(result="error",completed_at=self.iso(-60),restore_verified=True,restore_at=self.iso(-60))
+        self.report(backup=old)
+        for _ in range(12): self.report(backup={**old,"sign_in_ended":True}); self.later(MIN)
+        self.assertEqual(["problem","problem"],self.kinds())
     def test_a_computer_that_is_back_says_so(self):
         for host in ("desktop","pc"): self.report(host,real=True)
         self.later(6*MIN); self.later(3*MIN); self.assertEqual([("problem",["No current reading from desktop","No current reading from pc"])],self.told())

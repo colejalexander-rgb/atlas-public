@@ -24,6 +24,8 @@ class Backup(Strict):
     target_hours:float=Field(default=48,gt=0,le=24*60)
     restore_verified:bool=False
     restore_at:core.When|None=None
+    sign_in_ends:core.When|None=None    # when the sign-in that the copies are sent with stops working
+    sign_in_ended:bool=False            # copies have stopped for that reason
 class Service(Strict):
     name:Name
     state:Literal["running","unhealthy","stopped","unknown"]
@@ -72,6 +74,7 @@ def classify(r):
 
 RESTORE_DAYS = 30
 BACKUP_MAX_HOURS = 48   # roadmap C7: a reporter may ask for less, never more
+SIGN_IN_WARN_HOURS = 24 # a sign-in that is about to end is told this long before
 def recent(at):
     """Whether a restore was tested lately. Without a date, or with one still to come, nobody can tell."""
     return at is not None and -CLOCK_SLACK/3600<=hours(at)<=RESTORE_DAYS*24
@@ -80,11 +83,12 @@ def backup(b,feed):
     if age is not None and age<-CLOCK_SLACK/3600: age = None
     if feed!="healthy": state = feed
     elif not b: state = "unknown"
-    elif b["result"]!="success": state = "error"
+    elif b["result"]!="success" or b.get("sign_in_ended"): state = "error"
     elif age is None: state = "unknown"
     else: state = "stale" if age>min(b["target_hours"],BACKUP_MAX_HOURS) else "healthy"
     return dict(status=state,completed_at=b and b["completed_at"],age_hours=None if age is None else round(max(0,age),1),
-                restore_verified=bool(b and b["restore_verified"] and recent(b["restore_at"])),restore_at=b and b["restore_at"])
+                restore_verified=bool(b and b["restore_verified"] and recent(b["restore_at"])),restore_at=b and b["restore_at"],
+                sign_in_ends=b and b.get("sign_in_ends"),sign_in_ended=bool(b and b.get("sign_in_ended")))
 
 METRICS = ("cpu_pct","memory_pct","disk_pct","temp_c","uptime_s")
 def show(r):
@@ -112,7 +116,11 @@ def problems(s):
     if (s["temp_c"] or 0)>=90: out.append(alert("temperature",f"{name}: temperature is {s['temp_c']:.0f} °C"))
     b = s["backup"]
     if b["status"]=="off": return out
-    if b["status"]!="healthy":
+    if b["sign_in_ended"]: out.append(alert("signin-ended",f"{name}: copies to Google Drive have stopped, because the Google sign-in ended. Sign in again"))
+    elif b["sign_in_ends"] and (late := hours(b["sign_in_ends"]))>=-SIGN_IN_WARN_HOURS:
+        when = "was due to end" if late>=0 else "ends within a day"
+        out.append(alert("signin",f"{name}: the Google sign-in {when}. Sign in again, or copies to Google Drive stop"))
+    if b["status"]!="healthy" and not b["sign_in_ended"]:
         failed = "the last backup failed"
         # A failure must not hide how old the newest good copy has become.
         if (b["age_hours"] or 0)>BACKUP_MAX_HOURS: failed += f" and the newest good copy is {b['age_hours']:.0f} hours old"
@@ -123,6 +131,9 @@ def problems(s):
 def unread(s,key):
     """Whether this reading says nothing about an open problem, so it must not be taken as fixed."""
     if s["condition"]=="down": return key not in ("condition","contact")
+    # The ended sign-in is told in place of these, which are not thereby fixed. Without a backup reading nothing is known.
+    if s["backup"]["sign_in_ended"] and key in ("signin","backup"): return True
+    if key.startswith("signin") and s["backup"]["status"]=="unknown": return True
     return (key=="disk" and s["disk_pct"] is None) or (key=="temperature" and s["temp_c"] is None)
 
 def missing(s,key):
@@ -136,9 +147,10 @@ def over(s,key):
     own = s["id"]=="desktop" and not s["simulated"]
     name = "Your PC" if own else s["id"]
     if key.startswith("service:"): return f"{KNOWN.get(key[8:],key[8:])} is running again" if own else f"{name}: {key[8:]} is running again"
-    if key in ("backup","restore") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
+    if key in ("backup","restore","signin","signin-ended") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
     return {"contact":f"{name} is reporting again","condition":f"{name} is up again","disk":f"{name}: disk is below 90% full again","temperature":f"{name}: temperature is below 90 °C again",
-            "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested"}.get(key)
+            "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested",
+            "signin":f"{name}: signed in to Google again","signin-ended":f"{name}: copies to Google Drive run again"}.get(key)
 
 def left_out(c,sources):
     """Open service alerts that nothing checks now. The alert code decides when each one ends."""

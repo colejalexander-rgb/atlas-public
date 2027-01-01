@@ -64,11 +64,23 @@ def temperature(root):
     found = [int(t.read_text())/1000 for h in (root/"sys/class/hwmon").iterdir()
              if (h/"name").read_text().strip() in CPU_SENSORS for t in h.glob("temp*_input")]
     return max(found) if found else None
-def services(names):
+def group(root,name):
+    """What the kernel says when systemd cannot be asked: its bus refuses the reporter's temporary user on some systems.
+    A running service has a group of processes, and a stopped one has none. Reading this needs no rights."""
+    top = root/"sys/fs/cgroup"
+    # Only the one layout where a missing folder does mean that nothing runs.
+    if not ((top/"cgroup.controllers").is_file() and (top/"system.slice").is_dir()): return "unknown"
+    try: events = (top/"system.slice"/(name+".service")/"cgroup.events").read_text()
+    except FileNotFoundError: return "stopped"
+    except OSError: return "unknown"
+    return {"populated 1":"running","populated 0":"stopped"}.get(next((l for l in events.splitlines() if l.startswith("populated ")),""),"unknown")
+def services(names,root):
     out = []
     for name in names:
         state = attempt(lambda:subprocess.run(["systemctl","is-active",name+".service"],capture_output=True,text=True,timeout=5).stdout.strip())
-        out.append(dict(name=name,state={"active":"running","inactive":"stopped","failed":"stopped"}.get(state,"unknown")))
+        # No answer at all, not an answer such as "activating".
+        said = {"active":"running","inactive":"stopped","failed":"stopped"}.get(state,"unknown") if state else group(root,name)
+        out.append(dict(name=name,state=said))
     return out
 def backup(path):
     s = json.loads(Path(path).read_text())
@@ -76,7 +88,10 @@ def backup(path):
     r = s["restore"] or {}
     good = r.get("result")=="success"
     # Dates and results only. The error text can name private paths, so it stays on this host.
-    return dict(result=s["last_attempt"],completed_at=s["last_success_at"],target_hours=s.get("target_hours",48),restore_verified=good,restore_at=r["at"] if good else None)
+    said = dict(result=s["last_attempt"],completed_at=s["last_success_at"],target_hours=s.get("target_hours",48),restore_verified=good,restore_at=r["at"] if good else None)
+    # Only a host whose copies need a sign-in that ends says anything about one.
+    if key := s.get("sign_in"): said.update(sign_in_ends=key["ends_at"],sign_in_ended=key["ended"])
+    return said
 
 def reading(a):
     root = Path(a.root)
@@ -84,7 +99,7 @@ def reading(a):
         disk_pct=attempt(lambda:disk(root)),temp_c=attempt(lambda:temperature(root)),
         uptime_s=attempt(lambda:int(float((root/"proc/uptime").read_text().split()[0]))),
         # Atlas answers for itself: this line only arrives if it is running.
-        services=[dict(name="atlas",state="running"),*services(a.service)],
+        services=[dict(name="atlas",state="running"),*services(a.service,root)],
         backup=attempt(lambda:backup(a.backup_status)) if a.backup_status and not a.no_backup else None,backup_off=a.no_backup)
     now = datetime.now(timezone.utc).isoformat()
     return dict(id=a.id,kind="host",simulated=not a.live,mode="active",last_attempt="success",last_attempt_at=now,

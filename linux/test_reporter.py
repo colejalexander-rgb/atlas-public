@@ -4,8 +4,10 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Thread
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
 TOOL = HERE/"reporter.py"
 OWNER = "reporter-owner-token-"*2
 
@@ -132,6 +134,25 @@ class Reporter(unittest.TestCase):
         self.run_tool("--units",self.dir/"real","--no-backup","--live")
         self.assertRegex((self.dir/"real/atlas-reporter.service").read_text(),r"(?m)^ExecStart=.* --no-backup .* --live$")
 
+    def test_the_kernel_answers_for_a_service_that_systemd_will_not(self):
+        import reporter
+        top = self.root/"sys/fs/cgroup"; slice_ = top/"system.slice"
+        def said(answer):
+            def run(*a,**kw):
+                if isinstance(answer,Exception): raise answer
+                return subprocess.CompletedProcess(a,0 if answer else 1,answer,"")
+            with patch.object(reporter.subprocess,"run",run): return reporter.services(["docker"],self.root)[0]["state"]
+        self.assertEqual("unknown",said(""))      # nothing to look at
+        slice_.mkdir(parents=True); self.assertEqual("unknown",said(""),"The older layout says nothing by a missing folder")
+        (top/"cgroup.controllers").write_text("cpu memory\n")
+        self.assertEqual("stopped",said(""),"A stopped service has no group")
+        (slice_/"docker.service/cgroup.events").mkdir(parents=True); self.assertEqual("unknown",said(""),"Unreadable")
+        (slice_/"docker.service/cgroup.events").rmdir()
+        events = slice_/"docker.service/cgroup.events"
+        events.write_text("populated 1\nfrozen 0\n"); self.assertEqual("running",said("")); self.assertEqual("running",said(OSError()))
+        events.write_text("populated 0\nfrozen 0\n"); self.assertEqual("stopped",said(""))
+        events.write_text("populated 1\n")      # what systemd does answer still counts
+        self.assertEqual("stopped",said("failed\n")); self.assertEqual("unknown",said("activating\n"))
     def test_reads_only(self):
         source = TOOL.read_text()
         for bad in ("shell=True","docker.sock","os.system","sudo"): self.assertNotIn(bad,source)

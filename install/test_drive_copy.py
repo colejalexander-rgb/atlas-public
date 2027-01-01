@@ -118,6 +118,18 @@ class Drive(unittest.TestCase):
     def test_status_is_what_the_linux_reporter_reads(self):
         self.copy(); self.send(); self.go("drill"); part = reporter.backup(self.home.parent/"status.json")
         self.assertEqual(("success",self.time.isoformat(),3,True),(part["result"],part["completed_at"],part["target_hours"],part["restore_verified"]))
+    def test_an_ended_sign_in_is_said_as_that_until_the_next_one(self):
+        self.copy(); self.send(); (self.home/"signin.json").write_text(json.dumps(dict(at=self.time.isoformat(),days=7,chosen=None)))
+        self.send(); self.assertEqual(dict(ends_at=(self.time+timedelta(days=7)).isoformat(),ended=False),self.status()["sign_in"])
+        self.time += timedelta(days=7,hours=1); self.copy()
+        with patch.object(g.Place,"rclone",lambda *a:(_ for _ in ()).throw(o.Refused(1,g.AGAIN+" (rclone mkdir)"))): self.send(code=1)
+        self.assertTrue(self.status()["sign_in"]["ended"])
+        part = reporter.backup(self.home.parent/"status.json"); self.assertTrue(part["sign_in_ended"]); self.assertTrue(part["sign_in_ends"])
+        g.note(self.home,dict(at=f"{self.time:%Y-%m-%d %H:%M} UTC",action="connect",ok=True)); g.report(self.home)
+        self.assertFalse(self.status()["sign_in"]["ended"])
+        # Copies that still arrive long after the end show that the number of days was wrong.
+        self.time += timedelta(hours=3); self.send(); self.assertIsNone(self.status()["sign_in"])
+        self.assertNotIn("sign_in_ended",reporter.backup(self.home.parent/"status.json"))
     def test_no_timer_runs_programs_that_others_can_change(self):
         with patch.object(g,"others_can_change",lambda code:True),redirect_stdout(io.StringIO()) as out:
             self.assertEqual(1,g.main(["units",str(self.dir/"u"),"--copies","/srv/atlas-backup"]))
@@ -139,9 +151,9 @@ class SignIn(unittest.TestCase):
             return (200,json.dumps(self.token)) if url==g.TOKEN else self.about
         for where,name,fake in ((g,"google",google),(g,"browser",lambda url,state:"made-up-code"),(g.getpass,"getpass",lambda p:"made-up-secret-123")):
             p = patch.object(where,name,fake); p.start(); self.addCleanup(p.stop)
-    def go(self,code=0,typed="made-up-client.apps.googleusercontent.com"):
+    def go(self,code=0,typed="made-up-client.apps.googleusercontent.com",more=()):
         out = io.StringIO()
-        with patch("builtins.input",lambda p:typed),redirect_stdout(out): got = g.main(["connect","--home",str(self.home)])
+        with patch("builtins.input",lambda p:typed),redirect_stdout(out): got = g.main(["connect","--home",str(self.home),*more])
         self.assertEqual(code,got,out.getvalue()); self.assertNotIn("made-up-secret",out.getvalue()); self.assertNotIn("made-up-refresh",out.getvalue())
         return json.loads(out.getvalue())
     def test_the_sign_in_is_kept_for_the_owner_alone_and_asks_only_for_its_own_files(self):
@@ -150,10 +162,27 @@ class SignIn(unittest.TestCase):
         self.assertTrue(self.asked[0][1]["code_verifier"])
         self.assertTrue(self.go(typed="")["connected"])      # again: nothing is typed, the same client is used
         self.assertEqual("made-up-client.apps.googleusercontent.com",self.asked[-2][1]["client_id"])
-    def test_an_app_still_in_testing_and_an_api_that_is_off_are_said_plainly(self):
+    def kept(self): return json.loads((self.home/"signin.json").read_text())
+    def test_how_long_a_sign_in_lasts_is_googles_answer_unless_the_owner_chose(self):
+        self.assertIsNone(self.go()["sign_in_ends"])      # Google names no end
         self.token["refresh_token_expires_in"] = 604799
-        said = self.go(code=1)["error"]; self.assertIn("in 7 days",said); self.assertIn("Publish app",said)
-        del self.token["refresh_token_expires_in"]; self.about = (403,'{"reason": "accessNotConfigured"}')
+        self.assertTrue(self.go()["sign_in_ends"]); self.assertEqual((7,None),(self.kept()["days"],self.kept()["chosen"]))
+        self.go(more=["--days","3"]); self.go(); self.assertEqual(3,self.kept()["days"])
+    def test_the_secret_is_asked_for_only_when_a_new_one_is_wanted(self):
+        self.go()
+        with patch.object(g.getpass,"getpass",lambda p:self.fail("asked")): self.go(typed="")
+        self.go(more=["--new-secret"])
+    def test_the_date_of_an_earlier_sign_in_can_be_noted(self):
+        def note(*words,code=0):
+            out = io.StringIO()
+            with redirect_stdout(out): got = g.main(["signed-in","--home",str(self.home),*words])
+            self.assertEqual(code,got,out.getvalue()); return json.loads(out.getvalue())
+        note("--at","2026-01-01 12:24",code=1); self.go()
+        self.assertTrue(note("--at","2026-01-01T12:24:00-06:00")["sign_in_ends"])
+        self.assertEqual(("2026-01-01T18:24:00+00:00",7),(self.kept()["at"],self.kept()["days"]))
+        note("--at","soon",code=1); note("--at","2999-01-01",code=1)
+    def test_an_api_that_is_off_is_said_plainly(self):
+        self.about = (403,'{"reason": "accessNotConfigured"}')
         self.assertIn("API is off",self.go(code=1)["error"]); self.assertTrue((self.home/"rclone.conf").is_file())
     def test_a_refused_or_mistyped_client_leaves_nothing(self):
         self.assertIn("Nothing was changed",self.go(code=1,typed="x\ny = z")["error"])
