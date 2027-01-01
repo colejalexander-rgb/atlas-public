@@ -155,7 +155,7 @@ async function test(){
  data.overview.identity={name:'phone',scopes:['read','task']}
  asked.length=0
  await $('#connect').onclick()
- assert.deepEqual(asked,['/v1/overview'])
+ assert.deepEqual(asked,['/v1/overview','/v1/services'])      // Status is open, and its services are a read
  // Each identity is offered only what it can use.
  const below=n=>typeof n==='string'?[]:[n.textContent,...(n.children||[]).flatMap(below)],labels=()=>panel.children.flatMap(below)
  const home=['Turn the light on','Start the desktop'], ownerOnly=['No Windows reading','Windows is off','Windows is running','Restart the desktop','Shut down the desktop','Recover expired or revoked lease','View recent events (owner)','View denied requests (owner)','Accept reviewed result','List identities']

@@ -1,0 +1,104 @@
+// One computer on Status: how it is now, its graphs, its uptime, its drive and its copies. MON-01.
+const TIMES=[['24h','24 hours','24 h ago'],['7d','7 days','7 days ago'],['30d','30 days','30 days ago'],['1y','1 year','1 year ago']]
+const graphs=new Map(),graphAt=new Map()
+let span='24h',graphAsks=0,hostsDrawn=null
+const stamp=(t,short)=>new Date(t).toLocaleString([],short?{month:'short',day:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+const lasted=s=>s<3600?many(Math.round(s/60),'min','min'):s<172800?many(Math.round(s/3600),'hour'):many(Math.round(s/86400),'day')
+// A line over time. A stretch without readings is a break in it, never a zero. Pointing at it names the value there.
+function graph(points,key,top,unit,note,of,missing){
+ const W=200,H=64,seen=points.map((p,i)=>[i,p[key]]).filter(x=>x[1]!=null),box=el('div','')
+ box.className='plot'
+ if(!seen.length){box.append(el('small',missing));return box}
+ const x=i=>(i/Math.max(1,points.length-1)*W).toFixed(1),y=v=>(H-2-Math.min(v,top)/top*(H-6)).toFixed(1)
+ const runs=[];seen.forEach(p=>{const run=runs[runs.length-1];if(run&&run[run.length-1][0]===p[0]-1)run.push(p);else runs.push([p])})
+ const svg=drawing('svg',{viewBox:`0 0 ${W} ${H}`,preserveAspectRatio:'none',role:'img'})
+ svg.ariaLabel=`Lowest ${Math.round(Math.min(...seen.map(s=>s[1])))}${unit}, highest ${Math.round(Math.max(...seen.map(s=>s[1])))}${unit}`
+ svg.append(drawing('line',{x1:0,x2:W,y1:H-2,y2:H-2,class:'plot-base'}))
+ for(const run of runs){
+  const at=run.map(([i,v])=>x(i)+','+y(v)).join(' ')
+  if(run.length===1)svg.append(drawing('line',{x1:x(run[0][0]),x2:x(run[0][0]),y1:y(run[0][1]),y2:y(run[0][1]),class:'plot-line plot-dot'}))
+  else svg.append(drawing('polygon',{points:`${x(run[0][0])},${H-2} ${at} ${x(run[run.length-1][0])},${H-2}`,class:'plot-wash'}),drawing('polyline',{points:at,class:'plot-line'}))
+ }
+ const mark=drawing('line',{x1:-9,x2:-9,y1:0,y2:H,class:'plot-mark'});svg.append(mark)
+ const said=note.textContent
+ svg.onpointermove=svg.onpointerdown=e=>{
+  const b=svg.getBoundingClientRect(),i=Math.round(Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*(points.length-1)),p=points[i]
+  mark.setAttribute('x1',x(i));mark.setAttribute('x2',x(i));note.textContent=stamp(p.at,of==='1y')+': '+(p[key]==null?'no reading':Math.round(p[key])+unit)
+ }
+ svg.onpointerleave=()=>{mark.setAttribute('x1',-9);mark.setAttribute('x2',-9);note.textContent=said}
+ const axis=el('div','');axis.className='plot-axis';axis.append(el('small',TIMES.find(s=>s[0]===of)[2]),el('small','now'))
+ box.append(svg,axis)
+ return box
+}
+function tile(name,now,history,key,top,unit){
+ // Figures of another range than the chosen one are never drawn under its name.
+ const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':right?'No history yet':'Loading…'
+ const box=el('div',''),points=right&&history.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
+ const note=el('small',peaks.length?'peak '+Math.round(Math.max(...peaks))+unit:' '),big=el('strong',orUnknown(now,unit))
+ box.className='tile';note.className='plot-note';box.append(el('small',name),big,note,graph(points,key,top,unit,note,of,missing))
+ return box
+}
+// Thirty days as one strip. A day with no reading, a whole one and one with a gap differ in shade and height.
+function uptimeBox(h){
+ const box=el('div',''),head=el('div',''),strip=el('div','')
+ box.className='panel';head.className='row';strip.className='uptime';strip.role='img'
+ const kinds=h?.days||[]
+ strip.ariaLabel=kinds.length?`Last 30 days: ${kinds.filter(k=>k==='up').length} days with readings throughout, ${kinds.filter(k=>k==='part').length} with gaps, ${kinds.filter(k=>k==='none').length} without any`:h?.failed?'History unavailable':'Loading'
+ strip.append(...kinds.map(k=>{const i=el('i','');i.className=k;return i}))
+ head.append(el('h3','Uptime, last 30 days'),el('small',h?.up_pct!=null?[h.up_pct+'% of hours up',many(h.restarts,'restart'),h.longest_gap_s?'longest gap '+lasted(h.longest_gap_s):'no gaps'].join(' · '):h?.failed?'History unavailable':'unknown'))
+ box.append(head,strip)
+ return box
+}
+const DRIVE_COUNTS=[['transfer_errors','Transfer errors'],['dropouts','Drive or USB trouble since start'],['reallocated','Replaced sectors'],['uncorrectable','Uncorrectable reads'],['timeouts','Timeouts']]
+function lines(rows){
+ const list=el('dl','');list.className='lines'
+ for(const [k,v,bad] of rows){const pair=el('div',''),value=el('dd',v);if(bad)value.className='bad';pair.append(el('dt',k),value);list.append(pair)}
+ return list
+}
+function monitorCard(h){
+ const card=el('div',''),head=el('div',''),tiles=el('div',''),panels=el('div',''),g=graphs.get(h.id)||{},d=h.drive||{},rose=h.rose||[]
+ card.className='host monitor';head.className='monitor-head';tiles.className='tiles';panels.className='panels'
+ const up=h.uptime_s==null?null:lasted(h.uptime_s),condition=h.feed==='paused'?'paused':h.planned?h.condition+' (planned)':h.condition
+ const title=el('h2',h.id+(h.simulated?' · sample data':''))
+ head.append(title,el('p',[condition==='up'?'running':condition,'up '+orUnknown(up),'last contact '+ago(h.last_contact)].join(' · ')))
+ tiles.append(tile('CPU',h.cpu_pct,g.now,'cpu',100,'%'),tile('Memory',h.memory_pct,g.now,'memory',100,'%'),tile('Temperature',h.temp_c,g.now,'temp',100,' °C'),tile('Disk',h.disk_pct,g.now,'disk',100,'%'))
+ const drive=el('div',''),bar=el('div',''),fill=el('i',''),copies=el('div','')
+ drive.className=copies.className='panel';bar.className='meter';fill.style.width=(h.disk_pct||0)+'%';bar.append(fill)
+ drive.append(el('h3','Drive'),bar,lines([['Used',orUnknown(h.disk_pct,'%')],
+  ...(h.drive?[['Drive temperature',orUnknown(d.temp_c,' °C'),d.temp_c>65],['Health',d.healthy==null?'unknown':d.healthy?'reports healthy':'reports failing',d.healthy===false],
+   ...DRIVE_COUNTS.filter(([k])=>d[k]!=null).map(([k,name])=>[name,d[k]+(rose.includes(k)?' · risen today':''),rose.includes(k)])]:[['Health','not read']])]))
+ const b=h.backup,off=b.status==='off'
+ copies.append(el('h3','Copies and programs'),lines([
+  ['Backup age',off?'not set up':b.age_hours==null?'unknown':many(b.age_hours,'hour')+(b.status==='healthy'?'':' ('+b.status+')'),!off&&b.status!=='healthy'],
+  ['Restore test',off?'not set up':b.restore_verified?'passed'+(b.restore_at?' '+new Date(b.restore_at).toLocaleDateString():''):'not verified',!off&&!b.restore_verified],
+  ...signInFact(h.backup),
+  ...(h.power?[['Power',h.power==='battery'?'on battery':'on mains',h.power==='battery']]:[]),
+  ...h.services.map(x=>[x.name,x.state,x.state!=='running'])]))
+ panels.append(drive,copies)
+ card.append(head,tiles,uptimeBox(g.month),panels)
+ return card
+}
+// The range for every graph on the page. Made once, so a redraw keeps the keyboard on it.
+const spanBar=el('div','')
+spanBar.className='spans';spanBar.role='group';spanBar.ariaLabel='Time shown in the graphs'
+spanBar.append(...TIMES.map(([key,name])=>{const b=el('button',name);b.ariaPressed=String(key===span);b.onclick=()=>{span=key;for(const n of spanBar.children)n.ariaPressed=String(n===b);graphAt.clear();hostsDrawn?.draw();loadMonitor()};return b}))
+function drawHosts(cards){
+ const held=[...spanBar.children].find(n=>n===document.activeElement)
+ $('#hosts').replaceChildren(...(cards.some(c=>c.monitorId)?[spanBar]:[]),...cards)
+ held?.focus?.({preventScroll:true})
+}
+// The graphs are asked for only while Status is open, and not more than twice a minute for the same range.
+async function loadMonitor(){
+ if(tab!=='Status'||!hostsDrawn)return
+ const current=session,mine=++graphAsks,of=span,want=hostsDrawn.sources.filter(h=>Date.now()-(graphAt.get(h.id)||0)>25000)
+ if(!want.length)return
+ await Promise.all(want.map(async h=>{
+  // No history is an answer. Anything else that went wrong is said to be so.
+  const ask=r=>api('status/history?source='+encodeURIComponent(h.id)+'&range='+r,undefined,false,10).catch(e=>e.status===404?{range:r,points:[]}:{range:r,failed:true})
+  const [now,month]=await Promise.all([ask(of),of==='30d'?null:ask('30d')])
+  if(current!==session||of!==span)return
+  graphs.set(h.id,{now,month:of==='30d'?now:month});graphAt.set(h.id,Date.now())
+ }))
+ if(current===session&&mine===graphAsks)hostsDrawn.draw()
+}
+function forgetMonitor(){graphAsks++;graphs.clear();graphAt.clear();hostsDrawn=null;span='24h';for(const n of spanBar.children)n.ariaPressed=String(n.textContent==='24 hours')}

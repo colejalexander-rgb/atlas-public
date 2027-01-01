@@ -6,7 +6,7 @@ from api_case import ApiCase
 import alerts, core
 
 HERE = Path(__file__).resolve().parent
-EVERY = ["Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network","Records"]
+EVERY = ["Today","Apps","Development","Agents","Status","Work","Usage","Home","Network","Records"]
 OWNER = [*EVERY,"Settings"]
 
 class Sections(ApiCase):
@@ -37,8 +37,8 @@ class Sections(ApiCase):
         self.receiver("attic",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Records","Settings"],self.seen()[1])
         self.resolver("pihole",False); self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Records","Settings"],self.seen()[1])
         self.ok("owner","services",id="web",name="Web app")
-        self.assertEqual(["Today","Apps","Development","Agents","Status","Services","Home","Network","Records","Settings"],self.seen()[1])
-        self.assertEqual(["Today","Development","Status","Services","Home","Network","Records"],self.seen("phone")[1])
+        self.assertEqual(["Today","Apps","Development","Agents","Status","Home","Network","Records","Settings"],self.seen()[1])
+        self.assertEqual(["Today","Development","Status","Home","Network","Records"],self.seen("phone")[1])
     def test_gigcheck_waits_for_its_first_shift(self):
         self.off()
         self.assertNotIn("GigCheck",self.seen()[2])
