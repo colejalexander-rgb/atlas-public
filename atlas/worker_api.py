@@ -3,7 +3,7 @@ import uuid
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import Field
-import briefs, core, controls, crew, fuel, limits, modes, pauses, pool, results, screen, versions, workflow
+import briefs, core, controls, crew, fuel, isolated, limits, modes, pauses, pool, results, screen, versions, workflow
 from core import (Strict, Request, Rev, store, acting, authenticate, mutate, fail, match, task, note)
 worker_router=APIRouter(prefix="/workers")
 PROVIDERS=pauses.Name.__args__
@@ -152,6 +152,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         row=fenced(c,actor,req.lease_id)
         if req.outcome=="paused" and row[3] not in PROVIDERS: fail(422,"Only a provider's work can be paused")
         if row[3] in ("isolated",*PROVIDERS) and not req.result and req.outcome=="passed": fail(422,"An isolated pass needs its diff, test and log")
+        if req.result: results.check(req.outcome,req.result,bool(isolated.first(task(c,row[1]))))
         if req.outcome=="yielded" and not modes.asked(c,row[0]): fail(409,"Nobody asked this worker to stop")
         if req.outcome=="passed": workflow.still(c,row[1],row[7])
         finish_attempt(c,row,req.outcome,req.evidence,max(0,int((now()-row[8])*1000)),req.released)
@@ -162,7 +163,6 @@ def finish(req:Finish,authorization:str|None=Header(None)):
     if (req.outcome=="paused")!=bool(req.pause): fail(422,"A pause needs its reason, and only a pause has one")
     if req.pause and screen.hidden(req.evidence): req=req.model_copy(update=dict(evidence=pauses.LEFT_OUT))
     if screen.hidden(req.evidence): fail(422,screen.MESSAGE)
-    if req.result: results.check(req.outcome,req.result)
     req=covered(req)
     return mutate(authorization,"worker","finish",req,op)
 class Checkpoint(Request):

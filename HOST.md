@@ -632,4 +632,6 @@ Each result waits for you in Atlas, and nothing goes to GitHub or onto this comp
 
 A large ticket can get a design before anything is built ([LINE-02](process/specs/LINE-02.md)). The setup does not add the agent for that. Add one on the Agents page yourself, called Software Architect, and give it the text of `install/agents/software-architect.txt` as its first version. When you approve a ticket, choose **Have a design written first**, that agent and `design` as the test of the design. You read the design in Atlas, and the Software Developer starts only after you accepted it.
 
+A Test Engineer can write the tests before the work, so that the agent that does it is not the one that judges it ([LINE-03](process/specs/LINE-03.md)). Add that agent the same way, with the text of `install/agents/test-engineer.txt`. When you approve a ticket, choose **Have another agent write the tests first**, that agent and `ticket`. Those tests go on to the Software Developer once their review approves them, without asking you. The finished work still waits for you.
+
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
