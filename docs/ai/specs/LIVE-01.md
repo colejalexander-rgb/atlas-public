@@ -47,4 +47,4 @@
 
 **What is not proven.** Nothing has run on the server. Its temperature sensors have not been read from inside the container, and no phone has tried it.
 
-**Updates.** A page that is only watching no longer holds an automatic update back, or a Status screen left open would hold it for ever. A tap, key press or scroll does, for about five minutes ([UPDATE-01 v6](UPDATE-01.md#update-01-v6)). After the update the page reconnects by itself and offers to load the new page.
+**Updates.** A page that is only watching no longer holds an automatic update back, or a Status screen left open would hold it for ever. A tap, key press or scroll does, for about five minutes ([UPDATE-01 v7](UPDATE-01.md#update-01-v7)). After the update the page reconnects by itself and offers to load the new page.

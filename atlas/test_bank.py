@@ -1,6 +1,6 @@
 """FIN-06, the connection to SimpleFIN, against a pretend one. BANK-1, 2, 3, 5, 6 and 7, and FIN-12, no missing weeks. Everything here
 is made up. The merge is a small stand-in here, apart from one test and FIN-12: test_bank_merge.py is where the real one is checked."""
-import asyncio, base64, io, json, logging, os, socket, ssl, stat, tempfile, threading, unittest
+import gzip, asyncio, base64, io, json, logging, os, socket, ssl, stat, tempfile, threading, unittest
 from datetime import datetime, timedelta, timezone
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -31,11 +31,17 @@ def answer(*amounts):
     return dict(errlist=[],accounts=[dict(id="a1",name="Made up checking",balance="100.00",
         transactions=[dict(id=f"t{n}",amount=a,description="Made up shop") for n,a in enumerate(amounts,1)])])
 
+class Wire(httpx.MockTransport):
+    """A pretend service whose answer is still to be read, as one from a real connection is."""
+    async def handle_async_request(self,request):
+        r = await super().handle_async_request(request)
+        return httpx.Response(r.status_code,headers=r.headers,stream=httpx.ByteStream(r.content)) if hasattr(r,"_content") else r
+
 class BankCase(ApiCase):
     def setUp(self):
         super().setUp()
         self.asked,self.claimed,self.given,self.data = [],httpx.Response(200,text=ACCESS),None,answer("-4.50")
-        for p in (patch.object(bank,"TRANSPORT",httpx.MockTransport(self.pretend)),patch.object(bank.bank_merge,"merge",stand_in)):
+        for p in (patch.object(bank,"TRANSPORT",Wire(self.pretend)),patch.object(bank.bank_merge,"merge",stand_in)):
             p.start(); self.addCleanup(p.stop)
         self.answers = []
         self.addCleanup(self.done)      # runs first: nothing is still being written when the database goes
@@ -168,7 +174,7 @@ class Failures(BankCase):
         with patch.object(bank,"MOST",100): self.failed("too large")
     def test_a_slow_answer(self):
         async def slow(request): await asyncio.sleep(30)
-        with patch.object(bank,"TRANSPORT",httpx.MockTransport(slow)),patch.object(bank,"LONGEST",.2): self.failed("too long")
+        with patch.object(bank,"TRANSPORT",Wire(slow)),patch.object(bank,"LONGEST",.2): self.failed("too long")
     def test_a_merge_that_refuses_or_breaks(self):
         def refuse(*a): raise shape.Problem(f"Bank said see {ACCESS} and www.made-up.example/x {PASSWORD}\n"+"x"*500)
         with patch.object(bank.bank_merge,"merge",refuse): self.failed("Bank said see (address)")
@@ -274,6 +280,17 @@ class Private(BankCase):
         self.connect(); before = self.records(); gone = self.act("disconnect")
         self.assertEqual((False,None,None,None),(gone["connected"],gone["since"],gone["last_good"],gone["summary"]))
         self.assertEqual(before,self.records()); self.act("sync",409)
+
+class Packed(BankCase):
+    """HARD-12."""
+    def packed(self,data,how="gzip"): return lambda r:httpx.Response(200,headers={"Content-Encoding":how},stream=httpx.ByteStream(data))
+    def test_asked_for_as_it_is_and_unpacked_no_further_than_the_limit(self):
+        self.connect(); self.assertEqual({"identity"},{r.headers["accept-encoding"] for r in self.asked})
+        whole = gzip.compress(json.dumps(answer("-4.50","-2.00")).encode()); self.given = self.packed(whole); self.assertTrue(self.sync()["last_try"]["ok"])
+        with patch.object(bank,"MOST",1000):
+            self.given = self.packed(gzip.compress(b" "*10_000_000)); self.assertIn("too large",self.sync()["last_try"]["why"])
+        for data,how,words in ((gzip.compress(whole),"gzip, gzip","could not be read"),(b"not packed","gzip","could not be read"),(whole,"br","could not be read"),(whole[:-9],"gzip","broke off")):
+            with self.subTest(how=how,words=words): self.given = self.packed(data,how); self.assertIn(words,self.sync()["last_try"]["why"])
 
 class Often(BankCase):
     def held(self):

@@ -1,8 +1,9 @@
 // What was agreed, what is proven and what still blocks it. The server works all of this out; the page only shows it.
 const short=h=>h?h.slice(0,12):'none',said=e=>e||'none recorded',opened=new Set()
 function proof(where,label='Open evidence'){
- if(!/^https:\/\//.test(where||''))return el('span',said(where))
- const a=el('a',label);a.className='away';a.href=where;a.target='_blank';a.rel='noopener noreferrer';return a
+ let u=null;try{u=new URL(where)}catch{}
+ if(!u||!/^https:\/\//.test(where))return el('span',said(where))
+ const a=el('a',label+' at '+u.host);a.className='away';a.href=where;a.target='_blank';a.rel='noopener noreferrer';return a
 }
 function criterion(x,f){
  const r=x.result,box=item(x.id,!r?'missing':x.counts?'passed':r.commit!==f.commit?'out of date':r.status==='pass'?'not counted':r.status,'Expected: '+x.expected,'Actual: '+(r?r.actual:'nothing recorded'),

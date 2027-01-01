@@ -18,7 +18,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 - Fetches new postings every 12 hours, from employers' own job sites, remote job boards and Indeed.
 - Filters and rates them by your rules, and shows pay, years and skills beside yours.
 - Lists jobs in one endless list, with your limits beside it and how many jobs each one leaves out.
-- Keeps every decision, application, follow-up, interview and offer.
+- Keeps every decision, application, follow-up, interview and offer. Open Saved from Today to resume saved and ready roles on either device.
 - Helps you apply: the closest resume, your saved answers to copy and a follow-up note.
 - Shows what gets answers, and has its settings in one tab.
 
@@ -29,7 +29,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 
 **Built and switched off**
 
-- Drafts for an application, which use the closest resume whose text Atlas has, and the weekly look at where the search is going.
+- Drafts for an application, which use the closest resume whose text Atlas has, and the weekly look at where the search is going. No draft is made until your name is filled in, and a street address is taken out only when you list it under contact details.
 - The Product Owner, an agent that proposes improvements.
 
 [STATUS.md](../../ai/STATUS.md#job-search) has every feature and what it waits for.

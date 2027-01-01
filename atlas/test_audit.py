@@ -44,6 +44,13 @@ class Audit(unittest.TestCase):
         self.assertLessEqual(self.rows(),2)
         self.assertEqual(sum(r['count'] for r in self.denied()),300)
 
+    def test_without_a_sign_in_every_route_counts_as_one(self):
+        """HARD-13."""
+        for path in ('overview','audit','identities/reader','tasks/j'): self.get(path,{}); self.get(path,{'Authorization':'Bearer made-up-and-unknown'})
+        self.assertLessEqual(self.rows(),1)
+        rows=self.denied()
+        self.assertEqual({(r['actor'],r['route']) for r in rows},{('unverified','any route')}); self.assertGreaterEqual(sum(r['count'] for r in rows),4)
+
     def test_flood_does_not_need_the_write_lock(self):
         self.get('overview',{})
         with closing(sqlite3.connect(os.environ['ATLAS_DB'])) as c:

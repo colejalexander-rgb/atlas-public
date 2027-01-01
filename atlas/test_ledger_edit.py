@@ -139,6 +139,20 @@ class Changes(Case):
         self.edit("retirement",cents=50000,asOf="2026-12-01"); self.assertEqual(dict(was,retirementAsOf="2026-12-01"),held()); self.edit("retirement",cents=0,asOf="2026-12-02"); self.assertEqual(dict(was,retirementBalance=0,retirementAsOf="2026-12-02"),held()); self.assertEqual("retirement",self.screen()["edit"]["undo"]["what"])
         self.undo(); self.undo(); self.assertTrue(shape.same(files,self.files()))
         for bad in (dict(cents=-1),dict(asOf="2999-01-01"),dict(id="a"),dict(cents=None)): self.edit("retirement",422,**{**dict(cents=1,asOf="2026-12-20"),**bad})
+    def test_changed_terms_need_a_new_confirmation(self):
+        day = "2026-12-30"
+        self.edit("income",cents=5000)
+        self.edit("checked",day=day)
+        self.edit("income",cents=5000)
+        self.assertEqual(day,self.files()["analysis-settings"]["runway"]["checkedOn"])
+        version = self.screen()["edit"]["version"]
+        self.edit("income",cents=0,version=version,rid="correct-income")
+        self.assertNotIn("checkedOn",self.files()["analysis-settings"]["runway"])
+        self.edit("income",cents=0,version=version,rid="correct-income")
+        self.undo()
+        self.assertEqual((50,day),tuple(self.files()["analysis-settings"]["runway"][key]
+                                      for key in ("monthlyIncome","checkedOn")))
+
     def test_income_and_fixed_costs_are_right(self):
         """ENDDAY-6."""
         self.edit("checked",day="2026-12-20"); self.assertEqual(dict(records()[RULES]["runway"],checkedOn="2026-12-20"),self.files()[RULES]["runway"]); self.assertEqual("checked",self.screen()["edit"]["undo"]["what"])

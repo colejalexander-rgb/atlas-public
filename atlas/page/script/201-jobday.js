@@ -1,6 +1,6 @@
 // Job Search by the day (JOB-12): a few picks, one job at a time, and where each application stands. job_day.py works it out.
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
-const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:'',sort:'best',role:0,industry:0}
+const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),compared:{},day:'',sort:'best',role:0,industry:0}
 jobDay.id='jobday';allJobs.append(huntBox)
 const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',resumes:'Resumes',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
@@ -72,7 +72,7 @@ function drawJobs(fresh){
  // Without records there is only the list, which says what to do, and the settings.
  for(const [k,name] of Object.entries(JOBVIEWS)){
   if(empty&&!['all','resumes','settings'].includes(k))continue
-  const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>k==='settings'?openJobSettings():turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
+  const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>k==='settings'?openJobSettings():k==='all'&&hunt.saved?leaveSaved():turnJobs(k),'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
@@ -84,12 +84,13 @@ function drawJobs(fresh){
   else if(!jobs.lost)body.push(el('p','Looking for today’s jobs…'))
  }
  else if(d?.held)body.push(lookBox())
- row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]));if(!own||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
+ row.replaceChildren(...views);jobs.parts.undo.replaceChildren(...(words&&jobs.told.undo?[jobButton('Undo',undoJob,'undo')]:[]),...(words&&jobs.told.retry?[jobButton('Retry change',()=>sendJob(jobs.told.retry),'retry change')]:[]));if(!own||jobs.parts.body.firstChild!==body[0])jobs.parts.body.replaceChildren(...body)      // a field that is being typed in is left alone
  if(held&&document.activeElement!==held){const to=[...jobDay.querySelectorAll('button,summary,h3')].find(n=>key&&n.key===key)||jobTop();to?.focus({preventScroll:true})}
 }
 // back is the posting that was open, when this is the way back from it.
 function turnJobs(view,back){
  look.want='';if(!back){jobs.from='';jobs.told={}}
+ if(jobs.view==='all'&&!hunt.saved)hunt.listY=scrollY
  if(hunt.open)closeQuietly()
  jobs.view=view;jobs.why='';drawJobs();if(view!=='all')loadJobs();else loadLooks()
  const b=[...jobDay.querySelectorAll?.('.jobviews button')||[]].find(b=>b.key==='view '+jobTab(view)),row=back&&([...jobDay.querySelectorAll('button')].find(n=>['job '+back,'step '+back,'pick '+back].includes(n.key)&&jobSeen(n))||jobTop());(row||b)?.focus({preventScroll:true})
@@ -140,10 +141,17 @@ const pickSeen=()=>jobSeen(jobDay.querySelector?.('.jobpick'))
 const jobTop=()=>jobs.view==='decide'&&jobSeen(jobDay.querySelector('.picktitle'))||jobs.view==='settings'&&jobs.part&&jobSeen(setting.title)||[...jobDay.querySelectorAll('.jobtitle')].find(jobSeen)
 const jobFocus=()=>jobTop()?.focus({preventScroll:true})
 // How many jobs came how far, when Atlas looked last, and adding a job.
-function jobStrip(d){
+function jobStrip(d,compact=false){
  const box=el('div',''),way=el('dl',''),looked=jobFetched();box.className='jobstrip';way.className='jobway'
  for(const [k,name] of [['found','held'],['worth','worth a look'],['applied','applied'],['answered','answered'],['offers',d.way.offers===1?'offer':'offers']]){const x=el('div',''),v=el('dd',d.way[k].toLocaleString('en-US'));x.append(el('dt',name),v);way.append(x)}
- box.append(way,jobRowOf(...(looked?[looked]:[]),jobButton('Add a job',openAdd,'add')));return box
+ const controls=jobRowOf(...(looked?[looked]:[]),jobButton('Add a job',openAdd,'add'))
+ if(compact){
+  const more=el('details','');more.className='job-search-rules';more.open=!!jobs.rulesOpen
+  more.ontoggle=()=>{if(more.isConnected)jobs.rulesOpen=more.open}
+  more.append(el('summary','Search rules and results'),way,lookBox())
+  box.classList.add('compact');box.append(controls,more)
+ }else box.append(way,controls)
+ return box
 }
 // One line on the last fetch, which leads to the rest of it.
 function jobFetched(){
@@ -156,7 +164,26 @@ function jobPickRow(p){
  words.append(el('b',p.title),el('small',jobMeta(p)),money);b.append(jobRing(p.rank,p.new,scoreName(p)),words);const tag=p.new?'new':jobs.later.includes(p.id)?'later':'';if(tag){const t=el('em',tag);t.className=p.new?'on':'';b.append(t)}return b
 }
 // All that is due. More than a few scroll in a box of their own, so that the list of jobs stays near.
-function jobSteps(d){const b=el('div','');b.className='jobsteps';b.append(...d.steps.map(jobStep));return b}
+function jobSteps(d){
+ // What has a day stays in sight, three at most. A reminder that a posting went quiet waits with the rest.
+ const dated=d.steps.filter(s=>s.kind!=='quiet').slice(0,3),head=dated.length?dated:d.steps.slice(0,1),rest=d.steps.filter(s=>!head.includes(s)),b=el('div','');b.className='jobsteps';b.append(...head.map(jobStep))
+ if(rest.length){const more=el('details','');more.open=!!jobs.stepsOpen;more.ontoggle=()=>{jobs.stepsOpen=more.open}
+  const urgent=rest.filter(s=>['offer','late','after','today'].includes(s.kind)).length
+  more.append(el('summary',many(rest.length,'more next step')+(urgent?' · '+urgent+' urgent':'')),...rest.map(jobStep));b.append(more)}
+ return b
+}
+async function openSaved(){
+ const current=session
+ if(!hunt.saved)hunt.saved={size:hunt.size,y:hunt.listY||0}
+ const saved=hunt.saved;hunt.size=25;turnJobs('all');await loadHunt(true)
+ if(current===session&&hunt.saved===saved&&jobs.view==='all')hunt.parts?.count.focus({preventScroll:true})
+}
+async function leaveSaved(){
+ const saved=hunt.saved,current=session;if(!saved)return
+ hunt.saved=null;hunt.size=saved.size;turnJobs('all');await loadHunt()
+ if(current===session&&!hunt.saved&&jobs.view==='all'){hunt.parts?.words.focus({preventScroll:true});scrollTo(0,saved.y)}
+}
+
 // The picks, and beside them the one that is open. On a narrow page one of the two shows.
 // The order of the list and the type of role (JOB-30). They stay until signing out.
 const JOBSORTS=[['best','Best chance'],['pay','Pay'],['drive','Drive'],['newest','Newest']]
@@ -176,8 +203,8 @@ function jobToday(d){
  desk.className='jobdesk'+(p?jobs.view==='decide'?' one':'':' bare');side.className='jobside';list.className='day-card joblist';title.className='jobtitle';title.tabIndex=-1;title.key='title'
  list.append(title,jobSift(d),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',jobs.role||jobs.industry?'Other jobs may be waiting. Choose all types and all industries to see them.':d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs));jobEnd()
  const next=jobCard('What to do next',...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
- side.append(next,list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
- return [jobStrip(d),lookBox(),desk,...(d.problem?[el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years. HOST.md, under New job postings, says how to save them.')]:[])]
+ side.append(next,jobRowOf(jobButton(d.saved?'Saved · '+d.saved:'Saved',openSaved,'saved')),list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
+ return [...(d.problem?[jobRowOf(el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years.'),jobButton('Open Job Search settings',()=>openJobSettings(),'fix settings'))]:[]),jobStrip(d,true),desk]
 }
 // The posting beside what Atlas knows of the owner. Unknown says so.
 function jobFacts(p,d){
@@ -188,6 +215,15 @@ function jobFacts(p,d){
  add('Experience',p.years==null?'Years not stated':many(p.years,'year')+' asked',years==null?'Yours is not known':'You have '+many(years,'year'),p.years==null||years==null?'':p.years>years?'warn':'ok')
  add('Skills named',p.have.length||p.missing.length?[...p.have,...p.missing].join(', '):'None that Atlas knows',!p.compared?'Not compared with a resume':p.missing.length?'Not on your resume: '+p.missing.join(', '):p.have.length?'All on your resume':'Nothing to compare',!p.compared?'':p.missing.length?'warn':p.have.length?'ok':'')
  add('Where',(p.location||'Place unknown')+(p.mode&&p.mode!=='unknown'?', '+p.mode:''),p.mode==='remote'?'No commute':p.commute==null?'Commute not known':many(p.commute,'minute')+' away')
+ return box
+}
+// On a narrow page: the pay, and one requirement of each kind. The whole comparison is a press away.
+function jobGlance(p,d){
+ const box=el('dl',''),years=p.years==null||d.your_years==null?null:p.years>d.your_years?'short':'met',asked=years&&many(p.years,'year')+' asked, you have '+d.your_years;box.className='jobglance'
+ const add=(name,value)=>box.append(el('dt',name),el('dd',value))
+ add('Pay',payOf(p))
+ add('Matching',p.have[0]||(years==='met'?asked:p.compared?'None found':'Not compared with a resume'))
+ add('Missing',p.missing[0]||p.gaps[0]||(years==='short'?asked:p.compared&&p.have.length?'None found':'Not known'))
  return box
 }
 const jobPoints=(title,words,tone)=>{if(!words.length)return [];const box=el('div',''),u=el('ul','');box.className=tone;u.append(...words.map(w=>el('li',w)));box.append(el('h4',title),u);return [box]}
@@ -208,12 +244,16 @@ function jobDecide(d,p){
  const ready=jobButton('Get ready to apply',()=>openApply(p.id),'ready');ready.className='solid'
  bar.append(ready,...jobPresses(p).map(p=>press(...p)))
  const guess=el('p',industryGuess(p));guess.className='jobmeta'
+ const more=el('details',''),ask=el('summary','Compare requirements'),both=el('div',''),caveat=el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.')
+ // Open where there is room. What the owner last chose for this job stays.
+ more.className='jobcompare';caveat.className='jobcaveat';ask.key='compare';more.open=jobs.compared[p.id]??jobs.parts.body.clientWidth>=700;ask.onclick=()=>{jobs.compared[p.id]=!more.open}
+ both.append(left,right);more.append(ask,both)
  head.append(title,about,guess,el('p',(p.local?'Local fit, ':p.old?'Old score, ':p.verdict?CHANCE[p.verdict]+', ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
  left.append(el('h4','Against what you want'),jobFacts(p,d))
- right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints(NOTED,p.noted||[],''),...jobPoints('Remarks',p.flags,''),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'))
+ right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints(NOTED,p.noted||[],''),...jobPoints('Remarks',p.flags,''))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  const text=jobText(p);text.append(jobRowOf(jobButton('Open everything about it',()=>showJob(p.id),'everything')))
- card.append(back,top,sums,bar,why,left,right,text);return card
+ card.append(back,top,jobGlance(p,d),sums,bar,why,more,caveat,text);return card
 }
 const hasKeys=()=>single&&(globalThis.matchMedia?.('(pointer:fine)').matches??false)
 const jobPresses=p=>[['Save','S',()=>doJob(p,{status:'shortlisted'},'“'+clipped(p.title)+'” is saved.')],
@@ -230,33 +270,45 @@ function jobAhead(){const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===jobs.sh
 // A second press on the same spot must not decide about the job that has just come up there.
 function jobShows(id){if(jobs.shown!==id){jobs.shown=id;jobs.fresh=Date.now()}}
 const jobEarly=()=>jobs.busy||Date.now()-jobs.fresh<600
-// One press at a time. It ends when Atlas has said what it holds now.
-async function doJob(p,change,done,undo,draft){
+// The write result binds Undo to the revision this request actually made.
+function doJob(p,change,done,undo,draft){
  if(undo?jobs.busy:jobEarly())return
- const current=session,name='“'+clipped(p.title)+'”';jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
- const press={id:p.id,title:p.title,name,version:p.version,change,done,undo,draft,notes:p.decision?.notes||''};let told=null
- try{await api('job-search/'+(undo?'undo':'decide'),{posting:p.id,version:p.version,...(undo?{}:{change:JSON.stringify(change)})});press.sure=true}
- catch(e){if(!e.lost){const clash=e.status===409;told={text:name+': '+e.message+(clash?'. The page shows what Atlas holds now.':''),undo:clash?null:undo}}}
- if(current!==session)return
- jobs.told=told||{text:'Atlas did not answer. '+(undo?'The undo of '+name+' may have gone through or not':name+' may be saved or not')+'. This says so once Atlas answers.'};jobs.settle=told?null:press
- await loadJobs(true);jobs.fresh=Date.now()      // the second press of a double click does nothing
- if(current===session)loadHunt()
+ return sendJob({id:p.id,title:p.title,version:p.version,change,done,undo,draft})
 }
-// Whether a press was kept is asked and not guessed. A lost press is settled by the next reading that gets through.
+async function sendJob(press){
+ if(jobs.busy)return
+ const current=session,{id,title,version,change,undo}=press,name='“'+clipped(title)+'”'
+ jobs.busy=true;jobs.asked++;jobs.told={text:'Saving…'};drawJobs()
+ let result,error
+ try{result=await api('job-search/'+(undo?'undo':'decide'),{posting:id,version,...(undo?{}:{change:JSON.stringify(change)})})}
+ catch(e){error=e}
+ if(current!==session)return
+ jobs.settle={...press,result,error,name}
+ await loadJobs(true)
+ if(current===session){jobs.fresh=Date.now();loadHunt()}
+}
 async function settleJob(){
- const s=jobs.settle,current=session,d=await postingOf(s.id).catch(e=>{if(s.sure||!e.lost)return null;throw e})
+ const s=jobs.settle,current=session,d=await postingOf(s.id).catch(()=>null)
  if(current!==session||jobs.settle!==s)return
- const c=d?.change,now=c?.decision;jobs.settle=null
- if(!s.sure&&!(s.undo?c&&c.version!==s.version:c&&c.version!==s.version&&now&&jobKept(now,s.change,s.notes))){jobs.told={text:s.undo?'The undo of '+s.name+' did not go through, so your decision stands. Press Undo again.':s.name+' was not saved. Press again.',undo:s.undo};return}
- jobs.told={text:s.done,undo:!s.undo&&c?.undo&&!c.undo.later?{id:s.id,title:s.title,version:c.version}:null}
- if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
+ jobs.settle=null
+ const c=d?.change,r=s.result,e=s.error
+ if(e?.lost){
+  jobs.told={text:'Couldn’t confirm this change. '+(c?'The page shows what Atlas holds now.':'The posting could not be read again.'),retry:{id:s.id,title:s.title,version:s.version,change:s.change,done:s.done,undo:s.undo,draft:s.draft}}
+  return
+ }
+ if(e){jobs.told={text:s.name+': '+e.message+(e.status===409?'. The page shows what Atlas holds now.':'')};return}
+ if(!r?.changed){jobs.told={text:'Nothing was changed.'};return}
+ if(!r.version){jobs.told={text:'Couldn’t confirm this change from the server response.'};return}
+ const still=c?.version===r.version
+ jobs.told={text:still||!c?s.done:'Atlas saved this change earlier. The page shows the newer edit.',
+  undo:still&&!s.undo&&c.undo&&!c.undo.later?{id:s.id,title:s.title,version:r.version}:null}
+ if(s.draft)delete applying.own?.get(s.id)?.[s.draft]
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
+ if(!still)return
  if(s.undo)jobShows(s.id)
  else{if(jobs.shown===s.id)jobShows(jobAfter(s.id));if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
-// Every part of the press has to be there: another change can have the same stage and the same next step.
-const jobKept=(now,change,notes)=>['status','next_action','next_action_at','resume_variant'].every(k=>change[k]==null||(now[k]||'')===change[k])&&(!change.note||(now.notes||'').slice(notes.length).includes(change.note))
 function undoJob(){const u=jobs.told.undo;if(u)doJob(u,null,'Undone. “'+clipped(u.title)+'” is as it was before.',u)}
 // Four weeks up to today. What is older stands at the edge, and the words below hold every date.
 const LINE=28
@@ -285,4 +337,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetRecord();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,sort:'best',role:0,industry:0})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetRecord();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{compared:{},parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,stepsOpen:false,rulesOpen:false,sort:'best',role:0,industry:0})}

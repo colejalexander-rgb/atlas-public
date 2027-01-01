@@ -81,7 +81,7 @@ async function overtaken(e,current,look){
 // ─── The experiments ────────────────────────────────────────────────────────
 const planOf=id=>plans.data?.experiments.find(p=>p.id===id)
 const PLANWORD={idea:'Idea',parked:'Parked',waiting:'Waiting',stopped:'Ended'},PLANORDER=['paper','idea','waiting','parked','stopped']
-function planWord(p){return p.stage==='paper'&&p.verdict?sentence(p.verdict.answer):p.stage==='idea'&&p.own&&!p.lacking.length?'Ready to start':PLANWORD[p.stage]||sentence(p.stage)}
+function planWord(p){return p.stage==='paper'&&p.verdict?(!p.own&&!p.verdict.done&&p.verdict.answer==='keep going'?'Awaiting evidence':sentence(p.verdict.answer)):p.stage==='idea'&&p.own&&!p.lacking.length?'Ready to start':PLANWORD[p.stage]||sentence(p.stage)}
 // The rules name their own columns. The page names its fields.
 const LACK=[[/^question is/,'Question is'],[/^continue_if is/,'“Promising if” is'],[/^stop_if is/,'“Stop if” is'],[/^the passes must be from 1.*/,'Passes needed: from 1 to the number of records'],[/^say how many records.*/,'Records to finish: at least 1'],[/^limit the owner's minutes.*/,'Your minutes at most: at least 1'],[/^the end date must.*/,'End date is empty']]
 const lackWord=t=>{for(const [a,b] of LACK)if(a.test(t))return t.replace(a,b);return sentence(t)}
@@ -187,27 +187,41 @@ function fillRecords(box,p){
   return row
  })))
 }
-function planCard(p){
- const card=el('details',''),top=el('summary',''),state=el('span',planWord(p)),line=el('small',planLine(p)),acts=el('div',''),l=p.limits,v=p.verdict,answer=p.stage==='paper'&&v?.answer
- card.className='host plan';card.plan=p.id;card.open=plans.open.has(p.id)
- card.ontoggle=()=>{if(!card.isConnected)return;if(card.open){if(!plans.open.has(p.id)){plans.open.add(p.id);loadRecords(p.id)}}else plans.open.delete(p.id)}
- state.className='standing'+(answer==='promising'?' good':answer==='stop'?' hot':'');top.append(el('b',p.name),state,line);card.append(top)
- if(answer){
+// The experiment being tested: on paper and still running, or else on paper with its answer.
+const testedPlan=all=>all.find(p=>p.stage==='paper'&&p.verdict?.answer==='keep going')||all.find(p=>p.stage==='paper')
+// One press from the list to the test's own form for an item.
+async function checkItem(){
+ const current=session;await goIncome('Retail arbitrage')
+ if(current!==session||income.view!=='Retail arbitrage'||!resale.views)return
+ resale.views.form.open();resale.views.form.box.scrollIntoView?.({block:'nearest'})
+}
+// The tested one stands open with its verdict and presses, and its rules and records are in a fold. The others are folds.
+function planCard(p,tested){
+ const card=el(tested?'div':'details',''),fold=tested?el('details',''):card,top=el(tested?'div':'summary',''),state=el('span',planWord(p)),line=el('small',planLine(p)),acts=el('div',''),l=p.limits,v=p.verdict,answer=p.stage==='paper'&&v?.answer
+ card.className='host plan'+(tested?' tested':'');card.plan=p.id;fold.open=plans.open.has(p.id)
+ fold.ontoggle=()=>{if(!fold.isConnected)return;if(fold.open){if(!plans.open.has(p.id)){plans.open.add(p.id);loadRecords(p.id)}}else plans.open.delete(p.id)}
+ state.className='standing'+(answer==='promising'?' good':answer==='stop'?' hot':'');top.className=tested?'head':'';if(tested&&!v)line.textContent='Progress is not known.';top.append(el('b',p.name),state,line);card.append(top)
+ if(answer&&(p.own||v.done||answer!=='keep going')){
   const bar=el('div',''),fill=el('i',''),said=el('p','');bar.className='goal';bar.ariaHidden='true';fill.style.width=Math.min(100,v.done/l.records*100)+'%';bar.append(fill);said.className='verdict';said.append(el('b',sentence(v.answer)+': '),v.why+'.');card.append(bar,said)
  }
  if(p.lacking?.length){const list=el('ul','');list.append(...p.lacking.map(t=>el('li',lackWord(t))));card.append(el('p','Missing before it can start:'),list)}
- card.append(facts([['Question',p.question||'not written yet'],['Promising if',p.continue_if||'not written yet'],['Stop if',p.stop_if||'not written yet'],...(p.next_step?[['Next step',p.next_step]]:[]),
+ if(tested){fold.className='rules';fold.append(el('summary',p.own&&p.started?'Rules and records':'Rules'));card.append(acts,fold)}
+ fold.append(facts([['Question',p.question||'not written yet'],['Promising if',p.continue_if||'not written yet'],['Stop if',p.stop_if||'not written yet'],...(p.next_step?[['Next step',p.next_step]]:[]),
   ...(l?[['Needs',(l.passes??'?')+' passes of '+(l.records??'?')],['Your minutes',l.minutes==null?'not set yet':'up to '+l.minutes],['Hourly target',l.hourly_dollars?'$'+l.hourly_dollars+(v?.hourly!=null&&v.passes?', so far '+usd(v.hourly):''):'none'],['Ends',l.end_date?dayText(l.end_date):'not set yet']]:[]),
   ...(p.own?[['Your time',p.needs_owner?'needed':'not needed']]:[]),...(p.started?[['Started',dayText(p.started)]]:[]),...(v?.spent?[['Really paid',usd(v.spent)]]:[]),...(p.ended?[['Ended',dayText(p.ended)],['Verdict then',v?sentence(v.answer)+': '+v.why+'.':'none, it never started']]:[]),...(p.outcome?[['What came of it',p.outcome]]:[])]))
  const add=(text,go,first)=>{const b=el('button',text);b.type='button';if(first)b.className='primary';b.ariaLabel=text+': '+p.name;b.onclick=()=>go(b);acts.append(b)}
  acts.className='acts'
- if(p.page==='resale')add('Open the test',()=>{goIncome('Retail arbitrage');[...income.tabs.children].find(b=>b.ariaCurrent==='true')?.focus()},true)
+ if(p.page==='resale'){
+  if(tested)add('Check an item',checkItem,answer==='keep going')
+  add('Open the test',()=>{goIncome('Retail arbitrage');[...income.tabs.children].find(b=>b.ariaCurrent==='true')?.focus()},!tested)
+ }
  else if(p.own&&p.stage!=='stopped'){
   if(p.stage==='paper'){if(answer==='keep going')add('Add a record',()=>openRecord(p),true)}else if(!p.lacking.length)add('Start',b=>moveTo(p,'paper',b),true)
   add('Change',()=>openPlan(p));if(p.stage==='idea')add('Park',b=>moveTo(p,'parked',b));if(p.stage==='parked')add('Back to ideas',b=>moveTo(p,'idea',b));add('End',()=>openEnd(p))
- }else if(!p.own)card.append(el('p','This one is written in Atlas’s own files and cannot be changed here.'))
- if(acts.children.length)card.append(acts)
- if(p.own&&p.started){card.held=el('div','');fillRecords(card.held,p);card.append(card.held)}
+ }
+ if(!p.own)fold.append(el('p','This one is written in Atlas’s own files and cannot be changed here.'))
+ if(!tested&&acts.children.length)card.append(acts)
+ if(p.own&&p.started){card.held=el('div','');fillRecords(card.held,p);fold.append(card.held)}
  return card
 }
 function drawPlans(){
@@ -217,11 +231,12 @@ function drawPlans(){
  if(!v){
   v=plans.views={note:el('p',''),again:el('button','Read again'),add:el('button','New experiment'),told:el('p',''),list:el('div','')};v.plan=planForm();v.record=recordForm();v.end=endForm()
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split';v.told.role='status';v.told.tabIndex=-1;v.again.type=v.add.type='button';v.again.onclick=loadPlans;v.add.className='primary check';v.add.onclick=()=>openPlan()
-  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(left,right);plansBox.replaceChildren(v.note,v.again,split)
+  left.append(v.add,v.plan.f.box,v.record.f.box,v.end.f.box);right.append(v.told,v.list);split.append(right,left);plansBox.replaceChildren(v.note,v.again,split)
  }
- v.note.textContent=plans.lost?'Read at '+plans.read+'. Not updated, so this may be old. '+plans.lost:'On paper only: nothing here buys, posts or sends anything. At most '+d.room.yours+' that needs your time and '+d.room.alone+' that do not run at once.'
+ v.note.textContent=plans.lost?'Read at '+plans.read+'. Not updated, so this may be old. '+plans.lost:'Paper only · No purchases'
  v.again.hidden=!plans.lost
- keepPlace(v.list,()=>v.list.replaceChildren(...[...d.experiments].sort((a,b)=>PLANORDER.indexOf(a.stage)-PLANORDER.indexOf(b.stage)).map(planCard)),v.told)
+ const tested=testedPlan(d.experiments),rank=p=>p===tested?-1:PLANORDER.indexOf(p.stage)
+ keepPlace(v.list,()=>v.list.replaceChildren(...[...d.experiments].sort((a,b)=>rank(a)-rank(b)).map(p=>planCard(p,p===tested))),v.told)
 }
 // ─── Surplus auctions ───────────────────────────────────────────────────────
 async function loadLots(){

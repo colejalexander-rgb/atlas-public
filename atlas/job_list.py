@@ -129,6 +129,12 @@ def talked(c):
         if yes: accepted.add(id)
     def about_step(id,step,at): return [step,at] in steps.get(id,()) and step.startswith(("Interview","Phone screen")),id in accepted and step in (None,"","First day","Answer the offer")
     return about_step
+PREPARING = ("shortlisted","ready_to_apply")
+
+def preparing(c,every):
+    """The canonical posting for each decision still in preparation."""
+    return [(row,p) for row,p in lines(c,every) if row["status"] in PREPARING]
+
 def led_to(row,same):
     """The posting a decision is about. One that had closed before the owner applied gives way to the one that was listed then (JOB-17)."""
     own,sent = next(p for p in same if p["id"]==row["id"]),row["applied_at"] if row["status"] in SENT else None

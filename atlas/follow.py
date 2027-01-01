@@ -30,10 +30,12 @@ def tables(c):
         asked REAL, pull TEXT, heard REAL, report TEXT)""")
     c.execute("INSERT OR IGNORE INTO updates(id,revision,auto) VALUES(1,1,0)")
 
+# What is answered without a sign-in. Every other route under /v1/ answers well only to one that signed in.
+OPEN = ("/v1/health","/v1/passkeys/ready","/v1/passkeys/sign-in/start","/v1/chat/callback")
 def heard(path,page,imports):
     """Called for each answered request. Browsers say themselves that a request comes from Atlas's own page. Programs do not."""
     global _page,_sent
-    if page and path.startswith("/v1/"): _page = core.now()
+    if page and path.startswith("/v1/") and path.rstrip("/") not in OPEN: _page = core.now()
     if path in imports: _sent = core.now()
 def lately(at,span): return at is not None and 0<=core.now()-at<span
 

@@ -15,6 +15,9 @@ CLIENT = "Mozilla/5.0 (compatible; job-reader/1.0)"
 JSON = "application/json, application/rss+xml"
 LARGEST = 12<<20                  # bytes in one answer. A large board sends every description at once
 MOST_POSTINGS = 3000              # postings read from one answer
+# Lists and groups in one answer or page. A few bytes of them take a lot of memory. A large board of MOST_POSTINGS postings
+# holds some tens for each, so this is several times as many as any needs.
+BRACKETS = 500_000
 URL,EXTERNAL,SALARY = 1000,600,500      # characters of a link, of a site's own ID and of pay in words
 LONGEST = 45                      # seconds for one request in all
 MOST_SOURCE,MOST_RUN = 150,1000   # requests
@@ -66,6 +69,12 @@ def pause(v):
     try: s = float(v) if v.strip().isdigit() else (parsedate_to_datetime(v)-datetime.now(timezone.utc)).total_seconds()
     except BAD: return 0
     return min(max(s,0),86400)
+
+def sized(data):
+    """The text or bytes, unless it holds far more lists and groups than any board."""
+    a,b = (b"{",b"[") if isinstance(data,bytes) else ("{","[")
+    if data.count(a)+data.count(b)>BRACKETS: raise ValueError("too many lists and groups")
+    return data
 
 class Web:
     """The requests of one run."""
@@ -159,16 +168,28 @@ class Web:
             with contextlib.suppress(Exception): outside.wait(http.aclose(),LONGEST,loop)
         finally: outside.end(loop)
     def json(self,url,params=None,body=None):
-        try: return json.loads(self.ask(url,params,body))
+        try: return json.loads(sized(self.ask(url,params,body)))
         except (ValueError,RecursionError): raise Trouble("answer not readable") from None
 
-def client(cookies=None,limits=httpx.Limits()):
+class Pinned(httpx.AsyncBaseTransport):
+    """Connects to one of the addresses that were checked, so that the name is not looked up again. The certificate is still
+    checked against the name, and the Host header names it. Cookies stay with the name, as the client keeps the request."""
+    def __init__(self,at,inner): self.at,self.inner = at,inner
+    async def handle_async_request(self,request):
+        name = request.url.raw_host.decode("ascii")
+        for address in self.at:
+            sent = httpx.Request(request.method,request.url.copy_with(host=address),headers=request.headers,stream=request.stream,extensions={**request.extensions,"sni_hostname":name})
+            try: return await self.inner.handle_async_request(sent)
+            except (httpx.ConnectError,httpx.ConnectTimeout):
+                if address==self.at[-1]: raise
+    async def aclose(self): await self.inner.aclose()
+def client(cookies=None,limits=httpx.Limits(),at=None):
     """What asks. It says honestly what it is, takes no proxy from the environment and follows no redirect."""
-    return httpx.AsyncClient(headers={"User-Agent":CLIENT,"Accept-Encoding":"identity"},follow_redirects=False,trust_env=False,cookies=cookies,timeout=httpx.Timeout(30,connect=10),limits=limits,transport=TRANSPORT)
-async def fetch(url,params,body,accept,visit=None,form=None,guard=False):
+    return httpx.AsyncClient(headers={"User-Agent":CLIENT,"Accept-Encoding":"identity"},follow_redirects=False,trust_env=False,cookies=cookies,timeout=httpx.Timeout(30,connect=10),limits=limits,transport=TRANSPORT or (Pinned(at,httpx.AsyncHTTPTransport(trust_env=False)) if at else None))
+async def fetch(url,params,body,accept,visit=None,form=None,guard=False,at=None):
     """answer() over a connection of its own. Cookies are kept only in the visit that a reader gives, and that is over
     with its board."""
-    async with client(visit and visit.cookies) as http: return await answer(http,url,params,body,accept,visit,form,guard=guard)
+    async with client(visit and visit.cookies,at=at) as http: return await answer(http,url,params,body,accept,visit,form,guard=guard)
 async def answer(http,url,params,body,accept,visit=None,form=None,rest=None,guard=False):
     """(status, bytes of a good answer, Retry-After). rest reads what comes with any other."""
     got = bytearray()

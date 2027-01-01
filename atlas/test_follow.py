@@ -1,10 +1,10 @@
 """UPDATE-01, Atlas's side: who may ask for an update, when one may start by itself, and what a trial finds. Nothing is updated here."""
-import json, shutil, sqlite3, unittest
+import json, re, shutil, sqlite3, unittest
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
-import alerts, auctions, bank, follow, job_fetch, recovery, trial
+import alerts, app, auctions, bank, follow, job_fetch, recovery, trial
 A,B = "a"*40,"b"*40
 
 class Updates(ApiCase):
@@ -42,6 +42,23 @@ class Updates(ApiCase):
     def test_a_page_that_only_watches_does_not_hold_an_update(self):
         self.on(); self.page(**{"x-atlas-watching":"1"}); self.assertTrue(self.may())
         self.page(); self.assertEqual(["page"],self.waits())
+    def test_only_a_request_that_signed_in_counts(self):
+        """HARD-13. A route that answers without a sign-in is no sign of a page, whatever it was sent with."""
+        self.on(); own = {"sec-fetch-site":"same-origin"}
+        for path in follow.OPEN:
+            (self.http.post if path.endswith("start") else self.http.get)(path,headers=own); self.assertTrue(self.may(),path)
+        answered,tried = [],0
+        for name,ways in app.app.openapi()["paths"].items():
+            if not name.startswith("/v1/"): continue
+            path = re.sub(r"\{[^}]*\}","1",name)
+            for method in ways:
+                tried += 1
+                if self.http.request(method.upper(),path,headers=own,**({"json":{}} if method=="post" else {})).status_code<300: answered.append(path)
+        self.assertGreater(tried,250)
+        self.assertFalse(set(answered)-set(follow.OPEN),"a route answers without a sign-in and is not listed in follow.OPEN")
+    def test_a_redirect_is_not_a_page(self):
+        """HARD-13."""
+        self.on(); self.http.get("/v1/overview/",headers={"sec-fetch-site":"same-origin"},follow_redirects=False); self.assertTrue(self.may())
     def test_after_a_start_an_open_page_gets_time_to_be_heard(self):
         self.on()
         with patch.object(follow,"_started",self.clock): self.assertFalse(self.may()); self.assertEqual(["started"],self.waits())

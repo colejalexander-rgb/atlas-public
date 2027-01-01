@@ -15,6 +15,7 @@ class Hardening(unittest.TestCase):
                 self.assertEqual(r.headers['x-content-type-options'],'nosniff')
                 self.assertEqual(r.headers['x-frame-options'],'DENY')
                 self.assertEqual(r.headers['referrer-policy'],'no-referrer')
+                self.assertEqual(r.headers['cross-origin-opener-policy'],'same-origin')
                 self.assertEqual(r.headers['cache-control'],'no-store')
                 self.assertIn("frame-ancestors 'none'",r.headers['content-security-policy'])
     def test_only_the_page_script_may_run(self):

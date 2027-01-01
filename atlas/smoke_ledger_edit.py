@@ -86,6 +86,22 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     press("Change Room"); pick("Cancellation","Planned"); save(); says("“Room” was changed."); expect(held("analysis-settings")["runway"]["items"][0]["decision"]=="cancel","planned")
     press("Change Room"); form.get_by_role("button",name="Remove").click(); says("commitment was removed"); expect(held("analysis-settings")["runway"]["items"]==[],"removed")
     press("Undo the last change, to a commitment"); says("Undone."); expect(len(held("analysis-settings")["runway"]["items"])==1,"the removal undone")
+    # A real zero survives saving and reopening. Clearing the input is a validation error.
+    press("Change income"); fill("Monthly income, $","0"); save(); says("monthly income was changed")
+    income_row = fin.locator("details",has=page.locator("summary",has_text="Monthly income and commitments"))
+    expect("$0.00" in income_row.inner_text(),"commitments should show an explicit zero")
+    press("Change income")
+    field = form.get_by_label("Monthly income, $",exact=True)
+    expect(field.input_value()=="0.00","reopening an explicit zero should show 0.00")
+    writes = []
+    page.on("request",lambda r:writes.append(r.url) if r.url.endswith("/ledger/edit/change") else None)
+    field.fill(" "); save(); comes(lambda:page.evaluate("!fin.busy"),True)
+    expect(form.count()==1 and "Enter 0 for no income" in form.inner_text(),"blank income was accepted")
+    expect(not writes,"blank income reached the server")
+    if form.count():
+        expect(field.evaluate("n => n === document.activeElement"),"invalid income was not focused")
+        press("Cancel")
+    expect(held("analysis-settings")["runway"]["monthlyIncome"]==0,"cancelling changed income")
     # Bills.
     press("Add a bill"); fill("Name","Parcel box"); fill("Amount, $","12.50"); fill("Due day of the month","31"); save(); says("“Parcel box” was added.")
     fin.locator("summary",has_text="All bills").click(); says("entered by you"); name = "Not a bill: Kite club with a rather long name in the Harbour Arcade"

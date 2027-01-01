@@ -4,6 +4,7 @@ import json, os, socket, tempfile, threading, time
 from unittest.mock import patch
 import httpx, uvicorn
 from browser_case import TOKEN, browser, caught, comes, looks, picture, section, sideways, sign_in
+from test_bank import Wire
 from test_push import HOST, Phone, b64
 import app, core, push
 
@@ -37,7 +38,7 @@ class Serve:
 
 apple = Apple()
 with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,ATLAS_DB=d+"/test.db",ATLAS_OWNER_TOKEN=TOKEN,ATLAS_TS_HOST=HOST,ATLAS_PRACTICE="off"), \
-     patch.object(push,"TRANSPORT",httpx.MockTransport(apple)), patch.object(push,"LOOK",.2), Serve() as url, browser() as b:
+     patch.object(push,"TRANSPORT",Wire(apple)), patch.object(push,"LOOK",.2), Serve() as url, browser() as b:
     errors,logged = [],[]
     def device(home=True,able=True,agent=AGENT,width=390,clock=False):
         """A page on one device, signed in, on Status. phones is what the pretend iPhone made of itself."""

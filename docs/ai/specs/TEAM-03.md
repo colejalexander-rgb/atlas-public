@@ -1,6 +1,6 @@
 # The real Claude in the loop
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for more real jobs than the first.*
 
@@ -32,7 +32,7 @@
 - It builds the sandbox and gateway images from that same code when their files have changed.
 - It starts with whatever is missing and says what, instead of ending. So a missing sign-in never makes an update of Atlas fail.
 - The sign-in lies in a Docker volume of its own that only this container mounts, to read only. Atlas's own container, the backup and the page never have it.
-- For the project Atlas the protected files are named by a rule for the names of files, such as every `test_*.py`, and worked out from the copy, so that a new test on main is protected too.
+- For the project Atlas the protected files are named by a rule for the names of files, such as every `test_*.py`, and worked out from the copy, so that a new test on main is protected too. A job may not add a file that such a rule fits either, except a test, and no job may add or change a file that an assistant or an editor reads by itself (SAFE-06).
 - Reading the allowance (FUEL-03) needs a sign-in of its own, Claude Code's on the computer itself. The loop's may only ask Claude and cannot see the figures.
 - An agent's first version must be tried on a job before it is in use, as before. The first job is such a trial, and every result waits for the owner.
 - Setting up is one program, `install/connect_agents.py`, run by the owner. It says each step before it does it, can be run again, and `--off` takes everything back. It never shows or keeps the sign-in, and the owner types the one-time code.

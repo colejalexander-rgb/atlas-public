@@ -96,6 +96,7 @@ class Worker(unittest.TestCase):
                "--test",json.dumps(test or [sys.executable,"-B","test_followup.py"]),"--ttl",str(seconds or 30)]
         if kw.get("provider"): cmd += ["--provider",kw["provider"][0],"--prompt",kw.get("prompt","Stop duplicates"),"--effort","high","--fake",json.dumps([sys.executable,str(HERE/"fake_provider.py"),*kw["provider"]])]
         else: cmd += ["--work",json.dumps(list(work) or [sys.executable,str(HERE/"sample_work.py")])]
+        cmd += kw.get("more",[])
         r = subprocess.Popen(cmd,env={**os.environ,"ATLAS_WORKER_TOKEN":self.token,"PRIVATE_THING":"must-not-leak"},stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         if kw.get("wait") is False: return r
         out,_ = r.communicate(timeout=60)
@@ -153,6 +154,18 @@ class Worker(unittest.TestCase):
         self.git("config","atlas.disposable","true"); self.git("remote","add","origin","https://example.invalid/x")
         self.assertIn("remote",self.start(ok=False))
         self.assertEqual(self.attempts(),[],"Nothing may be claimed first")
+
+    def test_files_that_steer_an_assistant_or_carry_a_kept_name_are_refused(self):
+        """SAFE-06, HARD-5. New files too. A new test and a document are welcome."""
+        named = ["--named","test_*","--named","Dockerfile","--named","compose*","--named","*requirements*"]
+        for n,(at,why) in enumerate((("sub/CLAUDE.md","steers"),(".claude/settings.json","steers"),(".mcp.json","steers"),(".vscode/tasks.json","steers"),("sub/AGENTS.md","steers"),("codex.md","steers"),
+                ("sub/Dockerfile","kept from jobs"),("compose.override.yaml","kept from jobs"),("sub/requirements-more.txt","kept from jobs"),("docs/notes.md",None),("sub/test_requirements.py",None),(".gitignore",None))):
+            with self.subTest(at):
+                self.id = f"named-{n}"; self.api("tasks",id=self.id,title="x")
+                write = f"import pathlib; p = pathlib.Path({at!r}); p.parent.mkdir(parents=True,exist_ok=True); p.write_text('x\\n'); pathlib.Path('followup.py').write_text({sample_work.RIGHT!r})"
+                self.start(sys.executable,"-c",write,more=named); a = self.attempts()[-1]
+                self.assertEqual(a["outcome"],"failed" if why else "passed",a["evidence"])
+                if why: self.assertIn(why,a["evidence"]); self.assertIn(at,a["evidence"])
 
     def test_changing_the_test_is_a_failure(self):
         self.api("tasks",id=self.id,title="x")

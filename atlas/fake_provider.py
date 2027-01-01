@@ -54,11 +54,13 @@ def main():
         else: print("Logged in using an API key" if mode=="key" else "Logged in using ChatGPT",file=sys.stderr)
         return 0
     model = args[args.index("--model")+1] if "--model" in args else "fake-model"
-    told = max((x for x in args if x.startswith("Do this one job from Atlas")),default="",key=len)      # repeated, so the log shows what it was given
-    if mode=="advise": told = "It was asked: "+sys.stdin.read()[-300:]
-    if mode=="owner": told = pretend_owner(sys.stdin.read())
-    if mode=="draft": told = pretend_draft(sys.stdin.read())
-    if mode in ("check","unclear"): told = pretend_check(max((x for x in args if x.startswith("Check one result from Atlas")),default="",key=len),mode)
+    # As the real programs: with no prompt among the arguments, it is read on the input.
+    given = sys.stdin.buffer.read().decode("utf-8","replace") if args[:2]==["-p","--output-format"] or args[-1:]==["-"] else ""
+    told = given if given.startswith("Do this one job from Atlas") else ""      # repeated, so the log shows what it was given
+    if mode=="advise": told = "It was asked: "+given[-300:]
+    if mode=="owner": told = pretend_owner(given)
+    if mode=="draft": told = pretend_draft(given)
+    if mode in ("check","unclear"): told = pretend_check(given if given.startswith("Check one result from Atlas") else "",mode)
     if at := re.search(r"in the one new file (docs/ai/designs/[A-Za-z0-9_.-]+\.md)\. ",told):      # a job for a design (tickets.py)
         if mode!="hang": Path(at[1]).parent.mkdir(parents=True,exist_ok=True); Path(at[1]).write_text("# Pretend design\n\n"+"".join(f"## {x}\n\nPretend work. Nobody designed this.\n\n" for x in ("Result","Today","Design","Not included","Steps","Risks","Way back")))
     elif at := re.search(r"in the one new file (atlas/test_[a-z0-9_]+\.py)\. ",told):      # and one for a ticket's tests
