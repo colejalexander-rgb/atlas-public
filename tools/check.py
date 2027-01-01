@@ -116,7 +116,7 @@ SPECS = {
     'docs/ai/specs/JOB-10.md': ('36dbf625336d', 'JOB-10 v2', {'WORDS-1','WORDS-2','WORDS-3','WORDS-4','WORDS-5','WORDS-6','WORDS-7','WORDS-8'}),
     'docs/ai/specs/SAFE-02.md': ('defeff22920c', 'SAFE-02 v1', {'OFF-1','OFF-2','OFF-3','OFF-4','OFF-5','OFF-6','OFF-7','OFF-8'}),
     'docs/ai/specs/SAFE-03.md': ('91e862c836ea', 'SAFE-03 v1', {'WATCH-1','WATCH-2','WATCH-3','WATCH-4','WATCH-5','WATCH-6','WATCH-7'}),
-    'docs/ai/specs/SAFE-04.md': ('ca3d620d12fe', 'SAFE-04 v1', {'DRIVE-1','DRIVE-2','DRIVE-3','DRIVE-4','DRIVE-5','DRIVE-6'}),
+    'docs/ai/specs/SAFE-04.md': ('e3517faff222', 'SAFE-04 v2', {'DRIVE-1','DRIVE-2','DRIVE-3','DRIVE-4','DRIVE-5','DRIVE-6','DRIVE-7','DRIVE-8','DRIVE-9'}),
     'docs/ai/specs/SAFE-05.md': ('126f411bc4af', 'SAFE-05 v1', {'TIMER-1','TIMER-2','TIMER-3','TIMER-4','TIMER-5','TIMER-6'}),
     'docs/ai/specs/JOB-12.md': ('9b2eb2b2e556', 'JOB-12 v1', {'DAY-1','DAY-2','DAY-3','DAY-4','DAY-5','DAY-6','DAY-7','DAY-8','DAY-9','DAY-10','DAY-11'}),
     'docs/ai/specs/JOB-15.md': ('ec3899071eca', 'JOB-15 v2', {'GONE-1','GONE-2','GONE-3','GONE-4','GONE-5','GONE-6','GONE-7','GONE-8','GONE-9','GONE-10'}),
