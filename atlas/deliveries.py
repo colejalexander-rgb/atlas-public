@@ -29,19 +29,20 @@ def switch(c): return dict(zip(("revision","enabled","since","seen","trouble"),c
 # What may leave
 def part(c,id,number):
     """One accepted result as it is needed here, or None when nothing was kept of it."""
-    row = c.execute("""SELECT t.title,a.provider,a.model,a.simulated,a.agent,r.diff,r.command FROM tasks t JOIN attempts a ON a.task=t.id JOIN results r ON r.task=a.task AND r.number=a.number
+    row = c.execute("""SELECT t.title,a.provider,a.model,a.simulated,a.agent,r.diff,t.project FROM tasks t JOIN attempts a ON a.task=t.id JOIN results r ON r.task=a.task AND r.number=a.number
         WHERE t.id=? AND a.number=?""",(id,number)).fetchone()
-    return row and dict(zip(("title","provider","model","simulated","agent","diff","command"),row),task=id,attempt=number)
+    return row and dict(zip(("title","provider","model","simulated","agent","diff","project"),row),task=id,attempt=number)
 def whole(c,id):
-    """(attempt, digest, its inputs) of an accepted job, or None if anything it was made from is no longer what is accepted."""
+    """(attempt, digest, its inputs) of an accepted job, or None if anything it was made from is no longer what is accepted.
+    A job without a workflow only waited for what it needs. It was made without that work, so none of it goes along."""
     if not (last := workflow.latest(c,id)): return None
-    behind = workflow.behind(c,id,last[0])
+    behind = workflow.behind(c,id,last[0]) if workflow.name(c,id) else []
     if not all(i["current"] for i in behind): return None
     return last[0],hashlib.sha256(stringify([id,last[1],*((i["task"],i["digest"]) for i in behind)]).encode()).hexdigest(),behind
 def finished(c,id):
-    """Whether a job is the end of its work: no design or tests, and no other job is still built on it."""
+    """Whether a job is the end of its work: no design or tests, and no other job of its workflow is still built on it."""
     t = dict(id=id,output=c.execute("SELECT output FROM tasks WHERE id=?",(id,)).fetchone()[0])
-    return not isolated.design(t) and not isolated.first(t) and not c.execute("SELECT 1 FROM task_needs n JOIN tasks t ON t.id=n.task WHERE n.needs=? AND t.status<>'cancelled'",(id,)).fetchone()
+    return not isolated.design(t) and not isolated.first(t) and not c.execute("SELECT 1 FROM task_needs n JOIN tasks t ON t.id=n.task WHERE n.needs=? AND t.status<>'cancelled' AND t.workflow IS NOT NULL",(id,)).fetchone()
 def real(c,id,number): return bool(c.execute("SELECT 1 FROM attempts a JOIN results r ON r.task=a.task AND r.number=a.number WHERE a.task=? AND a.number=? AND a.simulated=0",(id,number)).fetchone())
 def candidates(c):
     """(job, attempt, digest, inputs, state) of all that is accepted and could be sent, the oldest first."""
@@ -62,31 +63,35 @@ def stopped(parts,text):
     if advisors.words() is None: return advisors.NO_WORDS
     for p in parts:
         if p is None: return "A job that this was built on was typed in by hand, so there is no change to send"
+        if p["project"]!=PROJECT: return "It was built on work of another project, and that stays here"
         if p["simulated"]: return f"{p['task']} was made by the practice AI"
         if isolated.CUT in p["diff"] or not p["diff"].startswith("diff --git "): return f"The change of {p['task']} is too long to be kept whole in Atlas, so it cannot be sent by itself"
         if screen.adds(p["diff"],screen.cover(p["diff"],diff=True)[1]): return f"{p['task']} adds what looks like a password, token or key"
         try: files = list(added(p["diff"]))
         except Unfit as e: return str(e)
         for file,lines in files:
-            if any(screen.cover("\n".join(lines))[1]): return f"{p['task']} adds what looks like a password, token or key"
+            if screen.strict("\n".join(lines),file) is not None: return f"{p['task']} adds what looks like a password, token or key"
             if advisors.private("\n".join(lines),TO) or advisors.private(" ".join(lines),TO): return f"{screen.tidy(file)[:150] if not advisors.private(file,TO) else 'The name of a file'} holds something from your private list"
             if found := next((r[0] for x in lines if (r := shapes.reasons(x))),None): return f"{screen.tidy(file)[:150]} holds {found}"
     for x in text:
         if screen.hidden(x) or advisors.private(x,TO) or any(map(shapes.reasons,x.split("\n"))): return "The title or the name of an agent holds something private. Give the work a new job with another title"
+def plain(text):
+    """One line that does nothing at GitHub: it names nobody, and after a merge it closes no issue."""
+    return re.sub(r"(?i)\bgh-(?=\d)","GH ",re.sub(r"#(?=\d)","number ",re.sub(r"(?i)\bhttps?://","",screen.tidy(text)).replace("@","(at)")))
 def model(name):
     m = re.fullmatch(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?",name or ""); return f"Claude {m[1].title()} {m[2]}"+(f".{m[3]}" if m[3] else "") if m else name
 def message(p):
-    maker = MAKERS.get(p["provider"]); return dict(author=maker[1] if maker else "Atlas <noreply@atlas.invalid>",text=f"{screen.tidy(p['title'])}\n\nAtlas job {p['task']}, attempt {p['attempt']}\n\n"+(f"AI-Provider: {maker[0]}\n" if maker else "")+(f"AI-Model: {model(p['model'])}\n" if p["model"] else ""))
+    maker = MAKERS.get(p["provider"]); return dict(author=maker[1] if maker else "Atlas <noreply@atlas.invalid>",text=f"{plain(p['title'])}\n\nAtlas job {p['task']}, attempt {p['attempt']}\n\n"+(f"AI-Provider: {maker[0]}\n" if maker else "")+(f"AI-Model: {plain(model(p['model']))}\n" if p["model"] else ""))
 def body(c,parts,id,number):
-    name = lambda agent:(row := c.execute("SELECT name FROM crew WHERE id=?",(agent,)).fetchone()) and row[0] or "an agent" if agent else "an agent"
+    name = lambda agent:plain((row := c.execute("SELECT name FROM crew WHERE id=?",(agent,)).fetchone()) and row[0] or "an agent" if agent else "an agent")
     checked = c.execute("SELECT agent FROM task_reviews WHERE task=? AND number=? AND verdict='approved'",(id,number)).fetchone(); last = parts[-1]
-    lines = [screen.tidy(last["title"]),"",f"Made by {name(last['agent'])}{' with '+model(last['model']) if last['model'] else ''}, "+(f"checked by {name(checked[0])} and " if checked else "")+"accepted by the owner in Atlas.","","| Part | Made by |","|---|---|"]
-    lines += [f"| {screen.tidy(p['title']).replace('|','/')} | {name(p['agent'])}{', '+model(p['model']) if p['model'] else ''} |" for p in parts]
+    lines = [plain(last["title"]),"",f"Made by {name(last['agent'])}{' with '+plain(model(last['model'])) if last['model'] else ''}, "+(f"checked by {name(checked[0])} and " if checked else "")+"accepted by the owner in Atlas.","","| Part | Made by |","|---|---|"]
+    lines += [f"| {plain(p['title']).replace('|','/')} | {name(p['agent'])}{', '+plain(model(p['model'])) if p['model'] else ''} |" for p in parts]
     return "\n".join([*lines,"","Atlas's own program opened this. It runs no AI and never merges. The tests ran on the owner's computer, and GitHub's checks run here again.","",f"Task: {id}"])
 def packed(c,found):
     id,number,digest,behind = found; parts = [part(c,i["task"],i["attempt"]) for i in behind]+[part(c,id,number)]
-    if None in parts or any(p["simulated"] for p in parts): return stopped(parts,[]),None
-    title = screen.tidy(parts[-1]["title"]); said = body(c,parts,id,number); at = c.execute("SELECT accepted_at FROM tasks WHERE id=?",(id,)).fetchone()[0]
+    if None in parts or any(p["simulated"] or p["project"]!=PROJECT for p in parts): return stopped(parts,[]),None
+    title = plain(parts[-1]["title"]); said = body(c,parts,id,number); at = c.execute("SELECT accepted_at FROM tasks WHERE id=?",(id,)).fetchone()[0]
     return stopped(parts,[title,said,*(message(p)["text"] for p in parts)]),dict(task=id,number=number,digest=digest,title=title,body=said,at=int(at),branch=f"agents/{re.sub('[^A-Za-z0-9_-]','-',id)}-{number}-{digest[:8]}",parts=[dict(message(p),task=p["task"],diff=p["diff"]) for p in parts])
 def put(c,task,digest,number,state,pull=None,why=None):
     c.execute("INSERT OR REPLACE INTO deliveries VALUES(?,?,?,?,?,?,?)",(task,digest,number,state,pull,why,core.now()))

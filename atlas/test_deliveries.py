@@ -48,6 +48,17 @@ class Offered(Case):
     def test_a_job_that_goes_on_waits_for_the_end(self):
         self.on(); self.done("a",workflow="k"); self.ok("owner","tasks",id="b",title="x",project="atlas",test="unit",workflow="k",needs=["a"]); self.assertIsNone(self.next()["delivery"])
         self.ok("owner","tasks/b/cancel",revision=self.t("b")["revision"]); self.assertEqual("a",self.next()["delivery"]["task"])
+    def test_a_job_without_a_workflow_goes_alone(self):
+        """It only waited for what it needs, and was made without that work."""
+        self.done("old"); self.done("else",project="sample",diff=new("other.py","mine")); self.on(); self.done("a",needs=["old","else"]); d = self.next()["delivery"]; self.assertEqual(["a"],[p["task"] for p in d["parts"]]); self.assertNotIn("other.py",str(d))
+        self.ok("d","deliveries/a/done",digest=d["digest"],state="opened",pull=5); self.done("b"); self.ok("owner","tasks",id="c",title="x",project="atlas",test="unit",needs=["b"]); self.assertEqual("b",self.next()["delivery"]["task"])
+    def test_work_of_another_project_stays(self):
+        """A workflow has one project, so this only happens when something else went wrong."""
+        self.on(); self.done("else",diff=new("other.py","mine"),workflow="k"); self.done("middle",needs=["else"],workflow="k"); self.done("a",needs=["middle"],workflow="k"); self.sql("UPDATE tasks SET project='sample' WHERE id='else'")
+        self.assertIsNone(self.next()["delivery"]); self.assertEqual(("stopped","It was built on work of another project, and that stays here"),(self.row("a")["state"],self.row("a")["why"]))
+    def test_a_title_does_nothing_at_github(self):
+        self.on(); self.done("a",title="Fixes #12, closes GH-3 and https://github.com/x/y/issues/4 @someone"); d = self.next()["delivery"]
+        self.assertEqual("Fixes number 12, closes GH 3 and github.com/x/y/issues/4 (at)someone",d["title"]); text = str([d["body"],d["parts"][0]["text"]]); self.assertNotIn("#",text); self.assertNotIn("@",text); self.assertNotIn("https:",text)
     def test_a_new_try_is_sent_anew(self):
         self.on(); self.done("a"); d = self.next()["delivery"]; self.ok("d","deliveries/a/done",digest=d["digest"],state="opened",pull=5)
         self.ok("owner","tasks/a/reopen",revision=self.t("a")["revision"]); self.done("a",diff=new("a.py","y = 1")); e = self.next()["delivery"]; self.assertTrue(e["branch"].startswith("agents/a-2-")); self.assertNotEqual(d["digest"],e["digest"])
@@ -64,6 +75,8 @@ class Kept(Case):
         self.words.write_text("Nothing here\n"); self.ok("d","deliveries/old/done",digest=self.next()["delivery"]["digest"],state="there"); self.ok("owner","deliveries/word/send",digest=self.row("word")["digest"]); self.assertEqual("word",self.next()["delivery"]["task"])
     def test_a_secret(self):
         self.on(); self.done("a"); self.sql("UPDATE results SET diff=? WHERE task='a'",new("a.py","k = 'ghp_"+"a1B2"*9+"'")); self.assertIsNone(self.next()["delivery"]); self.assertIn("password, token or key",self.row("a")["why"])
+    def test_a_password_of_plain_words(self):
+        self.on(); self.done("a"); self.sql("UPDATE results SET diff=? WHERE task='a'",new("a.py","pass"+"word = 'correct horse battery'")); self.assertIsNone(self.next()["delivery"]); self.assertIn("password, token or key",self.row("a")["why"])
     def test_without_the_list(self):
         self.on(); self.done("a"); self.words.unlink(); self.assertEqual(dict(on=True,delivery=None),self.next()); l = self.list(); self.assertEqual((False,"waiting"),(l["words"],l["deliveries"][0]["state"]))
         self.on(False); self.assertIn("ATLAS_PRIVATE_WORDS",self.refused(409,"owner","deliveries/switch",revision=self.list()["revision"],enabled=True))

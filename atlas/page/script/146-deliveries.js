@@ -25,7 +25,7 @@ function sentNote(t){const n=el('div','');n.className='sent-note';n.sentTask=t;f
 function fillNote(n){
  const t=n.sentTask,x=sent?.deliveries.find(x=>x.task===t.id&&x.current!==false&&x.state!=='older')
  const goes=sent?.enabled&&t.status==='review'&&t.project===sent.project&&!isDesign(t)&&!t.passes_on
- n.replaceChildren(...(goes?[el('p','Accepting it opens a pull request at GitHub, where anyone can read it.')]:t.status==='accepted'&&x?[el('p','GitHub: '+SENT[x.state]+(x.why?'. '+x.why:'')+'.'),...(x.url?[sentLink(x)]:[])]:[]))
+ n.replaceChildren(...(goes?[el('p','Accepting it opens a pull request at GitHub, where anyone can read it.'+(t.workflow?' The design and the tests that it was built on go along.':''))]:t.status==='accepted'&&x?[el('p','GitHub: '+SENT[x.state]+(x.why?'. '+x.why:'')+'.'),...(x.url?[sentLink(x)]:[])]:[]))
 }
 function drawSent(){
  const {seen_epoch,...said}=sent||{},key=JSON.stringify([said,Math.floor((seen_epoch||0)/300)])

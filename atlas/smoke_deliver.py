@@ -14,8 +14,8 @@ with tempfile.TemporaryDirectory() as d:
     words = Path(d)/"words.txt"; words.write_text("Zebracorp\n",encoding="utf-8")
     with server(d,settings=dict(ATLAS_PRIVATE_WORDS=str(words))) as url, browser() as b:
         worker,judge,sender = (call(url,"identities",dict(name=n,scopes=s))["token"] for n,s in (("w",["worker"]),("judge",["read","review"]),("s",["deliver"]))); task = lambda id:next(t for t in call(url,"overview")["tasks"] if t["id"]==id)
-        def done(id,title,line="x = 1",accept=True):
-            t = call(url,"tasks",dict(id=id,title=title,needs_review=True,project="atlas",test="unit")); l = call(url,"workers/claim",dict(task_id=id,revision=1,adapter="isolated",brief=t["brief"]),worker)
+        def done(id,title,line="x = 1",accept=True,**more):
+            t = call(url,"tasks",dict(id=id,title=title,needs_review=True,project="atlas",test="unit",**more)); l = call(url,"workers/claim",dict(task_id=id,revision=1,adapter="isolated",brief=t["brief"]),worker)
             call(url,"workers/finish",dict(lease_id=l["lease_id"],outcome="passed",evidence="x",result=dict(base="a"*40,commit="b"*40,diff=new(id+".py",line),log="l",command="c",exit_code=0)),worker)
             with sqlite3.connect(d+"/test.db",timeout=10) as c: c.execute("UPDATE attempts SET simulated=0,provider='claude' WHERE task=?",(id,))
             c.close(); call(url,f"tasks/{id}/review",dict(revision=task(id)["revision"],number=1,commit="b"*40,verdict="approved",evidence="x"),judge)
@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as d:
         ask(); fresh(); flip = box.get_by_role("button",name="Send accepted work to GitHub"); flip.wait_for(); expect(not box.get_by_role("button",name="Send it").count(),"an older one can be sent while it is off")
         flip.focus(); page.keyboard.press("Enter"); off = box.get_by_role("button",name="Stop sending accepted work"); off.wait_for(); expect(comes(lambda:page.evaluate("document.activeElement.textContent"),"Stop sending accepted work")=="Stop sending accepted work","the keyboard is lost after the switch")
         # At the job, before the press.
-        done("now","Show the age",accept=False); go("Work"); page.evaluate("refresh()"); note = page.locator(".sent-note",has_text="opens a pull request at GitHub"); note.wait_for(); accept = page.get_by_role("button",name="Accept reviewed result"); accept.focus(); page.keyboard.press("Enter"); page.locator(".sent-note",has_text="GitHub: waits to be sent").wait_for()
+        done("now","Show the age",accept=False,workflow="age"); go("Work"); page.evaluate("refresh()"); note = page.locator(".sent-note",has_text="The design and the tests that it was built on go along"); note.wait_for(); accept = page.get_by_role("button",name="Accept reviewed result"); accept.focus(); page.keyboard.press("Enter"); page.locator(".sent-note",has_text="GitHub: waits to be sent").wait_for()
         job = ask(); call(url,"deliveries/now/done",dict(digest=job["digest"],state="opened",pull=160),sender); done("held","Ask for the name","zebracorp"); ask(trouble="unreachable"); page.evaluate("refresh()"); link = page.locator(".sent-note a"); link.first.wait_for(); expect(link.first.get_attribute("href").endswith("/pull/160"),"the link at the job")
         go("Development"); fresh(); expect(says("Open pull request 160"),"the link in Development"); expect("holds something from your private list" in box.inner_text() and "zebracorp" not in box.inner_text().lower(),"why it was not sent"); expect("GitHub could not be reached" in box.inner_text(),"the trouble is not told")
         summary = box.locator("summary",has_text="Accepted before it was switched on, 1"); summary.focus(); page.keyboard.press("Enter"); again = box.get_by_role("button",name="Send it to GitHub"); again.focus(); page.keyboard.press("Enter"); expect(says("waits to be sent"),"an older one is not taken")

@@ -17,6 +17,8 @@
 - The program runs no AI and nothing from a change. It has no Docker control, no database and no sign-in of a provider. The loop never sees the key for GitHub, and neither do Atlas's database, logs, page and requests.
 - Its sign-in to Atlas can do two things: ask what is to be sent, and say what became of it. It cannot be combined with another right.
 - Only the owner's acceptance after the switch-on sends something, or the owner's own press on an older result. Designs and tests go along with the work they were made for, never alone. Typed-in results and results of the practice AI are never sent.
+- A job outside a workflow was made without the jobs it waited for, so only its own change goes. If any part belongs to another project, nothing goes.
+- A title or name does nothing at GitHub: it notifies nobody and closes no issue. A change to the programs that decide or send waits for the owner's press.
 - The text that leaves is the change the owner could read. Where Git recorded what a file became, the file that is sent has to be exactly that. If main has moved on, a part goes in only where its surrounding lines are found once. Otherwise nothing is sent and the job says why.
 - Before anything leaves, Atlas searches every added line, file name and the title for passwords, keys, private shapes and the owner's private words. Without the list of words nothing leaves. The reason never repeats the word.
 - Not sent by itself: a change that was cut because it is long, pictures, links, and anything under `.github`, as that could change the checks.
