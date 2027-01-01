@@ -203,7 +203,7 @@ Download the [Linux installer](https://tailscale.com/docs/install/linux), look a
        echo 'ATLAS_TS_HOST=atlas.example.ts.net' >> .env
        sudo docker compose up -d --wait
 
-4. Follow [HOST.md section 4](../HOST.md#4-tailscale-serve-and-client-recovery). Of its section 3 use only the Linux commands that issue and revoke the phone's sign-in. Never turn on Funnel.
+4. Follow [HOST.md section 4](../HOST.md#4-tailscale-serve-and-client-recovery). Of its section 3 use only the phone sign-in's Linux commands. Never turn on Funnel.
 5. Once that trial has passed, `sudo tailscale serve --bg --https=443 http://127.0.0.1:8876` keeps it on, also after a restart. `sudo tailscale serve --https=443 off` stops it.
 
 ## 12. Encrypted backup and a restore test
@@ -341,7 +341,7 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
 
         ssh -t -L 53682:127.0.0.1:53682 SERVER "sudo python3 /usr/local/lib/atlas-drive/install/drive_copy.py connect"
 
-   Type the client ID and secret, then open the address it prints and allow it. It must end with `"ok": true`.
+   Type the client ID and secret, then open the address it prints and allow it. It must end with `"ok": true`, and says when the sign-in ends.
 3. **One copy by hand,** on the server. The last line must say `"matches": true`.
 
         cd /usr/local/lib/atlas-drive/install
@@ -358,19 +358,21 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
 5. **On Status.** Do step 13's sign-in if it is not done. Then, in Atlas's folder, with `--live` only if the reporter had it:
 
         sudo install -D -m 644 linux/reporter.py /usr/local/lib/atlas/reporter.py
-        sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --live
+        sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --live --compare "$PWD/linux/reporter.py"
         sudo systemctl daemon-reload
         sudo systemctl enable --now atlas-reporter.timer
 
-`drive_copy.py status`, in that folder, lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. When the sign-in ends, do step 2 again and press Enter to keep the secret. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
+**Updates skip these copies.** When they change, repeat step 1's second line and step 5. Status flags an old reporter, if all can read Atlas's folder. For an earlier sign-in: `drive_copy.py signed-in --at "2027-01-01 12:24"`.
 
-To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) with its FOLDER set to AtlasCopies.
+`drive_copy.py status`, in that folder, lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` every run. A Google app in testing ends sign-ins after 7 days: step 2 again needs only the browser. With step 5, Status reminds you a day before. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
+
+To hear of missing copies, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) with its FOLDER set to AtlasCopies.
 
 The other programs: [SERVER.md](SERVER.md).
 
 ## 13. Show the server's status in Atlas
 
-The reporter reads CPU, memory, disk, temperature, uptime and the backup dates once a minute. It can only send readings. First look at what it would send:
+The reporter only sends: CPU, memory, disk, temperature, uptime and backup dates, each minute. First look:
 
     python3 linux/reporter.py --print
 
@@ -389,7 +391,7 @@ Install and schedule it:
     sudo systemctl enable --now atlas-reporter.timer
     systemctl status atlas-reporter.service
 
-The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal, because the reporter stops between runs. If Atlas shows docker as unknown, do step 5's updates and restart the server.
+The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal between runs.
 
 `--no-backup` makes Atlas show backups as "not set up". After step 12 run the second command again without it, then the third. Keep `--live` in it if you had it.
 

@@ -48,6 +48,17 @@ class Status(unittest.TestCase):
     def one(self): return self.status()["sources"][0]
     def alerts(self): return " / ".join(a["text"] for a in self.status()["alerts"])
 
+    def test_a_sign_in_that_ends_is_told_a_day_before_and_again_once_it_has(self):
+        def send(ends,ended=False):
+            self.clock += 60
+            self.send(payload=dict(backup=dict(result="success",completed_at=self.at(300),restore_verified=True,restore_at=self.at(300),
+                sign_in_ends=self.at(-ends*60),sign_in_ended=ended)))
+            return self.alerts()
+        self.assertNotIn("sign-in",send(25)); self.assertIn("ends within a day",send(23))
+        self.assertIn("was due to end",send(-1))
+        said = send(-1,ended=True); self.assertIn("stopped when the Google sign-in ended",said); self.assertNotIn("backup failed",said)
+        self.assertEqual("error",self.one()["backup"]["status"])
+        self.assertNotIn("sign-in",send(7*24))
     def test_a_host_without_backups_says_so_and_raises_no_alarm(self):
         self.send(payload=dict(backup=None,backup_off=True)); s = self.status()
         self.assertEqual((s["overall"],s["sources"][0]["backup"]["status"],s["sources"][0]["backup"]["restore_verified"]),("ok","off",False))

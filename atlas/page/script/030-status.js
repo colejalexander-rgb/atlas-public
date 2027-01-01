@@ -18,6 +18,12 @@ function desktopUnknown(d){
  const {network,plug}=d.power.signals
  return [d.state==='unknown'&&'Windows',network.value==='unknown'&&'network',plug.fitted&&plug.value==='unknown'&&'smart plug'].filter(Boolean)
 }
+// Only a host whose copies need a sign-in that ends has this line.
+const signInFact=b=>{
+ if(b.status==='off'||!(b.sign_in_ended||b.sign_in_ends))return []
+ const day=b.sign_in_ends?new Date(b.sign_in_ends).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''
+ return [['Google sign-in',b.sign_in_ended?'ended, copies stopped':(new Date(b.sign_in_ends)<new Date()?'was due to end ':'ends ')+day]]
+}
 // Current readings that are a confirmed problem. An old one reads unknown instead.
 const desktopProblems=d=>[d.state==='frozen'&&'Desktop Windows is frozen',d.power.signals.network.value==='down'&&'Desktop network is down'].filter(Boolean)
 const shownDevice=d=>d.practice===false?null:d.device
@@ -41,7 +47,7 @@ function showStatus(s,problem,device){
   for(const [k,v] of [['Host',h.feed==='paused'?'paused':h.planned?h.condition+' (planned)':h.condition],['Last contact',ago(h.last_contact)],
     ['Backup age',h.backup.status==='off'?'not set up':h.backup.age_hours==null?'unknown':many(h.backup.age_hours,'hour')+(h.backup.status==='healthy'?'':' ('+h.backup.status+')')],
     ['Restore test',h.backup.status==='off'?'not set up':h.backup.restore_verified?'passed'+(h.backup.restore_at?' '+new Date(h.backup.restore_at).toLocaleDateString():''):'not verified'],
-    ['CPU',orUnknown(h.cpu_pct,'%')],['Memory',orUnknown(h.memory_pct,'%')],['Disk',orUnknown(h.disk_pct,'%')],
+    ...signInFact(h.backup),['CPU',orUnknown(h.cpu_pct,'%')],['Memory',orUnknown(h.memory_pct,'%')],['Disk',orUnknown(h.disk_pct,'%')],
     ['Temperature',orUnknown(h.temp_c,' °C')],['Uptime',orUnknown(up)],...h.services.map(x=>[x.name,x.state])]){
    const pair=el('div','');pair.append(el('dt',k),el('dd',v));facts.append(pair)
   }

@@ -4,7 +4,7 @@ It needs an identity with the "report" scope, which can do nothing else in Atlas
 Readings are marked as sample data unless --live is given and Atlas has ATLAS_LIVE_STATUS=on.
 Anything that cannot be read is sent as missing, never as zero.
 """
-import argparse, http.client, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, http.client, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,7 +26,7 @@ CapabilityBoundingSet=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 MemoryMax=64M
 TimeoutStartSec=30
-ExecStart=/usr/bin/python3 {tool} --id linux-host --token-file %d/token {backup} --service docker --service tailscaled{live}
+ExecStart=/usr/bin/python3 {tool} --id linux-host --token-file %d/token {backup} --service docker --service tailscaled{live}{compare}
 """
 TIMER = """[Unit]
 Description=Send host status to Atlas every minute
@@ -64,11 +64,24 @@ def temperature(root):
     found = [int(t.read_text())/1000 for h in (root/"sys/class/hwmon").iterdir()
              if (h/"name").read_text().strip() in CPU_SENSORS for t in h.glob("temp*_input")]
     return max(found) if found else None
-def services(names):
+def group(root,name):
+    """What the kernel says when systemd cannot be asked: its bus refuses the reporter's temporary user on some systems.
+    A running service has a group of processes, and a stopped one has none. Reading this needs no rights.
+    Only services in system.slice that keep a process running can be read so, as Docker and Tailscale do."""
+    top = root/"sys/fs/cgroup"
+    # Only the one layout where a missing folder does mean that nothing runs.
+    if not ((top/"cgroup.controllers").is_file() and (top/"system.slice").is_dir()): return "unknown"
+    try: events = (top/"system.slice"/(name+".service")/"cgroup.events").read_text()
+    except FileNotFoundError: return "stopped"
+    except OSError: return "unknown"
+    return {"populated 1":"running","populated 0":"stopped"}.get(next((l for l in events.splitlines() if l.startswith("populated ")),""),"unknown")
+def services(names,root):
     out = []
     for name in names:
         state = attempt(lambda:subprocess.run(["systemctl","is-active",name+".service"],capture_output=True,text=True,timeout=5).stdout.strip())
-        out.append(dict(name=name,state={"active":"running","inactive":"stopped","failed":"stopped"}.get(state,"unknown")))
+        # No answer at all, not an answer such as "activating".
+        said = {"active":"running","inactive":"stopped","failed":"stopped"}.get(state,"unknown") if state else group(root,name)
+        out.append(dict(name=name,state=said))
     return out
 def backup(path):
     s = json.loads(Path(path).read_text())
@@ -76,7 +89,19 @@ def backup(path):
     r = s["restore"] or {}
     good = r.get("result")=="success"
     # Dates and results only. The error text can name private paths, so it stays on this host.
-    return dict(result=s["last_attempt"],completed_at=s["last_success_at"],target_hours=s.get("target_hours",48),restore_verified=good,restore_at=r["at"] if good else None)
+    said = dict(result=s["last_attempt"],completed_at=s["last_success_at"],target_hours=s.get("target_hours",48),restore_verified=good,restore_at=r["at"] if good else None)
+    # Only a host whose copies need a sign-in that ends says anything about one.
+    if key := s.get("sign_in"): said.update(sign_in_ends=key["ends_at"],sign_in_ended=key["ended"])
+    return said
+
+def old_copy(source):
+    """Whether this program differs from the one in Atlas's folder. A file that cannot be read says nothing."""
+    return bool(attempt(lambda:Path(source).read_bytes()!=Path(__file__).read_bytes()))
+
+def without_newer(payload):
+    """Take out what only a newer Atlas knows. Says whether there was any."""
+    found = [payload.pop("reporter_old",None),*((payload.get("backup") or {}).pop(k,None) for k in ("sign_in_ends","sign_in_ended"))]
+    return any(x is not None for x in found)
 
 def reading(a):
     root = Path(a.root)
@@ -84,8 +109,10 @@ def reading(a):
         disk_pct=attempt(lambda:disk(root)),temp_c=attempt(lambda:temperature(root)),
         uptime_s=attempt(lambda:int(float((root/"proc/uptime").read_text().split()[0]))),
         # Atlas answers for itself: this line only arrives if it is running.
-        services=[dict(name="atlas",state="running"),*services(a.service)],
+        services=[dict(name="atlas",state="running"),*services(a.service,root)],
         backup=attempt(lambda:backup(a.backup_status)) if a.backup_status and not a.no_backup else None,backup_off=a.no_backup)
+    # Only said when true, so an Atlas that does not know the word yet is not troubled by it.
+    if a.compare and old_copy(a.compare): payload["reporter_old"] = True
     now = datetime.now(timezone.utc).isoformat()
     return dict(id=a.id,kind="host",simulated=not a.live,mode="active",last_attempt="success",last_attempt_at=now,
                 last_success_at=now,max_age_minutes=5,payload=payload)
@@ -123,14 +150,17 @@ def main():
     p.add_argument("--service",action="append",default=[],help="a systemd service to check. Repeatable")
     p.add_argument("--live",action="store_true",help="mark the reading as real, not sample data")
     p.add_argument("--print",action="store_true",help="show the reading without sending it")
+    p.add_argument("--compare",metavar="FILE",help="reporter.py in Atlas's folder. Status says when this copy differs from it")
     p.add_argument("--units",metavar="FOLDER",help="write the systemd schedule files, without installing them")
     p.add_argument("--root",default="/",help=argparse.SUPPRESS)
     a = p.parse_args()
+    # It ends up in a systemd command line, so no spaces, quotes or substitutions.
+    if a.compare and not re.fullmatch(r"[A-Za-z0-9_./-]+",str(Path(a.compare).resolve())): p.error("--compare names a folder with a character that is not allowed")
     if a.units:
         folder = Path(a.units); folder.mkdir(parents=True,exist_ok=True)
         (folder/"atlas-reporter.service").write_text(SERVICE.format(tool=Path(__file__).resolve(),
             backup="--no-backup" if a.no_backup else "--backup-status /var/lib/atlas-backup/status.json",
-            live=" --live" if a.live else ""))
+            live=" --live" if a.live else "",compare=f" --compare {Path(a.compare).resolve()}" if a.compare else ""))
         (folder/"atlas-reporter.timer").write_text(TIMER)
         print(f"Wrote 2 files to {folder}. Nothing is scheduled yet"); return
     if a.print: print(json.dumps(reading(a),indent=1)); return
@@ -139,6 +169,11 @@ def main():
             sys.exit(f"Other users can read the token. Run: chmod 600 {a.token_file}")
         token = Path(a.token_file).read_text().strip()
     except OSError: sys.exit(f"Cannot read the token file {a.token_file}")
-    send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=reading(a)))
+    said = reading(a)
+    try: send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
+    except Refused as e:
+        # An older Atlas refuses the whole reading for a word it does not know. The rest must still arrive.
+        if not (str(e).endswith("422") and without_newer(said["payload"])): raise
+        send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
 
 if __name__=="__main__": main()
