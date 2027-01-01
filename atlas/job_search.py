@@ -13,7 +13,7 @@ import core, job_records
 from adapters.jobsearch import local as near, rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
-from job_list import is_weak, lines, listed, reasons, set_aside, shown
+from job_list import is_weak, lines, listed, part_of, reasons, set_aside, shown
 from job_records import KINDS, STATUSES
 from job_store import gone, rows, saved, words_of
 
@@ -104,8 +104,8 @@ def find(req:Find,authorization:str|None=Header(None)):
         found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True)
         if req.order=="best": found.sort(key=lambda p:-1 if p["rank"] is None else p["rank"],reverse=True)
         last = c.execute("SELECT as_of,finished,counts FROM job_import WHERE one=2").fetchone()
-        hiding = hidings(c)
-        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=req.size,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+req.size]],statuses=statuses,left=len(aside),missing=json.loads(last[2]).get("missing",0) if last else 0,differs=sum(p["differs"] for p in every),local=sum(p["local"] and p["id"] not in aside for p in every),
+        hiding = hidings(c); part,marks = part_of(found,req.start,req.size)
+        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=req.size,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in part],**marks,statuses=statuses,left=len(aside),missing=json.loads(last[2]).get("missing",0) if last else 0,differs=sum(p["differs"] for p in every),local=sum(p["local"] and p["id"] not in aside for p in every),
             newest=max((p["first_seen"] for p in every),default=None),as_of=last and last[0],finished=last and last[1])
 
 @router.get("/settings")

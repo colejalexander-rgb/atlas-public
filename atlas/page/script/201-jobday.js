@@ -13,44 +13,48 @@ const jobButton=(name,go,key=name)=>{const b=el('button',name);b.type='button';b
 const jobQueue=()=>{const p=jobs.data?.picks||[],at=x=>x.id===jobs.shown?-2:jobs.later.indexOf(x.id);return [...p].sort((a,b)=>at(a)-at(b))}
 // The address of a part of the one list of picks (JOB-27).
 const jobPart=(start,size)=>{const began=new Date();began.setHours(0,0,0,0);return 'job-search/day?day='+jobs.day+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00')+'&start='+start+'&size='+size}
-// More of the list, as its end comes near. The last job that is there is asked for again: when it is another one the list has changed, and all of it is read again.
+// More of the list, as its end comes near. When the list has changed meanwhile, all of it is read again.
 // What is there stays as it is, so that an open text, the keyboard and the place do not move.
 async function moreJobs(){
  const d=jobs.data,n=d?.picks.length;if(!n||n>=d.waiting||jobs.busy||jobs.more)return
  if(jobs.day!==today())return loadJobs()
  const current=session,mine=jobs.asked;jobs.more=true;jobEnd();let got=null,lost=''
- try{got=await api(jobPart(n-1,26),undefined,false,15)}catch(e){lost=e.message}
+ try{got=await api(jobPart(n,25),undefined,false,15)}catch(e){lost=e.message}
  if(current!==session)return
  jobs.more=false
  if(mine!==jobs.asked||jobs.data!==d){jobEnd();return}      // read again, or decided about, meanwhile
  if(!got){jobEnd(lost);return}
- if(got.waiting!==d.waiting||got.picks[0]?.id!==d.picks[n-1].id){jobs.size=Math.min(1000,n+25);return loadJobs()}
- const more=got.picks.slice(1);jobs.data={...d,picks:[...d.picks,...more]};jobs.size=Math.min(1000,jobs.data.picks.length)
+ if(!listFits(d,got,'waiting')){jobs.size=n+25;return loadJobs()}
+ const more=got.picks;jobs.data={...d,mark:got.mark,picks:[...d.picks,...more]};jobs.size=jobs.data.picks.length
  if(jobs.end?.parentNode&&['today','decide'].includes(jobs.view)){jobs.end.before(...more.map(jobPickRow));jobs.drawn=jobsNow();jobEnd()}else drawJobs()
 }
 const jobEnd=lost=>{const d=jobs.data;if(d)jobs.end?.tell(d.picks.length,d.waiting,jobs.more,lost)}
 // What the page is drawn from.
 const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
-// The job after this one in the list that was not put off.
-function jobAfter(id){const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===id);return [...l.slice(i+1),...l.slice(0,Math.max(0,i))].find(p=>!jobs.later.includes(p.id))?.id||''}
+// The job after this one in the list that was not put off. When it is not read yet, jobs.at says where it will stand, and the next reading shows it.
+function jobAfter(id,leaves){
+ const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===id),on=p=>!jobs.later.includes(p.id),next=l.slice(i+1).find(on);jobs.at=null
+ if(!next&&i>=0&&l.length<jobs.data.waiting){jobs.at=l.length-(leaves?1:0);return id}
+ return (next||l.slice(0,Math.max(0,i)).find(on))?.id||''
+}
 // own is the reading that a press waits for. It ends the press, and any other reading leaves it alone.
 async function loadJobs(own){
  if(jobs.busy&&!own)return
  const current=session,mine=++jobs.asked,old=()=>current!==session||mine!==jobs.asked
  if(jobs.day!==today()){jobs.day=today();jobs.size=25;jobs.later=[];jobs.shown=''}
- loadLooks()
  try{
   if(jobs.settle)await settleJob()
   if(old())return
-  const d=await api(jobPart(0,jobs.size),undefined,false,15)
+  const d=await listParts((start,size)=>api(jobPart(start,size),undefined,false,15),jobs.size,'picks','waiting')
   if(old())return
   if(!Array.isArray(d.picks))throw Error('Atlas sent nothing to show.')
   // The first postings came in while the list was open. It stays open.
   if(jobs.data&&!jobs.data.held&&d.held&&!['settings','add','apply'].includes(jobs.view))jobs.view='all'
+  if(jobs.at!=null&&d.picks[jobs.at])jobShows(d.picks[jobs.at].id)
   jobs.data=d;jobs.lost='';jobs.read=new Date().toLocaleTimeString()}
  catch(e){if(old())return;jobs.lost=e.message}
  if(own)jobs.busy=false
- drawJobs();if(jobs.view==='apply'){loadApply();loadDraft()}if(jobs.view==='applied')loadResults()
+ jobs.at=null;drawJobs();loadLooks();if(jobs.view==='apply'){loadApply();loadDraft()}if(jobs.view==='applied')loadResults()
  if(jobs.moved){jobs.moved=false;if(pickSeen()&&hunt.shown&&tab==='Apps')jobNext()}
 }
 // Drawn again only when it says something new, so that the keyboard and an open text stay where they are.
@@ -201,7 +205,7 @@ const hasKeys=()=>single&&(globalThis.matchMedia?.('(pointer:fine)').matches??fa
 const jobPresses=p=>[['Save','S',()=>doJob(p,{status:'shortlisted'},'“'+clipped(p.title)+'” is saved.')],
  ['I applied','A',()=>doJob(p,{status:'applied',next_action:'Follow up',next_action_at:inWeek()},'“'+clipped(p.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(inWeek()+'T12:00')+'.')],
  ['Not interested','X',()=>{if(jobEarly())return;jobs.why=jobs.why?'':p.id;drawJobs();[...jobDay.querySelectorAll('button')].find(b=>b.key===(jobs.why?'why experience':'do X'))?.focus({preventScroll:true});if(jobs.why)jobDay.querySelector('.jobwhy').scrollIntoView({block:'nearest'})}],
- ['Later','L',()=>{if(jobEarly())return;jobs.later=[...jobs.later.filter(i=>i!==p.id),p.id];jobShows(jobAfter(p.id));jobs.view='decide';jobs.why='';jobs.told={text:jobs.data.waiting>1?'“'+clipped(p.title)+'” comes back after the others.':'This is the only pick that is left.'};drawJobs();jobNext()}]]
+ ['Later','L',()=>{if(jobEarly())return;jobs.later=[...jobs.later.filter(i=>i!==p.id),p.id];const next=jobAfter(p.id);jobShows(next);if(jobs.at!=null){jobs.size=jobs.at+25;jobs.moved=true;loadJobs()}jobs.view='decide';jobs.why='';jobs.told={text:jobs.data.waiting>1?'“'+clipped(p.title)+'” comes back after the others.':'This is the only pick that is left.'};drawJobs();jobNext()}]]
 const jobNo=(p,reasons)=>doJob(p,{status:'passed',reasons,day:today()},'“'+clipped(p.title)+'” is out.'+(reasons.length?' Reason: '+REFUSED[reasons[0]]+'.':''))
 const jobNext=()=>{(jobs.view==='today'&&pickSeen()?jobDay.querySelector('.picktitle'):jobTop())?.focus({preventScroll:true})
  const row=jobSeen([...jobDay.querySelectorAll('.jobline-pick')].find(b=>b.ariaCurrent==='true'));jobAhead()
@@ -234,7 +238,7 @@ async function settleJob(){
  if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
- else{if(jobs.shown===s.id)jobShows(jobAfter(s.id));if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
+ else{if(jobs.shown===s.id)jobShows(jobAfter(s.id,true));if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
 // Every part of the press has to be there: another change can have the same stage and the same next step.
@@ -263,8 +267,8 @@ function jobApplied(d){
  const two=el('div','');two.className='jobtwo';const side=el('div',''),way=careerBox();side.className='jobresulted';side.append(...(way?[way]:[]),resultBox());two.append(card,side);return [jobStrip(d),two]
 }
 document.addEventListener('keydown',e=>{
- if(!hunt.shown||tab!=='Apps'||!['today','decide'].includes(jobs.view)||!pickSeen()||jobs.busy||!single||find.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest?.('input,select,textarea,[contenteditable],dialog,.jobline-pick:not([aria-current=true])'))return      // on the row of another pick a letter would decide about the open one
+ if(!hunt.shown||tab!=='Apps'||!['today','decide'].includes(jobs.view)||!pickSeen()||jobs.busy||!single||find.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest?.('input,select,textarea,[contenteditable],dialog,.jobline-pick:not([aria-current=true]),.joblooks'))return      // on the row of another job a letter would decide about the open one
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}

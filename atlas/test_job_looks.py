@@ -45,6 +45,7 @@ class Looks(ApiCase):
         self.ready(only("greenhouse")); self.hold(postings=[dict(j,salary_min=None) for j in many(1,2,3,4,5,6,7,8)]+[one(9,company="Garden 8",salary_min=None)],ratings=[fit(1,90),fit(2,80,sal_max=40000,yoe=9),fit(3,70,yoe=9),fit(4,60,commute_min=70),fit(5,50,bucket="local_reject"),fit(6,40,senior=1),fit(7,30,senior=1),fit(8,20),fit(9,10)])
         self.decide(6,status="passed",reasons=["too_senior"]); self.ok("owner","job-search/hidden",employer="Garden 8",hide=True)
         want = dict(dict.fromkeys(LEFT,0),pay=1,years=1,drive=1,town=1,answers=1,hidden=2); self.assertEqual(want,self.looks()["left"]); self.assertEqual([id(5)],[r["id"] for r in self.behind("town")["rows"]]); self.assertTrue(self.behind("pay")["rows"][0]["held"])
+        self.assertEqual(0,self.looks()["other"]); self.hold(postings=many(20,21,22),ratings=[fit(20,5,"skip"),fit(21,90)]); self.assertEqual(2,self.looks()["other"],"A weak match, and one without a rating")
         for rule in job_looks.LISTED: self.assertEqual(want[rule],self.behind(rule)["found"])
     def test_what_it_looks_for(self):
         """LOOK-1 and 2. The settings in the answer, and nothing when they are missing."""

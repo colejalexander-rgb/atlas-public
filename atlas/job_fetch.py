@@ -131,7 +131,7 @@ def read(site,cfg,web,settings,known,dropped,unsaid=frozenset()):
                 asked += 1; g,place,near = judge(job)
             if g.passed or near: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False,near)); new.append((job,g,place,near))
             else: out.append(left_out(job,g,place))
-        except sources.BAD: bad += 1
+        except sources.BAD: bad += job.id not in dropped      # one that was left out before is not news
     if site in words.SITES: cut = cut or found.cut
     return listed,proves and not web.bad and not cut,new,out,left,bad+web.bad,same,cut
 def sound(job,made):

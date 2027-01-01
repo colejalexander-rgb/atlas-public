@@ -26,7 +26,7 @@ class Day(ApiCase):
         """LOOK-6 and 11. Every job once, in the order of the whole, and a later part holds nothing else."""
         self.hold(postings=many(*range(1,61)),ratings=[fit(n,90-n/2) for n in range(1,61)])
         part = lambda start,size=25:self.get("owner",TODAY+f"&start={start}&size={size}"); got = [part(n) for n in (0,25,50)]
-        self.assertEqual(list(range(1,61)),[int(p["id"],16) for d in got for p in d["picks"]]); self.assertEqual([60]*3,[d["waiting"] for d in got]); self.assertEqual({"picks","waiting"},set(got[1]))
+        self.assertEqual(list(range(1,61)),[int(p["id"],16) for d in got for p in d["picks"]]); self.assertEqual([60]*3,[d["waiting"] for d in got]); self.assertEqual({"picks","waiting","before","mark"},set(got[1])); self.assertEqual([got[0]["mark"],got[1]["mark"]],[got[1]["before"],got[2]["before"]])
         self.assertEqual(25,len(self.get("owner",TODAY)["picks"])); self.assertEqual([],part(60)["picks"]); self.assertEqual(60,len(part(0,1000)["picks"]))
         self.decide(1,status="shortlisted"); self.decide(2,status="passed",reasons=[]); d = part(0); self.assertEqual((2,58,3,27),(d["decided"],d["waiting"],*(int(d["picks"][n]["id"],16) for n in (0,-1))))
         self.decide(1,status="applied"); self.assertEqual(2,self.day()["decided"],"A second change to one job is no second decision"); self.undo(2); self.assertEqual([2,3,4,5,6],self.picks())

@@ -10,6 +10,14 @@ function endless(more){
  }
  return n
 }
+// As much of a list as was there before, in parts of at most 1,000. Every part says what stands before it, so that one of another list is noticed.
+// ask reads a part, and rows and all name what the answer calls the jobs and their number.
+async function listParts(ask,size,rows,all){
+ const d=await ask(0,Math.min(1000,size))
+ while(Array.isArray(d[rows])&&d[rows].length<Math.min(size,d[all])){const e=await ask(d[rows].length,Math.min(1000,size-d[rows].length));if(!listFits(d,e,all)||!e[rows].length)break;d[rows].push(...e[rows]);d.mark=e.mark}
+ return d
+}
+const listFits=(d,e,all)=>e.before===d.mark&&e[all]===d[all]
 const LOOKRULES={family:'Titles you look for',title:'Words that leave a title out',pay:'Pay',drive:'Drive',town:'Towns that are not on your list',place:'Places',years:'Years of experience',old:'Age of a posting',license:'Licenses',watch:'An employer to watch for',hidden:'Hidden employers',answers:'Your earlier answers'}
 const LOOKGOES={family:['limits','the titles you look for'],title:['limits','the words that leave a title out'],pay:['limits','the pay'],drive:['limits','the drive'],town:['towns','the towns'],years:['limits','the years'],hidden:['hidden','the hidden employers']}
 const LOOKFILE='This one is in the settings file, not on a page.'
@@ -69,7 +77,8 @@ function drawLooks(){
    if(q.lists[k])count.ariaExpanded='true';else if(count.type)count.ariaExpanded='false'
    row.rule=k;return row})
   const title=el('h3','What decides which jobs you see'),more=[];title.tabIndex=-1
-  if(d.unsaid)more.push(el('p',many(d.unsaid,'job')+' that an earlier fetch left out '+(d.unsaid===1?'has':'have')+' no reason yet. Atlas gives one as it judges them again, in the next seven days.'))
+  if(d.unsaid)more.push(el('p',many(d.unsaid,'job')+' that an earlier fetch left out '+(d.unsaid===1?'has':'have')+' no reason yet. The next fetches give one.'))
+  if(d.other)more.push(el('p',many(d.other,'more job')+' without a decision '+(d.other===1?'is a weak match or has':'are weak matches or have')+' no rating. '+(d.other===1?'It stands':'They stand')+' under All jobs.'))
   if(w.local)more.push(jobRowOf(jobButton('Local jobs have their own pay and kinds of work',()=>openJobSettings('local'),'looks local')))
   q.list.replaceChildren(title,el('p','Each job counts once, under the first rule that leaves it out'+(d.at?', as of the fetch of '+bankWhen(d.at):'')+'. After you change a rule, the next fetch judges again what it finds.'),...rules,...more)
  }
@@ -79,14 +88,14 @@ function lookGo(k,[part,what]){const b=jobButton('Change',()=>openJobSettings(pa
 // The jobs that one rule left out, under it. A second press puts them away.
 function lookInto(k,into){
  const q=look,row=into||[...q.list.children].find(r=>r.rule===k),b=row.querySelector('.lookcount');if(!into&&q.lists[k]){q.lists[k].box.remove();delete q.lists[k];b.ariaExpanded='false';return}
- const box=el('div',''),rows=el('div',''),n=q.data.left[k],l=q.lists[k]={n,box,rows:[],found:n,busy:false};box.className='looklist';b.ariaExpanded='true'
+ const box=el('div',''),rows=el('div',''),n=q.data.left[k],l=q.lists[k]={n,box,there:0,mark:'',found:n,busy:false};box.className='looklist';b.ariaExpanded='true'
  const read=async()=>{
   if(l.busy||q.lists[k]!==l)return
-  const current=session,at=l.rows.length;l.busy=true;end.tell(at,l.found,true);let d=null,lost=''
-  try{d=await api('job-search/looks/'+k+'?start='+at,undefined,false,15)}catch(e){lost=e.message}
+  const current=session,at=l.there,ask=(start,size)=>api('job-search/looks/'+k+'?start='+start+'&size='+size,undefined,false,15);l.busy=true;end.tell(at,l.found,true);let d=null,lost=''
+  try{d=await ask(at,25);if(at&&!listFits({mark:l.mark,found:l.found},d,'found')){d=await listParts(ask,at+25,'rows','found');d.whole=true}}catch(e){lost=e.message}
   if(current!==session||q.lists[k]!==l)return
-  l.busy=false;if(d){const known=new Set(l.rows),more=d.rows.filter(r=>!known.has(r.id));l.found=more.length?d.found:at;l.rows.push(...more.map(r=>r.id));rows.append(...more.map(lookRow))}
-  end.tell(l.rows.length,l.found,false,lost)
+  l.busy=false;if(d){if(d.whole)rows.replaceChildren();rows.append(...d.rows.map(lookRow));Object.assign(l,{there:rows.children.length,mark:d.mark,found:d.found})}
+  end.tell(l.there,l.found,false,lost)
  },end=endless(read)
  box.append(rows,end);row.append(box);end.tell(0,n)
 }

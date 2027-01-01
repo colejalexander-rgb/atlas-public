@@ -85,10 +85,10 @@ def local_of(s):
     p = s["local"]
     return dict(hourly_floor=p["hourly_floor"],hourly_good=p["hourly_good"],commute_max=p["commute_max"],part_time=p["part_time"],kinds={k:dict(titles=v,on=k not in p["off"]) for k,v in p["kinds"].items()},
         leave_out=once([w for x in p["exclude"] if (w := word_of(x))]),companies=p["exclude_companies"])
-def missing(c,s):
+def missing(c,s,gone=None):
     """Towns of the home state that open postings name and the list lacks, with the number of jobs."""
     found,names,home = Counter(),{},s["home"]["state"]
-    dropped = Counter(about["location"] for id,why,about,at in job_store.dropped(c) if why=="town").items()      # which the list also lacks (JOB-27)
+    dropped = Counter(about["location"] for id,why,about,at in (job_store.dropped(c) if gone is None else gone) if why=="town").items()      # which the list also lacks (JOB-27)
     for text,jobs in [*c.execute("SELECT location,count(DISTINCT dedupe_key) FROM job_postings WHERE active=1 AND duplicate_of IS NULL AND location<>'' GROUP BY location"),*dropped]:
         if len(text)<=300 and (town := posting.home_town(text,home)) and len(town)<=80 and not posting.drive(text,s): names.setdefault(town.casefold(),town); found[town.casefold()] += jobs
     return [dict(town=names[k],jobs=n) for k,n in sorted(found.items(),key=lambda x:(-x[1],x[0]))[:MISSING]]

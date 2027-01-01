@@ -151,16 +151,16 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         every,known = job_list.shown(c),facts(c)
         _,own,problem = job_store.saved(c); own = own or {}
         found,left = candidates(c,every,known,own); 
-        picks,hiding = [],job_decisions.hidings(c)
-        for p in found[start:start+size]:
+        part,marks = job_list.part_of(found,start,size); picks,hiding = [],job_decisions.hidings(c)
+        for p in part:
             r = known[p["id"]]
             picks.append(dict(job_list.reasons(c,p),version=job_decisions.standing(c,p,hiding)["version"],new=p["first_seen"]>=since,yearly=paid(r),years=r["yoe"],mode=r["work_mode"],
                 commute=r["near_min"] if p["local"] else r["commute_min"],have=words_of(r["kw_hits"]),missing=words_of(r["kw_missing"]),compared=r["kw_missing"] is not None))
-        if start: return dict(picks=picks,waiting=len(found))
+        if start: return dict(picks=picks,waiting=len(found),**marks)
         decided = decided_since(c,since); applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])
         last = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),decided=decided,picks=picks,waiting=len(found),left_out=left,problem=problem,
+        return dict(held=len(every),decided=decided,picks=picks,waiting=len(found),**marks,left_out=left,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
             way=dict(found=len(every),worth=len(found)+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
             steps=steps([a for a in applied if a["open"]]+saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))

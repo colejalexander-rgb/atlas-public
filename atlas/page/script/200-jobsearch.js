@@ -24,7 +24,7 @@ async function loadHunt(focus){
  const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder()
  if(q){q.count.textContent='Looking…';q.order.value=order}
  try{
-  const d=await api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start:0,size:hunt.size,weak:!!hunt.weak},true,10)
+  const d=await listParts((start,size)=>api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start,size,weak:!!hunt.weak},true,10),hunt.size,'rows','found')
   if(old())return
   hunt.data=d;hunt.lost='';hunt.read=new Date().toLocaleTimeString()
  }catch(e){if(old())return;hunt.lost=e.message}
@@ -35,13 +35,13 @@ async function loadHunt(focus){
 async function moreHunt(){
  const d=hunt.data,q=hunt.parts,n=d?.rows.length;if(!q||!n||n>=d.found||hunt.more||hunt.busy)return
  const current=session,mine=hunt.asked;hunt.more=true;huntEnd();let got=null,lost=''
- try{got=await api('job-search/find',{words:q.words.value.trim(),status:q.status.value||'',order:huntOrder(),start:n-1,size:26,weak:!!hunt.weak},true,10)}catch(e){lost=e.message}
+ try{got=await api('job-search/find',{words:q.words.value.trim(),status:q.status.value||'',order:huntOrder(),start:n,size:25,weak:!!hunt.weak},true,10)}catch(e){lost=e.message}
  if(current!==session)return
  hunt.more=false
  if(mine!==hunt.asked||hunt.data!==d){huntEnd();return}
  if(!got){huntEnd(lost);return}
- if(got.found!==d.found||got.rows[0]?.id!==d.rows[n-1].id){hunt.size=Math.min(1000,n+25);return loadHunt()}
- const more=got.rows.slice(1);hunt.data={...d,rows:[...d.rows,...more]};hunt.size=Math.min(1000,hunt.data.rows.length);q.list.append(...more.map(postRow));huntEnd()
+ if(!listFits(d,got,'found')){hunt.size=n+25;return loadHunt()}
+ const more=got.rows;hunt.data={...d,mark:got.mark,rows:[...d.rows,...more]};hunt.size=hunt.data.rows.length;q.list.append(...more.map(postRow));huntEnd()
 }
 const huntEnd=lost=>{const d=hunt.data;if(d)hunt.parts?.end.tell(d.rows.length,d.found,hunt.more,lost)}
 function huntParts(){

@@ -201,6 +201,7 @@ To switch it off, take the file out of that line again and use the `up` line wit
 
 | Older than | Take out | Otherwise |
 |---|---|---|
+| JOB-27 | The columns `why` and `about` of the table `job_dropped`, with Atlas stopped: `ALTER TABLE job_dropped DROP COLUMN why`, then the same for `about` | It fetches, but a site whose postings it drops fails |
 | JOB-22 | `local` in the rules | It fetches nothing |
 | JOB-10 | `jobspy` in the lists. First switch LinkedIn and Indeed off as above | It fetches nothing. Docker misses compose.words.yaml and starts nothing |
 | JOB-09 v4 (PR 59) | `left_out` in the rules' `rating` part | It fetches, but rates nothing |
