@@ -16,7 +16,7 @@ HELD = "Another checker holds this"
 OF = "task=? AND number=? AND opinion IS NULL"      # the checks of one attempt. Those of an opinion are opinion=?
 
 def tables(c): c.execute("""CREATE TABLE IF NOT EXISTS task_checks(seq INTEGER PRIMARY KEY, task TEXT NOT NULL, number INTEGER NOT NULL, agent TEXT NOT NULL,
-    provider TEXT NOT NULL, reviewer TEXT NOT NULL, began REAL NOT NULL, expires REAL NOT NULL, ended REAL)"""); core.add_columns(c,"task_checks",version="INTEGER",opinion="INTEGER",hold="TEXT",real="INTEGER")      # opinion: a second one, see opinions.py. hold: which checker, see take
+    provider TEXT NOT NULL, reviewer TEXT NOT NULL, began REAL NOT NULL, expires REAL NOT NULL, ended REAL)"""); core.add_columns(c,"task_checks",version="INTEGER",opinion="INTEGER",hold="TEXT",real="INTEGER"); c.execute("CREATE INDEX IF NOT EXISTS checks_of_task ON task_checks(task,number)")      # opinion: a second one, see opinions.py. hold: which checker, see take. The index: asked for every review shown
 
 def count(c,where,args):
     """Starts that went without a verdict. One that ended in a pause of its provider was not the result's fault."""

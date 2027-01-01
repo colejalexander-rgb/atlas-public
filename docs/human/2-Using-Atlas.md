@@ -52,12 +52,13 @@ Atlas finds jobs and keeps track. You send every application.
 - **Your limits** stand above the jobs. **Left out** shows the jobs each rule dropped, and towns not on your list.
 - **The open pick** shows pay, years and skills beside yours, where they come from, and reasons. The score is your chance of hire; press it for the sum. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss things, so read it.
 - **Get ready to apply** says which resume fits best, has your usual answers to copy and keeps the posting as it read that day. **I sent it** sets a follow-up a week later.
+- **Resumes** keeps your facts once. Tick what is right, then download versions as PDF or Word. Atlas keeps them with each application.
 - **Applied** shows where each application stands. **Add an interview** and **Add an offer** are inside each one. **What gets answers** adds up what worked.
 - **All jobs** searches every posting. Weak matches are hidden until you show them. **Local jobs**, under status, are jobs near home outside your own kind of work.
 - **Add a job** takes one you found.
-- **Settings** has your limits, the drive to each town, local jobs, employers, hidden employers, searches, fetching, your answers, drafts and the **Product Owner**. Nothing counts until you press **Save**.
+- **Settings** has everything you can change. Nothing counts until you press **Save**.
 
-**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs your yes to what it sends. A draft uses only what you wrote about yourself and marks the rest. Read every part. A draft that cannot reach Claude says why.
+**Drafts** and a weekly look at your search are off until your yes, given after you read what is sent. A draft uses only your own facts and marks the rest. Read it all. One that cannot reach Claude says why.
 
 Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid this, so they may refuse. Workday refuses Atlas. Add the employer's own careers site instead. What you decide in Atlas does not go back to the older app. If both changed, Atlas shows both.
 

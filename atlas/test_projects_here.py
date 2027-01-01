@@ -17,6 +17,12 @@ class Projects(unittest.TestCase):
         self.assertIn("cannot be read",self.why()); self.put()
         self.assertIn("other is not set up",self.why("other")); self.assertIn("no test called slow",self.why(test="slow")); self.assertIn("no copy on this computer yet",self.why()); self.put(copy=str(self.d/"gone")); self.assertIn("no copy",self.why())
         with patch.dict(os.environ,{"ATLAS_PROJECTS":""}): self.assertIn("Set ATLAS_PROJECTS",self.why())
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_what_a_killed_refresh_left_goes_after_a_day(self):
+        sample_work.make(self.d/"source"); self.put()
+        old,new = self.d/"copies/.making-old",self.d/"copies/.making-new"
+        old.mkdir(parents=True); new.mkdir(); os.utime(old,(0,0)); here.refresh("sample")
+        self.assertEqual((False,True),(old.exists(),new.exists()))
     def test_a_list_that_is_not_right_starts_nothing(self):
         for bad in ({"from":""},{"from":"--upload-pack=x"},{"from":"ext::sh -c x"},{"folder":"copies"},{"copy":"copies/x"},{"branch":"--x"},{"branch":"a..b"},{"tests":{}},{"tests":{"unit":"python3"}},{"tests":{"unit":[]}},{"tests":{"Unit":["x"]}},{"tests":{"unit":["a\0"]}},
                     {"protect":[]},{"protect":None},{"protect":["../x"]},{"protect":["/etc"]},{"protect":["*"]},{"protect":[":(exclude)x"]},{"protect":"tests"},{"named":"test_*.py"},{"named":["*"]},{"named":[""]},{"named":["a/test_*.py"]},{"named":["**"]},{"named":[1]},{"named":["[ab].py"]},{"more":1},{"proof":[]},{"proof":{"other":{}}},{"proof":{"unit":{"says":"("}}},{"proof":{"unit":{"says":"ran"}}},{"proof":{"unit":{"says":"(x*)"}}},{"proof":{"unit":{"least":0}}},{"proof":{"unit":{"least":True}}},{"proof":{"unit":{"more":1}}},{"proof":{"unit":None}}):

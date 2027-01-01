@@ -1,5 +1,5 @@
 """The drive reader: made-up smartctl output and kernel lines, never a real drive."""
-import json, sys, tempfile, unittest
+import io, json, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import drive_reader
@@ -17,8 +17,24 @@ class Reading(unittest.TestCase):
     def test_trouble_lines_are_counted_and_ordinary_ones_are_not(self):
         self.assertEqual((drive_reader.dropouts(KERNEL,["sda\\d*"]),drive_reader.dropouts(None,["sda"])),(2,None))
     def test_the_disk_under_a_volume_is_found(self):
-        said = {"findmnt":"/dev/mapper/root\n","lsblk":"root lvm\nsda3 part\nsda disk\n"}
-        with patch.object(drive_reader,"run",lambda *c:said[c[0]]): self.assertEqual(drive_reader.system_drive(),"/dev/sda")
+        said = {"findmnt":"/dev/mapper/ubuntu--vg-root\n","lsblk":"dm-0 lvm\nsda3 part\nsda disk\n","smartctl":MADE_UP,"journalctl":KERNEL+"EXT4-fs error (device dm-0): made up\n"}
+        with patch.object(drive_reader,"run",lambda *c:said[c[0]]):
+            self.assertEqual(drive_reader.system_drive(),("/dev/sda",["dm-0"]))
+            found = drive_reader.read(*drive_reader.system_drive())
+        self.assertEqual((found["temp_c"],found["dropouts"]),(31,3))
+    def test_the_units_may_open_a_volume(self):
+        self.assertIn("\nDeviceAllow=block-device-mapper r\n",drive_reader.SERVICE)
+    def test_a_failure_says_which_part_failed(self):
+        def main(said):
+            with tempfile.TemporaryDirectory() as d,patch.object(drive_reader,"run",lambda *c:said.get(c[0])),patch.object(sys,"argv",["x","--out",d+"/o"]),patch("sys.stderr",io.StringIO()) as err:
+                try: drive_reader.main()
+                except SystemExit as e: return str(e.code),err.getvalue(),Path(d,"o").exists()
+                return "",err.getvalue(),Path(d,"o").exists()
+        disk = {"findmnt":"/dev/sda2\n","lsblk":"sda2 part\nsda disk\n"}
+        self.assertIn("was not found",main({"findmnt":"/dev/sda2\n"})[0])
+        self.assertEqual(main(disk)[::2],("1",False)); self.assertIn("smartctl gave no figures",main(disk)[1])
+        code,said,written = main(dict(disk,journalctl=KERNEL))
+        self.assertEqual((code,written),("",True)); self.assertIn("smartctl gave no figures",said)
     def test_the_file_has_no_name_or_serial_number(self):
         said = {"findmnt":"/dev/sda2\n","lsblk":"sda2 part\nsda disk\n","smartctl":MADE_UP,"journalctl":KERNEL}
         with tempfile.TemporaryDirectory() as d:

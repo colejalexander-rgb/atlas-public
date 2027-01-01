@@ -1,6 +1,6 @@
 # Implement, review and retry within limits
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed.*
 
@@ -25,7 +25,7 @@
 **Exclusions.** Live credentials, subscription checks, real or unattended provider calls, paid fallback, more than one worker, deployment.
 
 1. AGENT-1. A rehearsal on a real loopback server runs queue, lease, isolated worktree, implementation, tests, review, correction, second test, second review and owner decision. Accepting before an approval of the latest attempt is refused through the API. A worker cannot review, a reviewer cannot work, and the owner cannot review. Dependencies, revision, attempt, lease expiry, commit and evidence are stored.
-2. AGENT-2. A claim during the wait is refused and says when to try again. After three failures in a row claims are refused until the owner lets the task continue. Quota, unclear billing, a missing approval, a stale lease and a stop each have their own reason and next step. The attempt limit still holds.
+2. AGENT-2. A claim during the wait is refused and says when to try again. After three failures in a row claims are refused until the owner lets the task continue. Quota, unclear billing, a missing approval, a stale lease and a stop each have their own reason and next step. The attempt limit still holds. A run the owner ended with Stop uses an attempt and is not one of the failures in a row (1 January 2027).
 3. AGENT-3. With a crash before the work, a crash after it, a repeated finish, a cancellation, a revoked worker and a late result, every attempt is kept, and there is one result, one usage entry and at most one acceptance. The coordinator starts again from Atlas's records alone. Worktrees of dead workers are removed, and only in a repository marked disposable. A live worker's worktree and the owner's own worktrees stay.
 4. AGENT-4. Each attempt shows provider, model, time, effort, result, review, usage and acceptance, with unknown written as unknown. One failed attempt, one retry and one independent review give one accepted feature. A cancellation keeps its reason. Text that looks like a credential is refused.
 5. AGENT-5. atlas/ACTIVATION.md has a list per provider that starts with everything off: permission, what each provider supports without a person present, cost limits, keeping room for interactive use, and the emergency stop. Facts about providers have a source and a date. The manual way through the same steps is shown to work without any worker.

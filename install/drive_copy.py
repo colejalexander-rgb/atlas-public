@@ -146,7 +146,8 @@ class Place:
         """Keep when the sign-in was made and how long it lasts. A number the owner chose stays at later sign-ins."""
         if days is None: days = (signin(self.home) or {}).get("chosen")
         kept = dict(at=at.isoformat(),days=usual if days is None else days,chosen=days)
-        (self.home/"signin.json").write_text(json.dumps(kept),encoding="utf-8")
+        new = self.home/"signin.json.new"; new.write_text(json.dumps(kept),encoding="utf-8")      # whole or not at all: half of it would end the reminders
+        os.replace(new,self.home/"signin.json")
         end = ends(kept)
         return dict(sign_in_ends=end and f"{end.astimezone():%A %d %B %Y, %H:%M %Z}")
     def signed_in(self,at,days=None):
@@ -219,7 +220,7 @@ def whole(have): return {n for n in have if NAME.fullmatch(n) and pair(n)[1] in 
 def newest(paths): return offsite_backup.current([(p,when(p)) for p in paths])[0]
 
 def note(home,said):
-    with open(home/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
+    desktop_backup.add_line(home/"log.jsonl",said)
 def start_copy():
     """Ask systemd for a copy now, where the hourly timer is on. Where it is off, nothing is sent."""
     ask = lambda *words:subprocess.run(["systemctl",*words],capture_output=True,timeout=30).returncode

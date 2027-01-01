@@ -188,7 +188,7 @@ def main(args=None):
     said = dict(at=f"{desktop_backup.now():%Y-%m-%d %H:%M} UTC",action=a.action,**{"ok":True,**said})
     # A trial at another place must not make Status believe that the usual one is fine.
     if a.action in ("run","drill") and a.repository==PLACE and a.home.is_dir():
-        with open(a.home/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
+        desktop_backup.add_line(a.home/"log.jsonl",said)
     if sys.stdout: print(json.dumps(said))      # there is none under pythonw
     return 0 if said["ok"] else 1
 if __name__=="__main__": sys.exit(main())

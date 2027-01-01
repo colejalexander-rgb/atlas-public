@@ -1,5 +1,6 @@
 """Backup tool against made-up Atlas databases. Real restic when it is installed, no network."""
-import json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
+import json, os, shutil, sqlite3, subprocess, sys, tempfile, time, tracemalloc, unittest
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -62,6 +63,25 @@ class Backup(unittest.TestCase):
 
     def status(self):
         return json.loads((self.dir/"state/status.json").read_text())
+
+    @unittest.skipUnless(RESTIC,"restic is not installed")
+    def test_a_killed_run_does_not_stop_the_later_ones(self):
+        self.connected(); self.tool("run")
+        # A lock whose owner was killed, and the working folder that a killed run leaves.
+        held = subprocess.Popen([RESTIC,"-r",str(self.repo),"--password-file",str(self.password),"--no-cache","backup","--stdin"],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for _ in range(600):
+            if any((self.repo/"locks").iterdir()): break
+            time.sleep(.05)
+        held.kill(); held.wait(); held.stdin.close(); self.assertTrue(any((self.repo/"locks").iterdir()))
+        left = self.dir/"state/work-killed"; left.mkdir(); (left/"atlas.db").write_text("a whole copy")
+        self.tool("run"); self.assertFalse(left.exists()); self.tool("drill")
+        # A check that was killed holds the repository to itself. A restore must get past it.
+        held = subprocess.Popen([RESTIC,"-r",str(self.repo),"--password-file",str(self.password),"--no-cache","backup","--stdin"],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for _ in range(600):
+            if any((self.repo/"locks").iterdir()): break
+            time.sleep(.05)
+        held.kill(); held.wait(); held.stdin.close()
+        self.tool("restore",self.dir/"back.db"); self.assertTrue((self.dir/"back.db").is_file())
 
     # These need no restic.
     @unittest.skipUnless(RESTIC,"restic is not installed")
@@ -236,6 +256,14 @@ class Folders(unittest.TestCase):
         self.tool.reopen = lambda src,dest:shutil.copy(src,dest)
         self.dest = self.dir/"back.db"; self.folders = self.dir/"back.db-folders"
 
+    def test_large_files_are_checked_without_being_held_in_memory(self):
+        big = self.dir/"big"; big.mkdir(); (big/"file").write_bytes(bytes(30<<20))
+        with closing(sqlite3.connect(self.dir/"big.db")) as c, c: c.execute("CREATE TABLE tasks(x)"); c.execute("INSERT INTO tasks VALUES(zeroblob(?))",(30<<20,))
+        tracemalloc.start(); self.addCleanup(tracemalloc.stop)
+        self.b.hashes(big); self.b.facts(self.dir/"big.db")
+        self.assertLess(tracemalloc.get_traced_memory()[1],5<<20)
+    def test_the_copy_is_streamed_out_of_the_container_in_pieces(self):
+        self.assertNotIn(".read())",self.b.STREAM)
     def test_owners_are_recorded_for_what_is_copied(self):
         me = [os.getuid(),self.app.stat().st_gid]
         self.assertEqual(self.owners,{n:me for n in ("app","app/sub","app/link","app/sub/a.txt")})

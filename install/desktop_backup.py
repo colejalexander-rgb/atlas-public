@@ -9,10 +9,10 @@
                                                    (atlas-DATE.before-update marks one from just before an update)
   python install/desktop_backup.py status FOLDER   say how old the newest good copy is. Exit code 1 after 48 hours
 
-A failed run changes no earlier copy. linux/backup.py does the same with encryption on a Linux host.
+A failed run changes no earlier copy. A run that was killed leaves a folder named unfinished-, which a run a day later removes. linux/backup.py does the same with encryption on a Linux host.
 The copies hold hashes and public keys, not sign-ins. A second disk does not protect against losing the whole computer.
 """
-import argparse, contextlib, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
+import argparse, contextlib, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,13 +24,17 @@ PROJECT = "atlas"      # the Compose project, which names the container, the ima
 DAYS,WEEKS,MAX_HOURS = 7,4,48
 UPDATES = 5      # the copies from just before this many updates stay, however many are made in a day
 MARK = ".before-update"
+DATA_WAIT = 3600      # seconds for a step that reads or writes the whole database, which takes longer every year
 FEW = 10      # records of an app. So few are not worth a copy of their own
 NAME = re.compile(r"atlas-(\d{8}-\d{6})\.db")
 # Runs inside the container: one consistent copy, streamed out and not left behind.
 STREAM = """
-import shutil,sqlite3,sys,tempfile
+import contextlib,glob,os,shutil,sqlite3,sys,tempfile,time
 from settings import database
-with tempfile.NamedTemporaryFile(dir='/state') as f:
+for old in glob.glob('/state/copying-*'):      # a copy that was cut off by a power cut. It is as large as the database
+    with contextlib.suppress(OSError):
+        if time.time()-os.path.getmtime(old)>3600: os.remove(old)
+with tempfile.NamedTemporaryFile(dir='/state',prefix='copying-') as f:
     a=sqlite3.connect('file:'+database()+'?mode=ro',uri=True); b=sqlite3.connect(f.name)
     a.backup(b); b.close(); a.close(); shutil.copyfileobj(open(f.name,'rb'),sys.stdout.buffer)
 """
@@ -38,9 +42,10 @@ with tempfile.NamedTemporaryFile(dir='/state') as f:
 # Runs in a container of its own on the volume. The old file gets a second, dated name and is then replaced in one step, so
 # there is a database at every moment. A run that was stopped can be run again.
 PUT = """
-import os,shutil,sqlite3,sys
+import atexit,os,shutil,sqlite3,sys
 from settings import database
 size,at=int(sys.argv[1]),sys.argv[2]; new='/state/restoring.db'; live=database(); old='/state/before-restore-'+at+'.db'
+atexit.register(lambda:os.path.exists(new) and os.remove(new))      # half a file would keep a full disk full
 with open(new,'wb') as f: shutil.copyfileobj(sys.stdin.buffer,f); f.flush(); os.fsync(f.fileno())
 assert os.path.getsize(new)==size,'cut short'
 if os.path.exists(live):
@@ -58,17 +63,17 @@ def now(): return datetime.now(timezone.utc)
 def docker():
     usual = Path(os.environ.get("LOCALAPPDATA",""))/"Programs/DockerDesktop/resources/bin/docker.exe"
     return shutil.which("docker") or str(usual)
-def call(*args,**kw):
+def call(*args,wait=300,**kw):
     # A nightly run must not flash a window.
-    done = subprocess.run([docker(),*args],stderr=subprocess.PIPE,timeout=300,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),**kw)
+    done = subprocess.run([docker(),*args],stderr=subprocess.PIPE,timeout=wait,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),**kw)
     if done.returncode: raise RuntimeError("Docker refused: "+done.stderr.decode(errors="replace").strip()[-300:])
     return done.stdout
 def fetch(into):
-    with open(into,"wb") as f: call("exec",PROJECT+"-atlas-1","python","-c",STREAM,stdout=f)
+    with open(into,"wb") as f: call("exec",PROJECT+"-atlas-1","python","-c",STREAM,stdout=f,wait=DATA_WAIT)
 def running(): return bool(call("ps","-q","--filter",f"volume={PROJECT}_state",stdout=subprocess.PIPE).strip())
 def put(src):
     at = f"{now():%Y%m%d-%H%M%S}"
-    with open(src,"rb") as f: call("run","--rm","-i","--network","none","-v",f"{PROJECT}_state:/state",PROJECT+"-atlas","python","-c",PUT,str(src.stat().st_size),at,stdin=f,stdout=subprocess.DEVNULL)
+    with open(src,"rb") as f: call("run","--rm","-i","--network","none","-v",f"{PROJECT}_state:/state",PROJECT+"-atlas","python","-c",PUT,str(src.stat().st_size),at,stdin=f,stdout=subprocess.DEVNULL,wait=DATA_WAIT)
 def facts(path):
     """What a good copy holds. Raises if it is not a whole Atlas database."""
     with closing(sqlite3.connect(Path(path).resolve().as_uri()+"?mode=ro",uri=True)) as c:
@@ -76,7 +81,7 @@ def facts(path):
         tables = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
         if not recovery.REQUIRED<=set(tables): raise ValueError("The copy is not a whole Atlas database")
         counts = {t:c.execute('SELECT count(*) FROM "'+t.replace('"','""')+'"').fetchone()[0] for t in tables}
-    return dict(sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),counts=counts)
+    return dict(sha256=recovery.file_sha256(path),counts=counts)
 def copies(folder):
     """The finished copies, newest first. Nothing else in the folder is ever looked at or removed."""
     return sorted((p for p in Path(folder).iterdir() if NAME.fullmatch(p.name) and p.with_suffix(".json").is_file()),reverse=True)
@@ -110,13 +115,34 @@ def fresh(folder,hours):
     """Whether the newest finished copy is younger than this. One dated more than some minutes in the future does not count: the clock was wrong."""
     found = past(copies(folder)) if Path(folder).is_dir() else []
     return bool(found) and now()-when(found[0])<timedelta(hours=hours)
+def on_disk(*paths):
+    """Make sure these have reached the disk, not only the computer's memory. A copy marked finished must survive a power cut."""
+    for p in paths:
+        if os.name=="nt" and Path(p).is_dir(): continue      # Windows gives no handle on a folder
+        fd = os.open(p,os.O_RDONLY if Path(p).is_dir() else os.O_RDWR|getattr(os,"O_BINARY",0))
+        try: os.fsync(fd)
+        finally: os.close(fd)
+def clear_unfinished(folder):
+    """The working folders of runs that were killed, each as large as a copy. A day later none of them is still at work."""
+    for p in Path(folder).glob("unfinished-*"):
+        with contextlib.suppress(OSError):
+            if p.is_dir() and not p.is_symlink() and time.time()-p.stat().st_mtime>86400: shutil.rmtree(p)
+def add_line(path,said):
+    """One more line for a log. A line that a power cut or a full disk left half written does not take this one with it."""
+    with open(path,"a+b") as f:
+        if f.seek(0,2):
+            f.seek(-1,2)
+            if f.read(1)!=b"\n": f.write(b"\n")
+        f.write((json.dumps(said)+"\n").encode())
 def run(folder):
-    folder = Path(folder); folder.mkdir(parents=True,exist_ok=True)
+    folder = Path(folder); folder.mkdir(parents=True,exist_ok=True); clear_unfinished(folder)
     name = f"atlas-{now():%Y%m%d-%H%M%S}"
     with tempfile.TemporaryDirectory(dir=folder,prefix="unfinished-") as d:
         part = Path(d)/"copy.db"; fetch(part); known = facts(part)
         note = Path(d)/"copy.json"; note.write_text(json.dumps(known,indent=1),encoding="utf-8")
+        on_disk(part,note)
         os.rename(part,folder/(name+".db")); os.rename(note,folder/(name+".json"))      # the note last: it marks the copy as finished
+        on_disk(folder)
     for p in spare(copies(folder)): p.with_suffix(".json").unlink(); p.with_suffix(MARK).unlink(missing_ok=True); p.unlink()
     return dict(copy=name+".db",rows=sum(known["counts"].values()),kept=len(copies(folder)))
 def newest(folder):
@@ -171,7 +197,7 @@ def main(args=None):
     except (OSError,RuntimeError,ValueError,sqlite3.Error,subprocess.SubprocessError) as e: said = dict(ok=False,error=str(e))
     said = dict(at=f"{now():%Y-%m-%d %H:%M} UTC",action=a.action,**{"ok":True,**said})
     if a.action!="status" and a.folder.is_dir():
-        with open(a.folder/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
+        add_line(a.folder/"log.jsonl",said)
     if sys.stdout: print(json.dumps(said))      # there is none under pythonw
     return 0 if said["ok"] else 1
 if __name__=="__main__": sys.exit(main())

@@ -49,7 +49,6 @@ Nothing here changes until Cole says. Each keeps its current behaviour.
 | Should new check results on an already approved commit reopen the approval? | They do not |
 | Should an old demo or handoff still count after a new commit? | It does |
 | Should a feature's history have a size limit? | It has none |
-| Should an owner's stop count towards three failures in a row? | It does |
 | How long may a removed service stay listed as missing before its alert is dropped? | 24 hours |
 
 ## Never shown yet
