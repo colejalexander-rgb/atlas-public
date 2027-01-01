@@ -63,15 +63,9 @@
 
 ## UPDATE-01 v5
 
-1 January 2027. Refines v4. Requested by the owner on 1 January 2027, as for v4: program changes install without asking once they have a tested way back.
+1 January 2027. Refines v4, after the second update of one day replaced the backup made before the first.
 
-**Outcome.** A new updater or backup program installs by itself, and a broken one is taken back without anybody.
+**Outcome.** The way back from any of the last five updates has its own backup, however many are made in a day.
 
-1. install/guard.py, copied once outside the checkout and run by its own task, takes the checkout back when the new programs have not looked at main, reached Atlas and made a backup after six of its runs. The version is not tried again by itself, and a later one installs.
-2. Only the files in FREE in install/updater.py arrive by themselves, and only while the guard was seen within the hour. Reporters, agent programs, the guard itself and everything else still wait, as they have no such check.
-3. No further update starts while one is on trial.
-4. The copy made just before each of the last five updates stays (UPDATES in install/desktop_backup.py), as several updates a day would otherwise leave only the last copy of that day.
-
-**Known limits.** The way back is for programs that do not work, not for harmful ones: a merged updater can do on the computer whatever its user can. Containers and data stay at the new version when the files go back. Not yet tried on Windows.
-
-The owner decides in plain words before v5 merges, as the freed files run on the computer as the owner.
+1. The updater marks the copy that is newest just before it switches, and desktop_backup.py keeps the marked copies of the last five updates (UPDATES) besides the daily and weekly ones.
+2. Program changes keep waiting for a yes. Letting them arrive by themselves was built and set aside: it would let a harmful merge reach the computer's programs with nobody looking.

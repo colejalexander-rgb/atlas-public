@@ -569,24 +569,15 @@ install/updater.py runs every minute and can keep the installed Atlas on the new
 4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the window of step 1 asks for the same. `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
 5. Only when that went well, and with the owner's yes, press **Switch automatic updates on** in the same place. It then waits until no page of Atlas has been in view for five minutes, no game is on and nothing runs in it, and updates at most once an hour. The same button switches it off.
 
-6. The way back for a new updater:
+**What waits for your yes.** A version that removes stored data (a table, a column or records), one whose Compose files give more access to the computer, one that would replace your `.env`, and one that changes programs that run outside the container or adds a file that Python would load in their place. The page names it and asks, for that one version. Everything else installs by itself.
 
-        Copy-Item C:\Atlas\install\guard.py $HOME\AtlasUpdater\guard.py
-        $do = New-ScheduledTaskAction -Execute pythonw.exe -Argument "`"$HOME\AtlasUpdater\guard.py`""
-        $when = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
-        Register-ScheduledTask "Atlas guard" -Action $do -Trigger $when -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) -Force
+**When a version does not work** the one before comes back by itself, with its data and sign-ins. That version is not tried again by itself. The database it left stays in the volume as failed-update-DATE-1.db. The databases from before the last five updates stay as before-update-DATE.db.
 
-    While it runs, new updaters and backup programs install by themselves, and go back if they do not work within half an hour.
-
-**What waits for your yes:** removing stored data, more access to the computer for Compose, replacing your `.env`, and other programs outside the container. The page names it, for that one version.
-
-**When a version does not work** the one before comes back with its data and sign-ins, and it is not tried again by itself. The volume keeps its database as failed-update-DATE-1.db, and before-update-DATE.db for the last five updates.
-
-**When it says that a person is needed,** a cut-short update could not be finished or taken back. Nothing is changed any more. With Atlas down, only log.txt can tell you.
+**When it says that a person is needed,** an update was cut short, and too much time passed or going back failed. Nothing is changed any more. While Atlas is down neither the page nor the phone can tell you, so look at log.txt.
 
 1. Read the last lines of log.txt and `docker compose ps`.
 2. If Atlas works, delete `$HOME\AtlasUpdater\under-way.json`, and updates go on.
-3. If it does not, enter `python install/updater.py --backup D:\AtlasBackup --go-back` in `C:\Atlas`. It puts back the version and database from before the update. What was recorded since is set aside in a failed-update file, which is never removed by itself.
+3. If it does not, enter `python install/updater.py --backup D:\AtlasBackup --go-back` in `C:\Atlas`. It puts back the version and the exact database from before the update, sign-ins included. What was recorded since then is set aside in a failed-update file and no longer shows. Those files are never removed by themselves.
 
 **Going back later,** because of a fault you find yourself: switch the updates off first, or the same version returns. Then go back as section 6 says.
 

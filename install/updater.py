@@ -29,9 +29,6 @@ GITHUB = "https://api.github.com"
 # program there uses a file that is not here.
 PROGRAMS = re.compile(r"tools/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|deliver|deliveries|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
-# The updater and its backup, which guard.py can take back. They arrive by themselves while it runs. Every other program waits.
-FREE = re.compile(r"install/(updater|desktop_backup)\.py|atlas/(recovery|settings)\.py|tools/loc\.py")
-GUARDED = 3600          # guard.py counts as running while it was here this recently
 # The trial gets these as they are installed, because a start may clear rows by them. Without passkeys it ends every saved sign-in.
 # No key and no switch for a timed job: a trial must hold no secret and look for no work.
 NEEDED = ("ATLAS_PASSKEYS","ATLAS_TS_HOST","ATLAS_PRACTICE")
@@ -149,9 +146,7 @@ class Code:
 def needed(config):
     found = config["services"]["atlas"].get("environment") or {}
     return {name:found[name] for name in NEEDED if found.get(name)}
-def holds(files,guarded=False):
-    waits = lambda f:program(f) and not (guarded and FREE.fullmatch(f))
-    return [name for name,of in (("settings",lambda f:SETTINGS.fullmatch(f)),("programs",waits)) if any(map(of,files))]
+def holds(files): return [name for name,of in (("settings",lambda f:SETTINGS.fullmatch(f)),("programs",program)) if any(map(of,files))]
 
 def ask(path):
     """One question to GitHub. No key, no proxy settings and no redirects."""
@@ -261,10 +256,9 @@ class Turn:
     # ── What Atlas is told, and what it answers ──
     def report(self,step="idle",answered=None):
         head,new = self.head,self.new; s = self.state
-        guarded = self.guarded()
         if self.known[:2]!=(head,new):      # the same for the whole turn, and Git is slow to start on Windows
-            c = self.code; self.known = head,new,*(([],0,[]) if head==new else ([] if self.trouble=="line" else c.files(head,new),c.behind(head,new),c.news(head,new)))
-        files,behind,news = self.known[2:]; holding = holds(files,guarded)
+            c = self.code; self.known = head,new,*(([],0,[]) if head==new else ([] if self.trouble=="line" else holds(c.files(head,new)),c.behind(head,new),c.news(head,new)))
+        holding,behind,news = self.known[2:]
         found = [*holding,*(["data"] if new in s.get("data",[]) else []),*(["settings"] if new in s.get("wide",[]) else [])]
         holding = [h for h in ("data","settings","programs") if h in found]
         self.holding = holding; last,changed = s.get("last"),s.get("changed")
@@ -283,26 +277,6 @@ class Turn:
             return dict(pull=pull,free=said["free"] is True,may=said["may"] is True)
         except urllib.error.HTTPError as e: e.close(); raise Failed("computer",f"Atlas refused the report: {e.code}"+(". Make the updater a new sign-in, as in HOST.md section 13" if e.code==401 else ""))
         except (OSError,http.client.HTTPException,ValueError,KeyError,TypeError): raise Failed("computer","Atlas does not answer")
-    # ── The way back for the programs themselves ──
-    def beside(self,name):
-        with contextlib.suppress(OSError,ValueError): return json.loads((self.state.folder/name).read_text(encoding="utf-8"))
-    def guarded(self): return 0<=now()-(self.beside("guard-seen") or -GUARDED)<GUARDED
-    def reverted(self):
-        """What guard.py took back, said once."""
-        found = self.beside("reverted.json")
-        if found and self.state.get("reverted")!=found:
-            self.state.put(reverted=found); self.finish("went-back",found["commit"],"check","the new updater did not report in",final=True)
-    def on_trial(self,old,new):
-        if self.guarded() and any(map(FREE.fullmatch,self.code.files(old,new))): write(self.state.folder/"on-trial.json",dict(root=str(self.code.root),old=old,new=new,since=now()))
-    def confirm(self):
-        """The first good turn of a new updater: it has looked at main, Atlas has answered it, and its backup works.
-        Gives whether no version is on trial, as another update must not start while one is."""
-        trial = self.beside("on-trial.json")
-        if not trial: return True
-        if trial["new"]!=self.head or self.state.get("lost") or self.state.get("looked",0)<=trial["since"]: return False
-        try: self.backup()
-        except Failed as e: self.log("The new updater could not make a backup: "+e.args[1]); return False
-        (self.state.folder/"on-trial.json").unlink(missing_ok=True); self.log("The new updater reported in"); return True
     # ── Looking at main ──
     def see(self):
         self.head = self.code.head(); self.trouble = None
@@ -313,14 +287,10 @@ class Turn:
         self.checks = "passed" if self.new==self.head else (self.state.get("checks") or {}).get(self.new,"unknown")
         if self.state.get("other"): self.trouble = self.trouble or "image"
         if self.state.get("lost"): self.trouble = self.trouble or "github"
-    def left(self,runs):
-        """Whether this image is the one that stayed when guard.py took the files back."""
-        found = self.beside("reverted.json") or {}
-        return found.get("commit")==runs and found.get("old")==self.head
     def look(self):
         """Fetch main, and ask GitHub how its checks went. Written down first, so that a turn that is cut short still counts."""
         # An image that this program made says its commit. Another than the checkout's means that a step by hand was left out.
-        runs = self.atlas.label("latest"); self.state.put(looked=now(),lost=False,other=bool(runs) and runs!=self.head and not self.left(runs))
+        runs = self.atlas.label("latest"); self.state.put(looked=now(),lost=False,other=bool(runs) and runs!=self.head)
         try:
             self.code.fetch(); new = self.code.newest()
             if new!=self.head and (self.state.get("checks") or {}).get(new)!="passed": self.state.put(checks={new:checked(self.code.project(),new)})
@@ -332,7 +302,7 @@ class Turn:
         clear = not self.state.journal.exists() or self.mend()
         if clear is None: return
         if clear and (self.state.get("last") or {}).get("outcome")=="stuck": self.state.put(last=None)      # a person settled it and took the journal away
-        self.reverted(); self.see(); said = self.tell(); press = said["pull"]
+        self.see(); said = self.tell(); press = said["pull"]
         if not clear:      # a person has to look first. Until then nothing is changed
             if press: self.tell("idle",press["asked"])
             return
@@ -340,7 +310,6 @@ class Turn:
         if not 0<=since<LOOK or press and press["asked"]!=self.state.get("press"):
             if press: self.state.put(press=press["asked"])      # a new press looks at once, and then waits like any turn
             self.look(); said = self.tell(); press = said["pull"]
-        if not self.confirm(): return
         if press and press["asked"]==self.state.get("used"): self.tell("idle",press["asked"]); return      # its turn was cut short, and mend() ended it
         if not press and not said["may"]: return
         answer = lambda:self.tell("idle",press["asked"]) if press else None
@@ -398,10 +367,9 @@ class Turn:
         # opened: the new version may have written to the database, so going back needs the copy.
         self.note = dict(old=self.head,new=self.new,image=old,at=now(),name=f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}",stopped=False,opened=False,back=None,tries=0,counts={},loose=self.code.loose()); write(self.state.journal,self.note)
         self.state.put(began=now()); self.log(f"Replacing {self.head[:12]} by {self.new[:12]}")
-        self.on_trial(self.head,self.new)      # before the files change, so that a cut at any moment leaves the way back
         try: self.code.unlock(); self.code.git("merge","--quiet","--ff-only",self.new)
         except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
-            self.put_back(); self.state.journal.unlink(); (self.state.folder/"on-trial.json").unlink(missing_ok=True); raise Failed("computer",str(e)[-300:])
+            self.put_back(); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
         try:
             self.keep(stopped=True); self.atlas.compose("stop"); self.keep(counts=json.loads(self.atlas.volume_run(FREEZE,self.note["name"])))
             docker("tag",self.atlas.tag("next"),self.atlas.tag("latest")); self.keep(opened=True); self.atlas.up()
@@ -445,7 +413,7 @@ class Turn:
         if n.get("left"): return False
         docker("version")      # when Docker is not up yet this turn ends here and counts for nothing
         if 0<=now()-n.get("tried",0)<60*min(n["tries"],3 if n["opened"] else 30)-30: return None      # longer pauses, so that Atlas is not restarted every minute, yet all TRIES fit within FRESH
-        if n["opened"] and not n["back"] and self.code.head()==n["new"]:      # guard.py may have taken the files back
+        if n["opened"] and not n["back"]:
             good = False
             with contextlib.suppress(OSError,ValueError,KeyError,IndexError,RuntimeError,http.client.HTTPException,subprocess.SubprocessError):
                 self.atlas.up(); good = self.atlas.works(n["new"],n["counts"]) is None
@@ -465,10 +433,6 @@ class Turn:
         changed = found if outcome=="updated" and found and found["commit"]==commit else None
         self.state.put(other=False,changed=changed,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
-        old = getattr(self,"note",{}).get("old")
-        if outcome=="updated" and old:
-            (self.state.folder/"reverted.json").unlink(missing_ok=True); self.on_trial(old,commit)      # the half hour counts from here
-        elif outcome in ("failed","went-back"): (self.state.folder/"on-trial.json").unlink(missing_ok=True)
 
 def options(argv):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
