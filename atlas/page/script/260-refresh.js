@@ -18,13 +18,12 @@ async function refresh(first){
  // Everything added since the last call belongs to this section.
  const placed=new Set(),place=name=>{for(const n of ws.children)if(!placed.has(n)&&n.className!=='wrong'){placed.add(n);n.section=name;n.hidden=name!==tab}}
  place('Today')
+ ws.append(servicesBox)
+ if(can('owner'))ws.append(serviceFormBox)
  showNotices(data);ws.append(noticesBox)
  if(overview.history?.length)ws.append(...historyView(overview.history))
  if(can('owner')&&!bare)ws.append(action('Send sample readings',sampleReadings))
  place('Status')
- ws.append(servicesBox)
- if(can('owner'))ws.append(serviceFormBox)
- place('Services')
  const waits=overview.tasks.filter(t=>!['accepted','cancelled'].includes(t.status)&&jobState(t)[1]).length
  ws.append(el('h2','Tasks'),el('p',(waits?many(waits,'task needs','tasks need')+' '+(can('owner')?'you':'the owner'):'No task needs '+(can('owner')?'you':'the owner'))+' · read at '+readAt),el('p',many(overview.accepted,'accepted task')+' · '+(n=>[...(n.real?[many(n.real,'attempt')+' by a real AI']:[]),many(n.all-n.real,'simulated attempt')].join(' · '))({all:overview.attempt_count??overview.attempts.length,real:(overview.usage||[]).reduce((n,u)=>n+(u.simulated===false?u.attempts:0),0)})+' · $0 paid provider spend'))
  if(overview.presence?.enabled&&overview.presence.holds)ws.append(el('p','Automatic hold: '+overview.presence.holds+(overview.presence.returns_epoch?'. The first may start after '+moment(overview.presence.returns_epoch):'')))

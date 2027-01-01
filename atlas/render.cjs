@@ -32,7 +32,7 @@ async function main(){
   const day=apps().children.flatMap(n=>[n,...(n.children||[])]).find(n=>n.id==='jobday')
   if(day)for(const part of ['owner','fetching']){vm.runInContext('openJobSettings',ctx)(part);await new Promise(r=>setTimeout(r,20));walk(day,seen)}
  }
- press('Services')
+ press('Status')
  await new Promise(r=>setTimeout(r,20))
  const service=n=>n.children?.flatMap(c=>/^History of/.test(c.textContent)?[c]:service(c))||[]
  for(const b of service($('#ws-content')))await b.onclick()
