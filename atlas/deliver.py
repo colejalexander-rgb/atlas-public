@@ -16,7 +16,7 @@ MAIN,OURS = "main","agents/"
 API,ATLAS = "https://api.github.com","http://atlas:8000"
 KEYS = Path(os.environ.get("ATLAS_DELIVER_KEYS","/keys")); EVERY,AGAIN = 60,300      # seconds between two looks, and after trouble
 WRITES = ("git/blobs","git/trees","git/commits","git/refs","pulls")      # each only as a POST, which makes something new
-PLAIN,EMPTY = ("100644","100755"),"0"*40
+PLAIN,MARK = ("100644","100755"),"Atlas-Change: "
 KIND = re.compile(r"github_pat_[A-Za-z0-9_]{30,250}")
 
 class Trouble(Exception):
@@ -42,7 +42,7 @@ def parse(diff):
     def head(): return n<len(lines) and not lines[n].startswith("diff --git ")
     while n<len(lines):
         if not lines[n].startswith("diff --git a/"): raise Unfit("The change cannot be read, so it cannot be sent by itself")
-        both = lines[n][11:]; n += 1; f = dict(old=None,new=None,mode=None,was=None,before=None,after=None,hunks=[]); made = gone = False; sides = []
+        both = lines[n][11:]; n += 1; f = dict(old=None,new=None,mode=None,was=None,before=None,after=None,hunks=[],plus=[]); made = gone = False; sides = []
         while head() and not lines[n].startswith("@@ "):
             word = lines[n]; n += 1
             if m := re.fullmatch(r"new file mode (\d+)",word): f["mode"],made = m[1],True
@@ -72,13 +72,15 @@ def parse(diff):
             left,right = int(m[2] or 1),int(m[4] or 1); a,b,last = [],[],""
             while left or right or n<len(lines) and lines[n].startswith("\\"):
                 line = lines[n] if n<len(lines) else ""; n += 1; mark,text = line[:1],line[1:]+"\n"
-                if mark=="\\" and last:
+                if line=="\\ No newline at end of file" and last:
                     for side in ((a,b) if last==" " else (a,) if last=="-" else (b,)): side[-1] = side[-1][:-1]
-                    continue
-                if not mark or mark not in " -+": raise Unfit("The change cannot be read, so it cannot be sent by itself")
+                    last = ""; continue
+                # Nothing follows a last line without its end, or two lines that were read apart would become one.
+                if not mark or mark not in " -+" or mark!="+" and a and a[-1][-1:]!="\n" or mark!="-" and b and b[-1][-1:]!="\n": raise Unfit("The change cannot be read, so it cannot be sent by itself")
                 last = mark
                 if mark!="+": a.append(text); left -= 1
                 if mark!="-": b.append(text); right -= 1
+                if mark=="+": f["plus"].append(text)
                 if left<0 or right<0: raise Unfit("The change cannot be read, so it cannot be sent by itself")
             f["hunks"].append((int(m[1]),a,b))
         out.append(f)
@@ -98,7 +100,9 @@ def patched(data,f,exact):
             n = fits[0]
         if n<at or lines[n:n+len(a)]!=a: raise no
         out += lines[at:n]+b; at = n+len(a)
-    return "".join(out+lines[at:]).encode()
+    out += lines[at:]
+    if any(x[-1:]!="\n" for x in out[:-1]): raise Unfit("The change cannot be read, so it cannot be sent by itself")
+    return "".join(out).encode()
 def apply(files,read,diff):
     """Put one change on files, a dict of path to (mode, name of the contents). read gives the contents. Returns {path: (mode, contents) or None} and whether a file had moved on."""
     out,moved = {},False
@@ -140,6 +144,7 @@ class GitHub:
         try: said,self.headers = ask(f"{self.api}/repos/{TO}"+(f"/{what}" if what else ""),self.key,body); return said
         except urllib.error.HTTPError as e:
             if e.code==404 and missing or e.code==422 and taken: return None
+            if body is not None and e.code in (400,409,422): raise Unfit("GitHub refused this change") from None      # it is about this work, so the next one does not wait for it
             limited = e.code==429 or e.code==403 and (e.headers.get("x-ratelimit-remaining")=="0" or e.headers.get("retry-after"))
             raise Trouble("limit" if limited else "key" if e.code==401 else "right" if e.code in (403,404) else "unreachable" if e.code>=500 else "repository") from None
         except (OSError,ValueError): raise Trouble("unreachable") from None
@@ -168,7 +173,9 @@ def made(hub,job,base):
     for part in job["parts"]:
         new,late = apply(files,read,part["diff"]); moved |= late
         if not new: continue
-        entries = [dict(path=p,mode=files[p][0],type="blob",sha=None) if x is None else dict(path=p,mode=x[0],type="blob",content=x[1].decode()) for p,x in new.items()]
+        there = {n for _,n in files.values()}      # what GitHub has already goes by its name, also a picture that only moved
+        if any(x and not x[1] for x in new.values()): hub.go("git/blobs",dict(content="",encoding="utf-8")); there.add(named(b""))
+        entries = [dict(path=p,mode=files[p][0],type="blob",sha=None) if x is None else dict(path=p,mode=x[0],type="blob",**(dict(sha=named(x[1])) if named(x[1]) in there else dict(content=x[1].decode()))) for p,x in new.items()]
         tree = hub.go("git/trees",dict(base_tree=tree,tree=entries))["sha"]
         for p,x in new.items():
             if x is None: files.pop(p)
@@ -180,11 +187,14 @@ def made(hub,job,base):
     return None if tip==base else (tip,moved)
 def send(hub,atlas,job):
     """Open it once. Whatever was lost or cut short, a second time finds what the first one made. Returns what to tell Atlas."""
-    if job["branch"]!=OURS+re.sub("[^A-Za-z0-9_-]","-",job["task"])+f"-{job['number']}": raise Unfit("The branch has no name that this program uses")
+    if job["branch"]!=OURS+re.sub("[^A-Za-z0-9_-]","-",job["task"])+f"-{job['number']}-{job['digest'][:8]}": raise Unfit("The branch has no name that this program uses")
     repo = hub.go("")
     if repo["full_name"].lower()!=TO.lower() or repo["default_branch"]!=MAIN: raise Trouble("repository")
     find = lambda:hub.go("pulls?state=all&head="+urllib.parse.quote(f"{TO.split('/')[0]}:{job['branch']}",safe=""))
-    if had := find(): return dict(state="opened",pull=had[0]["number"])
+    def ours(had):
+        if MARK+job["digest"] not in (had[0]["body"] or "").split("\n"): raise Unfit(f"GitHub has pull request {had[0]['number']} for that branch with other work, so nothing was opened")
+        return dict(state="opened",pull=had[0]["number"])
+    if had := find(): return ours(had)
     ref = hub.go(f"git/ref/heads/{job['branch']}",missing=True); moved = False
     if ref:
         # Its own branch from a try that was cut short names the main it began at, and the same work from there has the same name.
@@ -197,26 +207,31 @@ def send(hub,atlas,job):
         tip,moved = new
     now = atlas.next()
     if not now["on"] or not now["delivery"] or now["delivery"]["digest"]!=job["digest"]: raise Changed()
-    if not ref and hub.go("git/refs",dict(ref=f"refs/heads/{job['branch']}",sha=tip),taken=True) is None: raise Trouble("repository")
+    if not ref and hub.go("git/refs",dict(ref=f"refs/heads/{job['branch']}",sha=tip),taken=True) is None: raise Unfit("GitHub refused the branch for this change")
     note = "\n\nMain had moved on since this was made. Each part went where its surrounding lines were found once, so look at it once more." if moved else ""
-    opened = hub.go("pulls",dict(title=job["title"],head=job["branch"],base=MAIN,body=job["body"]+note),taken=True)
+    opened = hub.go("pulls",dict(title=job["title"],head=job["branch"],base=MAIN,body=f"{job['body']}{note}\n\n{MARK}{job['digest']}"),taken=True)
     if opened: return dict(state="opened",pull=opened["number"])
-    if had := find(): return dict(state="opened",pull=had[0]["number"])
-    raise Trouble("repository")
+    if had := find(): return ours(had)
+    raise Unfit("GitHub refused the pull request for this change")
 
 def secret(name):
     try: return (KEYS/name).read_text(encoding="ascii").strip()
     except (OSError,ValueError): return ""
+LEFT = []      # what became of a job, when Atlas could not be told
+def tell(atlas):
+    """Atlas has to know of every pull request, also when work was stopped the moment it was opened."""
+    while LEFT and atlas.done(LEFT[0][0],**LEFT[0][1]).get("refused") not in (0,401,403,500,502,503): LEFT.pop(0)
 def turn(trouble,say=lambda text:print(text,flush=True),atlas=None,hub=None):
     """One look. Returns the trouble there is and how long to wait."""
-    atlas = atlas or Atlas(secret("atlas")); hub = hub or (GitHub(key) if (key := secret("github")) else None); said = atlas.next(trouble or (None if hub else "key"))
+    atlas = atlas or Atlas(secret("atlas")); hub = hub or (GitHub(key) if (key := secret("github")) else None); tell(atlas); said = atlas.next(trouble or (None if hub else "key"))
     if not (job := said.get("delivery")): return None,EVERY
     if not hub: return "key",AGAIN
     try: ended = send(hub,atlas,job)
     except Changed: return None,EVERY
     except Unfit as e: ended = dict(state="stopped",why=str(e)[:400])
     except Trouble as e: say(f"{job['task']}: not now ({e})"); atlas.next(str(e)); return str(e),AGAIN
-    atlas.done(job,**ended); say(f"{job['task']}: {ended['state']} {ended.get('pull') or ''}".strip()); return None,0
+    except Exception as e: say(f"{job['task']}: {type(e).__name__}"); ended = dict(state="stopped",why="The program could not work with this change, so nothing was sent")      # never its words, which could hold anything
+    LEFT.append((job,ended)); tell(atlas); say(f"{job['task']}: {ended['state']} {ended.get('pull') or ''}".strip()); return None,0
 
 # ─── The owner's key ─────────────────────────────────────────────────────
 def tried(key,api=API):

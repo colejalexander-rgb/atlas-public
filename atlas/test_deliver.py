@@ -10,7 +10,7 @@ KEY = "github_pat_"+"Ab1"*20
 class Hub:
     """GitHub as far as the program sees it. fails: how many requests go well before the answer of the next one is lost, once."""
     def __init__(self,files,**more):
-        self.blobs,self.trees,self.commits,self.refs,self.pulls,self.asked,self.keys = {},{},{},{},[],[],set(); self.fails = None; self.private,self.no,self.redirect = [],set(),None; self.__dict__.update(more)
+        self.blobs,self.trees,self.commits,self.refs,self.pulls,self.asked,self.keys = {},{},{},{},[],[],set(); self.fails = None; self.private,self.no,self.bad,self.redirect = [],set(),set(),None; self.__dict__.update(more)
         self.refs[MAIN] = self.commit(self.tree({p:(m,self.blob(d)) for p,(m,d) in files.items()}),[],"first")
         hub = self
         class H(http.server.BaseHTTPRequestHandler):
@@ -39,6 +39,7 @@ class Hub:
         at = path[len("/repos/"+TO):].strip("/")
         if self.redirect: return 302,{}
         if b is not None and at in self.no: return 403,{}
+        if b is not None and at in self.bad: return 422,{}
         if b is None:
             if at=="": return 200,dict(full_name=TO,default_branch=MAIN)
             if at=="pulls": return 200,[p for p in self.pulls if q["head"]==TO.split("/")[0]+":"+p["head"]]
@@ -51,7 +52,8 @@ class Hub:
         elif at=="git/trees":
             t = {p:tuple(x) for p,x in self.trees[b["base_tree"]].items()}
             for e in b["tree"]:
-                if "content" in e: t[e["path"]] = (e["mode"],self.blob(e["content"].encode()))
+                if e.get("sha"): assert e["sha"] in self.blobs; t[e["path"]] = (e["mode"],e["sha"])
+                elif "content" in e: assert e["content"]; t[e["path"]] = (e["mode"],self.blob(e["content"].encode()))
                 else: assert e["sha"] is None; del t[e["path"]]
             return 201,dict(sha=self.tree(t))
         elif at=="git/commits": return 201,dict(sha=self.commit(b["tree"],b["parents"],b["message"],author=b["author"],committer=b["committer"]))
@@ -65,9 +67,11 @@ class Hub:
         return 404,{}
 class Side:
     """Atlas, as far as the program sees it."""
-    def __init__(self,job): self.job,self.ended,self.told,self.calls,self.until = job,[],[],0,None
+    def __init__(self,job): self.deaf = False; self.job,self.ended,self.told,self.calls,self.until = job,[],[],0,None
     def next(self,trouble=None): self.calls += 1; self.told.append(trouble); on = not self.ended and (self.until is None or self.calls<=self.until); return dict(on=on,delivery=self.job if on else None)
-    def done(self,job,**said): self.ended.append(said); return {}
+    def done(self,job,**said):
+        if self.deaf: return dict(refused=403)
+        self.ended.append(said); return {}
 OLD = "".join(f"line {n}\n" for n in range(1,21)).encode()
 FILES = {"a.py":("100644",OLD),"b/run.sh":("100755",b"#!/bin/sh\necho a\n"),"gone.txt":("100644",b"bye\n"),"end.txt":("100644",b"no end"),"link":("120000",b"a.py")}
 def diff(at,old,new,a,b,mode="100644"):
@@ -75,7 +79,7 @@ def diff(at,old,new,a,b,mode="100644"):
     return f"diff --git a/{at} b/{at}\nindex {named(old)}..{named(new)} {mode}\n--- a/{at}\n+++ b/{at}\n"+a+b
 NEW = OLD.replace(b"line 10\n",b"line ten\nand more\n")
 CHANGE = diff("a.py",OLD,NEW,"@@ -7,7 +7,8 @@ line 6\n line 7\n line 8\n line 9\n-line 10\n+line ten\n+and more\n line 11\n line 12\n line 13\n","")
-def job(*diffs,**more): return {**dict(task="ticket-7",number=2,digest="d"*64,title="Show the age",body="Said\n\nTask: ticket-7",at=1798459200,branch="agents/ticket-7-2",parts=[dict(task=f"t{n}",diff=d,author="Claude <noreply@anthropic.com>",text=f"Part {n}\n\nAI-Provider: Anthropic\n") for n,d in enumerate(diffs)]),**more}
+def job(*diffs,**more): return {**dict(task="ticket-7",number=2,digest="d"*64,title="Show the age",body="Said\n\nTask: ticket-7",at=1798459200,branch="agents/ticket-7-2-dddddddd",parts=[dict(task=f"t{n}",diff=d,author="Claude <noreply@anthropic.com>",text=f"Part {n}\n\nAI-Provider: Anthropic\n") for n,d in enumerate(diffs)]),**more}
 
 @unittest.skipIf(not shutil.which("git"),"needs git")
 class Exact(unittest.TestCase):
@@ -120,10 +124,10 @@ class Exact(unittest.TestCase):
 class Never(unittest.TestCase):
     def test_what_is_not_sent(self):
         one = lambda at,mode="100644":f"diff --git a/{at} b/{at}\nnew file mode {mode}\nindex {'0'*40}..{named(b'x'+bytes([10]))}\n--- /dev/null\n+++ b/{at}\n@@ -0,0 +1 @@\n+x\n"
-        self.assertEqual({"ok.py":("100644",b"x\n")},deliver.apply({},None,one("ok.py"))[0])
+        two = one("x").replace("@@ -0,0 +1 @@","@@ -0,0 +1,2 @@"); self.assertEqual({"x":("100644",b"x\n")},deliver.apply({},None,one("x"))[0]); self.assertEqual({"ok.py":("100644",b"x\n")},deliver.apply({},None,one("ok.py"))[0])
         for bad in (one("../x"),one("a/../x"),one("/x"),one(".git/config"),one("a/.GIT/x"),one("a\\b"),one("a//b"),one("x\x01"),one("é"),one(".github/workflows/x.yml"),one(".GitHub/x"),one("x","120000"),one("x","160000"),one("x","100666"),
                 one("x").replace("+++ b/x","+++ b/y"),one("x")+"+more\n",one("x")[:-3],one("x").replace("+x","\\ No newline"),one("x").replace("@@ -0,0 +1 @@","@@ -0,0 +1,5 @@"),"nothing\n","","diff --git a/x b/x\nindex "+"1"*40+".."+"2"*40+" 100644\nBinary files a/x and b/x differ\n",
-                f"diff --git a/x b/x\nsimilarity index 100%\nrename from x\nrename to .github/x\n","diff --git a/x b/y\nsimilarity index 100%\nrename from x\nrename to z\n",one("x").replace("+x","+z")):
+                f"diff --git a/x b/x\nsimilarity index 100%\nrename from x\nrename to .github/x\n","diff --git a/x b/y\nsimilarity index 100%\nrename from x\nrename to z\n",one("x").replace("+x","+z"),two+"\\ No newline at end of file\n"+"+b\n",two+"\\ No newline at end of file\n"*2,two+"\\ odd\n+b\n"):
             with self.subTest(bad): self.assertRaises(Unfit,deliver.apply,{"x":("100644","1"*40)} if "rename" in bad or "Binary" in bad else {},lambda n:b"",bad) if bad else self.assertEqual([],deliver.parse(bad))
 
 class Sending(unittest.TestCase):
@@ -134,9 +138,9 @@ class Sending(unittest.TestCase):
         self.assertNotIn(KEY[11:],out.getvalue()); self.assertNotIn(KEY[11:],json.dumps([side.ended,side.told])); return r
     def test_one_pull_request(self):
         h = self.hub(); main = h.refs[MAIN]; second = f"diff --git a/n.txt b/n.txt\nnew file mode 100644\nindex {'0'*40}..{named(b'n'+bytes([10]))}\n--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1 @@\n+n\n"; s = Side(job(second,CHANGE))
-        self.assertEqual((None,0),self.turn(h,s)); self.assertEqual([dict(state="opened",pull=100)],s.ended); self.assertEqual({**FILES,"a.py":("100644",NEW),"n.txt":("100644",b"n\n")},h.files("agents/ticket-7-2")); self.assertEqual(main,h.refs[MAIN])
-        p, = h.pulls; self.assertEqual(("Show the age",MAIN,"Said\n\nTask: ticket-7"),(p["title"],p["base"],p["body"]))
-        top = h.commits[h.refs["agents/ticket-7-2"]]; first = h.commits[top["parents"][0]]; self.assertEqual([main],first["parents"]); self.assertIn("Part 0",first["message"]); self.assertIn("Part 1",top["message"])
+        self.assertEqual((None,0),self.turn(h,s)); self.assertEqual([dict(state="opened",pull=100)],s.ended); self.assertEqual({**FILES,"a.py":("100644",NEW),"n.txt":("100644",b"n\n")},h.files("agents/ticket-7-2-dddddddd")); self.assertEqual(main,h.refs[MAIN])
+        p, = h.pulls; self.assertEqual(("Show the age",MAIN,"Said\n\nTask: ticket-7\n\nAtlas-Change: "+"d"*64),(p["title"],p["base"],p["body"]))
+        top = h.commits[h.refs["agents/ticket-7-2-dddddddd"]]; first = h.commits[top["parents"][0]]; self.assertEqual([main],first["parents"]); self.assertIn("Part 0",first["message"]); self.assertIn("Part 1",top["message"])
         for c in (top,first): self.assertEqual(("Claude","noreply@anthropic.com"),(c["author"]["name"],c["committer"]["email"]))
         self.assertEqual((None,deliver.EVERY),self.turn(h,s)); self.assertEqual(1,len(h.pulls)); self.assertEqual({"Bearer "+KEY},h.keys)
     def test_a_lost_answer_after_any_request(self):
@@ -146,17 +150,17 @@ class Sending(unittest.TestCase):
             with self.subTest(n=n,moves=moves):
                 h = self.hub(fails=n); s = Side(job(CHANGE)); self.assertEqual(("unreachable",deliver.AGAIN),self.turn(h,s)); self.assertEqual("unreachable",s.told[-1])
                 if moves: h.refs[MAIN] = h.commit(h.tree({**{p:tuple(x) for p,x in h.trees[h.commits[h.refs[MAIN]]["tree"]].items()},"other":("100644",h.blob(b"o"))}),[h.refs[MAIN]],"x")
-                self.turn(h,s,"unreachable"); self.assertEqual([dict(state="opened",pull=100)],s.ended); self.assertEqual(1,len(h.pulls)); self.assertEqual({MAIN,"agents/ticket-7-2"},set(h.refs)); self.assertEqual(NEW,h.files("agents/ticket-7-2")["a.py"][1])
+                self.turn(h,s,"unreachable"); self.assertEqual([dict(state="opened",pull=100)],s.ended); self.assertEqual(1,len(h.pulls)); self.assertEqual({MAIN,"agents/ticket-7-2-dddddddd"},set(h.refs)); self.assertEqual(NEW,h.files("agents/ticket-7-2-dddddddd")["a.py"][1])
     def test_all_it_ever_writes(self):
         h = self.hub(); self.turn(h,Side(job(CHANGE))); wrote = [(p,b) for m,p,b in h.asked if m!="GET"]; self.assertEqual({"git/trees","git/commits","git/refs","pulls"},{p.split(TO+"/")[1] for p,_ in wrote})
-        self.assertEqual({"POST"},{m for m,_,b in h.asked if b is not None}); self.assertEqual({"ref":"refs/heads/agents/ticket-7-2"},{k:v for p,b in wrote if p.endswith("refs") for k,v in b.items() if k=="ref"})
+        self.assertEqual({"POST"},{m for m,_,b in h.asked if b is not None}); self.assertEqual({"ref":"refs/heads/agents/ticket-7-2-dddddddd"},{k:v for p,b in wrote if p.endswith("refs") for k,v in b.items() if k=="ref"})
         g = deliver.GitHub(KEY,h.url); n = len(h.asked)
         for what,body in (("pulls/1/merge",{}),("merges",{}),("git/refs/heads/main",dict(sha="x")),("git/refs",dict(ref="refs/heads/main")),("git/refs",dict(ref="refs/tags/agents/x")),("git/refs",{}),("contents/x",{})): self.assertRaises(ValueError,g.go,what,body)
         self.assertEqual(n,len(h.asked))
     def test_a_branch_of_somebody_else(self):
         h = self.hub(); other = h.commit(h.commits[h.refs[MAIN]]["tree"],[h.refs[MAIN]],"mine")
         for name,tip in (("other work",other),("words that claim to be its own",h.commit(h.commits[h.refs[MAIN]]["tree"],[h.refs[MAIN]],f"x\n\nAtlas-Base: {h.refs[MAIN]}\n"))):
-            with self.subTest(name): h.refs["agents/ticket-7-2"] = tip; s = Side(job(CHANGE)); self.turn(h,s); self.assertEqual("stopped",s.ended[0]["state"]); self.assertIn("with other work",s.ended[0]["why"]); self.assertEqual((tip,[]),(h.refs["agents/ticket-7-2"],h.pulls))
+            with self.subTest(name): h.refs["agents/ticket-7-2-dddddddd"] = tip; s = Side(job(CHANGE)); self.turn(h,s); self.assertEqual("stopped",s.ended[0]["state"]); self.assertIn("with other work",s.ended[0]["why"]); self.assertEqual((tip,[]),(h.refs["agents/ticket-7-2-dddddddd"],h.pulls))
     def test_main_moved_on(self):
         for name,files,state in (("beside it",{**FILES,"a.py":("100644",b"zero\n"+OLD)},"opened"),("it is there",{**FILES,"a.py":("100644",NEW)},"there"),("across it",{**FILES,"a.py":("100644",b"other\n")},"stopped")):
             with self.subTest(name):
@@ -167,6 +171,20 @@ class Sending(unittest.TestCase):
     def test_trouble_is_named_and_not_told(self):
         for no,want in (("git/trees","right"),("git/refs","right"),("pulls","right")):
             with self.subTest(no): s = Side(job(CHANGE)); self.assertEqual((want,deliver.AGAIN),self.turn(self.hub(no={no}),s)); self.assertEqual([],s.ended)
+    def test_a_picture_that_only_moves_and_an_empty_file(self):
+        """The tree names what GitHub has already, so nothing that is no text has to be sent."""
+        png = b"\x89PNG\xff\x00"; h = self.hub({**FILES,"p.png":("100644",png)}); s = Side(job("diff --git a/p.png b/q.png\nsimilarity index 100%\nrename from p.png\nrename to q.png\ndiff --git a/a.py b/a.py\nold mode 100644\nnew mode 100755\n"+f"diff --git a/e b/e\nnew file mode 100644\nindex {'0'*40}..{named(b'')}\n"))
+        self.turn(h,s); self.assertEqual("opened",s.ended[0]["state"]); now = h.files("agents/ticket-7-2-dddddddd"); self.assertEqual((("100644",png),("100755",OLD),("100644",b""),False),(now["q.png"],now["a.py"],now["e"],"p.png" in now))
+    def test_what_github_refuses_does_not_hold_up_the_next(self):
+        for bad in ("git/trees","git/commits","git/refs","pulls"):
+            with self.subTest(bad): s = Side(job(CHANGE)); self.assertEqual((None,0),self.turn(self.hub(bad={bad}),s)); self.assertIn("GitHub refused",s.ended[0]["why"])
+        s = Side(job(CHANGE)); self.turn(self.hub(),s)
+        with mock.patch.object(deliver,"made",side_effect=KeyError("Zebracorp")): s = Side(job(CHANGE)); self.assertEqual((None,0),self.turn(self.hub(),s)); self.assertEqual("stopped",s.ended[0]["state"]); self.assertNotIn("Zebra",s.ended[0]["why"])
+    def test_a_pull_request_of_other_work(self):
+        h = self.hub(); h.pulls.append(dict(head="agents/ticket-7-2-dddddddd",number=55,body="mine")); s = Side(job(CHANGE)); self.turn(h,s); self.assertEqual("stopped",s.ended[0]["state"]); self.assertIn("55",s.ended[0]["why"]); self.assertEqual([MAIN],list(h.refs))
+    def test_atlas_is_told_later(self):
+        """Work was stopped the moment the pull request was opened."""
+        h = self.hub(); s = Side(job(CHANGE)); s.deaf = True; self.turn(h,s); self.assertEqual((1,[]),(len(h.pulls),s.ended)); s.deaf = False; s.until = 0; self.turn(h,s); self.assertEqual([dict(state="opened",pull=100)],s.ended); self.assertEqual([],deliver.LEFT)
     def test_no_redirect(self):
         there = self.hub(); h = self.hub(redirect=there.url+"/"); s = Side(job(CHANGE)); self.assertEqual("repository",self.turn(h,s)[0]); self.assertEqual([],there.asked)
     def test_without_a_key(self):

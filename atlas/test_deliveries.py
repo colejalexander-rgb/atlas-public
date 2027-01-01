@@ -30,7 +30,7 @@ class Offered(Case):
     def test_only_what_was_accepted_since_the_switch(self):
         self.done("before"); self.assertEqual(dict(on=False,delivery=None),self.next()); self.on(); self.assertEqual(dict(on=True,delivery=None),self.next()); self.assertEqual("older",self.row("before")["state"])
         self.done("a",accept=False); self.assertIsNone(self.next()["delivery"]); self.accept("a"); self.assertEqual("waiting",self.row("a")["state"]); d = self.next()["delivery"]
-        self.assertEqual(("a",1,"agents/a-1","Show the age"),(d["task"],d["number"],d["branch"],d["title"])); self.assertEqual(d,self.next()["delivery"]); self.assertEqual("sending",self.row("a")["state"])
+        self.assertEqual(("a",1,"agents/a-1-"+d["digest"][:8],"Show the age"),(d["task"],d["number"],d["branch"],d["title"])); self.assertEqual(d,self.next()["delivery"]); self.assertEqual("sending",self.row("a")["state"])
         p, = d["parts"]; self.assertEqual(new("a.py","x = 1"),p["diff"]); self.assertEqual("Claude <noreply@anthropic.com>",p["author"]); self.assertIn("\nAI-Provider: Anthropic\nAI-Model: Claude Sonnet 5.6\n",p["text"]); self.assertTrue(d["body"].endswith("\nTask: a"))
         self.ok("d","deliveries/a/done",digest=d["digest"],state="opened",pull=160); self.assertIsNone(self.next()["delivery"]); r = self.row("a"); self.assertEqual(("opened",f"https://github.com/{deliver.TO}/pull/160",True),(r["state"],r["url"],r["current"]))
         self.ok("owner","deliveries/before/send",digest=self.row("before")["digest"]); self.assertEqual("before",self.next()["delivery"]["task"])
@@ -50,15 +50,17 @@ class Offered(Case):
         self.ok("owner","tasks/b/cancel",revision=self.t("b")["revision"]); self.assertEqual("a",self.next()["delivery"]["task"])
     def test_a_new_try_is_sent_anew(self):
         self.on(); self.done("a"); d = self.next()["delivery"]; self.ok("d","deliveries/a/done",digest=d["digest"],state="opened",pull=5)
-        self.ok("owner","tasks/a/reopen",revision=self.t("a")["revision"]); self.done("a",diff=new("a.py","y = 1")); e = self.next()["delivery"]; self.assertEqual("agents/a-2",e["branch"]); self.assertNotEqual(d["digest"],e["digest"])
+        self.ok("owner","tasks/a/reopen",revision=self.t("a")["revision"]); self.done("a",diff=new("a.py","y = 1")); e = self.next()["delivery"]; self.assertTrue(e["branch"].startswith("agents/a-2-")); self.assertNotEqual(d["digest"],e["digest"])
 class Kept(Case):
     def test_what_may_not_leave(self):
         self.on(); cases = dict(word=new("a.py","for zebracorp"),split=new("a.py","blue","heron"),glued=new("a.py","ZebracorpIncome = 1"),name=new("zebracorp.py","x"),mail=new("a.py","write to someone@mail-host.net"),cut=new("a.py","x")+isolated.CUT)
         for id,diff in cases.items():
             with self.subTest(id): self.done(id,diff=diff); self.assertIsNone(self.next()["delivery"]); r = self.row(id); self.assertEqual("stopped",r["state"]); self.assertNotIn("zebra",r["why"].lower()); self.assertNotIn("mail-host",r["why"])
+        for id,line in (("seam","Zebra"),("seams","ghp_a1B2a1B2a1B2a1")):      # two lines that a program could read as one
+            with self.subTest(id): self.done(id,diff=new("a.py",line,"corp" if id=="seam" else "B2a1B2a1B2a1B2a1B2a1").replace(f"+{line}\n",f"+{line}\n\\ No newline at end of file\n")); self.assertIsNone(self.next()["delivery"]); self.assertIn("cannot be read",self.row(id)["why"])
         self.done("title",title="Ask Zebracorp"); self.assertIsNone(self.next()["delivery"]); self.assertIn("title",self.row("title")["why"]); self.assertNotIn("Zebra",self.row("title")["why"])
         # A line that was there before may hold anything: it is public already.
-        self.done("old",diff=new("a.py","x").replace("+x\n"," zebracorp\n+x\n")); self.assertEqual("old",self.next()["delivery"]["task"])
+        self.done("old",diff=new("a.py","x").replace("new file mode 100644\n","").replace("/dev/null","a/a.py").replace("-0,0 +1,1","-1 +1,2").replace("+x\n"," zebracorp\n+x\n")); self.assertEqual("old",self.next()["delivery"]["task"])
         self.words.write_text("Nothing here\n"); self.ok("d","deliveries/old/done",digest=self.next()["delivery"]["digest"],state="there"); self.ok("owner","deliveries/word/send",digest=self.row("word")["digest"]); self.assertEqual("word",self.next()["delivery"]["task"])
     def test_a_secret(self):
         self.on(); self.done("a"); self.sql("UPDATE results SET diff=? WHERE task='a'",new("a.py","k = 'ghp_"+"a1B2"*9+"'")); self.assertIsNone(self.next()["delivery"]); self.assertIn("password, token or key",self.row("a")["why"])
@@ -83,6 +85,8 @@ class Rights(Case):
     def test_stop_and_switch(self):
         self.on(); self.done("a"); self.sql("UPDATE controls SET stopped=1"); self.next(code=403); self.sql("UPDATE controls SET stopped=0")
         self.on(False); self.assertEqual(dict(on=False,delivery=None),self.next()); self.refused(409,"owner","deliveries/a/send",digest=self.row("a")["digest"])
+    def test_off_and_on_again_makes_what_was_begun_older_work(self):
+        self.on(); self.done("a"); self.next(); self.on(False); self.clock += 5; self.on(); self.assertIsNone(self.next()["delivery"]); self.assertEqual("older",self.row("a")["state"])
     def test_whether_it_listens(self):
         self.assertFalse(self.list()["listening"]); self.next(trouble="key"); l = self.list(); self.assertEqual((True,"key"),(l["listening"],l["trouble"])); self.next(); self.assertIsNone(self.list()["trouble"]); self.clock += 601; self.assertFalse(self.list()["listening"]); self.next(trouble="words of its own",code=422)
     def test_a_restored_copy(self):

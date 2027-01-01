@@ -9,7 +9,7 @@ from fastapi import APIRouter, Header
 from pydantic import Field, model_validator
 import advisors, core, isolated, screen, shapes, workflow
 from core import Request, Rev, Strict, authenticate, fail, mutate, store, stringify
-from deliver import PROJECT, TO
+from deliver import PROJECT, TO, Unfit, parse
 
 router = APIRouter(prefix="/v1/deliveries")
 KEPT,QUIET = 50,600      # how many the page lists, and seconds after which a silent program counts as gone
@@ -54,12 +54,9 @@ def due(c,since):
         if state in ("asked","sending") or state is None and at is not None and at>since: return id,number,digest,behind
 
 def added(diff):
-    """(file, line) for what a change adds, and for the name of each file."""
-    file,inside = "",False
-    for line in diff.split("\n"):
-        if line.startswith("diff --git "): file = line[11:].split(" b/",1)[-1]; inside = False; yield file,file
-        elif line.startswith("@@ "): inside = True
-        elif inside and line.startswith("+"): yield file,line[1:]
+    """The name of each file and the text that a change adds to it, read by the program that sends it, so that nothing reads differently there."""
+    for f in parse(diff):
+        yield f["new"] or f["old"],[f["old"] or "",f["new"] or "",*"".join(f["plus"]).split("\n")]
 def stopped(parts,text):
     """Why this may not leave, or None. It names the file and never the word."""
     if advisors.words() is None: return advisors.NO_WORDS
@@ -68,9 +65,10 @@ def stopped(parts,text):
         if p["simulated"]: return f"{p['task']} was made by the practice AI"
         if isolated.CUT in p["diff"] or not p["diff"].startswith("diff --git "): return f"The change of {p['task']} is too long to be kept whole in Atlas, so it cannot be sent by itself"
         if screen.adds(p["diff"],screen.cover(p["diff"],diff=True)[1]): return f"{p['task']} adds what looks like a password, token or key"
-        files = {}
-        for file,line in added(p["diff"]): files.setdefault(file,[]).append(line)
-        for file,lines in files.items():
+        try: files = list(added(p["diff"]))
+        except Unfit as e: return str(e)
+        for file,lines in files:
+            if any(screen.cover("\n".join(lines))[1]): return f"{p['task']} adds what looks like a password, token or key"
             if advisors.private("\n".join(lines),TO) or advisors.private(" ".join(lines),TO): return f"{screen.tidy(file)[:150] if not advisors.private(file,TO) else 'The name of a file'} holds something from your private list"
             if found := next((r[0] for x in lines if (r := shapes.reasons(x))),None): return f"{screen.tidy(file)[:150]} holds {found}"
     for x in text:
@@ -89,7 +87,7 @@ def packed(c,found):
     id,number,digest,behind = found; parts = [part(c,i["task"],i["attempt"]) for i in behind]+[part(c,id,number)]
     if None in parts or any(p["simulated"] for p in parts): return stopped(parts,[]),None
     title = screen.tidy(parts[-1]["title"]); said = body(c,parts,id,number); at = c.execute("SELECT accepted_at FROM tasks WHERE id=?",(id,)).fetchone()[0]
-    return stopped(parts,[title,said,*(message(p)["text"] for p in parts)]),dict(task=id,number=number,digest=digest,title=title,body=said,at=int(at),branch=f"agents/{re.sub('[^A-Za-z0-9_-]','-',id)}-{number}",parts=[dict(message(p),task=p["task"],diff=p["diff"]) for p in parts])
+    return stopped(parts,[title,said,*(message(p)["text"] for p in parts)]),dict(task=id,number=number,digest=digest,title=title,body=said,at=int(at),branch=f"agents/{re.sub('[^A-Za-z0-9_-]','-',id)}-{number}-{digest[:8]}",parts=[dict(message(p),task=p["task"],diff=p["diff"]) for p in parts])
 def put(c,task,digest,number,state,pull=None,why=None):
     c.execute("INSERT OR REPLACE INTO deliveries VALUES(?,?,?,?,?,?,?)",(task,digest,number,state,pull,why,core.now()))
 
@@ -148,6 +146,7 @@ def flip(req:Switch,authorization:str|None=Header(None)):
         s = switch(c)
         if s["revision"]!=req.revision: fail(409,"This changed. Refresh first")
         if req.enabled and advisors.words() is None: fail(409,advisors.NO_WORDS)
+        if req.enabled and not s["enabled"]: c.execute("DELETE FROM deliveries WHERE state IN ('asked','sending')")      # begun before this yes, so it is older work now
         if req.enabled!=bool(s["enabled"]): c.execute("UPDATE delivery_switch SET revision=revision+1,enabled=?,since=?",(req.enabled,core.now()))
         return dict(enabled=req.enabled)
     return mutate(authorization,"owner","delivery-switch",req,op)
