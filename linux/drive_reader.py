@@ -30,6 +30,8 @@ DeviceAllow=block-sd r
 DeviceAllow=block-blkext r
 DeviceAllow=block-nvme r
 DeviceAllow=char-nvme r
+# / may be a volume (LVM, LUKS) on the disk: finding the disk under it means opening the volume.
+DeviceAllow=block-device-mapper r
 TimeoutStartSec=60
 ExecStart=/usr/bin/python3 {tool}
 """
@@ -51,14 +53,16 @@ def run(*command):
     except (OSError,subprocess.SubprocessError): return None
 
 def system_drive():
-    """The whole disk that holds /."""
+    """The whole disk that holds /, and the kernel's names of any volumes between the two. (None, []) when not found."""
     part = (run("findmnt","-no","SOURCE","/") or "").strip()
-    if not part.startswith("/dev/"): return None
+    if not part.startswith("/dev/"): return None,[]
     # Everything under it, down to the disk: / may lie on a partition, or on a volume on a partition.
-    for line in (run("lsblk","-slno","NAME,TYPE",part) or "").splitlines():
+    volumes = []
+    for line in (run("lsblk","-slno","KNAME,TYPE",part) or "").splitlines():
         words = line.split()
-        if words[1:]==["disk"]: return "/dev/"+words[0]
-    return None
+        if words[1:]==["disk"]: return "/dev/"+words[0],volumes
+        if words and words[0].startswith("dm-"): volumes.append(words[0])
+    return None,[]
 
 def names(drive,top="/sys/block"):
     """What the kernel calls this drive: its name, and its USB port and SCSI address where it has them."""
@@ -87,7 +91,7 @@ def dropouts(text,known):
     ours = re.compile(r"(?<![\w.:-])(?:"+"|".join(known)+r")(?![\w.-])")
     return sum(bool(TROUBLE.search(line) and ours.search(line)) for line in text.splitlines())
 
-def read(drive):
+def read(drive,volumes=()):
     out = {}
     if drive:
         # Behind a USB adapter the drive answers only when asked the SATA way.
@@ -95,7 +99,7 @@ def read(drive):
             out = smart(run("smartctl","-a","-j",*way,drive))
             if out: break
     lines = run("journalctl","-k","-b","-o","cat","--no-pager")
-    if lines and drive: out["dropouts"] = dropouts(lines,names(drive))
+    if lines and drive: out["dropouts"] = dropouts(lines,[*names(drive),*map(re.escape,volumes)])
     return out
 
 def main():
@@ -109,9 +113,14 @@ def main():
         (folder/"atlas-drive-reader.service").write_text(SERVICE.format(tool=Path(__file__).resolve()))
         (folder/"atlas-drive-reader.timer").write_text(TIMER)
         print(f"Wrote 2 files to {folder}. Nothing is scheduled yet"); return
-    found = read(system_drive())
-    if a.print: print(json.dumps(found,indent=1)); return
-    if not found: sys.exit("Nothing could be read from the drive")
+    drive,volumes = system_drive()
+    found = read(drive,volumes)
+    if a.print: print(json.dumps(found,indent=1))
+    if not drive: sys.exit("The disk that holds / was not found, so it was not read")
+    if not set(found)-{"dropouts"}:
+        print("The disk was found, but smartctl gave no figures for it. Is smartmontools installed, and does sudo smartctl -a work?",file=sys.stderr)
+        if not found: sys.exit(1)
+    if a.print: return
     out = Path(a.out)
     new = out.with_name(out.name+".new")
     new.write_text(json.dumps(dict(found,at=int(time.time()))))
