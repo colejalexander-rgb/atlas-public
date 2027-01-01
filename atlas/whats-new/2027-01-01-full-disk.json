@@ -1,0 +1,1 @@
+{"title": "Safer on a full disk and after a power cut", "text": "Atlas now starts on a full disk and says that nothing was saved. Backups no longer stay stuck after being cut off, and half-made copies are cleared away."}

@@ -1,11 +1,12 @@
 """The desktop backup on made-up databases. No Docker is used."""
-import io, json, shutil, sqlite3, subprocess, sys, tempfile, unittest
+import io, json, os, shutil, sqlite3, subprocess, sys, tempfile, time, tracemalloc, unittest
 from contextlib import closing, redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import desktop_backup as b
+fetch = b.fetch      # setUp puts a pretend one in its place
 
 class Backup(unittest.TestCase):
     def setUp(self):
@@ -76,6 +77,16 @@ class Backup(unittest.TestCase):
                 with open(b.copies(self.to)[0],"ab") as f: f.write(b"x")
                 self.assertEqual(1,self.go("restore"))
         self.assertEqual(1,len(given))
+    def test_a_large_database_is_checked_without_being_held_in_memory(self):
+        with closing(sqlite3.connect(self.live)) as c, c: c.execute("INSERT INTO tasks VALUES(?,'ready',1)",("x"*(30<<20),))
+        self.assertEqual(0,self.go("run")); src = b.newest(self.to)
+        tracemalloc.start(); self.addCleanup(tracemalloc.stop)
+        b.facts(src); self.assertLess(tracemalloc.get_traced_memory()[1],5<<20)
+    def test_steps_that_move_the_whole_database_may_take_long(self):
+        waits = []
+        with patch.object(b.subprocess,"run",lambda args,timeout=None,**kw:waits.append(timeout) or subprocess.CompletedProcess(args,0,b"",b"")):
+            with patch.object(b,"fetch",fetch): b.fetch(self.live); b.put(self.live); b.running()
+        self.assertEqual([b.DATA_WAIT,b.DATA_WAIT,300],waits)
     def swap(self,name,data=b"new",at="1"):
         """Runs what the container runs, with a folder in place of the volume."""
         state = Path(self.live).parent/"state"; state.mkdir(exist_ok=True)
@@ -115,6 +126,23 @@ class Backup(unittest.TestCase):
         for action in ("drill","restore","status"):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped: b.main([action,str(self.to),"--unless-newer","20"])
             self.assertEqual(2,stopped.exception.code)
+    def test_what_a_killed_run_left_goes_after_a_day(self):
+        self.go("run")
+        old,new = self.to/"unfinished-old",self.to/"unfinished-new"
+        for d in (old,new): d.mkdir(); (d/"copy.db").write_text("half")
+        os.utime(old,(time.time()-2*86400,)*2); self.time += timedelta(hours=1); self.go("run")
+        self.assertEqual((False,True),(old.exists(),new.exists()))
+    def test_a_copy_is_on_the_disk_before_it_counts(self):
+        finished = []
+        with patch.object(b.os,"fsync",lambda fd:finished.append(len(b.copies(self.to)) if self.to.is_dir() else 0)): self.go("run")
+        self.assertEqual([0,0],finished[:2],"both files, before the copy is marked finished")
+    def test_a_half_written_log_line_does_not_take_the_next_one(self):
+        self.go("run"); log = self.to/"log.jsonl"
+        with open(log,"a") as f: f.write('{"at": "cut')
+        self.time += timedelta(hours=1); self.go("run")
+        self.assertTrue(json.loads(log.read_text().splitlines()[-1])["ok"])
+    def test_a_restore_that_fails_leaves_no_half_file(self):
+        state,code = self.swap("atlas.db",b"cut off"); self.assertNotEqual(0,code); self.assertEqual([],list(state.iterdir()))
     def test_an_old_or_missing_copy_is_said(self):
         self.assertEqual(1,self.go("status")); self.go("run")
         self.time += timedelta(hours=48); self.assertEqual(0,self.go("status")); self.time += timedelta(minutes=5); self.assertEqual(1,self.go("status"))

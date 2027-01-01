@@ -1239,8 +1239,11 @@
         if (!regular.length) continue;
         const paidThrough = addMonthsIso(regular[0].date.slice(0, 7), regular.length - 1);
         const days = regular.map((payment) => Number(payment.date.slice(8, 10))).sort((a, b) => a - b);
-        const usualDay = String(days[Math.floor(days.length / 2)]).padStart(2, "0");
-        const nextDue = `${addMonthsIso(paidThrough, 1)}-${usualDay}`;
+        const dueMonth = addMonthsIso(paidThrough, 1);
+        // A month without that day is due on its last one, never on a day such as 2026-11-31.
+        const lastDay = new Date(Date.UTC(Number(dueMonth.slice(0, 4)), Number(dueMonth.slice(5, 7)), 0)).getUTCDate();
+        const usualDay = String(Math.min(days[Math.floor(days.length / 2)], lastDay)).padStart(2, "0");
+        const nextDue = `${dueMonth}-${usualDay}`;
         const overdueDays = Math.round(daysBetween(nextDue, today));
         if (today > nextDue && overdueDays > PAYMENT_GRACE_DAYS) {
           issues.push({ severity: 1, kind: "missed_payment", text: `No ${lender.name} payment seen since ${last.date}. Payments cover through ${paidThrough}; the next was due around ${nextDue}. Check it was paid.`, action: "records", ids: payments.map((payment) => payment.id) });

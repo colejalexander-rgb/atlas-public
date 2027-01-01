@@ -57,6 +57,8 @@ if __name__=="__main__":
         right.focus(); page.keyboard.press("Enter"); told = fin.locator(".told"); told.get_by_text("Saved. Today counts on them for 31 days.").wait_for(); expect(not right.count() and "You said on" in fin.inner_text(),"ENDDAY-6 the press is still offered")
         page.click("#home"); again(); comes(lambda:"Don’t count" in card.inner_text(),False); expect("Don’t count" not in card.inner_text(),"ENDDAY-5 still not trusted: "+card.inner_text()); expect(big()==seen,f"ENDDAY-1 Today says {big()}, Finance {seen}"); shot("right")
         edit(op="checked",day=ago(40)); again(); has("You last said on","Don’t count on this date yet")
+        # What changed while Finance was read shows on Today at once, and not what was worked out minutes ago.
+        edit(op="income",cents=12300); card.get_by_role("button",name="Finance").click(); fin.get_by_text("$123.00").first.wait_for(state="attached"); page.click("#home"); has("$123.00 a month of income is counted")
         # Without a week ago, and when it cannot be read, nothing is claimed.
         page.route(WEEK,lambda r:r.fulfill(json=dict(call(url,"ledger/screen")["edit"],week=None))); again(); has("What moved it is not known. Atlas kept no balance about a week ago."); page.unroute(WEEK)
         page.route(WEEK,lambda r:r.abort()); again(); has("What moved it is not known. The records of a week ago could not be read."); page.unroute(WEEK)

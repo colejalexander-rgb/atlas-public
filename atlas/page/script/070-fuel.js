@@ -23,7 +23,7 @@ function fuelFigures(g,left){
  out.push(facts([['Left at the last reading',pct(left)],...(held?[['Kept for you now',pct(g.kept_pct)],['Agents may use now',pct(g.usable_pct)]]:[]),['Week resets',at(g.resets_at_epoch)],
   ['A job counts as',pct(g.job_counts_as_pct)+(g.job_pct!=null?'. Measured '+pct(g.job_pct)+' over '+many(g.jobs_measured,'job')+', plus a margin':', a guess until 5 are measured')],
   ['You use in a day',g.owner_pct_per_day==null?'not measured yet':pct(g.owner_pct_per_day)],['Forecast at the reset, without agents',g.left_at_reset_pct==null?'not measured yet':pct(g.left_at_reset_pct)+' left'],
-  ["At this week's pace",left===0?'used up':g.pace_pct_per_day==null?'not measured yet':out_at?(out_at*1000<Date.now()?'should have run out ':'runs out ')+at(out_at):g.resets_at_epoch?'lasts until the reset':'unknown'],
+  ["At this week's pace",left===0?'used up':g.pace_pct_per_day==null?'not measured yet':out_at?(out_at*1000<Date.now()?'should have run out ':'runs out ')+at(out_at):g.kept_pct!=null?'lasts until the reset':'unknown'],
   ...(g.enabled&&!g.may_start?[['Agents may start again',g.opens_at_epoch?at(g.opens_at_epoch)+' at the earliest. It needs a reading less than an hour old by then':'after a new reading']]:[])]))
  return out
 }

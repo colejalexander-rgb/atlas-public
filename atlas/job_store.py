@@ -27,6 +27,7 @@ def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS job_changes(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, at TEXT NOT NULL, what TEXT NOT NULL, rows TEXT NOT NULL, undone TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS job_theirs(kind TEXT NOT NULL, id NOT NULL, data TEXT NOT NULL, as_of TEXT NOT NULL, PRIMARY KEY(kind,id))")
     c.execute("CREATE TABLE IF NOT EXISTS job_fetched(id TEXT PRIMARY KEY, added INTEGER NOT NULL)")      # postings job_fetch.py saw or closed (JOB-07, JOB-08). What 0 to 3 mean stands there, in apply
+    c.execute("CREATE INDEX IF NOT EXISTS job_changes_of_job ON job_changes(job_id)")      # asked for every application (SPEED-01)
     c.execute("CREATE INDEX IF NOT EXISTS job_postings_by_job ON job_postings(dedupe_key)")
     c.execute("CREATE INDEX IF NOT EXISTS job_postings_copies ON job_postings(duplicate_of) WHERE duplicate_of IS NOT NULL")      # the copies of one posting (SPEED-01)
     # found: when a fetch last found this job. absent: the date of the first copy that no longer held a posting an earlier one gave.

@@ -250,8 +250,8 @@ class Limits(unittest.TestCase):
         self.assertEqual(S["rating"]["families"]["plants"]["skill"]+4*6,judge(" ".join(many),settings=s,stock=None)["rule_components"]["skill_fit"])
     def test_every_wording(self):
         base = judge("Care for compost.")["rule_components"]["sustainability"]
-        for words_,off,said in (("Open 24/7.",15,"on-call or after-hours support"),("Some after-hours support.",15,"on-call or after-hours support"),("30% travel.",25,"travel up to 30%"),("Travel 25 %.",25,"travel up to 25%"),
-            ("Travel 24%.",0,None),("Weekends as needed.",10,"overtime or weekends"),("150 hours of training.",0,None)):
+        for words_,off,said in (("Open 24/7.",15,"on-call or after-hours support"),("Some after-hours support.",15,"on-call or after-hours support"),("30% travel.",25,"travel up to 30%"),("100% travel.",25,"travel up to 100%"),("Travel: 100%",25,"travel up to 100%"),("Travel up to 100%.",25,"travel up to 100%"),("Travel 25 %.",25,"travel up to 25%"),
+            ("Travel 24%.",0,None),("No travel. 100% remote.",0,None),("We pay for travel and 100% of health insurance.",0,None),("Weekends as needed.",10,"overtime or weekends"),("150 hours of training.",0,None)):
             with self.subTest(words_):
                 out = judge("Care for compost. "+words_); self.assertEqual(base-off,out["rule_components"]["sustainability"]); self.assertEqual([said] if said else [],out["rule_why_not"])
         for kind in ("Temporary","Temp-to-hire","Part-time","Contract"): self.assertIn("contract, temp or part-time",judge("Care.",employment_type=kind)["rule_why_not"],kind)

@@ -225,7 +225,7 @@ function receiptRow(x,drop){
  box.append(sum,fields);box.addEventListener('input',()=>{me.touched=true;draw()});skip.onchange=()=>{me.touched=true;draw()}
  const me={box,draw,first:food,label:x.label,touched:!x.label,read(){
   const shown=n=>{box.open=true;n.focus()},f=foodNamed(food.value),label=x.label||food.value.trim();let cents,many
-  if(skip.checked)return {label,cents:x.cents||0,skip:true}
+  if(skip.checked){try{return {label,cents:centsOf(price,0)??0,skip:true}}catch(e){shown(price);throw e}}
   if(!food.value.trim()){shown(food);throw Error((x.label||'A row')+': type what it is, or tick Not food.')}
   box.open=box.open||!price.value.trim();cents=centsOf(price,0);if(cents==null){shown(price);throw Error(food.value+': type the price.')}many=wholeOf(qty,2)||1
   return {label,cents,qty:many,size:size.value.trim(),food:f?f.id:null,name:f?'':food.value.trim()}

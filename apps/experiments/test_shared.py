@@ -113,6 +113,9 @@ class Verdict(unittest.TestCase):
         rich = [record(n,of=PRICED,left=1000,minutes=5,later=19) for n in range(4)]
         self.assertEqual(("promising",2500),tuple(answer(*rich,of=PRICED)[k] for k in ("answer","hourly")))     # $40 in 96 minutes
         self.assertIn("below $25.00",answer(*rich,record(9,of=PRICED,minutes=1,passed=False,left=0),of=PRICED)["why"])
+        free = [record(n,of=PRICED,left=1000,minutes=0) for n in range(4)]      # it ran without the owner
+        self.assertEqual(("promising",240000),tuple(answer(*free,of=PRICED)[k] for k in ("answer","hourly")))
+        self.assertEqual("stop",answer(*[dict(r,left=0) for r in free],of=PRICED)["answer"])
         self.assertIn("later minutes",answer(*rich[:3],record(4,of=PRICED,left=9000,later=None),of=PRICED)["why"])
 
 

@@ -49,6 +49,7 @@ async function loadChat(){
  const was=chat.way?.state
  chat.way=d.ways.find(w=>w.name==='codex');chat.claude=d.ways.find(w=>w.name==='claude');chat.list=d.chats;chat.stopped=d.stopped
  chat.loading=false;if(read)chat.messages=read.messages
+ if(/^(Lost sight of the answer|The chat could not be read)/.test(chat.said))chatSay('')      // it is read again
  if(chat.way.state!=='signed out'){if(was==='signed out')chat.modelsWhy='';if(was==='signed out'&&chat.signing)chat.welcome=true;chat.signing=0;chat.address=''}
  drawChat()
  follow()

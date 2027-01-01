@@ -59,5 +59,13 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     pot.press("Enter"); saved("The retirement balance was"); has(worth,"Retirement, estimated","$10,000.00","$11,790.00"); profile = held()["analysis-settings"]["profile"]; expect((profile["retirementBalance"],profile["retirementAsOf"])==(10000,"2026-12-30"),str(profile))
     fin.get_by_role("button",name="Undo the last change, to the retirement balance").click(); saved("Undone."); expect("profile" not in held()["analysis-settings"],"BALANCE-4 undo leaves a profile"); expect(not fin.locator("b",has_text="x").count(),"a name is read as markup")
     sign_out(page); expect(page.evaluate("fin.income===''&&!finBox.children.length"),"BALANCE-5 signing out leaves what was typed"); expect(not errors,str(errors))
+# At 21:30 in New York it is the next day in UTC already. The balance that just came is from today.
+with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
+    late = dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="100.00",balanceDate="2026-12-31",balanceAt="2027-01-01T02:00:00.000Z",source="simplefin")
+    made = {"finance-data":dict(accounts=dict(a=late),transactions={},lastSync="2027-01-01T02:05:00.000Z")}
+    urllib.request.urlopen(urllib.request.Request(url+"/v1/ledger/import",json.dumps(dict(request_id="late",records=json.dumps(made))).encode(),{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"}),timeout=10).close()
+    page = b.new_context(timezone_id="America/New_York").new_page(); page.clock.set_fixed_time("2027-01-01T02:30:00Z"); sign_in(page,url); section(page,"Apps","Finance")
+    page.locator("#fin").get_by_text("$100.00").first.wait_for(); said = page.locator("#fin").inner_text()
+    expect("From balances of Dec 31, 2026." in said and "balance of Dec 31, 2026, today" in said and "in the future" not in said,"FINVIEW-1 a balance of this evening: "+said[:600])
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("Finance takes a typed balance and shows the cash with another income, at 4 widths in 2 themes")

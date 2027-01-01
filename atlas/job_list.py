@@ -120,6 +120,15 @@ def lines(c,every):
         q = led_to(row,jobs[p["job"]])
         out.append((row,q if (q["decided_on"] or q["id"])==id else p))      # never to one that shows another decision when it is opened
     return out
+def talked(c):
+    """What stands about interviews and offers (JOB-18): whether the next step of a decision is one that was set for an interview, and whether the owner accepted
+    and has only the first day to come."""
+    steps,accepted = {},set()
+    for id,given,yes in c.execute("SELECT id,steps,json_extract(data,'$.offer.accepted') FROM job_talks"):
+        steps[id] = json.loads(given)
+        if yes: accepted.add(id)
+    def about_step(id,step,at): return [step,at] in steps.get(id,()) and step.startswith(("Interview","Phone screen")),id in accepted and step in (None,"","First day","Answer the offer")
+    return about_step
 def led_to(row,same):
     """The posting a decision is about. One that had closed before the owner applied gives way to the one that was listed then (JOB-17)."""
     own,sent = next(p for p in same if p["id"]==row["id"]),row["applied_at"] if row["status"] in SENT else None

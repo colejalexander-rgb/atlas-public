@@ -260,16 +260,17 @@ with browser() as b:
         # The same sign-in is entered again while Atlas is being asked. The answer is refused, and the button comes back.
         held = []; page.route("**/v1/burble/weather*",lambda r:held.append(r)); page.get_by_role("button",name="Ask again").click(); comes(lambda:(page.wait_for_timeout(50),len(held))[1],1); page.evaluate("t=>{document.querySelector('#token').value=t;document.querySelector('#connect').onclick()}",TOKEN); held[0].continue_(); page.unroute("**/v1/burble/weather*")
         button = lambda:page.evaluate("[bur.running,bur.asking,bur.parts?.ask.textContent]"); comes(button,[None,False,"Ask again"]); expect(button()==[None,False,"Ask again"],f"DZVIEW-5 the button stays: {button()}"); page.close()
-    # One reason for every row: the stations fail, and the hours that count are over where the drop zones are.
-    hour = datetime.now(timezone.utc).hour; ahead = (18-hour+11)%24-11; east = 15*ahead-.3; calm = [dict(name=f"Example Calm {n}",dzId=900100+n,lat=12.5+n/10,lon=east) for n in range(3)]
-    for name,broken,day,want in (("shared-stations",("/data",),1,"The reports of weather stations nearby are missing, so a low cloud could go unseen."),("shared-hours",(),0,"The hours that count, 10:00 to 16:00, are over there.")):
+    # One reason for every row: the stations fail on a morning there, and the hours that count are over where the drop zones are. A station counts for today only.
+    hour = datetime.now(timezone.utc).hour
+    for name,broken,there,want in (("shared-stations",("/data",),8,"The reports of weather stations nearby are missing, so a low cloud could go unseen."),("shared-hours",(),18,"The hours that count, 10:00 to 16:00, are over there.")):
+        ahead = (there-hour+11)%24-11; east = 15*ahead-.3; calm = [dict(name=f"Example Calm {n}",dzId=900100+n,lat=12.5+n/10,lon=east) for n in range(3)]
         with fetching(source,broken) as url:
-            bring(url,dict(homeLat=12.4,homeLon=east),calm); page = b.new_page(viewport=dict(width=390,height=844),timezone_id=f"Etc/GMT{-ahead:+d}"); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url); section(page,"Apps","Burble"); comes(lambda:title(page) not in ("Asking for the weather","No weather yet"),True); choose(page,"Day").select_option(index=day)
+            bring(url,dict(homeLat=12.4,homeLon=east),calm); page = b.new_page(viewport=dict(width=390,height=844),timezone_id=f"Etc/GMT{-ahead:+d}"); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url); section(page,"Apps","Burble"); comes(lambda:title(page) not in ("Asking for the weather","No weather yet"),True); choose(page,"Day").select_option(index=0)
             seen = text(page); expect(words(page)==["Not known"]*3 and seen.count(want)==1 and "Not known for every drop zone listed. "+want in seen,f"DZVIEW-3 {name}: {seen}"); row(page,"Example Calm 1").locator("summary").click(); expect(want in row(page,"Example Calm 1").inner_text(),f"DZVIEW-3 {name} in the row: "+row(page,"Example Calm 1").inner_text()); every(page,name); page.close()
     for name,broken,want in (("stations",("/data",),"Part of the weather is missing"),("forecast",("/v1",),"No forecast came"),("both",("/",),"Neither weather service answered")):
         with fetching(source,broken) as url:
             bring(url); page = fresh(url); section(page,"Apps","Burble"); comes(lambda:title(page),want); tomorrow(page); seen = text(page)
-            expect(title(page)==want and "refused with status 503" in seen and not GOOD.search(seen) and len(lines(page))==5,f"DZVIEW-5 {name} fails: "+seen); expect(set(words(page))<={"Not known","No-Go"} and (name!="stations" or "a low cloud could go unseen" in seen),f"DZVIEW-3 {name} fails: {words(page)}")
+            expect(title(page)==want and "refused with status 503" in seen and (name=="stations" or not GOOD.search(seen)) and len(lines(page))==5,f"DZVIEW-5 {name} fails: "+seen); expect(name=="stations" and "Excellent · 100" in words(page) and "a low cloud could go unseen" not in seen or name!="stations" and set(words(page))<={"Not known","No-Go"},f"DZVIEW-3 {name} fails: {words(page)}")      # tomorrow goes by its forecast
             expect(name=="forecast" or "Stations left out\nnot known" in seen,f"DZVIEW-4 {name}: stations left out"); every(page,"failed-"+name); page.close()
     expect(not any(w in m for m in logged for w in ("Example","12.34")),f"DZVIEW-7 the console: {logged}"); expect(not errors,str(errors))
 fake.shutdown()

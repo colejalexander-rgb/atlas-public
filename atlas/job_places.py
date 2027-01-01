@@ -23,7 +23,7 @@ NOBODY = {"greenhouse":{"embed"},"workable":{"j","api"},"smartrecruiters":{"ni",
 def by_name(u):
     """An employer at a site that knows it by a short name."""
     parts,site = [p for p in u.path.split("/") if p],SHORT.get(u.hostname)
-    if parts and re.fullmatch(r"[a-z]{2}(-[A-Z]{2})?",parts[0]) and site=="rippling": parts = parts[1:]      # a language
+    if parts and re.fullmatch(r"[a-z]{2}(-[A-Z]{2})?",parts[0]) and site=="rippling" and ("-" in parts[0] or parts[1:2] not in ([],["jobs"])): parts = parts[1:]      # a language, and not an employer of two letters
     if site=="neogov": parts = parts[1:] if parts[:1]==["careers"] else []
     if site=="greenhouse" and parts[:1]==["embed"]: parts = urllib.parse.parse_qs(u.query).get("for",[])[:1]
     if not site or not parts or parts[0].lower() in NOBODY.get(site,()) or not re.fullmatch(sources.SLUG,parts[0]): return None

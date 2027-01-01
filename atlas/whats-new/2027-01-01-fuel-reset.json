@@ -1,0 +1,1 @@
+{"title": "The fuel gauge keeps showing when the week resets", "text": "An hour after a reading the gauge said that the reset was unknown. It now keeps showing the day and time, and still waits for a new reading before agents may start."}
