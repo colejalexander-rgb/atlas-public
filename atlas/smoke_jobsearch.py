@@ -1,7 +1,7 @@
 """JOB-05 and JOB-06 in Chromium: find a posting, read it, page through the list, decide about it and undo that, and lose the connection in between. Every record is made up."""
 import json, sys, tempfile, urllib.request
 import job_records
-from browser_case import TOKEN, all_jobs, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, all_jobs, browser, caught, comes, looks, picture, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -66,6 +66,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # LIST-6. The connection drops, then comes back.
     page.route("**/v1/job-search/**",lambda r:r.abort()); hunt.get_by_label("Title, employer or place").fill("gardener"); said("Not updated. This was read at"); expect(rows()==1 and hunt.get_by_label("Title, employer or place").input_value()=="gardener","LIST-6 a lost connection empties the page"); hunt.locator(".post").click(); said("The posting could not be read. Atlas did not answer")
     page.unroute("**/v1/job-search/**"); hunt.locator(".posting").get_by_text("Try again").click(); said("What the posting said"); hunt.get_by_text("Back to the list").click(); hunt.get_by_text("Try again").click(); comes(lambda:"Not updated" in text(),False); expect("Not updated" not in text(),"LIST-6 coming back")
+    held = []; page.route("**/v1/job-search/find",lambda r:held.append(r)); page.evaluate("void loadHunt()"); caught(page,held,1); page.evaluate("window.was=hunt.data")      # an answer still on its way when the owner types
+    hunt.get_by_label("Title, employer or place").fill("Seed Packer 4"); page.evaluate("clearTimeout(hunt.parts.idle)")      # the new words are not asked for, so only the old answer can come
+    with page.expect_response("**/v1/job-search/find"): held[0].continue_()
+    page.wait_for_timeout(300); expect(page.evaluate("hunt.data===was"),"LIST-6 an answer to older words is drawn after newer ones are typed")
+    page.unroute("**/v1/job-search/find"); hunt.get_by_label("Title, employer or place").fill("gardener"); comes(rows,1)
     # A late answer to an older search does not replace a newer one.
     hunt.get_by_label("Your status").select_option(""); held = []; page.route("**/v1/job-search/find",lambda r:held.append(r) if not held else r.continue_()); hunt.get_by_label("Title, employer or place").fill("bulb"); page.wait_for_timeout(700); hunt.get_by_label("Title, employer or place").fill("Demo Nursery"); comes(first,"Seed Packer 93"); held[0].continue_(); page.wait_for_timeout(400); page.unroute("**/v1/job-search/find"); expect(first()=="Seed Packer 93","LIST-6 an old answer replaces a new one: "+first())
     hunt.locator(".post").click(); said("The older app saved no text for this posting."); expect(hunt.locator("a").get_attribute("href")=="http://jobs.example.invalid/93","LIST-2 an http link"); hunt.get_by_text("Back to the list").click()
