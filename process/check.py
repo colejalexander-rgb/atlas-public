@@ -105,7 +105,7 @@ SPECS = {
     'process/specs/INCOME-03.md': ('210b83bd4e8f', 'INCOME-03 v1', {'SHARE-1','SHARE-2','SHARE-3','SHARE-4','SHARE-5','SHARE-6'}),
     'process/specs/INCOME-04.md': ('03c204900f32', 'INCOME-04 v1', {'STORE-1','STORE-2','STORE-3','STORE-4','STORE-5','STORE-6','STORE-7'}),
     'process/specs/INCOME-05.md': ('970b98937c4a', 'INCOME-05 v1', {'AUCTION-1','AUCTION-2','AUCTION-3','AUCTION-4','AUCTION-5','AUCTION-6','AUCTION-7'}),
-    'process/specs/FOOD-01.md': ('a2164f5eacba', 'FOOD-01 v1', {'FOOD-1','FOOD-2','FOOD-3','FOOD-4','FOOD-5','FOOD-6','FOOD-7','FOOD-8','FOOD-9','FOOD-10','FOOD-11'}),
+    'process/specs/FOOD-01.md': ('7a430f4fbcf9', 'FOOD-01 v1', {'FOOD-1','FOOD-2','FOOD-3','FOOD-4','FOOD-5','FOOD-6','FOOD-7','FOOD-8','FOOD-9','FOOD-10','FOOD-11'}),
     'process/specs/INCOME-06.md': ('17305f0678db', 'INCOME-06 v1', {'EXP-1','EXP-2','EXP-3','EXP-4','EXP-5','EXP-6','EXP-7','EXP-8'}),
     'process/specs/ORBIT-01.md': ('4cd93c7a30b6', 'ORBIT-01 v1', {'ORB-1','ORB-2','ORB-3','ORB-4','ORB-5','ORB-6','ORB-7','ORB-8','ORB-9','ORB-10','ORB-11','ORB-12','ORB-13','ORB-14','ORB-15','ORB-16','ORB-17'}),
     'process/specs/PAGE-01.md': ('caba55c1e96b', 'PAGE-01 v1', {'REAL-1','REAL-2','REAL-3','REAL-4','REAL-5','REAL-6','REAL-7','REAL-8'}),
