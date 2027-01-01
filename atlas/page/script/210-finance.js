@@ -78,7 +78,7 @@ function finSilent(a){
 }
 function finDays(kept,span,now,old){
  const h=AtlasHistory.over(kept,span,now),of=c=>usd(c),between=g=>g.days===1?dayText(g.from):dayText(g.from)+' to '+dayText(g.to)
- const source='Each day keeps the last balance read from the bank. An account the bank did not answer for counts at its last known balance. Older days can come from the copy of the older app. Loans are not in it.'
+ const source='Each day keeps the last balance read from the bank, or typed by you for an account that the bank does not send. An account the bank did not answer for counts at its last known balance. Older days can come from the copy of the older app. Loans are not in it.'
  if(!h.latest)return [el('p',kept.length?'No balance was kept in these '+span+' days. The last one is from '+dayText(kept.at(-1)[0])+'.':'No daily balance is kept yet. The next bank update keeps the first.'),el('p',source)]
  const big=el('strong',of(h.latest.cents)),age=daysOld(h.latest.day);big.className='big'
  const moved=h.change===null?'Only one day is kept in this time, so no change is known':(h.change<0?'Down ':h.change>0?'Up ':'No change, ')+(h.change?of(Math.abs(h.change))+' ':'')+'from '+dayText(h.opening.day)+' to '+dayText(h.latest.day)
@@ -308,6 +308,7 @@ function finBalanceForm(key,text,label,{title,was,asOf,below,hint,change,done}){
   n.oninput=e=>{typed(e);if(draft.asOf===undefined&&day.value!==today)day.value=draft.asOf=today}
   return {after:[el('p',hint)],read(){
    const given=finNeed(n,'Balance'),minus=below&&/^[-\u2212]/.test(given),cents=finCents({value:minus?given.slice(1):given,focus:()=>n.focus()},'Balance')
+   if(!/\d/.test(given)||cents>1e9){n.focus();throw Error(cents>1e9?'Balance: enter at most 10,000,000.':'Balance: enter an amount such as 12.50.')}
    if(!parts.isRealDay(finNeed(day,'Day of this balance'))||day.value>today){day.focus();throw Error('Day of this balance: enter a day that is not in the future.')}
    return [{...change,cents:minus?0-cents:cents,asOf:day.value},'Saved. '+done]
   }}
@@ -316,14 +317,14 @@ function finBalanceForm(key,text,label,{title,was,asOf,below,hint,change,done}){
 const finMoney=v=>FinanceFigures.parts.isAmount(v)?FinanceFigures.parts.toNumber(v).toFixed(2):''
 // Only for an account that statements filled. The bank's next sync would take back a balance typed for one it feeds.
 function finTyped(a,name){
- const card=a.subtype==='credit_card',held=finMoney(a.ledger)
- return finBalanceForm('v'+a.id,'Change the balance','Change the balance of '+name,{title:card?'Owed, $':'Balance, $',was:card?held.replace('-',''):held,asOf:a.balanceAt||a.balanceDate,below:!card,change:{op:'balance',id:a.id},done:'The balance of “'+clipped(name)+'” was changed.',
-  hint:'The bank does not send this balance, so it stays as you type it until you change it again.'})
+ const card=a.subtype==='credit_card',held=finMoney(a.ledger),credit=card&&Number(held)>0
+ return finBalanceForm('v'+a.id,'Change the balance','Change the balance of '+name,{title:card?'Owed, $':'Balance, $',was:credit?'':card?held.replace('-',''):held,asOf:a.balanceAt||a.balanceDate,below:!card,change:{op:'balance',id:a.id},done:'The balance of “'+clipped(name)+'” was changed.',
+  hint:(credit?'This card holds a credit of '+dollars(Number(held))+', which Atlas counts as owed. Type 0 if nothing is owed. ':'')+'The bank does not send this balance, so it stays as you type it until you change it again.'})
 }
 function finRetirement(){
- const own={...fin.work.own?.profile,...finOwn('profile')},each=finValue(own.retirementPerPaycheck),has=!!own.retirementAsOf||!!finValue(own.retirementBalance)
+ const own={...fin.work.own?.profile,...finOwn('profile')},each=String(own.employerMatch||'').trim()?finValue(own.retirementPerPaycheck):0,has=!!own.retirementAsOf||!!finValue(own.retirementBalance)
  return finBalanceForm('retirement',has?'Change the retirement balance':'Add a retirement balance','',{title:'Retirement balance, $',was:has?finMoney(own.retirementBalance):'',asOf:own.retirementAsOf,change:{op:'retirement'},done:'The retirement balance was '+(has?'changed.':'added.'),
-  hint:each?'Atlas adds '+dollars(each)+' for each paycheck after that day.':'Nothing is added for the paychecks after that day, because no amount for each is set.'})
+  hint:each?'Atlas adds '+dollars(each)+' for each paycheck after that day.':'Nothing is added for the paychecks after that day, because the private settings lack an amount for each or the text that finds them.'})
 }
 // What is said about where the records come from follows the bank connection.
 function finCopy(){

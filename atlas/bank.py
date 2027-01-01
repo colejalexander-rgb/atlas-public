@@ -184,8 +184,8 @@ def clean(text,hide=()):
 def day(at): return datetime.fromtimestamp(at,timezone.utc).date()
 def today():
     """The owner's day as a sync counts it, or None without a bank."""
-    zone = load().get("zone")
-    return datetime.fromtimestamp(core.now(),ZoneInfo(zone)).date().isoformat() if zone else None
+    try: return datetime.fromtimestamp(core.now(),ZoneInfo(load()["zone"])).date().isoformat()
+    except (KeyError,TypeError,ValueError,OSError): return None
 def about(c): return c.execute("SELECT synced,reads FROM ledger_about").fetchone()
 def since(at):
     """The first day to ask for. All that can be had, if there is nothing yet that it has to join on to."""

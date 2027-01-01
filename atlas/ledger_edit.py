@@ -306,7 +306,7 @@ def retirement(files,given):
 def counted(files):
     """A day that a sync already kept shows the balances as they are now. Without one, the next sync brings them in."""
     data = files[shape.RECORDS]; day = bank.today(); kept = data.get("balanceSnapshots")
-    if day and isinstance(kept,list) and any(isinstance(s,dict) and s.get("date")==day for s in kept): bank_merge.snapshot(data,day)
+    if day and isinstance(kept,list) and all(isinstance(s,dict) for s in kept) and any(s.get("date")==day for s in kept): bank_merge.snapshot(data,day)
 OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel,balance=balance,retirement=retirement)
 
 class Undo(Request):
@@ -344,7 +344,7 @@ def change(req:Change,authorization:str|None=Header(None)):
         # An account keeps every place, so that undo can tell an account that was here from one that waited for a type.
         if given.op!="account": cells = differ
         for path,_,new in cells: write(files,path,new)
-        if what=="balance": counted(files)
+        if what in ("balance","account"): counted(files)
         store(c,files)
         c.execute("INSERT INTO ledger_changes(at,what,cells) VALUES(?,?,?)",(stamp(),what,shape.write(cells)))
         return dict(changed=1)
@@ -360,11 +360,11 @@ def undo(req:Undo,authorization:str|None=Header(None)):
         # The bank feeds the account since the balance was typed, so its own balance stays.
         if last[2]=="balance" and not typed(files,cells[0][0][2]): cells = []
         for path,was,_ in reversed(cells): write(files,path,was)
-        if last[2]=="balance": counted(files)
         # A first type for an account that waited: a sync may have made the account since, and it waits again.
         path,was,_ = cells[0] if cells else ([],[],[])
         if len(cells)==1 and path[:2]==[SETTINGS,"accountTypeOverrides"] and not was:
             for name,value in (("type","other"),("subtype","")): write(files,[shape.RECORDS,"accounts",path[2],name],[value])
+        if last[2] in ("balance","account"): counted(files)
         store(c,files)
         c.execute("UPDATE ledger_changes SET undone=? WHERE id=?",(stamp(),last[0]))
         return dict(undone=1)

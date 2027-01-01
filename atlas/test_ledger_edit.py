@@ -247,8 +247,13 @@ class Sync(BankCase):
         self.edit("balance",id="s",cents=51000,asOf="2026-01-02"); self.assertEqual([*before[:-1],[day,first+50000]],days()); self.assertEqual(510,self.files()[DATA]["balanceSnapshots"][-1]["savingsBalance"])
         self.assertTrue(self.sync()["last_try"]["ok"]); self.assertEqual((510,"2026-01-02"),tuple(self.files()[DATA]["accounts"]["s"][k] for k in ("ledger","balanceDate"))); self.assertEqual([day,first+50000],days()[-1])
         self.ok("owner","ledger/edit/undo",version=self.version()); self.assertEqual(before,days()); self.assertEqual("10.00",self.files()[DATA]["accounts"]["s"]["ledger"])
+        # The type of an account counts at once too.
+        self.edit("account",id="s",type="credit_card"); self.edit("balance",id="s",cents=2000,asOf="2026-01-02"); self.assertEqual([day,first-3000],days()[-1])
+        [self.ok("owner","ledger/edit/undo",version=self.version()) for _ in range(2)]; self.assertEqual(before,days())
         # On a day without a sync so far, the days before stay as Atlas kept them.
         self.clock += 86400; self.edit("balance",id="s",cents=51000,asOf="2026-01-02"); self.assertEqual(before,days())
+        # Without the bank the day is not known, and typing still works.
+        self.assertEqual(200,self.post("owner","bank/disconnect").status_code); self.edit("balance",id="s",cents=52000,asOf="2026-01-02"); self.assertEqual(before,days())
     def test_a_change_during_a_sync_stays(self):
         def while_asking(request): self.changes(leave=False); return __import__("httpx").Response(200,json=self.given_answer("-4.50","-12.00","-1.00"))
         self.given = while_asking

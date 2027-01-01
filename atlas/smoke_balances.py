@@ -15,7 +15,7 @@ def made_up():
     for month in ("09","10","11","12"): rows |= row("room"+month,f"2026-{month}-05","100.00","Paper room")
     room = dict(id="r",name="Room",amount=100,kind="housing",everyMonths=1,dueDay=5,decision="keep",match="paper room")
     return {"finance-data":dict(accounts=account("a","Everyday","700.00")|account("s",ODD,"150.00",subtype="savings",source="statements",balanceDate="2026-08-31")|
-            account("c","Old card","-40.00",type="credit",subtype="credit_card",source="statements",balanceDate="2026-08-31"),transactions=rows,lastSync="2026-12-30T12:00:00.000Z"),
+            account("c","Old card","-40.00",type="credit",subtype="credit_card",source="statements",balanceDate="2026-08-31")|account("z","Closed credit","0.50",type="credit",subtype="credit_card",source="statements",balanceDate="2026-08-31",closed=True)|account("y","Shut","0.50",source="statements",closed=True),transactions=rows,lastSync="2026-12-30T12:00:00.000Z"),
         "analysis-settings":dict(runway=dict(monthlyIncome=0,everydayMonthly=0,items=[room])),"budget-settings":dict()}
 
 def call(url,path,**body):
@@ -43,14 +43,17 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         more.fill(given); has(cash,*wants)
     expect(not asked and "62.5" not in page.evaluate("JSON.stringify([location.href,{...localStorage},{...sessionStorage},document.cookie])"),f"BALANCE-5 the income leaves the page: {asked}"); sizes("income",cash)
     # An account that statements filled, by keyboard. One that the bank feeds has no such button.
-    accounts = card("Accounts and cards"); expect(accounts.get_by_role("button",name="Change the balance of",exact=False).count()==2,"BALANCE-1 the buttons")
+    accounts = card("Accounts and cards"); expect(accounts.get_by_role("button",name="Change the balance of",exact=False).count()==4,"BALANCE-1 the buttons")
     opener = accounts.get_by_role("button",name="Change the balance of "+ODD,exact=True); opener.focus(); page.keyboard.press("Enter"); amount,day = form.get_by_label("Balance, $"),form.get_by_label("Day of this balance")
     expect((amount.input_value(),day.input_value())==("150.00","2026-08-31"),"BALANCE-1 what is held does not show"); amount.fill("1,150.00"); expect(day.input_value()=="2026-12-30","BALANCE-1 a new balance keeps its old day")
-    day.fill("2027-01-02"); form.get_by_role("button",name="Save").click(); has(form,"a day that is not in the future"); amount.fill("lots"); form.get_by_role("button",name="Save").click(); has(form,"enter an amount"); day.fill("2026-12-28"); amount.fill("1,150.00"); sizes("balance-form",form)
+    day.fill("2027-01-02"); form.get_by_role("button",name="Save").click(); has(form,"a day that is not in the future"); 
+    for bad,said in (("lots","enter an amount"),("$","enter an amount"),("-","enter an amount"),("99,999,999","at most 10,000,000")): amount.fill(bad); form.get_by_role("button",name="Save").click(); has(form,said)
+    expect(held()["finance-data"]["accounts"]["s"]["ledger"]=="150.00","BALANCE-1 no amount is stored as 0"); day.fill("2026-12-28"); amount.fill("1,150.00"); sizes("balance-form",form)
     amount.press("Enter"); saved("was changed."); has(worth,"$1,810.00"); has(accounts,"balance of Dec 28, 2026"); has(cash,"$1,810.00"); expect(more.input_value()=="62.5","BALANCE-5 a change clears what was typed")
     expect((held()["finance-data"]["accounts"]["s"]["ledger"],page.evaluate("document.activeElement.ariaLabel"))==(1150,"Change the balance of "+ODD),"BALANCE-1 stored, and where the focus goes")
     opener.click(); amount.fill("-20"); amount.press("Enter"); saved("was changed."); has(worth,"$640.00"); fin.get_by_role("button",name="Undo the last change, to a balance").click(); saved("Undone."); has(worth,"$1,810.00")
     accounts.get_by_role("button",name="Change the balance of Old card").click(); owed = form.get_by_label("Owed, $"); expect(owed.input_value()=="40.00","BALANCE-1 what is owed"); owed.fill("-5"); owed.press("Enter"); has(form,"enter an amount"); owed.fill("60"); owed.press("Enter"); saved("was changed."); has(worth,"$1,790.00"); expect(held()["finance-data"]["accounts"]["c"]["ledger"]==-60,"BALANCE-1 a debt is stored as the bank gives it")
+    accounts.get_by_role("button",name="Change the balance of Closed credit").click(); expect(owed.input_value()=="","BALANCE-1 a credit shows as owed"); has(form,"holds a credit of $0.50"); form.get_by_role("button",name="Cancel").click()
     # Retirement, where there may be a balance from the private settings already.
     name = worth.get_by_role("button",name="retirement balance",exact=False); name.click(); pot = form.get_by_label("Retirement balance, $"); pot.fill("10000"); expect(day.input_value()=="2026-12-30","BALANCE-2 the day"); sizes("retirement-form",worth)
     pot.press("Enter"); saved("The retirement balance was"); has(worth,"Retirement, estimated","$10,000.00","$11,790.00"); profile = held()["analysis-settings"]["profile"]; expect((profile["retirementBalance"],profile["retirementAsOf"])==(10000,"2026-12-30"),str(profile))
