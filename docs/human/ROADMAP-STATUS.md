@@ -1,6 +1,6 @@
 # Roadmap
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 What comes next, in the order that matters. The state of each feature is in [STATUS.md](../ai/STATUS.md), which is built from the specs. This page repeats none of it.
 
@@ -12,7 +12,7 @@ The [goals](GOALS.md) say what Atlas is for and when it is finished. These seven
 |---|---|
 | 1. Safe to rely on | Atlas has been rebuilt in a clean place from the copy away from the computer alone, and counts and Finance totals match. A late or failed backup shows a warning. After a night with the computer off, every missed job has caught up within an hour. Sleep and wake have been tried |
 | 2. Useful every day | Job Search and Finance have replaced the older apps for one normal week, and the owner has accepted them. Balances are right. Atlas finds postings itself and misses nothing wanted that the older app found. Practice screens are hidden, Apps is on the phone's bottom bar and the guides are correct |
-| 3. Tells you when something breaks | Status and Services show the computer, the backup, the bank sync and job fetching, with history. Stopping one on purpose brings a phone alert within 15 minutes. A check from outside covers the computer going off, and stays quiet about a normal night |
+| 3. Tells you when something breaks | Status shows the computer, the backup, the bank sync and job fetching, with history. Stopping one on purpose brings a phone alert within 15 minutes. A check from outside covers the computer going off, and stays quiet about a normal night |
 | 4. Older apps retired | Every older app is marked moved, replaced or dropped. Job Search goes through the whole change first, with a rehearsed way back. Burble's load boards and job scores are in Atlas, or the owner does not need them. Nothing in use runs from a disk that has not passed its health check |
 | 5. Agents do real work | One job by a real AI ends in a change the owner would accept. Then a week of daily jobs stays inside the share that was set, and the stop button is tested. Then the share grows until little of the week goes unused |
 | 6. Home and network | One lamp works from Atlas, and from its wall switch when the computer is off. Ad blocking runs on one device, then the rest, and the internet never depends on the desktop |

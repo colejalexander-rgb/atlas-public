@@ -88,6 +88,7 @@ KEEP = dict(
     alerts="Closed by the first check, as the readings behind them are gone",
     notices="Dated history of what was told",
     metric_hours="Dated hourly history",
+    metric_slots="Dated five-minute history",
     radio_events="Dated history. An alert carries its own end time",
     dns_rules="The owner's simulated lists. They are settings, not a timed permission",
     dns_days="Dated daily history of home DNS",
