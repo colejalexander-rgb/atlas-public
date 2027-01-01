@@ -30,7 +30,7 @@ def line(text):
     return text
 def place(path):
     p = PurePosixPath(path)
-    if p.is_absolute() or "\\" in path or ".." in p.parts or str(p)!=path: raise ValueError("Name a file of Atlas, such as atlas/job_list.py")
+    if not path.isprintable() or p.is_absolute() or "\\" in path or ".." in p.parts or str(p)!=path: raise ValueError("Name a file of Atlas, such as atlas/job_list.py")
     return path
 Text = Annotated[str,Field(min_length=1,max_length=600),AfterValidator(line)]
 File = Annotated[str,Field(min_length=1,max_length=200),AfterValidator(place)]

@@ -23,7 +23,7 @@ class Notes(ApiCase):
         self.assertEqual("checked",self.ok("owner",f"app-notes/line/{n['id']}/check",revision=n["revision"])["state"]); self.assertNotIn("unchecked",self.told())
         self.file.unlink(); self.assertEqual("unchecked",self.see()[0]["state"])
     def test_only_a_file_of_atlas_can_be_a_source(self):
-        for file in ("../outside","/etc/hostname","atlas/../../outside","atlas\\garden.py","atlas/none.py"): self.refused(422,"owner","app-notes/job-search",part="map",text="x",file=file)
+        for file in ("../outside","/etc/hostname","atlas/../../outside","atlas\\garden.py","atlas/none.py","atlas/\0garden.py"): self.refused(422,"owner","app-notes/job-search",part="map",text="x",file=file)
         self.assertEqual([],self.see())
     def test_private_words_and_secrets_are_refused_and_never_handed_on(self):
         self.refused(422,"owner","app-notes/job-search",part="said",text="I applied at Zebracorp")
