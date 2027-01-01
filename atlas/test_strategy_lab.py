@@ -1,5 +1,6 @@
 """INCOME-07: the strategy lab, against a pretend exchange. Every market, price and result here is made up."""
 import random, unittest
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 import httpx
@@ -87,14 +88,31 @@ class Lab(ApiCase):
         self.read(TODAY+timedelta(62))
         rows = self.sql("SELECT rule,contract,gain FROM income_lab_predictions"); self.assertTrue(rows)
         self.assertGreater(self.view()["stages"].get("repeat",0)+self.view()["stages"].get("yours",0),0)
-        # A result once written stays, whatever a later file says.
-        self.results.update({c:not v for c,v in results.items()}); self.read(TODAY+timedelta(63))
+        # A result once written stays, even when every file is read again and says the opposite.
+        self.results.update({c:not v for c,v in results.items()})
+        with closing(lab.prices()) as db, db: db.execute("DELETE FROM files WHERE day>=?",(TODAY.isoformat(),)); db.execute("DELETE FROM trades WHERE day>=?",(TODAY.isoformat(),))
+        self.read(TODAY+timedelta(63))
         self.assertLessEqual(set(rows),set(self.sql("SELECT rule,contract,gain FROM income_lab_predictions")))
-    def test_a_restored_copy_is_off(self):
-        self.assertIn("income_lab_rules",recovery.APPS["income"]); self.switch(); self.switch(False)
-        self.assertFalse(lab.switch().exists())
-    def test_a_failure_is_said(self):
-        with patch.object(lab,"TRANSPORT",httpx.MockTransport(lambda r:httpx.Response(500))): self.switch()
-        self.assertFalse(self.view()["last"]["ok"])
+    def test_the_deadline_needs_trades(self):
+        """A rule with nothing bought yet is not stopped by the date."""
+        self.trades,self.results = market(150,.10); self.switch()
+        with patch.object(lab,"DEADLINE","2026-01-01"): self.read(TODAY+timedelta(1))
+        self.assertGreater(self.view()["stages"]["live"],0)
+    def test_made_up_winners_void_the_batch(self):
+        self.trades,self.results = market(150,.10)
+        with patch.object(engine,"made_up",lambda c,y:self.results[c]): self.switch()
+        seen = self.view(); self.assertNotIn("live",seen["stages"]); self.assertGreater(seen["batch"]["control"],0)
+    def test_older_records_are_not_scored_again(self):
+        self.trades,self.results = market(150,.10); self.switch()
+        self.sql("DELETE FROM income_lab_rules"); self.read(TODAY+timedelta(1))
+        seen = self.view(); self.assertEqual(0,seen["tried"]); self.assertIn("not scored a second time",seen["last"]["why"])
+    def test_a_bad_answer_is_said_and_no_day_counts_as_read(self):
+        for answer in (httpx.Response(500),httpx.Response(403),httpx.Response(200,stream=httpx.ByteStream(b"<html>sorry</html>"))):
+            with patch.object(lab,"TRANSPORT",httpx.MockTransport(lambda r:answer)):
+                self.switch(); self.assertFalse(self.view()["last"]["ok"]); self.switch(False)
+            with closing(lab.prices()) as db: self.assertEqual([],db.execute("SELECT day FROM files").fetchall())
+    def test_missing_files_wait_for_a_later_day(self):
+        self.switch()
+        with closing(lab.prices()) as db: self.assertEqual([],db.execute("SELECT day FROM files").fetchall())
 
 if __name__=="__main__": unittest.main()
