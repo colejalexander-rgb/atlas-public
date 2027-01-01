@@ -207,6 +207,11 @@ class Gate:
     eligible:bool=False       # fails nothing, or only what a slider can change: pay, years, age, drive, a senior title
     senior:bool=False
 
+RULES = (("title not","family"),("title excluded","title"),("posted over","old"),("pay tops out","pay"),("asks for","years"),("requires a license","license"))
+def rule_of(reason,place):
+    """Which rule a dropped posting failed, from the reason decide() gave for it (JOB-27)."""
+    if reason.startswith("location: "): return "place" if place.bucket!="local_reject" else "town" if place.minutes is None else "drive"
+    return next((rule for start,rule in RULES if reason.startswith(start)),"watch")      # what is left is the employer to watch for
 CUT = "text was cut, read the original"
 def gate(job,s,place,now,similarity=None,wide=False):
     """The decision. When part of the text was left out, it might have said otherwise: the posting is kept, with the label first."""
