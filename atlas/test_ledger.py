@@ -1,4 +1,4 @@
-"""FIN-01: the older finance app's records are kept exactly. Everything here is made up. finance/older-records.json was
+"""FIN-01: the older finance app's records are kept exactly. Everything here is made up. apps/finance/older-records.json was
 written by that app's own code on made-up input."""
 import copy, json, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
@@ -7,7 +7,7 @@ from api_case import ApiCase, lasting
 import app, ledger, recovery
 import ledger_shape as shape
 
-FILE = Path(__file__).parent.parent/"finance/older-records.json"
+FILE = Path(__file__).parent.parent/"apps/finance/older-records.json"
 RAW = json.loads(FILE.read_text(encoding="utf-8")) if FILE.is_file() else None
 OLDER = RAW and shape.leave_out(RAW)[0]      # as the import sends it
 ANALYSIS = os.environ.get("ATLAS_OLDER_ANALYSIS")   # read here, because a test starts without Atlas settings
@@ -106,7 +106,7 @@ class Shape(unittest.TestCase):
             b = copy.deepcopy(a); change(b); self.assertIn(words,shape.differences(a,b))
         self.assertEqual([],shape.differences(a,copy.deepcopy(a)))
 
-@unittest.skipUnless(OLDER,"needs finance/older-records.json, which the image leaves out")
+@unittest.skipUnless(OLDER,"needs apps/finance/older-records.json, which the image leaves out")
 class Kept(ApiCase):
     def bring(self,files=OLDER,**more): return self.ok("owner","ledger/import",records=shape.write(files),**more)
     def back(self): return json.loads(self.get("owner","ledger/records")["records"])

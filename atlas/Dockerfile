@@ -4,7 +4,7 @@
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS lines
 ARG GET_GIT="apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=20 update && apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=20 install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*"
 RUN mkdir /out && (timeout 120 sh -c "$GET_GIT" || echo "Git not installed. Counting will try again")
-RUN --mount=type=bind,target=/src (command -v git || timeout 120 sh -c "$GET_GIT") && cd /src && python -B process/loc.py HEAD /out/loc.json || echo "Lines of code not counted here"
+RUN --mount=type=bind,target=/src (command -v git || timeout 120 sh -c "$GET_GIT") && cd /src && python -B tools/loc.py HEAD /out/loc.json || echo "Lines of code not counted here"
 
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 WORKDIR /srv/atlas
@@ -18,13 +18,13 @@ COPY atlas/box-claude ./box-claude
 COPY --from=lines /out/ ./
 COPY atlas/adapters ./adapters
 COPY atlas/page ./page
-COPY bridge/bridge.py bridge/sample-GigCheck-shifts.csv /srv/bridge/
-COPY finance/finance.py finance/bills.py finance/figures.js finance/plan.js finance/pace.js finance/loans.js finance/subscriptions.js /srv/finance/
-COPY gigcheck/core.js /srv/gigcheck/
-COPY burble/weather.js /srv/burble/
-COPY sdr/sdr.py /srv/sdr/
-COPY media/media.py /srv/media/
-COPY experiments/lab.py experiments/shared.py experiments/register.json /srv/experiments/
+COPY apps/bridge/bridge.py apps/bridge/sample-GigCheck-shifts.csv /srv/apps/bridge/
+COPY apps/finance/finance.py apps/finance/bills.py apps/finance/figures.js apps/finance/plan.js apps/finance/pace.js apps/finance/loans.js apps/finance/subscriptions.js /srv/apps/finance/
+COPY apps/gigcheck/core.js /srv/apps/gigcheck/
+COPY apps/burble/weather.js /srv/apps/burble/
+COPY apps/sdr/sdr.py /srv/apps/sdr/
+COPY apps/media/media.py /srv/apps/media/
+COPY apps/experiments/lab.py apps/experiments/shared.py apps/experiments/register.json /srv/apps/experiments/
 USER 10001
 ENV ATLAS_DB=/state/atlas.db
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health',timeout=3).close()"

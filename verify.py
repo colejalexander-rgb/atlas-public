@@ -32,39 +32,39 @@ NO_BROWSER = [
 SAFARI = "smoke_safari.py"   # Needs WebKit instead of Chromium.
 def browser_gates(): return [script("atlas",n) for n in names("atlas","smoke_*.py") if n not in NO_BROWSER and n!=SAFARI]
 gates = [
-    ("process", unit),
+    ("tools", unit),
     *atlas,
     *((*g,{"ATLAS_TS_HOST":"atlas.example.ts.net"}) for g in atlas),
     *(script("atlas",n) for n in NO_BROWSER),
     script("atlas","acceptance.py"),
     *(node("atlas",n) for n in names("atlas","test_*.*js")),
-    script("host-readiness","static_validate.py"),
-    ("jobs", unit),
-    ("experiments", unit),
-    node("gigcheck","test.js"),
-    node("burble","test.js"),
-    ("finance", unit),
-    script("finance","demo.py"),
-    *(node("finance",n) for n in names("finance","test_*.*js")),
-    ("bridge", unit),
-    script("home","validate.py"),
-    ("home", unit),
-    ("network", unit),
-    node("monitoring","--test","test.mjs"),
-    ("monitoring", unit),
-    ("sdr", unit),
-    ("media", unit),
-    ("parked", unit),
+    script("install/host-readiness","static_validate.py"),
+    ("apps/jobs", unit),
+    ("apps/experiments", unit),
+    node("apps/gigcheck","test.js"),
+    node("apps/burble","test.js"),
+    ("apps/finance", unit),
+    script("apps/finance","demo.py"),
+    *(node("apps/finance",n) for n in names("apps/finance","test_*.*js")),
+    ("apps/bridge", unit),
+    script("home/home-assistant","validate.py"),
+    ("home/home-assistant", unit),
+    ("home/network", unit),
+    node("home/monitoring","--test","test.mjs"),
+    ("home/monitoring", unit),
+    ("apps/sdr", unit),
+    ("apps/media", unit),
+    ("apps/parked", unit),
     ("linux", unit+["test_backup"]),
     ("linux", unit+[n for n in modules("linux") if n!="test_backup"]),
-    ("migration", unit),
+    ("tools/migration", unit),
     ("install", unit),
-    ("template", unit),
+    ("tools/template", unit),
 ]
 # About how many seconds the slow ones take at GitHub, only to share the work out evenly. A wrong number costs time, not coverage.
 SECONDS = {
     "install":60,
-    "jobs":18,
+    "apps/jobs":18,
     "smoke_agents.py":9,
     "smoke_balance.py":8,
     "smoke_browser.py":13,
@@ -104,7 +104,7 @@ SECONDS = {
 }
 def seconds(gate): return SECONDS.get(gate[0]) or sum(SECONDS.get(word,2 if word.startswith("test_") else 0) for word in gate[1]) or 5
 # These compare a page of docs with the code.
-NEED_DOCS = ("process","template","home","network","install","host-readiness","finance")
+NEED_DOCS = ("tools","tools/template","home/home-assistant","home/network","install","install/host-readiness","apps/finance")
 def share(gates,part,parts):
     """One computer's share of the gates, slowest first. Together the shares hold every gate once."""
     shares = [[] for _ in range(parts)]
@@ -119,7 +119,7 @@ if __name__ == "__main__":
     part,parts = map(int,chosen.part.split("/"))
     if not 1<=part<=parts: parser.error("--part counts from 1, such as 2/3")
     sys.stdout.reconfigure(errors="replace")   # A Windows console cannot show every character the gates print.
-    folders = sorted({g[0] for g in gates})   # All of them: Atlas reads files in other folders.
+    folders = sorted({g[0].split("/")[0] for g in gates})   # All of them: Atlas reads files in other folders.
     if chosen.browser_only: gates = []
     if chosen.browser or chosen.browser_only:
         gates += browser_gates()
@@ -127,7 +127,7 @@ if __name__ == "__main__":
         if os.environ.get("WEBKIT_PATH"): gates.append(script("atlas",SAFARI))
         else: print("Left out: the pages in Safari's engine. Set WEBKIT_PATH to WebKit's pw_run.sh to run them.")
     if twice := {str(g) for g in gates if gates.count(g)>1}: sys.exit(f"These checks are listed twice: {sorted(twice)}")
-    sys.path.insert(0,str(root/"process"))
+    sys.path.insert(0,str(root/"tools"))
     from copies import differences
     if drift := differences(): sys.exit("Copied files need attention:\n"+"\n".join(drift))
     from private import found, private_words
@@ -154,9 +154,9 @@ if __name__ == "__main__":
             env = {k:os.environ[k] for k in ("PATH","SYSTEMROOT","PATHEXT","LD_LIBRARY_PATH","LANG","CHROMIUM_PATH","WEBKIT_PATH") if k in os.environ}
             env.update(HOME=tmp,USERPROFILE=tmp,TMPDIR=tmp,TEMP=tmp,TMP=tmp,PYTHONDONTWRITEBYTECODE="1",NO_PROXY="127.0.0.1,localhost")
             shutil.copy(root/"compose.yaml",tmp)
-            if folder == "process":
+            if folder == "tools":
                 for doc in ("README.md", "verify.py", ".dockerignore", ".gitattributes"): shutil.copy(root/doc, tmp)
-            if folder == "template":   # A new project takes these from Atlas.
+            if folder == "tools/template":   # A new project takes these from Atlas.
                 shutil.copy(root/".gitattributes",tmp)
                 shutil.copytree(root/".github",Path(tmp)/".github")
             if folder in NEED_DOCS: shutil.copytree(root/"docs",Path(tmp)/"docs",ignore=skip)

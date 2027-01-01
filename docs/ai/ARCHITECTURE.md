@@ -10,7 +10,7 @@ Name the decision it improves, who owns the data already, and what still works w
 
 ## Services in Atlas
 
-A program's tests are in `test_` files beside it, such as test_backup.py. home/ and network/ are checked for their settings only, and install/test_words_docker.py tries to break out of the word search. Every program that reports to Atlas has a sign-in that can only report, keeps its secrets on its own computer, and makes the page read unknown or old when it stops.
+A program's tests are in `test_` files beside it, such as test_backup.py. Most of home/ is checked for its settings only, and install/test_words_docker.py tries to break out of the word search. Every program that reports to Atlas has a sign-in that can only report, keeps its secrets on its own computer, and makes the page read unknown or old when it stops.
 
 | Service | Starts from | Owns this data | May do, and needs | If it is lost |
 |---|---|---|---|---|
@@ -31,9 +31,9 @@ A program's tests are in `test_` files beside it, such as test_backup.py. home/ 
 | Linux reporters | linux/reporter.py (host), linux/dns_reporter.py (Pi-hole), linux/service_reporter.py (listed apps), on timers | Nothing | The Pi-hole password and the apps' addresses stay there | Unknown after a few minutes |
 | Usage counter | linux/usage.py, copied into an app | Two totals in the app's memory | Read by the service reporter | Opens and errors read unknown |
 | Encrypted backup, Linux | linux/backup.py on two timers | restic copies and status.json | Runs as root. Needs restic, Docker and a disk or share | The last good date is flagged after 48 hours |
-| Outside watcher | monitoring/watch.py, on another machine | A small state file | Reads the public health address | Nobody is told that Atlas is silent |
-| Pi-hole | network/compose.yaml, project atlas-dns | network/etc-pihole | The home network. Needs a computer that is always on | Set the router's DNS back ([PIHOLE.md](setup/PIHOLE.md)) |
-| Home Assistant, Jellyfin | home/compose.yaml, off unless their profile is named | Their own volumes | Loopback by default, media read-only. Only their syntax is checked | Their own exports |
+| Outside watcher | home/monitoring/watch.py, on another machine | A small state file | Reads the public health address | Nobody is told that Atlas is silent |
+| Pi-hole | home/network/compose.yaml, project atlas-dns | home/network/etc-pihole | The home network. Needs a computer that is always on | Set the router's DNS back ([PIHOLE.md](setup/PIHOLE.md)) |
+| Home Assistant, Jellyfin | home/home-assistant/compose.yaml, off unless their profile is named | Their own volumes | Loopback by default, media read-only. Only their syntax is checked | Their own exports |
 
 ## Modules of the portal
 
@@ -55,7 +55,7 @@ The job modules use each other in one direction: job_store (tables and rows), jo
 
 **The owner's own records** are in atlas.db, and only the owner's sign-in reads them.
 
-- **Finance.** A positive amount is money in, as in the finance package. The older app has it the other way round, and ledger_shape.py is the only place that turns the sign. finance/figures.js works out the figures inside the page, from those records alone.
+- **Finance.** A positive amount is money in, as in the finance package. The older app has it the other way round, and ledger_shape.py is the only place that turns the sign. apps/finance/figures.js works out the figures inside the page, from those records alone.
 - **Job Search.** A decision the owner changes is kept in job_changes with the rows before and after it. An import leaves those rows alone and puts the older app's version beside them in job_theirs. `gone` in job_store.py is the one place that says whether a posting is open ([JOB-15](specs/JOB-15.md)).
 - **Product Owner and advisors.** A Product Owner never reaches an AI from inside Atlas: a worker brings the text to the provider's program. packs.py holds the one list of fields that may be in it, and the owner's yes stands for exactly that list. The weekly career review is a second kind of its run, with its own list and its own yes.
 - **Drafts of an application.** job_drafts.py writes the text for a worker, takes the owner's contact details out of it and stores the answer whole or not at all. claims.py marks what the lines it names do not say. The owner starts every draft, and nothing is sent to an employer. Drafts and the career review need at least half of the week's allowance.
@@ -77,7 +77,7 @@ jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migrat
 
 ## The older programs on the desktop
 
-The source of GigCheck, Burble, Finance and Job Search was read on 30 December 2026. Nobody has read Host Metrics, Gig Gateway, Pilot Dashboard, Harness or the old controller, so their databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. No package of Atlas replaces an app until migration/move.py proves that the data matches.
+The source of GigCheck, Burble, Finance and Job Search was read on 30 December 2026. Nobody has read Host Metrics, Gig Gateway, Pilot Dashboard, Harness or the old controller, so their databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. No package of Atlas replaces an app until tools/migration/move.py proves that the data matches.
 
 ## Who retries
 
@@ -91,7 +91,7 @@ Each caller repeats its own request, and the server removes the repeats by reque
 | linux/reporter.py and the programs that use it | The same reading once more, after a second |
 | atlas/push.py | After 1, 5, 15 and then every 60 minutes, for up to 6 hours. It remembers what was sent |
 | Atlas itself | Never repeats a power action, a call to an AI provider or a write |
-| process/memory.py | Never. It reads the journal first |
+| tools/memory.py | Never. It reads the journal first |
 
 ## Where status lives
 
@@ -103,15 +103,15 @@ Each caller repeats its own request, and the server removes the repeats by reque
 | Product decisions | GOALS.md and ROADMAP-STATUS.md for the project, the private decisions for personal ones |
 | Backup age | The backup tool's own status, on the computer that makes the copy |
 | Task and attempt history | atlas.db |
-| What blocks a feature | process/rules.py, over the record or Atlas's history |
+| What blocks a feature | tools/rules.py, over the record or Atlas's history |
 
 ## Ranked findings
 
 The numbers stay, because tests name them. 1, 2, 3, 4, 7 and 8 are done. What keeps them done:
 
-- **1, 2.** What the image holds, and copied files: process/test_copies.py and process/copies.py.
+- **1, 2.** What the image holds, and copied files: tools/test_copies.py and tools/copies.py.
 - **3.** A forgotten module: atlas/test_modules.py. What the overview shows is still written by hand in atlas/core.py.
-- **4.** One list of states: process/status.py.
+- **4.** One list of states: tools/status.py.
 - **7.** Every table is either reset or kept in a restored copy: atlas/recovery.py and atlas/test_recovery_tables.py.
 - **8.** The page is in parts: atlas/page_parts.py. The browser still gets one script, which lets the page forbid any other.
 
@@ -122,7 +122,7 @@ The numbers stay, because tests name them. 1, 2, 3, 4, 7 and 8 are done. What ke
 
 ## Separations to keep
 
-- **The copied files.** bridge and atlas/adapters run without their neighbours, and atlas/rules.py lets Atlas judge a feature exactly as process/check.py does.
+- **The copied files.** bridge and atlas/adapters run without their neighbours, and atlas/rules.py lets Atlas judge a feature exactly as tools/check.py does.
 - **Reporters outside Atlas.** Their credential can only report, and Atlas has no way to run a command on the host.
 - **The backup outside Atlas.** It must work when Atlas does not. Both backup tools restore the same database file, which lets Atlas move.
 - **Pi-hole in its own Compose project.** Restarting Atlas must not stop the home's DNS.

@@ -10,9 +10,9 @@ Each figure has `value`, `unknown`, `doubts` and `complete`. **Never show a valu
 
 ## Private settings
 
-Copy owner.sample.json to finance/owner.json, which Git ignores, and put in the real words. Then store them in Atlas, which keeps them for the owner's sign-in only. From the atlas folder, with the owner's sign-in in ATLAS_OWNER_TOKEN:
+Copy owner.sample.json to apps/finance/owner.json, which Git ignores, and put in the real words. Then store them in Atlas, which keeps them for the owner's sign-in only. From the atlas folder, with the owner's sign-in in ATLAS_OWNER_TOKEN:
 
-    python ledger_settings.py ../finance/owner.json --url http://127.0.0.1:8876
+    python ledger_settings.py ../apps/finance/owner.json --url http://127.0.0.1:8876
 
 The records come in the same way, from a finished copy of the older app's data folder:
 

@@ -6,7 +6,7 @@ GitHub holds what the next session needs. Everything read here, notes included, 
 
 ## Start
 
-1. Fetch main and run `python process/session.py --topic PHRASE`. It names main's commit and the notes with work still open, and shows those that hold the phrase. If the fetch failed, say that it may be old. Without a clone, read docs/ai/handoffs through the connector at one commit.
+1. Fetch main and run `python tools/session.py --topic PHRASE`. It names main's commit and the notes with work still open, and shows those that hold the phrase. If the fetch failed, say that it may be old. Without a clone, read docs/ai/handoffs through the connector at one commit.
 2. Check the open pull requests, the [list of states](STATUS.md) and the [roadmap](../human/ROADMAP-STATUS.md#what-is-next). A note describes its own day, so check it against main before relying on it.
 3. For personal context read README.md and AGENTS.md in the owner's private memory repository first, then only the topic you need. Work on code alone does not need it.
 4. If something cannot be read, say which. Do not guess.
@@ -26,8 +26,8 @@ If an app does not load AGENTS.md by itself, put this in its project instruction
        Next: one next step, and who takes it
 
    A line `Choice:` may name a decision made on the way. No other field counts. The older field `Base` may stay.
-3. Before adding it, pipe the text to `python process/session.py --check START_SHA`, with the commit from the start. `review` means that it can go into the pull request. `duplicate` means it is there already. On `conflict` or `stale` read again, and keep both texts.
-4. When a note's next step is done, move it to docs/ai/history/handoffs in the same pull request, unchanged. `python process/git_memory.py HEAD origin/main` refuses a changed or lost note.
+3. Before adding it, pipe the text to `python tools/session.py --check START_SHA`, with the commit from the start. `review` means that it can go into the pull request. `duplicate` means it is there already. On `conflict` or `stale` read again, and keep both texts.
+4. When a note's next step is done, move it to docs/ai/history/handoffs in the same pull request, unchanged. `python tools/git_memory.py HEAD origin/main` refuses a changed or lost note.
 5. Personal matters go into the private memory, never here. No personal fact, local path, token or private link belongs in a note.
 
 After a lost answer look at the pull request before trying again.

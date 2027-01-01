@@ -36,4 +36,4 @@ Kept and tested. The owner decided on 30 December 2026 to change no scoring rule
 
 The page links to the provider's own board, built from the drop zone's number. Atlas asks the provider nothing ([BURBLE-04](../specs/BURBLE-04.md) says why there is no frame or proxy).
 
-The home position, boards, hidden and corrected drop zones and wishes are the owner's and never in Git. The home position has no default. dropzones.sample.json shows the shape with made-up ocean places. Put a real file at burble/dropzones.json, which Git ignores. atlas/burble_import.py brings it into Atlas with the settings ([BURBLE-02](../specs/BURBLE-02.md)).
+The home position, boards, hidden and corrected drop zones and wishes are the owner's and never in Git. The home position has no default. dropzones.sample.json shows the shape with made-up ocean places. Put a real file at apps/burble/dropzones.json, which Git ignores. atlas/burble_import.py brings it into Atlas with the settings ([BURBLE-02](../specs/BURBLE-02.md)).

@@ -27,14 +27,15 @@ Act as Cole's engineering partner. Own the development and raise improvements, r
 
 ## Documents
 
-- One fact has one home, and other pages link to it. When the state of a feature or what it waits for changes, change the line under the date of its spec and run `python process/status.py --write`. Nothing else repeats it.
+- Every document lies in docs: docs/human holds what Cole reads, in plain words, and docs/ai the rest. Outside docs a folder has at most a short README.md that says what it holds ([DOCS-02](docs/ai/specs/DOCS-02.md)).
+- One fact has one home, and other pages link to it. When the state of a feature or what it waits for changes, change the line under the date of its spec and run `python tools/status.py --write`. Nothing else repeats it.
 - A pull request also corrects every page it makes wrong, the owner's guides in docs/human included.
-- Every Markdown file shows its date under the title, because Cole cannot see Git's dates. After changing one run `python process/dates.py --write`. A note carries the date in its name.
-- `python process/docs.py` finds a broken link, a lost file or button name and a page over its word limit. After a change to a Compose file run it with `--write`. Shorten before you raise a limit.
+- Every Markdown file shows its date under the title, because Cole cannot see Git's dates. After changing one run `python tools/dates.py --write`. A note carries the date in its name.
+- `python tools/docs.py` finds a broken link, a lost file or button name and a page over its word limit. After a change to a Compose file run it with `--write`. Shorten before you raise a limit.
 
 ## Never in this repository
 
-Anyone can read it. No host data, credentials, statements, personal exports, employer, pay, city, equipment model or other fact about Cole. Those go into the private memory repository. `python process/private.py` refuses the shapes it knows and runs in every check. If you can read the private memory, run it before pushing with `ATLAS_PRIVATE_WORDS` set to its private word list. Your change must add no new match.
+Anyone can read it. No host data, credentials, statements, personal exports, employer, pay, city, equipment model or other fact about Cole. Those go into the private memory repository. `python tools/private.py` refuses the shapes it knows and runs in every check. If you can read the private memory, run it before pushing with `ATLAS_PRIVATE_WORDS` set to its private word list. Your change must add no new match.
 
 ## Pull requests
 

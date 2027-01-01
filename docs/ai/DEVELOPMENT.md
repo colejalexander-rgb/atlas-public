@@ -49,7 +49,7 @@ Before adopting look at the license, maintenance, security, data leaving the hos
 
 ## Steps of a large change
 
-1. **Before code.** Write the spec as docs/ai/specs/ID.md, with its state line, and commit it alone. It gives the outcome, exclusions, affected packages, dependencies, the way back and numbered checks, each with an input and an expected result. Add its row to process/check.py beside the others of its kind. A changed scope is a new version of the spec. The agreed text stays.
+1. **Before code.** Write the spec as docs/ai/specs/ID.md, with its state line, and commit it alone. It gives the outcome, exclusions, affected packages, dependencies, the way back and numbered checks, each with an input and an expected result. Add its row to tools/check.py beside the others of its kind. A changed scope is a new version of the spec. The agreed text stays.
 2. **Build.** Order by dependency. Name the smallest demonstration, the failure cases and the data at risk.
 3. **Test each check,** with refusal, repeated requests, restore and separation where they apply. Record the commit, the environment, the result and what was skipped.
 4. **Second reader.** Compares the request and the spec with the whole diff and reruns key checks. Record who, which commit, the findings and the retest. Reading your own work does not count.
@@ -61,7 +61,7 @@ Before adopting look at the license, maintenance, security, data leaving the hos
 | Check | Trigger and limits |
 | --- | --- |
 | Portable tests and replicated files | The pull request runs `python verify.py`. Locally run the tests of what changed. Inspect skips even on success. A new `atlas/smoke_*.py` runs as a browser check, and a new `test_*` file with its folder, without an entry in a list. A smoke file that needs no browser goes in `NO_BROWSER` in verify.py. |
-| Date under each title | `python process/dates.py`, also inside verify.py. The hosted check has no Git history, so it finds missing dates but not old ones. |
+| Date under each title | `python tools/dates.py`, also inside verify.py. The hosted check has no Git history, so it finds missing dates but not old ones. |
 | Browser workflows | Run `CHROMIUM_PATH=/path/to/chromium python verify.py --browser` with Playwright for UI changes. GitHub also runs the browser checks on each pull request, and opens every page in WebKit, the engine of Safari ([SAFARI-01](specs/SAFARI-01.md)). WebKit on Linux is not a real iPhone. |
 | Hosted tests and Docker | [Workflow](../../.github/workflows/verify.yml) runs on PRs to main, on each commit that reaches main, or by dispatch, only with ATLAS_CI_ENABLED set to true. Check actual run status. Since 30 December 2026 main takes changes only through a pull request and refuses force pushes and deletion. GitHub also refuses a merge until the jobs named portable, docker and browser have passed. Those three only report on the shares that do the work, so the shares can change as long as each job of shares stays in their `needs`. Renaming one of the three blocks every merge until the owner changes the rule for main. Never connect a home computer as a runner here: a stranger's pull request can rewrite the workflow. |
 | Completion of a feature recorded in Atlas | Atlas refuses it until every agreed check, a review by a separate credential and the owner's decision are in for the current commit. It cannot see GitHub, so it does not stop a merge. |
@@ -91,17 +91,17 @@ GitHub's Dependabot proposes newer versions of the packages, images and actions 
 
 A new version waits 7 days before it is proposed, because a bad one is usually found by then. A package that another one's update needs can be younger.
 
-The desktop can install a merged version within minutes ([UPDATE-01](specs/UPDATE-01.md)), so merge only what may go live. A new folder with pinned code must be added to the settings file: `python process/updates.py` fails until it is. To change a Python package by hand, edit atlas/requirements.in and run the command written in it.
+The desktop can install a merged version within minutes ([UPDATE-01](specs/UPDATE-01.md)), so merge only what may go live. A new folder with pinned code must be added to the settings file: `python tools/updates.py` fails until it is. To change a Python package by hand, edit atlas/requirements.in and run the command written in it.
 
 ## Checking a decision
 
-Copy process/example.json outside the repository. Freeze criteria from the approved spec before coding. Each checks entry uses a criterion ID as its key and contains actual, evidence, commit, status (pass, failed or skipped) and environment (simulation or live). Review requires by, commit, approved and evidence. Record pending deviations until resolved. Enter owner_accepted_commit only after Cole accepts the demonstration. Deployment and rollback each need commit and live_evidence.
+Copy tools/example.json outside the repository. Freeze criteria from the approved spec before coding. Each checks entry uses a criterion ID as its key and contains actual, evidence, commit, status (pass, failed or skipped) and environment (simulation or live). Review requires by, commit, approved and evidence. Record pending deviations until resolved. Enter owner_accepted_commit only after Cole accepts the demonstration. Deployment and rollback each need commit and live_evidence.
 
-Run `python process/check.py RECORD_PATH "$(git rev-parse HEAD)"` and repeat with --release for live evidence. A new implementation invalidates the old review and checks. A nonzero result blocks the corresponding decision. A zero result still requires comparing the record with the frozen spec, actual reviewer identity and linked artifacts. The tool checks declarations locally. It does not enforce GitHub merges or Atlas API state.
+Run `python tools/check.py RECORD_PATH "$(git rev-parse HEAD)"` and repeat with --release for live evidence. A new implementation invalidates the old review and checks. A nonzero result blocks the corresponding decision. A zero result still requires comparing the record with the frozen spec, actual reviewer identity and linked artifacts. The tool checks declarations locally. It does not enforce GitHub merges or Atlas API state.
 
 More about the record:
 
-- Use the spec's row and baseline in process/check.py. The IDs of the checks must match the spec exactly.
+- Use the spec's row and baseline in tools/check.py. The IDs of the checks must match the spec exactly.
 - Evidence is a file of the repository or an HTTPS address without a sign-in or query. Google addresses are refused.
 - An accepted deviation needs a reason, evidence and owner_accepted_commit.
 - For a release, deployment.prior_commit is the version that was live before it. For its live rollback, from_commit is the released commit and commit that earlier version. With --release both must resolve to different full commits, so run it from a full clone.

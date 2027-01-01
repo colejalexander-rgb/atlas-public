@@ -1,7 +1,7 @@
 """Development features: what was agreed, what is proven and what still blocks it. Reading, a sample and removal.
 
 Specs stay in Git and private context in Docs. Atlas keeps references and a history that is only added to. Stage and
-blockers are worked out from that history with the same rules as process/check.py, and never stored.
+blockers are worked out from that history with the same rules as tools/check.py, and never stored.
 
   python features.py remove DATABASE HISTORY.json     save the history to a new file, then take these tables out
 """
@@ -162,7 +162,7 @@ def sample(req:Request,authorization:str|None=Header(None)):
         for n,(outcome,said) in enumerate((("failed","The new tests failed before the change, as intended"),("passed","26 Job Search tests passed")),1):
             c.execute("INSERT INTO attempts(task,number,provider,outcome,evidence,simulated,commit_id,command,recorder,recorded_at) VALUES('job-02-sample',?,'claude',?,?,1,?,'python -m unittest','sample implementer',?)",(n,outcome,said,SAMPLE_COMMIT if n==2 else None,core.now()))
         add(c,id,"owner","agreed",1,simulated=True,**JOB02); add(c,id,"sample implementer","work",1,SAMPLE_COMMIT)
-        for k,actual,where in (("JOB-1","The checker compares the text with ebaecbf3a576","process/test_process.py"),("JOB-2","1 overdue, 1 due today, later one in neither","jobs/test_followups.py"),("JOB-3","Same counts in all 16 views","atlas/smoke_followups.py")):
+        for k,actual,where in (("JOB-1","The checker compares the text with ebaecbf3a576","tools/test_process.py"),("JOB-2","1 overdue, 1 due today, later one in neither","apps/jobs/test_followups.py"),("JOB-3","Same counts in all 16 views","atlas/smoke_followups.py")):
             add(c,id,"sample implementer","check",1,SAMPLE_COMMIT,criterion=k,actual=actual,evidence=where,status="pass",environment="simulation")
         add(c,id,"sample implementer","demo",1,SAMPLE_COMMIT,evidence="atlas/smoke_followups.py"); add(c,id,"sample implementer","handoff",1,SAMPLE_COMMIT,note="Claude-Handoff-11")
         return dict(id=id,revision=c.execute("SELECT revision FROM features WHERE id=?",(id,)).fetchone()[0])

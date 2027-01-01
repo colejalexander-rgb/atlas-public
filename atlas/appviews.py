@@ -25,7 +25,7 @@ BILLS = [dict(name="rent",day=4,cents=50000),dict(name="phone",day=20,cents=4000
 INCOME = [dict(name="pay",day=15,cents=120000)]
 
 def bills():
-    spec = importlib.util.spec_from_file_location("bills",ROOT/"finance/bills.py")
+    spec = importlib.util.spec_from_file_location("bills",ROOT/"apps/finance/bills.py")
     found = importlib.util.module_from_spec(spec); spec.loader.exec_module(found)
     return found
 
@@ -55,7 +55,7 @@ def gigcheck():
     bridge = module("bridge")
     with closing(module("finance").db()) as c:
         bridge.setup(c)
-        bridge.import_csv(c,(ROOT/"bridge/sample-GigCheck-shifts.csv").read_text())
+        bridge.import_csv(c,(ROOT/"apps/bridge/sample-GigCheck-shifts.csv").read_text())
         rows = [dict(id=i,**{k:v for k,v in json.loads(p).items() if k in ("date","app","payCents","vehicleCents","tollCents","preTaxCents","spendableCents","hourlyCents","miles100","minutes100")})
                 for i,p in c.execute("SELECT shift_id,payload FROM gc_bridge_shifts")]
         return dict(shifts=sorted(rows,key=lambda r:(r["date"],r["id"]),reverse=True),totals=bridge.summarize(c))

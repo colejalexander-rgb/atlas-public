@@ -181,7 +181,7 @@ The switch is `ATLAS_JOB_FETCH`. Atlas then asks job boards every 12 hours, and 
 Run the commands here in atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN. Without `--url` they only check the file.
 
 1. Save the rules: `python job_search_import.py --settings FILE.json --url ADDRESS`. Add `--replace-settings` to replace rules saved before.
-2. Save the lists: `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from it. Add `--replace-searches` to replace lists saved before.
+2. Save the lists: `python job_search_import.py --searches FILE... --url ADDRESS`. FILE is a private copy of apps/jobs/example_searches.json with every value changed, or the older app's own list and profile files, which needs `python -m pip install pyyaml`. Only the employers, the remote boards and the searches for LinkedIn and Indeed are taken from it. Add `--replace-searches` to replace lists saved before.
 3. Switch it on.
 
 Once Atlas runs, the owner can also change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** there downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. It is in no backup, and deleting it does no harm.

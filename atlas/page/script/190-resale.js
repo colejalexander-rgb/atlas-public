@@ -1,4 +1,4 @@
-// The retail arbitrage test, inside Income experiments (195-income.js), on the owner's own records (INCOME-02). Atlas does every sum, with the rules of experiments/lab.py, and words each
+// The retail arbitrage test, inside Income experiments (195-income.js), on the owner's own records (INCOME-02). Atlas does every sum, with the rules of apps/experiments/lab.py, and words each
 // answer. The page keeps what is being typed and times the lookup. It asks no marketplace for anything: the link is the owner's to press.
 const resaleBox=el('div',''),resale={data:null,lost:'',read:'',asked:0,views:null,answer:'',open:new Set()}
 resaleBox.id='resale'

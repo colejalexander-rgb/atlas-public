@@ -8,7 +8,7 @@ SYNC-03 v2. The owner tells one assistant something once, and the other uses it 
 
 The memory is plain files in the owner's private GitHub repository. A chat reads one short page and one file of recent lines, and opens a topic only when that page points to it. A new fact is one dated line. Standing instructions in each app tell it to do so. A coding assistant later moves settled lines into their topic.
 
-`python process/recent.py` works out which lines are current, in conflict, expired or removed, refuses a changed replay and names lines that a chat dropped. It runs on local files. A guess never replaces what the owner said, a second correction of the same line is reported and does not win, and a removed line stays removed.
+`python tools/recent.py` works out which lines are current, in conflict, expired or removed, refuses a changed replay and names lines that a chat dropped. It runs on local files. A guess never replaces what the owner said, a second correction of the same line is reported and does not win, and a removed line stays removed.
 
 | Client | Reads | Saves |
 |---|---|---|

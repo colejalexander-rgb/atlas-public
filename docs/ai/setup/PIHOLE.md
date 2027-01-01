@@ -48,13 +48,13 @@ First let Docker start Pi-hole even if the router has not yet handed the server 
 
 From the `atlas` folder, replace the address with the server's own, and use a password that you use nowhere else.
 
-    (umask 077; printf 'PIHOLE_LAN_IP=%s\n' 192.168.1.50 > network/.env)
-    chmod 600 network/.env
-    read -rsp 'Pi-hole settings password: ' P && printf "PIHOLE_WEB_PASSWORD='%s'\n" "$P" >> network/.env; unset P; echo
-    sudo docker compose -f network/compose.yaml up -d
-    sudo docker compose -f network/compose.yaml ps
+    (umask 077; printf 'PIHOLE_LAN_IP=%s\n' 192.168.1.50 > home/network/.env)
+    chmod 600 home/network/.env
+    read -rsp 'Pi-hole settings password: ' P && printf "PIHOLE_WEB_PASSWORD='%s'\n" "$P" >> home/network/.env; unset P; echo
+    sudo docker compose -f home/network/compose.yaml up -d
+    sudo docker compose -f home/network/compose.yaml ps
 
-Add your time zone to that file as `PIHOLE_TZ=Area/City`, using a name from `timedatectl list-timezones`. Without it, Pi-hole's own logs use UTC. Then run the `up -d` line again, which applies it. `network/.env` is ignored by git. The `chmod` line matters when that file already exists: `umask` only affects new files. A password containing a single quote will not work in that file.
+Add your time zone to that file as `PIHOLE_TZ=Area/City`, using a name from `timedatectl list-timezones`. Without it, Pi-hole's own logs use UTC. Then run the `up -d` line again, which applies it. `home/network/.env` is ignored by git. The `chmod` line matters when that file already exists: `umask` only affects new files. A password containing a single quote will not work in that file.
 
 If port 53 is reported as in use, run `sudo ss -lntup | grep ':53 '` to see what holds it. Ubuntu's own resolver listens on `127.0.0.53` only, which this setup avoids. Pi-hole's [Docker notes](https://docs.pi-hole.net/docker/tips-and-tricks/) describe turning that resolver off; do that only if it is really in the way.
 
@@ -79,9 +79,9 @@ Then set only your own computer or phone to use it for a day, and try work VPN, 
 
 Now prove the fallback. Do this while nobody needs the internet:
 
-1. Stop Pi-hole: `sudo docker compose -f network/compose.yaml stop`
+1. Stop Pi-hole: `sudo docker compose -f home/network/compose.yaml stop`
 2. On a phone and a computer, open three sites you have not visited today. The first page may be slow.
-3. Start it again: `sudo docker compose -f network/compose.yaml start`
+3. Start it again: `sudo docker compose -f home/network/compose.yaml start`
 
 That is the easy case, because the server says at once that nothing is there. A server that is off says nothing, so devices wait first. Do it once more with the server's network cable out, and plug it back in afterwards.
 
@@ -108,13 +108,13 @@ Order matters. Change the router **first**, so devices have somewhere to ask bef
 
 1. Put the router's DNS settings back to what you wrote down.
 2. Reconnect one device and load a page.
-3. `sudo docker compose -f network/compose.yaml down`
+3. `sudo docker compose -f home/network/compose.yaml down`
 4. If you set up the reporter: `sudo systemctl disable --now atlas-dns.timer`
 5. If you set up the check-in, take the `dns=` line out of its file and pause that check on the website, or it will email you.
 
 If the house is offline and the server is unreachable, do steps 1 and 2 only. They fix it. If you cannot reach the router's page, set DNS on your own device to automatic, or to your provider's server, while you sort it out.
 
-Your lists stay in `network/etc-pihole`.
+Your lists stay in `home/network/etc-pihole`.
 
 ## Show it in Atlas
 
@@ -174,4 +174,4 @@ Before Pi-hole exists, leave out the `dns=` line. The server must not use its ow
 
 ## Upgrades
 
-Change the image tag and digest in `network/compose.yaml` on purpose, after reading the release notes. Upgrade at a time when a few minutes without DNS is acceptable. GitHub may [propose a newer version](../DEVELOPMENT.md#update-proposals) in a pull request. Merging one changes only the file, not a running Pi-hole. Do not use an automatic updater.
+Change the image tag and digest in `home/network/compose.yaml` on purpose, after reading the release notes. Upgrade at a time when a few minutes without DNS is acceptable. GitHub may [propose a newer version](../DEVELOPMENT.md#update-proposals) in a pull request. Merging one changes only the file, not a running Pi-hole. Do not use an automatic updater.

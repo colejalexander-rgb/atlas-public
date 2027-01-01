@@ -150,7 +150,7 @@ class Changes(Case):
         for id,amount,text in (("buy","80.00","Paper kite"),("pay","-2000.00","AUTOPAY PYMT RECEIVED"),("back","-15.00","Paper kite refund")):
             files[DATA]["transactions"][id] = dict(id=id,accountId="card",accountSubtype="credit_card",amount=amount,date="2026-12-21",description=text,counterparty=text,category="uncategorized",status="posted")
         self.ok("owner","ledger/import",records=shape.write(files),replace=True)
-        script = """const F='../finance/',{figures}=require(F+'figures.js'),owner=require(F+'owner.sample.json')
+        script = """const F='../apps/finance/',{figures}=require(F+'figures.js'),owner=require(F+'owner.sample.json')
             const f=figures(JSON.parse(require('fs').readFileSync(0,'utf8')),owner,{now:new Date('2026-12-30T18:00:00Z')}),t=f.spending.value.totals
             console.log(JSON.stringify([t.spending,t.income,f.accounts.value.cardDebt]))"""
         worked = lambda:json.loads(subprocess.run(["node","-e",script],input=json.dumps(self.files()),capture_output=True,text=True,encoding="utf-8",check=True,cwd=Path(__file__).parent).stdout)

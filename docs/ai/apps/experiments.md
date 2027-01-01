@@ -10,7 +10,7 @@ Ways of earning money, tried cheaply and honestly. An experiment starts on paper
 | One small, useful tool or guide | waiting | Starts after the first result, if Cole approves a page for it |
 | Grok Bot templates | parked | Read the terms again in March 2027 |
 
-Why this order: [IDEAS.md](IDEAS.md). The exact rules: [register.json](../../../experiments/register.json).
+Why this order: [IDEAS.md](IDEAS.md). The exact rules: [register.json](../../../apps/experiments/register.json).
 
 ## The first test: 20 items on paper
 
@@ -60,7 +60,7 @@ If a paper test succeeds, the next step is one tiny real trial with its own limi
 
 ## What every experiment shares
 
-[shared.py](../../../experiments/shared.py) holds the limits, rules that lock (change a rule and the count starts again), records with date, source and who entered them (an agent's entry never counts) and one verdict ([INCOME-03](../specs/INCOME-03.md)). Atlas keeps your own experiments by these rules on **Apps > Income experiments** ([INCOME-04](../specs/INCOME-04.md), [INCOME-06](../specs/INCOME-06.md)). So far they have seen only made-up data.
+[shared.py](../../../apps/experiments/shared.py) holds the limits, rules that lock (change a rule and the count starts again), records with date, source and who entered them (an agent's entry never counts) and one verdict ([INCOME-03](../specs/INCOME-03.md)). Atlas keeps your own experiments by these rules on **Apps > Income experiments** ([INCOME-04](../specs/INCOME-04.md), [INCOME-06](../specs/INCOME-06.md)). So far they have seen only made-up data.
 
 ## Surplus auctions
 

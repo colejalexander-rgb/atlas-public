@@ -28,7 +28,7 @@ Each recorded shift gets a random ID, exported as `shift_id`. The importer accep
 ## Demand test (owner approval needed for any outreach)
 
 1. On the iPhone, check the page reads well, the card saves and the CSV exports, and compare one result by hand.
-2. Show the $9 guide to 20 people who fit, through permitted communities. Views are not buyers. At least 3 paid sales means repeat the test. No sale after 20 people or 4 weeks means stop ([register](../../../experiments/register.json)). Ask opt-in buyers only for their own assumptions.
+2. Show the $9 guide to 20 people who fit, through permitted communities. Views are not buyers. At least 3 paid sales means repeat the test. No sale after 20 people or 4 weeks means stop ([register](../../../apps/experiments/register.json)). Ask opt-in buyers only for their own assumptions.
 3. Record in a copy of Experiment-Log.csv named my-Experiment-Log.csv, which Git ignores: fitting views, paid sales and all minutes. With $1 of assumed costs, 32 minutes a sale at $15 an hour breaks even.
 4. No new costs or paid API. Price, outreach, publication, refunds and payments stay with the owner. Test packer interest before selling a $15 spreadsheet.
 

@@ -4,7 +4,7 @@
 
 One command makes a small project that already runs and passes its own checks ([DEV-03](../specs/DEV-03.md)). It needs Python 3.12 and Git, and sends nothing anywhere.
 
-    python template/new.py ../trip-log --name "Trip log" --outcome "See what each trip cost" --private
+    python tools/template/new.py ../trip-log --name "Trip log" --outcome "See what each trip cost" --private
 
 Run it in the Atlas folder. For a public project first set `ATLAS_PRIVATE_WORDS` to your private word list, so that no listed word gets into the first version. The new folder must lie outside Atlas. Choose `--public` when anyone may read the project, or `--private`.
 
@@ -41,4 +41,4 @@ The project is only on the computer until step 2. Steps 1, 4 and 5 are the owner
 
 ## Change the template
 
-The files are in template/files. A few have another name there, and new.py lists where each goes. The check for private text, the design directive and the versions of GitHub's actions are taken from Atlas when a project is made. Run `python -m unittest` in this folder after a change. Projects made earlier do not change.
+The files are in tools/template/files. A few have another name there, and new.py lists where each goes. The check for private text, the design directive and the versions of GitHub's actions are taken from Atlas when a project is made. Run `python -m unittest` in this folder after a change. Projects made earlier do not change.

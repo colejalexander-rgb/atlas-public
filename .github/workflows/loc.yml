@@ -14,4 +14,4 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: python3 process/loc.py
+      - run: python3 tools/loc.py

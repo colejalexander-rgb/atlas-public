@@ -27,6 +27,8 @@ auctions.*.new
 push.json
 push.*.new
 # The owner's own words for the finance figures
+/apps/finance/owner.json
 /finance/owner.json
 # The real list of drop zones
+/apps/burble/dropzones.json
 /burble/dropzones.json

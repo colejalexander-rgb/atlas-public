@@ -29,7 +29,7 @@ class View(ApiCase):
     def test_the_sample_matches_the_frozen_spec(self):
         spec = HERE.parent/"docs/ai/specs/JOB-02.md"
         if not spec.is_file(): self.skipTest("The spec is not part of the image")
-        sys.path.insert(0,str(HERE.parent/"process")); import check
+        sys.path.insert(0,str(HERE.parent/"tools")); import check
         base,_,ids = check.SPECS["docs/ai/specs/JOB-02.md"]
         self.assertEqual((self.f["baseline"],{c["id"] for c in self.f["criteria"]}),(base,ids))
     def test_a_private_doc_is_refused_however_its_address_is_written(self):
@@ -124,12 +124,12 @@ class Steps(ApiCase):
     def test_stopping_work_stops_steps(self):
         self.ok("owner","controls/stop"); self.refused(403,"claude","features/F/commit",revision=1,commit=A)
     def test_same_answer_as_the_command_line(self):
-        """Every state on the way gives the same blockers as process/check.py for the same record."""
-        folder = HERE.parent/"process"
+        """Every state on the way gives the same blockers as tools/check.py for the same record."""
+        folder = HERE.parent/"tools"
         if not (folder/"check.py").is_file(): self.skipTest("process is not part of the image")
         sys.path.insert(0,str(folder)); import check
-        steps = [lambda: self.do("claude","commit"),*[lambda k=k: self.check(k,evidence="process/check.py") for k in self.agreed["criteria"]],lambda: self.check("JOB-2",status="failed",evidence="process/check.py"),lambda: self.check("JOB-2",evidence="process/check.py"),lambda: self.do("claude","demo",evidence="process/check.py"),
-            lambda: self.do("claude","deviation",reason="x",evidence="process/check.py"),lambda: self.do("claude","handoff",note="N"),lambda: self.do("chatgpt","review",approved=False,evidence="process/check.py"),lambda: self.do("chatgpt","review",approved=True,evidence="process/check.py"),
+        steps = [lambda: self.do("claude","commit"),*[lambda k=k: self.check(k,evidence="tools/check.py") for k in self.agreed["criteria"]],lambda: self.check("JOB-2",status="failed",evidence="tools/check.py"),lambda: self.check("JOB-2",evidence="tools/check.py"),lambda: self.do("claude","demo",evidence="tools/check.py"),
+            lambda: self.do("claude","deviation",reason="x",evidence="tools/check.py"),lambda: self.do("claude","handoff",note="N"),lambda: self.do("chatgpt","review",approved=False,evidence="tools/check.py"),lambda: self.do("chatgpt","review",approved=True,evidence="tools/check.py"),
             lambda: self.do("owner","settle",number=1),lambda: self.do("owner","decide",decision="accepted",source="x"),lambda: self.do("claude","complete"),lambda: self.do("claude","commit",commit=B),lambda: self.do("claude","commit"),lambda: self.do("claude","commit",commit=B)]
         seen = set()
         for work in steps:

@@ -6,6 +6,21 @@ Atlas is one private web page for its owner's apps, home services and software w
 
 It runs in Docker on the owner's Windows desktop and can move to another Windows or Linux computer. The older apps and their data stay separate until each replacement is proven. The code is tested on made-up data.
 
+## What each folder holds
+
+| Folder | What it holds |
+| --- | --- |
+| [docs/human](docs/human) | **Everything for people to read**: the guides, the goals, the roadmap and the home checklist |
+| [docs/ai](docs/ai) | What assistants work from: rules, specs, status, notes and the details of each part |
+| [atlas](atlas) | The portal: the page, the service behind it and the agents |
+| [apps](apps) | The rules of each app: Finance, Job Search, GigCheck, Burble and smaller ones |
+| [home](home) | Home Assistant, Pi-hole and a watcher for other computers |
+| [install](install) | Programs for the Windows computer: backup, restore, updates |
+| [linux](linux) | The same for a Linux computer |
+| [tools](tools) | The checks on this repository and a template for new projects |
+
+## Where to start
+
 | What you want | Start here |
 | --- | --- |
 | Read about Atlas without being a programmer | [The guides][human] |
@@ -44,25 +59,7 @@ GitHub runs these and the Docker checks on each pull request, without the encryp
 
 Images, CI actions and Python packages are pinned. GitHub [proposes newer versions](docs/ai/DEVELOPMENT.md#update-proposals), and nothing changes until one is merged.
 
-## Source map
-
-| Folder | What it holds |
-| --- | --- |
-| atlas | The portal: API, page, workers, recovery |
-| jobs, gigcheck, finance, burble | The rules of each app. bridge checks exports of GigCheck against finance |
-| experiments | Income ideas, their rules for stopping and the paper test for resale |
-| install | For Windows: the plan, backups, updater and reporters |
-| linux | For Linux: reporters, encrypted backup and a setup guide. Some of the Windows programs use its files |
-| host-readiness | A read-only inventory of a Windows computer |
-| migration | A record per app, and a script that proves nothing was lost in a move |
-| home, network, monitoring | Home Assistant and Jellyfin samples, Pi-hole, and a watcher for another machine |
-| sdr, media, parked | Sample radio alerts, file import through quarantine, and older ideas on hold |
-| template | Starts a new project in its own repository |
-| process | Specs, status, memory rules and the checks on them |
-| design | The design package of the page |
-| docs/ai/history | Old status texts and finished notes. Not current |
-
-Some files are copied between packages. Edit the original, then run `python process/copies.py --write`.
+Some files are copied between packages. Edit the original, then run `python tools/copies.py --write`.
 
 This repository starts from a snapshot of December 2026. Older pull request numbers, issue numbers and commit IDs belong to a private archive. No license is granted yet: you may read the code, but reuse needs permission.
 

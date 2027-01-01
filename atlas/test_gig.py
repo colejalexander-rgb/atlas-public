@@ -4,12 +4,12 @@ from pathlib import Path
 from api_case import ApiCase
 import app, gig, recovery
 
-FILE = Path(__file__).parent.parent/"gigcheck/engine-cases.json"
+FILE = Path(__file__).parent.parent/"apps/gigcheck/engine-cases.json"
 CASES = json.loads(FILE.read_text(encoding="utf-8")) if FILE.is_file() else None
 COSTS = dict(hourly_cents=2000,cost_cents=25,extra100=0,goal_cents=50000)
 ONE = dict(id="made-up",day="2026-12-28",start="17:30",platform="Spark",gross_cents=10000,miles100=6000,minutes=240)
 
-@unittest.skipUnless(CASES,"needs gigcheck/engine-cases.json, which the image leaves out")
+@unittest.skipUnless(CASES,"needs apps/gigcheck/engine-cases.json, which the image leaves out")
 class SameFigures(unittest.TestCase):
     """SHIFT-1, against the answers of the older app's own code."""
     def test_offers(self):

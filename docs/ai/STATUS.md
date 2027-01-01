@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-<!-- Built by process/status.py from the line under the date of each spec. Edit that line, then run: python process/status.py --write -->
+<!-- Built by tools/status.py from the line under the date of each spec. Edit that line, then run: python tools/status.py --write -->
 
 Everything here is built and merged unless it says planned. What the owner's own copy holds is in the private notes.
 

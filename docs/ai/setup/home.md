@@ -68,7 +68,7 @@ Never put modem, desktop or network power into Goodnight, Leaving or Vacation.
 
 Both would run on the Windows desktop and stop when it is off, so every light needs a switch that works without them and the TV keeps its remote. Prefer devices that also work directly. If something must run around the clock, look at another computer rather than keeping the desktop awake.
 
-Do this at home, after Atlas, its backups and the 48-hour observation pass. Start one service, watch it for a day, then add the other. Run these in the `home` folder. In the folder above, they would also start a second, empty Atlas wanting the installed one's address.
+Do this at home, after Atlas, its backups and the 48-hour observation pass. Start one service, watch it for a day, then add the other. Run these in `home/home-assistant`. In the top folder, they would also start a second, empty Atlas wanting the installed one's address.
 
 | Command | Result |
 |---|---|
@@ -76,7 +76,7 @@ Do this at home, after Atlas, its backups and the 48-hour observation pass. Star
 | `docker compose --profile media up -d` | Jellyfin at `http://127.0.0.1:8096` on the desktop |
 | `docker compose --profile home stop home-assistant` | Stops it and keeps its data |
 
-Settings go in `home/.env`, which Git ignores:
+Settings go in `home/home-assistant/.env`, which Git ignores:
 
 - `ATLAS_TZ`: your time zone, such as `Europe/Paris`.
 - `ATLAS_MEDIA_DIR`: the folder of films, mounted read-only. The default `/srv/media` is a Linux path, so on Windows give the full path and share it in Docker Desktop if asked. Jellyfin does not start if it is missing.
@@ -89,8 +89,8 @@ Planning figures until the 48-hour observation measures real use. Docker stops a
 | Part | Limit | Set in |
 |---|---|---|
 | Atlas on the desktop | 384 MiB | `atlas/compose.desktop.yaml` |
-| Home Assistant | 1 GB | `home/compose.yaml` |
-| Jellyfin, enough for direct playback | 2 GB | `home/compose.yaml` |
+| Home Assistant | 1 GB | `home/home-assistant/compose.yaml` |
+| Jellyfin, enough for direct playback | 2 GB | `home/home-assistant/compose.yaml` |
 
 On Windows these share Docker Desktop's memory limit, so compare it with what already runs first. An 8 GB Linux computer fits both beside Atlas, a 4 GB one neither or one. Video conversion, Whisper and local AI wait while a game runs.
 
