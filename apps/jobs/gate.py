@@ -112,6 +112,7 @@ def parse_salary(text):
     amount = lambda v,k:float(v.replace(",",""))*(1000 if k else 1)
     for m in RANGE.finditer(text):
         low,high,unit = amount(m[1],m[2]),amount(m[3],m[4]),(m[5] or "").lower()
+        if m[4] and not m[2] and low<1000 and low*1000<=high: low *= 1000      # "$60-$80k"
         hourly = unit in ("hour","hr") or (not unit and high<200)
         if high<low or (hourly and not 7<=high<=300): continue
         times = 12 if unit=="month" else HOURS if hourly else 1
