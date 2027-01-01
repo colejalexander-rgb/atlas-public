@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), a public list of load boards when the owner presses for it (burble_directory.py), the owner's bank records (bank.py), job boards (job_sources.py), a job search service (job_service.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), a public list of load boards when the owner presses for it (burble_directory.py), the owner's bank records (bank.py), job boards (job_sources.py), a job search service (job_service.py), the government's surplus auctions (auctions.py), a prediction exchange's public price files (strategy_lab.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
 import asyncio, importlib, sqlite3
 from settings import setting
 from storage import db, use_tables
@@ -28,7 +28,7 @@ MODULES = tuple("""
     job_store job_search job_decisions job_copy job_day job_limits job_options job_looks job_score job_apply job_talks job_results job_fetch job_add job_places job_known
     ledger ledger_edit bank
     burble burble_directory
-    resale income auctions
+    resale income auctions strategy_lab
     food
     push
     follow whatsnew
@@ -46,6 +46,7 @@ LOOPS = tuple("""
     upkeep
     push
     auctions
+    strategy_lab
     advisors
     """.split())
 

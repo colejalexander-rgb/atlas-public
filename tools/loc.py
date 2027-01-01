@@ -80,8 +80,8 @@ def history(ref, after=None):
         elif line:
             more, less, _ = line.split('\t', 2)
             docs[at] += int(more)-int(less) if more != '-' else 0
-    for row in git('log', '--reverse', '--first-parent', '--format=%H %P|%ct|%s', span).splitlines():
-        ids, when, title = row.split('|', 2)
+    for row in git('log', '--reverse', '--first-parent', '--format=%x00%H %P%x01%ct%x01%s%x01%b', span).split('\x00')[1:]:
+        ids, when, title, about = row.split('\x01', 3)
         sha, *parents = ids.split()
         tip = parents[1] if len(parents) > 1 else sha
         model = credit(git('show', '-s', '--format=%B', tip))
@@ -99,17 +99,30 @@ def history(ref, after=None):
                 path = moved[2]
             if '\n@@ ' in body:
                 patches.append((path, body[body.index('\n@@ ')+1:]))
-        yield pr[1] if pr else sha, model, sha, patches, int(when), docs[sha]
+        # A merge's body begins with the title of its pull request, which says more than the subject.
+        said = (about.strip().split('\n')[0] if pr else '') or title
+        said = ''.join(x if x.isprintable() else ' ' for x in said).strip()[:100]
+        yield pr[1] if pr else sha, model, sha, patches, int(when), docs[sha], said
 
 
-def thin(trend):
+def thin(trend, join=lambda old, new: new):
     """At most POINTS points, evenly over time, each the last total of its stretch. The first and last stay."""
     if len(trend) <= POINTS:
         return trend
     first, last = trend[0][0], trend[-1][0]
     step = max(1, (last-first) / (POINTS-2))
-    kept = {int((row[0]-first) / step): row for row in trend[1:]}
+    kept = {}
+    for row in trend[1:]:
+        at = int((row[0]-first) / step)
+        kept[at] = join(kept[at], row) if at in kept else row
     return [trend[0], *kept.values()]
+
+
+def together(old, new):
+    """Two points in one stretch: the later figures, with the bigger merge's name and how many merges there were."""
+    a, b = old[3], new[3]
+    most = a if a[3] > b[3] else b
+    return [*new[:3], [most[0], most[1], a[2]+b[2], most[3]]]
 
 
 def report(rows, seed=None):
@@ -126,9 +139,13 @@ def report(rows, seed=None):
             docs = split[-1].get('Documentation', 0)
     # A kept history without its areas cannot say how much documentation there was, so the chart then stands alone.
     sorted_by_area = not seed or 'split' in seed
+    # Each model's lines and the merge at each point. The history kept from before has neither.
+    held = Counter(x for lines in files.values() for x in lines)
+    byModel, merges = [{} for _ in trend], [[0, '', 0, 0] for _ in trend]
     for pr, model, sha, patches, when, *more in rows:
         # Pull requests 1 and 2 of the first history were imports. The seed already counts them.
         group = 'Initial imports' if not seed and pr in ('#1', '#2') else model
+        before = sum(held.values())
         # Every move first, so two files that swap names do not mix.
         moves = {path: patch[12:] for path, patch in patches if patch.startswith('rename from ')}
         files.update({new: lines for new, lines in [(new, files.pop(old, [])) for new, old in moves.items()]})
@@ -144,12 +161,17 @@ def report(rows, seed=None):
                     lines.insert(pos, group)
                     pos += 1
                     added[group] += 1
+                    held[group] += 1
                 elif line.startswith('-'):
-                    lines.pop(pos)
+                    held[lines.pop(pos)] -= 1
                     removed[group] += 1
                 elif line.startswith(' '):
                     pos += 1
-        trend.append([when, sum(map(len, files.values()))])
+        total = sum(map(len, files.values()))
+        trend.append([when, total])
+        byModel.append(+held)
+        number = int(pr[1:]) if pr.startswith('#') else 0
+        merges.append([number, more[1] if len(more) > 1 else '', 1, abs(total-before)])
         if sorted_by_area:
             docs += more[0] if more else 0
             now = Counter({'Documentation': docs})
@@ -161,9 +183,14 @@ def report(rows, seed=None):
     # Each day's last total, taken before thinning, which may drop it.
     days = {time.strftime('%Y-%m-%d', time.gmtime(t)): total for t, total in trend}
     # Thinned with the trend, so that each point keeps its own areas.
-    points = thin([[*point, parts] for point, parts in zip(trend, split if sorted_by_area else [None]*len(trend))])
-    names = [name for name in NAMES if sorted_by_area and any(parts.get(name) for _, _, parts in points)]
-    where = dict(areas=names, split=[[parts.get(name, 0) for name in names] for _, _, parts in points]) if sorted_by_area else {}
+    points = thin([[*point, parts, merge, models] for point, parts, merge, models in
+                   zip(trend, split if sorted_by_area else [None]*len(trend), merges, byModel)],
+                  lambda old, new: [*together([*old[:3], old[3]], [*new[:3], new[3]]), new[4]])
+    names = [name for name in NAMES if sorted_by_area and any(point[2].get(name) for point in points)]
+    where = dict(areas=names, split=[[point[2].get(name, 0) for name in names] for point in points]) if sorted_by_area else {}
+    models = sorted({g for point in points for g in point[4]}, key=lambda g: (-remaining[g], g))
+    where.update(models=models, held=[[point[4].get(g, 0) for g in models] if point[4] else [] for point in points],
+                 merges=[point[3][:3] for point in points])
     return dict(revision=sha[:12], at=when, **joined, trend=[point[:2] for point in points], days=sorted(days.items()), **where, rows=[
         [g, added[g], removed[g], remaining[g]]
         for g in sorted(added.keys() | removed.keys(), key=lambda g: (-remaining[g], g))])

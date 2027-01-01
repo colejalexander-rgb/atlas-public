@@ -90,6 +90,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [INCOME-04](specs/INCOME-04.md) | Income experiments that Atlas keeps | installed | The owner's own use |
 | [INCOME-05](specs/INCOME-05.md) | Reading the government's surplus auctions | off | The owner's free key, then a first real answer |
 | [INCOME-06](specs/INCOME-06.md) | The page Income experiments | installed | The owner's own use |
+| [INCOME-07](specs/INCOME-07.md) | The strategy lab | off | The owner's switch |
 
 ## Status, services and alerts
 
@@ -201,6 +202,6 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [SYNC-03](SHARED-MEMORY.md) | Personal memory shared by ChatGPT and Claude | installed | A try in the phone apps |
 | [DESKTOP-01](SPEC.md#desktop-01-v2) | Atlas hosted on the Windows desktop | installed | Steps 6, 7 and 9 of HOME.md |
 | [CONTINUITY-01](SPEC.md#continuity-01-v1) | Atlas takes over the owner's older software | planned | The older apps to be retired one at a time |
-| [LOC-01](SPEC.md#loc-01-v4) | Lines of code over time | installed |  |
+| [LOC-01](SPEC.md#loc-01-v5) | Lines of code over time | installed |  |
 | [AG5a](SPEC.md#ag5a-local-reports-v1) | Reports on AI use | installed | A comparison with the providers' own records |
 | [P0](SPEC.md#p0-v1--28-december-2026) | The rules for accepting a change | development |  |

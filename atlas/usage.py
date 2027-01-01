@@ -87,7 +87,7 @@ Model = Annotated[str,Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,47}$')]
 Day = Annotated[str,Field(pattern=r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),AfterValidator(lambda d:date.fromisoformat(d) and d)]     # a day that exists
 
 class Counted(BaseModel):
-    """What the reader counted on main (LOC-01). Numbers, dates and model names alone."""
+    """What the reader counted on main (LOC-01). Numbers, dates, model names and the titles of merged changes."""
     model_config = ConfigDict(extra="forbid")
     revision:str=Field(pattern=r'^[0-9a-f]{12}$')
     at:Number
@@ -99,11 +99,18 @@ class Counted(BaseModel):
     # The lines of each area at each point of the trend (LOC-01 v4). A reader from before it sends neither.
     areas:list[Model]|None=Field(default=None,max_length=20)
     split:list[list[Number]]|None=Field(default=None,max_length=200)
+    # Each model's lines and the merge at each point (LOC-01 v5): its number, title and how many merges the point holds.
+    models:list[Model]|None=Field(default=None,max_length=40)
+    held:list[list[Number]]|None=Field(default=None,max_length=200)
+    merges:list[tuple[Number,Annotated[str,Field(max_length=100)],Number]]|None=Field(default=None,max_length=200)
 
     @model_validator(mode="after")
     def one_row_for_each_point(self):
         if (self.areas is None)!=(self.split is None) or self.split is not None and (len(self.split)!=len(self.trend) or any(len(x)!=len(self.areas) for x in self.split)):
             raise ValueError("The split does not fit the trend")
+        given = [x is not None for x in (self.models,self.held,self.merges)]
+        if any(given) and (not all(given) or not len(self.held)==len(self.merges)==len(self.trend) or any(len(x) not in (0,len(self.models)) for x in self.held)):
+            raise ValueError("The models and merges do not fit the trend")
         return self
 
 # Only in memory: the reader sends it again every ten minutes, and the built count stands in until then.
