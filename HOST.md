@@ -641,6 +641,6 @@ After your yes, a result that you accept in Atlas becomes a pull request at GitH
 3. It shows a page of GitHub and what to choose there: **atlas-public** alone, **Contents** and **Pull requests** on read and write, nothing else. Make the key, copy it and paste it into the window. It stays hidden, and nobody else should see it.
 4. Type `yes`. What you accepted before is not sent, unless you press **Send it to GitHub** at that job under **Development**.
 
-`python install/connect_github.py --look` says how things stand. `--key` takes a new key when the old one ended, `--words FILE` a newer list, and `--off` takes everything back except the list. After a restore double-click it again. On Linux run `sudo python3 install/connect_github.py` instead of step 2. Set it up only where Atlas lives.
+`python install/connect_github.py --look` says how things stand. `--key` takes a new key when the old one ended, `--words FILE` a newer list, and `--off` takes everything back except the list. After a restore double-click it again. On Linux, installed as in section 6 with `:` between the files, run `sudo python3 install/connect_github.py` instead.
 
 Reference https://tailscale.com/docs/reference/tailscale-cli/serve
