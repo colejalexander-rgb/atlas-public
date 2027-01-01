@@ -13,14 +13,14 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
     page = b.new_page(viewport=dict(width=1440,height=900)); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
     topic = lambda name:page.locator(".topic",has=page.get_by_role("heading",name=name)); card = lambda name:page.locator(".agent-card",has=page.get_by_role("button",name=name,exact=True)); talk = lambda:page.locator(".talk").inner_text(); names = lambda:page.locator(".agent-card button").all_inner_texts()
     fresh = lambda:page.evaluate("checkStatus()")
-    # ORB-8: without any agent each topic still has its place, Recipes too, although it has no app.
-    sign_in(page,url,to="Agents"); topic("Recipes").wait_for()
-    expect(page.locator(".topic h3").all_inner_texts()==["Development","Finance","Job Search","Recipes","GigCheck","Burble","Income experiments"] and page.locator(".topic").all_inner_texts()[3].endswith("Not configured"),f"the topics: {page.locator('.topic').all_inner_texts()}")
+    # ORB-8: without any agent each topic still has its place, Food too.
+    sign_in(page,url,to="Agents"); topic("Food").wait_for()
+    expect(page.locator(".topic h3").all_inner_texts()==["Development","Finance","Job Search","Food","GigCheck","Burble","Income experiments"] and page.locator(".topic").all_inner_texts()[3].endswith("Not configured"),f"the topics: {page.locator('.topic').all_inner_texts()}")
     leases,keys = fill(url); fresh(); card("Scout").wait_for()
     # A name decides nothing. The owner's choice does.
     expect(comes(lambda:topic("Unassigned").locator(".agent-card").count(),3)==3 and "Not configured" in topic("Finance").inner_text(),"an agent called Ledger is put under a topic by its name")
     page.get_by_text("Add or change an agent").click(); page.get_by_label("Which agent").select_option("scout"); page.get_by_label("What it works on").select_option("job-search"); page.get_by_text("Save agent").click(); expect(comes(lambda:topic("Job Search").locator(".agent-card").count(),1)==1,"the chosen topic is not kept"); give(url,"builder",topic="recipes"); fresh()
-    expect(comes(lambda:topic("Recipes").locator(".agent-card").count(),1)==1 and topic("Unassigned").locator("button").all_inner_texts()==["Ledger"],"a topic chosen elsewhere")
+    expect(comes(lambda:topic("Food").locator(".agent-card").count(),1)==1 and topic("Unassigned").locator("button").all_inner_texts()==["Ledger"],"a topic chosen elsewhere")
     # ORB-9: everything that matters without opening anything, and who can change what stops it.
     said = lambda name:card(name).inner_text()
     expect(all(w in said("Scout") for w in ("Working","Does sample work","Sort the new postings, since","Took “Sort the new postings”","Hand in “Sort the new postings”")),"what a working agent shows: "+said("Scout")); expect(all(w in said("Ledger") for w in ("Off","Not working","It is switched off. You can change this.")),"an agent that is off: "+said("Ledger"))
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
     page.get_by_label("State",exact=True).select_option("off"); expect(names()==["Ledger"],f"by state: {names()}"); page.get_by_label("State",exact=True).select_option(""); page.get_by_label("Topic",exact=True).select_option("recipes"); expect(names()==["Builder"] and page.locator(".topic").count()==1,f"by topic: {names()}"); page.get_by_label("Topic",exact=True).select_option("")
     find = page.get_by_label("Agent, feature or task"); find.fill("filter LIST"); expect(names()==["Builder"],f"by task: {names()}"); page.evaluate("checkStatus()"); page.wait_for_timeout(300); expect(find.input_value()=="filter LIST" and names()==["Builder"] and page.evaluate("document.activeElement===sieve.text"),"a check wipes the search"); find.fill("nobody"); expect("No agent fits" in page.locator(".topics").inner_text(),"nothing found is not said"); find.fill("")
     # The rest opens beside the list: runs, what they ran on, limits and messages.
-    card("Builder").click(position=dict(x=200,y=60)); expect(all(w in talk() for w in ("Topic","Recipes","Limit","Runs, 1","Open jobs","Talks with")),"the agent beside the list: "+talk()); page.get_by_text("Runs, 1").click(); expect(all(w in talk() for w in ("The list stays empty","ran on claude","commit bbbb")),"a run: "+talk())
+    card("Builder").click(position=dict(x=200,y=60)); expect(all(w in talk() for w in ("Topic","Food","Limit","Runs, 1","Open jobs","Talks with")),"the agent beside the list: "+talk()); page.get_by_text("Runs, 1").click(); expect(all(w in talk() for w in ("The list stays empty","ran on claude","commit bbbb")),"a run: "+talk())
     fresh(); page.wait_for_timeout(300); expect("The list stays empty" in talk(),"a check closes the runs"); expect(page.locator(".agent-card.here").count()==1,"the chosen agent is not marked")
     # The keyboard stays on the runs when a check brings news. A part that cannot be read is said, and a long name does not widen the page.
     page.locator(".talk summary",has_text="Runs").focus(); ask(url,"tasks",id="new",title="One more",agent="builder"); fresh(); expect(comes(lambda:"One more" in talk(),True) is True and page.evaluate("document.activeElement.textContent").startswith("Runs"),"a check takes the keyboard off the runs")

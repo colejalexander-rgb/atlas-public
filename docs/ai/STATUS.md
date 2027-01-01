@@ -79,6 +79,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [BURBLE-03](specs/BURBLE-03.md) | The Burble screen | installed | The owner's own use |
 | [BURBLE-04](specs/BURBLE-04.md) | Burble's load boards | installed | A real board opened by the owner |
 | [BURBLE-05](specs/BURBLE-05.md) | The directory of load boards | planned | The owner's use |
+| [FOOD-01](specs/FOOD-01.md) | The Food app | off | The owner's press of the update, then their own kitchen |
 | [GIG-01](specs/GIG-01.md) | Forecast against the finished shift | practice |  |
 | [GIG-02](specs/GIG-02.md) | Atlas keeps the shift log | aside | The phone's offer reading, not specified yet |
 | [GIG-03](specs/GIG-03.md) | The GigCheck screen | aside |  |

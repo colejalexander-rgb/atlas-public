@@ -28,8 +28,9 @@ function knownBox(){
  k.label.hidden=true;k.box.append(k.label,k.said,k.list,k.by);return k.box
 }
 async function loadKnown(){
- const current=session,k=seekin.known;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
- if(current!==session||seekin.known!==k)return
+ const current=session,k=seekin.known,mine=k.asks=(k.asks||0)+1;let d=null,lost='';clearTimeout(k.poll);try{d=await api('job-search/known',undefined,false,15)}catch(e){lost=e.message}
+ // What a later reading already showed is newer.
+ if(current!==session||seekin.known!==k||mine!==k.asks)return
  const old=k.data,waits=!k.getting&&(k.lost||old?.getting),again=()=>{if(jobs.view==='settings'&&jobs.part==='employers')k.poll=setTimeout(loadKnown,5000)}
  if(!d){
   if(old){if(waits)again();return}

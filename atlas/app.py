@@ -29,6 +29,7 @@ MODULES = tuple("""
     ledger ledger_edit bank
     burble burble_directory
     resale income auctions
+    food
     push
     follow
     advisors
