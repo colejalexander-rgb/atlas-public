@@ -5,10 +5,10 @@ let span='24h',graphAsks=0,hostsDrawn=null
 const stamp=(t,short)=>new Date(t).toLocaleString([],short?{month:'short',day:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
 const lasted=s=>s<3600?many(Math.round(s/60),'min','min'):s<172800?many(Math.round(s/3600),'hour'):many(Math.round(s/86400),'day')
 // A line over time. A stretch without readings is a break in it, never a zero. Pointing at it names the value there.
-function graph(points,key,top,unit,note){
+function graph(points,key,top,unit,note,of,missing){
  const W=200,H=64,seen=points.map((p,i)=>[i,p[key]]).filter(x=>x[1]!=null),box=el('div','')
  box.className='plot'
- if(!seen.length){box.append(el('small','No history yet'));return box}
+ if(!seen.length){box.append(el('small',missing));return box}
  const x=i=>(i/Math.max(1,points.length-1)*W).toFixed(1),y=v=>(H-2-Math.min(v,top)/top*(H-6)).toFixed(1)
  const runs=[];seen.forEach(p=>{const run=runs[runs.length-1];if(run&&run[run.length-1][0]===p[0]-1)run.push(p);else runs.push([p])})
  const svg=drawing('svg',{viewBox:`0 0 ${W} ${H}`,preserveAspectRatio:'none',role:'img'})
@@ -23,29 +23,29 @@ function graph(points,key,top,unit,note){
  const said=note.textContent
  svg.onpointermove=svg.onpointerdown=e=>{
   const b=svg.getBoundingClientRect(),i=Math.round(Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*(points.length-1)),p=points[i]
-  mark.setAttribute('x1',x(i));mark.setAttribute('x2',x(i));note.textContent=stamp(p.at,span==='1y')+': '+(p[key]==null?'no reading':Math.round(p[key])+unit)
+  mark.setAttribute('x1',x(i));mark.setAttribute('x2',x(i));note.textContent=stamp(p.at,of==='1y')+': '+(p[key]==null?'no reading':Math.round(p[key])+unit)
  }
  svg.onpointerleave=()=>{mark.setAttribute('x1',-9);mark.setAttribute('x2',-9);note.textContent=said}
- const axis=el('div','');axis.className='plot-axis';axis.append(el('small',TIMES.find(s=>s[0]===span)[2]),el('small','now'))
+ const axis=el('div','');axis.className='plot-axis';axis.append(el('small',TIMES.find(s=>s[0]===of)[2]),el('small','now'))
  box.append(svg,axis)
  return box
 }
 function tile(name,now,history,key,top,unit){
- const box=el('div',''),points=history?.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
+ // Figures of another range than the chosen one are never drawn under its name.
+ const of=span,right=history&&history.range===of,missing=history?.failed?'History unavailable':right?'No history yet':'Loading…'
+ const box=el('div',''),points=right&&history.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
  const note=el('small',peaks.length?'peak '+Math.round(Math.max(...peaks))+unit:' '),big=el('strong',orUnknown(now,unit))
- box.className='tile';note.className='plot-note';box.append(el('small',name),big,note,graph(points,key,top,unit,note))
+ box.className='tile';note.className='plot-note';box.append(el('small',name),big,note,graph(points,key,top,unit,note,of,missing))
  return box
 }
 // Thirty days as one strip. A day with no reading, a whole one and one with a gap differ in shade and height.
 function uptimeBox(h){
  const box=el('div',''),head=el('div',''),strip=el('div','')
  box.className='panel';head.className='row';strip.className='uptime';strip.role='img'
- const days=h?.points?Array.from({length:30},(_,d)=>h.points.slice(d*6,d*6+6)):[]
- const kinds=days.map(ps=>{const n=ps.filter(p=>p.cpu!=null||p.memory!=null||p.disk!=null||p.temp!=null).length;return !n?'none':n<ps.length?'part':'up'})
- // The days before the first reading are not gaps, and today is still under way.
- strip.ariaLabel=days.length?`Last 30 days: ${kinds.filter(k=>k==='up').length} days with readings throughout, ${kinds.filter(k=>k==='part').length} with gaps, ${kinds.filter(k=>k==='none').length} without any`:'No history yet'
+ const kinds=h?.days||[]
+ strip.ariaLabel=kinds.length?`Last 30 days: ${kinds.filter(k=>k==='up').length} days with readings throughout, ${kinds.filter(k=>k==='part').length} with gaps, ${kinds.filter(k=>k==='none').length} without any`:h?.failed?'History unavailable':'Loading'
  strip.append(...kinds.map(k=>{const i=el('i','');i.className=k;return i}))
- head.append(el('h3','Uptime, last 30 days'),el('small',h?.up_pct!=null?[h.up_pct+'% up',many(h.restarts,'restart'),h.longest_gap_s?'longest gap '+lasted(h.longest_gap_s):'no gaps'].join(' · '):'unknown'))
+ head.append(el('h3','Uptime, last 30 days'),el('small',h?.up_pct!=null?[h.up_pct+'% of hours up',many(h.restarts,'restart'),h.longest_gap_s?'longest gap '+lasted(h.longest_gap_s):'no gaps'].join(' · '):h?.failed?'History unavailable':'unknown'))
  box.append(head,strip)
  return box
 }
@@ -81,7 +81,7 @@ function monitorCard(h){
 // The range for every graph on the page. Made once, so a redraw keeps the keyboard on it.
 const spanBar=el('div','')
 spanBar.className='spans';spanBar.role='group';spanBar.ariaLabel='Time shown in the graphs'
-spanBar.append(...TIMES.map(([key,name])=>{const b=el('button',name);b.ariaPressed=String(key===span);b.onclick=()=>{span=key;for(const n of spanBar.children)n.ariaPressed=String(n===b);graphAt.clear();loadMonitor()};return b}))
+spanBar.append(...TIMES.map(([key,name])=>{const b=el('button',name);b.ariaPressed=String(key===span);b.onclick=()=>{span=key;for(const n of spanBar.children)n.ariaPressed=String(n===b);graphAt.clear();hostsDrawn?.draw();loadMonitor()};return b}))
 function drawHosts(cards){
  const held=[...spanBar.children].find(n=>n===document.activeElement)
  $('#hosts').replaceChildren(...(cards.some(c=>c.monitorId)?[spanBar]:[]),...cards)
@@ -93,7 +93,8 @@ async function loadMonitor(){
  const current=session,mine=++graphAsks,of=span,want=hostsDrawn.sources.filter(h=>Date.now()-(graphAt.get(h.id)||0)>25000)
  if(!want.length)return
  await Promise.all(want.map(async h=>{
-  const ask=r=>api('status/history?source='+encodeURIComponent(h.id)+'&range='+r,undefined,false,10).catch(()=>null)
+  // No history is an answer. Anything else that went wrong is said to be so.
+  const ask=r=>api('status/history?source='+encodeURIComponent(h.id)+'&range='+r,undefined,false,10).catch(e=>e.status===404?{range:r,points:[]}:{range:r,failed:true})
   const [now,month]=await Promise.all([ask(of),of==='30d'?null:ask('30d')])
   if(current!==session||of!==span)return
   graphs.set(h.id,{now,month:of==='30d'?now:month});graphAt.set(h.id,Date.now())

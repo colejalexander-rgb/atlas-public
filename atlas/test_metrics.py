@@ -78,6 +78,13 @@ class Graphs(History):
         self.assertEqual((a["cpu"],a["cpu_max"],a["temp"],a["memory"]),(20.0,30.0,40.0,None))
         self.assertEqual((gap1["cpu"],gap2["cpu"],last["cpu"]),(None,None,None))
         self.assertEqual((h["up_pct"],h["longest_gap_s"],len(h["points"])),(50.0,600,288))
+    def test_an_outage_shorter_than_a_graphs_step_still_counts(self):
+        for n in range(24):
+            if n not in (9,10,11): self.send()
+            self.clock += 3600
+        for name in ("7d","30d","1y"):
+            h = self.graph(name)
+            self.assertEqual((h["up_pct"],h["longest_gap_s"],h["days"][-2]),(87.5,3*3600,"part"),name)
     def test_restarts_are_counted(self):
         for up in (500,600,20,80):
             self.send(uptime_s=up); self.clock += 60

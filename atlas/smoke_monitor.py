@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
         problems.extend(f"{width} {theme}: {x}" for x in page.evaluate(CHECK,width<700)); picture(page,f"monitor-{width}-{theme}")
     # A history that cannot be loaded is said to be missing. The figures of now stay.
     page.route("**/v1/status/history*",lambda r:r.abort()); page.get_by_role("button",name="1 year").click(); page.wait_for_timeout(600)
-    expect("No history yet" in card.inner_text() and "11%" in card.inner_text(),"without a history: "+card.inner_text()[:200])
+    expect("History unavailable" in card.inner_text() and "11%" in card.inner_text(),"without a history: "+card.inner_text()[:200])
     page.unroute("**/v1/status/history*")
     page.click("#disconnect"); expect(page.locator("#hosts .host").count()==0 and not errors,f"something stays after signing out, or an error: {errors}")
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")

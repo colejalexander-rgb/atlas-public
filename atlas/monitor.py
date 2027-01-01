@@ -132,6 +132,7 @@ def problems(s):
     if (s["temp_c"] or 0)>=90: out.append(alert("temperature",f"{name}: temperature is {s['temp_c']:.0f} °C"))
     d = s.get("drive") or {}
     if d.get("healthy") is False: out.append(alert("drive",f"{name}: the drive says it is failing"))
+    if s.get("lost"): out.append(alert("drive-unread",f"{name}: the drive is no longer being read","unknown"))
     if s.get("rose"): out.append(alert("drive-errors",f"{name}: the drive's error count has risen"))
     if (d.get("temp_c") or 0)>DRIVE_HOT: out.append(alert("drive-temperature",f"{name}: the drive is at {d['temp_c']:.0f} °C"))
     if s.get("power")=="battery": out.append(alert("power",f"{name} is running on battery"))
@@ -156,7 +157,7 @@ def unread(s,key):
     if s["backup"]["sign_in_ended"] and key in ("signin","backup"): return True
     if key.startswith("signin") and s["backup"]["status"]=="unknown": return True
     d = s.get("drive") or {}
-    unsaid = dict(disk=s["disk_pct"],temperature=s["temp_c"],power=s.get("power"),**{"drive":d.get("healthy"),"drive-errors":d or None,"drive-temperature":d.get("temp_c")})
+    unsaid = dict(disk=s["disk_pct"],temperature=s["temp_c"],power=s.get("power"),**{"drive":d.get("healthy"),"drive-errors":None if s.get("unsure") else d,"drive-temperature":d.get("temp_c")})
     return key in unsaid and unsaid[key] is None
 
 def missing(s,key):
@@ -173,7 +174,7 @@ def over(s,key):
     if key in ("backup","restore","signin","signin-ended") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
     return {"contact":f"{name} is reporting again","condition":f"{name} is up again","disk":f"{name}: disk is below 90% full again","temperature":f"{name}: temperature is below 90 °C again",
             "drive":f"{name}: the drive says it is healthy again","drive-errors":f"{name}: the drive's error count has held for a day",
-            "drive-temperature":f"{name}: the drive is no longer too hot","power":f"{name} is on mains power again",
+            "drive-temperature":f"{name}: the drive is no longer too hot","drive-unread":f"{name}: the drive is read again, or has not been for a day","power":f"{name} is on mains power again",
             "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested",
             "reporter":f"{name}: the reporter is up to date again",
             "signin":f"{name}: the Google sign-in is no longer about to end","signin-ended":f"{name}: copies to Google Drive run again"}.get(key)
@@ -189,7 +190,7 @@ def view(c,real=False):
     """The status. real leaves out sample hosts, resolvers and services, for a page without practice parts (PAGE-01 REAL-4)."""
     sources = [show(json.loads(x[0])) for x in c.execute("SELECT envelope FROM readings ORDER BY source")]
     import metrics, resolver, services
-    for s in sources: s["rose"] = metrics.rose(c,s["id"],s["drive"])
+    for s in sources: s.update(metrics.drive_news(c,s["id"],s["drive"]))
     made_up = set()
     if real:
         sources = [s for s in sources if not s["simulated"]]

@@ -224,6 +224,16 @@ class DriveAndPower(ApiCase):
         self.assertEqual(self.said(),{"drive-errors"})
         self.clock += 25*3600; self.send(drive=dict(transfer_errors=8))
         self.assertEqual(self.said(),set())
+    def test_a_drive_no_longer_read_is_said_and_clears_nothing(self):
+        self.send(drive=dict(transfer_errors=7,dropouts=0)); self.send(drive=dict(transfer_errors=8,dropouts=0))
+        self.send(drive=dict(dropouts=0))
+        said = self.said()
+        self.assertIn("drive-unread",said)
+        for _ in range(30):
+            self.clock += 60; self.send(drive=dict(dropouts=0))
+        self.assertTrue(any(a["text"].endswith("error count has risen") for a in self.get("owner","overview")["alerts"]["open"]),"an unread count was told as held")
+        self.clock += 25*3600; self.send()
+        self.assertNotIn("drive-unread",self.said())
     def test_no_name_or_serial_number_is_taken(self):
         now = datetime.fromtimestamp(self.clock,timezone.utc).isoformat()
         r = self.post("owner","status/report",reading=dict(id="box",kind="host",mode="active",last_attempt="success",last_attempt_at=now,

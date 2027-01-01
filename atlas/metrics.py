@@ -67,15 +67,16 @@ def record(c,reading):
     c.execute("DELETE FROM metric_slots WHERE slot<=?",(int(now//SLOT)-SLOTS,))
     c.execute("DELETE FROM planned_log WHERE until<?",(now-KEEP_HOURS*3600,))
 
-def rose(c,source,drive):
-    """The drive's error counts that are higher now than anywhere in the day before."""
-    if not drive: return []
-    out = []
-    for name in COUNTERS:
-        if drive.get(name) is None: continue
-        low, = c.execute(f"SELECT min({name}) FROM metric_hours WHERE source=? AND hour>?",(source,int(core.now()//3600)-24)).fetchone()
-        if low is not None and drive[name]>low: out.append(name)
-    return out
+def drive_news(c,source,drive):
+    """What the past day says of this reading: the counts that have risen, whether a count read then is missing now,
+    and whether the drive itself, which was read then, no longer is."""
+    had = c.execute(f"SELECT {','.join(f'min({k})' for k in COUNTERS)} FROM metric_hours WHERE source=? AND hour>?",(source,int(core.now()//3600)-24)).fetchone()
+    now = drive or {}
+    rose = [k for k,low in zip(COUNTERS,had) if low is not None and now.get(k) is not None and now[k]>low]
+    unsure = not drive or any(low is not None and now.get(k) is None for k,low in zip(COUNTERS,had))
+    # Kernel trouble lines are read apart from the drive, so they do not show that the drive still answers.
+    lost = any(low is not None for k,low in zip(COUNTERS,had) if k!="dropouts") and not any(now.get(k) is not None for k in COUNTERS if k!="dropouts")
+    return dict(rose=rose,unsure=unsure,lost=lost)
 
 def history(c,source,name):
     """One host's graphs over one of RANGES: a point for each step, where a step nothing reported in has no figures."""
@@ -88,25 +89,35 @@ def history(c,source,name):
     for r in c.execute(f"""SELECT {unit}*{size}/{step},sum(cpu_sum),sum(cpu_n),max(cpu_max),sum(memory_sum),sum(memory_n),max(memory_max),sum(temp_sum),sum(temp_n),max(temp_max),
             max(disk_max),max(down) FROM {table} WHERE source=? AND {unit}>=? GROUP BY 1""",(source,first_step*step//size)):
         rows[r[0]] = r[1:]
-    oldest, = c.execute(f"SELECT min({unit}) FROM {table} WHERE source=?",(source,)).fetchone()
     plans = c.execute("SELECT began,until FROM planned_log WHERE source=?",(source,)).fetchall()
     def mean(total,n): return round(total/n,1) if n else None
-    points,expected,seen,gap,longest = [],0,0,0,0
+    points = []
     for n in range(first_step,last+1):
         r = rows.get(n)
-        if r: cpu,cpu_n,cpu_max,mem,mem_n,mem_max,temp,temp_n,temp_max,disk,down = r
-        points.append(dict(at=datetime.fromtimestamp(n*step,timezone.utc).isoformat(),
-            cpu=r and mean(cpu,cpu_n),memory=r and mean(mem,mem_n),temp=r and mean(temp,temp_n),disk=r and disk,
-            cpu_max=r and cpu_max,memory_max=r and mem_max,temp_max=r and temp_max) if r else dict(at=datetime.fromtimestamp(n*step,timezone.utc).isoformat(),
-            cpu=None,memory=None,temp=None,disk=None,cpu_max=None,memory_max=None,temp_max=None))
-        if oldest is None or (n+1)*step<=oldest*size: continue      # before the first reading nothing was expected
+        cpu,cpu_n,cpu_max,mem,mem_n,mem_max,temp,temp_n,temp_max,disk,_ = r or (None,0,None,None,0,None,None,0,None,None,None)
+        points.append(dict(at=datetime.fromtimestamp(n*step,timezone.utc).isoformat(),cpu=mean(cpu,cpu_n),memory=mean(mem,mem_n),temp=mean(temp,temp_n),
+            disk=disk,cpu_max=cpu_max,memory_max=mem_max,temp_max=temp_max))
+    # How long it was up is counted in five-minute steps for a day and in hours for longer, however coarse the graph is.
+    fine = min(step,3600) if step==SLOT else 3600
+    each = dict(c.execute(f"SELECT {unit},down FROM {table} WHERE source=? AND {unit}>=?",(source,first_step*step//fine)))
+    oldest, = c.execute(f"SELECT min({unit}) FROM {table} WHERE source=?",(source,)).fetchone()
+    now_unit = int(now//fine)
+    expected,seen,gap,longest,days = 0,0,0,0,{}
+    for n in range(first_step*step//fine,now_unit+1):
+        if oldest is None or n<oldest: continue      # before the first reading nothing was expected
+        down = each.get(n)
         # The step under way and a planned shutdown are not missing.
-        if not r and (n==last or any(b<(n+1)*step and u>n*step for b,u in plans)): gap = 0; continue
+        if down is None and (n==now_unit or any(b<(n+1)*fine and u>n*fine for b,u in plans)): gap = 0; continue
         expected += 1
-        if r and not down: seen += 1; gap = 0
-        else: gap += 1; longest = max(longest,gap)
+        day = n*fine//86400
+        if down==0: seen += 1; gap = 0; days.setdefault(day,"up")
+        else: gap += 1; longest = max(longest,gap); days[day] = "part"
+    # A day with readings at all is told apart from one without any.
+    with_any = {n*fine//86400 for n in each}
+    today = int(now//86400)
+    days = [days.get(d,"none") if d in with_any else "none" for d in range(today-29,today+1)]
     restarts, = c.execute("SELECT coalesce(sum(restarts),0) FROM metric_hours WHERE source=? AND hour>=?",(source,first_step*step//3600)).fetchone()
-    return dict(source=source,range=name,step=step,points=points,up_pct=1000*seen//expected/10 if expected else None,restarts=restarts,longest_gap_s=longest*step)
+    return dict(source=source,range=name,step=step,points=points,up_pct=1000*seen//expected/10 if expected else None,restarts=restarts,longest_gap_s=longest*fine,days=days)
 
 def span(rows,plans,first,start,end):
     """One period of hours [start,end), for one host."""
@@ -140,6 +151,6 @@ def view(c,days=7):
         def period(back,length): return span(rows,plans,first,(today-back-length+1)*24,(today-back+1)*24)
         daily = [dict(date=datetime.fromtimestamp((today-n)*86400,timezone.utc).date().isoformat(),**period(n,1))
                  for n in range(days) if (today-n+1)*24>first]
-        sample = c.execute("SELECT max(coalesce(simulated,1)) FROM metric_hours WHERE source=?",(source,)).fetchone()[0]
+        sample = c.execute("SELECT max(coalesce(simulated,1)) FROM metric_hours WHERE source=? AND hour>=?",(source,since)).fetchone()[0]
         out.append(dict(source=source,simulated=bool(sample),daily=daily,this_week=period(0,7),last_week=period(7,7)))
     return out

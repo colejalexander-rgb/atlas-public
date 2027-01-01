@@ -54,8 +54,17 @@ def system_drive():
     """The whole disk that holds /."""
     part = (run("findmnt","-no","SOURCE","/") or "").strip()
     if not part.startswith("/dev/"): return None
-    parent = (run("lsblk","-no","PKNAME",part) or "").strip().splitlines()
-    return "/dev/"+parent[0] if parent else part
+    # Everything under it, down to the disk: / may lie on a partition, or on a volume on a partition.
+    for line in (run("lsblk","-slno","NAME,TYPE",part) or "").splitlines():
+        words = line.split()
+        if words[1:]==["disk"]: return "/dev/"+words[0]
+    return None
+
+def names(drive,top="/sys/block"):
+    """What the kernel calls this drive: its name, and its USB port and SCSI address where it has them."""
+    disk = Path(drive).name
+    path = os.path.realpath(os.path.join(top,disk)).split("/")
+    return [re.escape(disk)+r"\d*",*(re.escape(x) for x in path if re.fullmatch(r"\d+-[\d.]+|\d+:\d+:\d+:\d+",x))]
 
 def smart(text):
     """The figures out of smartctl's JSON. One it does not give is left out, never zero."""
@@ -72,8 +81,11 @@ def smart(text):
         if isinstance(value,int) and 0<=value<=10**15: out[name] = value
     return out
 
-def dropouts(text):
-    return None if text is None else sum(bool(TROUBLE.search(line)) for line in text.splitlines())
+def dropouts(text,known):
+    """Trouble lines that name this drive. Another USB device or stick is not its trouble."""
+    if text is None: return None
+    ours = re.compile(r"(?<![\w.:-])(?:"+"|".join(known)+r")(?![\w.-])")
+    return sum(bool(TROUBLE.search(line) and ours.search(line)) for line in text.splitlines())
 
 def read(drive):
     out = {}
@@ -83,7 +95,7 @@ def read(drive):
             out = smart(run("smartctl","-a","-j",*way,drive))
             if out: break
     lines = run("journalctl","-k","-b","-o","cat","--no-pager")
-    if lines: out["dropouts"] = dropouts(lines)
+    if lines and drive: out["dropouts"] = dropouts(lines,names(drive))
     return out
 
 def main():
