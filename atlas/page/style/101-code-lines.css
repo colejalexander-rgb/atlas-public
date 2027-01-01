@@ -5,7 +5,8 @@ body.light .lc{--c1:#2a78d6;--c3:#e87ba4;--c4:#eda100;--c5:#1baf7a;--c6:#eb6834;
 .lc .head,.lc .choices{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.lc .head{justify-content:space-between}.lc .head p{margin:0}
 .lc button{font-size:13px;color:var(--soft);border-color:var(--line)}.lc [aria-pressed=true]{background:var(--wash);color:var(--accent)}
 .lc .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--radius);padding:2px}.lc .seg button{padding:0 10px;min-width:44px;border-color:transparent}
-.lc>svg{display:block;touch-action:pan-y;overflow:visible}.lc .strip{cursor:ew-resize;touch-action:none}
+/* Until it is drawn again for a new width, a drawing shrinks and never pushes the page sideways. */
+.lc>div>svg{display:block;max-width:100%;touch-action:pan-y;overflow:visible}.lc .strip{cursor:ew-resize;touch-action:none}
 .lc text{fill:var(--soft);font-size:11px}.lc text.val{fill:var(--ink)}.lc text.in{fill:#fff;font-weight:600;paint-order:stroke;stroke:#000a;stroke-width:3px}
 .lc .grid{stroke:var(--line)}.lc .fill{fill:var(--c)}.lc .band{fill:var(--c);stroke:var(--bg);stroke-width:1.5}.lc .wash{fill:var(--c,var(--accent));opacity:.18}.lc .edge{fill:none;stroke:var(--c,var(--accent));stroke-width:2;vector-effect:non-scaling-stroke}
 .lc .day{stroke:var(--edge);stroke-dasharray:2 4;opacity:.6}.lc .join{stroke:var(--ink);stroke-dasharray:5 3;opacity:.6}.lc .flag{fill:var(--accent);stroke:var(--accent);stroke-width:1.5}

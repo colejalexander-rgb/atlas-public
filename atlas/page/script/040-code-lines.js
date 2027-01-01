@@ -29,9 +29,10 @@ function codeChart(data){
  let wide=S.wide||ws?.clientWidth||600
  const button=(label,pressed,press,key=label)=>{const b=el('button',label);b.type='button';if(pressed!=null)b.ariaPressed=String(pressed);b.setAttribute('data-key',key);b.onclick=()=>{press();draw()};return b}
  const seg=(label,key,options)=>{const g=el('div','');g.className='seg';g.setAttribute('role','group');g.setAttribute('aria-label',label)
-  g.append(...options.map(o=>button(o,S[key]===o,()=>{S[key]=o;S.at=null;if(key==='range'||key==='by')S.win=null;if(key==='by')S.off=new Set(o==='Areas'?['Documentation']:[])},key+o)));return g}
+  g.append(...options.map(o=>button(o,S[key]===o,()=>{S[key]=o;S.at=null;if(key==='range'||key==='by')S.win=null;if(key==='by'&&!S.range)S.range='All';if(key==='by')S.off=new Set(o==='Areas'?['Documentation']:[])},key+o)));return g}
  const dot=tone=>{const i=el('i','');i.className='dot s'+tone;return i}
  const group=(cls,...nodes)=>{const n=el('div','');n.className=cls;n.append(...nodes);return n}
+ const read=el('p',''),above=el('div',''),below=el('div','');read.className='read';read.ariaLive='polite';root.append(above,read,below)
  function draw(){
   const held=root.contains?.(document.activeElement)&&document.activeElement.getAttribute('data-key')
   if(!byModel)S.by='Areas'
@@ -54,11 +55,13 @@ function codeChart(data){
   const add=(tag,set,into=plot)=>{const q=drawing(tag,set);into.append(q);return q}
   const word=(x,y,text,set={},into=plot)=>{add('text',{x,y,...set},into).textContent=text}
   const short=v=>Math.abs(v)>=1000?+(v/1000).toFixed(1)+'k':String(Math.round(v))
-  const step=f=>'M'+xs[0]+' '+f(0)+xs.slice(1).map((x,k)=>'H'+x+'V'+f(k+1)).join('')
+  const edge=S.across==='Time'||n<2?W-R:xs[n-1]
+  const step=f=>'M'+xs[0]+' '+f(0)+xs.slice(1).map((x,k)=>'H'+x+'V'+f(k+1)).join('')+'H'+edge
   const grid=(y,text)=>{add('line',{class:'grid',x1:L,x2:W-R,y1:y,y2:y});word(L-6,y+4,text,{'text-anchor':'end'})}
   const flat=S.view!=='Lanes'&&S.view!=='Daily',share=S.view==='Share',bigs=[]
   let body=plot
   if(S.view==='Daily'){
+   plot.removeAttribute?.('tabindex');plot.setAttribute('aria-label','Lines added and removed, '+codeDay(a)+' to '+codeDay(b))
    const size=b-a<=3*86400?3*3600:86400,zone=new Date().getTimezoneOffset()*60,slotOf=t=>Math.floor((t-zone)/size),bars=new Map()
    list.forEach((p,i)=>{if(!i)return;const sum=bars.get(slotOf(p.t))||{};for(const [name] of names)sum[name]=(sum[name]||0)+(src(p)[name]||0)-(src(list[i-1])[name]||0);bars.set(slotOf(p.t),sum)})
    const part=sign=>Math.max(0,...[...bars.values()].map(s=>Object.values(s).reduce((x,v)=>x+Math.max(0,sign*v),0)))
@@ -72,11 +75,11 @@ function codeChart(data){
      add('title',{},add('rect',{class:'fill s'+tone,x,y:top,width:bar,height:Math.max(0,tall-(tall>3?1.5:0))})).textContent=name+' '+signed(v)}
     if(each>34)word(x+bar/2,Y(over)-5,signed(Math.round(over+under)),{'text-anchor':'middle',class:'val'})
     const when=new Date((slot*size+zone)*1000)
-    if(each>40||k++%2===0)word(x+bar/2,H-6,size<86400?when.toLocaleTimeString(undefined,{hour:'numeric'}):shortDay(when/1000),{'text-anchor':'middle'})
+    if(k++%Math.max(1,Math.ceil(48/each))===0)word(x+bar/2,H-6,size<86400?when.toLocaleTimeString(undefined,{hour:'numeric'}):shortDay(when/1000),{'text-anchor':'middle'})
    }
   }else if(S.view==='Lanes'){
    body=group('lanes',...names.map(([name,tone])=>{
-    const values=list.map(p=>src(p)[name]||0),top=Math.max(1,...values),f=i=>38-36*values[i]/top,line='M0 '+f(0)+values.slice(1).map((v,i)=>'H'+600*(xs[i+1]-L)/w+'V'+f(i+1)).join('')
+    const values=list.map(p=>src(p)[name]||0),top=Math.max(1,...values),f=i=>38-36*values[i]/top,line='M0 '+f(0)+values.slice(1).map((v,i)=>'H'+600*(xs[i+1]-L)/w+'V'+f(i+1)).join('')+'H'+600*(edge-L)/w
     const q=drawing('svg',{viewBox:'0 0 600 40',preserveAspectRatio:'none','aria-hidden':'true'});add('path',{class:'wash s'+tone,d:line+'V40H0Z'},q);add('path',{class:'edge s'+tone,d:line},q)
     const value=src(at)[name]||0
     return group('lane',group('cap',dot(tone),el('span',name),el('b',value.toLocaleString()),el('small',signed(value-values[0]))),q)}))
@@ -93,7 +96,11 @@ function codeChart(data){
      base=up
     }}
    if(S.marks.has('Days')){const d=new Date(a*1000);d.setHours(24,0,0,0)
-    for(let t=d/1000;t<b;t+=86400){const x=S.across==='Time'?tx(t):xs[list.findIndex(p=>p.t>=t)],right=x>W-40;add('line',{class:'day',x1:x,x2:x,y1:T,y2:T+h});word(right?x-4:x+4,H-6,shortDay(t),right?{'text-anchor':'end'}:{})}}
+    let last=-99,named=-99
+    for(let t=d/1000;t<b;t+=86400){const i=list.findIndex(p=>p.t>=t),x=S.across==='Time'?tx(t):xs[i];if(x===undefined||x-last<12)continue
+     last=x;add('line',{class:'day',x1:x,x2:x,y1:T,y2:T+h})
+     if(x-named<48)continue
+     named=x;const right=x>W-40;word(right?x-4:x+4,H-6,shortDay(t),right?{'text-anchor':'end'}:{})}}
    else{word(L,H-6,shortDay(a));word(W-R,H-6,shortDay(b),{'text-anchor':'end'})}
    if(S.marks.has('Milestones')&&!share){let next=(Math.floor(total(list[0])/10000)+1)*10000,last=-99
     list.forEach((p,i)=>{const v=total(p);if(v<next)return;const mark=Math.floor(v/10000)*10000,x=xs[i];next=mark+10000
@@ -127,7 +134,7 @@ function codeChart(data){
   strip.onpointerup=e=>{if(down==null)return;const u=time(e),p=Math.min(down,u),q=Math.max(down,u);S.win=q-p>(t1-t0)*.02?[p,q]:null;S.range=S.win?'':'All';down=null;S.at=null;draw()}
   const marks=group('choices',el('small','Markers'),...['Milestones','Big merges','Days'].map(k=>button(k,S.marks.has(k),()=>S.marks.has(k)?S.marks.delete(k):S.marks.add(k))))
   // What is under the cursor.
-  const read=el('p',atTime(at.t)+' · '+total(at).toLocaleString()+' lines'+(at.merge?' · '+mergeName(at.merge)+(now?' ('+signed(total(at)-total(list[now-1]))+')':''):''));read.className='read';read.ariaLive='polite'
+  read.textContent=(atTime(at.t)+' · '+total(at).toLocaleString()+' lines'+(at.merge?' · '+mergeName(at.merge)+(now?' ('+signed(total(at)-total(list[now-1]))+')':''):''))
   // The legend is the filter. Each row hides its part, and "only" leaves it alone.
   const have=kinds.filter(([name])=>pool.some(p=>src(p)[name])).sort((p,q)=>(src(at)[q[0]]||0)-(src(at)[p[0]]||0))
   const largest=Math.max(1,...have.map(([name])=>src(at)[name]||0)),sum=Math.max(1,total(at))
@@ -144,9 +151,10 @@ function codeChart(data){
   const presets=group('choices',el('small','Show'),...areas?[preset('Code only',['Documentation']),preset('Code and docs',[]),preset('Apps only',['Documentation','Tests','Atlas core','Tools and setup'])]:[preset('Everything',[]),preset('Models only',['Initial imports','Unknown','Mixed'])])
   const list5=bigs.length&&S.marks.has('Big merges')?el('ol',''):null
   list5?.append(...bigs.map(([d,i])=>{const li=el('li',''),go=button(mergeName(list[i].merge)+' · '+signed(d),null,()=>S.at=i,'big'+i);li.append(go);return li}))
-  root.textContent=''
-  root.append(head,choices,body,strip,el('small','Drag the strip to zoom.'+(pool.some(p=>p.merge)?' Each tick under it is a merge, taller for a bigger one.':'')),
-   ...flat?[marks]:[],read,presets,group('chips',...rows),...list5?[codeFold('Biggest merges in view',list5)]:[],
+  above.textContent='';below.textContent=''
+  above.append(head,choices,body,strip,el('small','Drag the strip to zoom.'+(pool.some(p=>p.merge)?' Each tick under it is a merge, taller for a bigger one.':'')),
+   ...flat?[marks]:[])
+  below.append(presets,group('chips',...rows),...list5?[codeFold('Biggest merges in view',list5)]:[],
    ...areas?[]:[el('p','Estimates from the credit on each pull request. Removed counts deletions made by that model. Retained is how much of its own work remains.')])
   if(held)root.querySelector?.('[data-key="'+CSS.escape(held)+'"]')?.focus({preventScroll:true})
  }

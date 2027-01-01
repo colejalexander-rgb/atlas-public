@@ -80,7 +80,7 @@ def history(ref, after=None):
         elif line:
             more, less, _ = line.split('\t', 2)
             docs[at] += int(more)-int(less) if more != '-' else 0
-    for row in git('log', '--reverse', '--first-parent', '--format=%x02%H %P%x01%ct%x01%s%x01%b', span).split('\x02')[1:]:
+    for row in git('log', '--reverse', '--first-parent', '--format=%x00%H %P%x01%ct%x01%s%x01%b', span).split('\x00')[1:]:
         ids, when, title, about = row.split('\x01', 3)
         sha, *parents = ids.split()
         tip = parents[1] if len(parents) > 1 else sha
