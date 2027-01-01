@@ -2,7 +2,7 @@
 
 Nothing here reads the database or the clock. Amounts are in grams, milliliters or pieces. Money is in cents.
 """
-import re
+import re, unicodedata
 from datetime import date, timedelta
 from statistics import median
 
@@ -15,6 +15,10 @@ AMOUNT = rf"(?:{NUMBER}\s+\d/\d{{1,2}}|\d{{1,2}}/\d{{1,2}}|{NUMBER})"
 UNIT = r"(?:fl\.?\s*oz|[a-z]+)\.?"
 MOST = 100_000      # of anything in one package
 
+def plain(text):
+    """An amount with its fractions as plain signs: "1½" and "1-1/2" are both "1 1/2"."""
+    text = re.sub(r"[¼-¾⅐-⅞]",lambda m:" "+unicodedata.normalize("NFKC",m[0]),text).replace("⁄","/")
+    return " ".join(re.sub(r"(?<=\d)-(?=\d/\d)"," ",text).split())
 def number(text):
     """"1 1/2", "3/4" or "2.5" as a number."""
     total = 0
@@ -30,7 +34,7 @@ def unit(word):
 def size(text,base,piece=None):
     """A package as typed, such as "16 oz", "2 x 15 oz", "1 gal" or "12", in the unit its food is counted in. None when it does not say.
     piece: what one weighs in grams, for a food that is counted and sold by weight, such as bananas."""
-    t = re.sub(r"(?<=\d)-(?=[a-z])"," "," ".join(text.lower().split()))
+    t = re.sub(r"(?<=\d)-(?=[a-z])"," ",plain(text.lower()))
     found = re.fullmatch(rf"(?:(\d{{1,3}})\s*x\s*)?({AMOUNT})\s*({UNIT})?",t)
     if not found: return None
     times,amount,word = found.groups()

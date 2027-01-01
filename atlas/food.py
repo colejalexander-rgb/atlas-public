@@ -291,7 +291,7 @@ GOES_WITH = re.compile(rf"^(?:({food_sums.AMOUNT})\s*({food_sums.UNIT})?\s+)?(.*
 def need(line,known):
     """One line of a recipe as the owner typed it. An amount that cannot be turned into the food's own unit is left unknown."""
     text = " ".join(line.split()); extra = bool(re.search(r"\(?optional\)?|to taste",text,re.I))
-    amount,word,rest = GOES_WITH.match(text).groups(); id = food_receipt.match(re.sub(r"\(.*?\)","",rest or text),known) or food_receipt.match(text,known)
+    amount,word,rest = GOES_WITH.match(food_sums.plain(text)).groups(); id = food_receipt.match(re.sub(r"\(.*?\)","",rest or text),known) or food_receipt.match(text,known)
     if not id: return dict(foods=[],amounts=[],text=text,extra=extra)
     f = known[id]; n = None
     if amount:

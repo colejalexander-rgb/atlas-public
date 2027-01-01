@@ -82,6 +82,10 @@ class Sums(unittest.TestCase):
         self.assertEqual(3.7,round(food_sums.size("1.24 lb","each",150),1))
         self.assertEqual(["g","ml","each","each",None],[food_sums.counted_in(t) for t in ("16 oz","1 gal","12 ct","4","some")])
     def paid(self,*cents,store="A",gap=10): return [dict(cents=c,amount=100,store=store,day=food_sums.after("2026-10-01",n*gap)) for n,c in enumerate(cents)]
+    def test_fractions_as_a_page_or_a_phone_writes_them(self):
+        for line,food_id,amount in (("2 ½ cans black beans","black-beans",2.5),("1½ onions","onions",1.5),("½ cup milk","milk",118.294),("1-1/2 cups milk","milk",354.882),("1 1⁄2 lb ground beef","ground-beef",680.388)):
+            with self.subTest(line): n = food.need(line,food.BOOK); self.assertEqual(([food_id],line),(n["foods"],n["text"])); self.assertAlmostEqual(amount,n["amounts"][0],places=2)
+        self.assertAlmostEqual(680.388,food_sums.size("1½ lb","g"),places=2)
     def test_a_price_is_judged_by_the_owners_own(self):
         self.assertEqual(dict(word="unknown",known=2),food_sums.judge(100,100,self.paid(100,200)))
         for cents,word in ((100,"lowest"),(170,"good"),(200,"usual"),(220,"usual"),(221,"high")):
