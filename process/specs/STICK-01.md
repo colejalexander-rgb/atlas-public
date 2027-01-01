@@ -15,10 +15,10 @@
 **Rules**
 
 - The loop asks the project's source for its newest commit and makes a copy only when it has none of that commit. What the list of projects protects is checked each time, as before.
-- A copy counts only while Git finds it whole: its history, its files and the mark that it may be used. Otherwise a new one takes its place. The damaged one is left alone, and every result that can still be read comes along.
+- A copy counts only while Git finds it whole: its history, its files and the mark that it may be used. Otherwise a new one takes its place. What Git reads but disapproves of is no damage. If the new copy is not whole either, it is thrown away and the one before stays in use. The damaged one is left alone, and every result that can still be read comes along.
 - The state of the loop is kept in the container's memory. Nothing else changes for the setup that reads it.
 - A worker asks Atlas as often as before, so a stop, a drain or a lost lease is noticed as fast. Atlas writes the new end of a lease only when a third of its length is used up. A lease never gets longer than asked for or than the job's own limit.
-- Atlas's log leaves out the good answers to the four questions that are asked all day: its health, the overview, the state of the workers and a sign of life. Each line made the disk write. A refusal or a fault is still written, and so is everything else.
+- Atlas's log leaves out the good answers to the questions that are asked all day: its health, the overview, the state of the workers, a sign of life and what an advisor, an owner or a draft has next. Each line made the disk write. A refusal or a fault is still written, and so is everything else.
 - The loop's leases are two minutes long instead of one, so that Atlas may be away as long as before. A worker that died is noticed up to a minute later.
 - Docker gets two minutes for a step instead of half a minute.
 - On Linux the setup also names `compose.agents-memory.yaml`, which keeps the folders of running jobs in memory. The container may then take 1.2 GB. On Windows nothing is named, as its memory is scarcer and its disk is good.
@@ -30,11 +30,11 @@
 **Exclusions.** What Docker itself writes for each container. Atlas's own database beyond the leases. The move to the server.
 
 1. STICK-1. Without a new commit no second copy is made. With one, it is. Test: atlas/test_projects_here.py.
-2. STICK-2. An empty HEAD, index, settings, branch, file or history each lead to a new copy that works, and a readable result comes along. Test: atlas/test_projects_here.py.
+2. STICK-2. An empty HEAD, index, settings, branch, file or history each lead to a new copy that works, and a readable result comes along, also one that a job hands in later in the damaged copy. A result with a file that Git disapproves of leads to no new copy. Test: atlas/test_projects_here.py, atlas/test_agents_home.py.
 3. STICK-3. The state stays out of the work folder, and `--look` reads it. Test: atlas/test_agents_home.py.
 4. STICK-4. Signs of life that bring nothing new write nothing. A lease never ends early or late because of it, and a stop is still seen at the next one. Test: atlas/test_worker.py.
 5. STICK-5. The setup on Linux names both files and `--off` takes both out. On Windows it names one. Test: install/test_connect_agents.py, home/test_compose.py.
 6. STICK-6. On the made-up slow disk a whole job with its check passes, and an idle loop writes under 20 MB a day. Measured by hand, recorded in the pull request.
-7. STICK-7. Only the good answers to those four questions stay out of the log. Test: atlas/test_worker.py.
+7. STICK-7. Only the good answers to those questions stay out of the log. Test: atlas/test_worker.py.
 
 **Rollback target.** Revert the implementation commits. No stored data changes.

@@ -97,7 +97,13 @@ class Copies(unittest.TestCase):
                 # The real order: the branch is there from a job's start, and moves in the old copy when the job ends after a refresh.
                 tree = d/"job"; base = isolated.git(third,"rev-parse","HEAD").strip(); git(third,"worktree","add","-q","-B","atlas/runs-1",str(tree),base); git(source,"commit","-q","--allow-empty","-m","w"); home.projects(); fourth = home.newest(); self.assertNotEqual(third,fourth); self.assertEqual(isolated.git(fourth,"rev-parse","atlas/runs-1").strip(),base)
                 (tree/"new.txt").write_text("x"); done = isolated.record(third,tree,base,"atlas/runs-1","Done",d)[0]; home.gather(fourth); self.assertEqual(isolated.git(fourth,"rev-parse","atlas/runs-1").strip(),done); home.gather(fourth)
-                git(third,"worktree","remove","--force",str(tree)); (fourth.parent/"broken/.git").mkdir(parents=True); home.gather(fourth); self.assertIsNone(home.projects(),"a copy that Git cannot read stops nothing"); shutil.rmtree(fourth.parent/"broken"); third = fourth
+                git(third,"worktree","remove","--force",str(tree))
+                for name in ("atlas/gone-1","atlas/good-1"):      # one result that cannot be read does not hold back the next (STICK-2)
+                    git(third,"worktree","add","-q","--detach",str(tree),base); (tree/"more.txt").write_text(name); at = isolated.record(third,tree,base,name,"Done",d)[0]; git(third,"worktree","remove","--force",str(tree))
+                    if name=="atlas/gone-1": lost = Path(third)/".git/objects"/at[:2]/at[2:]; lost.chmod(0o600); lost.write_bytes(b"")
+                home.gather(fourth); self.assertEqual(at,isolated.git(fourth,"rev-parse","atlas/good-1").strip()); self.assertFalse(isolated.git(fourth,"branch","--list","atlas/gone-1"))
+                with patch.object(home.projects_here,"bring",side_effect=AssertionError("asked again at once")): home.gather(fourth)
+                (fourth.parent/"broken/.git").mkdir(parents=True); home.gather(fourth); self.assertIsNone(home.projects(),"a copy that Git cannot read stops nothing"); shutil.rmtree(fourth.parent/"broken"); third = fourth
                 git(second,"worktree","add","-q","--detach",str(d/"lost")); shutil.rmtree(d/"lost"); os.utime(second,(old,old)); home.tidy(third); self.assertFalse(second.exists(),"a power cut leaves Git's note of a folder that is gone")
                 source.rename(d/"gone"); self.assertIn("could not be copied",home.projects(),"the copy from before still does")
                 (d/"projects.json").unlink()

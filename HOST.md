@@ -614,7 +614,7 @@ To switch it off: `Unregister-ScheduledTask "Atlas allowance"`, then in step 2's
 
 ## 15. Let agents work with Claude
 
-After the owner says yes, a Software Developer and a Code Reviewer can do small jobs on Atlas's own code with the real Claude, inside your plan. One program does the whole setup in one sitting of about half an hour, most of it waiting. It says each step first and asks before anything is switched on. The rules are in [TEAM-03](process/specs/TEAM-03.md).
+After the owner says yes, a Software Developer and a Code Reviewer can do small jobs on Atlas's own code with the real Claude, inside your plan. One program does the whole setup in one sitting of about half an hour, most of it waiting. It asks before anything is switched on. The rules are in [TEAM-03](process/specs/TEAM-03.md).
 
 1. In Docker Desktop open Settings, Resources, set **Memory limit** to **4 GB** and press **Apply & restart**. Wait until Atlas opens again.
 2. Open `C:\Atlas\install` and double-click **Connect-Agents.cmd**. The first time it builds the sandbox, which can take a quarter of an hour.
@@ -624,7 +624,7 @@ After the owner says yes, a Software Developer and a Code Reviewer can do small 
 
 If it stops, it says what is missing. Put that right and double-click it again: what is done stays done. After a restore do the same, because a restore signs the loop out. It asks for your `yes` again. When Atlas says that Claude did not take the sign-in, `python install/connect_agents.py --sign-in` makes a new one.
 
-`python install/connect_agents.py --look` says how things stand, also when an update of Atlas needs step 2 once more. **Stop all work** in Atlas ends what runs at once. `python install/connect_agents.py --off` takes everything back. To end the sign-in at Claude as well, remove it in the account's settings on claude.ai.
+`python install/connect_agents.py --look` says how things stand, also when an update of Atlas needs step 2 once more. **Stop all work** in Atlas ends what runs at once. `--off` instead takes everything back. On Linux use `sudo python3`. The loop may take 1.2 GB there ([STICK-01](process/specs/STICK-01.md)). To end the sign-in at Claude as well, remove it in the account's settings on claude.ai.
 
 Each result waits for you in Atlas. Nothing goes to GitHub by itself before section 16. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
 

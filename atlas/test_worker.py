@@ -86,7 +86,7 @@ class Worker(unittest.TestCase):
     def test_only_good_answers_to_the_standing_questions_stay_out_of_the_log(self):
         """STICK-01."""
         log = logging.getLogger("uvicorn.access"); shown = lambda how,path,code:bool(log.filter(logging.LogRecord("uvicorn.access",20,"",0,'%s - "%s %s HTTP/%s" %d',("127.0.0.1:1",how,path,"1.1",code),None)))
-        for how,path in (("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat")):
+        for how,path in (("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat"),("GET","/v1/advisors/next"),("GET","/v1/owners/next"),("GET","/v1/job-search/drafts/next")):
             self.assertFalse(shown(how,path,200)); self.assertTrue(shown(how,path,401)); self.assertTrue(shown(how,path,500))
         for how,path in (("POST","/v1/overview"),("GET","/v1/overview?x=1"),("GET","/v1/identities"),("POST","/v1/workers/claim")): self.assertTrue(shown(how,path,200),path)
     def test_heartbeats_leave_no_trace_in_the_history(self):

@@ -14,13 +14,14 @@ A test for tests that are written before the work has {file} in its command, for
 refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
 over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
 from dataclasses import dataclass, replace
 from pathlib import Path
 import isolated, proof
 from isolated import Ended, git, inside
 from settings import setting
 
+PAUSE = 2      # seconds before a copy is looked at again that seemed damaged
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 RULE = re.compile(r"[A-Za-z0-9_.-]*\*?[A-Za-z0-9_.-]+\*?[A-Za-z0-9_.-]*")      # so never only a star
 FIELDS = {"from","branch","folder","tests","protect","named","copy","proof"}
@@ -88,10 +89,19 @@ def meant(p,copy):
     return tuple(f for f in dict.fromkeys(out) if not any(f==x or f.startswith(x+"/") for x in p.protect))
 
 def commit(copy): return git(copy,"rev-parse","HEAD").strip()
+STYLE = re.compile(r"(error|warning) in (blob|tree|commit|tag) [0-9a-f]+: [a-z][A-Za-z0-9]*: .*")
+def sound(copy):
+    """Whether Git can read all of it. What Git only disapproves of, such as an odd line in a job's .gitmodules, is no damage: that commit would come along into each new copy."""
+    r = subprocess.run(["git","-C",str(copy),"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false","fsck","--no-dangling","--no-progress"],capture_output=True,text=True,errors="replace",env={**isolated.clean("/nonexistent"),"LC_ALL":"C"})
+    return not r.returncode or bool(said := r.stderr.splitlines()) and all(map(STYLE.fullmatch,said))
 def whole(copy,head):
-    """Whether a copy stands on that commit and Git finds nothing damaged in it. A power cut can leave files empty."""
-    try: return isolated.usable(copy) is None and commit(copy)==head and not git(copy,"status","--porcelain","--untracked-files=no").strip() and git(copy,"fsck","--no-dangling","--no-progress") is not None
-    except Ended: return False
+    """Whether a copy stands on that commit and nothing in it is damaged. A power cut can leave files empty. Asked twice, as a job that starts or ends just then looks the same."""
+    for again in (True,False):
+        try:
+            if isolated.usable(copy) is None and commit(copy)==head and not git(copy,"status","--porcelain","--untracked-files=no").strip() and sound(copy): return True
+        except Ended: pass
+        if again: time.sleep(PAUSE)
+    return False
 def source(p,*args):
     """Ask the project's own source. The person's own Git settings apply here, such as a proxy or a sign-in for a private project. Nothing of the project runs."""
     try: r = subprocess.run(["git","-c","core.logAllRefUpdates=false","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never",*args],
@@ -104,21 +114,30 @@ def fits(p,at):
     if gone := [x for x in p.protect if not (at/x).exists()]: raise Unknown(f"{p.name} has no {gone[0]}, so naming it protects nothing. Correct the list")
     if x := isolated.linked(at,p.protect+meant(p,at)): raise Unknown(f"{p.name}: {isolated.LINKED.format(x)}")
 def along(old,copy):
-    """Bring the results that wait in an older copy, so that the next job of their workflow can still be built on them. Of a damaged one, those that can be read."""
-    bring = lambda ref:git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),f"+{ref}:{ref}")
-    try: bring("refs/heads/atlas/*"); return
+    """Bring the results that wait in an older copy, so that the next job of their workflow can still be built on them."""
+    try: bring(old,copy,"+refs/heads/atlas/*:refs/heads/atlas/*"); return
     except Ended: pass
     try: refs = git(old,"for-each-ref","--format=%(refname)","refs/heads/atlas/").split()
     except Ended: return
-    for ref in refs:
-        try: bring(ref)
-        except Ended: continue
+    bring(old,copy,*(f"+{r}:{r}" for r in refs))
+def bring(old,copy,*refs):
+    """Fetch these from another copy, and where that fails, one by one. Of a damaged copy that brings what can still be read. Returns what did not come."""
+    fetch = lambda *some:git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),*some); left = []
+    if not refs: return left
+    try: fetch(*refs); return left
+    except Ended:
+        if "*" in refs[0]: raise
+    for r in refs:
+        try: fetch(r)
+        except Ended: left.append(r)
+    return left
 def refresh(name):
     """Use a copy of the newest commit, without a remote, from now on. Returns the project and whether that copy is new. Nothing is copied while the one in use is the newest and whole."""
     said = read()
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     p = one(name,said[name]); p.folder.mkdir(parents=True,exist_ok=True)
-    now = source(p,"ls-remote","-q","--exit-code","--",p.source,"refs/heads/"+p.branch).split()[0]
+    now = source(p,"ls-remote","-q","--exit-code","--",p.source,"refs/heads/"+p.branch).splitlines(); now = next((at for at,_,ref in (x.partition("\t") for x in now) if ref=="refs/heads/"+p.branch),None)      # Git also finds names that only end like this
+    if now is None: raise Unknown(f"{p.name} could not be copied from its source. It has no branch {p.branch}")
     if p.copy and p.copy.is_dir() and whole(p.copy,now): fits(p,p.copy); return p,False
     with tempfile.TemporaryDirectory(prefix=".making-",dir=p.folder) as d:
         made = Path(d)/"copy"
@@ -128,7 +147,9 @@ def refresh(name):
         # A copy that no longer stands on its own commit, or is damaged, is left alone, and the new one gets a number.
         while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and not whole(copy,head): n += 1
         new = not copy.exists()
-        if new: os.rename(made,copy)
+        if new:
+            if not whole(made,head): raise Unknown(f"The new copy of {p.name} is damaged, so the one before stays in use. Look at the disk")      # and not one more each time
+            os.rename(made,copy)
     isolated.usable(copy)
     if p.copy and p.copy!=copy and p.copy.is_dir(): along(p.copy,copy)
     file,said = where().resolve(),read()      # read again, so that a change made meanwhile is kept

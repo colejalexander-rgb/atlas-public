@@ -100,6 +100,7 @@ def older(at=Path("/opt/agents-start.py")):
     """Whether the container was made with another starter than this version of Atlas has. An update of Atlas does not make it again."""
     try: return at.read_bytes()!=(HERE/"agents-start.py").read_bytes()
     except OSError: return False
+LOST = {}      # results that a damaged copy did not give, and when to ask again
 def gather(copy):
     """Bring results along that an older copy got after the newest was made: a job that runs meanwhile still ends in the one it began in.
     A job's branch is there from its start and moves when it ends, so a branch that went forward counts as new. A copy that Git cannot read is passed over."""
@@ -107,8 +108,9 @@ def gather(copy):
     for old in copy.parent.iterdir():
         if old==copy or not (old/".git").is_dir(): continue
         try:
-            new = [r for r,at in refs(old).items() if held.get(r)!=at and (r not in held or git(old,"merge-base",held[r],at,check=False).strip()==held[r])]
-            if new: git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),*(f"{r}:{r}" for r in new)); held = refs(copy)
+            seen = refs(old); new = [r for r,at in seen.items() if held.get(r)!=at and (r not in held or git(old,"merge-base",held[r],at,check=False).strip()==held[r])]
+            if new := [r for r in new if LOST.get((str(old),r,seen[r]),0)<time.monotonic()]:
+                left = projects_here.bring(old,copy,*(f"{r}:{r}" for r in new)); LOST.update({(str(old),r,seen[r]):time.monotonic()+3600 for r in new if f"{r}:{r}" in left}); held = refs(copy)
         except (isolated.Ended,subprocess.SubprocessError,OSError): continue
 def tidy(copy):
     """Take away older copies that hold nothing the newest one lacks."""

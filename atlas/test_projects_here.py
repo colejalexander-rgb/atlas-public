@@ -7,7 +7,7 @@ import isolated, projects_here as here, sample_work
 class Projects(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name); self.file = self.d/"projects.json"
-        p = patch.dict(os.environ,{"ATLAS_PROJECTS":str(self.file)}); p.start(); self.addCleanup(p.stop)
+        p = patch.dict(os.environ,{"ATLAS_PROJECTS":str(self.file)}); p.start(); self.addCleanup(p.stop); p = patch.object(here,"PAUSE",0); p.start(); self.addCleanup(p.stop)
         self.row = {"from":str(self.d/"source"),"folder":str(self.d/"copies"),"tests":{"unit":["python3","-B","test_followup.py"]},"protect":["test_followup.py"]}
     def put(self,**more): self.file.write_text(json.dumps({"sample":{**self.row,**more}}))
     def why(self,name="sample",test="unit"):
@@ -45,6 +45,21 @@ class Projects(unittest.TestCase):
                 self.assertTrue(new and p.copy!=old and old.exists()); self.assertEqual(start,here.commit(p.copy)); self.assertEqual("atlas/a-1" if kept else "",git(p.copy,"branch","--list","atlas/a-1").strip()); self.assertEqual((p.copy,False),(lambda r:(r[0].copy,r[1]))(here.refresh("sample")))
                 here.find("sample","unit"); git(p.copy,"worktree","add","-q","--detach",str(self.d/"job"),start); git(p.copy,"worktree","remove","--force",str(self.d/"job"))
                 for b in ("a-1","b-1"): git(p.copy,"branch","-D","atlas/"+b,check=False)
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_an_odd_file_in_a_result_and_a_bad_disk_do_not_pile_up_copies(self):
+        source = sample_work.make(self.d/"source"); self.put(); copy = here.refresh("sample")[0].copy; git = isolated.git; base = here.commit(copy)
+        for n,(name,text) in enumerate(((".gitattributes","* "+"x"*3000),(".gitmodules",'[submodule "a"]\n path = a\n url = -x\n'))):
+            tree = self.d/f"tree{n}"; git(copy,"worktree","add","-q","--detach",str(tree),base); (tree/name).write_text(text); isolated.record(copy,tree,base,f"atlas/odd-{n}","Odd",self.d); git(copy,"worktree","remove","--force",str(tree))
+            with self.assertRaises(isolated.Ended): git(copy,"fsck","--no-dangling")      # so Git does complain
+            self.assertEqual((copy,False),(lambda r:(r[0].copy,r[1]))(here.refresh("sample")))
+        (source/"more.txt").write_text("x"); subprocess.run(["git","-C",str(source),"add","."],check=True); subprocess.run(["git","-C",str(source),"-c","user.name=S","-c","user.email=s@example.invalid","commit","-qm","More"],check=True)
+        sound = lambda c:c.name!="copy"      # the disk spoils each new one
+        with patch.object(here,"sound",sound):
+            for _ in range(2):
+                with self.assertRaisesRegex(here.Unknown,"Look at the disk"): here.refresh("sample")
+        self.assertEqual([copy.name],[p.name for p in copy.parent.iterdir()]); self.assertEqual(str(copy),json.loads(self.file.read_text())["sample"]["copy"])
+        looks = iter((False,True))      # a job began just then
+        with patch.object(here,"sound",lambda c:next(looks)): self.assertTrue(here.whole(copy,base))
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_a_copy_has_no_way_back_to_its_source_and_an_older_one_stays(self):
         source = sample_work.make(self.d/"source"); self.put()
