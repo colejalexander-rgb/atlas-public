@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for the builders to be given the notes, their first statements, and its review.*
+*State: off. Waits for the first statements and its review.*
 
 ## NOTES-01 v1
 
@@ -30,5 +30,6 @@
 4. NOTE-4. The room for one app is kept, also when a statement is brought back. Test: atlas/test_app_notes.py.
 5. NOTE-5. A change keeps the earlier words, a stale page writes nothing, deleting removes the history too, and only the owner writes. Test: atlas/test_app_notes.py.
 6. NOTE-6. On the Agents page the owner reads, adds, changes, checks, sets aside and deletes statements for each app. Text is shown as text, typing survives a refresh, and it fits a 320 pixel screen. Test: atlas/smoke_appnotes.py.
+7. NOTE-7. Every job made from a Product Owner's ticket is told that app's statements, marked as notes that the code overrules. Without a list of private words it is told none. Test: atlas/test_tickets.py.
 
 **Rollback target.** Revert the implementation commits. The two new tables stay unused.

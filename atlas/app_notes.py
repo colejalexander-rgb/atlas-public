@@ -89,6 +89,13 @@ def apps(authorization:str|None=Header(None)):
     with store(False) as c:
         authenticate(c,authorization,"read")
         return dict(room=ROOM,parts=PARTS,apps=[dict(id=id,name=name,used=used(c,id),unchecked=sum(state(n)=="unchecked" for n in every(c,"app=? AND archived=0",id))) for id,name in APPS.items()])
+@router.get("/for/{task}")
+def for_job(task:str,authorization:str|None=Header(None)):
+    """What the one who does a job is given: the notes of the app whose Product Owner proposed its ticket. A job added by hand is given none."""
+    with store(False) as c:
+        authenticate(c,authorization,"read")
+        row = c.execute("SELECT o.area FROM tickets t JOIN owners o ON o.agent=t.agent WHERE t.task IN (?,?)",(task,task.removesuffix("-design").removesuffix("-tests"))).fetchone()
+        return dict(text=told(c,row[0]) if row else None)
 @router.get("/{app}")
 def read(app:str,authorization:str|None=Header(None)):
     with store(False) as c:
