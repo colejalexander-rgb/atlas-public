@@ -1,5 +1,5 @@
 # The loop that gives small jobs to the real Claude Code program (TEAM-03). Only with the owner's yes: install/connect_agents.py
-# names this file in COMPOSE_FILE (on Linux also compose.agents-memory.yaml) and `--off` takes it out again. Without it nothing here exists.
+# names this file last in COMPOSE_FILE and `--off` takes it out again. Without it nothing here exists.
 # This container holds Docker's control, as it starts the sandboxes. Whoever has that can do anything with Docker on this
 # computer. So it runs only Atlas's own code, and no agent's program or test ever runs in it.
 services:

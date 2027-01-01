@@ -19,7 +19,7 @@ from settings import setting
 MADE_UP = "made-up-"                           # how a sign-in for a stand-in begins, here and in gatekeeper.py
 PLACEHOLDER = "atlas-gateway-placeholder"      # what a program in the sandbox holds in place of the sign-in
 FOLDER,PORT = "/run/gate",3128                 # where the sandbox finds the socket and the certificate, and where gate_relay.py listens
-STARTING = 120      # as in box.py
+STARTING = 30
 LEFT = 300                                     # seconds before a folder without a gateway counts as left behind
 KEPT = 2000                                    # lines about requests that are kept for the log
 LIMITS = ["--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","10002:10002","--memory","512m","--memory-swap","512m","--cpus","1",

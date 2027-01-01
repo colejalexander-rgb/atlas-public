@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.append(str(ROOT/"linux"))      # as in desktop_reporter.py
 import desktop_backup, dns_reporter, reporter
 
-FILE,MEMORY,NET = "compose.agents.yaml","compose.agents-memory.yaml","atlas-gate-out"
+FILE,NET = "compose.agents.yaml","atlas-gate-out"
 LEAST = 3.5*2**30                     # bytes that Docker needs. 4 GB is what its settings page says for a little more than this
 SCOPES = dict(loop=["read"],worker=["worker"],reviewer=["read","review"])
 KEEP = dict(keep_early=40,keep_middle=20,keep_last=5)      # percent of the week that stays the owner's: early, in the last three days and on the last day
@@ -87,7 +87,7 @@ class Setup:
         project = self.project()
         if self.docker("network","inspect",NET,inside=True) is None: self.say(f"Making the network {NET}, by which only the gateway leaves"); self.docker("network","create",NET)
         self.say("Making the loop's container. Atlas itself stays as it is"); self.docker("build","-q","-f",str(self.root/"atlas/agents.Dockerfile"),"-t",project+"-agents",str(self.root),wait=1800)
-        if lacks := [f for f in (FILE,*([MEMORY] if self.spare else [])) if f not in self.files()]: self.name([*self.files(),*lacks])
+        if FILE not in self.files(): self.name([*self.files(),FILE])
         self.docker("compose","up","-d","--no-deps","--no-build","agents"); end,told = time.monotonic()+WAIT,None
         while time.monotonic()<end:
             s = self.state()
@@ -96,7 +96,6 @@ class Setup:
             time.sleep(self.pause)
         raise Stop("The images were not ready within an hour. `docker compose logs agents` in the atlas folder says why. Run this again later")
     pause = 5
-    spare = os.name!="nt"      # a Linux server may run from a slow disk, so the folders of running jobs stay in memory there (STICK-01)
     def settled(self):
         """Wait until the loop's home has looked again after a change."""
         was = (self.state() or {}).get("at"); end = time.monotonic()+900      # its own clock, as Docker's can differ from Windows's
@@ -220,7 +219,7 @@ class Setup:
         self.say("Claude and the two agents are switched off in Atlas")
     def off_here(self):
         project = self.project()
-        if FILE in self.files(): self.docker("compose","rm","-s","-f","agents"); self.name([f for f in self.files() if f not in (FILE,MEMORY)])
+        if FILE in self.files(): self.docker("compose","rm","-s","-f","agents"); self.name([f for f in self.files() if f!=FILE])
         # Only the sign-in itself goes. Nothing in install/ removes a volume (test_rehearse.py), so its empty one stays.
         if self.docker("volume","ls","-q","--filter",f"name=^{project}_agents-keys$"): self.docker("run","--rm","--pull","never","--network","none","--user","0","--cap-drop","ALL","--security-opt","no-new-privileges","-v",project+"_agents-keys:/keys","--entrypoint","rm",project+"-agents","-f","/keys/claude","/keys/claude.new")
         self.docker("network","rm",NET,inside=True)

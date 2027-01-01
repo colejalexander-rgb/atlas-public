@@ -14,7 +14,7 @@ JOB,HOME,NOTES = "/job","/tmp/home","/tmp/progress"
 SIZE = 128        # megabytes a job's folder may hold
 FILES = 20_000    # and how many files
 DEEP = 60         # and how deep its folders go. Python and Git both give up on endless ones
-STARTING = 120    # seconds Docker gets for one step of its own. A slow disk needs 40 to start a container (STICK-01)
+STARTING = 30     # seconds Docker gets for one step of its own
 LIMITS = ["--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","10001:10001",
     "--memory","768m","--memory-swap","768m","--cpus","1","--pids-limit","256","--shm-size","16m","--ulimit","core=0",
     "--tmpfs",f"{JOB}:rw,exec,nosuid,nodev,size={SIZE}m,nr_inodes={FILES*2},uid=10001,gid=10001,mode=0700","--tmpfs","/tmp:rw,exec,nosuid,nodev,size=64m,nr_inodes=5000,mode=1777"]
