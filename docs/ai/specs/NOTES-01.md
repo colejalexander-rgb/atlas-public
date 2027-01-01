@@ -17,7 +17,7 @@
 - One statement is one line, with its source: a file of Atlas, or the words of the one who wrote it.
 - A statement about a file keeps a mark of that file. When the installed file differs, the statement reads as unchecked until someone looks again. No AI, Git or network is used for this.
 - The statements in use for one app hold at most 8,000 characters. One can be set aside and brought back, and earlier words of a changed one stay.
-- A Product Owner's notes hold nothing private. A statement that matches the owner's private words or looks like a secret is refused, and without a list of words nothing of the notes is handed to anyone.
+- A Product Owner's notes hold nothing private. A statement that matches the owner's private words or looks like a secret is refused, and without a list of words nothing of the notes is handed to a builder. Only the owner reads the statements as they stand, and no log holds their words.
 - Only the owner writes, in this version. A restored copy keeps the notes, as nothing acts on them.
 
 **Affected files.** New: atlas/app_notes.py, its tests, and atlas/page/script/127-appnotes.js, its style and atlas/smoke_appnotes.py. Changed: atlas/app.py, atlas/recovery.py, three lines of the page that load and forget it, and later atlas/agents.py.
@@ -28,7 +28,7 @@
 2. NOTE-2. A source outside the installed Atlas is refused. Test: atlas/test_app_notes.py.
 3. NOTE-3. A private word or a secret is refused, without a list nothing is handed on, and a newer list holds back what it matches. Test: atlas/test_app_notes.py.
 4. NOTE-4. The room for one app is kept, also when a statement is brought back. Test: atlas/test_app_notes.py.
-5. NOTE-5. A change keeps the earlier words, a stale page writes nothing, deleting removes the history too, and only the owner writes. Test: atlas/test_app_notes.py.
+5. NOTE-5. A change keeps the earlier words, a stale page writes nothing, deleting removes the history too, and only the owner writes and reads the statements, and no log holds a deleted one's words. Test: atlas/test_app_notes.py.
 6. NOTE-6. On the Agents page the owner reads, adds, changes, checks, sets aside and deletes statements for each app. Text is shown as text, typing survives a refresh, and it fits a 320 pixel screen. Test: atlas/smoke_appnotes.py.
 7. NOTE-7. Every job made from a Product Owner's ticket is told that app's statements, marked as notes that the code overrules. Without a list of private words it is told none. Test: atlas/test_tickets.py.
 

@@ -43,10 +43,13 @@ class Notes(ApiCase):
         self.assertEqual((2,True),(new["revision"],new["locked"])); self.assertEqual(["The list shows the newest first."],[x["text"] for x in self.get("owner",at+"/history")["earlier"]])
         self.refused(409,"owner",at+"/change",revision=1,part="rules",text="old page"); self.refused(409,"owner",at+"/delete",revision=1)
         self.ok("owner",at+"/delete",revision=2); self.assertEqual([],self.see()); self.assertEqual(0,len(self.sql_rows()))
+        with core.store(False) as c: logs = str(c.execute("SELECT * FROM request_log").fetchall()+c.execute("SELECT * FROM audit").fetchall())
+        for words in ("newest first","then by name"): self.assertNotIn(words,logs.lower(),"a log still holds deleted words")
     def sql_rows(self):
         with core.store(False) as c: return c.execute("SELECT * FROM app_note_history").fetchall()
     def test_only_the_owner_writes(self):
-        self.scoped("r","read"); self.get("r","app-notes/job-search")
+        n = self.add(); self.scoped("r","read"); self.get("r","app-notes")
+        for path in ("app-notes/job-search",f"app-notes/line/{n['id']}/history"): self.get("r",path,403)
         self.refused(403,"r","app-notes/job-search",part="map",text="x"); self.refused(404,"owner","app-notes/nothing",part="map",text="x")
 
 if __name__=="__main__": unittest.main()

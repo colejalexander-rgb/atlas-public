@@ -6,7 +6,7 @@ Nothing here is private by rule: a text that matches the private words or looks 
 """
 import hashlib
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import AfterValidator, Field
 import advisors, core, screen
@@ -40,11 +40,13 @@ class Note(Request):
     part:Part
     text:Text
     file:File|None=None
+    digested:ClassVar=("text",)      # deleting is how the owner takes words out, so no log holds them
 class Change(Rev):
     part:Part
     text:Text
     file:File|None=None
     locked:bool=False
+    digested:ClassVar=("text",)
 
 def mark(path):
     """A mark of the installed file, or None when there is no such file here."""
@@ -66,6 +68,7 @@ def match(c,id,revision):
     if n["revision"]!=revision: fail(409,"Stale revision")
     return n
 def shown(n): return {**{k:n[k] for k in ("id","revision","part","text","by","checked","changed")},"file":n["path"],"locked":bool(n["locked"]),"archived":bool(n["archived"]),"state":state(n)}
+def done(n): return {k:v for k,v in shown(n).items() if k!="text"}      # what a write answers, as that is logged
 def known(app): return app if app in APPS else fail(404,"No such app")
 def used(c,app,but=0): return c.execute("SELECT COALESCE(SUM(LENGTH(text)),0) FROM app_notes WHERE app=? AND archived=0 AND id<>?",(app,but)).fetchone()[0]
 def room(c,app,text,but=0):
@@ -99,12 +102,12 @@ def for_job(task:str,authorization:str|None=Header(None)):
 @router.get("/{app}")
 def read(app:str,authorization:str|None=Header(None)):
     with store(False) as c:
-        authenticate(c,authorization,"read")
+        authenticate(c,authorization,"owner")      # unfiltered, to be corrected. Anyone else is handed told() alone
         return dict(app=known(app),name=APPS[app],room=ROOM,used=used(c,app),notes=[shown(n) for n in every(c,"app=?",app)])
 @router.get("/line/{id}/history")
 def history(id:int,authorization:str|None=Header(None)):
     with store(False) as c:
-        authenticate(c,authorization,"read"); one(c,id)
+        authenticate(c,authorization,"owner"); one(c,id)
         return dict(earlier=[dict(zip(("revision","part","text","path","by","at"),r)) for r in c.execute("SELECT revision,part,text,path,by,at FROM app_note_history WHERE note=? ORDER BY seq DESC",(id,))])
 
 @router.post("/{app}")
@@ -113,7 +116,7 @@ def add(app:str,req:Note,authorization:str|None=Header(None)):
         known(app); public(req.text); room(c,app,req.text); m = fit(req.file); now = core.now()
         id = c.execute("INSERT INTO app_notes(app,revision,part,text,path,mark,checked,by,locked,archived,added,changed) VALUES(?,1,?,?,?,?,?,?,0,0,?,?)",
             (app,req.part,req.text,req.file,m,now if m else None,actor,now,now)).lastrowid
-        return shown(one(c,id))
+        return done(one(c,id))
     return mutate(authorization,"owner",f"app-note-add:{app}",req,fn)
 @router.post("/line/{id}/change")
 def change(id:int,req:Change,authorization:str|None=Header(None)):
@@ -123,7 +126,7 @@ def change(id:int,req:Change,authorization:str|None=Header(None)):
         if not n["archived"]: room(c,n["app"],req.text,id)
         m = fit(req.file); now = core.now(); kept(c,n)
         c.execute("UPDATE app_notes SET revision=revision+1,part=?,text=?,path=?,mark=?,checked=?,by=?,locked=?,changed=? WHERE id=?",(req.part,req.text,req.file,m,now if m else None,actor,int(req.locked),now,id))
-        return shown(one(c,id))
+        return done(one(c,id))
     return mutate(authorization,"owner",f"app-note-change:{id}",req,fn)
 @router.post("/line/{id}/check")
 def check(id:int,req:Rev,authorization:str|None=Header(None)):
@@ -132,7 +135,7 @@ def check(id:int,req:Rev,authorization:str|None=Header(None)):
         n = match(c,id,req.revision)
         if n["path"] is None: fail(409,"This statement rests on no file")
         now = core.now(); c.execute("UPDATE app_notes SET revision=revision+1,mark=?,checked=? WHERE id=?",(fit(n["path"]),now,id))
-        return shown(one(c,id))
+        return done(one(c,id))
     return mutate(authorization,"owner",f"app-note-check:{id}",req,fn)
 def aside(id,req,authorization,yes):
     def fn(c,actor):
@@ -140,7 +143,7 @@ def aside(id,req,authorization,yes):
         if bool(n["archived"])==yes: fail(409,"It is set aside already" if yes else "It is in use already")
         if not yes: room(c,n["app"],n["text"])
         c.execute("UPDATE app_notes SET revision=revision+1,archived=? WHERE id=?",(int(yes),id))
-        return shown(one(c,id))
+        return done(one(c,id))
     return mutate(authorization,"owner",f"app-note-{'aside' if yes else 'back'}:{id}",req,fn)
 @router.post("/line/{id}/aside")
 def set_aside(id:int,req:Rev,authorization:str|None=Header(None)): return aside(id,req,authorization,True)
