@@ -77,15 +77,29 @@ def due(day:date,authorization:str|None=Header(None)):
             if left<=7: found.append(dict(id=id,title=title,company=company,next_action="Say how your interview went" if after else step,day=at[:10],days=left,after=after,gone=gone(dict(active=active,link_status=link,absent=absent))))
         return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,due=found)
 
+def quote(ask,most=220):
+    """The words around the number of an ask, at most `most` characters, or None when the number is not found in them (JOB-32)."""
+    said = " ".join(ask.clause.split())
+    for m in gate.YEARS.finditer(said):
+        n = m[1].lower()
+        if (float(n) if n[0].isdigit() else gate.WORDS[n])!=ask.years: continue
+        if len(said)<=most: return said
+        start = max(0,min(m.start()-most//2,len(said)-most))
+        return ("…" if start else "")+said[start:start+most].strip()+("…" if start+most<len(said) else "")
+
 def sources(c,id,row,text,rated,local,p):
     """Where the pay, the drive and the years on the open job come from (JOB-32). What is not known for sure is not said."""
     rated,local = rated or {},local or {}
     figures = lambda *n,of=rated:any(of.get(k) for k in n)
     site = figures("salary_min","salary_max",of=row)
-    if p["local"] and figures("hourly_min","hourly_max",of=local): pay = "site" if site or row["salary_text"] else "text"
+    if p["local"] and figures("hourly_min","hourly_max",of=local):
+        # The words the local rules read the pay from. The site's own field only when they are that field and not in the title, which is read first.
+        words = local.get("pay_source") if local.get("pay_source")!="posted" else None
+        if words and words==row["salary_text"] and words not in row["title"]: pay = "site"
+        else: pay = "text" if words and any(words in postings.tidy(t,postings.DESCRIPTION) for t in (row["title"],text or "")) else None
     elif figures("sal_min","sal_max") and (rated.get("sal_source") or "").startswith("AI"): pay = "ai"
     elif site: pay = "site"
-    elif figures("sal_min","sal_max"): pay = "text" if rated.get("sal_source") and rated["sal_source"] in postings.tidy(text,postings.DESCRIPTION) else None
+    elif figures("sal_min","sal_max"): pay = "text" if rated.get("sal_source") not in (None,"","posted") and rated["sal_source"] in postings.tidy(text,postings.DESCRIPTION) else None
     else: pay = "site" if row["salary_text"] else None
     if pay=="site" and c.execute("SELECT 1 FROM job_own WHERE id=?",(id,)).fetchone(): pay = "yours"
     _,settings,wrong = saved(c); town = None
@@ -95,8 +109,9 @@ def sources(c,id,row,text,rated,local,p):
         if found and found[0]==minutes: town = found[1]
     years = None
     if rated.get("yoe") is not None and text:
-        said = next((a.clause for a in gate.years_asks(text) if not a.preferred and math.ceil(a.years)==rated["yoe"]),None)
-        if said: said = " ".join(said.split()); years = said if len(said)<=220 else said[:219]+"…"
+        for ask in gate.years_asks(text):
+            if ask.preferred or math.ceil(ask.years)!=rated["yoe"]: continue
+            if years := quote(ask): break
     return dict(pay=pay,drive=town,years=years)
 @router.get("/postings/{id}")
 def one(id:str,authorization:str|None=Header(None)):

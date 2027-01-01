@@ -1,6 +1,6 @@
 // Job Search by the day (JOB-12): a few picks, one job at a time, and where each application stands. job_day.py works it out.
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
-const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),compared:{},day:'',sort:'best',role:0,industry:0,aside:false,only:''}
+const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),compared:{},day:'',sort:'best',role:0,industry:0,aside:false,asideTop:false,only:''}
 jobDay.id='jobday';allJobs.append(huntBox)
 const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',resumes:'Resumes',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
@@ -30,7 +30,7 @@ async function moreJobs(){
 }
 const jobEnd=lost=>{const d=jobs.data;if(d)jobs.end?.tell(d.picks.length,d.waiting,jobs.more,lost)}
 // What the page is drawn from.
-const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.aside,jobs.only,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
+const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,jobs.aside,jobs.asideTop,jobs.only,jobNarrow(),seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
 // The job after this one in the list that was not put off. When it is not read yet, jobs.at keeps what was there, and the next reading shows the first that was not, unless the owner opened another meanwhile.
 function jobAfter(id){
  const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===id),on=p=>!jobs.later.includes(p.id),next=l.slice(i+1).find(on);jobs.at=null
@@ -72,7 +72,7 @@ function drawJobs(fresh){
  // Without records there is only the list, which says what to do, and the settings.
  for(const [k,name] of Object.entries(JOBVIEWS)){
   if(empty&&!['all','resumes','settings'].includes(k))continue
-  const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>{jobs.only='';k==='settings'?openJobSettings():k==='all'&&hunt.saved?leaveSaved():turnJobs(k)},'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
+  const n=k==='today'?d?.unfiltered:k==='applied'?d?.applications.filter(a=>a.open).length:k==='settings'?owning.data?.owner?.waiting:0,b=jobButton(name,()=>{jobs.only='';jobs.asideTop=false;k==='settings'?openJobSettings():k==='all'&&hunt.saved?leaveSaved():turnJobs(k)},'view '+k);b.ariaCurrent=String(k===jobTab());if(n)b.append(el('small',String(n)));views.push(b)
  }
  const words=jobs.view==='all'?'':jobs.told.text||'';if(said.textContent!==words)said.textContent=words
  jobs.parts.told.className='jobtold'+(words?'':' quiet')
@@ -120,7 +120,7 @@ function jobStepRow(s){
 }
 // A follow-up that is due has its note ready to copy (JOB-32). The wording and fill-ins are those of the application's page. Nothing is sent.
 function jobStep(s){
- const row=jobStepRow(s);if(!s.fill)return row
+ const row=jobStepRow(s);if(!s.fill||s.fill.talks?.some(t=>!talkOver(t)))return row
  const box=el('div',''),b=jobButton('Copy the note',()=>copyNote(s),'copy note '+s.id);box.className='jobfollow';b.ariaLabel='Copy the note for '+flat(s.title);box.append(row,b);return box
 }
 async function copyNote(s){
@@ -171,8 +171,8 @@ async function openCount(k){
   await loadHunt(true);return
  }
  if(k==='worth'){
-  const again=jobs.role||jobs.industry;jobs.role=jobs.industry=0;jobs.aside=true;jobs.view==='today'?drawJobs():turnJobs('today');if(again)loadJobs()
-  const t=jobDay.querySelector('.joblist .jobtitle');t?.focus({preventScroll:true});t?.scrollIntoView({block:'start'});return
+  const again=jobs.role||jobs.industry;jobs.role=jobs.industry=0;jobs.aside=jobs.asideTop=true;jobs.view==='today'?drawJobs():turnJobs('today');if(again)loadJobs()
+  const t=jobDay.querySelector('.jobaside summary')||jobDay.querySelector('.joblist .jobtitle');t?.focus({preventScroll:true});t?.scrollIntoView({block:'center'});return
  }
  jobs.only={answered:'answered',offers:'offer'}[k]||'';turnJobs('applied');jobTop()?.focus({preventScroll:true})
 }
@@ -180,7 +180,7 @@ async function openCount(k){
 const ASIDEWHY={limit_pay:'under your lowest pay',limit_years:'asks more years than your limit',limit_drive:'further than your drive limit',limit_title:'a title word you leave out',pay:'like one you refused for its pay',too_senior:'senior, which you refused before',location:'in a place you refused',work:'a kind of work you refused'}
 function jobAside(d){
  const n=Object.values(d.left_out||{}).reduce((a,b)=>a+b,0);if(!n)return []
- const box=el('details',''),s=el('summary',many(n,'job')+' left out by your limits or earlier answers');s.key='aside';box.className='jobaside';box.open=jobs.aside;box.ontoggle=()=>{jobs.aside=box.open}
+ const box=el('details',''),s=el('summary',many(n,'job')+' left out by your limits or earlier answers');s.key='aside';box.className='jobaside';box.open=jobs.aside;box.ontoggle=()=>{jobs.aside=box.open;if(!box.open)jobs.asideTop=false}
  box.append(s,...d.aside.map(a=>{const b=jobButton('',()=>showJob(a.id),'job '+a.id);b.className='post';b.append(el('b',a.title),el('small',flat(a.company)+' · '+(ASIDEWHY[a.why]||'left out')));return b}),...(n>d.aside.length?[el('p',(n-d.aside.length)+' more are under All jobs.')]:[]));return [box]
 }
 // One line on the last fetch, which leads to the rest of it.
@@ -193,12 +193,16 @@ function jobPickRow(p){
  const b=jobButton('',()=>pickJob(p.id),'pick '+p.id),words=el('span',''),money=el('small',payDrive(p));b.className='jobline-pick';b.ariaCurrent=String(p.id===jobs.shown);money.className='money'
  words.append(el('b',p.title),el('small',jobMeta(p)),money);b.append(jobRing(p.rank,p.new,scoreName(p)),words);const tag=p.new?'new':jobs.later.includes(p.id)?'later':'';if(tag){const t=el('em',tag);t.className=p.new?'on':'';b.append(t)}return b
 }
+const jobNarrow=()=>{const w=jobs.parts?.body.clientWidth;return w>0&&w<700}
+globalThis.addEventListener?.('resize',()=>{if(jobs.data&&jobs.parts)drawJobs()})
 // All that is due. More than a few scroll in a box of their own, so that the list of jobs stays near.
 function jobSteps(d){
  // What has a day stays in sight, three at most. A reminder that a posting went quiet waits with the rest.
- const dated=d.steps.filter(s=>s.kind!=='quiet').slice(0,3),head=dated.length?dated:d.steps.slice(0,1),due=d.steps.find(s=>s.fill&&s.kind!=='quiet')
+ const dated=d.steps.filter(s=>s.kind!=='quiet').slice(0,3),head=dated.length?dated:d.steps.slice(0,1),due=d.steps.find(s=>s.fill&&s.kind!=='quiet'&&!s.fill.talks?.some(t=>!talkOver(t)))
  // A follow-up that is due stays in sight (JOB-32), in place of the last of the three if need be.
  if(due&&!head.includes(due))head[head.length-1]=due
+ // On a narrow page one step stays in sight, so that the first job does too: the due follow-up, or else the first.
+ if(jobNarrow())head.splice(0,head.length,due||head[0])
  const rest=d.steps.filter(s=>!head.includes(s)),b=el('div','');b.className='jobsteps';b.append(...head.map(jobStep))
  if(rest.length){const more=el('details','');more.open=!!jobs.stepsOpen;more.ontoggle=()=>{jobs.stepsOpen=more.open}
   const urgent=rest.filter(s=>['offer','late','after','today'].includes(s.kind)).length
@@ -227,14 +231,15 @@ const industryGuess=p=>p.industry&&p.industry!=='Unknown'?'Industry, as a guess:
 const industryOptions=(names,n)=>[option('0','All industries'),...names.map((name,i)=>option(String(i+1),name))]
 function jobSift(d){
  const box=el('div','');box.className='jobsift'
- const put=(label,options,value,take)=>{const l=el('label',label),s=el('select','');s.className='field';s.append(...options);s.value=value;s.key='sift '+label;s.onchange=()=>{take(s.value);jobs.size=25;jobs.shown='';loadJobs()};l.append(s);box.append(l)}
+ const put=(label,options,value,take)=>{const l=el('label',label),s=el('select','');s.className='field';s.ariaLabel=label;s.append(...options);s.value=value;s.key='sift '+label;s.onchange=()=>{take(s.value);jobs.size=25;jobs.shown='';loadJobs()};l.append(s);box.append(l)}
  put('Sort by',JOBSORTS.map(([v,n])=>option(v,n)),jobs.sort,v=>jobs.sort=v);put('Type of role',roleOptions(d.roles||[]),String(jobs.role),v=>jobs.role=+v);put('Industry',industryOptions(d.industries||[]),String(jobs.industry),v=>jobs.industry=+v)
  return box
 }
 function jobToday(d){
  const n=d.waiting,p=jobQueue()[0],desk=el('div',''),side=el('div',''),list=el('div',''),title=el('h3',n?many(n,'job')+' worth your time':jobs.industry?'No job of this industry is waiting':jobs.role?'No job of this type is waiting':d.decided?'You have decided about every job':'No new job is worth your time today')
  desk.className='jobdesk'+(p?jobs.view==='decide'?' one':'':' bare');side.className='jobside';list.className='day-card joblist';title.className='jobtitle';title.tabIndex=-1;title.key='title'
- list.append(title,jobSift(d),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',jobs.role||jobs.industry?'Other jobs may be waiting. Choose all types and all industries to see them.':d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs),...jobAside(d));jobEnd()
+ const aside=jobAside(d)      // opened from its count it stands above the picks, whose list has no end to scroll past
+ list.append(title,jobSift(d),...(jobs.asideTop?aside:[]),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',jobs.role||jobs.industry?'Other jobs may be waiting. Choose all types and all industries to see them.':d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs),...(jobs.asideTop?[]:aside));jobEnd()
  const next=jobCard('What to do next',...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
  side.append(next,jobRowOf(jobButton(d.saved?'Saved · '+d.saved:'Saved',openSaved,'saved')),list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
  return [...(d.problem?[jobRowOf(el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years.'),jobButton('Open Job Search settings',()=>openJobSettings(),'fix settings'))]:[]),jobStrip(d,true),desk]
@@ -290,7 +295,7 @@ function jobDecide(d,p){
  both.append(left,right);more.append(ask,both)
  head.append(title,about,guess,el('p',(p.local?'Local fit, ':p.old?'Old score, ':p.verdict?CHANCE[p.verdict]+', ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
  const from=el('div','');from.className='jobsources'
-  left.append(el('h4','Against what you want'),jobFacts(p,d),from)
+ left.append(el('h4','Against what you want'),jobFacts(p,d),from)
  right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints(NOTED,p.noted||[],''),...jobPoints('Remarks',p.flags,''))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  const text=jobText(p,from);text.append(jobRowOf(jobButton('Open everything about it',()=>showJob(p.id),'everything')))
@@ -379,4 +384,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetRecord();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{compared:{},parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,stepsOpen:false,rulesOpen:false,sort:'best',role:0,industry:0,aside:false,only:''})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetRecord();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{compared:{},parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,stepsOpen:false,rulesOpen:false,sort:'best',role:0,industry:0,aside:false,asideTop:false,only:''})}

@@ -1,6 +1,6 @@
 """JOB-12: the picks of a day, what the owner's reasons change about them, the next steps and the applications. Every record is made up."""
-import json, unittest
-import app, job_day
+import json, unittest, unittest.mock
+import app, job_day, storage
 import test_job_search as shared
 from api_case import ApiCase
 from test_job_search import blank, decided, nearby, one, own, rated, refusal, T1, T2, T3
@@ -57,6 +57,25 @@ class Day(ApiCase):
         self.assertEqual((True,60000,3,12,["compost"],["pruning"],True),tuple(a[k] for k in ("new","yearly","years","commute","have","missing","compared")))
         self.assertEqual((False,50000.5,None,None,[],[],False),tuple(b[k] for k in ("new","yearly","years","commute","have","missing","compared")))
         self.assertEqual(1,self.ok("owner","job-search/decide",posting=a["id"],version=a["version"],change='{"status":"shortlisted"}')["changed"],"The version fits a decision")
+    def test_a_due_follow_up_has_its_note_at_every_open_stage(self):
+        """SHOW-4. As on the application's page: not with an offer written down, and the page is told of a talk to come."""
+        sent = lambda n,status:decided(n,status=status,applied_at="2026-12-01T20:00:00+00:00",updated_at="2026-12-01T20:00:00+00:00",next_action="Follow up",next_action_at="2026-12-26",notes=None)
+        self.hold(postings=many(1,2,3,4,5),decisions=[sent(1,"applied"),sent(2,"recruiter_screen"),sent(3,"interview"),sent(4,"offer"),sent(5,"rejected")])
+        with storage.db() as c:
+            c.execute("INSERT INTO job_talks VALUES(?,1,?,'[]',0)",(id(3),json.dumps(dict(talks=[dict(day="2027-01-05",time="10:00")],offer=None))))
+            c.execute("INSERT INTO job_talks VALUES(?,1,?,'[]',0)",(id(4),json.dumps(dict(talks=[],offer=dict(accepted=False)))))
+        d = self.day(); fill = {int(s["id"],16):s["fill"] for s in d["steps"] if "fill" in s}
+        self.assertEqual({1,2,3},set(fill)); self.assertEqual([dict(day="2027-01-05",time="10:00")],fill[3]["talks"]); self.assertNotIn("talks",fill[1]); self.assertIn("{title}",d["note"])
+    def test_held_counts_what_its_list_shows(self):
+        """SHOW-2. One that left the older app's copy is listed only when asked for, so it is not counted."""
+        self.hold(postings=many(1,2,3))
+        with storage.db() as c: c.execute("INSERT INTO job_signs(id,absent) VALUES(?,?)",(id(2),"2026-12-27T00:00:00+00:00"))
+        self.assertEqual((2,2),(self.day()["way"]["found"],self.ok("owner","job-search/find",weak=True)["found"]))
+    def test_the_left_out_list_keeps_the_best(self):
+        """SHOW-2. Cut by rank, not by where a posting stood."""
+        self.hold(postings=many(1,2,3),ratings=[fit(1,10,sal_max=30000),fit(2,30,sal_max=30000),fit(3,90,sal_max=30000)]); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
+        with unittest.mock.patch.object(job_day,"ASIDE",2): d = self.day()
+        self.assertEqual(([3,2],3),([int(a["id"],16) for a in d["aside"]],d["way"]["worth"]))
     def test_applications_and_steps(self):
         """DAY-5, 6 and 7. Worked out by hand on 28 December."""
         at = lambda d:f"2026-12-{d:02d}T20:00:00+00:00"

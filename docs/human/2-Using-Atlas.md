@@ -58,7 +58,7 @@ Atlas finds jobs and keeps track. You send every application.
 - **Add a job** takes one you found.
 - **Settings** has everything you can change. Nothing counts until you press **Save**.
 
-**Drafts** and a weekly look at your search are off until your yes, given after you read what is sent. A draft uses only your own facts and marks the rest. Read it all. One that cannot reach Claude says why.
+**Drafts** and a weekly look at your search are off until your yes, given after you read what is sent. A draft uses only your own facts and marks the rest. The check can miss things, so read it all. One that cannot reach Claude says why.
 
 Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid this, so they may refuse. Workday refuses Atlas. Add the employer's own careers site instead. What you decide in Atlas does not go back to the older app. If both changed, Atlas shows both.
 
