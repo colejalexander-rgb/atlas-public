@@ -43,6 +43,8 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The owner's yes |
 | [JOB-26](specs/JOB-26.md) | Towns, local jobs and hidden employers under Settings | installed | A look with the owner's own settings |
 | [JOB-27](specs/JOB-27.md) | The limits beside the jobs, and one list without an end | installed | A look with the owner's own records |
+| [JOB-28](specs/JOB-28.md) | Workday employers, asked for at a job search service | off | The independent review, the update and the owner's key |
+| [JOB-29](specs/JOB-29.md) | Employers' own careers sites | development | The independent review, the update and the sites on the owner's list |
 
 ## Finance
 
@@ -77,6 +79,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [BURBLE-03](specs/BURBLE-03.md) | The Burble screen | installed | The owner's own use |
 | [BURBLE-04](specs/BURBLE-04.md) | Burble's load boards | installed | A real board opened by the owner |
 | [BURBLE-05](specs/BURBLE-05.md) | The directory of load boards | planned | The owner's use |
+| [FOOD-01](specs/FOOD-01.md) | The Food app | off | The owner's press of the update, then their own kitchen |
 | [GIG-01](specs/GIG-01.md) | Forecast against the finished shift | practice |  |
 | [GIG-02](specs/GIG-02.md) | Atlas keeps the shift log | aside | The phone's offer reading, not specified yet |
 | [GIG-03](specs/GIG-03.md) | The GigCheck screen | aside |  |

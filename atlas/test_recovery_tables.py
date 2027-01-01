@@ -92,7 +92,7 @@ class Classified(Tables):
 class OneApp(Tables):
     def test_every_kept_table_of_an_app_is_in_that_app(self):
         """ONE-2."""
-        self.assertEqual({"finance","job-search","gigcheck","burble","resale","income"},set(recovery.APPS))
+        self.assertEqual({"finance","job-search","gigcheck","burble","resale","income","food"},set(recovery.APPS))
         self.assertEqual(set(recovery.KEEP)-NO_APP,set().union(*recovery.APPS.values()),"Say in recovery.APPS which app this table belongs to, or in NO_APP that it is no app's")
         self.assertEqual(sum(map(len,recovery.APPS.values())),len(set().union(*recovery.APPS.values())),"One table, one app"); self.assertEqual(set(),NO_APP-set(recovery.KEEP))
         for name,mine in recovery.APPS.items():      # one() knows a table of a later version by its first word
@@ -120,6 +120,7 @@ class OneApp(Tables):
         self.ok("owner","income",id="made-up",**test_income.GUESS); self.ok("owner","income/made-up/stage?today=2026-12-28",revision=1,stage="paper")
         self.ok("owner","income/made-up/records?today=2026-12-28",**dict(test_income.HIT,id="made-up",day="2026-12-28"))
         self.ok("owner","auctions/rules",revision=1,states=["ZZ"])
+        self.ok("owner","food/trips",today="2026-12-28",id="t",day="2026-12-28",store="Sample Market",rows=[dict(label="MLK",cents=300,food="milk")]); self.ok("owner","food/recipes",today="2026-12-28",id="r",new=True,name="Made-up pot",minutes=5,servings=1,needs="milk")
         self.copy,self.live = self.path+".copy",self.path+".live"; shutil.copy(self.path,self.copy)
         edit = self.get("owner","ledger/screen")["edit"]["version"]
         self.ok("owner","ledger/edit/change",version=edit,change=json.dumps(dict(op="row",id="t1",category="dining")))
@@ -131,6 +132,7 @@ class OneApp(Tables):
         self.ok("owner","resale/usual",revision=2,**dict(test_resale.USUAL,travel="")); self.ok("owner","resale/items",id="later",**item)
         self.ok("owner","income",id="later",**test_income.GUESS); self.ok("owner","income/made-up/records?today=2026-12-28",**dict(test_income.HIT,id="later",day="2026-12-28"))
         self.ok("owner","auctions/rules",revision=2,states=[])
+        self.ok("owner","food/have",today="2026-12-28",food="rice",have=True); self.ok("owner","food/recipes/remove",today="2026-12-28",id="r")
         self.scoped("phone","read"); self.ok("owner","tasks",id="new",title="Made since the copy")
         shutil.copy(self.path,self.live)
     def ids(self):

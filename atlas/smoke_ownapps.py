@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
         for view in names or [None]:
             if view and views.get_by_text(view,exact=True).count(): views.get_by_text(view,exact=True).first.click(); quiet()
             clean.evaluate(TYPE); seen.add((app,view))
-    expect({("Income experiments","Surplus auctions"),("Job Search","All jobs"),("Burble","Settings"),("GigCheck","Shifts")}<=seen,f"not every view of the apps was opened: {seen}")
+    expect({("Income experiments","Surplus auctions"),("Job Search","All jobs"),("Burble","Settings"),("Food","Kitchen"),("GigCheck","Shifts")}<=seen,f"not every view of the apps was opened: {seen}")
     clean.click("#dock-open"); quiet(); clean.keyboard.press("Escape"); section(clean,"Agents"); clean.get_by_label("Agent, feature or task").fill("s"); clean.locator(".agent-card button").first.click(); clean.click("#search"); clean.fill("#find-text","zz"); clean.locator("#found .hit").first.wait_for(); clean.click("#find-close")
     quiet(); expect("zz private note" in leaves(clean),"the check does not see the records"); clean.wait_for_timeout(600); clean.click("#disconnect"); clean.locator("#token").wait_for(); clean.wait_for_timeout(300); left = [f"{way}: {x[:60]}" for x,way in leaves(clean).items() if x not in before]; left = [x for x in left if not KEPT.fullmatch(x)]
     expect(not left,f"signing out leaves {len(left)} things in the page: {sorted(left)[:60]}"); clean.close()
