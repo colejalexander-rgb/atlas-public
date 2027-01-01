@@ -1,6 +1,6 @@
 // Food (FOOD-01): what can be cooked from what is there, the kitchen, and what to buy where. Atlas does every sum and puts the recipes in order:
 // the page only shows and sends. Each answer to a change holds the whole page as it now stands, so a poor connection needs one answer and not two.
-const foodBox=el('div',''),eat={shown:false,view:'Cook',data:null,lost:'',read:'',asked:0,views:null,open:new Set(),quick:false,easy:false,said:'',queue:Promise.resolve(),undoing:false,seen:new Set()}
+const foodBox=el('div',''),eat={shown:false,view:'Cook',data:null,lost:'',read:'',asked:0,views:null,open:new Set(),quick:false,easy:false,said:'',queue:Promise.resolve(),undoing:false,seen:new Set(),pending:new Map(),waiting:0,failed:[]}
 foodBox.id='food'
 const EATVIEWS=['Cook','Kitchen','Shopping','Settings'],EATPLACE={fridge:'Fridge',freezer:'Freezer',counter:'Counter',pantry:'Pantry'},CHOP=['no chopping','a little chopping','some chopping']
 const foodOf=id=>eat.data.foods.find(f=>f.id===id),foodNamed=text=>{const t=text.trim().toLowerCase();return t?eat.data.foods.find(f=>f.name.toLowerCase()===t):null}
@@ -28,11 +28,12 @@ async function sendFood(path,body){
 function pressFood(path,body,say,went){
  const current=session
  if(path==='undo'){if(eat.undoing)return;eat.undoing=true}
+ if(!eat.waiting++)eat.failed=[]
  return eat.queue=eat.queue.then(async()=>{
   if(current!==session)return
-  try{const r=await sendFood(path,body);if(current===session)tellFood(typeof say==='function'?say(r):say)}
-  catch(e){if(current!==session)return;tellFood(e.message,true);if(e.lost&&went&&e.read){await e.read;const said=current===session&&eat.data&&!eat.lost&&went(eat.data);if(said)tellFood(said)}}
-  finally{if(path==='undo')eat.undoing=false}
+  try{const r=await sendFood(path,body);if(current===session)tellFood(eat.failed.length?eat.failed.join(' '):typeof say==='function'?say(r):say,!!eat.failed.length)}
+  catch(e){if(current!==session)return;const what=body.food&&foodOf(body.food);eat.failed.push((what?what.name+' was not saved: ':'')+e.message);tellFood(eat.failed.join(' '),true);if(e.lost&&went&&e.read){await e.read;const said=current===session&&eat.data&&!eat.lost&&went(eat.data);if(said)tellFood(said)}}
+  finally{if(current===session){eat.waiting--;if(path==='undo')eat.undoing=false;const p=eat.pending.get(body.food);if(path==='have'&&p&&!--p.n){eat.pending.delete(body.food);drawFood()}}}
  })
 }
 function tellFood(text,bad=false){const t=eat.views.told;t.textContent=text||'';t.className=bad?'told bad':'told'}
@@ -135,7 +136,7 @@ function kitchenView(){
  }
  box.append(foodHost('What do you have?',hint,l,adds),groups,opener,f.box,own)
  function chip(x){
-  const b=foodButton(x.name,'I have: '+x.name,()=>{const have=b.ariaPressed!=='true';b.ariaPressed=String(have);eat.seen.add(x.id);pressFood('have',{food:x.id,have},x.name+(have?' is there.':x.staple?' is gone. It is on your list.':' is gone.'))},x.have)
+  const b=foodButton(x.name,'I have: '+x.name,()=>{const have=b.ariaPressed!=='true';b.ariaPressed=String(have);eat.seen.add(x.id);eat.pending.set(x.id,{have,n:(eat.pending.get(x.id)?.n||0)+1});pressFood('have',{food:x.id,have},x.name+(have?' is there.':x.staple?' is gone. It is on your list.':' is gone.'))},eat.pending.get(x.id)?.have??x.have)
   return b
  }
  const draw=()=>{
@@ -243,4 +244,4 @@ function foodSettings(){
  }
  return {box,draw}
 }
-function forgetFood(){eat.asked++;foodBox.replaceChildren();Object.assign(eat,{shown:false,view:'Cook',data:null,lost:'',read:'',views:null,open:new Set(),quick:false,easy:false,queue:Promise.resolve(),undoing:false,seen:new Set()})}
+function forgetFood(){eat.asked++;foodBox.replaceChildren();Object.assign(eat,{shown:false,view:'Cook',data:null,lost:'',read:'',views:null,open:new Set(),quick:false,easy:false,queue:Promise.resolve(),undoing:false,seen:new Set(),pending:new Map(),waiting:0,failed:[]})}

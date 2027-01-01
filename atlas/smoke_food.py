@@ -1,7 +1,7 @@
 """FOOD-01 in Chromium: a kitchen of yes or no filled by tapping, a receipt read and saved, recipes from it, a price checked, the list, undo, a lost answer and signing out. All foods, shops and prices are made up."""
 import json, os, sys, tempfile, urllib.request
 from datetime import date, timedelta
-from browser_case import LISTS, TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in, sign_out
+from browser_case import LISTS, TOKEN, browser, caught, comes, looks, picture, section, server, sideways, sign_in, sign_out
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -33,6 +33,13 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for name in HAVE: button("I have: "+name).click() if button("I have: "+name).is_visible() else (food.get_by_label("Find a food").fill(name),button("I have: "+name).click(),food.get_by_label("Find a food").fill(""))
     expect(comes(lambda:all(have(n) for n in HAVE),True),"foods tapped one after another are not all in the kitchen")
     food.get_by_label("Find a food").fill("Zorn"); button("Add “Zorn”").click(); food.get_by_label("Usual package").fill("2 lb"); button("Save food").click(); button("I have: Zorn").wait_for(); expect(comes(lambda:have("Zorn"),True),"a food of one's own is not there"); food.get_by_label("Find a food").fill("")
+    # Quick taps while Atlas is slow: each stays as tapped, and a failure stays said while the ones behind it go through.
+    held = []
+    def slow(r): held.append(r)
+    page.route("**/v1/food/have",slow); oats,tea = button("I have: Oats"),button("I have: Onions"); place = lambda:button("I have: Butter").evaluate("n=>[n.offsetLeft,n.offsetTop,n.offsetWidth]"); before = place()
+    oats.click(); tea.click(); expect(place()==before,"a press moves the other foods"); caught(page,held,1); held[0].continue_(); page.wait_for_timeout(400); expect(tea.get_attribute("aria-pressed")=="true","an answer takes back a tap that still waits")
+    caught(page,held,2); tea.click(); held[1].continue_(); caught(page,held,3); held[2].continue_(); expect(comes(lambda:have("Oats") and not have("Onions"),True),"quick taps are not what was tapped last")
+    held.clear(); oats.click(); tea.click(); caught(page,held,1); held[0].fulfill(status=500,json=dict(detail="No room")); caught(page,held,2); held[1].continue_(); comes(lambda:have("Onions"),True); page.wait_for_timeout(300); expect("Oats was not saved" in told(),"a failure is hidden by the next press: "+told()); page.unroute("**/v1/food/have")
     # One press takes a food away and one brings it back, and the keyboard stays on it.
     rice = button("I have: Rice"); rice.focus(); page.keyboard.press("Enter"); says("Rice is gone","a press says nothing"); expect(not have("Rice"),"the press did nothing")
     expect(page.evaluate("document.activeElement.ariaLabel")=="I have: Rice","the keyboard lost its place after a press"); expect(button("I have: Rice").get_attribute("aria-pressed")=="false","the no does not show")

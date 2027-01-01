@@ -274,7 +274,7 @@ def shelf_price(req:Shelf,authorization:str|None=Header(None)):
         f = food(foods(c),req.food); amount,assumed = amount_of(req.size,f)
         if row(c,"food_prices",req.id): fail(409,"This price is saved already")
         earlier = prices(c,req.today).get(f["id"],[]); said = food_sums.judge(req.cents,amount,earlier)
-        said["how_many"] = food_sums.how_many(food_sums.FROZEN if f["place"]=="freezer" else f["days"],[p for p in earlier if p["trip"]],amount) if said["word"] in ("lowest","good") else None
+        said["how_many"] = food_sums.how_many(food_sums.FROZEN if f["place"]=="freezer" else f["days"],[p for p in earlier if p["trip"]],amount) if said["word"] in ("lowest","good") and (f["place"]=="freezer" or f["days"] or not f["own"]) else None
         store_name = next((s for s, in c.execute("SELECT DISTINCT store FROM food_prices") if s.lower()==req.store.lower()),req.store)
         change.put("food_prices",req.id,trip=None,food=f["id"],day=req.today,store=store_name,label="",cents=req.cents,amount=amount,assumed=int(assumed),at=stamp())
         return f"Kept a price for {f['name']}",dict(food=f["id"],name=f["name"],size=food_sums.words(amount,f["base"]),cents=req.cents,assumed=assumed,**said)
