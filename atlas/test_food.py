@@ -86,6 +86,10 @@ class Sums(unittest.TestCase):
         for line,food_id,amount in (("2 ½ cans black beans","black-beans",2.5),("1½ onions","onions",1.5),("½ cup milk","milk",118.294),("1-1/2 cups milk","milk",354.882),("1 1⁄2 lb ground beef","ground-beef",680.388)):
             with self.subTest(line): n = food.need(line,food.BOOK); self.assertEqual(([food_id],line),(n["foods"],n["text"])); self.assertAlmostEqual(amount,n["amounts"][0],places=2)
         self.assertAlmostEqual(680.388,food_sums.size("1½ lb","g"),places=2)
+    def test_a_package_is_not_taken_for_one_piece(self):
+        for line,amount in (("1 loaf bread",None),("1 pack tortillas",None),("1 package of hot dogs",None),("2 cartons eggs",None),("1 bunch green onions",None),("2 (10 ct) packs tortillas",None),
+                            ("4 slices bread",4),("10 ct bag tortillas",10),("1 dozen eggs",12),("2 cloves garlic",2),("3 large eggs",3),("2 cans black beans",2),("1 jar tomato sauce",1),("1 box mac and cheese",1)):
+            with self.subTest(line): self.assertEqual([amount],food.need(line,food.BOOK)["amounts"])
     def test_a_price_is_judged_by_the_owners_own(self):
         self.assertEqual(dict(word="unknown",known=2),food_sums.judge(100,100,self.paid(100,200)))
         for cents,word in ((100,"lowest"),(170,"good"),(200,"usual"),(220,"usual"),(221,"high")):
@@ -201,6 +205,9 @@ class Food(ApiCase):
         self.assertEqual("high",self.do("price",id="p2",food="milk",cents=500,size="1 gal")["word"]); self.assertFalse(self.food("milk")["have"],"old receipts and a price check do not say what is there")
         self.no(422,"price",id="p3",food="milk",cents=100,size="some"); self.no(422,"price",id="p3",food="milk",cents=0)
 
+    def test_one_pack_is_the_usual_package(self):
+        r = self.do("price",id="p1",food="tortillas",cents=250,size="1 pack"); self.assertEqual(("10 ct",True),(r["size"],r["assumed"])); self.assertEqual(250,self.food("tortillas")["price"]["usual_cents"])
+        r = self.do("price",id="p2",food="tortillas",cents=250,size="20 pack"); self.assertEqual(("20 ct",False),(r["size"],r["assumed"])); self.assertEqual("1 ct",self.do("price",id="p3",food="black-beans",cents=90,size="1 can")["size"])
     def test_undo_takes_back_the_last_change_only(self):
         """FOOD-9."""
         empty = self.view(); steps = [empty]

@@ -220,7 +220,8 @@ class Trip(Dated):
 STOCKED = 7            # days. An older receipt teaches prices, and no longer says what is in the kitchen
 def amount_of(size,f,qty=1):
     """(how much, whether the size was assumed)"""
-    if not size: return f["size"]*qty,True
+    # "1 pack" of a food that is counted one by one is its usual package, and not one piece.
+    if not size or f["base"]=="each" and food_sums.PACKED.search(size) and food_sums.size(size,"each")==1: return f["size"]*qty,True
     return (food_sums.size(size,f["base"],f["piece"]) or fail(422,f"{f['name']}: type a size such as {food_sums.words(f['size'],f['base'])}"))*qty,False
 @router.post("/trips")
 def add_trip(req:Trip,authorization:str|None=Header(None)):
@@ -299,6 +300,8 @@ def need(line,known):
         # A cup of rice weighs something else than a cup of flour, so only a volume of what is counted by volume is taken.
         if kind: n = food_sums.size(f"{amount} {word}",f["base"],f["piece"]) if kind[0]!="ml" or f["base"]=="ml" else None
         elif f["base"]=="each": n = food_sums.size(amount,"each")
+        # "1 loaf of bread" is no single slice. How many it holds is not known, so nothing is claimed.
+        if f["base"]=="each" and f["size"]>1 and food_sums.PACKED.search(word if kind else re.sub(r"\(.*?\)","",text)): n = None
     return dict(foods=[id],amounts=[0 if "to taste" in text.lower() else n],text=text,extra=extra)
 class Recipe(Dated):
     id:Id

@@ -13,6 +13,8 @@ UNITS = {"g":("g",1),"gram":("g",1),"kg":("g",1000),"oz":("g",28.3495),"ounce":(
 NUMBER = r"(?:\d{1,5}(?:\.\d{1,3})?|\.\d{1,3})"
 AMOUNT = rf"(?:{NUMBER}\s+\d/\d{{1,2}}|\d{{1,2}}/\d{{1,2}}|{NUMBER})"
 UNIT = r"(?:fl\.?\s*oz|[a-z]+)\.?"
+# What holds several of a food that is counted one by one, such as the slices of a loaf. Its number says nothing about how many.
+PACKED = re.compile(r"\b(?:packs?|pkg?s?|packages?|packets?|bags?|box(?:es)?|cartons?|containers?|tubs?|trays?|sleeves?|loaf|loaves|bunch(?:es)?|heads?|cans?|jars?)\b",re.I)
 MOST = 100_000      # of anything in one package
 
 def plain(text):
