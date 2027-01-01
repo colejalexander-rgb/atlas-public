@@ -24,3 +24,20 @@
 8. ENDDAY-8. It works by keyboard, at 320 to 1440 px in both themes. With 5,000 rows Today stays usable while it is worked out.
 
 **Rollback target.** Revert the implementation commit. The stored day stays in the settings, and nothing else reads it.
+
+## FIN-17 v2
+
+1 January 2027. Before the merge an independent reader tried version 1 on made-up records. A rent that was booked a day or two late or early moved the day by a month, and Today blamed the balance. So did a bank that had stopped answering, and a new account read as money saved. Outcome, exclusions, data and rollback target are those of version 1.
+
+**Affected files.** As version 1, without atlas/ledger.py and atlas/smoke_today.py, and with .dockerignore, atlas/page/libraries.json and process/check.py, and finance/figures.js, which hands out one test it already had.
+
+1. ENDDAY-1. As version 1.
+2. ENDDAY-2. As version 1, with two more parts that can move the day. Before the balance: payments that came earlier or later than planned, by name. At the end: a bill that comes every few months without a next date, which counts from the current month on. The end of the earlier day is that of the place where the owner is, also in the week the clocks change.
+3. ENDDAY-3. As version 1. The balance is compared after those payments were put right. When more than $25.00 of the change in cash since then is not in the payments Atlas knows, it says how much, because an account may be new or gone, or payments may be missing. A row can reach Atlas up to 3 days after its date, and that alone is not called unknown. A payment whose row came after the earlier day is called booked after its day. The planned balance goes on below zero when the cash was to run out within the week.
+4. ENDDAY-4. As version 1. When a bank balance is more than 3 days old, or 35 for a card that reports once a month, what moved the day is not known either.
+5. ENDDAY-5. As version 1. Today also says that the date cannot be trusted when the income that came in during 35 days is less than half of a month's income as entered, when the pay is entered as ended but still counted, when a counted bank balance that is not zero is as old as in ENDDAY-4, and when a bill or loan is due and not booked yet, or was paid before its day, if that alone is worth 7 days or more. It says whether the date should then be sooner or later.
+6. ENDDAY-6. As version 1.
+7. ENDDAY-7. As version 1.
+8. ENDDAY-8. As version 1.
+
+**Known limits.** The day itself stays the one in Finance, so around a late payment it is off until the payment is seen, and says so. Only a bill with a text to find it by, which was seen before, can be found late or early. One paid more than 10 days before its day counts as the one before. Part of a payment counts as the payment. Between two bills with the same text a payment goes to the one not paid yet, then to the one of its amount, then to the nearest day. Cash that changed for an unknown reason goes unmentioned when it is within $25.00 of what late rows would explain. On the day a row arrives, a payment can still be called not booked until the balance has it.
