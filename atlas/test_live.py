@@ -72,12 +72,26 @@ class Stream(unittest.TestCase):
                 with r:
                     r.readline(); p.terminate(); p.wait(timeout=8)
             finally: p.kill(); p.wait()
+    def test_the_places_cannot_all_be_taken_at_once_and_only_the_owner_hears_of_writes(self):
+        async def run():
+            with patch.object(live,"who",return_value="phone"):
+                got = await asyncio.gather(*(live.live("Bearer x") for _ in range(30)),return_exceptions=True)
+            held = [r for r in got if isinstance(r,live.Placed)]
+            with patch.object(live,"who",return_value="owner"): mine = await live.live("Bearer x")
+            for r in [*held,mine]: live.leave(r.owner)
+            with patch.object(live,"TICK",0):
+                other = live.stream("Bearer x",False); await anext(other)
+                with store() as c: c.execute("INSERT OR REPLACE INTO project_memory VALUES('c',1,'x')")
+                told = [await anext(other) for _ in range(3)]; await other.aclose()
+            return len(held),told
+        held,told = asyncio.run(run())
+        self.assertEqual((held,live._open,live._others),(live.OTHERS,0,0))
+        self.assertFalse([x for x in told if "project_memory" in x])
     def test_ends_with_the_sign_in(self):
         async def run():
             with patch.object(live,"CHECK",0), patch.object(live,"TICK",0), patch.object(live,"still",side_effect=[True,False]):
-                return [x async for x in live.stream("Bearer x")]
+                return [x async for x in live.stream("Bearer x",True)]
         said = asyncio.run(run())
         self.assertEqual(len(said),1)
-        self.assertEqual(live._open,0)
 
 if __name__=="__main__": unittest.main()

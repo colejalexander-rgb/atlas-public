@@ -567,7 +567,7 @@ install/updater.py runs every minute and can keep the installed Atlas on the new
 
    `$HOME\AtlasUpdater\log.txt` has a line for each step of an update, not for each run.
 4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the window of step 1 asks for the same. `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
-5. Only when that went well, and with the owner's yes, press **Switch automatic updates on** in the same place. It then waits until no page of Atlas has been in view for five minutes, no game is on and nothing runs in it, and updates at most once an hour. The same button switches it off.
+5. Only when that went well, and with the owner's yes, press **Switch automatic updates on** in the same place. It then waits until nobody has used Atlas for about five minutes, no game is on and nothing runs in it, and updates at most once an hour. The same button switches it off.
 
 **What waits for your yes.** A version that removes stored data (a table, a column or records), one whose Compose files give more access to the computer, one that would replace your `.env`, and one that changes programs that run outside the container or adds a file that Python would load in their place. The page names it and asks, for that one version. Everything else installs by itself.
 

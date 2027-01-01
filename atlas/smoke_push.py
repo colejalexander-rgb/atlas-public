@@ -30,7 +30,7 @@ class Serve:
     """The real Atlas on a free port, in a thread."""
     def __enter__(self):
         with socket.socket() as k: k.bind(("127.0.0.1",0)); port = k.getsockname()[1]
-        self.server = uvicorn.Server(uvicorn.Config(app.app,host="127.0.0.1",port=port,log_level="error")); self.thread = threading.Thread(target=self.server.run,daemon=True); self.thread.start()
+        self.server = uvicorn.Server(uvicorn.Config(app.app,host="127.0.0.1",port=port,log_level="error",timeout_graceful_shutdown=1)); self.thread = threading.Thread(target=self.server.run,daemon=True); self.thread.start()
         if not comes(lambda:self.server.started,True): raise RuntimeError("Server did not start")
         return f"http://127.0.0.1:{port}"
     def __exit__(self,*_): self.server.should_exit = True; self.thread.join(10)

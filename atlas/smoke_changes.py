@@ -88,6 +88,8 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     with c: c.execute("UPDATE change_latest SET at=at-3600,tried=tried-3600")
     c.close(); check(page,"old",["No reader has reported on it lately.","unknown (was: checks passed)","unknown (was: checks failed)"],["All is well","Ready for your decision","Checks failed ·"])
     # Back from GitHub after a while: the old list cannot be read until Atlas answers, an answer from before does not count, and the place stays.
+    # Without the live stream from here: this counts the requests, and a reading for what was just written would be one more (LIVE-01).
+    page.route("**/v1/live",lambda r:r.abort()); page.evaluate("forgetLive()")
     report(*[change(n,"passed") for n in range(1,61)]); page.set_viewport_size({"width":390,"height":844}); refresh(page); page.get_by_text("Change 46",exact=True).click(); page.locator(".change[open]",has_text="Change 46").locator("a").focus()
     page.wait_for_timeout(300); before = page.evaluate("scrollY"); held = []; page.route("**/v1/changes",lambda r:held.append(r)); page.evaluate("void loadChanges()"); page.wait_for_timeout(200); early = held[:]
     away = "h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))}"

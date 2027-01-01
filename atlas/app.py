@@ -141,7 +141,9 @@ app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # befo
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
-    if response.status_code<400: follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin",IMPORTS)
+    if response.status_code<400: # A page that nobody has touched for a minute says so when it only reads (LIVE-01). A write always counts.
+        watching=request.method=="GET" and request.headers.get("x-atlas-watching")=="1"
+        follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin" and not watching,IMPORTS)
     return response
 
 async def private_access(request,call_next):

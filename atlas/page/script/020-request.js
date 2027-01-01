@@ -24,11 +24,15 @@ function noDemo(){
 }
 // The sign-in of an installed Atlas says nothing about a sandbox or a pretend AI.
 function plainSignIn(){$('#signin>p').textContent='The credential stays in page memory.';$('#signin>label').textContent='Credential'}
+// When somebody last touched this page. One that only watches does not hold an update back (LIVE-01, follow.py).
+let usedAt=0      // nothing signs in without a touch, so this starts as never
+for(const kind of ['pointerdown','keydown','input','wheel','touchmove'])globalThis.document?.addEventListener?.(kind,()=>{usedAt=Date.now()},{capture:true,passive:true})
+const watching=()=>Date.now()-usedAt>60000?{'X-Atlas-Watching':'1'}:{}
 const pendingWrites=new Map()
 // Repeatable actions are safe to run again, so each tap is a new request rather than a replay.
 // Only a read may have a time limit: a write that is given up on may still have happened.
 async function api(path,body,repeatable=false,seconds=0){
- const options={headers:{Authorization:'Bearer '+credential},cache:'no-store'}
+ const options={headers:{Authorization:'Bearer '+credential,...watching()},cache:'no-store'}
  const key=path+' '+JSON.stringify(body)
  const current=session
  if(body){

@@ -39,6 +39,9 @@ class Updates(ApiCase):
         self.get("owner","overview"); self.assertTrue(self.may(),"a program is no page")
         self.page("health",**{"sec-fetch-site":"cross-site"}); self.assertTrue(self.may(),"another website is no page of Atlas")
         self.page(Authorization="Bearer wrong"); self.assertTrue(self.may(),"a page that is not signed in is not in use")
+    def test_a_page_that_only_watches_does_not_hold_an_update(self):
+        self.on(); self.page(**{"x-atlas-watching":"1"}); self.assertTrue(self.may())
+        self.page(); self.assertEqual(["page"],self.waits())
     def test_after_a_start_an_open_page_gets_time_to_be_heard(self):
         self.on()
         with patch.object(follow,"_started",self.clock): self.assertFalse(self.may()); self.assertEqual(["started"],self.waits())

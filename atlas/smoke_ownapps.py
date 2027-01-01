@@ -39,7 +39,8 @@ def leaves(page):
 def watched(page):
     """Waits until the page has asked for nothing for a moment. Playwright's own wait returns at once after the first load."""
     going = {}; last = [time.time()]
-    def on(r): going[r] = last[0] = time.time()
+    def on(r):
+        if not r.url.endswith("/v1/live"): going[r] = last[0] = time.time()      # a stream never finishes (LIVE-01)
     def off(r): going.pop(r,None); last[0] = time.time()
     page.on("request",on); page.on("requestfinished",off); page.on("requestfailed",off)
     def quiet(seconds=20):

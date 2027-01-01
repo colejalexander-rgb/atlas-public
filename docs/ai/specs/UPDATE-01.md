@@ -69,3 +69,11 @@
 
 1. The updater marks the copy that is newest just before it switches, and desktop_backup.py keeps the marked copies of the last five updates (UPDATES) besides the daily and weekly ones.
 2. Program changes keep waiting for a yes. Letting them arrive by themselves was built and set aside: it would let a harmful merge reach the computer's programs with nobody looking.
+
+## UPDATE-01 v6
+
+1 January 2027. Refines FRESH-2, for [LIVE-01](LIVE-01.md): a live screen may be left open all day. The coordinator chose the rule and it is easy to change.
+
+**Outcome.** A page holds an update back only while somebody uses it.
+
+1. FRESH-2, refined. A tap, key press, typing or scroll holds an update back for about five minutes. So does anything that changes a record. A page that is only watching does not, and it says that Atlas was updated once it has reconnected. Test: atlas/test_follow.py.

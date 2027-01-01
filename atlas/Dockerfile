@@ -29,4 +29,4 @@ COPY apps/experiments/lab.py apps/experiments/shared.py apps/experiments/registe
 USER 10001
 ENV ATLAS_DB=/state/atlas.db
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health',timeout=3).close()"
-CMD ["uvicorn","app:app","--host","0.0.0.0","--port","8000","--timeout-graceful-shutdown","3"]
+CMD ["uvicorn","app:app","--host","0.0.0.0","--port","8000"]

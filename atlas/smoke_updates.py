@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     page.evaluate("checkStatus()"); section(page,"Status"); page.locator("#old").get_by_text("Atlas was updated after this page was opened.",exact=False).wait_for(); page.locator("#old button",has_text="Load the new page").click(); sign_in(page,url); assert not page.locator("#old").is_visible()
     # The switch.
     section(page,"Development"); press("Switch automatic updates on"); page.get_by_role("button",name="Switch automatic updates off",exact=True).wait_for(); assert ask("updates")["auto"]
-    report(); check("automatic",["Automatic updates","Now it waits for every page of Atlas to be closed"])
+    report(); check("automatic",["Automatic updates","Now it waits for nobody to have used Atlas"])
     for name,more,wants,never in (
         ("checks-run",dict(checks="running"),["checks still run","Only a version whose checks passed is installed.","Pull from main"],()),
         ("checks-failed",dict(checks="failed"),["GitHub’s checks did not pass"],["Pull from main"]),
