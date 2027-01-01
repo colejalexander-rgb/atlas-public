@@ -30,6 +30,7 @@ AREAS = tuple((name, re.compile(rule)) for name, rule in (
     ('Documentation', r'.*\.md$'),
     ('Job Search', r'jobs/|atlas/(job_|word_search|adapters/jobsearch/)|'+PART+'job'),
     ('Finance', r'finance/|atlas/(bank|ledger|history\.js)|'+PART+'(finance|pace|loans|subscriptions|bank)'),
+    ('Food', r'atlas/food|'+PART+'food'),
     ('Income experiments', r'experiments/|atlas/(income|auctions|resale)|'+PART+'(income|resale)'),
     ('Burble', r'burble/|atlas/burble|'+PART+'burble'),
     ('GigCheck', r'gigcheck/|atlas/gig|'+PART+'(gigcheck|forecast)'),

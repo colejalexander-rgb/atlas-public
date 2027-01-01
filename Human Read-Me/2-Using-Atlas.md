@@ -1,6 +1,6 @@
 # Using Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 This page says how to open Atlas and what each part of it does. Pictures show made-up data.
 
@@ -56,9 +56,9 @@ Atlas finds jobs, helps you decide and keeps track. You send every application y
 - **Add a job** takes in one you found yourself.
 - **Settings** has everything you can change here: your limits, the drive to each town, local jobs, employers, hidden employers, searches, fetching, your answers, drafts and the **Product Owner**. Nothing counts until you press **Save**.
 
-**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check compares words and can miss things, so read every part. Once drafts are on, the agents' loop on your computer fetches the draft you asked for. If it could not reach Claude, the draft keeps waiting and says why. Atlas never sends an application.
+**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check can miss things, so read every part. If the loop could not reach Claude, the draft keeps waiting and says why. Atlas never sends an application.
 
-Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Employers on Workday refuse Atlas, so your older app still reads those. What you decide in Atlas does not go back to the older app. If both changed, Atlas keeps yours and shows both.
+Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Employers on Workday refuse Atlas, so your older app still reads those. What you decide in Atlas does not go back there. If both changed, Atlas shows both.
 
 ## Finance
 
@@ -75,19 +75,20 @@ A pending purchase can return as a new row once posted, without your changes.
 ## The other apps
 
 - **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own page. To add one, press **Get the directory** under **Load boards** and type its name. It is weather arithmetic, not a safety decision.
+- **Food** shows what you can cook from what you have, and what to buy where. Tap what you have once. After that **Add a receipt** brings in food and prices, with Scan Text on your iPhone. **Made this** marks what ran low. Atlas buys nothing.
 - **Income experiments** tests ways of earning on paper. Each experiment ends with keep going, stop or promising. Your usual costs and the auctions to look for are under **Settings**. Atlas never buys or bids.
 - **GigCheck** is set aside for now. It shows once a shift is stored.
 
 ## Agents
 
-An agent is a helper inside Atlas with one job. All of them run a **pretend AI** until you connect Claude yourself, by [section 15 of the host guide](../HOST.md#15-let-agents-work-with-claude).
+An agent is a helper with one job. All of them run a **pretend AI** until you connect Claude yourself, by [section 15 of the host guide](../HOST.md#15-let-agents-work-with-claude).
 
 <img src="images/atlas-agents.png" width="320" alt="The Agents section on a phone. Cole is at the top, Atlas at the bottom and four agents between them, two ready and two off. Lines show how many messages went between each pair.">
 
 - **By topic** shows each agent beside the app it works on: what it does now, what is next and what stops it.
 - Press an agent to switch it on or off, read its runs, change it or give it a job. A finished job waits for you.
 - **Send it back** at a finished job tells the next try, in your words, what should be different.
-- When you approve a large ticket, a Software Architect can write a design first. You read it as plain text, and nothing is built before you accept it. You add that agent yourself.
+- When you approve a large ticket, a Software Architect can write a design first. Nothing is built before you accept it. You add that agent yourself.
 - A Test Engineer can write the tests before the work. They go on without asking you once a review approves them, and you can still send them back. The finished work always waits for you.
 - You can write how an agent works. A new version counts only after a trial that the checker approved. **Go back to the fixed words** undoes it.
 - **Advisors** answer a hard question. They are off, and nothing acts on an answer.
@@ -97,7 +98,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 ## Development
 
 - **Atlas's own version** says what runs here and what is newer. [Updates](3-At-Home.md#updates) has the details.
-- **Accepted work** shows what became of results you accepted. Once you set it up, accepting one opens a pull request at GitHub, where anyone can read it. You can switch that off there. Nothing is merged by it.
+- **Accepted work** shows what became of results you accepted. Once set up, accepting one opens a pull request at GitHub, where anyone can read it. Nothing is merged by it.
 - **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
 - **Lines of code** shows the size of the project over time, and **Where the lines go** what they are for.

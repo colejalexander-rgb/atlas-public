@@ -16,8 +16,8 @@ MOST = 30
 WEEK = fuel.WEEK
 Duty = Annotated[str,Field(min_length=1,max_length=400),AfterValidator(plain)]
 FIELDS = ("name","duty","part","provider","fallback","share_pct","topic")
-# What an agent works on. The owner chooses it, and a name never decides. An app's topic is named as its app. Recipes has no app yet.
-TOPICS = {"development":"Development","finance":"Finance","job-search":"Job Search","recipes":"Recipes","gigcheck":"GigCheck","burble":"Burble","resale":"Income experiments"}
+# What an agent works on. The owner chooses it, and a name never decides. An app's topic is named as its app. "recipes" is the ID the topic of Food had before its app.
+TOPICS = {"development":"Development","finance":"Finance","job-search":"Job Search","recipes":"Food","gigcheck":"GigCheck","burble":"Burble","resale":"Income experiments"}
 
 def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS crew(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, name TEXT NOT NULL, duty TEXT NOT NULL, part TEXT NOT NULL,
@@ -139,9 +139,9 @@ def view(c):
     crew,tanks = members(c),gauges(c)
     return [show(c,a,crew,tanks) for a in crew]
 def topics(c,actor):
-    """The topics this sign-in sees: Development, the apps it is offered and Recipes, and any other that has an agent."""
+    """The topics this sign-in sees: Development, the apps it is offered, and any other that has an agent."""
     import sections
-    offered = {"Development","Recipes",*sections.apps(c,actor)}; taken = {a["topic"] for a in members(c)}
+    offered = {"Development",*sections.apps(c,actor)}; taken = {a["topic"] for a in members(c)}
     return [dict(id=id,name=name) for id,name in TOPICS.items() if name in offered or id in taken]
 def one(c,id):
     crew = members(c)

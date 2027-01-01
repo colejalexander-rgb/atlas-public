@@ -143,7 +143,16 @@ KEEP = dict(
     income_records="Dated results the owner typed in for those",
     income_lots="Public surplus auctions with their last bid seen. The key for the service is in no copy",
     income_lot_rules="The states, highest bid and skipped words the owner chose for those",
-    income_lot_reads="How the last read of the auctions went, with its times")
+    income_lot_reads="How the last read of the auctions went, with its times",
+    food_foods="Foods the owner added or changed. They allow nothing",
+    food_stock="What is in the owner's kitchen, roughly",
+    food_names="What a name on a receipt means to the owner",
+    food_trips="Receipts the owner saved, each with its day and total",
+    food_prices="What the owner paid or saw on a shelf",
+    food_recipes="The owner's own recipes",
+    food_marks="Which recipes the owner likes or hid",
+    food_made="When the owner cooked what",
+    food_undo="How the rows of the last changes were before, so that they can be undone")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
 # job, without anything after it, is the practice step and belongs to no app.
@@ -153,7 +162,8 @@ APPS = {
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
-    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads"}}
+    "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads"},
+    "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_made food_undo".split())}
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)

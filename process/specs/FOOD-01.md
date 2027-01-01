@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: planned. Waits for the owner's use with their own kitchen.*
+*State: off. Waits for the owner's press of the update, then their own kitchen.*
 
 ## FOOD-01 v1
 

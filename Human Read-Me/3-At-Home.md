@@ -1,6 +1,6 @@
 # At home
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 This page says what Atlas does on your desktop without you, and what to do when something is lost. For setting something up, follow [HOME.md](../HOME.md) and [HOST.md](../HOST.md), one step at a time and best with an assistant.
 
@@ -45,7 +45,7 @@ Until step 7 of [HOME.md](../HOME.md#7-three-backup-checks-before-atlas-replaces
 If one app's records are damaged, that app alone can go back to a backup. The others keep everything. It had not been tried on Windows on 30 December 2026, so do it with an assistant.
 
 1. In `C:\Atlas\atlas`: `docker compose down`, never with `-v`, which deletes the data.
-2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run`. It changes nothing and says how many rows would go and come. The other names are `job-search`, `gigcheck`, `burble`, `resale` and `income`.
+2. In `C:\Atlas`: `python install/restore_app.py D:\AtlasBackup finance --dry-run`. It changes nothing and says how many rows would go and come. The other names are `job-search`, `gigcheck`, `burble`, `food`, `resale` and `income`.
 3. The same without `--dry-run` does it. It takes the newest copy. For an older one add `--copy` and the name of the file.
 4. In `C:\Atlas\atlas`: `docker compose up -d --wait`. In `C:\Atlas` the same words would start another, empty Atlas. Then reload open pages.
 
