@@ -15,6 +15,7 @@ from providers import Off
 
 HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("ATLAS_AGENTS_WORK","/work")); BASE = os.environ.get("ATLAS_AGENTS_BASE","http://127.0.0.1:8000")
+STATE = Path(os.environ.get("ATLAS_AGENTS_STATE","/tmp"))      # in memory there, as it is written every few seconds
 # In this order, as each may stand on the ones before it.
 IMAGES = {"atlas-box":"box.Dockerfile","atlas-gate":"gate.Dockerfile","atlas-box-claude":"box-claude.Dockerfile","atlas-box-atlas":"box-atlas.Dockerfile"}
 SIGNINS = ("loop","worker","reviewer")
@@ -122,8 +123,8 @@ class Home:
     def __init__(self,say=lambda text:print(text,flush=True)): self.say,self.p,self.told,self.with_,self.fresh,self.built,self.old = say,None,None,None,0,False,older()
     def tell(self,state,why,what=None):
         if (state,why)!=self.told: self.say(f"{state}: {why}"); self.told = state,why
-        new = WORK/"status.new"; new.write_text(json.dumps(dict(state=state,why=why,what=what,built=self.built,old=self.old,at=time.time())),encoding="utf-8"); os.replace(new,WORK/"status.json")
-    def command(self): return [sys.executable,"-B",str(HERE/"loop.py"),"--base",BASE,"--real","claude","--box","atlas-box-atlas","--gate","atlas-gate","--checker",CHECKER,"--ttl","60"]
+        new = STATE/"status.new"; new.write_text(json.dumps(dict(state=state,why=why,what=what,built=self.built,old=self.old,at=time.time())),encoding="utf-8"); os.replace(new,STATE/"status.json")
+    def command(self): return [sys.executable,"-B",str(HERE/"loop.py"),"--base",BASE,"--real","claude","--box","atlas-box-atlas","--gate","atlas-gate","--checker",CHECKER,"--ttl","120"]
     def turn(self):
         """One look. Returns how long to wait before the next."""
         try:
@@ -157,7 +158,7 @@ class Home:
 def main():
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("--look",action="store_true")
     if p.parse_args().look:
-        try: print((WORK/"status.json").read_text(encoding="utf-8"))
+        try: print((STATE/"status.json").read_text(encoding="utf-8"))
         except OSError: print(json.dumps(dict(state="waiting",why="It has only just started",what="images",built=False,at=0)))
         return
     def stop(*_): raise SystemExit(0)

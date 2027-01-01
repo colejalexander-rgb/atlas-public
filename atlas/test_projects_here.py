@@ -24,6 +24,28 @@ class Projects(unittest.TestCase):
         for text in ("","[]","{","["*5000): self.file.write_text(text); self.why()
         self.file.write_text(json.dumps({"sample":[]})); self.why()
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_nothing_is_copied_while_the_copy_is_the_newest_and_whole(self):
+        source = sample_work.make(self.d/"source"); self.put(); first,_ = here.refresh("sample"); real,asked = subprocess.run,[]
+        def run(cmd,**kw): asked.append(cmd); return real(cmd,**kw)
+        with patch.object(here.subprocess,"run",run): p,new = here.refresh("sample"); self.assertEqual((first.copy,False),(p.copy,new)); self.assertFalse([c for c in asked if "clone" in c])
+        self.put(copy=str(first.copy),protect=["nowhere.py"])      # what the list protects is looked at each time
+        with self.assertRaisesRegex(here.Unknown,"has no nowhere.py"): here.refresh("sample")
+        self.put(copy=str(first.copy),branch="none")
+        with self.assertRaisesRegex(here.Unknown,"could not be copied"): here.refresh("sample")
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_a_damaged_copy_is_replaced_and_what_can_be_read_comes_along(self):
+        sample_work.make(self.d/"source"); self.put(); git = isolated.git
+        def objects(c):
+            for x in (c/".git/objects").rglob("*"):
+                if x.is_file(): x.chmod(0o600); x.write_bytes(b"")
+        empty = lambda at:lambda c:(c/at).write_bytes(b"")
+        for name,harm,kept in (("HEAD",empty(".git/HEAD"),False),("index",empty(".git/index"),True),("settings",empty(".git/config"),True),("file",empty("test_followup.py"),True),("branch",lambda c:(c/".git/refs/heads"/git(c,"branch","--show-current").strip()).write_bytes(b""),True),("one result",empty(".git/refs/heads/atlas/b-1"),True),("history",objects,True)):
+            with self.subTest(name):
+                old = here.refresh("sample")[0].copy; git(old,"branch","atlas/a-1"); git(old,"branch","atlas/b-1"); start = here.commit(old); harm(old); p,new = here.refresh("sample")
+                self.assertTrue(new and p.copy!=old and old.exists()); self.assertEqual(start,here.commit(p.copy)); self.assertEqual("atlas/a-1" if kept else "",git(p.copy,"branch","--list","atlas/a-1").strip()); self.assertEqual((p.copy,False),(lambda r:(r[0].copy,r[1]))(here.refresh("sample")))
+                here.find("sample","unit"); git(p.copy,"worktree","add","-q","--detach",str(self.d/"job"),start); git(p.copy,"worktree","remove","--force",str(self.d/"job"))
+                for b in ("a-1","b-1"): git(p.copy,"branch","-D","atlas/"+b,check=False)
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_a_copy_has_no_way_back_to_its_source_and_an_older_one_stays(self):
         source = sample_work.make(self.d/"source"); self.put()
         run = lambda *a:subprocess.run(["git","-C",str(source),"-c","user.name=S","-c","user.email=s@example.invalid",*a],check=True,capture_output=True)

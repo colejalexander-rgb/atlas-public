@@ -447,8 +447,8 @@ def work(a,token,repo,lease,folder):
 def sign_in(box,cmd,way=None):
     """Run one short command, in the sandbox if there is one, and with its gateway if it gets one."""
     if box:
-        with (way() if way else contextlib.nullcontext()) as g, Box(box,g) as b: return subprocess.run(b.command(cmd),env=quiet(),stdin=subprocess.DEVNULL,capture_output=True,text=True,errors="replace",timeout=20)
-    with tempfile.TemporaryDirectory() as home: return subprocess.run(cmd,cwd=home,env=clean(home),capture_output=True,text=True,timeout=20)
+        with (way() if way else contextlib.nullcontext()) as g, Box(box,g) as b: return subprocess.run(b.command(cmd),env=quiet(),stdin=subprocess.DEVNULL,capture_output=True,text=True,errors="replace",timeout=60)
+    with tempfile.TemporaryDirectory() as home: return subprocess.run(cmd,cwd=home,env=clean(home),capture_output=True,text=True,timeout=60)
 def named(text):
     """What an option names, as JSON. Nothing is not a value: an option that is given says something, and one left out says it by being left out."""
     value = json.loads(text)

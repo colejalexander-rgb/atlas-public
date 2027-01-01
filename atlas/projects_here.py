@@ -88,30 +88,49 @@ def meant(p,copy):
     return tuple(f for f in dict.fromkeys(out) if not any(f==x or f.startswith(x+"/") for x in p.protect))
 
 def commit(copy): return git(copy,"rev-parse","HEAD").strip()
+def whole(copy,head):
+    """Whether a copy stands on that commit and Git finds nothing damaged in it. A power cut can leave files empty."""
+    try: return isolated.usable(copy) is None and commit(copy)==head and not git(copy,"status","--porcelain","--untracked-files=no").strip() and git(copy,"fsck","--no-dangling","--no-progress") is not None
+    except Ended: return False
+def source(p,*args):
+    """Ask the project's own source. The person's own Git settings apply here, such as a proxy or a sign-in for a private project. Nothing of the project runs."""
+    try: r = subprocess.run(["git","-c","core.logAllRefUpdates=false","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never",*args],
+        capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,env={**os.environ,"GIT_TERMINAL_PROMPT":"0","GIT_LFS_SKIP_SMUDGE":"1"},timeout=600)
+    except subprocess.TimeoutExpired: raise Unknown(f"{p.name} could not be copied from its source in ten minutes") from None
+    if r.returncode: raise Unknown(f"{p.name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
+    return r.stdout
+def fits(p,at):
+    """Refuse a list that protects nothing in this copy."""
+    if gone := [x for x in p.protect if not (at/x).exists()]: raise Unknown(f"{p.name} has no {gone[0]}, so naming it protects nothing. Correct the list")
+    if x := isolated.linked(at,p.protect+meant(p,at)): raise Unknown(f"{p.name}: {isolated.LINKED.format(x)}")
+def along(old,copy):
+    """Bring the results that wait in an older copy, so that the next job of their workflow can still be built on them. Of a damaged one, those that can be read."""
+    bring = lambda ref:git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(old),f"+{ref}:{ref}")
+    try: bring("refs/heads/atlas/*"); return
+    except Ended: pass
+    try: refs = git(old,"for-each-ref","--format=%(refname)","refs/heads/atlas/").split()
+    except Ended: return
+    for ref in refs:
+        try: bring(ref)
+        except Ended: continue
 def refresh(name):
-    """Make a copy of the newest commit without a remote, and use it from now on. Returns the project and whether it is new."""
+    """Use a copy of the newest commit, without a remote, from now on. Returns the project and whether that copy is new. Nothing is copied while the one in use is the newest and whole."""
     said = read()
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     p = one(name,said[name]); p.folder.mkdir(parents=True,exist_ok=True)
+    now = source(p,"ls-remote","-q","--exit-code","--",p.source,"refs/heads/"+p.branch).split()[0]
+    if p.copy and p.copy.is_dir() and whole(p.copy,now): fits(p,p.copy); return p,False
     with tempfile.TemporaryDirectory(prefix=".making-",dir=p.folder) as d:
         made = Path(d)/"copy"
-        # The person's own Git settings apply here, such as a proxy or a sign-in for a private project. Nothing of the project runs.
-        # The source stays out of the copy's own records too, as it can hold a sign-in.
-        try: r = subprocess.run(["git","-c","core.logAllRefUpdates=false","-c","core.hooksPath=/dev/null","-c","protocol.ext.allow=never","clone","-q","--no-hardlinks","--no-tags","--single-branch","--branch",p.branch,"--",p.source,str(made)],
-            capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,env={**os.environ,"GIT_TERMINAL_PROMPT":"0","GIT_LFS_SKIP_SMUDGE":"1"},timeout=600)
-        except subprocess.TimeoutExpired: raise Unknown(f"{name} could not be copied from its source in ten minutes") from None
-        if r.returncode: raise Unknown(f"{name} could not be copied from its source. Git ended with {r.returncode}")      # its own words can hold an address with a sign-in
-        git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true")
-        if gone := [x for x in p.protect if not (made/x).exists()]: raise Unknown(f"{name} has no {gone[0]}, so naming it protects nothing. Correct the list")
-        if x := isolated.linked(made,p.protect+meant(p,made)): raise Unknown(f"{name}: {isolated.LINKED.format(x)}")
+        source(p,"clone","-q","--no-hardlinks","--no-tags","--single-branch","--branch",p.branch,"--",p.source,str(made))      # the source stays out of the copy's own records, as it can hold a sign-in
+        git(made,"remote","set-head","origin","--delete"); git(made,"remote","remove","origin"); git(made,"config","atlas.disposable","true"); fits(p,made)
         head = commit(made); n = 1
-        # A copy that no longer stands on its own commit is left alone, and the new one gets a number.
-        while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and commit(copy)!=head: n += 1
+        # A copy that no longer stands on its own commit, or is damaged, is left alone, and the new one gets a number.
+        while (copy := p.folder/(f"{name}-{head[:12]}"+(f"-{n}" if n>1 else ""))).exists() and not whole(copy,head): n += 1
         new = not copy.exists()
         if new: os.rename(made,copy)
     isolated.usable(copy)
-    # Results that wait in the older copy come along, so that the next job of their workflow can still be built on them.
-    if p.copy and p.copy!=copy and p.copy.is_dir(): git(copy,"-c","protocol.file.allow=always","fetch","-q","--no-tags","--no-write-fetch-head","--",str(p.copy),"+refs/heads/atlas/*:refs/heads/atlas/*")
+    if p.copy and p.copy!=copy and p.copy.is_dir(): along(p.copy,copy)
     file,said = where().resolve(),read()      # read again, so that a change made meanwhile is kept
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     said[name]["copy"] = str(copy)

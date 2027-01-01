@@ -49,11 +49,11 @@ class Files(unittest.TestCase):
 @unittest.skipIf(os.name=="nt","it runs on Linux")
 class Turns(unittest.TestCase):
     def setUp(self):
-        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name); self.keys = self.d/"keys"; self.keys.mkdir(mode=0o700); self.net,self.code,self.said = 0,200,[]
-        for p in (patch.object(home,"WORK",self.d),patch.dict(os.environ,ATLAS_GATE_KEYS=str(self.keys),ATLAS_PROJECTS=str(self.d/"projects.json"),ATLAS_WORKER_TOKEN="old"),patch.object(home,"build",lambda say:None),patch.object(home,"asked",lambda token:self.code),
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name); self.keys = self.d/"keys"; (self.d/"memory").mkdir(); self.keys.mkdir(mode=0o700); self.net,self.code,self.said = 0,200,[]
+        for p in (patch.object(home,"WORK",self.d),patch.object(home,"STATE",self.d/"memory"),patch.dict(os.environ,ATLAS_GATE_KEYS=str(self.keys),ATLAS_PROJECTS=str(self.d/"projects.json"),ATLAS_WORKER_TOKEN="old"),patch.object(home,"build",lambda say:None),patch.object(home,"asked",lambda token:self.code),
                   patch.object(home,"docker",lambda *a,**k:done(self.net)),patch.object(home,"projects",lambda:None),patch.object(home.Home,"command",lambda s:[sys.executable,"-c","import json,os,sys,time; open('"+str(self.d)+"/seen','a').write(json.dumps({k:v for k,v in os.environ.items() if k.endswith('_TOKEN')})+chr(10)); time.sleep(60)"])): p.start(); self.addCleanup(p.stop)
         self.home = home.Home(self.said.append); self.addCleanup(self.home.end)
-    def why(self): self.home.turn(); self.assertIsNone(self.home.p); s = json.loads((self.d/"status.json").read_text()); self.assertEqual(s["state"],"waiting"); return s["why"]
+    def why(self): self.home.turn(); self.assertIsNone(self.home.p); s = json.loads((self.d/"memory/status.json").read_text()); self.assertEqual(s["state"],"waiting"); return s["why"]
     def test_a_loop_that_works_is_left_alone_while_atlas_is_away_or_stopped(self):
         self.signins(); self.sign(); self.home.turn(); p = self.home.p; self.code = 0; self.home.turn(); self.assertIs(self.home.p,p); self.assertIsNone(p.poll()); self.assertIn("does not answer for a moment",self.said[-1])
         self.code = 403; self.home.turn(); self.assertIs(self.home.p,p); self.assertIsNone(p.poll()); self.code = 401; self.assertIn("after a restore",self.why()); self.assertIsNotNone(p.poll())
@@ -73,7 +73,7 @@ class Turns(unittest.TestCase):
         self.assertIn("no sign-ins to Atlas yet",self.why()); self.signins(loop=""); self.assertIn("no sign-ins",self.why()); self.signins()
         self.code = 401; self.assertIn("as after a restore",self.why()); self.code = 0; self.assertIn("does not answer yet",self.why()); self.code = 200
         self.assertIn("no usable sign-in for claude",self.why()); self.sign("sk-ant-api03-"+"x"*50); self.assertIn("not the kind a subscription gives",self.why()); self.sign(); self.net = 1; self.assertIn("network atlas-gate-out is not",self.why()); self.net = 0
-        self.home.turn(); self.assertEqual(json.loads((self.d/"status.json").read_text())["state"],"running"); self.assertEqual(self.seen(1),[{f"ATLAS_{k.upper()}_TOKEN":v for k,v in SAID.items()}])
+        self.home.turn(); self.assertEqual(json.loads((self.d/"memory/status.json").read_text())["state"],"running"); self.assertEqual(self.seen(1),[{f"ATLAS_{k.upper()}_TOKEN":v for k,v in SAID.items()}])
         p = self.home.p; self.home.turn(); self.assertIs(self.home.p,p,"one loop, not a second"); self.assertNotIn("l"*40,"".join(self.said)); self.assertNotIn("x"*50,"".join(self.said))
         self.signins(worker="n"*40); self.home.turn(); self.assertIsNotNone(p.poll(),"the old loop is ended before the new one begins"); self.assertEqual(self.seen(2)[1]["ATLAS_WORKER_TOKEN"],"n"*40)
         q = self.home.p; (self.keys/"claude").unlink(); self.assertIn("no usable sign-in",self.why()); self.assertIsNotNone(q.poll(),"without the sign-in nothing goes on")

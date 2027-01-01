@@ -1,4 +1,4 @@
-import os,sqlite3,tempfile,unittest
+import hashlib,os,sqlite3,tempfile,unittest
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
@@ -73,6 +73,16 @@ class Worker(unittest.TestCase):
             self.assertEqual(self.finish(x["lease_id"],"revoked").status_code,401)
             self.assertTrue(self.post("workers/sweep",dict(request_id="sweep")).json()["reclaimed"])
             self.assertEqual(self.claim("k",1,"use",self.b).status_code,200)
+    def test_a_beat_that_brings_little_writes_nothing(self):
+        """STICK-01. The end moves by a third of its length at least, and to the last second the job has."""
+        kept = lambda:(lambda b:(hashlib.sha256(b).hexdigest()))(Path(os.environ["ATLAS_DB"]).read_bytes()); at = lambda t:patch("worker_api.now",return_value=t)
+        with at(1000): x = self.claim("j",1,"a",ttl=60).json()
+        def beat(t,ttl=60):
+            with at(t): r = self.post("workers/heartbeat",dict(request_id="hb",lease_id=x["lease_id"],ttl=ttl),self.a); return r.json()["expires_epoch"] if r.status_code==200 else r.status_code
+        was = kept(); self.assertEqual([1060,1060],[beat(1005),beat(1019)]); self.assertEqual(was,kept()); self.assertEqual(1080,beat(1020)); self.assertNotEqual(was,kept())
+        self.assertEqual(1031,beat(1021,10),"a shorter one is taken as it is"); self.assertEqual(409,beat(1031))
+        with closing(sqlite3.connect(os.environ["ATLAS_DB"])) as c: c.execute("UPDATE tasks SET max_seconds=100 WHERE id='j'"); c.execute("UPDATE worker_leases SET expires=1095"); c.commit()
+        self.assertEqual(1100,beat(1050),"the last seconds are never lost"); was = kept(); self.assertEqual(1100,beat(1060)); self.assertEqual(was,kept())
     def test_heartbeats_leave_no_trace_in_the_history(self):
         x=self.claim("j",1,"a").json(); before=[self.get(f"audit?kind={k}").json() for k in ("all","events")]
         for n in range(120): self.assertEqual(self.post("workers/heartbeat",dict(request_id=f"hb{n}",lease_id=x["lease_id"],ttl=30),self.a).status_code,200)

@@ -37,7 +37,7 @@ class Docker:
 class Sitting(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name); (self.d/"root/atlas").mkdir(parents=True); (self.d/"root/install").mkdir()
-        for f in (c.FILE,"agents_signin.py"): shutil.copy(ATLAS/f,self.d/"root/atlas"/f)
+        for f in (c.FILE,c.MEMORY,"agents_signin.py"): shutil.copy(ATLAS/f,self.d/"root/atlas"/f)
         shutil.copytree(here/"agents",self.d/"root/install/agents"); self.env = self.d/"root/atlas/.env"; self.env.write_bytes(f"COMPOSE_FILE=compose.yaml:compose.desktop.yaml\r\nATLAS_OWNER_TOKEN={OWNER}\r\nATLAS_CHAT=\r\n".encode()); self.env.chmod(0o600)
         with socket.socket() as s: s.bind(("127.0.0.1",0)); port = s.getsockname()[1]
         env = {k:v for k,v in os.environ.items() if not k.startswith(("ATLAS_","RELAY_"))}; self.base = f"http://127.0.0.1:{port}"
@@ -57,7 +57,7 @@ class Sitting(unittest.TestCase):
     def test_one_sitting_and_again(self):
         self.it.run(); s = self.see(); self.assertEqual((s["claude"],s["codex"],s["gauge"],s["crew"],s["tasks"]),(True,False,True,{"software-developer":True,"code-reviewer":True},[c.FIRST["id"]]))
         self.assertEqual(self.names(),["agents-loop-1","agents-reviewer-1","agents-worker-1","allowance-reader-1"]); self.assertEqual({i["name"]:sorted(i["scopes"]) for i in self.it.atlas("identities")},{"agents-loop-1":["read"],"agents-worker-1":["worker"],"agents-reviewer-1":["read","review"],"allowance-reader-1":["report"]})
-        self.assertEqual(self.env.read_bytes().decode(),f"COMPOSE_FILE=compose.yaml:compose.desktop.yaml:{c.FILE}\r\nATLAS_OWNER_TOKEN={OWNER}\r\nATLAS_CHAT=\r\n"); self.assertEqual(self.env.stat().st_mode&0o777,0o600); self.assertEqual((self.d/"home/AtlasAllowance/token").stat().st_mode&0o777,0o600)
+        self.assertEqual(self.env.read_bytes().decode(),f"COMPOSE_FILE=compose.yaml:compose.desktop.yaml:{c.FILE}:{c.MEMORY}\r\nATLAS_OWNER_TOKEN={OWNER}\r\nATLAS_CHAT=\r\n"); self.assertEqual(self.env.stat().st_mode&0o777,0o600); self.assertEqual((self.d/"home/AtlasAllowance/token").stat().st_mode&0o777,0o600)
         t, = self.it.atlas("overview")["tasks"]; self.assertEqual((t["agent"],t["project"],t["test"],t["needs_review"]),("software-developer","atlas","jobs",True)); self.assertEqual({a["model"] for id in c.CREW for a in self.it.atlas(f"crew/{id}/versions")["versions"]},{"sonnet","opus"})
         # Nothing it said, asked or gave Docker on a command line holds a token.
         told = "\n".join(self.said+self.asks+[" ".join(a) for a in self.docker.asked]); secrets = [OWNER,*self.docker.signins.values(),(self.d/"home/AtlasAllowance/token").read_text()]
@@ -69,6 +69,8 @@ class Sitting(unittest.TestCase):
         self.docker.signins = None; self.answers = ["yes"]; self.it.run(); self.assertTrue(self.see()["claude"]); self.assertEqual(self.names(),["agents-loop-2","agents-reviewer-2","agents-worker-2","allowance-reader-1"])
         self.said.clear(); self.it.look(); self.assertIn("running",self.said[0]); self.assertIn("nothing",self.said[0])
         self.it.off(); s = self.see(); self.assertFalse(s["claude"] or any(s["crew"].values())); self.assertEqual(self.names(),["allowance-reader-1"]); self.assertEqual(self.it.files(),["compose.yaml","compose.desktop.yaml"]); self.assertEqual((self.docker.up,self.docker.key,self.docker.net),(False,False,False)); self.it.off()
+    def test_on_windows_the_folders_of_jobs_stay_on_its_disk(self):
+        self.it.spare = False; self.it.run(); self.assertEqual(self.it.files(),["compose.yaml","compose.desktop.yaml",c.FILE]); self.it.spare = True; self.it.run(); self.assertEqual(self.it.files()[2:],[c.FILE,c.MEMORY]); self.it.off(); self.assertEqual(self.it.files(),["compose.yaml","compose.desktop.yaml"])
     def test_nothing_is_on_before_the_last_yes(self):
         off = dict(claude=False,codex=False,gauge=False,tasks=[]); real = self.it.atlas
         def watch(path,body=None):

@@ -134,8 +134,11 @@ def heartbeat(req:Heartbeat,authorization:str|None=Header(None)):
     with store() as c, acting(authenticate(c,authorization,"worker")) as actor:
         row=fenced(c,actor,req.lease_id)
         # A heartbeat shows the worker is alive. It cannot buy more time than the task allows.
-        expiry=min(now()+req.ttl,row[8]+task(c,row[1])["max_seconds"])
-        c.execute("UPDATE worker_leases SET expires=? WHERE id=?",(expiry,row[0]))
+        last=row[8]+task(c,row[1])["max_seconds"]
+        expiry=min(now()+req.ttl,last)
+        # A beat that brings less than a third of its length is not worth a write to a slow disk (STICK-01). The last one always is.
+        if row[5]<=expiry<row[5]+req.ttl/3 and expiry!=last: expiry=row[5]
+        if expiry!=row[5]: c.execute("UPDATE worker_leases SET expires=? WHERE id=?",(expiry,row[0]))
         return dict(public((*row[:5],expiry,*row[6:])),drain=modes.ask(c,row[0],row[1],row[3]))
 def covered(req):
     """What a worker hands in, without what looks like a secret. This comes before the request is written down, so it is stored nowhere."""

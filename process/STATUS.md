@@ -160,6 +160,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [POOL-01](specs/POOL-01.md) | Concurrent workers on a shared desktop | practice | A real gaming sensor and measurements on the desktop |
 | [PROOF-01](specs/PROOF-01.md) | A pass shows that the tests ran | practice | A project's own tests on the owner's computer |
 | [READ-01](specs/READ-01.md) | Agents read the text of their jobs | practice |  |
+| [STICK-01](specs/STICK-01.md) | Agents that go easy on a slow disk | off | LINE-04, its reviews and the owner's press |
 | [TEAM-01](specs/TEAM-01.md) | The Software Developer and Code Reviewer | installed | More real jobs than the first |
 | [TEAM-02](specs/TEAM-02.md) | A real run reads as real | practice | A first real run, to see it marked as real |
 | [TEAM-03](specs/TEAM-03.md) | The real Claude in the loop | installed | More real jobs than the first |

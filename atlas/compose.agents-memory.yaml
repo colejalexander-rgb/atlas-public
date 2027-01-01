@@ -1,0 +1,7 @@
+# Keeps the folders of running jobs in memory, for a computer whose disk is slow or wears out, such as a USB stick (STICK-01).
+# install/connect_agents.py names this file after compose.agents.yaml on Linux, and `--off` takes both out again.
+services:
+  agents:
+    tmpfs: ["/work/tmp:size=700m,mode=0700"]
+    mem_limit: 1200m   # what lies in that folder counts here too
+    memswap_limit: 1200m
