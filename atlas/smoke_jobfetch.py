@@ -68,7 +68,7 @@ with browser() as b:
         press = card.get_by_role("button",name="Fetch now"); press.focus(); page.keyboard.press("Enter")
         said("Last fetched "); said("9 new postings. 1 source failed and changed nothing:"); said("Demo Nursery (lever): refused with status 500"); said("Fetch now can be used again at"); expect(press.get_attribute("aria-disabled")=="true","FETCH-7 the button just after a fetch"); every(page,"after")
         all_jobs(page); hunt = page.locator("#hunt"); hunt.get_by_text("9 postings").wait_for()
-        expect("Atlas fetched these postings itself, or you added them." in hunt.text_content() and "rated by Atlas with the older app’s rules" in hunt.inner_text() and "Not rated" not in hunt.inner_text(),"RATE-3 the list after a fetch: "+hunt.inner_text()[:300])
+        expect("Atlas fetched these postings itself, or you added them." in hunt.text_content() and "rated by Atlas" in hunt.inner_text() and "Not rated" not in hunt.inner_text(),"RATE-3 the list after a fetch: "+hunt.inner_text()[:300])
         hunt.locator(".post").first.click(); hunt.get_by_text("Atlas rated it on ",exact=False).wait_for(); picture(page,"fetch-rated-390")
         expect(not card.is_visible(),"the card stays out of the way of an opened posting"); hunt.get_by_text("Back to the list").click()
         def wordless(route):

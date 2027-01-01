@@ -30,16 +30,20 @@ def inputs(case):
     return j,g,posting.Where("remote","remote",case["location_weight"],"")
 def rated(case,settings=S,stock=STOCK,lessons=LESSONS):
     j,g,place = inputs(case)
-    return rating.rate(j,g,place,settings,NOW,stock,lessons)
+    return rating.rate(j,g,place,settings,NOW,stock,lessons,older=True)      # compared with the older app's own answers
 def judge(description="",title="Plant Care Assistant",settings=S,years=None,family="plants",lane="unknown",high=None,weight=0.9,lessons=(),stock=STOCK,employment_type=None):
     """One made-up posting, rated. The lists come back as lists, and the parts as a group."""
     j = posting.Job("greenhouse","1","Acme",title,"https://example.invalid/1",description=description); j.employment_type = employment_type
     g = gate.Gate(True,[],years,family,high=high,lane=lane,eligible=True)
-    return answer(rating.rate(j,g,posting.Where("remote","remote",weight,""),settings,NOW,stock,lessons))
+    return answer(rating.rate(j,g,posting.Where("remote","remote",weight,""),settings,NOW,stock,lessons,older=True))
 def changed(**more):
     s = own(); s["rating"].update(more); return s
 def answer(out): return {k:json.loads(v) if isinstance(v,str) and k!="rule_verdict" else v for k,v in out.items()}
 def case(id): return next(c for c in CASES["cases"] if c["id"]==id)
+def unrounded(was,now):
+    """The older app's parts beside the new ones, whose skill part is not rounded and is squeezed above 85 (JOB-30 SCORE-7)."""
+    a,b = was["skill_fit"],now["skill_fit"]
+    return {**now,"skill_fit":a} if abs(a-b)<=.51 or a>rating.SQUEEZE_FROM and rating.SQUEEZE_FROM<b<rating.SKILL_CAP else now
 
 class SameAnswers(unittest.TestCase):
     """RATE-1, against the answers of the older app's own code."""
@@ -53,6 +57,32 @@ class SameAnswers(unittest.TestCase):
                 self.assertEqual(then["rank_growth_lens"],rated(c,growth)["rank"])
                 self.assertEqual([read["keyword_score"],read["keyword_hits"],read["keyword_missing"]],[got["kw_score"],got["kw_hits"],got["kw_missing"]])
                 self.assertEqual(read["largest_years_asked"],rating.read_asks(c["description"],set())[0])
+    def test_the_chance_of_being_hired(self):
+        """JOB-30. The same parts, and only two of them make the rank. Its lines add up to it."""
+        for c in CASES["cases"]:
+            with self.subTest(c["id"]):
+                told,(j,g,place) = {},inputs(c); got = rating.rate(j,g,place,S,NOW,STOCK,LESSONS,told); was = rated(c)
+                parts = json.loads(got["rule_components"]); self.assertEqual(rating.SCALE,parts.pop("scale"))
+                if not any(w in c["title"].lower() for w in ("greeter","trolley","front gate")): self.assertEqual(json.loads(was["rule_components"]),unrounded(json.loads(was["rule_components"]),parts))
+                self.assertEqual(got["rank"],told["total"]); self.assertEqual(got["rank"],round(sum(x["points"] for x in told["parts"]+told["cuts"]),2))
+                self.assertEqual([rating.PARTS[k] for k in rating.HIRE],[x["name"] for x in told["parts"]]); self.assertEqual(4,len(told["facts"])); self.assertTrue(all(x["why"] for x in told["parts"]+told["facts"]))
+    def test_pay_hours_place_and_title_do_not_count(self):
+        """JOB-30 SCORE-1 and 2."""
+        def hire(title="Plant Care Assistant",text="Water the seedlings.",lane="meets",weight=1,high=90000):
+            j = posting.Job("greenhouse","1","Acme",title,"https://example.invalid/1",description=text)
+            out = rating.rate(j,gate.Gate(True,[],None,"plants",high=high,lane=lane,eligible=True),posting.Where("remote","remote",weight,""),S,NOW)
+            return out["rank"],out["rule_verdict"]
+        base = hire()
+        for other in (hire(lane="below",high=1),hire(lane="compromise"),hire(weight=0),hire(text="Water the seedlings. Overtime and on-call."),hire(title="Front Gate Greeter")): self.assertEqual(base,other)
+    def test_a_closer_resume_always_scores_higher(self):
+        """JOB-30 SCORE-7. The older app's sum keeps its cap."""
+        values = [rating.squeeze(v) for v in range(0,600)]
+        self.assertEqual(values,sorted(set(values))); self.assertLess(values[-1],rating.SKILL_CAP); self.assertEqual(85,values[85])
+        j,g,place = inputs(case("apply")); found = []
+        for close in (.2,.21,.5,.7,1):
+            with patch.object(rating,"closeness",return_value=close): new,old = (rating.rate(j,g,place,S,NOW,STOCK,older=older) for older in (False,True))
+            found.append((new["rank"],json.loads(old["rule_components"])["skill_fit"]))
+        ranks = [r for r,_ in found]; self.assertEqual(ranks,sorted(set(ranks))); self.assertEqual([95,95,95],[f for _,f in found[2:]])
     def test_how_close_a_posting_reads(self):
         resumes = S["rating"]["resumes"]
         for c in CASES["cases"]:
@@ -257,11 +287,11 @@ class Decision(unittest.TestCase):
         s = own(); c = case("apply"); j,_,_ = inputs(c); j.location = "Remote - US"
         place = posting.where(j,s); g = gate.gate(j,s,place,NOW)
         self.assertTrue(g.passed); out = rating.rate(j,g,place,s,NOW,STOCK)
-        self.assertEqual(("apply",c["answer"]["parts"]),(out["rule_verdict"],json.loads(out["rule_components"])))
+        self.assertEqual(("apply",dict(c["answer"]["parts"],scale=rating.SCALE)),(out["rule_verdict"],unrounded(c["answer"]["parts"],json.loads(out["rule_components"]))))
     def test_a_posting_held_already(self):
         c = case("contract-field"); j,g,place = inputs(c)
         row = dict(passed=1,eligible=1,senior=0,yoe=g.years,family=g.family,salary_lane=g.lane,sal_min=g.low,sal_max=g.high,loc_weight=place.weight,employment_type="Contract")
-        self.assertEqual(rated(c),rating.stored(dict(title=j.title,description=j.description),row,S,NOW,STOCK,LESSONS))
+        self.assertEqual(rated(c),rating.stored(dict(title=j.title,description=j.description),row,S,NOW,STOCK,LESSONS,older=True))
     def test_only_what_is_given_decides(self):
         """RATE-5."""
         def no(*a,**k): raise AssertionError("asked for more than it was given")

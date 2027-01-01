@@ -48,16 +48,16 @@ What needs you, who is working and how far development is. Press a row to open i
 
 Atlas finds jobs, helps you decide and keeps track. You send every application.
 
-- **Today** lists every job worth a look, best first, below what to do next.
+- **Today** lists every job worth a look, best chance first. Sort or filter it; industry is guessed.
 - **Your limits** stand above the jobs. **Left out** shows the jobs each rule dropped, and towns not on your list.
-- **The open pick** shows pay, years and skills beside yours, with the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss something, so read the posting before you apply.
+- **The open pick** shows pay, years and skills beside yours, with reasons for and against. The score is your chance of hire; press it for the sum. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss things, so read it.
 - **Get ready to apply** says which resume fits best, has your usual answers to copy and keeps the posting as it read that day. **I sent it** sets a follow-up a week later.
 - **Applied** shows where each application stands. **Add an interview** and **Add an offer** are inside each one. **What gets answers** adds up what worked.
-- **All jobs** is every posting, with search. Weak matches are hidden until you show them. **Local jobs**, under status, are jobs near home outside your own kind of work.
+- **All jobs** searches every posting. Weak matches are hidden until you show them. **Local jobs**, under status, are jobs near home outside your own kind of work.
 - **Add a job** takes in one you found yourself.
 - **Settings** has your limits, the drive to each town, local jobs, employers, hidden employers, searches, fetching, your answers, drafts and the **Product Owner**. Nothing counts until you press **Save**.
 
-**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs your yes, after you read what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check can miss things, so read every part. The agents' loop fetches each draft. One that cannot reach Claude waits and says why.
+**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs your yes, after you read what would be sent. A draft uses only what you wrote about yourself and marks the rest. The check can miss things, so read every part. The agents' loop fetches each draft. One that cannot reach Claude waits and says why.
 
 Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Workday refuses Atlas. Add the employer's own careers site instead. What you decide in Atlas does not go back to the older app. If both changed, Atlas shows both.
 
@@ -106,10 +106,10 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 
 ![A feature on a wide screen, as a drawing. The agreed plan leads to four jobs, then to the checks, the independent review, the owner's decision and the deployment.](images/atlas-chain.png)
 
-## Status, Services, Network, Records and Settings
+## Status, Network, Records and Settings
 
-- **Status** shows the desktop: disk, Docker, Tailscale, and how old the last backup is. To hear of a problem on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
-- **Services** lists the jobs Atlas runs by itself and how each did this week.
+- **Status** shows the computer Atlas runs on, with graphs from 24 hours to 1 year, its uptime, drive and copies, and the **services** Atlas runs by itself.
+- To hear of a problem on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
 - **Network** shows NextDNS counts, once that is set up.
 - **Records** has the history.
 - **Settings** has **What’s new** after updates, Atlas's colors, the alerts on your phone, the devices that can sign in and the limited sign-ins, where **Revoke** cancels one. It also leads to the settings of each app, and each app's settings lead back.

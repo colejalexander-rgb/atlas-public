@@ -372,18 +372,18 @@ The other programs: [SERVER.md](SERVER.md).
 
 ## 13. Show the server's status in Atlas
 
-The reporter only sends: CPU, memory, disk, temperature, uptime and backup dates, each minute. First look:
+The reporter only sends readings, each minute. First look:
 
     python3 linux/reporter.py --print
 
-Give it its own sign-in. From the `atlas` folder, this stores the token without showing it:
+Its own sign-in, stored without showing it, from `atlas`:
 
     set -a; . ./.env; set +a
     sudo install -d -m 700 /etc/atlas-reporter
     curl -sSf -H @<(printf 'Authorization: Bearer %s' "$ATLAS_OWNER_TOKEN") -H 'Content-Type: application/json' -d '{"name":"host-reporter-1","request_id":"issue-host-reporter-1","scopes":["report"]}' http://127.0.0.1:8876/v1/identities | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' | sudo sh -c 'umask 077; cat > /etc/atlas-reporter/token'
     unset ATLAS_OWNER_TOKEN
 
-Install and schedule it:
+Install it:
 
     sudo install -D -m 644 linux/reporter.py /usr/local/lib/atlas/reporter.py
     sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --no-backup
@@ -391,18 +391,26 @@ Install and schedule it:
     sudo systemctl enable --now atlas-reporter.timer
     systemctl status atlas-reporter.service
 
-The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal between runs.
+The last line must say `status=0/SUCCESS`; **inactive (dead)** is normal. If docker is unknown, do step 5's updates and restart.
 
-`--no-backup` makes Atlas show backups as "not set up". After step 12 run the second command again without it, then the third. Keep `--live` in it if you had it.
+`--no-backup` shows backups as "not set up". After step 12 run the `--units` command and the next without it, keeping `--live` if you had it.
 
-Open Atlas on the phone. The server shows first, marked as sample data. To mark its readings as real, in the `atlas` folder:
+It shows as sample data. To mark it real, in `atlas`:
 
     echo 'ATLAS_LIVE_STATUS=on' >> .env
     sudo docker compose up -d --wait
     sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --no-backup --live
     sudo systemctl daemon-reload
 
-If the reporter stops, Atlas shows unknown after five minutes.
+**Drive health**, read as administrator:
+
+    sudo apt install -y smartmontools
+    sudo install -D -m 644 linux/drive_reader.py /usr/local/lib/atlas/drive_reader.py
+    sudo python3 /usr/local/lib/atlas/drive_reader.py --units /etc/systemd/system
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now atlas-drive-reader.timer
+
+After either program changes, run its `install` line again.
 
 ## If something goes wrong
 

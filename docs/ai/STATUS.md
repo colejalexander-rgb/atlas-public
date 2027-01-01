@@ -45,6 +45,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-27](specs/JOB-27.md) | The limits beside the jobs, and one list without an end | installed | A look with the owner's own records |
 | [JOB-28](specs/JOB-28.md) | Workday employers, asked for at a job search service | off | A yes to pay for the service, which the owner has not given |
 | [JOB-29](specs/JOB-29.md) | Employers' own careers sites | development | The independent review, the update and the sites on the owner's list |
+| [JOB-30](specs/JOB-30.md) | A score that means the chance of being hired, and how it is calculated | development | The independent review and the update |
 
 ## Finance
 
@@ -98,6 +99,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [ALERT-01](specs/ALERT-01.md) | A message on the phone when something breaks | off | The owner turning alerts on, then a message on the real phone. If Apple refuses the contact address in atlas/push.py, choose another neutral one |
 | [ALERT-02](specs/ALERT-02.md) | An email when the computer itself is off | installed | A real night off that stays quiet |
 | [DASH-01](specs/DASH-01.md) | Atlas Development dashboard | installed | The first real feature recorded in it |
+| [MON-01](specs/MON-01.md) | Server monitoring on Status | off | The update and the drive reader on the server |
 | [PAGE-01](specs/PAGE-01.md) | Only real things on the page | installed | A look at the rest of the page on the owner's copy |
 | [SERV-01](specs/SERV-01.md) | Services list and history | installed |  |
 | [SERV-02](specs/SERV-02.md) | Notices when a listed service stops | installed | Readings from the older apps, if any stay in use |
@@ -164,7 +166,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |
 | [MAP-03](specs/MAP-03.md) | Agents in the search | practice |  |
-| [NOTES-01](specs/NOTES-01.md) | What a Product Owner knows about its app | off | The first statements and its review |
+| [NOTES-01](specs/NOTES-01.md) | What a Product Owner knows about its app | development | Its review |
 | [OWN-01](specs/OWN-01.md) | Custom agents: written, tried, put in use, taken back | practice |  |
 | [OWN-02](specs/OWN-02.md) | Custom agents on the page | practice |  |
 | [OWN-03](specs/OWN-03.md) | The checker follows the owner's words | practice | A real provider's read-only setting |
