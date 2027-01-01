@@ -15,10 +15,10 @@ class Docs(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         subprocess.run(["git","init","-q",str(self.root)],check=True)
-        limits = mock.patch.object(docs,"LIMITS",{"docs/LONG.md":2000})
+        limits = mock.patch.object(docs,"LIMITS",{"docs/ai/LONG.md":2000})
         limits.start()
         self.addCleanup(limits.stop)
-        self.put("docs/LONG.md","# Long\n\n## What is (next)?\n")
+        self.put("docs/ai/LONG.md","# Long\n\n## What is (next)?\n")
         self.put("docs/ai/HOST.md","# Host\n")
         self.put("atlas/page/a.js",PAGE)
         self.put("compose.yaml","    A: ${ATLAS_CHAT:-}   # \"on\" lets the chat ask, see HOST.md\n    B: ${ATLAS_OWNER_TOKEN:?set it}\n")
@@ -34,23 +34,27 @@ class Docs(unittest.TestCase):
         return docs.problems(self.root)
 
     def test_good_documents_pass(self):
-        self.assertEqual([],self.wrong("docs/a.md","[x](LONG.md#what-is-next) [web](https://example.com/a/b.md) `[y](z)` atlas/page/a.js\n\n```\n[y](z) c/d.py\n```\n"))
+        self.assertEqual([],self.wrong("docs/ai/a.md","[x](LONG.md#what-is-next) [web](https://example.com/a/b.md) `[y](z)` atlas/page/a.js\n\n```\n[y](z) c/d.py\n```\n"))
 
     def test_a_lost_file_or_heading_is_named(self):
-        self.assertIn("gone.md",self.wrong("docs/a.md","[x](gone.md)")[0])
-        self.assertIn("#gone",self.wrong("docs/a.md","[x](LONG.md#gone)")[0])
-        self.assertIn("gone.md",self.wrong("docs/a.md","[x][y]\n\n[y]: gone.md")[0])
-        self.assertIn("gone.svg",self.wrong("docs/a.md",'<img alt="x" src="gone.svg">')[0])
-        self.assertIn("../../etc",self.wrong("docs/a.md","[x](../../etc)")[0])
+        self.assertIn("gone.md",self.wrong("docs/ai/a.md","[x](gone.md)")[0])
+        self.assertIn("#gone",self.wrong("docs/ai/a.md","[x](LONG.md#gone)")[0])
+        self.assertIn("gone.md",self.wrong("docs/ai/a.md","[x][y]\n\n[y]: gone.md")[0])
+        self.assertIn("gone.svg",self.wrong("docs/ai/a.md",'<img alt="x" src="gone.svg">')[0])
+        self.assertIn("../../../etc",self.wrong("docs/ai/a.md","[x](../../../etc)")[0])
 
     def test_a_second_heading_of_the_same_name_has_its_own_address(self):
         self.assertEqual({"one","one-1"},docs.anchors("# One\n\n```\n# Not a heading\n```\n\n## [One](x.md)\n"))
 
     def test_a_named_file_must_exist_except_in_a_spec(self):
-        self.assertIn("atlas/gone.py",self.wrong("docs/a.md","Run atlas/gone.py now.")[0])
-        (self.root/"docs/a.md").unlink()
+        self.assertIn("atlas/gone.py",self.wrong("docs/ai/a.md","Run atlas/gone.py now.")[0])
+        (self.root/"docs/ai/a.md").unlink()
         self.assertEqual([],self.wrong("docs/ai/specs/A-1.md","Run atlas/gone.py now."))
         self.assertIn("gone.md",self.wrong("docs/ai/specs/A-1.md","[x](gone.md)")[0])
+
+    def test_an_agreed_section_keeps_the_names_of_its_day(self):
+        self.assertEqual([],self.wrong(docs.SPEC,"# S\n\n## OLD-1 v1\n\nRun atlas/gone.py now.\n"))
+        self.assertIn("atlas/gone.py",self.wrong(docs.SPEC,"# S\n\n## OLD-1 v1\n\nText.\n\n## Now\n\nRun atlas/gone.py now.\n")[0])
 
     def test_a_closed_note_never_stops_a_renamed_file(self):
         self.assertEqual([],self.wrong("docs/ai/handoffs/a.md","[x](../../gone.py)"))
@@ -62,18 +66,18 @@ class Docs(unittest.TestCase):
         self.assertIn("**Fetch later**",self.wrong(guide,"Press **Fetch later**.")[0])
 
     def test_a_long_document_says_by_how_much(self):
-        self.assertIn("1250 words, 50 more",self.wrong("docs/a.md","word "*1250)[0])
-        (self.root/"docs/a.md").unlink()
-        self.assertEqual([],self.wrong("docs/LONG.md","word "*1250))
+        self.assertIn("1250 words, 50 more",self.wrong("docs/ai/a.md","word "*1250)[0])
+        (self.root/"docs/ai/a.md").unlink()
+        self.assertEqual([],self.wrong("docs/ai/LONG.md","word "*1250))
 
     def test_a_document_outside_docs_is_told_where_it_belongs(self):
-        for name in ("README.md","AGENTS.md","CLAUDE.md",".github/a.md","tools/template/files/SPEC.md","apps/README.md","apps/one/README.md"):
+        for name in ("README.md","AGENTS.md","CLAUDE.md",".github/pull_request_template.md",".github/ISSUE_TEMPLATE/a.md","docs/README.md","tools/template/files/SPEC.md","apps/README.md","apps/one/README.md"):
             self.assertEqual([],self.wrong(name,"word "*docs.LABEL),name)
         said = self.wrong("apps/one/README.md","word "*(docs.LABEL+1))
         self.assertEqual(1,len(said))
         self.assertIn("docs/ai",said[0])
         (self.root/"apps/one/README.md").unlink()
-        for name in ("GOALS.md","apps/one/notes.md","docs.md"):
+        for name in ("GOALS.md","apps/one/notes.md","docs.md","docs/loose.md","apps/GUIDE.MD","apps/guide.markdown",".github/notes.md"):
             said = self.wrong(name,"# Short\n")
             self.assertEqual([name+" is a document outside docs. Documents lie in docs/human for people and in docs/ai for assistants. Move it there"],said)
             (self.root/name).unlink()

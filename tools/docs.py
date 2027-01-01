@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDES = re.compile(r"docs/human/(README|\d-[^/]+)\.md")     # what is written about the page, so its buttons are looked up
 SWITCHES = "docs/ai/SWITCHES.md"
 BUILT = (SWITCHES,"docs/ai/STATUS.md")
+SPEC = "docs/ai/SPEC.md"
 FIXED = ("docs/ai/specs/","docs/ai/handoffs/","docs/ai/history/")   # true on their day, so at most their links are looked at
 CLOSED = FIXED[1:]                                             # not even those: a note may not be edited when a file moves
 # Files a new project gets. Their links work in that project, not here.
@@ -27,7 +28,9 @@ ELSEWHERE = {"Create a merge commit","Pull requests","pencil","Commit changes","
 AWAY = {"relay/home-evidence.md","config/profile.example.yaml","apps/burble/dropzones.json","apps/finance/owner.json","tools/private.py","docs/ai/handoffs/ID.md","docs/ai/specs/ID.md","docs/ai/designs/ID.md"}
 # Every document lies in docs (DOCS-02). These few stay outside, and a README.md that says shortly what its folder holds.
 TOP = ("README.md","AGENTS.md","CLAUDE.md")
-OUTSIDE = ("docs/",".github/",ELSEWHERE_LINKS)
+PLACES = ("docs/human/","docs/ai/",ELSEWHERE_LINKS,".github/issue_template/")
+GITHUB = {f".github/{n}.md" for n in ("pull_request_template","contributing","security","support","code_of_conduct","copilot-instructions")}   # what GitHub reads
+MARKDOWN = (".md",".markdown",".mdx",".mdown")
 LABEL = 150     # words
 FOLDERS = 8     # at the top, .github aside
 # Words allowed in a document. A new one gets USUAL. Raise a number only with a reason in the pull request.
@@ -150,7 +153,8 @@ def limit(name,text):
 
 def place(name,text):
     """A document that lies outside docs and is not a label."""
-    if name in TOP or name.startswith(OUTSIDE): return
+    small = name.casefold()
+    if name in TOP or name=="docs/README.md" or small in GITHUB or name.startswith(PLACES[:3]) or small.startswith(PLACES[3]): return
     where = "Documents lie in docs/human for people and in docs/ai for assistants. Move it there"
     if Path(name).name!="README.md": yield f"{name} is a document outside docs. {where}"
     elif (count := len(text.split()))>LABEL: yield f"{name} has {count} words. Outside docs a README.md only says what its folder holds, in {LABEL} at most. {where} and link to it"
@@ -164,13 +168,14 @@ def crowd(files):
 def problems(root=ROOT):
     files = names(root)
     words,wrong = page(files,root),[*crowd(files)]
+    for name in (f for f in files if f.casefold().endswith(MARKDOWN)): wrong += place(name,(root/name).read_text("utf8"))
     for name in (f for f in files if f.endswith(".md") and not f.startswith(ELSEWHERE_LINKS)):
         text = (root/name).read_text("utf8")
         if name.startswith(CLOSED): continue
         wrong += links(name,text,files,root)
-        wrong += place(name,text)
         if name.startswith(FIXED) or name in BUILT: continue
-        wrong += paths(name,text,files)
+        # The agreed sections of SPEC.md keep the folder names of their day.
+        wrong += paths(name,re.sub(r"(?ms)^## [^\n]* v\d.*?(?=^## |\Z)","",text) if name==SPEC else text,files)
         wrong += limit(name,text)
         if GUIDES.fullmatch(name): wrong += buttons(name,text,words)
     try:

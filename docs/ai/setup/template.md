@@ -41,4 +41,4 @@ The project is only on the computer until step 2. Steps 1, 4 and 5 are the owner
 
 ## Change the template
 
-The files are in tools/template/files. A few have another name there, and new.py lists where each goes. The check for private text, the design directive and the versions of GitHub's actions are taken from Atlas when a project is made. Run `python -m unittest` in this folder after a change. Projects made earlier do not change.
+The files are in tools/template/files. A few have another name there, and new.py lists where each goes. The check for private text, the design directive and the versions of GitHub's actions are taken from Atlas when a project is made. Run `python -m unittest` in tools/template after a change. Projects made earlier do not change.

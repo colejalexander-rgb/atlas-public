@@ -96,7 +96,7 @@ test("a station's ceiling counts only when it is recent and from that day", () =
   const before = NOW - 864e5, early = { ...station(high), obsTime: before / 1000 };
   const ahead = show({ forecasts: low, metars: [early], fetchedAt: { 1: before } }, { now: before });
   assert.deepEqual([ahead.label, ahead.shown, ahead.doubts], ["Excellent", "Not known", ["ceiling read on another day"]]);
-  // An open note in README.md, kept on purpose: a recent reading from the same day replaces a forecast of 90% low cloud.
+  // An open note in docs/ai/apps/burble.md, kept on purpose: a recent reading from the same day replaces a forecast of 90% low cloud.
   assert.equal(got(high, 10).shown, "Excellent");
 });
 test("No-Go stays No-Go, and a position known to be wrong is Not known", () => {

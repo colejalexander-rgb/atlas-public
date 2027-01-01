@@ -110,7 +110,7 @@ The portal was renamed on 30 December 2026. Nothing saved is lost. An existing r
 
 - **Settings.** RELAY_ names in .env still work, and a filled ATLAS_ name wins. To switch something off remove the RELAY_ line too. These guides read ATLAS_ names, so rename them once, on Linux with `sed -i 's/^RELAY_/ATLAS_/' .env`.
 - **Containers.** The old one still holds port 8876. Start with the same project name and `docker compose up --build -d --wait --remove-orphans`. Never add `-v` to a `down`.
-- **Tools.** On Linux copy the backup tool again (docs/ai/setup/SETUP.md, step 12), because the older one fails. Point tasks that run watch.py at monitoring, once relay-monitoring. Without Docker, make `.venv` again in the atlas folder.
+- **Tools.** On Linux copy the backup tool again (docs/ai/setup/SETUP.md, step 12), because the older one fails. Point tasks that run watch.py at home/monitoring, once relay-monitoring. Without Docker, make `.venv` again in the atlas folder.
 - **Going back.** An older version does not know atlas.db. Restore a backup under the name it expects.
 
 ## 4. Tailscale Serve and client recovery
@@ -628,7 +628,7 @@ If it stops, it says what is missing. Put that right and double-click it again: 
 
 Each result waits for you in Atlas, and nothing goes to GitHub or onto this computer by itself. The first job tries version 1 of the Software Developer. Once you approved it, press **Use** at that version, or later jobs run without its instructions. The Code Reviewer works by its fixed words until you ask for an opinion with its version 1 on a finished job and put that in use.
 
-A large ticket can get a design before anything is built ([LINE-02](specs/LINE-02.md)). The setup does not add the agent for that. Add one on the Agents page yourself, called Software Architect, and give it the text of `install/agents/software-architect.txt` as its first version. When you approve a ticket, choose **Have a design written first**, that agent and `design` as the test of the design. You read the design in Atlas, and the Software Developer starts only after you accepted it.
+A large ticket can get a design before anything is built ([LINE-02](specs/LINE-02.md)). The setup does not add the agent for that. Add one on the Agents page yourself, called Software Architect, and give it the text of `install/agents/software-architect.txt` as its first version. If you added it before 31 December 2026, save that text again as a new version, because designs now go to docs/ai/designs. When you approve a ticket, choose **Have a design written first**, that agent and `design` as the test of the design. You read the design in Atlas, and the Software Developer starts only after you accepted it.
 
 A Test Engineer can write the tests before the work, so that the agent that does it is not the one that judges it ([LINE-03](specs/LINE-03.md)). Add that agent the same way, with the text of `install/agents/test-engineer.txt`. When you approve a ticket, choose **Have another agent write the tests first**, that agent and `ticket`. Those tests go on to the Software Developer once their review approves them, without asking you. The finished work still waits for you.
 

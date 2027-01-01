@@ -23,7 +23,7 @@ Would buying discounted goods in shops and reselling them pay a fair hourly rate
 5. Type a low recent price for the same condition with shipping included, not an asking price. Then how many sold in the last 14 days.
 6. Press **Save item**. Change any cost that differs for this item, and correct the lookup minutes if the clock ran while you did something else.
 
-A sheet also works: copy `arbitrage.csv` to `my-arbitrage.csv` (Git ignores it), fill a row per item and run `python lab.py my-arbitrage.csv` in this folder. `sample-arbitrage.csv` shows made-up rows. The page and a sheet do not share items, so use one.
+A sheet also works: copy `arbitrage.csv` to `my-arbitrage.csv` (Git ignores it), fill a row per item and run `python lab.py my-arbitrage.csv` in apps/experiments. `sample-arbitrage.csv` shows made-up rows. The page and a sheet do not share items, so use one.
 
 An item passes when at least $10.00 is left after every cost, something is left if it sells for 15% less, and at least 3 sold in the last 14 days.
 
@@ -48,10 +48,10 @@ Paper prices are not sales. The test does not show how long an item sits, how of
 
 ## Rules for every experiment
 
-1. On paper at once: one that needs your time, and up to two that do not. The register in this folder holds only one.
+1. On paper at once: one that needs your time, and up to two that do not. The register in apps/experiments holds only one.
 2. Question, continue rule and stop rule are written before the first number.
 3. A stopped experiment keeps its result. A clear no is worth having.
-4. There is no live stage. Real money, even a little, needs a new decision by Cole and a change to this folder.
+4. There is no live stage. Real money, even a little, needs a new decision by Cole and a change to apps/experiments.
 5. No names, addresses, account details or passwords in these files.
 
 When one ends, add a line to its `results` in register.json, such as `{"date": "2027-01-20", "text": "2 of 20 passed. Stopped."}`, and change its stage. `python lab.py` lists everything and refuses a register that breaks these rules.

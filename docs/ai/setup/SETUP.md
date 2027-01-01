@@ -16,7 +16,7 @@ It was followed on a simulated computer on 29 December 2026. Real hardware, the 
 | Network | A cable, or a USB adapter that Linux detects | Built-in Ethernet |
 | Condition | Stays on for 15 minutes under load. **A swollen battery: stop and do not charge it** | A firmware that starts by itself after a power cut |
 
-`sudo bash readiness.sh` in this folder checks most of this and changes nothing. A result that says unknown is not a pass.
+`sudo bash readiness.sh` in the linux folder checks most of this and changes nothing. A result that says unknown is not a pass.
 
 Type steps 5 and 6 at the server's own keyboard, and the rest from the desktop, where you can paste. Nothing shows while you type a password. Words in capitals, such as `USER` and `SERVER_IP`, are yours to replace. Never put passwords, tokens, recovery keys or addresses in Git or shared notes.
 
@@ -53,7 +53,7 @@ Changing this later means reinstalling. Backups are encrypted either way.
 
 3. Write it to an empty USB stick of 4 GB or more with balenaEtcher or Rufus, which erases the stick. See [Ubuntu's instructions](https://ubuntu.com/tutorials/create-a-usb-stick-on-windows).
 
-To test the hardware first, start an **Ubuntu Desktop** stick of 8 GB, choose Try Ubuntu, copy this folder over and run these lines. Nothing is installed on the computer's disk:
+To test the hardware first, start an **Ubuntu Desktop** stick of 8 GB, choose Try Ubuntu, copy the linux folder over and open a terminal in it and run these lines. Nothing is installed on the computer's disk:
 
     sudo apt update && sudo apt install -y smartmontools
     sudo bash readiness.sh

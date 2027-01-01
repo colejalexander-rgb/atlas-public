@@ -103,8 +103,6 @@ SECONDS = {
     "test_workflow":5,
 }
 def seconds(gate): return SECONDS.get(gate[0]) or sum(SECONDS.get(word,2 if word.startswith("test_") else 0) for word in gate[1]) or 5
-# These compare a page of docs with the code.
-NEED_DOCS = ("tools","tools/template","home/home-assistant","home/network","install","install/host-readiness","apps/finance")
 def share(gates,part,parts):
     """One computer's share of the gates, slowest first. Together the shares hold every gate once."""
     shares = [[] for _ in range(parts)]
@@ -119,7 +117,7 @@ if __name__ == "__main__":
     part,parts = map(int,chosen.part.split("/"))
     if not 1<=part<=parts: parser.error("--part counts from 1, such as 2/3")
     sys.stdout.reconfigure(errors="replace")   # A Windows console cannot show every character the gates print.
-    folders = sorted({g[0].split("/")[0] for g in gates})   # All of them: Atlas reads files in other folders.
+    folders = ["docs",*sorted({g[0].split("/")[0] for g in gates})]   # All of them: Atlas reads files in other folders, and tests compare pages with the code.
     if chosen.browser_only: gates = []
     if chosen.browser or chosen.browser_only:
         gates += browser_gates()
@@ -159,7 +157,6 @@ if __name__ == "__main__":
             if folder == "tools/template":   # A new project takes these from Atlas.
                 shutil.copy(root/".gitattributes",tmp)
                 shutil.copytree(root/".github",Path(tmp)/".github")
-            if folder in NEED_DOCS: shutil.copytree(root/"docs",Path(tmp)/"docs",ignore=skip)
             for name in folders: shutil.copytree(root/name,Path(tmp)/name,ignore=skip)
             try:
                 done = subprocess.run(cmd,cwd=Path(tmp)/folder,env={**env,**(extra[0] if extra else {})},timeout=600,   # Far above the slowest gate, so only one that hangs is stopped.

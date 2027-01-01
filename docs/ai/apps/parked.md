@@ -8,7 +8,7 @@ Do not reactivate one, buy hardware or guess at its purpose without the owner's 
 
 ## The one working piece
 
-`archive_fixture.py` checks three made-up rows against the first draft of the GPS file format. It counts rows, invalid rows and missing fields, and refuses files that do not match. It uses no real logs, people, devices or network.
+`archive_fixture.py` checks three made-up rows against the first draft of the GPS file format. It counts rows, invalid rows and missing fields, and refuses files that do not match. It uses no real logs, people, devices or network. In apps/parked:
 
     python -m unittest -v
     python archive_fixture.py

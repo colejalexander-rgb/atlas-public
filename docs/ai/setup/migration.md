@@ -2,11 +2,11 @@
 
 *Last edited 31 December 2026.*
 
-Moves one app at a time from its old place into Atlas, or later to another computer, and proves nothing was lost. The old and new place are usually two folders on the same desktop. The script reads data and never changes it. It has only been run on a made-up app.
+Moves one app at a time from its old place into Atlas, or later to another computer, and proves nothing was lost. The old and new place are usually two folders on the same desktop. The script reads data and never changes it. It has only been run on a made-up app. Run the commands in tools/migration.
 
 ## Before the move
 
-1. Fill in the app's file in `apps/`. [example.json](../../../tools/migration/example.json) shows a complete one. Keep private paths and names out of Git: copy the file somewhere private and fill it in there.
+1. Fill in the app's file in tools/migration/apps. [example.json](../../../tools/migration/example.json) shows a complete one. Keep private paths and names out of Git: copy the file somewhere private and fill it in there.
 2. Take a backup and restore it to a new folder. Record both times.
 3. Run `python move.py check RECORD...` with every app's record. It must say **ready to move**. It also catches two apps on one port.
 

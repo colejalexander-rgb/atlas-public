@@ -87,7 +87,7 @@ def history(ref, after=None):
         pr = re.match(r'Merge pull request (#\d+) ', title)
         # Only the files that count are compared, so a moved one keeps the credits it had.
         diff = git('diff-tree', '--root', '--no-commit-id', '-M', '--no-ext-diff', '--no-textconv',
-                   '-p', '-r', *parents[:1], sha, '--', *('*'+x for x in KINDS), ':(exclude)Human Read-Me', ':(exclude)docs/human')
+                   '-p', '-r', *parents[:1], sha, '--', *('*'+x for x in KINDS), ':(exclude)Human Read-Me', ':(exclude)docs/human', ':(exclude)tools/combine.py')   # it lay with the guides, which were never counted
         patches = []
         for block in re.split(r'^diff --git ', diff, flags=re.M)[1:]:
             header, _, body = block.partition('\n')

@@ -9,7 +9,7 @@
 Use the checkout from HOME.md, outside active repositories, in an ordinary Windows PowerShell window:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Atlas-check\host-readiness'
+Set-Location -LiteralPath 'C:\Atlas-check\install\host-readiness'
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Collect-AtlasHostReadiness.ps1 -Role Desktop
 ```
 
@@ -52,4 +52,4 @@ Record the date, the result and each open blocker privately. Never write down re
 | **B3/B4** smart plug | The plug fits the power supply's inrush, modem and router have power of their own, and off, wait, on works twice with Windows confirmed off | No automatic power cuts. Restore the BIOS setting and bypass the plug. A missing heartbeat or low watts do not prove shutdown |
 | **B5** restart | The owner restarts Windows, reconnects and notes the time. Lost Wi-Fi is tried against the simulated controller | Never escalate by itself from lost Wi-Fi, sleep or old readings |
 
-`python static_validate.py` checks the collector's text for forbidden commands. It does not run it.
+`python static_validate.py` in install/host-readiness checks the collector's text for forbidden commands. It does not run it.

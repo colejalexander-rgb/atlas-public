@@ -74,7 +74,7 @@ Pending beyond this slice are real provider readings, automatic routing, cross-c
 
 Retrospective pilot, 28 December 2026. Source: “App workflows run on samples” above and PR #5. Original request: Development-Roadmap-v9 in Drive, section G, Job Search row, “Summarize weekly response rates”. This records existing sample behavior for review. Owner acceptance is pending.
 
-Determine what share of applications sent in each week received an answer by a chosen date. Use the in-memory tracker in apps/jobs/jobsearch.py and weekly in apps/jobs/report.py. Exclude live records, applications, outreach and changes to the portal.
+Determine what share of applications sent in each week received an answer by a chosen date. Use the in-memory tracker in jobs/jobsearch.py and weekly in jobs/report.py. Exclude live records, applications, outreach and changes to the portal.
 
 An answer is a recruiter screen, interview, offer or rejection dated on or after the application and no later than the chosen date. Withdrawing is not an answer.
 
@@ -82,7 +82,7 @@ An answer is a recruiter screen, interview, offer or rejection dated on or after
 2. JOB-01b. In a separate run, record a December 20 interview and a December 10 withdrawal. At December 19 both weeks must show zero answers.
 3. JOB-01c. In a separate run for each of recruiter screen, interview, offer and rejection, record that one event on December 20 for the first week. At December 20 expect 1/2 (50%) for that week and 0/1 (0%) for the next.
 
-Reproduce in order with the fixture in apps/jobs/test_report.py. From jobs run
+Reproduce in order with the fixture in jobs/test_report.py. From jobs run
 `python -B -m unittest -v test_report.Report.test_rate_by_week_applied test_report.Report.test_later_events_are_not_counted_early_and_withdrawing_is_no_answer test_report.Report.test_each_kind_of_answer_counts`.
 The assertions demonstrate all three outcomes. The answer definition and JOB-01c were added in review on 28 December 2026, before acceptance. Runtime behavior is unchanged. Close the in-memory tracker to discard the data. No runtime release is included. Revert the documentation and test commits to roll back this record.
 
@@ -102,21 +102,23 @@ From JOB-02 on, each spec is one file in docs/ai/specs, committed alone before i
 
 The list of them, with the state of each and of the specs on this page, is [docs/ai/STATUS.md](STATUS.md).
 
+The agreed sections on this page keep the folder names of their day. Since 31 December 2026 process is called tools, the apps lie in apps, and the specs and the guides in docs ([DOCS-02](specs/DOCS-02.md)).
+
 ## LOC-01 v1
 
-29 Dec 2026. The owner's Usage view shows estimated contributions by model, falling back to provider or Unknown, kept separate from tokens and cost. Show additions, deletions performed, surviving lines, share and retention plus main growth. Count physical Python, JS, HTML, shell and PowerShell lines including tests, excluding docs/human. First-parent changes use the merged branch tip credit. PRs 1 and 2 are imports. Rewrites and renames count as new work. No productivity ranking.
+29 Dec 2026. The owner's Usage view shows estimated contributions by model, falling back to provider or Unknown, kept separate from tokens and cost. Show additions, deletions performed, surviving lines, share and retention plus main growth. Count physical Python, JS, HTML, shell and PowerShell lines including tests, excluding Human Read-Me. First-parent changes use the merged branch tip credit. PRs 1 and 2 are imports. Rewrites and renames count as new work. No productivity ranking.
 
-GitHub Actions produces a read-only summary on main. From a full checkout run `git fetch origin && python tools/loc.py origin/main` before building Atlas to refresh its offline copy. Without a refresh the packaged baseline is #76. Check the displayed revision. Atlas never needs Git credentials or history.
+GitHub Actions produces a read-only summary on main. From a full checkout run `git fetch origin && python process/loc.py origin/main` before building Atlas to refresh its offline copy. Without a refresh the packaged baseline is #76. Check the displayed revision. Atlas never needs Git credentials or history.
 
 ## LOC-01 v2
 
-30 December 2026. Refines v1. The owner sees total lines over real dates under Development, with the revision, its date and when it was counted, day totals by UTC date, taken from every merge, and the model table. The image build counts the checkout it is built from, so every update recounts it. Only the counts reach Atlas, which needs no Git history or credentials. History before the public copy is kept in tools/loc-seed.json and joined at the import commit. The counting rules of v1 hold, except that imports are named from the kept history and that CSS files count since the page's style left its HTML file (REF-01). v1's sentence about running loc.py before building, and the packaged #76 baseline, no longer hold.
+30 December 2026. Refines v1. The owner sees total lines over real dates under Development, with the revision, its date and when it was counted, day totals by UTC date, taken from every merge, and the model table. The image build counts the checkout it is built from, so every update recounts it. Only the counts reach Atlas, which needs no Git history or credentials. History before the public copy is kept in process/loc-seed.json and joined at the import commit. The counting rules of v1 hold, except that imports are named from the kept history and that CSS files count since the page's style left its HTML file (REF-01). v1's sentence about running loc.py before building, and the packaged #76 baseline, no longer hold.
 
 The first build stage installs Git into the same pinned Python image Atlas runs on, and is thrown away after counting. That asks one new address, Debian's package mirror, while building and only then. On the first build the desktop downloads about 35 MB, and Docker's build cache holds about 120 MB. `docker builder prune` gets that space back. It removes unused build cache only, that of other projects too, so the next build downloads again. Running it is the owner's step.
 
 The chart never stops a build. When Git cannot be fetched from the mirror in time, or the copy has no full history, the build goes on. Under Development it then shows the recorded figures, with their revision and date, and says that this copy could not count its own history. The next build of a changed copy tries again. After a failed first try, each such build downloads Git again until the build cache is cleared. A mirror that never answers holds a build for four minutes at most. The build is handed only the files .dockerignore names, never a whole folder apart from Git's history, so atlas/.env and other private files stay out of it.
 
-Check with tools/test_loc.py, tools/test_copies.py, atlas/test_ui.cjs, atlas/smoke_fuel.py and the image job at GitHub, which checks that the image holds a count of the commit it built.
+Check with process/test_loc.py, process/test_copies.py, atlas/test_ui.cjs, atlas/smoke_fuel.py and the image job at GitHub, which checks that the image holds a count of the commit it built.
 
 ## LOC-01 v3
 
@@ -124,7 +126,7 @@ Check with tools/test_loc.py, tools/test_copies.py, atlas/test_ui.cjs, atlas/smo
 
 **Outcome.** Within about ten minutes of a merge to main, Development shows the new count, when GitHub was last checked and which revision the running copy was built from.
 
-- The pull request reader of DEV-02 does the work in its ten-minute run. It fetches main of colejalexander-rgb/atlas-public over https, without a key, into a bare copy beside its state file, and counts it with the installed tools/loc.py. What it fetches is only read by Git. Nothing in it is run or checked out.
+- The pull request reader of DEV-02 does the work in its ten-minute run. It fetches main of colejalexander-rgb/atlas-public over https, without a key, into a bare copy beside its state file, and counts it with the installed process/loc.py. What it fetches is only read by Git. Nothing in it is run or checked out.
 - It does this only while that project is on the owner's list in Atlas. Taking it off the list, or disabling the task, stops it.
 - It sends numbers alone to POST /v1/usage/code with its sign-in that can only report. Atlas refuses them unless live readings are on, and checks their shape and size. Atlas still calls no outside service and holds no history.
 - Atlas keeps the last count in memory only. Of that and the built count, the one whose revision is newer is shown. After a restart the built count shows until the next run.
@@ -142,13 +144,13 @@ Check with linux/test_changes_reader.py, atlas/test_usage.py and atlas/test_ui.c
 
 **Outcome.** Under the chart, Development lists each area with its share, its lines now and a small line of how it grew.
 
-- The areas are Tests, Atlas core, Documentation, Job Search, Finance, Income experiments, Burble, GigCheck, and Tools and setup. A file is placed by its path alone, by the rule in tools/loc.py. A test is Tests whatever it tests. A file the rule cannot place is shown as Not sorted yet, and tools/test_loc.py fails while the repository holds one.
+- The areas are Tests, Atlas core, Documentation, Job Search, Finance, Income experiments, Burble, GigCheck, and Tools and setup. A file is placed by its path alone, by the rule in process/loc.py. A test is Tests whatever it tests. A file the rule cannot place is shown as Not sorted yet, and process/test_loc.py fails while the repository holds one.
 - The total above the chart still counts code only, as v2 says, and every area except Documentation adds up to it. Documentation is the lines of Markdown, leaving out the joined guide, which repeats its chapters. Shares are of code and documentation together, and the page says so.
 - Settings and data files are not counted. The owner's records are not in the repository, so databases have no row of their own: the code that stores them counts with its area.
-- The split is shown over the same time as the chart. For the time before the public copy, tools/loc-seed.json keeps the areas of each step, counted once from the files of the private archive, with folders that have since been renamed counted where they are now. Only numbers are kept.
+- The split is shown over the same time as the chart. For the time before the public copy, process/loc-seed.json keeps the areas of each step, counted once from the files of the private archive, with folders that have since been renamed counted where they are now. Only numbers are kept.
 - A count without areas, such as the recorded figures or one from an older reader, shows the chart as before.
 
-Check with tools/test_loc.py, atlas/test_usage.py, atlas/test_ui.cjs and linux/test_changes_reader.py, and a look at the page at phone and desktop widths.
+Check with process/test_loc.py, atlas/test_usage.py, atlas/test_ui.cjs and linux/test_changes_reader.py, and a look at the page at phone and desktop widths.
 
 ## AG5a local reports v1
 

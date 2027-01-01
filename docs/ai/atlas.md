@@ -18,7 +18,7 @@ With Docker, from the repository root:
 
 Open http://127.0.0.1:8876. `down` keeps the data. `down -v` deletes it.
 
-Without Docker, with Python 3.12 in a virtual environment, in this folder:
+Without Docker, with Python 3.12 in a virtual environment, in the atlas folder:
 
     python -m pip install -r requirements.txt
     python -m unittest -v

@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-An offline prototype for judging gig offers and testing whether people would pay for help with it. It is not a live integration. Open GigCheck-Lab.html in a modern browser. It makes no network calls and sends nothing. Entries live only in the page's memory, so **export the CSV before closing or reloading**. Do not use it while driving. GigCheck-Lab.html is template.html with core.js put in, and `node test.js` fails if it is stale.
+An offline prototype for judging gig offers and testing whether people would pay for help with it. It is not a live integration. Open GigCheck-Lab.html of apps/gigcheck in a modern browser. It makes no network calls and sends nothing. Entries live only in the page's memory, so **export the CSV before closing or reloading**. Do not use it while driving. GigCheck-Lab.html is template.html with core.js put in, and `node test.js` fails if it is stale.
 
 ## What it does
 
@@ -23,7 +23,7 @@ Each recorded shift gets a random ID, exported as `shift_id`. The importer accep
 
 ## Testing
 
-`node test.js`. `node browser-test.js` needs Playwright and Chromium. Browser and iPhone display and downloads are not verified.
+In apps/gigcheck run `node test.js`. `node browser-test.js` needs Playwright and Chromium. Browser and iPhone display and downloads are not verified.
 
 ## Demand test (owner approval needed for any outreach)
 

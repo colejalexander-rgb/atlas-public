@@ -28,7 +28,7 @@ class View(ApiCase):
         self.refused(403,"phone","features/sample"); self.refused(409,"owner","features/sample")
     def test_the_sample_matches_the_frozen_spec(self):
         spec = HERE.parent/"docs/ai/specs/JOB-02.md"
-        if not spec.is_file(): self.skipTest("The spec is not part of the image")
+        if not (HERE.parent/"tools").is_dir(): self.skipTest("The spec is not part of the image")
         sys.path.insert(0,str(HERE.parent/"tools")); import check
         base,_,ids = check.SPECS["docs/ai/specs/JOB-02.md"]
         self.assertEqual((self.f["baseline"],{c["id"] for c in self.f["criteria"]}),(base,ids))
@@ -126,7 +126,7 @@ class Steps(ApiCase):
     def test_same_answer_as_the_command_line(self):
         """Every state on the way gives the same blockers as tools/check.py for the same record."""
         folder = HERE.parent/"tools"
-        if not (folder/"check.py").is_file(): self.skipTest("process is not part of the image")
+        if not (folder/"check.py").is_file(): self.skipTest("tools is not part of the image")
         sys.path.insert(0,str(folder)); import check
         steps = [lambda: self.do("claude","commit"),*[lambda k=k: self.check(k,evidence="tools/check.py") for k in self.agreed["criteria"]],lambda: self.check("JOB-2",status="failed",evidence="tools/check.py"),lambda: self.check("JOB-2",evidence="tools/check.py"),lambda: self.do("claude","demo",evidence="tools/check.py"),
             lambda: self.do("claude","deviation",reason="x",evidence="tools/check.py"),lambda: self.do("claude","handoff",note="N"),lambda: self.do("chatgpt","review",approved=False,evidence="tools/check.py"),lambda: self.do("chatgpt","review",approved=True,evidence="tools/check.py"),

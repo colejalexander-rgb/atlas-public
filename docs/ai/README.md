@@ -16,4 +16,5 @@ The rules come first, in [AGENTS.md](../../AGENTS.md).
 | One app | [apps](apps) |
 | A part of the setup, or another computer | [setup](setup) |
 | Open-source choices | [reuse.md](reuse.md) |
-| Notes of closed work | [handoffs](handoffs), older ones in [history](history). Not current |
+| Work with a next step still open | [handoffs](handoffs) |
+| Closed notes and old pages | [history](history). Not current |

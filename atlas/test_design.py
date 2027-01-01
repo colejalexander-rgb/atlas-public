@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent.parent/"docs/ai/designs"
+EARLIER = FOLDER.parents[2]/"process/designs"     # a job given before 31 December 2026 still writes there
 PARTS = ("Result","Today","Design","Not included","Steps","Risks","Way back")
 MOST = 9000      # characters, about two pages
 
@@ -17,7 +18,7 @@ def lacks(text):
 
 class Designs(unittest.TestCase):
     def test_each_design_can_be_read_and_decided_on(self):
-        for p in sorted(p for p in FOLDER.glob("*") if p.name!="README.md"):      # that one says what the folder is for
+        for p in sorted(p for at in (FOLDER,EARLIER) for p in at.glob("*") if p.name!="README.md"):      # that one says what the folder is for
             with self.subTest(p.name): self.assertEqual(p.suffix,".md"); self.assertIsNone(lacks(p.read_text(encoding="utf-8")))
     def test_what_is_missing_is_named(self):
         whole = "# Show the age\n\n"+"".join(f"## {n}. {p}\n\nText.\n\n" for n,p in enumerate(PARTS,1))

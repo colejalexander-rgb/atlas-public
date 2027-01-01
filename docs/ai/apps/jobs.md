@@ -2,11 +2,11 @@
 
 *Last edited 31 December 2026.*
 
-The rules that read, rate and filter job postings, and how the older Job Search app's records come into Atlas. Nothing in this folder fetches postings or submits applications. Atlas fetches ([JOB-07](../specs/JOB-07.md)). Put real preferences, resumes and settings in private files outside this repository.
+The rules that read, rate and filter job postings, and how the older Job Search app's records come into Atlas. Nothing in apps/jobs fetches postings or submits applications. Atlas fetches ([JOB-07](../specs/JOB-07.md)). Put real preferences, resumes and settings in private files outside this repository.
 
 ## The offline screen
 
-jobsearch.py judges facts a person has already checked against dated evidence. Unknown data is held for review, and an employer's hiring rule needs dated evidence, never a guess. With Python 3.10 or newer, in this folder:
+jobsearch.py judges facts a person has already checked against dated evidence. Unknown data is held for review, and an employer's hiring rule needs dated evidence, never a guess. With Python 3.10 or newer, in apps/jobs:
 
 ```
 python -B -m unittest -v

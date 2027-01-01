@@ -4,7 +4,7 @@
 
 The weather score of the older Burble app without its requests, used by Atlas's page (BURBLE-03). **This is weather arithmetic, not a safety decision.** Nothing here says that jumping is safe.
 
-`weather.js` works in Node and in a page: give it weather and the time, and `board()` gives the rows a screen may show. Run `node test.js` for the checks.
+`weather.js` works in Node and in a page: give it weather and the time, and `board()` gives the rows a screen may show. Run `node test.js` in apps/burble for the checks.
 
 Show `shown`, never `label`. `label` is the older app's word, unchanged. `shown` turns into Not known when the weather is missing, old, beyond belief or not labelled as asked for, and `doubts` says why ([JUMP-3](../specs/BURBLE-01.md)). No-Go stays No-Go.
 

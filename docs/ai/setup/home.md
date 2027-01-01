@@ -6,7 +6,7 @@ An offline lighting simulation and a rollout plan for tracks V, M and H of roadm
 
 ## Open the prototype
 
-1. In this folder, `python build_sample.py` writes `packages/atlas_sim.yaml` again, and `python validate.py` runs nine tests.
+1. In home/home-assistant, `python build_sample.py` writes `packages/atlas_sim.yaml` again, and `python validate.py` runs nine tests.
 2. At home, use a throwaway Home Assistant instance with no real devices, no existing config and no internet-facing port. Enable packages (merge into an existing `homeassistant` key, never add a second one):
    ```yaml
    homeassistant:

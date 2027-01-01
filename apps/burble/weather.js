@@ -1,5 +1,5 @@
 // Burble's drop zone weather scores, for Node and for a page. No request, file or clock in here.
-// Weather and the current time are handed in. See README.md for what the older rules leave out.
+// Weather and the current time are handed in. See docs/ai/apps/burble.md for what the older rules leave out.
 "use strict";
 (function (root) {
 // ─── From the older app, unchanged. weather-cases.json holds its answers. ────
