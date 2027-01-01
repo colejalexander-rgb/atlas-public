@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for the owner to set it up at Google.*
+*State: installed.*
 
 ## SAFE-03 v2
 
