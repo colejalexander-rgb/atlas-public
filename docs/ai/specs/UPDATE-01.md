@@ -69,3 +69,13 @@
 
 1. The updater marks the copy that is newest just before it switches, and desktop_backup.py keeps the marked copies of the last five updates (UPDATES) besides the daily and weekly ones.
 2. Program changes keep waiting for a yes. Letting them arrive by themselves was built and set aside: it would let a harmful merge reach the computer's programs with nobody looking.
+
+## UPDATE-01 v6
+
+1 January 2027. Refines v5, with HARD-1 of [SAFE-06](SAFE-06.md).
+
+**Outcome.** What the updater compares is what it starts, and what decides an image or the checks waits for the owner.
+
+1. FRESH-4, refined. Also waiting for a yes, like programs: a change to a Dockerfile or .dockerignore in the repository, to GitHub's workflows or actions, and a file in atlas/ or tools/ named like a module that Python loads (UNLISTED in install/updater.py adds those that Python 3.12 does not list). Package lists and verify.py still arrive by themselves.
+2. The updater reads Compose settings from the checkout alone: Compose's loading from Git and registries is switched off for it. A version whose settings bring in anything from outside, or build from outside the checkout, in any of its Compose files, is shown as waiting and is not installed, also after a yes.
+3. Before Atlas stops, the checkout that now holds the new version is read again. If it differs from the settings that were compared, the old version stays and the next try prepares anew.

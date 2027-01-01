@@ -28,7 +28,7 @@ class Real(unittest.TestCase):
         if self._testMethodName=="test_from_the_version_before":      # the rehearsal starts on the version that main had
             self.target = git(self.main,"rev-parse","HEAD"); git(self.main,"checkout","-q","-B","main",os.environ["ATLAS_TEST_FROM"])
         if base := os.environ.get("ATLAS_TEST_BASE"):      # where this computer's builds reach no package index: an image that has them
-            f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir -r requirements.txt","true"))
+            f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir --require-hashes -r requirements.txt","true").replace("pip install --no-cache-dir -r requirements.txt","true"))
         self.commit("A made-up start")
         git(d,"clone","-q","--no-hardlinks",str(self.main),str(self.here)); (d/"extra.yaml").write_text(EXTRA)
         files = os.pathsep.join(["compose.yaml","compose.desktop.yaml","compose.installed.yaml",(d/"extra.yaml").as_posix()])
@@ -65,7 +65,7 @@ class Real(unittest.TestCase):
         self.assertEqual(1,self.signed_in("made-up"))
         git(self.main,"read-tree","-u","--reset",self.target)
         if base := os.environ.get("ATLAS_TEST_BASE"):
-            f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir -r requirements.txt","true"))
+            f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir --require-hashes -r requirements.txt","true").replace("pip install --no-cache-dir -r requirements.txt","true"))
         new = self.commit("This version"); said = self.press()
         accepted = []      # a version with a program, or one that means to reach further or remove something, asks once or twice
         while set(said["holds"])-set(accepted): accepted = sorted({*accepted,*said["holds"]}); said = self.press(new,accepted)

@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi.testclient import TestClient
 from api_case import ApiCase, lasting
+from test_bank import Wire
 import alerts, app, push, recovery
 
 MIN,HOUR = 60,3600
@@ -36,7 +37,7 @@ class PushCase(ApiCase):
     def setUp(self):
         super().setUp(); os.environ["ATLAS_TS_HOST"] = HOST
         self.asked,self.answers = [],{}      # answers: what Apple says to one phone, else 201
-        for p in (patch.object(push,"TRANSPORT",httpx.MockTransport(self.apple)),patch.object(push,"_unsaved",None),patch.object(push,"_signed",{})): p.start(); self.addCleanup(p.stop)
+        for p in (patch.object(push,"TRANSPORT",Wire(self.apple)),patch.object(push,"_unsaved",None),patch.object(push,"_signed",{})): p.start(); self.addCleanup(p.stop)
         with push.store() as c: pass
     def apple(self,request):
         self.asked.append(request); given = self.answers.get(str(request.url),201)
@@ -186,7 +187,7 @@ class Failing(PushCase):
         async def apple(request):
             if str(request.url)==bad.endpoint: await asyncio.wait_for(there.wait(),5); return httpx.Response(201)      # answered only after the other
             there.set(); return self.apple(request)
-        with patch.object(push,"TRANSPORT",httpx.MockTransport(apple)): self.notice("a"); self.pass_()
+        with patch.object(push,"TRANSPORT",Wire(apple)): self.notice("a"); self.pass_()
         self.assertEqual(1,len(self.got(good))); self.assertIsNone(self.device(bad)["trouble"])
     def test_a_damaged_entry_holds_up_no_other_and_repeats_nothing(self):
         for name in sorted(push.FIELDS):
@@ -200,7 +201,7 @@ class Failing(PushCase):
         def settle(id,why,last=None):
             if id==bad.id: raise OSError("SECRET")
             real(id,why,last)
-        with patch.object(push,"TRANSPORT",httpx.MockTransport(apple)), patch.object(push,"settle",settle), contextlib.redirect_stderr(io.StringIO()) as err: self.notice("a"); self.pass_()
+        with patch.object(push,"TRANSPORT",Wire(apple)), patch.object(push,"settle",settle), contextlib.redirect_stderr(io.StringIO()) as err: self.notice("a"); self.pass_()
         self.assertTrue(self.device(good)["last_good"]); self.assertNotIn("SECRET",err.getvalue())
     def test_taken_counts_even_if_the_answer_breaks_off(self):
         class Broken(httpx.AsyncByteStream):
@@ -232,7 +233,7 @@ class Failing(PushCase):
         async def slow(request):
             with push.store() as c: c.execute("DELETE FROM planned")      # the database takes a write meanwhile
             free.append(push.status()); await asyncio.sleep(30)
-        with patch.object(push,"TRANSPORT",httpx.MockTransport(slow)), patch.object(push,"SECONDS",.2):
+        with patch.object(push,"TRANSPORT",Wire(slow)), patch.object(push,"SECONDS",.2):
             began = time.monotonic(); self.notice("a"); self.pass_(); self.assertLess(time.monotonic()-began,5)
         self.assertEqual(1,len(free)); self.assertIn("too long",self.device(p)["trouble"]["why"])
     def test_a_phone_apple_no_longer_knows_is_taken_off(self):
@@ -256,7 +257,7 @@ class Failing(PushCase):
     def test_turned_off_while_apple_is_asked(self):
         p = self.phone()
         def off(request): push.remove(p.id); return httpx.Response(503)
-        with patch.object(push,"TRANSPORT",httpx.MockTransport(off)): self.notice("a"); self.pass_()
+        with patch.object(push,"TRANSPORT",Wire(off)): self.notice("a"); self.pass_()
         self.assertEqual(dict(devices=[],gone=[]),push.status())
     def test_the_loop_goes_on_after_a_failure(self):
         import asyncio

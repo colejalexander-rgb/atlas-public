@@ -9,6 +9,10 @@ def me(c):
     row = c.execute("SELECT revision,data FROM job_me").fetchone()
     return dict(revision=row[0],**json.loads(row[1])) if row else dict(revision=0,**NOBODY)
 
+def named(m):
+    """Whether the owner's name is filled in, so that it can be taken out."""
+    return bool(re.search(LETTER,same(m["name"])))
+
 GAP = r"[^\S\n]{0,3}[-.‐-―−/]?[^\S\n]{0,3}"
 EXTRA = r"(?:[^\S\n]?(?:x|ext\.?|#)[^\S\n]?\d{1,6})?(?![^\W_])"
 PHONE = re.compile(rf"(?<![^\W_])(?<!\$)(?:\+?\d{{1,3}}{GAP})?(?:\(\d{{3}}\)|\d{{3}}){GAP}\d{{3}}{GAP}\d{{4}}{EXTRA}|(?<![^\W_])\+\d(?:{GAP}\(?\d\)?){{8,14}}{EXTRA}",re.I)

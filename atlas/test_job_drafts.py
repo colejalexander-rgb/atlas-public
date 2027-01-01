@@ -46,6 +46,12 @@ class Facts(Case):
         self.assertIn("elsewhere",self.refused(409,"owner",B+"/me",revision=0,me=json.dumps(me()))); self.ok("owner",B+"/me",revision=1,me='{"name":""}')
         self.ready(); d = self.whole(said(changes=[change("Zqchanged watering")],letter=[dict(text="Zqletter",sources=["R1"])])); self.ok("owner",f"{B}/runs/{d['draft']}/settle",revision=d["revision"],n=0,text="Zqmine")
         self.ask(2,questions="Zqasked?",resume="plants"); logs = json.dumps([self.sql(f"SELECT * FROM {t}") for t in ("request_log","audit","events")]); self.assertFalse([w for w in ("Zq","zq","greenhouse","Excel","plants") if w in logs]); self.assertNotIn("Zq",json.dumps(self.get("owner","overview")))
+    def test_no_draft_without_the_name(self):
+        """HARD-8."""
+        self.ready(); seq = self.ask()
+        for name in ("","  ","\u200b","-"):
+            self.facts(name=name); self.assertIn("your name",self.preview(code=409)["detail"]); self.assertIn("your name",self.refused(409,"owner",f"{B}/postings/{id(2)}")); self.assertIn("your name",self.get("w",B+"/next")["why"]); self.refused(409,"w",f"{B}/runs/{seq}/begin",provider="claude")
+        self.assertEqual(1,self.sql("SELECT count(*) FROM draft_runs")[0][0])
     def test_what_is_refused(self):
         for words,given in (("Two resumes",me(resumes=[dict(name="a",text="x"),dict(name="A",text="y")])),("lines",me(facts="x\n"*201+"y\n"*5)),("characters",me(facts="x"*601)),("resumes.0.name",me(resumes=[dict(name=" ",text="x")])),("password",me(facts="password: hunter22x")),("Nothing",me(other=1))): self.assertIn(words,self.refused(422,"owner",B+"/me",revision=0,me=json.dumps(given)))
         self.assertEqual(0,self.get("owner",B+"/me")["revision"])

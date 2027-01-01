@@ -14,7 +14,11 @@ The updater needs Docker, which amounts to full rights over the server. So it ge
     sudo chown -R atlas-updater:atlas-updater /srv/atlas && sudo chmod -R go-w /srv/atlas && sudo chmod 755 /srv/atlas
     sudo -u atlas-updater install -d -m 700 /var/lib/atlas-updater/AtlasUpdater /var/lib/atlas-updater/AtlasUpdater/backups
 
-The settings file atlas/.env stays readable by its owner alone, so where [SETUP.md](SETUP.md) reads or adds to it, use `sudo`, or do that step first. From now on Git in that folder runs as the account, such as `sudo -u atlas-updater git -C /srv/atlas pull --ff-only`, and [the copy line for the Drive program](SETUP.md) starts with `sudo -u atlas-updater git -C /srv/atlas`. Atlas itself keeps running.
+The settings file atlas/.env holds the owner key. Keep it readable by its owner alone:
+
+    sudo chmod 600 /srv/atlas/atlas/.env
+
+`server_timers.py` writes its files only then. Where [SETUP.md](SETUP.md) reads or adds to it, use `sudo`, or do that step first. From now on Git in that folder runs as the account, such as `sudo -u atlas-updater git -C /srv/atlas pull --ff-only`, and [the copy line for the Drive program](SETUP.md) starts with `sudo -u atlas-updater git -C /srv/atlas`. Atlas itself keeps running.
 
 **The way back** removes the copies made before updates with the account, so move any you want first. Switch the updater's timer off, then `sudo chown -R "$USER":root /srv/atlas && sudo chmod 750 /srv/atlas && sudo userdel --remove atlas-updater`.
 

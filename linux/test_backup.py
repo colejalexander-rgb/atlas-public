@@ -301,6 +301,15 @@ class Folders(unittest.TestCase):
 
 @unittest.skipIf(sys.platform=="win32","Linux host tool")
 class Secrets(unittest.TestCase):
+    def test_a_copy_with_a_trigger_or_a_view_is_not_restored(self):
+        sys.path.insert(0,str(HERE)); sys.path.insert(0,str(HERE.parent/"atlas")); import backup, recovery
+        for add in ("CREATE TRIGGER made_up AFTER INSERT ON audit BEGIN SELECT 1; END","CREATE VIEW made_up AS SELECT 1"):
+            with tempfile.TemporaryDirectory() as d:
+                src,dest = Path(d)/"copy.db",Path(d)/"new.db"; c = sqlite3.connect(src)
+                for t in recovery.REQUIRED: c.execute(f'CREATE TABLE "{t}"(x)')
+                c.execute(add); c.commit(); c.close()
+                with self.assertRaisesRegex(ValueError,"trigger or a view"): backup.Tool.reopen(None,src,dest)
+                self.assertFalse(dest.exists())
     def test_errors_never_repeat_a_repository_password(self):
         import types; sys.path.insert(0,str(HERE)); import backup
         from unittest.mock import patch

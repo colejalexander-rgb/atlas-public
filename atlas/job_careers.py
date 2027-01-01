@@ -78,10 +78,10 @@ class Rules:
 def ask(web,url):
     """One page or list of the site. One that refuses Atlas is left alone."""
     host = urllib.parse.urlsplit(url).netloc
-    sites.outside(host)
+    at = sites.outside(host)
     if "check "+host in web.slow: raise sources.Denied(sources.DENIED)
     web.gaps.setdefault(host,0)      # from here on a 401 or 403 of this host is a refusal of Atlas
-    try: return web.ask(url,accept=PAGE,guard=True).decode("utf-8-sig","replace")
+    try: return web.ask(url,accept=PAGE,guard=True,at=at).decode("utf-8-sig","replace")
     except sources.Denied: web.slow.add("check "+host); web.asked["check "+host] = sources.CHECKED; raise
 def rules_of(host,web):
     try: rules = Rules(ask(web,f"https://{host}/robots.txt"))
@@ -196,7 +196,7 @@ def spot(place):
     return ", ".join(dict.fromkeys(filter(None,(said(a.get("addressLocality")),said(a.get("addressRegion")),"" if re.fullmatch(r"(?i)us|usa|united states( of america)?",country) else country))))
 def own_data(text):
     """The same of one kind of site (Phenom) that gives no such data on some pages, out of the page's own."""
-    for m in list(re.finditer(r'"jobDetail"\s*:\s*(?=\{)',text))[:5]:
+    for m in list(re.finditer(r'"jobDetail"\s*:\s*(?=\{)',sources.sized(text)))[:5]:
         try: j = json.JSONDecoder(strict=False).raw_decode(text,m.end())[0]["data"]["job"]
         except (ValueError,TypeError,LookupError,RecursionError): continue
         if isinstance(j,dict) and word(j.get("title")) and word(j.get("description")):

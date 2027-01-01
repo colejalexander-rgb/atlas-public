@@ -19,6 +19,14 @@ WRITES = ("git/blobs","git/trees","git/commits","git/refs","pulls")      # each 
 PLAIN,MARK = ("100644","100755"),"Atlas-Change: "
 KIND = re.compile(r"github_pat_[A-Za-z0-9_]{30,250}")
 
+# What an assistant or an editor reads by itself, as instructions or settings, wherever it lies. Such files are the owner's to change.
+LOADED = re.compile(r"(claude|agents|codex|gemini)(\.[a-z]+)?\.(md|mdc|json|toml)|(agent|conventions|copilot-instructions|skill)\.(md|mdc)|mcp\.json|(warp|qwen|crush)\.md|opencode\.jsonc?|.+\.code-workspace",re.I)
+PLAIN_DOTS = {".gitignore",".gitattributes",".gitmodules",".gitkeep",".dockerignore",".editorconfig",".env.example",".python-version",".nvmrc",".prettierignore",".eslintignore"}      # plain lists and values, which no assistant or editor reads as orders
+def steering(path):
+    """Whether a file at this path is read as instructions or settings for an assistant or an editor. isolated.py asks the same."""
+    *folders,name = [p.rstrip(". ") for p in path.split("/")]
+    return any(p.startswith(".") for p in folders) or name.startswith(".") and name.lower() not in PLAIN_DOTS or bool(LOADED.fullmatch(name))
+
 class Trouble(Exception):
     """Something outside this work, so it is tried again later. The word is one that Atlas knows."""
 class Unfit(Exception):
@@ -34,6 +42,7 @@ def path(text,side):
     p = text[len(side):]
     if not re.fullmatch(r"[\x20-\x7e]+",p) or any(x in ("",".","..") or x.lower()==".git" for x in p.split("/")) or "\\" in p: raise Unfit("The change has a file name that is not plain, so it cannot be sent by itself")
     if p.split("/")[0].lower()==".github": raise Unfit("The change touches .github, which decides what GitHub checks. That is never sent by itself")
+    if steering(p): raise Unfit(f"The change touches {p[:150]}, which an assistant or an editor reads by itself. That is never sent by itself")
     return p
 def parse(diff):
     """The files of a change, as Git wrote it with full names of their contents."""

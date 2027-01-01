@@ -21,7 +21,7 @@
 - A title or name does nothing at GitHub: it notifies nobody and closes no issue. A change to the programs that decide or send waits for the owner's press.
 - The text that leaves is the change the owner could read. Where Git recorded what a file became, the file that is sent has to be exactly that. If main has moved on, a part goes in only where its surrounding lines are found once. Otherwise nothing is sent and the job says why.
 - Before anything leaves, Atlas searches every added line, file name and the title for passwords, keys, private shapes and the owner's private words. Without the list of words nothing leaves. The reason never repeats the word.
-- Not sent by itself: a change that was cut because it is long, pictures, links, and anything under `.github`, as that could change the checks.
+- Not sent by itself: a change that was cut because it is long, pictures, links, and anything under `.github`, as that could change the checks. Nor what an assistant or an editor reads by itself, such as `CLAUDE.md`, `AGENTS.md` and names that begin with a dot, apart from Git's and Docker's own lists (SAFE-06).
 - One result gives one branch of its own and one pull request, also after a crash or a lost answer. The program never writes to main, never forces a branch, never merges, closes or deletes.
 - GitHub's key would allow a merge, because GitHub has no smaller right for opening a branch. So this rule is kept by the program and by main's own protection, and the owner is told so.
 - "Stop all work", the switch, a taken-back acceptance or a signed-out program stop it, up to the moment before the branch is made.

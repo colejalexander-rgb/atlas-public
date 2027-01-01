@@ -1,5 +1,6 @@
 """AGENT-01. The rules for review, waiting and stopping, then the whole rehearsal on a real server."""
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import json, os, shutil, subprocess, sys, tempfile, time, unittest
+from pathlib import Path
 from api_case import ApiCase
 import agents, isolated
 
@@ -225,6 +226,34 @@ class Rehearsal(unittest.TestCase):
             subprocess.run(["git","-C",str(repo),"worktree","add","-q","-b","atlas/b-1",str(home/"tree")],check=True,capture_output=True)
             (home/"worker").write_text(f"{os.getpid()} {isolated.birth(os.getpid())}"); shutil.rmtree(home/"tree")
             self.assertEqual(isolated.tidy(repo),[]); self.assertTrue((home/"worker").exists())
+
+@unittest.skipUnless(sys.platform=="linux" and shutil.which("git"),"needs git and /proc")
+class Words(unittest.TestCase):
+    """SAFE-06, HARD-6. What an agent is told goes in on a program's input."""
+    def test_no_running_program_carries_them_as_an_argument(self):
+        with tempfile.TemporaryDirectory() as d:
+            g = agents.Stage(d); self.addCleanup(g.s.stop); g.s.ok("tasks",dict(id="w",title="Marmalade lantern reminder"))
+            c = agents.Coordinator(g.s,g.repo,g.worker,g.reviewer,["hang"]); t,_,_ = c.look("w"); p = c.start(t,"hang")
+            def lines():
+                for f in Path("/proc").glob("[0-9]*/cmdline"):
+                    try: yield f.read_bytes().decode(errors="replace").split("\0")
+                    except OSError: pass
+            try:
+                for _ in range(200):      # until the pretend AI itself is at work
+                    now = list(lines())
+                    if any(str(g.s.base) in x for x in now) and any("fake_provider.py" in " ".join(x) and "acceptEdits" in x for x in now): break
+                    time.sleep(.05)
+                else: self.fail("The pretend AI did not start")
+                self.assertFalse([x for x in now if "Marmalade lantern" in " ".join(x)])
+            finally:
+                t,_,_ = c.look("w"); g.s.ok("tasks/w/cancel",dict(revision=t["revision"],reason="Seen")); said,_ = p.communicate(timeout=60)
+    def test_they_arrive_whole(self):
+        with tempfile.TemporaryDirectory() as d:
+            g = agents.Stage(d); self.addCleanup(g.s.stop); c = g.task("w",["ok"]); t,_,_ = c.look("w"); told = agents.prompt(t); p = c.start(t,"ok"); said,_ = p.communicate(timeout=60)
+            self.assertEqual(p.args[p.args.index("--prompt")+1],"-"); self.assertIn(told,g.s.ok("tasks/w/attempts/1/result")["log"].encode().decode("unicode_escape"),said)
+    def test_the_rules_for_new_names_go_along(self):
+        c = agents.Coordinator(type("S",(),dict(base="http://x"))(),"/x",None,None,["ok"]); c.rules = lambda job:("compose*","AGENTS.md")
+        cmd = c.command(dict(id="a",revision=1,title="Tidy"),"ok"); self.assertEqual([cmd[i+1] for i,x in enumerate(cmd) if x=="--named"],["compose*","AGENTS.md"])
 
 @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
 class Design(unittest.TestCase):
