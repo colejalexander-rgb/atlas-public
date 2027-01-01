@@ -95,6 +95,11 @@ class Day(ApiCase):
         copy = lambda n,of:one(n,company=f"Garden {of}",duplicate_of=id(of)); write = dict(next_action="Write",next_action_at="2026-12-20")
         self.hold(postings=many(1,2,3)+[copy(11,1),copy(12,2),copy(13,3)],decisions=[decided(1,status="passed"),decided(11),decided(2),decided(12,status="shortlisted",**write),decided(13,next_action="Call",next_action_at="20261229")])
         d = self.day(); self.assertIn((id(3),"2026-12-29",1),[(s["id"],s["next_day"],s["days"]) for s in d["steps"]],"A date without dashes comes out with them"); self.assertEqual({id(2),id(3)},{a["id"] for a in d["applications"]}); self.assertNotIn("Write",[s["next_action"] for s in d["steps"]])
+    def test_a_step_that_gave_way_is_not_due(self):
+        """The page Today of Atlas asks for the same steps. 1 was refused, and 11 repeats it. 2 and 12 were not listed at the same time."""
+        step = lambda n:decided(n,status="shortlisted",applied_at=None,next_action=f"Write {n}",next_action_at="2026-12-29")
+        self.hold(postings=many(1,2,3,last_seen="2026-12-27T10:00:00+00:00")+[one(11,company="Garden 1",duplicate_of=id(1),last_seen="2026-12-27T10:00:00+00:00"),one(12,company="Garden 2",duplicate_of=id(2),first_seen="2026-01-02T10:00:00+00:00",last_seen="2026-01-03T10:00:00+00:00",active=0)],decisions=[decided(1,status="passed"),step(11),decided(2,status="passed"),step(12),step(3)])
+        due = lambda:sorted(d["next_action"] for d in self.get("owner","job-search/due?day=2026-12-28")["due"]); self.assertEqual(["Write 12","Write 3"],due()); self.assertEqual(due(),sorted(s["next_action"] for s in self.day()["steps"]))
     def test_a_copy_of_a_copy_keeps_its_application(self):
         self.hold(postings=many(3)+[one(1,company="Garden 3",duplicate_of=id(3)),one(2,company="Garden 3",duplicate_of=id(1))],decisions=[decided(2)])
         self.assertEqual([id(2)],[a["id"] for a in self.day()["applications"]])
