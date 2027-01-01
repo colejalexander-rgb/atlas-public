@@ -2,28 +2,28 @@
 
   sudo python3 install/server_timers.py /etc/systemd/system                 all four
   sudo python3 install/server_timers.py /etc/systemd/system updater         only the named ones
+  sudo python3 install/server_timers.py /etc/systemd/system --user NAME     who runs the three that are not the updater
 
   checkin      tell the outside service every five minutes that this computer is on
   updater      keep the installed Atlas on the newest main
   changes      ask GitHub about the open pull requests, for Development
   allowance    ask Claude Code what is left of the week, once agents are set up
 
-Each runs as the user who owns this checkout, never as root, and keeps its sign-in in that user's home as the same program
-does on Windows. Only the updater is given Docker. It writes files and switches nothing on. SERVER.md has the sign-ins and
-the lines that switch each one on.
+The updater needs Docker, which amounts to full rights over the computer. So it runs as atlas-updater, an account that nobody
+signs in to, which alone owns the checkout and so alone can change what it runs. The other three run as the person who typed
+sudo, without Docker. It writes files and switches nothing on. SERVER.md has the account, the sign-ins and the way back.
 """
 import argparse, os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# name: (what it is, seconds between runs, how long one may take, extra lines, the command after Python)
+UPDATER,UPDATER_HOME = "atlas-updater","/var/lib/atlas-updater"
+# name: (what it is, seconds between runs, how long one may take, the command after Python)
 JOBS = {
-    "checkin":("Tell an outside service that this computer is on",300,"4min","","{code}/install/desktop_checkin.py --day 0 24"),
-    # Docker for this one service. Its user is given no more than it had. The usual umask, so that new files of the checkout
-    # can still be read inside the container that is built from them.
-    "updater":("Keep Atlas on the newest main",60,"2h","SupplementaryGroups=docker\n","{code}/install/updater.py --backup {home}/AtlasUpdater/backups"),
-    "changes":("Ask GitHub about the open pull requests",600,"9min","","{code}/linux/changes_reader.py --live --token-file {home}/AtlasReader/token --state {home}/AtlasReader/state.json --log {home}/AtlasReader/log.txt"),
-    "allowance":("Read what is left of the AI allowance",1200,"5min","","{code}/install/allowance_reader.py --provider claude"),
+    "checkin":("Tell an outside service that this computer is on",300,"4min","{code}/install/desktop_checkin.py --day 0 24"),
+    "updater":("Keep Atlas on the newest main",60,"2h","{code}/install/updater.py --backup {home}/AtlasUpdater/backups"),
+    "changes":("Ask GitHub about the open pull requests",600,"9min","{code}/linux/changes_reader.py --live --token-file {home}/AtlasReader/token --state {home}/AtlasReader/state.json --log {home}/AtlasReader/log.txt"),
+    "allowance":("Read what is left of the AI allowance",1200,"5min","{code}/install/allowance_reader.py --provider claude"),
 }
 SERVICE = """[Unit]
 Description={what}
@@ -38,6 +38,9 @@ PrivateTmp=yes
 TimeoutStartSec={limit}
 ExecStart=/usr/bin/python3 {command}
 """
+# Docker for this one service, not for the account's other uses. The usual umask, so that new files of the checkout can still
+# be read inside the container that is built from them.
+MORE = {"updater":"SupplementaryGroups=docker\nProtectHome=yes\n"}
 TIMER = """[Unit]
 Description={what}
 
@@ -50,29 +53,42 @@ AccuracySec=5
 WantedBy=timers.target
 """
 def unit(name): return "atlas-server-"+name
-def owner(code):
-    """The name and home of whoever owns the checkout."""
+def person(name):
+    """The name and home of an account."""
     import pwd      # not on Windows
-    found = pwd.getpwuid(code.stat().st_uid)
+    try: found = pwd.getpwnam(name)
+    except KeyError: raise ValueError(f"There is no account {name}. SERVER.md makes it") from None
     return found.pw_name,found.pw_dir
-def write(folder,names,code=ROOT):
-    user,home = owner(code)
-    # These end up in a systemd command line, so no spaces, quotes or substitutions.
-    if not all(re.fullmatch(r"[A-Za-z0-9_./-]+",str(x)) for x in (code,home,user)): raise ValueError("A folder or user name has a character that is not allowed")
-    folder = Path(folder); folder.mkdir(parents=True,exist_ok=True)
+def others_can_change(code):
+    """Whether anyone but the updater's account could change what it runs with Docker."""
+    import pwd
+    return any((s := p.stat()).st_uid!=pwd.getpwnam(UPDATER).pw_uid or s.st_mode & 0o022
+        for p in (code,code/".git",code/"atlas",code/"install",code/"linux",code/"install/updater.py") if p.exists())
+def write(folder,names,who=None,code=ROOT):
+    found = {}
     for name in names:
-        what,every,limit,more,command = JOBS[name]
-        (folder/(unit(name)+".service")).write_text(SERVICE.format(what=what,user=user,more=more,limit=limit,command=command.format(code=code,home=home)),encoding="utf-8")
+        if name=="updater":
+            user,home = person(UPDATER)
+            if others_can_change(code): raise ValueError(f"The updater runs only from a folder that {UPDATER} alone can change. SERVER.md gives it to that account")
+        else:
+            user,home = person(who or os.environ.get("SUDO_USER") or "")
+            if user in ("root",UPDATER): raise ValueError("Name the person's own account with --user")
+        # These end up in a systemd command line, so no spaces, quotes or substitutions.
+        if not all(re.fullmatch(r"[A-Za-z0-9_./-]+",str(x)) for x in (code,home,user)): raise ValueError("A folder or user name has a character that is not allowed")
+        found[name] = user,home
+    folder = Path(folder); folder.mkdir(parents=True,exist_ok=True)
+    for name,(user,home) in found.items():
+        what,every,limit,command = JOBS[name]
+        (folder/(unit(name)+".service")).write_text(SERVICE.format(what=what,user=user,more=MORE.get(name,""),limit=limit,command=command.format(code=code,home=home)),encoding="utf-8")
         (folder/(unit(name)+".timer")).write_text(TIMER.format(what=what,every=every),encoding="utf-8")
-    return user
 
 def main(args=None):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("folder",type=Path); p.add_argument("names",nargs="*",metavar="NAME")
-    a = p.parse_args(args)
+    p.add_argument("folder",type=Path); p.add_argument("names",nargs="*",metavar="NAME"); p.add_argument("--user")
+    a = p.parse_intermixed_args(args)
     if wrong := [n for n in a.names if n not in JOBS]: p.error(f"no such program: {', '.join(wrong)}. There are {', '.join(JOBS)}")
     names = a.names or list(JOBS)
-    try: user = write(a.folder,names)
+    try: write(a.folder,names,a.user)
     except (OSError,ValueError,KeyError) as e: print(f"Nothing was written: {e}"); return 1
-    print(f"Wrote {2*len(names)} files to {a.folder}, to run as {user}. Nothing is scheduled yet"); return 0
+    print(f"Wrote {2*len(names)} files to {a.folder}. Nothing is scheduled yet"); return 0
 if __name__=="__main__": sys.exit(main())
