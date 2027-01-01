@@ -140,6 +140,11 @@ class Food(ApiCase):
         self.no(422,"foods",id="own-c",name="Thing",place="pantry",size="large",new=True); self.no(404,"foods",id="own-c",name="Thing",place="pantry")
         self.do("foods",id="spinach",name="Spinach",place="freezer",size="10 oz"); self.assertEqual(("Spinach","freezer","10 oz",False),tuple(self.food("spinach")[k] for k in ("name","place","usual","have")),"changing a food says nothing about having it")
 
+    def test_a_food_added_without_a_package_can_get_one_by_weight(self):
+        self.do("foods",id="own-dip",new=True,name="Made-up dip",place="fridge"); self.do("foods",id="own-dip",name="Made-up dip",place="fridge",size="10 oz")
+        self.assertEqual(("g","10 oz",True),tuple(self.food("own-dip")[k] for k in ("base","usual","have")))
+        self.do("price",id="p1",food="own-dip",cents=300,size="10 oz"); self.assertIn("type a size",self.no(422,"foods",id="own-dip",name="Made-up dip",place="fridge",size="2 ct"),"its prices are for a weight")
+        self.do("foods",id="own-bun",new=True,name="Made-up bun",place="counter"); self.do("recipes",id="mine",new=True,name="x",minutes=1,servings=1,needs="2 made-up bun"); self.no(422,"foods",id="own-bun",name="Made-up bun",place="counter",size="10 oz")
     def test_a_receipt_is_kept_only_when_saved(self):
         """FOOD-3, FOOD-10."""
         before = self.view(); r = self.ok("owner","food/read",today=TODAY,text=RECEIPT); self.assertEqual(6,len(r["rows"])); self.assertEqual(before,self.view())

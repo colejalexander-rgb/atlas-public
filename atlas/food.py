@@ -172,6 +172,8 @@ def make(c,change,known,id,name,place,size=""):
     if not old and sum(f["own"] for f in known.values())>=MOST_FOODS: fail(409,f"Atlas holds at most {MOST_FOODS} foods of your own")
     base,amount = old["base"] if old else "each",old["size"] if old else 1.0
     if size:
+        # One of the owner's own may turn out to be sold by weight, as long as no price and no recipe counts it the old way.
+        if old and old["own"] and not food_sums.size(size,base) and not c.execute("SELECT 1 FROM food_prices WHERE food=?",(id,)).fetchone() and not any(id in n["foods"] for r in every(c,"food_recipes") for n in json.loads(r["needs"])): old = None
         if old: amount = food_sums.size(size,base,old["piece"]) or fail(422,f"Package: type a size such as {food_sums.words(amount,base)}")
         else:
             base = food_sums.counted_in(size); amount = base and food_sums.size(size,base)
