@@ -1,5 +1,5 @@
 """Backup tool against made-up Atlas databases. Real restic when it is installed, no network."""
-import json, os, shutil, sqlite3, subprocess, sys, tempfile, tracemalloc, unittest
+import json, os, shutil, sqlite3, subprocess, sys, tempfile, time, tracemalloc, unittest
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -63,6 +63,18 @@ class Backup(unittest.TestCase):
 
     def status(self):
         return json.loads((self.dir/"state/status.json").read_text())
+
+    @unittest.skipUnless(RESTIC,"restic is not installed")
+    def test_a_killed_run_does_not_stop_the_later_ones(self):
+        self.connected(); self.tool("run")
+        # A lock whose owner was killed, and the working folder that a killed run leaves.
+        held = subprocess.Popen([RESTIC,"-r",str(self.repo),"--password-file",str(self.password),"--no-cache","backup","--stdin"],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for _ in range(600):
+            if any((self.repo/"locks").iterdir()): break
+            time.sleep(.05)
+        held.kill(); held.wait(); held.stdin.close(); self.assertTrue(any((self.repo/"locks").iterdir()))
+        left = self.dir/"state/work-killed"; left.mkdir(); (left/"atlas.db").write_text("a whole copy")
+        self.tool("run"); self.assertFalse(left.exists()); self.tool("drill")
 
     # These need no restic.
     @unittest.skipUnless(RESTIC,"restic is not installed")

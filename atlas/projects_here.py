@@ -137,6 +137,8 @@ def refresh(name):
     said = read()
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     p = one(name,said[name]); p.folder.mkdir(parents=True,exist_ok=True)
+    for left in p.folder.glob(".making-*"):      # half a clone of a run that was killed. A day later none is still being made
+        if time.time()-left.stat().st_mtime>86400: shutil.rmtree(left,ignore_errors=True)
     now = source(p,"ls-remote","-q","--exit-code","--",p.source,"refs/heads/"+p.branch).splitlines(); now = next((at for at,_,ref in (x.partition("\t") for x in now) if ref=="refs/heads/"+p.branch),None)      # Git also finds names that only end like this
     if now is None: raise Unknown(f"{p.name} could not be copied from its source. It has no branch {p.branch}")
     if p.copy and p.copy.is_dir() and whole(p.copy,now): fits(p,p.copy); return p,False

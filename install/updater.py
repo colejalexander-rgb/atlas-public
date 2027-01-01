@@ -58,9 +58,10 @@ NAMES = {n.casefold() for n in ("loc",*sys.stdlib_module_names,*(p.stem for f in
 # Both run on the volume while Atlas is stopped, in the image that ran before. The word they get names this one update.
 # Each can be run again after being cut off, and neither ever replaces or removes what a failed version wrote.
 FREEZE = """
-import glob,json,os,sqlite3,sys
+import atexit,glob,json,os,sqlite3,sys
 from settings import database
 new='/state/before-update.new'; keep='/state/before-update-'+sys.argv[1]+'.db'
+atexit.register(lambda:os.path.exists(new) and os.remove(new))      # half a copy would keep a full disk full, for the old version too
 if os.path.exists(new): os.remove(new)
 a=sqlite3.connect(database()); b=sqlite3.connect(new); a.backup(b)
 assert b.execute('PRAGMA integrity_check').fetchone()==('ok',),'damaged'
@@ -73,9 +74,10 @@ for old in sorted((p for p in glob.glob('/state/before-update-*.db') if p!=keep)
 print(json.dumps(counts))
 """
 THAW = """
-import filecmp,os,shutil,sqlite3,sys
+import atexit,filecmp,os,shutil,sqlite3,sys
 from settings import database
 live,new,keep=database(),'/state/restoring.db','/state/before-update-'+sys.argv[1]+'.db'
+atexit.register(lambda:os.path.exists(new) and os.remove(new))
 if not filecmp.cmp(live,keep,shallow=False) or any(os.path.exists(live+e) for e in ('-journal','-wal')):
     with open(keep,'rb') as a, open(new,'wb') as b: shutil.copyfileobj(a,b); b.flush(); os.fsync(b.fileno())
     c=sqlite3.connect(live)

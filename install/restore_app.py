@@ -52,7 +52,9 @@ def keep(live,known,folder):
         part,note = Path(d)/"copy.db",Path(d)/"copy.json"; shutil.copyfile(live,part)
         if backup.facts(part)!=known: raise RuntimeError("The fresh copy is not the same as the database")
         note.write_text(json.dumps(known,indent=1),encoding="utf-8")
+        backup.on_disk(part,note)
         os.rename(part,folder/(name+".db")); os.rename(note,folder/(name+".json"))
+        backup.on_disk(folder)
     return name+".db"
 
 def reason(e):
@@ -110,7 +112,7 @@ def main(args=None):
     except (OSError,RuntimeError,ValueError,sqlite3.Error,subprocess.SubprocessError,KeyboardInterrupt) as e: error = f"{reason(e)}. Nothing was changed"
     if not a.dry_run and a.folder.is_dir():
         said = dict(at=f"{backup.now():%Y-%m-%d %H:%M} UTC",action="restore-app",app=a.app,ok=not error,**(dict(error=error) if error else {k:done[k] for k in ("copy","fresh","rows")}))
-        with contextlib.suppress(OSError), open(a.folder/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
+        with contextlib.suppress(OSError): backup.add_line(a.folder/"log.jsonl",said)
     print(error or "\n".join(words(done,a.dry_run)))
     return 1 if error else 0
 if __name__=="__main__": sys.exit(main())
