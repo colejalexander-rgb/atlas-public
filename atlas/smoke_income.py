@@ -41,6 +41,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # EXP-1 and EXP-2. One list, with retail arbitrage first, and the way into it.
     section(page,"Apps","Income experiments"); said("Retail arbitrage, on paper")
     expect(box.locator(".plan b").first.inner_text()=="Retail arbitrage, on paper" and word("Retail arbitrage")=="Awaiting evidence" and "0 of 20 records" in text(),"EXP-2 the first one: "+text())
+    first = box.locator(".plan.tested"); seen = first.inner_text()
+    expect("0 of 20 records" in seen and "ends " in seen and not first.get_by_text("Promising if").is_visible() and box.locator(".plan").first.get_attribute("class").endswith("tested"),"the tested one first: "+seen)
+    press("Check an item: Retail arbitrage, on paper"); page.locator("#resale").get_by_label("Price in the shop, $").wait_for(); comes(lambda:page.evaluate("document.activeElement.parentElement.textContent"),"Item"); page.locator("#resale").get_by_role("button",name="Clear and close").click(); view("Experiments")
     expect("except" not in page.locator("header .tag").inner_text(),"nothing of the owner's is here yet"); opened("Retail arbitrage"); every("empty")
     press("Open the test: Retail arbitrage, on paper"); page.locator("#resale").get_by_text("No items yet",exact=False).wait_for(); expect(page.evaluate("document.activeElement.textContent")=="Retail arbitrage","the keyboard is not at the open view"); view("Experiments")
 

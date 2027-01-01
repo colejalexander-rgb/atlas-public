@@ -46,6 +46,11 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     steps = [r.split("\n") for r in card("What to do next").locator(".day-row").all_inner_texts()]; expect([s[0] for s in steps]==["Send the form","Answer the offer","Ask how it stands","Prepare for the interview","Follow up"] and steps[0][-1]=="2 days late","DAY-6 the next steps: "+str(steps)); every("today")
     # DAY-3. One job, beside what Atlas knows of the owner. The whole posting on demand.
     expect(not box.locator(".jobpick").is_visible(),"VIEW-2 both on a phone"); rows.first.click(); comes(title,"Greenhouse Coordinator"); expect(active()=="pick title","DAY-11 the focus after starting: "+active())
+    glance = box.locator(".jobglance").inner_text(); compare = box.locator(".jobcompare")
+    expect(all(w in glance for w in ("$50,000 to $60,000 a year","compost","pruning")) and compare.get_attribute("open") is None and not box.locator(".jobfacts").is_visible(),"DAY-3 a phone first: "+glance)
+    says("they can miss what it asks"); expect(comes(lambda:box.locator(".jobtext a").is_visible(),True),"DAY-3 the original is hidden")
+    paint = lambda name:box.locator(".jobbar button",has_text=name).evaluate("b=>getComputedStyle(b).backgroundImage"); expect(paint("Get ready to apply")!=paint("I applied"),"DAY-3 the two buttons look alike")
+    every("glance"); compare.locator("summary").click()
     for words in ("$50,000 to $60,000 a year","Up to $20,000 above your lowest","3 years asked","You have 2 years","Not on your resume: pruning","12 minutes away","close to the last job","asks for weekends","they can miss what it asks"): says(words)
     expect(not box.locator("pre").is_visible(),"the whole posting is open unasked"); box.locator(".jobtext summary").click(); expect("Keep the bench tidy." in box.locator("pre").inner_text() and box.locator(".jobtext a").get_attribute("rel")=="noopener noreferrer","DAY-3 the posting"); every("decide")
     # DAY-4. Applied: a day to follow up, said, and Undo.

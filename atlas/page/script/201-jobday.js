@@ -1,6 +1,6 @@
 // Job Search by the day (JOB-12): a few picks, one job at a time, and where each application stands. job_day.py works it out.
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
-const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:'',sort:'best',role:0,industry:0}
+const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),compared:{},day:'',sort:'best',role:0,industry:0}
 jobDay.id='jobday';allJobs.append(huntBox)
 const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
@@ -216,6 +216,15 @@ function jobFacts(p,d){
  add('Where',(p.location||'Place unknown')+(p.mode&&p.mode!=='unknown'?', '+p.mode:''),p.mode==='remote'?'No commute':p.commute==null?'Commute not known':many(p.commute,'minute')+' away')
  return box
 }
+// On a narrow page: the pay, and one requirement of each kind. The whole comparison is a press away.
+function jobGlance(p,d){
+ const box=el('dl',''),years=p.years==null||d.your_years==null?null:p.years>d.your_years?'short':'met',asked=years&&many(p.years,'year')+' asked, you have '+d.your_years;box.className='jobglance'
+ const add=(name,value)=>box.append(el('dt',name),el('dd',value))
+ add('Pay',payOf(p))
+ add('Matching',p.have[0]||(years==='met'?asked:p.compared?'None found':'Not compared with a resume'))
+ add('Missing',p.missing[0]||p.gaps[0]||(years==='short'?asked:p.compared&&p.have.length?'None found':'Not known'))
+ return box
+}
 const jobPoints=(title,words,tone)=>{if(!words.length)return [];const box=el('div',''),u=el('ul','');box.className=tone;u.append(...words.map(w=>el('li',w)));box.append(el('h4',title),u);return [box]}
 function jobText(p){
  const box=el('div',''),part=el('div',''),fill=o=>{
@@ -234,12 +243,16 @@ function jobDecide(d,p){
  const ready=jobButton('Get ready to apply',()=>openApply(p.id),'ready');ready.className='solid'
  bar.append(ready,...jobPresses(p).map(p=>press(...p)))
  const guess=el('p',industryGuess(p));guess.className='jobmeta'
+ const more=el('details',''),ask=el('summary','Compare requirements'),both=el('div',''),caveat=el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.')
+ // Open where there is room. What the owner last chose for this job stays.
+ more.className='jobcompare';caveat.className='jobcaveat';ask.key='compare';more.open=jobs.compared[p.id]??jobs.parts.body.clientWidth>=700;ask.onclick=()=>{jobs.compared[p.id]=!more.open}
+ both.append(left,right);more.append(ask,both)
  head.append(title,about,guess,el('p',(p.local?'Local fit, ':p.old?'Old score, ':p.verdict?CHANCE[p.verdict]+', ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
  left.append(el('h4','Against what you want'),jobFacts(p,d))
- right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints(NOTED,p.noted||[],''),...jobPoints('Remarks',p.flags,''),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'))
+ right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints(NOTED,p.noted||[],''),...jobPoints('Remarks',p.flags,''))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  const text=jobText(p);text.append(jobRowOf(jobButton('Open everything about it',()=>showJob(p.id),'everything')))
- card.append(back,top,sums,bar,why,left,right,text);return card
+ card.append(back,top,jobGlance(p,d),sums,bar,why,more,caveat,text);return card
 }
 const hasKeys=()=>single&&(globalThis.matchMedia?.('(pointer:fine)').matches??false)
 const jobPresses=p=>[['Save','S',()=>doJob(p,{status:'shortlisted'},'“'+clipped(p.title)+'” is saved.')],
@@ -323,4 +336,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,stepsOpen:false,rulesOpen:false,sort:'best',role:0,industry:0})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{compared:{},parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,stepsOpen:false,rulesOpen:false,sort:'best',role:0,industry:0})}
