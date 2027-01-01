@@ -506,6 +506,8 @@ function burbleChecks(){
  const bare=without('cloud_cover_low','wind_speed_10m','wind_gusts_10m','precipitation_probability','visibility')
  assert.equal(bare.word,'Not known');for(const name of ['Ceiling','Wind','Strongest gust','Rain chance','Visibility'])assert.match(figure(bare,name),/^not known/,name)
  assert.match(figure(without('visibility'),'Wind'),/^6 kt/);assert.match(figure(without('cloud_cover_mid'),'Ceiling'),/^not known/);assert.deepEqual(calm.gaps,[])
+ // A drop zone farther east can be a day ahead. Its forecast then begins after the day that was asked for.
+ assert.deepEqual(score(list({day:'2030-06-08'}).rows,'Calm').why,['This day is over there.']);assert.deepEqual(score(list({day:'2030-06-20'}).rows,'Calm').why,['The forecast does not reach this day.'])
  // Forecasts of different ages: the top holds for every row, whichever of them is hidden.
  const at=now+21*60000,mixed={...w,got:{...w.got,fetchedAt:{1:now,2:at-60000,3:at-60000}}},half=list({w:mixed,now:at}),top=state({w:mixed},at)
  assert.deepEqual(half.rows.filter(r=>r.score!==null).map(r=>r.name),['Breeze']);assert.equal(top.title,'Part of this weather is old');assert.doesNotMatch(top.lines.join(),/nothing/);assert.match(top.figures[0][1],/ to .*, the oldest 21 minutes old/)
