@@ -22,23 +22,24 @@ function original(where){
  const p=el('p',''),a=el('a','Open the original at '+u.host);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.className='away';p.append(a);return p
 }
 // While Atlas fetches, the newest come first, as a fetched posting has no rating yet. A pick of the owner's stays until signing out.
+const huntQuery=q=>hunt.saved?{words:'',status:'preparing',weak:true}:{words:(q?.words.value||'').trim(),status:q?.status.value||'',weak:!!hunt.weak,role:+(q?.role.value||0),industry:+(q?.industry.value||0)}
 const huntOrder=()=>hunt.picked||(seek.data?.on?'newest':'best')
 async function loadHunt(focus){
- const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder()
+ const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder(),mode=!!hunt.saved,criteria=huntQuery(q)
  if(q){q.count.textContent='Looking…';q.order.value=order}
  try{
-  const d=await listParts((start,size)=>api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,role:+(q?.role.value||0),industry:+(q?.industry.value||0),start,size,weak:!!hunt.weak},true,10),hunt.size,'rows','found')
+  const d=await listParts((start,size)=>api('job-search/find',{...criteria,order,start,size},true,10),hunt.size,'rows','found')
   if(old())return
-  hunt.data=d;hunt.lost='';hunt.read=new Date().toLocaleTimeString()
+  hunt.data=d;hunt.dataMode=mode;hunt.lost='';hunt.read=new Date().toLocaleTimeString()
  }catch(e){if(old())return;hunt.lost=e.message}
  drawHunt()
- if(focus&&!hunt.lost)(hunt.parts.list.children[0]?.post||hunt.parts.count).focus()
+ if(focus&&!hunt.lost&&hunt.parts)(hunt.parts.list.children[0]?.post||hunt.parts.count).focus()
 }
 // 25 more, as the end of the list comes near (JOB-27). It is asked and told like the picks: moreJobs() says how.
 async function moreHunt(){
- const d=hunt.data,q=hunt.parts,n=d?.rows.length;if(!q||!n||n>=d.found||hunt.more||hunt.busy)return
+ const d=hunt.data,q=hunt.parts,n=d?.rows.length;if(!q||!n||hunt.dataMode!==!!hunt.saved||n>=d.found||hunt.more||hunt.busy)return
  const current=session,mine=hunt.asked;hunt.more=true;huntEnd();let got=null,lost=''
- try{got=await api('job-search/find',{words:q.words.value.trim(),status:q.status.value||'',order:huntOrder(),role:+(q.role.value||0),industry:+(q.industry.value||0),start:n,size:25,weak:!!hunt.weak},true,10)}catch(e){lost=e.message}
+ try{got=await api('job-search/find',{...huntQuery(q),order:huntOrder(),start:n,size:25},true,10)}catch(e){lost=e.message}
  if(current!==session)return
  hunt.more=false
  if(mine!==hunt.asked||hunt.data!==d){huntEnd();return}
@@ -58,18 +59,19 @@ function huntParts(){
  q.order.value=huntOrder()
  const again=()=>{clearTimeout(q.idle);hunt.size=25;loadHunt()}
  q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.role.onchange=again;q.industry.onchange=again;q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
- q.about=el('details','');q.about.append(el('summary','About this list'),q.note);q.tally.append(q.count,q.weak,jobButton('Add a job',openAdd,'add'));q.listed.append(q.about,q.list,q.end);q.panes.append(q.listed,q.posting)
+ q.about=el('details','');q.about.append(el('summary','About this list'),q.note);q.saved=jobButton('Back to regular search',leaveSaved,'back search');q.tally.append(q.count,q.saved,q.weak,jobButton('Add a job',openAdd,'add'));q.listed.append(q.about,q.list,q.end);q.panes.append(q.listed,q.posting)
  return q
 }
 function postRow(p){
  const b=el('button','');b.type='button';b.className='post';b.posting=p.id;b.ariaCurrent=String(p.id===hunt.open)
  const money=el('span',payDrive(p)),rate=el('span',ratingOf(p)),state=el('small',stage(p)+' · found '+dayOf(p.first_seen)+(p.again?' · listed again':'')+(p.active?'':' · no longer listed')+(gone(p)?' · its link was '+p.link_status:'')+(p.absent?' · left the older app’s copy':''));money.className='money';rate.className='rate';state.className='stage'
+ if(hunt.saved&&(!p.active||gone(p)||p.absent||p.yours))state.append(' · Check whether it is still listed')
  b.append(el('b',p.title),el('span',p.company+' · '+(p.location||'place unknown')),money,rate,el('small',reasonOf(p)),state)
  b.onclick=()=>openPosting(p.id)
  const row=el('div','');row.className='job-row';row.post=b;row.append(b);const go=quickBar(p,()=>openPosting(p.id,true));if(go)row.append(go);return row
 }
 function drawHunt(){
- const d=hunt.data
+ const d=hunt.dataMode===!!hunt.saved?hunt.data:null
  if(!d){huntBox.replaceChildren(el('p',hunt.lost?'Your Job Search records could not be read. '+hunt.lost:'Loading your Job Search records…'),...(hunt.lost?[action('Try again',()=>loadHunt())]:[]));return}
  showTag()
  if(!d.held){hunt.parts=null;huntBox.replaceChildren(el('p',hunt.lost||'Atlas holds no Job Search records yet. Settings says where Atlas looks and fetches new postings. The older app’s records are brought over with atlas/job_search_import.py.'),jobRowOf(jobButton('Open Settings',()=>openJobSettings('fetching'),'to settings'),jobButton('Add a job',openAdd,'add')));return}
@@ -77,12 +79,13 @@ function drawHunt(){
  if(!q.sift.parentNode)huntBox.replaceChildren(q.lost,q.sift,q.tally,q.told,q.panes)
  q.note.replaceChildren(el('p',(d.as_of?'A copy of your records from '+dayOf(d.as_of)+'. '+(seek.data?.on&&!seek.data.problem?'Atlas also fetches new postings itself.':'It does not update by itself.'):'Atlas fetched these postings itself, or you added them.')+' The newest posting was found on '+dayOf(d.newest)+', so any of these may be gone by now.'),el('p','What you decide here stays in Atlas. The older app does not learn of it.'))
  q.lost.replaceChildren(...(d.differs?[el('p','The older app says something else about '+many(d.differs,'posting')+'. Atlas kept what you decided here. The filter “Differs from the older app” shows '+(d.differs===1?'it.':'them.'))]:[]),...(d.missing?[el('p','The older app’s newest copy lacks '+many(d.missing,'posting')+' that earlier ones had. That is unusually many, so the copy may be incomplete and '+(d.missing===1?'it stays':'they stay')+' in the list.')]:[]),...(hunt.lost?[el('p','Not updated. This was read at '+hunt.read+'. '+hunt.lost),action('Try again',()=>loadHunt())]:[]))
+ q.sift.hidden=!!hunt.saved;q.saved.hidden=!hunt.saved;q.weak.hidden=!!hunt.saved
  const chosen=q.status.value||''
  q.status.replaceChildren(...[['','Any status ('+(d.held-(d.left||0))+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[]),...(d.local||chosen==='local'?[['local','Local jobs ('+(d.local||0)+')']]:[]),...(d.left||chosen==='left'?[['left','Left the older app’s copy ('+(d.left||0)+')']]:[])].map(([value,name])=>option(value,name)))
  q.status.value=chosen
  const role=q.role.value||'0';q.role.replaceChildren(...roleOptions(d.roles||[]));q.role.value=role
  const industry=q.industry.value||'0';q.industry.replaceChildren(...industryOptions(d.industries||[]));q.industry.value=industry
- q.count.textContent=d.found?many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
+ q.count.textContent=hunt.saved?(d.found?many(d.found,'saved posting'):'No saved postings yet.'):d.found?many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
  const n=document.activeElement,held=q.list.contains?.(n)&&(n.posting||n.of),name=n?.stage
  q.list.replaceChildren(...d.rows.map(postRow))
  // The same button again, or the posting when its button is gone.
@@ -363,4 +366,4 @@ function huntDecision(d){
  if(c.history.length){const past=el('details','');past.open=hunt.past;past.ontoggle=()=>{hunt.past=past.open};past.append(el('summary','Changes made in Atlas ('+c.history.length+')'),...c.history.map(h=>el('p',ago(h.at)+' · '+changeOf(h.what)+(h.undone?' · undone '+ago(h.undone):''))));box.append(past)}
  return box
 }
-function forgetHunt(){forgetFetch();forgetJobs();forgetOwner();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,size:25,more:false,spot:null,read:'',shown:false,lost:'',parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false})}
+function forgetHunt(){forgetFetch();forgetJobs();forgetOwner();if(hunt.parts)clearTimeout(hunt.parts.idle);hunt.asked++;hunt.view++;huntBox.replaceChildren();huntBox.className='';hunt.forms.clear();hunt.said.textContent='';Object.assign(hunt,{data:null,size:25,more:false,spot:null,read:'',shown:false,lost:'',parts:null,open:'',busy:false,told:{},body:null,past:false,picked:'',weak:false,saved:null,listY:0,dataMode:false})}

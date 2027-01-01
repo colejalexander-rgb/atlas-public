@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # Today: the counts, the picks and the next steps in order.
     expect(box.locator(".jobway div").evaluate_all("l=>l.map(n=>n.lastChild.textContent)")==["18","9","6","3","1"],f"DAY-7 the counts: {box.locator('.jobway').inner_text()}")
     card = lambda name:box.locator(".day-card",has=page.get_by_role("heading",name=name,exact=True)); rows = box.locator(".jobline-pick"); expect(rows.count()==9 and "Greenhouse Coordinator" in rows.first.inner_text() and rows.first.inner_text().split("\n")[0]=="93" and rows.first.inner_text().endswith("new"),"DAY-1 the picks: "+text())
+    card("What to do next").locator("summary").click()
     steps = [r.split("\n") for r in card("What to do next").locator(".day-row").all_inner_texts()]; expect([s[0] for s in steps]==["Send the form","Answer the offer","Ask how it stands","Prepare for the interview","Follow up"] and steps[0][-1]=="2 days late","DAY-6 the next steps: "+str(steps)); every("today")
     # DAY-3. One job, beside what Atlas knows of the owner. The whole posting on demand.
     expect(not box.locator(".jobpick").is_visible(),"VIEW-2 both on a phone"); rows.first.click(); comes(title,"Greenhouse Coordinator"); expect(active()=="pick title","DAY-11 the focus after starting: "+active())
@@ -55,7 +56,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     key("l"); expect(comes(title,EVIL)==EVIL and about(1)["decision"] is None and "comes back after the others" in told(),"DAY-4 later: "+told())
     # Not interested, one press on a reason. X again puts the reasons away.
     key("x"); expect(active()=="why experience","DAY-11 the reasons are not reached: "+active()); every("why"); page.keyboard.press("x"); expect(not box.locator(".jobwhy").is_visible() and active()=="do X","the reasons stay: "+active()); page.keyboard.press("x")
-    box.locator(".jobwhy").get_by_text("Pay too low",exact=True).click(); says("is out. Reason: "); expect(about(2)["decision"]["status"]=="passed","DAY-4 not interested"); says("Head Gardener"); view("Today").click(); says("1, see why"); box.locator(".lookmore").click(); says("Jobs like one you refused for its pay"); says("1 left out"); box.locator(".lookmore").click()
+    box.locator(".jobwhy").get_by_text("Pay too low",exact=True).click(); says("is out. Reason: "); expect(about(2)["decision"]["status"]=="passed","DAY-4 not interested"); says("Head Gardener"); view("Today").click(); box.get_by_text("Search rules and results",exact=True).click(); says("1, see why"); box.locator(".lookmore").click(); says("Jobs like one you refused for its pay"); says("1 left out"); box.locator(".lookmore").click()
     # An independent client changes the same stage with another reason before this request reaches Atlas.
     pick = box.locator(".jobline-pick",has_text="Head Gardener")
     pick.click()
@@ -136,6 +137,26 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     box.locator(".jobtwo details summary").click(); expect("Orchard Hand 34" in text(),"the ended ones"); every("applied"); row = box.locator(".jobapp",has_text="Orchard Hand 31"); row.focus(); page.keyboard.press("Enter"); hunt = page.locator("#hunt"); hunt.get_by_text("What the posting said").wait_for(); hunt.get_by_role("button",name="Back to Applied").click(); expect(box.locator(".jobapp").first.is_visible() and not hunt.is_visible() and active()=="job "+id(31),"DAY-5 the way back: "+active())
     # DAY-8. The list leaves out weak matches, says so, and shows them on a press.
     all_jobs(page); hunt.get_by_text("Show 3 weak matches too").click(); comes(lambda:hunt.get_by_text("Hide weak matches").count(),1); expect(hunt.get_by_text("18 postings").count()>0,"DAY-8 the weak matches: "+hunt.inner_text()[:500]); every("all")
+    # A saved role stays available from a separate desktop browser.
+    desktop = b.new_page(viewport=dict(width=1440,height=900))
+    sign_in(desktop,url); section(desktop,"Apps")
+    desktop.locator("#jobday").get_by_role("button",name="Saved",exact=False).first.click()
+    result = desktop.locator("#hunt .post",has_text="Head Gardener")
+    result.wait_for()
+    expect("Saved" in result.inner_text(),"the saved role did not survive across devices")
+    result.click()
+    desktop.get_by_text("What the posting said",exact=True).wait_for()
+    desktop.get_by_role("button",name="Get ready to apply",exact=True).click()
+    desktop.get_by_role("heading",name="Apply: Head Gardener",exact=False).wait_for()
+    expect(about(3)["decision"]["status"]=="shortlisted","preparation changed the application stage")
+    desktop.get_by_role("button",name="I sent it",exact=True).dblclick()
+    after = lambda:about(3)["decision"]
+    expect(comes(lambda:after()["status"],"applied")=="applied","manual application did not save")
+    expect(after()["next_action"]=="Follow up" and after()["next_action_at"][:10]==desktop.evaluate("inWeek()"),
+        "the manual application did not set the next follow-up")
+    expect(sum(h["what"][:2]==["shortlisted","applied"] and h["undone"] is None for h in about(3)["history"])==1,
+        "the manual application recorded more than one change")
+    desktop.close()
     # DAY-9. Nothing private in an address or kept by the browser, and gone after signing out.
     expect(not any(w in u for u in asked for w in ("Seed","Orchard",TOKEN)) and "Packer" not in page.evaluate("JSON.stringify([{...localStorage},{...sessionStorage}])"),"DAY-9 what leaves the page"); page.click("#disconnect"); expect(page.evaluate("jobs.data===null&&!jobs.texts.size&&!jobDay.children.length"),"DAY-9 signing out")
     expect(not page.evaluate("window.ran") and not errors,"script errors: "+"; ".join(errors))
