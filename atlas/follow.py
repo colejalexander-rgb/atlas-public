@@ -93,6 +93,7 @@ class Last(Strict):
     commit:Commit
     why:Literal["backup","build","trial","start","check","cut-short","computer"]|None=None
     at:core.When
+    changed:list[Annotated[str,Field(pattern=r"^\w{1,80}$")]]|None=Field(default=None,max_length=50)     # the tables whose data the update changed, or no change
 class Report(Strict):
     observed_at:core.When
     installed:Commit
@@ -138,7 +139,8 @@ def switch(req:Switch,authorization:str|None=Header(None)):
     return mutate(authorization,"owner","updates:auto",req,op)
 @router.post("/pull")
 def pull(req:Pull,authorization:str|None=Header(None)):
-    """The button. Without a commit it takes the newest version that needs no yes. With one, what it accepts counts for that one."""
+    """The button. Any press covers a change to the data. Without a commit it takes the newest version that needs no other yes. With
+    one, what it accepts counts for that one."""
     def op(c,actor):
         r = row(c)
         if not listening(r): fail(409,"The updater on the computer is not running")

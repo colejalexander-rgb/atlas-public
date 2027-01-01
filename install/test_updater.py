@@ -101,7 +101,19 @@ class Updater(Case):
     def test_a_version_that_changes_the_data_waits_and_is_not_built_twice(self):
         new = self.commit("a","1"); self.atlas.changes = ["gig_shifts"]; said = self.turn(700,may=True)
         self.assertEqual((["data"],self.first),(said["holds"],self.runs()[0])); self.assertEqual(["backup","build","trial"],self.atlas.did)
-        self.turn(4000); self.assertEqual([],self.atlas.did); self.turn(pull=self.press(new,["data"])); self.assertEqual(new,self.runs()[0]); self.assertNotIn("build",self.atlas.did)
+        self.assertIsNone(self.turn(4000,pull=None)["last"]); self.assertEqual([],self.atlas.did)
+        said = self.turn(pull=self.press(new,["data"])); self.assertEqual((new,["gig_shifts"]),(self.runs()[0],said["last"]["changed"])); self.assertNotIn("build",self.atlas.did)
+    def test_one_press_is_enough_when_only_the_trial_finds_the_change(self):
+        for press in (self.press,lambda:self.press(new,[]),lambda:self.press("f"*40,["data"])):
+            new = self.commit("a","1"); self.atlas.changes = ["gig_shifts","odd name"]; said = self.turn(4000,pull=press())
+            self.assertEqual((new,"updated",["gig_shifts"]),(self.runs()[0],said["last"]["outcome"],said["last"]["changed"])); self.assertEqual(["backup",*SWITCH],self.atlas.did[:7])
+        self.assertEqual(["gig_shifts"],self.turn(pull=None)["last"]["changed"],"it stays until the next update")
+        self.atlas.changes = []; self.commit("a","2"); self.assertIsNone(self.turn(4000,may=True)["last"]["changed"])
+    def test_a_press_does_not_cover_what_is_known_before(self):
+        self.commit("install/x.py","x"); self.atlas.changes = ["gig_shifts"]; said = self.turn(700,pull=self.press()); self.assertEqual((["programs"],[]),(said["holds"],self.atlas.did))
+    def test_a_press_does_not_save_a_version_that_fails_its_trial_or_goes_back(self):
+        self.commit("a","1"); self.atlas.changes = ["gig_shifts"]; self.atlas.bad = {"trial"}; said = self.turn(700,pull=self.press()); self.assertEqual(("failed","trial",None),tuple(said["last"][k] for k in ("outcome","why","changed"))); self.assertEqual((self.first,self.first,"old data"),self.runs())
+        self.atlas.bad = {"check"}; said = self.turn(pull=self.press()); self.assertEqual(("went-back",None),(said["last"]["outcome"],said["last"]["changed"])); self.assertEqual((self.first,self.first,"old data"),self.runs())
     def test_a_page_opened_meanwhile_or_a_press_taken_back_stops_it(self):
         self.commit("a","1"); real = self.atlas.trial
         def opened(*args): self.answer = dict(self.answer,may=False,pull=None); return real(*args)

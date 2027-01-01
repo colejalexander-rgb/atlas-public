@@ -232,9 +232,9 @@ class Turn:
             c = self.code; self.known = head,new,*(([],0,[]) if head==new else ([] if self.trouble=="line" else holds(c.files(head,new)),c.behind(head,new),c.news(head,new)))
         holding,behind,news = self.known[2:]
         if new in s.get("data",[]): holding = ["data",*holding]
-        self.holding = holding
+        self.holding = holding; last = s.get("last")
         return dict(observed_at=iso(now()),installed=head,newest=new,behind=behind,news=news,checks=self.checks,
-            holds=holding,step=step,trouble=self.trouble,last=s.get("last"),answered=answered)
+            holds=holding,step=step,trouble=self.trouble,last=last and dict(last,changed=s.get("changed")),answered=answered)
     def tell(self,*args):
         body = self.report(*args)
         opener = urllib.request.build_opener(reporter.Stay,urllib.request.ProxyHandler({}))
@@ -284,7 +284,8 @@ class Turn:
         answer = lambda:self.tell("idle",press["asked"]) if press else None
         if self.trouble in ("changed","line","image") or self.head==self.new or self.checks=="failed": answer(); return
         if self.checks!="passed": return      # a press waits for the checks until it lapses
-        accepted = set(press["accept"]) if press and press["commit"]==self.new else set()
+        # Any press covers a change to the data, which often shows only in the trial. The other holds are known before, so those need a yes that names them.
+        accepted = {"data",*(press["accept"] if press["commit"]==self.new else ())} if press else set()
         if set(self.holding)-accepted: answer(); return
         if press and not said["free"]: return      # it waits for what runs. A trial on a copy of unfinished work would say little
         if not press:
@@ -317,7 +318,7 @@ class Turn:
         except (RuntimeError,OSError,ValueError,IndexError,subprocess.SubprocessError) as e: raise Failed("trial",str(e)[-300:])
         changes = bool(found["shape"] or found["tables"])
         if changes: self.log("Its start changes the data: "+(", ".join(found["tables"]) or "the shape of a table"))
-        self.state.put(prepared=self.new,data=[self.new] if changes else [])
+        self.state.put(prepared=self.new,data=[self.new] if changes else [],tables=[t for t in found["tables"] if re.fullmatch(r"\w{1,80}",t)][:50])
         return changes
     def backup(self):
         try: desktop_backup.run(self.a.backup)
@@ -390,6 +391,8 @@ class Turn:
         with contextlib.suppress(OSError,RuntimeError,subprocess.SubprocessError): self.atlas.up()
         return False
     def finish(self,outcome,commit,why=None,detail="",final=False):
+        # Beside last and not in it: an older updater would send it on to an older Atlas, which refuses what it does not know.
+        self.state.put(changed=self.state.get("tables",[]) if outcome=="updated" and commit in self.state.get("data",[]) else None)
         self.state.put(other=False,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
 

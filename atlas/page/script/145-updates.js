@@ -29,11 +29,11 @@ function updateView(d){
   out.push(el('p','You asked for it at '+moment(d.pull.asked)+'.'+(first.length?' It waits for '+allOf(first)+', for up to an hour.':busy?'':' It starts within a minute.')),action('Take it back',()=>{updateNext='pull from main';return api('updates/cancel',{},true)}))
  }else if(news&&!busy&&!barred&&r.checks!=='failed'){
   const holding=r.holds.length>0
-  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first. Atlas is then away for about half a minute, and comes back as it was if the new version does not work.'))
+  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first. Atlas is then away for about half a minute, and comes back as it was if the new version does not work. It may change how your records are stored. This page then says so afterwards.'))
  }
  const quiet=d.waits.filter(w=>w!=='page'||!d.pull)
  out.push(item('Automatic updates',auto?'on':'off',auto?'Installs a new version by itself when no page of Atlas is in use and nothing runs, at most once an hour.'+(spent?' It tried this version already, so it waits for the next one or for you.':news&&!barred&&!busy&&!d.pull&&!r.holds.length&&r.checks==='passed'&&quiet.length?' Now it waits for '+allOf(quiet.map(w=>WAITS[w]))+'.':''):'New versions are installed only when you ask.'),flip())
- if(r.last)out.push(item('Last update',ENDED[r.last.outcome],short(r.last.commit)+' · '+ago(r.last.at),stuck?'It was cut short and could not be undone by itself. HOST.md, section 13, says what to do.':r.last.outcome==='updated'?'':REASONS[r.last.why]||''))
+ if(r.last)out.push(item('Last update',ENDED[r.last.outcome],short(r.last.commit)+' · '+ago(r.last.at),stuck?'It was cut short and could not be undone by itself. HOST.md, section 13, says what to do.':r.last.outcome==='updated'?r.last.changed?'It changed how your records are stored'+(r.last.changed.length?', in '+allOf(r.last.changed):'')+'.':'':REASONS[r.last.why]||''))
  out.push(facts([['Installed',short(r.installed)],['Newest on main',short(r.newest)],['Updater last heard',ago(d.heard_epoch*1000)]]))
  return out
 }
