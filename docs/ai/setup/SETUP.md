@@ -366,6 +366,8 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
 
 To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) with its FOLDER set to AtlasCopies.
 
+The other programs: [SERVER.md](SERVER.md).
+
 ## 13. Show the server's status in Atlas
 
 The reporter reads CPU, memory, disk, temperature, uptime and the backup dates once a minute. It can only send readings. First look at what it would send:
