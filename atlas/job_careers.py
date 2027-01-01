@@ -114,7 +114,7 @@ def trimmed(query):
     """A link's question without what only counts visits."""
     return "&".join(p for p in query.split("&") if p and not p.lower().startswith("utm_"))[:sources.URL]
 def feed(e,host,text,web):
-    out = []
+    read = []      # one entry each. A posting for several places stands once for each of them
     for part in web.rows(pieces(text,"<job>","</job>")):
         with web.one():
             get = lambda name:line(tag(part,name))
@@ -123,8 +123,18 @@ def feed(e,host,text,web):
             given = get("requisitionid") or get("referencenumber"); query = trimmed(link.query)
             country = get("country"); spot = sites.places([get("city"),get("state"),"" if re.fullmatch(r"(?i)us|usa|united states( of america)?",country) else country]).replace("; ",", ")
             # Without a number of its own a posting is known by its whole link, which a question can be part of.
-            out.append(rest(Job(SITE,f"{host}:{given or link.path+('?'+query if query else '')}",e["name"],get("title"),urllib.parse.urlunsplit(link._replace(query="" if given else query,fragment="")),spot,
-                posted_at=moment(get("date")),work_mode_hint=away),plain(tag(part,"description"))))
+            read.append(dict(given=given,path=link.path+('?'+query if query else ''),title=get("title"),url=urllib.parse.urlunsplit(link._replace(query="" if given else query,fragment="")),
+                spot=spot,day=moment(get("date")),away=away,text=tag(part,"description")))
+    titles = collections.defaultdict(set)
+    for r in read: titles[r["given"] or r["path"]].add(r["title"].casefold())
+    one = {}      # the entries of one posting, by its number, or by its link where the number stands under several titles
+    for r in read: one.setdefault(r["given"] if r["given"] and len(titles[r["given"]])==1 else r["path"],[]).append(r)
+    out = []
+    for id,same in one.items():
+        with web.one():
+            r = same[0]; away = {x["away"] for x in same}
+            out.append(rest(Job(SITE,f"{host}:{id}",e["name"],r["title"],r["url"],sites.places([x["spot"] for x in same][:PLACES*4]),posted_at=r["day"],
+                work_mode_hint=r["away"] if len(away)==1 else None),plain(r["text"])))
             out[-1].id
     return out,text.rstrip().endswith("</source>"),{}
 def careers(e,web):
