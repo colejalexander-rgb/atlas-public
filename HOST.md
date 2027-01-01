@@ -172,7 +172,7 @@ To stop, press **Sign out of ChatGPT** under **ChatGPT account**. The conversati
 
 ### Weather for Burble
 
-The switch is `ATLAS_BURBLE_WEATHER`. Atlas then asks Open-Meteo and aviationweather.gov, only while someone looks at the weather. Both see the home's internet address. Open-Meteo also sees the list of drop zones, to about a kilometre, and is free for non-commercial use only. More is in [BURBLE-02](process/specs/BURBLE-02.md).
+The switch is `ATLAS_BURBLE_WEATHER`. While someone looks, Atlas asks Open-Meteo and aviationweather.gov. Both see the home's internet address. Open-Meteo also sees the list of drop zones, to about a kilometre, and is free for non-commercial use only. **Get the directory** asks www.fourway.org when pressed. See [BURBLE-02](process/specs/BURBLE-02.md).
 
 ### New job postings
 

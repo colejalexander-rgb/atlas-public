@@ -72,7 +72,7 @@ A pending purchase can come back as a new row when the bank posts it. It then lo
 
 ## The other apps
 
-- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own live page. It is weather arithmetic, not a safety decision.
+- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own page. To add one, press **Get the directory** under **Load boards** and type its name. It is weather arithmetic, not a safety decision.
 - **Income experiments** tests ways of earning on paper. Each experiment ends with keep going, stop or promising. Your usual costs and the auctions to look for are under **Settings**. Atlas never buys or bids.
 - **GigCheck** is set aside for now. It shows once a shift is stored.
 
