@@ -1,8 +1,8 @@
 """JOB-31: the master record, its versions, the files and what is kept with an application. Every person is made up."""
-import base64, io, json, unittest
+import base64, io, json, shutil, unittest
 from docx import Document
 from pypdf import PdfReader
-import app, job_record, resume_files
+import app, job_record, recovery, resume_files
 import test_job_search as shared
 from api_case import ApiCase
 from test_job_day import id, many
@@ -58,7 +58,10 @@ class Record(ApiCase):
 
     def test_import(self):
         """RECORD-2. Everything is to check, and nothing is dropped."""
-        d = self.bring(); self.assertEqual(["Robin Sample","Springfield"],d["over"]); r = self.record()["entries"]
+        self.bring(); self.assertEqual(["Robin Sample","Springfield"],self.record()["left"])
+        with job_record.store(False) as c:
+            for table in ("request_log","audit"): self.assertNotIn("Robin",json.dumps([list(x) for x in c.execute(f"SELECT * FROM {table}")]),"RECORD-1")
+        r = self.record()["entries"]
         self.assertEqual([("work","Operations Analyst","Northwind Health","Rivertown, WI","Mar 2024 - Oct 2025"),("work","Inventory Clerk","Northwind Health","","Jan 2023 - Feb 2024"),("education","Lakeside College","","Lakeside, WI","May 2023"),("certifications","Certifications","","",""),("skills","Technologies","","","")],[(e["kind"],e["title"],e["org"],e["place"],e["dates"]) for e in r])
         self.assertEqual(["Reconciled 400 claim payments a week","Wrote the test cases for a new benefits setup and the notes that went with them"],[l["text"] for l in r[0]["lines"]])
         self.assertEqual(["Claims basics (Part 1, Part 2)","First aid"],[l["text"] for l in r[3]["lines"]]); self.assertFalse(any(x["checked"] for e in r for x in (e,*e["lines"])))
@@ -67,6 +70,20 @@ class Record(ApiCase):
             if word.strip("-|:;") and word.strip(";:") not in ("WORK","EXPERIENCE","EDUCATION","CERTIFICATIONS","&","SKILLS","Certifications","Technologies"): self.assertIn(word.strip(";"),said,word)
         self.bring(); again = self.record()["entries"]; self.assertEqual(10,len(again)); ids = [x["id"] for e in again for x in (e,*e["lines"])]; self.assertEqual(len(ids),len(set(ids)),"It adds, and no ID twice")
         self.assertIn("Nothing was brought in",self.bring("Just words",422)["detail"])
+    def test_nothing_of_an_odd_resume_is_dropped(self):
+        """RECORD-2."""
+        text = "EXPERIENCE\nAnalyst | Acme | 2020 - 2021\n● Sorted mail\n•\nClerk | Beta | 2018 - 2019\nFiled\n\nGamma\nPacker\n06/2020 to 08/2022\n• "+"word "*200+"ending\n\nDelta 2018 - 2020\nHelper 2017\n\nINTERESTS\nKites\n"
+        e,left = job_record.parsed(text); said = json.dumps([e,left])
+        for word in ("Analyst","Acme","Sorted","Clerk","Beta","Filed","Gamma","Packer","06/2020","08/2022","ending","2017","Kites"): self.assertIn(word,said,word)
+        self.assertEqual([("Analyst","Acme"),("Clerk","Beta")],[(x["title"],x["org"]) for x in e[:2]]); self.assertEqual(["Sorted mail"],[l["text"] for l in e[0]["lines"]]); self.assertIn("Kites",left); self.assertNotIn("Kites",json.dumps(e))
+        self.assertEqual("06/2020 to 08/2022",next(x for x in e if x["org"]=="Gamma")["dates"])
+        tabbed = job_record.parsed("EXPERIENCE\nAcme Corp\tSpringfield\t2020 - 2021\nAnalyst\n• Sorted mail\n")[0][0]
+        self.assertEqual(("Analyst","Acme Corp","Springfield"),(tabbed["title"],tabbed["org"],tabbed["place"]))
+    def test_what_was_left_over_stays(self):
+        """RECORD-2."""
+        self.bring(); self.checked(); self.assertEqual(["Robin Sample","Springfield"],self.record()["left"],"A tick or a change keeps the list")
+        self.bring(); self.assertEqual(4,len(self.record()["left"]),"A second import adds to it")
+        self.said("job-search/record",200,revision=self.record()["revision"],entries=json.dumps(dict(entries=self.record()["entries"])),seen=True); self.assertEqual([],self.record()["left"])
     def test_saving(self):
         """RECORD-1."""
         entry = dict(kind="work",title="Clerk",org="Shop",lines=[dict(text="Sold plants",checked=True)],checked=True); self.save([entry]); r = self.record(); self.assertEqual("L2",r["entries"][0]["lines"][0]["id"])
@@ -108,4 +125,24 @@ class Record(ApiCase):
         with job_record.store(False) as c: data = json.loads(c.execute("SELECT data FROM job_sent WHERE id=?",(id(1),)).fetchone()[0])
         self.assertTrue({"score","verdict","first_seen","record"}<=set(data))
         self.undo(1); self.assertIsNone(self.get("owner","job-search/apply/postings/"+id(1))["sent"]); self.get("owner","job-search/record/sent/"+id(1),404)
+        self.decide(1,status="applied",resume_variant="General"); again = self.get("owner","job-search/record/sent/"+id(1)); self.assertEqual(made["pdf"],again["pdf"],"The files that were sent come back after an Undo")
+    def test_a_renamed_or_removed_version(self):
+        """RECORD-6."""
+        self.me(); self.bring(); self.checked(); v = self.version()["id"]; self.send(dict(postings=many(1,2))); self.finish()
+        first,second = self.raw(v,id(1),200),self.raw(v,id(2),200); self.version("Renamed",id=v); self.decide(1,status="applied",resume_variant="Renamed"); self.assertEqual(first["pdf"],self.get("owner","job-search/record/sent/"+id(1))["pdf"])
+        self.ok("owner","job-search/record/versions/remove",revision=self.record()["revision"],id=v); self.decide(2,status="applied",resume_variant="General"); self.assertEqual(second["pdf"],self.get("owner","job-search/record/sent/"+id(2))["pdf"])
+    def test_only_the_right_files_are_kept(self):
+        """RECORD-6."""
+        self.me(); self.bring(); self.checked(); v = self.version()["id"]; self.send(dict(postings=many(1,2))); self.finish()
+        old = self.raw(v,id(1),200); self.version("Old",id=v); new = self.version()["id"]; e = self.record()["entries"]; e[0]["lines"][0]["text"] = "Newer words"; self.save(e)
+        latest = self.raw(new,id(1),200); self.decide(1,status="applied",resume_variant="General"); kept = self.get("owner","job-search/record/sent/"+id(1))["pdf"]
+        self.assertEqual(latest["pdf"],kept,"The version's own files, not those of one that had its name"); self.assertNotEqual(old["pdf"],kept)
+        self.decide(2,status="applied",resume_variant="General"); self.undo(2); e[0]["lines"][0]["text"] = "Words of the second day"; self.save(e)
+        self.decide(2,status="applied",resume_variant="General"); self.assertIn("Words of the second day",self.words(self.get("owner","job-search/record/sent/"+id(2)))[0],"Nothing was downloaded, so the files are of the day it was marked")
+    def test_job_search_alone(self):
+        """RECORD-7."""
+        self.me(); self.bring(); self.checked(); v = self.version()["id"]; self.send(dict(postings=many(1))); self.finish(); self.decide(1,status="applied",resume_variant="General")
+        kept = self.sql("SELECT * FROM job_sent"); old = self.path+".old"; shutil.copy(self.path,old); self.save([]); self.sql("DELETE FROM job_sent")
+        recovery.one(self.path,old,"job-search",self.path+".new"); self.path += ".new"
+        self.assertEqual(kept,self.sql("SELECT * FROM job_sent")); self.assertIn("Northwind",self.sql("SELECT data FROM job_master")[0][0])
 if __name__=="__main__": unittest.main()

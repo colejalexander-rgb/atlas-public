@@ -5,6 +5,14 @@ const KINDNAMES={work:'Experience',projects:'Projects',education:'Education',cer
 const recordHead=e=>[e.title,e.org].filter(Boolean).join(', ')||KINDNAMES[e.kind]
 const recordUnder=e=>[KINDNAMES[e.kind],e.place,e.dates].filter(Boolean).join(' · ')
 const recordCopy=()=>JSON.parse(JSON.stringify(record.data.entries))
+// What was opened for changing, as it was then. Another tab may have saved it since.
+const recordEntryNow=id=>JSON.stringify(record.data.entries.find(x=>x.id===id)??null)
+// Typed words are not thrown away without a word: the first press says so, the second does it.
+function recordLeaves(what){
+ const f=record.editing!=null&&record.form?.dirty,v=record.data.versions.find(v=>v.id===record.open),d=record.draft,own=v&&d&&(d.name!==v.name||String(d.picked)!==String(v.picked))
+ if(!(what==='entry'?f:own)||record.leaving===what){record.leaving=null;return true}
+ record.leaving=what;record.said.textContent=(what==='entry'?'The entry you are changing':'The version you are changing')+' is not saved. Save it first, or press again to leave it.';record.said.scrollIntoView?.({block:'nearest'});return false
+}
 function recordBox(){
  if(!record.box){record.box=el('div','');record.box.className='jobapply jobrecord';record.said=el('p','');record.said.role='status';record.box.append(jobTitle('Resumes'),el('p','Reading your record…'))}
  return record.box
@@ -39,7 +47,7 @@ async function recordDo(words,path,body,done,after){
  record.said.textContent=read?(typeof done==='function'?done(got):done):'Saved, but it could not be read again.'
  return got
 }
-const saveRecord=(entries,done,after)=>recordDo('Saving…','job-search/record',{revision:record.data.revision,entries:JSON.stringify({entries})},done,after)
+const saveRecord=(entries,done,after,seen=false)=>recordDo('Saving…','job-search/record',{revision:record.data.revision,entries:JSON.stringify({entries}),seen},done,after)
 function recordFile(b64,name,type){
  const a=el('a',''),url=URL.createObjectURL(new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type}))
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
@@ -58,18 +66,21 @@ function fileButtons(id,job,say){
  },'file '+kind);if(kind==='pdf')b.className='solid';return b})
 }
 function recordEditor(e){
- const box=el('div',''),fields={},add=fieldsIn(box,fields),kind=el('select','');box.className='recordform'
+ const box=el('div',''),fields={},add=fieldsIn(box,fields),kind=el('select','');box.className='recordform';box.oninput=()=>{box.dirty=true};let base=e.id?recordEntryNow(e.id):'null'
  kind.append(...Object.entries(KINDNAMES).map(([k,n])=>option(k,n)));kind.value=e.kind;add('kind','Kind',kind)
  for(const [k,label,most] of [['title','Role, school or group',200],['org','Employer',200],['place','Place',200],['dates','Dates, as the resume should say them',100]]){const n=el('input','');n.value=e[k];n.maxLength=most;n.autocomplete='off';n.key='record '+k;add(k,label,n)}
  const lines=el('textarea','');lines.rows=Math.max(4,e.lines.length+2);lines.value=e.lines.map(l=>l.text).join('\n');lines.key='record lines';add('lines','Lines, one fact on each',lines)
  const save=jobButton('Save',()=>{
+  if(e.id&&recordEntryNow(e.id)!==base){base=recordEntryNow(e.id);record.said.textContent='This entry was changed elsewhere since you opened it. Press Save again to put yours in its place, or Cancel to see the other.';record.said.scrollIntoView?.({block:'nearest'});return}
   const now=Object.fromEntries(['kind','title','org','place','dates'].map(k=>[k,fields[k].value.trim()])),same=Object.keys(now).every(k=>now[k]===e[k])
   const said=lines.value.split('\n').map(t=>t.replace(/^\s*[•\-*]\s+/,'').trim().replace(/\s+/g,' ')).filter(Boolean),left=[...e.lines]
   // A line that reads as before keeps its ID and its mark. A changed one keeps its ID by its place. What the owner wrote is checked.
   const made=said.map(text=>{const at=left.findIndex(l=>l.text===text);return at<0?{text}:left.splice(at,1)[0]})
   made.forEach((l,i)=>{if(l.id===undefined){const was=e.lines[i],free=was&&left.indexOf(was);if(was&&free>=0){left.splice(free,1);l.id=was.id}else l.id='';l.checked=true;l.ask=''}})
   const entry={...e,...now,lines:made,checked:same?e.checked:true,ask:same?e.ask:''},entries=recordCopy(),at=entries.findIndex(x=>x.id===e.id)
-  if(at<0)entries.push(entry);else entries[at]=entry
+  // What another tab removed is new now: its ID is gone for good.
+  const known=new Set(entries.flatMap(x=>[x.id,...x.lines.map(l=>l.id)]));entry.lines=made.map(l=>known.has(l.id)?l:{...l,id:''})
+  if(at<0){entry.id='';entries.push(entry)}else entries[at]=entry
   saveRecord(entries,'Saved.',()=>{record.editing=null})
  },'save entry'),off=jobButton('Cancel',()=>{record.editing=null;drawRecord()},'cancel entry');save.className='solid'
  const row=jobRowOf(save,off)
@@ -84,13 +95,13 @@ function recordEntry(e){
  if(e.ask){const p=el('p',e.ask);p.className='draftwarn';box.append(p)}
  for(const l of e.lines){const row=el('div',''),t=el('div','');row.className='recordline';t.append(el('p',l.text));if(l.ask){const p=el('small',l.ask);p.className='draftwarn';t.append(p)}row.append(t,tick(l,'Checked: '+l.text,l));box.append(row)}
  const all=!e.checked||e.lines.some(l=>!l.checked)
- box.append(jobRowOf(jobButton('Change',()=>{record.editing=e.id;record.form=recordEditor(e);drawRecord();record.form.querySelector('input').focus()},'change '+e.id),...(all?[jobButton('All of it is right',()=>{const entries=recordCopy(),entry=entries.find(n=>n.id===e.id);for(const x of [entry,...entry.lines]){x.checked=true;x.ask=''}saveRecord(entries,'Saved.')},'all '+e.id)]:[])))
+ box.append(jobRowOf(jobButton('Change',()=>{if(!recordLeaves('entry'))return;record.editing=e.id;record.form=recordEditor(e);drawRecord();record.form.querySelector('input').focus()},'change '+e.id),...(all?[jobButton('All of it is right',()=>{const entries=recordCopy(),entry=entries.find(n=>n.id===e.id);for(const x of [entry,...entry.lines]){x.checked=true;x.ask=''}saveRecord(entries,'Saved.')},'all '+e.id)]:[])))
  return box
 }
 // ─── Versions ────────────────────────────────────────────────────────────────
 const everything=()=>record.data.entries.flatMap(e=>[e.id,...e.lines.map(l=>l.id)])
 const saveVersion=(v,done,after)=>recordDo('Saving…','job-search/record/versions',{revision:record.data.revision,version:JSON.stringify({id:v.id,name:v.name,picked:v.picked})},done,after)
-function openVersion(v){record.open=v.id;record.draft={id:v.id,name:v.name,picked:[...v.picked]};record.preview=null;drawRecord();readPreview();record.box.querySelector('input')?.focus()}
+function openVersion(v){record.open=v.id;record.draft={id:v.id,name:v.name,picked:[...v.picked]};record.base=JSON.stringify([v.name,v.picked]);record.preview=null;drawRecord();readPreview();record.box.querySelector('input')?.focus()}
 async function readPreview(){
  const current=session,id=record.open
  try{const p=await api('job-search/record/versions/'+encodeURIComponent(id),undefined,false,15);if(current!==session||record.open!==id)return;record.preview=p}
@@ -100,7 +111,7 @@ async function readPreview(){
 function versionsCard(){
  const d=record.data,box=applyPart('Resume versions')
  for(const v of d.versions){
-  const row=el('div',''),t=el('div',''),b=jobButton(record.open===v.id?'Close':'Open',()=>{if(record.open===v.id){record.open=null;drawRecord()}else openVersion(v)},'open '+v.id)
+  const row=el('div',''),t=el('div',''),b=jobButton(record.open===v.id?'Close':'Open',()=>{if(!recordLeaves('version'))return;if(record.open===v.id){record.open=null;drawRecord()}else openVersion(v)},'open '+v.id)
   row.className='recordline';b.ariaLabel=(record.open===v.id?'Close ':'Open ')+v.name
   t.append(el('b',v.name),el('small',many(v.lines,'line')+(v.changed?' · changed since you saved it':'')+(v.left_out.length?' · '+v.left_out.length+' left out, still to check':'')));row.append(t,b);box.append(row)
  }
@@ -128,7 +139,10 @@ function versionCard(v){
    for(const l of lines){const row=el('div','');row.className='recordline inner';row.append(pick(l.id,l.text+(l.checked?'':' (to check)'),'pick '+l.id),...(own.picked.includes(l.id)?[up(l.id,ticked,l.text,'up '+l.id)]:[]));box.append(row)}
   }
  }
- const save=jobButton('Save the version',()=>saveVersion(own,'Saved.',()=>{record.preview=null;readPreview()}),'save version');save.className='solid'
+ const save=jobButton('Save the version',()=>{
+  const now=JSON.stringify([v.name,v.picked])
+  if(now!==record.base){record.base=now;record.said.textContent='This version was changed elsewhere since you opened it. Press Save the version again to put yours in its place, or Close to see the other.';record.said.scrollIntoView?.({block:'nearest'});return}
+  saveVersion(own,'Saved.',()=>{record.base=JSON.stringify([own.name.trim(),own.picked]);record.preview=null;readPreview()})},'save version');save.className='solid'
  const gone=jobButton('Remove the version',()=>{if(record.sure!==v.id){record.sure=v.id;record.said.textContent='Press Remove the version once more to remove it. Your record stays.';return}recordDo('Removing…','job-search/record/versions/remove',{revision:d.revision,id:v.id},'Removed.',()=>{record.open=null;record.sure=null})},'remove version')
  const p=record.preview,saved=v.name===own.name&&String(v.picked)===String(own.picked)
  box.append(jobRowOf(save,gone),el('h5','The file'))
@@ -147,7 +161,7 @@ function bringCard(){
  const d=record.data,area=el('textarea',''),label=el('label','Paste the text of a resume'),box=applyPart('Bring in a resume')
  area.className='field';area.rows=8;area.maxLength=30000;area.key='bring text';area.value=record.paste||'';area.oninput=()=>{record.paste=area.value};label.append(area)
  if(d.resumes.length){const pick=el('select',''),l=el('label','Or start from one saved under Settings, Drafting');pick.className='field';pick.key='bring saved';pick.append(option('','Choose one'),...d.resumes.map((r,i)=>option(String(i),r.name)));pick.onchange=()=>{if(pick.value){area.value=record.paste=d.resumes[+pick.value].text}};l.append(pick);box.append(l)}
- const go=jobButton('Bring it in',()=>{if(!area.value.trim()){record.said.textContent='Paste the text of a resume first.';area.focus();return}recordDo('Reading the resume…','job-search/record/import',{revision:d.revision,text:area.value},got=>'Brought in '+many(got.added,'entry','entries')+' with '+many(got.lines,'line')+'. All of it is to check.'+(got.left?' Not used: '+got.over.join(' · '):''),()=>{record.paste='';record.bring=false})},'bring')
+ const go=jobButton('Bring it in',()=>{if(!area.value.trim()){record.said.textContent='Paste the text of a resume first.';area.focus();return}recordDo('Reading the resume…','job-search/record/import',{revision:d.revision,text:area.value},got=>'Brought in '+many(got.added,'entry','entries')+' with '+many(got.lines,'line')+'. All of it is to check.'+(got.left?' '+many(got.left,'line')+' of it did not fit, shown below.':''),()=>{record.paste='';record.bring=false})},'bring')
  go.className='solid';box.append(label,el('p','It adds to your record and changes nothing in it. Each line waits for your mark.'),jobRowOf(go,...(d.entries.length?[jobButton('Cancel',()=>{record.bring=false;drawRecord()},'cancel bring')]:[])));return box
 }
 const recordText=()=>record.data.entries.map(e=>[KINDNAMES[e.kind].toUpperCase()+': '+recordHead(e),[e.place,e.dates].filter(Boolean).join(' | '),...e.lines.map(l=>'- '+l.text+(l.checked?'':' (to check)'))].filter(Boolean).join('\n')).join('\n\n')
@@ -157,11 +171,13 @@ function drawRecord(){
  const all=d.entries.flatMap(e=>[e,...e.lines]),todo=all.filter(x=>!x.checked).length,top=el('div',''),two=el('div',''),left=el('div',''),right=el('div','');two.className='applytwo';top.className='recordside';left.className=right.className='recordside'
  top.append(el('p',d.entries.length?'Every resume version is picked from this. '+(todo?todo+' still to check. Only what is checked goes into a file.':'All of it is checked.'):'Keep your work, schooling and skills here once. Every resume version is picked from it.'))
  if(!d.named||!d.reachable)top.append(el('p','Your files need your name and contact details.'),jobButton('Add them under Settings',()=>openJobSettings('drafting'),'add contact'))
- const add=jobButton('Add an entry',()=>{record.editing='';record.form=recordEditor({id:'',kind:'work',title:'',org:'',place:'',dates:'',checked:true,ask:'',lines:[]});drawRecord();record.form.querySelector('input').focus()},'add entry')
+ const add=jobButton('Add an entry',()=>{if(!recordLeaves('entry'))return;record.editing='';record.form=recordEditor({id:'',kind:'work',title:'',org:'',place:'',dates:'',checked:true,ask:'',lines:[]});drawRecord();record.form.querySelector('input').focus()},'add entry')
  const copy=jobButton('Copy all as text',async()=>{try{await navigator.clipboard.writeText(recordText());record.said.textContent='Your record is copied.'}catch{record.said.textContent='The browser did not let Atlas copy it.'}},'copy record')
  top.append(jobRowOf(add,jobButton('Bring in a resume',()=>{record.bring=true;drawRecord();record.box.querySelector('textarea').focus()},'bring open'),...(d.entries.length?[copy]:[])))
  if(record.bring||!d.entries.length)left.append(bringCard())
+ if(d.left?.length)left.append(applyPart('Not used from what you brought in',el('p','Add what matters by hand. The list stays until you clear it.'),...d.left.map(t=>el('p',t)),jobRowOf(jobButton('Clear this list',()=>saveRecord(recordCopy(),'Cleared.',null,true),'clear left'))))
  if(record.editing==='')left.append(applyPart('A new entry',record.form))
+ else if(record.editing!=null&&!d.entries.some(x=>x.id===record.editing))left.append(applyPart('An entry that was removed elsewhere',record.form))
  const order=Object.keys(KINDNAMES)
  left.append(...[...d.entries].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)).map(recordEntry))
  const v=d.versions.find(v=>v.id===record.open);right.append(versionsCard(),...(v?[versionCard(v)]:[]));two.append(right,left)

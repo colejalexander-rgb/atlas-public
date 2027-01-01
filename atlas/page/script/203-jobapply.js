@@ -94,7 +94,7 @@ function applySent(d){
 // The resume files kept for this application (JOB-31).
 function keptFiles(d){
  const s=d.sent;if(!s?.files)return []
- const said=el('p',s.downloaded?'These are the files of '+resumeName(s.version)+' that you downloaded for this job.':'Made from '+resumeName(s.version)+' on the day you marked it, as you had not downloaded it here.');said.role='status'
+ const other=d.decision?.resume_variant!==s.version,said=el('p',(other?'These are not of the resume noted above. ':'')+(s.downloaded?'These are the files of '+resumeName(s.version)+' that you downloaded for this job.':'Made from '+resumeName(s.version)+' on the day you marked it, as you had not downloaded it here.'));said.role='status'
  const get=kind=>jobButton(kind==='pdf'?'Download PDF':'Download Word',async()=>{const current=session;try{const got=await api('job-search/record/sent/'+encodeURIComponent(d.id),undefined,false,15);if(current===session)recordSave(got,kind)}catch(e){if(current===session)said.textContent='Not read. '+e.message}},'kept '+kind)
  return [said,jobRowOf(get('pdf'),get('docx'))]
 }

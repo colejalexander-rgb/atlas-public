@@ -24,7 +24,7 @@ def main():
         tab = lambda name:box.locator(".jobviews button",has_text=name).click()
         sign_in(page,url); section(page,"Apps"); tab("Resumes"); says("Bring in a resume")
         field("Paste the text of a resume").fill(PASTED); page.evaluate("loadRecord()"); page.wait_for_timeout(300); expect(field("Paste the text of a resume").input_value()==PASTED,"RECORD-8 a reading takes the pasted text")
-        press("Bring it in").click(); says("All of it is to check."); says("Your files need your name and contact details."); expect("Not used: Robin Sample" in text(),"RECORD-2 what was left over")
+        press("Bring it in").click(); says("All of it is to check."); says("Your files need your name and contact details."); expect("Not used from what you brought in" in text() and "Robin Sample" in text(),"RECORD-2 what was left over")
         views(page,"imported")
         me = call(url,"job-search/drafts/me"); call(url,"job-search/drafts/me",dict(revision=me["revision"],me=json.dumps(dict(name="Robin Sample",contact=["robin@example.com"]))))
         while press("All of it is right").count():
@@ -32,6 +32,14 @@ def main():
         says("All of it is checked.")
         # A change of one entry, typed words kept over a reading.
         box.locator(".day-card",has_text="Operations Analyst").get_by_role("button",name="Change",exact=True).click(); field("Lines, one fact on each").fill("Reconciled 450 claim payments a week\nWrote the test cases"); page.evaluate("loadRecord()"); page.wait_for_timeout(300); expect(field("Lines, one fact on each").input_value().startswith("Reconciled 450"),"RECORD-8 a reading takes what is typed"); press("Save").click(); says("Saved."); says("Reconciled 450 claim payments a week")
+        # Another tab saved this entry meanwhile, and another one is opened over typed words.
+        clerk = box.locator(".day-card",has_text="Inventory Clerk"); clerk.get_by_role("button",name="Change",exact=True).click(); field("Place").fill("Aisle 2")
+        box.locator(".day-card",has_text="Lakeside College").get_by_role("button",name="Change",exact=True).click(); says("is not saved"); expect(field("Place").input_value()=="Aisle 2","RECORD-8 typed words are thrown away")
+        d = call(url,"job-search/record"); d["entries"][1]["lines"].append(dict(id="",text="Added elsewhere",checked=True,ask="")); call(url,"job-search/record",dict(revision=d["revision"],entries=json.dumps(dict(entries=d["entries"])))); page.evaluate("loadRecord()"); page.wait_for_timeout(300)
+        press("Save").click(); says("changed elsewhere"); expect("Added elsewhere" in json.dumps(call(url,"job-search/record")["entries"]),"RECORD-1 another tab's line is lost"); press("Cancel").click(); says("Added elsewhere")
+        box.locator(".day-card",has_text="Inventory Clerk").get_by_role("button",name="Change",exact=True).click(); field("Place").fill("Aisle 3")
+        d = call(url,"job-search/record"); call(url,"job-search/record",dict(revision=d["revision"],entries=json.dumps(dict(entries=[x for x in d["entries"] if x["title"]!="Inventory Clerk"])))); page.evaluate("loadRecord()"); says("An entry that was removed elsewhere")
+        press("Save").click(); says("changed elsewhere"); press("Save").click(); says("Saved."); says("Aisle 3")
         field("Name of a new version").fill("Analyst"); press("Add it").click(); says("Added with everything in it."); press("Open Analyst").click(); says("The PDF is one page."); views(page,"version")
         box.get_by_label("Counted stock",exact=True).uncheck(); says("Save the version to see"); press("Save the version").click(); says("The PDF is one page."); expect("Counted stock" not in box.get_by_role("region",name="The text of this version",exact=True).text_content(),"RECORD-3 an unticked line stays")
         for name,start in (("Download PDF",b"%PDF"),("Download Word",b"PK")):

@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: development. Waits for the independent review and the update.*
+*State: development. Waits for the update.*
 
 ## JOB-31 v1
 

@@ -1,6 +1,7 @@
 """A resume version as a Word file, a PDF and plain text (JOB-31). One column, no tables and no pictures, so that an employer's
 system can read it. It writes nothing that it was not given."""
 import io
+from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 from docx import Document
 from docx.shared import Inches, Pt
@@ -60,7 +61,7 @@ def docx(doc):
     page.page_width,page.page_height = Inches(8.5),Inches(11)
     page.left_margin = page.right_margin = Inches(.6); page.top_margin = page.bottom_margin = Inches(.5)
     normal = made.styles["Normal"]; normal.font.name = "Calibri"; normal.font.size = Pt(10); normal.paragraph_format.space_after = Pt(0)
-    made.core_properties.author = doc["name"][:250]; made.core_properties.title = "Resume"
+    about = made.core_properties; about.author = about.last_modified_by = doc["name"][:250]; about.title = "Resume"; about.comments = ""; about.created = about.modified = datetime.now(timezone.utc)      # not the library's own
     for kind,t in flow(doc):
         if kind=="section": made.add_heading(t,level=2)
         elif kind=="bullet": made.add_paragraph(t,style="List Bullet")
