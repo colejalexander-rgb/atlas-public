@@ -62,7 +62,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [FIN-13](specs/FIN-13.md) | Adding and changing loans | installed | The owner's own use |
 | [FIN-14](specs/FIN-14.md) | Hotels and flights as spending | installed | The owner's own use |
 | [FIN-15](specs/FIN-15.md) | Waiting for SimpleFIN when it is not ready | installed |  |
-| [FIN-16](specs/FIN-16.md) | Typed balances and another income | practice | The folder move (DOCS-02) and its merge |
+| [FIN-16](specs/FIN-16.md) | Typed balances and another income | practice | The update on the desktop |
 | [SUBS-01](specs/SUBS-01.md) | Subscriptions and price rises | installed |  |
 | [SUBS-02](specs/SUBS-02.md) | Subscriptions and price rises on the Finance page | installed | The owner's own use |
 

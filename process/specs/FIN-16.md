@@ -2,7 +2,7 @@
 
 *Last edited 31 December 2026.*
 
-*State: practice. Waits for the folder move (DOCS-02) and its merge.*
+*State: practice. Waits for the update on the desktop.*
 
 ## FIN-16 v1
 
