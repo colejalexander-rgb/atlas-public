@@ -424,7 +424,13 @@ class Turn:
             docker("tag",self.atlas.tag("next"),self.atlas.tag("latest")); self.keep(opened=True); self.atlas.up()
             bad = self.atlas.works(self.new,self.note["counts"])
         except (OSError,ValueError,KeyError,IndexError,RuntimeError,http.client.HTTPException,subprocess.SubprocessError) as e: bad = f"{type(e).__name__}: {str(e)[-300:]}"
-        if bad: return self.back("check" if self.note["opened"] else "start",bad)
+        if bad:
+            why = "check" if self.note["opened"] else "start"
+            # A start and a check may take long on a large database, so the age of the copy is looked at again here.
+            if self.note["opened"] and not 0<=now()-self.note["at"]<FRESH:
+                self.log("The new version does not work: "+bad); self.keep(back=why)
+                return self.stuck("The new version does not work, and it is too late to put the old data back by itself")
+            return self.back(why,bad)
         self.done(had)
     def keep(self,**more): self.note.update(more); write(self.state.journal,self.note)
     def done(self,had=None):

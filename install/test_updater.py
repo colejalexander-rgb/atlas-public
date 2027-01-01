@@ -212,6 +212,11 @@ class Updater(Case):
         self.state_gone(); self.atlas.bad = set(); self.cut("works"); self.atlas.bad = {"check"}; self.atlas.data = "a day of work"; said = self.turn(9*3600,may=False)
         self.assertEqual(("stuck","a day of work"),(said["last"]["outcome"],self.runs()[2]))
         self.turn(may=True,pull=self.press()); self.assertEqual([],self.atlas.did,"a person has to look first")
+    def test_a_check_that_ends_too_late_leaves_the_data_to_a_person(self):
+        real = self.atlas.works
+        def slow(sha,before): self.time += u.FRESH; self.atlas.data = "a day of work"; return real(sha,before)
+        self.commit("a","1"); self.atlas.works,self.atlas.bad = slow,{"check"}; said = self.turn(700,may=True)
+        self.assertEqual(("stuck","a day of work"),(said["last"]["outcome"],self.runs()[2])); self.assertNotIn("thaw",self.atlas.did); self.assertTrue((self.home/"under-way.json").exists())
     def test_going_back_is_tried_a_few_times(self):
         self.commit("a","1"); self.atlas.bad = {"check","thaw"}
         with self.assertRaises(RuntimeError): self.turn(700,may=True)

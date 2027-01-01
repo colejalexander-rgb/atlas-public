@@ -1,5 +1,6 @@
 """JOB-31: the master record, its versions, the files and what is kept with an application. Every person is made up."""
 import base64, io, json, re, shutil, unittest, zlib
+from unittest.mock import patch
 from docx import Document
 import app, job_record, recovery, resume_files
 import test_job_search as shared
@@ -138,6 +139,10 @@ class Record(ApiCase):
         self.me(); self.bring(); self.checked(); v = self.version()["id"]; self.send(dict(postings=many(1,2))); self.finish()
         first,second = self.raw(v,id(1),200),self.raw(v,id(2),200); self.version("Renamed",id=v); self.decide(1,status="applied",resume_variant="Renamed"); self.assertEqual(first["pdf"],self.get("owner","job-search/record/sent/"+id(1))["pdf"])
         self.ok("owner","job-search/record/versions/remove",revision=self.record()["revision"],id=v); self.decide(2,status="applied",resume_variant="General"); self.assertEqual(second["pdf"],self.get("owner","job-search/record/sent/"+id(2))["pdf"])
+    def test_a_pasted_control_character_in_the_name_still_makes_files(self):
+        self.me(); self.bring(); self.checked(); v = self.version()["id"]
+        with patch.object(job_record.job_me,"me",lambda c,real=job_record.job_me.me:dict(real(c),name="Robin\x07 Example",contact=["robin\x00@example.com","\x01"])):
+            self.assertTrue(self.raw(v,None,200)["docx"])
     def test_only_the_right_files_are_kept(self):
         """RECORD-6."""
         self.me(); self.bring(); self.checked(); v = self.version()["id"]; self.send(dict(postings=many(1,2))); self.finish()
