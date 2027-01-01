@@ -117,7 +117,7 @@ function jobStepRow(s){
  const n=s.days,state=s.kind==='after'?(n===-1?'yesterday':many(-n,'day')+' ago'):s.kind==='late'?many(-n,'day')+' late':s.kind==='offer'?'offer open':s.kind==='today'?'today':s.kind==='quiet'?'quiet for '+many(s.silent,'day'):n===1?'tomorrow':'in '+many(n,'day')
  return dayRow({key:'step '+s.id,title:s.kind==='after'?'Say how your interview went':s.next_action||(s.kind==='offer'?'Answer the offer':s.kind==='quiet'?'Ask how it stands':'Next step'),line:flat(s.title)+' at '+flat(s.company),state,tone:['late','quiet','after'].includes(s.kind)?'hot':s.kind==='offer'?'on':'',go:()=>s.kind==='quiet'||s.status!=='none'?openApply(s.id):showJob(s.id)})
 }
-// A follow-up that is due has its note ready to copy (JOB-31). The wording and fill-ins are those of the application's page. Nothing is sent.
+// A follow-up that is due has its note ready to copy (JOB-32). The wording and fill-ins are those of the application's page. Nothing is sent.
 function jobStep(s){
  const row=jobStepRow(s);if(!s.fill)return row
  const box=el('div',''),b=jobButton('Copy the note',()=>copyNote(s),'copy note '+s.id);box.className='jobfollow';b.ariaLabel='Copy the note for '+flat(s.title);box.append(row,b);return box
@@ -150,7 +150,7 @@ const pickSeen=()=>jobSeen(jobDay.querySelector?.('.jobpick'))
 const jobTop=()=>jobs.view==='decide'&&jobSeen(jobDay.querySelector('.picktitle'))||jobs.view==='settings'&&jobs.part&&jobSeen(setting.title)||[...jobDay.querySelectorAll('.jobtitle')].find(jobSeen)
 const jobFocus=()=>jobTop()?.focus({preventScroll:true})
 // How many jobs came how far, when Atlas looked last, and adding a job.
-// Each count is a button that opens the jobs it counts (JOB-31).
+// Each count is a button that opens the jobs it counts (JOB-32).
 function jobStrip(d){
  const box=el('div',''),way=el('div',''),looked=jobFetched();box.className='jobstrip';way.className='jobway';way.role='group';way.ariaLabel='How far your jobs came'
  for(const [k,name] of [['found','held'],['worth','worth a look'],['applied','applied'],['answered','answered'],['offers',d.way.offers===1?'offer':'offers']]){const b=jobButton('',()=>openCount(k),'count '+k);b.append(el('small',name),el('b',d.way[k].toLocaleString('en-US')));way.append(b)}
@@ -200,7 +200,7 @@ function jobSift(d){
  put('Sort by',JOBSORTS.map(([v,n])=>option(v,n)),jobs.sort,v=>jobs.sort=v);put('Type of role',roleOptions(d.roles||[]),String(jobs.role),v=>jobs.role=+v);put('Industry',industryOptions(d.industries||[]),String(jobs.industry),v=>jobs.industry=+v)
  return box
 }
-// On a narrow screen the counts, the limits and what to do next are one button, so that the first job is on the screen (JOB-31). Wide screens do not show it.
+// On a narrow screen the counts, the limits and what to do next are one button, so that the first job is on the screen (JOB-32). Wide screens do not show it.
 function jobPeek(d){
  const hot=d.steps.some(s=>['after','late','quiet'].includes(s.kind)),b=jobButton('',()=>{jobs.peek=!jobs.peek;b.ariaExpanded=String(jobs.peek)},'peek'),w=d.way
  b.className='jobpeek'+(hot?' warn':'');b.ariaExpanded=String(jobs.peek)
@@ -225,7 +225,7 @@ function jobFacts(p,d){
  add('Where',(p.location||'Place unknown')+(p.mode&&p.mode!=='unknown'?', '+p.mode:''),p.mode==='remote'?'No commute':p.commute==null?'Commute not known':many(p.commute,'minute')+' away')
  return box
 }
-// Where the pay, the drive and the years come from (JOB-31). job_search.py works it out, and says nothing it is not sure of.
+// Where the pay, the drive and the years come from (JOB-32). job_search.py works it out, and says nothing it is not sure of.
 const PAYFROM={site:'the job site’s own pay field',text:'the posting’s text',ai:'the posting’s text, as the older app’s AI read it',yours:'the job as you added it'}
 function sourceLines(o){
  const w=o.sources||{},out=[PAYFROM[w.pay]&&'Pay is from '+PAYFROM[w.pay]+'.',w.drive&&'The drive is to '+w.drive+', from your list of towns.',w.years&&'The years were read from “'+w.years+'”'].filter(Boolean)

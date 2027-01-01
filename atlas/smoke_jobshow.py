@@ -1,4 +1,4 @@
-"""JOB-31 in Chromium: where each fact comes from, the counts that open, and a Today that starts with a job on a phone. Every record is made up."""
+"""JOB-32 in Chromium: where each fact comes from, the counts that open, and a Today that starts with a job on a phone. Every record is made up."""
 import json, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
@@ -71,4 +71,4 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(not errors,f"errors: {errors}")
 
 if problems: raise SystemExit("\n".join(problems))
-print("JOB-31 in the browser: all checks passed")
+print("JOB-32 in the browser: all checks passed")

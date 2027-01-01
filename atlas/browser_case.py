@@ -114,7 +114,7 @@ def sign_out(page):
     page.click("#disconnect")
 
 def unfold(page):
-    """Open what a narrow Today holds behind one button (JOB-31): the counts, the limits and what to do next. It stays open until signing out."""
+    """Open what a narrow Today holds behind one button (JOB-32): the counts, the limits and what to do next. It stays open until signing out."""
     page.evaluate("()=>{jobs.peek=true;document.querySelector('#jobday .jobpeek')?.setAttribute('aria-expanded','true')}")
 
 def all_jobs(page):

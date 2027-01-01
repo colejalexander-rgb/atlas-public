@@ -78,7 +78,7 @@ def due(day:date,authorization:str|None=Header(None)):
         return dict(held=c.execute("SELECT EXISTS(SELECT 1 FROM job_postings)").fetchone()[0]==1,due=found)
 
 def sources(c,id,row,text,rated,local,p):
-    """Where the pay, the drive and the years on the open job come from (JOB-31). What is not known for sure is not said."""
+    """Where the pay, the drive and the years on the open job come from (JOB-32). What is not known for sure is not said."""
     rated,local = rated or {},local or {}
     figures = lambda *n,of=rated:any(of.get(k) for k in n)
     site = figures("salary_min","salary_max",of=row)

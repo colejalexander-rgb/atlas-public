@@ -15,7 +15,7 @@ from job_records import Moment
 from job_store import SENT, lead, words_of
 
 router = APIRouter(prefix="/v1/job-search")
-ASIDE = 200      # left-out jobs listed under "worth a look" (JOB-31)
+ASIDE = 200      # left-out jobs listed under "worth a look" (JOB-32)
 PAGE,LEARNS,QUIET,SOON,SAME_WORK = 25,90,7,7,3        # picks read at a time, days a reason counts, days without an answer, days ahead, refusals of one kind
 OPEN = SENT[:4]
 ANSWERS = ("recruiter_screen","interview","offer","rejected")     # as in JOB-01
@@ -115,7 +115,7 @@ def standings(c,every,day,since):
         step = next_day(row["next_action_at"]); talk,accepted = about_step(row["id"],row["next_action"],row["next_action_at"])
         a = dict(id=p["id"],title=p["title"],company=p["company"],status=row["status"],next_action=row["next_action"],next_day=step and step.isoformat(),days=(step-day).days if step else None,silent=0,quiet=False,
             talk=talk,accepted=accepted)
-        # The names for the follow-up note, as the application's page fills them in (JOB-31).
+        # The names for the follow-up note, as the application's page fills them in (JOB-32).
         copy = job_apply.copy_of(c,row) or {}
         a["fill"] = dict(title=copy.get("title") or p["title"],company=copy.get("company") or p["company"],applied_at=row["applied_at"])
         if row["status"] in ("shortlisted","ready_to_apply"): saved.append(a)
