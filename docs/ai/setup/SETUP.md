@@ -1,6 +1,6 @@
 # Run Atlas on a Linux computer
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 **Not part of the current plan.** Atlas runs on the Windows desktop, and [HOME.md](../../human/HOME.md) is the order to follow there. This guide keeps a move to another computer possible. Never run its installer on the desktop.
 
@@ -324,6 +324,36 @@ Then let Atlas show the backup age: repeat the reporter's `--units` command from
 - It cannot tell a second partition on the server's own disk from a separate drive. Check with `lsblk`.
 - To use the data: `sudo python3 linux/backup.py restore NEW_FILE`. Every sign-in in that file is signed out on purpose, so issue new ones. Included folders are written to `NEW_FILE-folders`. Copy them back with the app stopped, with `cp -a` so that the owners stay, for example `sudo cp -a NEW_FILE-folders/homeassistant/. /srv/ha-config/`. Restore to a Linux disk.
 - Once a month do "Restore without the server" again, with the password from your password manager. It proves that you could recover.
+
+### Hourly copies in Google Drive
+
+For a server that stays on while the desktop is off ([SAFE-04](../specs/SAFE-04.md)). **These copies are not encrypted.** Anyone who gets into that Google account can read everything Atlas holds.
+
+It needs your own Google client, made as in [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive), step 3.
+
+1. On the server, in Atlas's folder: `sudo apt install -y rclone`. Ubuntu's 1.60.1 is old, and the tests pass with it.
+2. **Sign in**, from the computer with the browser. Put the server's name for SERVER and Atlas's folder for FOLDER:
+
+        ssh -t -L 53682:127.0.0.1:53682 SERVER "cd FOLDER && sudo python3 install/drive_copy.py connect"
+
+   Type the client ID and secret, then open the address it prints and allow it. It must end with `"ok": true`, and says so when the Drive API is off or the app is still in testing.
+3. **One copy by hand,** on the server. The last line must say `"matches": true`.
+
+        sudo python3 install/desktop_backup.py run /srv/atlas-backup
+        sudo python3 install/drive_copy.py run /srv/atlas-backup
+        sudo python3 install/drive_copy.py drill
+
+4. **Every hour,** once this server holds the live Atlas: a copy is made and sent each hour, and the newest is downloaded and restored as a test each day.
+
+        sudo python3 install/drive_copy.py units /etc/systemd/system --copies /srv/atlas-backup
+        sudo systemctl daemon-reload
+        sudo systemctl enable --now atlas-drive-copy.timer atlas-drive-drill.timer
+
+5. **On Status:** do step 13 without `--no-backup`. It then shows a copy over 3 hours old or a restore test that failed.
+
+`sudo python3 install/drive_copy.py status` lists the copies. `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. When the sign-in ends, run step 2 again: it asks for nothing. To bring a copy back, `sudo python3 install/drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
+
+To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs).
 
 ## 13. Show the server's status in Atlas
 

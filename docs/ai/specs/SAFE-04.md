@@ -1,0 +1,30 @@
+# Hourly copies from a Linux server to Google Drive
+
+*Last edited 1 January 2027.*
+
+*State: off. Waits for the owner to sign in at Google on the server.*
+
+## SAFE-04 v1
+
+1 January 2027. Requested by the owner: the server that takes over Atlas sends its backup straight to Google Drive, because the desktop is often off. Encryption stays aside by the owner's choice. Refines C8 and SAFE-01. Owner acceptance is pending.
+
+**Outcome.** Every hour a copy of Atlas reaches Google Drive and is compared with what Google says it holds. Every day the newest is downloaded and restored as a test. Status shows both.
+
+**Starting point.** Code: 91fa9e6f9d48. desktop_backup.py makes copies on Windows and Linux. Only Windows has a way to Google.
+
+**Reuse.** rclone for the sending, desktop_backup.py for the copies, their keeping rules and the restore test, linux/reporter.py for Status. The sign-in is a small loopback OAuth flow of its own, because rclone hides whether a sign-in ends by itself.
+
+**Affected files.** New: install/drive_copy.py and its test. Changed: linux/reporter.py, home/monitoring/drive_watch.gs, SETUP.md.
+
+**Exclusions.** No change to Atlas or its page, no encryption, no new Python dependency, nothing set up by an update.
+
+1. DRIVE-1. A copy counts only when Google lists both its files with the size and MD5 sum of the files here. A copy changed since it was made is not sent.
+2. DRIVE-2. Seven days and four weeks stay. Only files with Atlas's names are ever removed, for good. A copy under three quarters of the largest there removes nothing and counts as a failure.
+3. DRIVE-3. The daily test downloads the newest copy and restores it to a temporary place.
+4. DRIVE-4. Status gets dates and results only. A copy over 3 hours old or a test that failed or is over 3 days old shows as a problem.
+5. DRIVE-5. The sign-in asks only for files that the client made. Client and token are in a file only root reads, and are never printed. Signing in again uses the same client.
+6. DRIVE-6. The sign-in says plainly when the Drive API is off, and when the sign-in would end by itself.
+
+**What is not proven.** Nothing has run against a real Google account. The keeping of copies, the comparison and the restore are tested with rclone 1.60.1 on a folder, the sign-in against a pretend Google.
+
+**Rollback target.** `systemctl disable --now` both timers. The copies in Google stay.

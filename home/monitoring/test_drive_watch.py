@@ -14,7 +14,8 @@ const pair=(stamp,hoursAgo,bytes)=>[file('atlas-'+stamp+'.db',hoursAgo,bytes),fi
 const props={getProperty:k=>k in store?store[k]:null,setProperty:(k,v)=>{store[k]=v},deleteProperty:k=>{delete store[k]},deleteAllProperties:()=>{store={}}};
 let shared=[];
 const folder=(who,list)=>({getOwner:owner(who),getFiles:()=>iter(list)});
-const world={DriveApp:{getFoldersByName:()=>{if(broken)throw Error('Drive');return iter([...shared,folder('owner@example.com',files)])}},
+let linux=[];
+const world={DriveApp:{getFoldersByName:n=>{if(broken)throw Error('Drive');return iter(n==='AtlasCopies'?[folder('owner@example.com',linux)]:[...shared,folder('owner@example.com',files)])}},
   PropertiesService:{getScriptProperties:()=>props},MailApp:{sendEmail:(to,subject,body)=>mail.push({to,subject,body})},
   Session:{getEffectiveUser:()=>({getEmail:()=>'owner@example.com'})},
   ScriptApp:{getProjectTriggers:()=>triggers.slice(),deleteTrigger:t=>triggers.splice(triggers.indexOf(t),1),
@@ -37,6 +38,8 @@ class Watch(unittest.TestCase):
     def test_a_new_problem_after_a_good_day_is_told_again(self):
         self.js("""store.heard=String(now); files=pair('20270101-030000',90,1000); world.check(); files=pair('20270110-030000',1,1000); world.check();
             files=pair('20270101-030000',90,1000); world.check(); assert.equal(mail.length,2)""")
+    def test_the_newest_copy_counts_from_either_folder(self):
+        self.js("""store.heard=String(now); files=pair('20270101-030000',90,1000); linux=pair('20270110-170000',1,1000); world.check(); assert.equal(mail.length,0)""")
     def test_half_a_copy_or_a_deleted_one_does_not_count(self):
         self.js("""files=[pair('20270110-030000',1,1000)[0],file('atlas-20270109-030000.db',1,9,true),file('atlas-20270109-030000.json',1,9,true),file('notes.db',1,5)];
             world.check(); assert.equal(mail.length,1); assert.match(mail[0].body,/no finished Atlas backup/)""")

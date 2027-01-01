@@ -76,7 +76,7 @@ def backup(path):
     r = s["restore"] or {}
     good = r.get("result")=="success"
     # Dates and results only. The error text can name private paths, so it stays on this host.
-    return dict(result=s["last_attempt"],completed_at=s["last_success_at"],target_hours=48,restore_verified=good,restore_at=r["at"] if good else None)
+    return dict(result=s["last_attempt"],completed_at=s["last_success_at"],target_hours=s.get("target_hours",48),restore_verified=good,restore_at=r["at"] if good else None)
 
 def reading(a):
     root = Path(a.root)

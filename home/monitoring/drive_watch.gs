@@ -13,7 +13,8 @@
 // 5. Choose trial and press Run. A second email, marked as a test, shows that a warning would reach you.
 // To stop, delete the project there. SAFE-03 in docs/ai/specs says what it cannot tell.
 
-var FOLDER = 'AtlasBackup';   // the folder Google Drive for desktop uploads
+// AtlasBackup is what Google Drive for desktop uploads from Windows, AtlasCopies what a Linux computer sends (SAFE-04).
+var FOLDERS = ['AtlasBackup', 'AtlasCopies'];
 var MAX_HOURS = 48;
 var SHRUNK = 0.75;            // a newest copy below this share of the last good one is told
 var AGAIN_DAYS = 7;           // one email, and another only after this long
@@ -25,7 +26,7 @@ function setUp() {
   PropertiesService.getScriptProperties().deleteAllProperties();
   var found = newest();
   send('watching', found ? 'Watching. The newest copy is ' + found.name + ', uploaded ' + age(found) + ' hours ago, '
-    + found.bytes + ' bytes. You will get an email if something is wrong, and one a month to say it still watches.' : 'Set up, but no finished copy was found in ' + FOLDER + '.');
+    + found.bytes + ' bytes. You will get an email if something is wrong, and one a month to say it still watches.' : 'Set up, but no finished copy was found in ' + FOLDERS.join(' or ') + '.');
   check();
 }
 
@@ -68,9 +69,13 @@ function mine(item) {
 
 // The latest uploaded atlas-DATE.db that has its .json beside it. Atlas writes the .json last.
 function newest() {
-  var folders = DriveApp.getFoldersByName(FOLDER), best = null;
-  while (folders.hasNext()) {
-    var folder = folders.next();
+  var folders = [], best = null;
+  FOLDERS.forEach(function (name) {
+    var named = DriveApp.getFoldersByName(name);
+    while (named.hasNext()) folders.push(named.next());
+  });
+  for (var i = 0; i < folders.length; i++) {
+    var folder = folders[i];
     if (!mine(folder)) continue;
     var files = folder.getFiles(), all = {};
     while (files.hasNext()) {
