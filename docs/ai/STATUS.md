@@ -46,6 +46,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-28](specs/JOB-28.md) | Workday employers, asked for at a job search service | off | A yes to pay for the service, which the owner has not given |
 | [JOB-29](specs/JOB-29.md) | Employers' own careers sites | development | The independent review, the update and the sites on the owner's list |
 | [JOB-30](specs/JOB-30.md) | A score that means the chance of being hired, and how it is calculated | development | The independent review and the update |
+| [JOB-31](specs/JOB-31.md) | Where each fact comes from, and a Today that starts with a job on a phone | development | The independent review and the update |
 
 ## Finance
 

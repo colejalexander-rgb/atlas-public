@@ -113,6 +113,10 @@ def sign_out(page):
     if not page.locator("#disconnect").is_visible(): page.click("#menu")
     page.click("#disconnect")
 
+def unfold(page):
+    """Open what a narrow Today holds behind one button (JOB-31): the counts, the limits and what to do next. It stays open until signing out."""
+    page.evaluate("()=>{jobs.peek=true;document.querySelector('#jobday .jobpeek')?.setAttribute('aria-expanded','true')}")
+
 def all_jobs(page):
     """Job Search's list of every posting. It opens on Today once it holds any."""
     page.locator(".jobviews").get_by_text("All jobs",exact=True).click()

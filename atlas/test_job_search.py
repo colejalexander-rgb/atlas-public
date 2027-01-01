@@ -50,6 +50,19 @@ class Kept(ApiCase):
             for p in every: self.assertEqual(p,job_list.listed(c,p["id"])); self.assertNotIn("pay",p)
             plan = " ".join(r[3] for r in c.execute("EXPLAIN QUERY PLAN "+job_list.SHOWN+" WHERE p.id IN (SELECT value FROM json_each(?))",(json.dumps([k(1)]),)) if "json_each" not in r[3]); self.assertNotIn("SCAN",plan)
         rows = {p["id"]:p for p in self.ok("owner","job-search/find",weak=True)["rows"]}; self.assertEqual("from $41,600 a year, worked out from hourly pay",rows[k(6)]["pay"]); self.assertFalse(set(job_list.RAW)&set(rows[k(6)]))
+    def test_where_the_facts_come_from(self):
+        """SHOW-1. Pay, drive and years each say where they come from, and nothing when it is not sure."""
+        pay = dict(salary_min=None)
+        self.send(dict(postings=[one(1,company="A"),one(2,company="B",**pay,description="Pay is $52,000 to $60,000 a year. Requires 3 years of experience in a greenhouse.",location="Exampleton"),
+                one(3,company="C",**pay),one(4,company="D",**pay),one(5,company="E",**pay,description=None),one(6,company="F")],
+            ratings=[rated(1),rated(2,sal_min=52000,sal_source="$52,000 to $60,000",yoe=3,commute_min=20,work_mode="onsite"),rated(3,sal_min=52000,sal_source="AI reading"),
+                rated(4,sal_min=52000,sal_source="words that are not in the posting",commute_min=999,work_mode="onsite",yoe=7),rated(6)])); self.finish()
+        self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
+        with storage.db() as c: c.execute("INSERT INTO job_own VALUES(?,?,0)",(f"{6:012x}",T3))
+        said = {n:self.get("owner",f"job-search/postings/{n:012x}")["sources"] for n in range(1,7)}
+        self.assertEqual(["site","text","ai",None,None,"yours"],[said[n]["pay"] for n in range(1,7)])
+        self.assertEqual(("Exampleton","Requires 3 years of experience in a greenhouse."),(said[2]["drive"],said[2]["years"]))
+        self.assertEqual((None,None),(said[4]["drive"],said[4]["years"]))
     def test_what_is_due_for_today(self):
         """ORB-5: late and coming steps by the owner's own date. No ended application, no date that is none, and nobody else's."""
         self.assertEqual(dict(held=False,due=[]),self.get("owner","job-search/due?day=2027-01-04"))

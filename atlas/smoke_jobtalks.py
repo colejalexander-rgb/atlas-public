@@ -3,7 +3,7 @@ import contextlib, io, json, os, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import job_records, ledger_import, ledger_settings, test_job_search as kept
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in, unfold
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as folder, server(folder) as url, browser() a
     def go(n): page.evaluate(f"openApply('{id(n)}')"); comes(lambda:page.evaluate("applying.data?.id"),id(n))
     s = kept.own(); s["titles"].update(exclude=[],exclude_unless_in_lane=[]); call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(s))
     call(url,"job-search/import",request_id="i1",import_id="a",as_of=at(0),parts=1,counts={k:len(v) for k,v in RECORDS.items()}); call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a")
-    sign_in(page,url); section(page,"Apps"); comes(lambda:press("Applied").count() or box.locator(".jobviews").count(),1); go(1); says("Did they answer?")
+    sign_in(page,url); section(page,"Apps"); unfold(page); comes(lambda:press("Applied").count() or box.locator(".jobviews").count(),1); go(1); says("Did they answer?")
     # TALK-1 to 3. An interview, typed, kept through a reading, lost once and counted once.
     press("Add an interview").click(); expect(active()=="INPUT","TALK-12 the focus on the form: "+active()); press("Save").click(); says("Put in the day first."); field("Day").fill(day(1)); field("Time, on your clock").fill("10:00"); field("How many minutes").fill("x"); press("Save").click(); says("Minutes are a whole number"); field("How many minutes").fill("45"); field("With whom").fill("Ms Fern")
     call(url,"job-search/decide",request_id="n",posting=id(1),version=read(1)["version"],change=json.dumps(dict(note="Seen",day=now.strftime("%Y-%m-%d")))); field("With whom").focus(); page.evaluate("loadApply()"); comes(lambda:"Seen" in page.evaluate("applying.data.decision.notes||''"),True); expect(page.evaluate("document.activeElement.value")=="Ms Fern","TALK-12 a reading takes the typing or the focus"); field("Your notes").fill(EVIL); every("form")

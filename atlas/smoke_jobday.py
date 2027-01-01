@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, all_jobs, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, all_jobs, browser, comes, looks, picture, section, server, sideways, sign_in, unfold
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -37,10 +37,10 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # DAY-10. Nothing brought over yet: only the list's own words, and no empty pages.
     sign_in(page,url); section(page,"Apps"); page.locator("#hunt").get_by_text("Atlas holds no Job Search records yet",exact=False).wait_for(); expect(comes(lambda:box.locator("button").all_inner_texts(),["All jobs","Settings"])==["All jobs","Settings"],"DAY-10 pages without a record")
     call(url,"job-search/import",request_id="i1",import_id="a",as_of=at(0),parts=1,counts={k:len(v) for k,v in RECORDS.items()}); call(url,"job-search/import/part",request_id="i2",import_id="a",part=1,records=json.dumps(RECORDS)); call(url,"job-search/import/finish",request_id="i3",import_id="a")
-    page.click("#disconnect"); sign_in(page,url); section(page,"Apps"); says("9 jobs worth your time"); says("So the picks do not know your lowest pay or your years."); expect(not page.locator("#hunt").is_visible(),"the list shows under Today")
+    page.click("#disconnect"); sign_in(page,url); section(page,"Apps"); unfold(page); says("9 jobs worth your time"); says("So the picks do not know your lowest pay or your years."); expect(not page.locator("#hunt").is_visible(),"the list shows under Today")
     given = kept.own(); given["pay"]["floor"] = 40000; given["titles"].update(exclude=[],exclude_unless_in_lane=[]); call(url,"job-search/settings",request_id="s",revision=0,settings=json.dumps(given)); section(page,"Status"); section(page,"Apps"); comes(lambda:"So the picks do not know" in text(),False); expect("So the picks do not know" not in text(),"DAY-10 the settings arrived")
     # Today: the counts, the picks and the next steps in order.
-    expect(box.locator(".jobway div").evaluate_all("l=>l.map(n=>n.lastChild.textContent)")==["18","9","6","3","1"],f"DAY-7 the counts: {box.locator('.jobway').inner_text()}")
+    expect(box.locator(".jobway button").evaluate_all("l=>l.map(n=>n.lastChild.textContent)")==["18","9","6","3","1"],f"DAY-7 the counts: {box.locator('.jobway').inner_text()}")
     card = lambda name:box.locator(".day-card",has=page.get_by_role("heading",name=name,exact=True)); rows = box.locator(".jobline-pick"); expect(rows.count()==9 and "Greenhouse Coordinator" in rows.first.inner_text() and rows.first.inner_text().split("\n")[0]=="93" and rows.first.inner_text().endswith("new"),"DAY-1 the picks: "+text())
     steps = [r.split("\n") for r in card("What to do next").locator(".day-row").all_inner_texts()]; expect([s[0] for s in steps]==["Send the form","Answer the offer","Ask how it stands","Prepare for the interview","Follow up"] and steps[0][-1]=="2 days late","DAY-6 the next steps: "+str(steps)); every("today")
     # DAY-3. One job, beside what Atlas knows of the owner. The whole posting on demand.

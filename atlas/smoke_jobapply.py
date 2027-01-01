@@ -2,7 +2,7 @@
 import json, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in, unfold
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     press("Change its stage or next step").click(); hunt = page.locator("#hunt"); hunt.get_by_role("button",name="Back to Today",exact=True).wait_for(); hunt.get_by_role("button",name="Your application").click(); comes(title,"Your application: Seed Packer 1"); press("Back").click(); hunt.get_by_role("button",name="Back to Today",exact=True).click()
     comes(lambda:"Seed Packer 1" not in title(),True); expect(page.evaluate("jobs.view")=="decide","the way back goes round")
     # The quiet application on Today leads here, and one from before has no copy.
-    page.locator(".jobviews button",has_text="Today").click(); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time")
+    page.locator(".jobviews button",has_text="Today").click(); unfold(page); box.locator(".day-row",has_text="Ask how it stands").click(); says("The posting was not kept on the day you applied"); press("Back").click(); says("worth your time")
     # APPLY-8. A hostile posting is text, and long words fit.
     box.locator(".jobline-pick",has_text="onerror").click(); press("Get ready to apply").click(); says("not a safe web link"); expect(title()=="Apply: "+EVIL and not page.evaluate("window.ran") and not box.locator("img").count(),"APPLY-8 a hostile title"); every("hostile")
     # The posting page leads here and back.

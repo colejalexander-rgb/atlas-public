@@ -36,6 +36,7 @@ class Day(ApiCase):
         pay = lambda n,high:fit(n,90-n,sal_max=high)
         self.hold(postings=[p|dict(salary_min=None) for p in many(*range(1,8))],ratings=[pay(1,52000),pay(2,51000),pay(3,52001),pay(4,None),pay(5,25),pay(6,26),pay(7,52000)])
         self.decide(1,status="passed",reasons=["pay"]); d = self.day(); self.assertEqual(([3,4,6],dict(pay=3)),(self.picks(),d["left_out"])); self.assertEqual(6,d["way"]["worth"])
+        self.assertEqual([(2,"pay"),(5,"pay"),(7,"pay")],sorted((int(a["id"],16),a["why"]) for a in d["aside"]),"SHOW-2: the jobs behind the count"); self.assertEqual({"id","title","company","why"},set(d["aside"][0]))
         self.assertEqual(7,self.ok("owner","job-search/find")["found"],"They stay in the list")
         self.undo(1); self.assertEqual({},self.day()["left_out"])
         self.hold(passes=[refusal(1,job_id=id(9),reasons='["pay"]',created_at="2026-09-01T10:00:00+00:00")],postings=[one(9,company="Old")],ratings=[pay(9,90000)]); self.assertEqual({},self.day()["left_out"],"After 90 days it no longer counts")
@@ -70,6 +71,8 @@ class Day(ApiCase):
         self.assertEqual((8,True,6,False,False),(by[1]["silent"],by[1]["quiet"],by[2]["silent"],by[2]["quiet"],by[7]["quiet"]))
         self.assertEqual([("late",6),("offer",5),("today",8),("quiet",1),("soon",3)],[(s["kind"],int(s["id"],16)) for s in d["steps"]])
         self.assertEqual(dict(found=11,worth=0,applied=8,answered=3,offers=1),d["way"])
+        self.assertEqual(({3,4,5},{5}),({n for n,a in by.items() if a["answered"]},{n for n,a in by.items() if a["offer"]}),"SHOW-2: the applications behind each count"); self.assertFalse(any("fill" in a for a in d["applications"]))
+        fill = {int(s["id"],16):s["fill"] for s in d["steps"] if "fill" in s}; self.assertEqual({1},set(fill),"SHOW-4: only a follow-up with no other step"); self.assertEqual(dict(title="Seed Packer",company="Garden 1",applied_at=at(20)),fill[1]); self.assertIn("{title}",d["note"])
         # A change made in Atlas has its own day, and one that was undone is not a stage.
         self.decide(2,status="recruiter_screen"); self.decide(2,status="interview"); self.undo(2)
         self.assertEqual([("applied",True),("recruiter_screen",True)],[(e["status"],e["sure"]) for e in next(a for a in self.day()["applications"] if a["id"]==id(2))["events"]])
