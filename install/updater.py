@@ -32,7 +32,8 @@ ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and l
 # The trial gets these as they are installed, because a start may clear rows by them. Without passkeys it ends every saved sign-in.
 # No key and no switch for a timed job: a trial must hold no secret and look for no work.
 NEEDED = ("ATLAS_PASSKEYS","ATLAS_TS_HOST","ATLAS_PRACTICE")
-SETTINGS = re.compile(r"(atlas/)?((docker-)?compose[^/]*\.ya?ml|\.env)|atlas/Dockerfile",re.I)
+# The one file of settings that may not arrive by itself: it would replace the owner's own, with the owner token in it.
+SETTINGS = re.compile(r"(atlas/)?\.env",re.I)
 def program(path):
     """Whether this runs on the computer, or Python there would load it in place of what does: anything in atlas/ with the name of
     one of these programs or of a module of Python's own. Windows does not tell big letters from small ones."""
@@ -163,6 +164,10 @@ class Atlas:
         """From a copy of the checkout, so that nothing on this computer changes before the new version has proved itself."""
         with tempfile.TemporaryDirectory(prefix="atlas-next-") as d:
             copy = Code(d); copy.git("init","--quiet"); copy.git("fetch","--quiet","--no-tags",str(self.code.root),"refs/remotes/origin/main"); copy.git("checkout","--quiet","--detach",sha)
+            env = self.code.root/"atlas/.env"
+            if env.exists():      # new Compose settings must read with the owner's own before anything stops. Docker's words can quote .env, so they are not kept
+                try: docker("compose","-p",self.project,"--env-file",str(env),"config","--quiet",cwd=Path(d)/"atlas")
+                except RuntimeError: raise RuntimeError("The new Compose settings do not fit the settings file of this computer") from None
             docker("build","--quiet","--label","atlas.commit="+sha,"-f",str(Path(d)/"atlas/Dockerfile"),"-t",self.tag("next"),d,wait=1800)
     def settings(self):
         """Those of NEEDED that are set, worked out by Docker as for the start itself."""
@@ -286,8 +291,8 @@ class Turn:
         answer = lambda:self.tell("idle",press["asked"]) if press else None
         if self.trouble in ("changed","line","image") or self.head==self.new or self.checks=="failed": answer(); return
         if self.checks!="passed": return      # a press waits for the checks until it lapses
-        # Any press covers a change to the data, which often shows only in the trial. The other holds are known before, so those need a yes that names them.
-        accepted = {"data",*(press["accept"] if press["commit"]==self.new else ())} if press else set()
+        # What waits for a yes needs one that names it. A change to stored data that removes nothing is no such thing.
+        accepted = set(press["accept"]) if press and press["commit"]==self.new else set()
         if set(self.holding)-accepted: answer(); return
         if press and not said["free"]: return      # it waits for what runs. A trial on a copy of unfinished work would say little
         if not press:
@@ -310,7 +315,7 @@ class Turn:
         with contextlib.suppress(Failed): self.tell("idle",press and press["asked"])
     def ready(self): return self.state.get("prepared")==self.new and self.atlas.label("next")==self.new
     def prepare(self):
-        """Everything that can go wrong while the old version still runs. Gives whether the start changes the data."""
+        """Everything that can go wrong while the old version still runs. Gives whether the start removes stored data."""
         self.tell("preparing"); self.log("Preparing "+self.new[:12]); self.backup()
         try: given = self.atlas.settings()      # a fault here says nothing about the new version
         except (RuntimeError,OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as e: raise Failed("computer",f"The settings could not be read: {type(e).__name__} {str(e)[-200:]}")
@@ -320,8 +325,11 @@ class Turn:
         except (RuntimeError,OSError,ValueError,IndexError,subprocess.SubprocessError) as e: raise Failed("trial",str(e)[-300:])
         changes = bool(found["shape"] or found["tables"])
         if changes: self.log("Its start changes the data: "+(", ".join(found["tables"]) or "the shape of a table"))
-        self.state.put(prepared=self.new,data=[self.new] if changes else [],tables=[t for t in found["tables"] if re.fullmatch(r"\w{1,80}",t)][:50])
-        return changes
+        # A trial that does not say what it removed is taken to have removed something.
+        removes = bool(found.get("removed",changes))
+        if removes: self.log("Its start removes stored data: "+(", ".join(found.get("removed") or found["tables"]) or "the shape of a table"))
+        self.state.put(prepared=self.new,data=[self.new] if removes else [],found=dict(commit=self.new,tables=[t for t in found["tables"] if re.fullmatch(r"\w{1,80}",t)][:50]) if changes else None)
+        return removes
     def backup(self):
         try: desktop_backup.run(self.a.backup)
         except Exception as e: raise Failed("backup",f"{type(e).__name__}: {str(e)[:200]}")
@@ -394,7 +402,8 @@ class Turn:
         return False
     def finish(self,outcome,commit,why=None,detail="",final=False):
         # Beside last and not in it, or an older updater would send it on to an older Atlas.
-        changed = dict(commit=commit,tables=self.state.get("tables",[])) if outcome=="updated" and commit in self.state.get("data",[]) else None
+        found = self.state.get("found")
+        changed = found if outcome=="updated" and found and found["commit"]==commit else None
         self.state.put(other=False,changed=changed,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
 

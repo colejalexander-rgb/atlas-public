@@ -24,6 +24,8 @@ class Real(unittest.TestCase):
         d = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(d.cleanup); d = Path(d.name)
         self.main,self.here,self.home,self.copies = d/"main",d/"here",d/"home",d/"copies"; self.home.mkdir()
         git(here,"clone","-q","--no-hardlinks",str(here.parent),str(self.main)); git(self.main,"checkout","-q","-B","main")
+        if self._testMethodName=="test_from_the_version_before":      # the rehearsal starts on the version that main had
+            self.target = git(self.main,"rev-parse","HEAD"); git(self.main,"checkout","-q","-B","main",os.environ["ATLAS_TEST_FROM"])
         if base := os.environ.get("ATLAS_TEST_BASE"):      # where this computer's builds reach no package index: an image that has them
             f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir -r requirements.txt","true"))
         self.commit("A made-up start")
@@ -56,6 +58,17 @@ class Real(unittest.TestCase):
     def signed_in(self,*new):
         """How many devices are signed in, after adding these."""
         return int(self.compose("exec","-T","atlas","python","-c","import sqlite3,sys,time;from settings import database;c=sqlite3.connect(database());[c.execute('INSERT INTO passkey_sessions VALUES(?,?,?)',(n,n,time.time()+9999)) for n in sys.argv[1:]];c.commit();print(c.execute('SELECT count(*) FROM passkey_sessions').fetchone()[0])",*new))
+    @unittest.skipUnless(os.environ.get("ATLAS_TEST_FROM"),"needs the commit before this one in ATLAS_TEST_FROM")
+    def test_from_the_version_before(self):
+        """The practice run for this very change: the version before, with made-up records, updated to it."""
+        self.assertEqual(1,self.signed_in("made-up"))
+        git(self.main,"read-tree","-u","--reset",self.target)
+        if base := os.environ.get("ATLAS_TEST_BASE"):
+            f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir -r requirements.txt","true"))
+        new = self.commit("This version"); said = self.press()
+        if said["holds"]: said = self.press(new,said["holds"])      # a version with a program, or one that means to remove something
+        self.assertEqual(("updated",new,new),(said["last"]["outcome"],said["installed"],self.runs()[1]),self.log)
+        self.assertEqual((1,1),(self.shifts(),self.signed_in()))
     def test_the_whole_way(self):
         self.assertEqual(1,self.signed_in("made-up"))      # a saved sign-in is no reason to wait, and it outlives the update
         # Nobody asked, so nothing changes. Then a press.

@@ -107,9 +107,11 @@ class Updates(ApiCase):
     def test_an_automatic_try_that_fails_does_not_use_up_a_press(self):
         self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60; last = dict(outcome="failed",commit=B,why="build",at=alerts.iso(self.clock))
         self.tell(last=last); self.tell(last=last,holds=["settings"],answered=asked); self.assertEqual(asked,self.get("owner","updates")["report"]["again"])
-    def test_a_press_that_failed_after_a_change_to_the_data_asks_for_no_yes(self):
-        self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.clock += 60
+    def test_a_press_that_failed_after_a_yes_to_a_removal_asks_for_no_other(self):
+        self.tell(holds=["data"]); self.ok("owner","updates/pull",commit=B,accept=["data"]); asked = self.tell(holds=["data"])["pull"]["asked"]; self.clock += 60
         self.tell(holds=["data"],answered=asked,last=dict(outcome="failed",commit=B,why="backup",at=alerts.iso(self.clock))); self.assertIsNone(self.get("owner","updates")["report"]["again"])
+    def test_a_press_that_finds_a_removal_asks_for_a_yes(self):
+        self.tell(); self.ok("owner","updates/pull"); asked = self.tell()["pull"]["asked"]; self.tell(holds=["data"],answered=asked); self.assertEqual(asked,self.get("owner","updates")["report"]["again"])
     def test_what_an_update_changed_is_kept_as_names_only(self):
         last = dict(outcome="updated",commit=B,why=None,at=alerts.iso(self.clock)); self.tell(last=last); self.assertIsNone(self.get("owner","updates")["report"]["last"]["changed"])
         self.tell(last=dict(last,changed=["task_returns"])); self.assertEqual(["task_returns"],self.get("owner","updates")["report"]["last"]["changed"])
@@ -124,12 +126,12 @@ class Trial(ApiCase):
         import storage
         with patch.object(storage,"_initialized",None), patch.dict("os.environ"): return trial.start(path)
     def test_a_start_of_the_same_version_changes_nothing(self):
-        self.ok("owner","tasks",id="t",title="Sample"); self.assertEqual(dict(shape=False,tables=[]),self.start(self.copy()))
+        self.ok("owner","tasks",id="t",title="Sample"); self.assertEqual(dict(shape=False,tables=[],removed=[]),self.start(self.copy()))
     def test_a_saved_sign_in_is_no_change_while_passkeys_are_on(self):
         self.get("owner","overview"); self.sql("INSERT INTO passkey_sessions VALUES('made-up','made-up',?)",self.clock+3600)
-        self.assertEqual(dict(shape=False,tables=["passkey_sessions"]),self.start(self.copy()),"switched off, the start ends them")
+        self.assertEqual(dict(shape=False,tables=["passkey_sessions"],removed=[]),self.start(self.copy()),"switched off, the start ends them, which loses no record")
         with patch.dict("os.environ",ATLAS_PASSKEYS="on",ATLAS_TS_HOST="made-up.example.ts.net"):
-            self.assertEqual(dict(shape=False,tables=[]),self.start(self.copy()))
+            self.assertEqual(dict(shape=False,tables=[],removed=[]),self.start(self.copy()))
             import gig; real = gig.tables
             with patch.object(gig,"tables",lambda c:(real(c),c.execute("UPDATE gig_settings SET revision=revision+1"),c.execute("DELETE FROM passkey_sessions"))):
                 self.assertEqual(["gig_settings","passkey_sessions"],self.start(self.copy())["tables"],"a real change is still one")
@@ -137,13 +139,23 @@ class Trial(ApiCase):
         import gig
         def more(c): c.execute("CREATE TABLE IF NOT EXISTS made_up(x)")
         def row(c): c.execute("UPDATE gig_settings SET revision=revision+1")
-        for change,expected in ((more,dict(shape=True,tables=["made_up"])),(row,dict(shape=False,tables=["gig_settings"]))):
+        for change,expected in ((more,dict(shape=True,tables=["made_up"],removed=[])),(row,dict(shape=False,tables=["gig_settings"],removed=[]))):
             copy = self.copy(); real = gig.tables
             with patch.object(gig,"tables",lambda c:(real(c),change(c))): self.assertEqual(expected,self.start(copy))
     def test_a_change_made_only_by_the_server_s_start_is_found(self):
         import chat
         self.ok("owner","tasks",id="t",title="Sample"); copy = self.copy()
-        with patch.object(chat,"sweep",lambda:sqlite3.connect(copy,isolation_level=None).execute("UPDATE tasks SET title='x'")): self.assertEqual(dict(shape=False,tables=["tasks"]),self.start(copy))
+        with patch.object(chat,"sweep",lambda:sqlite3.connect(copy,isolation_level=None).execute("UPDATE tasks SET title='x'")): self.assertEqual(dict(shape=False,tables=["tasks"],removed=[]),self.start(copy))
+    def test_what_a_start_removes_is_named(self):
+        import gig
+        self.ok("owner","tasks",id="t",title="Sample"); real = gig.tables
+        for change in ("DELETE FROM tasks","DROP TABLE tasks","ALTER TABLE tasks DROP COLUMN title"):
+            copy = self.copy()
+            with closing(sqlite3.connect(copy)) as c, c:      # a column with an index on it cannot be dropped
+                for name, in c.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='tasks' AND sql IS NOT NULL").fetchall(): c.execute(f"DROP INDEX {name}")
+            with patch.object(gig,"tables",lambda c,change=change:(real(c),c.execute(change))):
+                try: self.assertEqual(["tasks"],self.start(copy)["removed"],change)
+                except sqlite3.OperationalError as e: self.fail(f"{change}: {e}")
     def test_look_counts_records_and_names_none(self):
         found = trial.look(self.copy()); self.assertTrue(found["whole"]); self.assertEqual(0,found["counts"]["gig_shifts"]); self.assertNotIn("job_staged",found["counts"]); self.assertNotIn("identities",found["counts"])
         with closing(sqlite3.connect(self.path+".copy")) as c, c: c.execute("DROP TABLE tasks")

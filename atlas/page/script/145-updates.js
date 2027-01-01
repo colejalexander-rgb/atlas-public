@@ -1,5 +1,5 @@
 // UPDATE-01. Atlas on the newest main. The updater on the computer decides what it installs. This page only asks, and shows what it said.
-const HOLDS={data:'It changes how your records are stored. Going back later than right away would lose what was recorded since.',settings:'It changes how Atlas is set up on the computer.',programs:'It changes programs that run beside Atlas on the computer.'}
+const HOLDS={data:'It would remove stored data. Going back later than right away would lose what was recorded since.',settings:'It would replace the settings file on the computer.',programs:'It changes programs that run beside Atlas on the computer.'}
 const WAITS={agent:'an agent to finish',chat:'a chat answer to finish',bank:'the bank update to finish',jobs:'the job search to finish',auctions:'the auction list to finish',import:'an import to finish',page:'every page of Atlas to be closed or out of view for five minutes',started:'Atlas to have run for five minutes',game:'the game to end',stopped:'work to be allowed again'}
 const RUNNING=['agent','chat','bank','jobs','auctions','import']
 const ENDED={updated:'worked','went-back':'went back',failed:'not installed',stuck:'needs a person'}
@@ -21,8 +21,8 @@ function updateView(d){
   busy?r.step==='switching'?'Atlas restarts now. It is away for about half a minute.':'The new version is being prepared: a backup, the build and a trial on a copy. Atlas keeps running.':'',
   news&&r.checks==='failed'?'GitHub’s checks did not pass on the newest version, so it is not installed.':news&&r.checks!=='passed'?'Only a version whose checks passed is installed.':'',r.trouble?TROUBLE[r.trouble]:''))
  if(news&&r.news.length){const list=el('ul','');list.className='news';list.append(...r.news.map(t=>el('li',t)));if(r.behind>r.news.length)list.append(el('li','and '+(r.behind-r.news.length)+' more'));out.push(list)}
- // A press covers a change to the data, so that is no question any more once it is on its way.
- const open=r.holds.filter(h=>h!=='data'||!d.pull&&!busy)
+ // A yes that a press already carries is no question any more.
+ const open=busy?[]:r.holds.filter(h=>!d.pull?.accept?.includes(h))
  if(news&&open.length)out.push(el('h3',r.again&&!d.pull?'Not installed yet: it needs one more yes':'This one waits for your yes'),...(r.again&&!d.pull?[el('p','You asked for an update at '+moment(r.again)+'. Nothing was installed, because it also needs your yes to this:')]:[]),...open.map(h=>el('p',HOLDS[h])))
  else if(news&&r.again&&!d.pull&&!busy)out.push(el('p','You asked for an update at '+moment(r.again)+'. Nothing was installed, because it needed one more yes. There is a newer version since.'))
  const running=d.waits.filter(w=>RUNNING.includes(w))
@@ -31,7 +31,7 @@ function updateView(d){
   out.push(el('p','You asked for it at '+moment(d.pull.asked)+'.'+(first.length?' It waits for '+allOf(first)+', for up to an hour.':busy?'':' It starts within a minute.')),action('Take it back',()=>{updateNext='pull from main';return api('updates/cancel',{},true)}))
  }else if(news&&!busy&&!barred&&r.checks!=='failed'){
   const holding=r.holds.length>0
-  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first. Atlas is then away for about half a minute, and comes back as it was if the new version does not work. It may change stored data. This page then says so, and going back later would lose what was recorded since.'))
+  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first. Atlas is then away for about half a minute, and comes back as it was if the new version does not work. It may change stored data, and this page then says so. An update that would remove stored data asks you first.'))
  }
  const quiet=d.waits.filter(w=>w!=='page'||!d.pull)
  out.push(item('Automatic updates',auto?'on':'off',auto?'Installs a new version by itself when no page of Atlas is in use and nothing runs, at most once an hour.'+(spent?' It tried this version already, so it waits for the next one or for you.':news&&!barred&&!busy&&!d.pull&&!r.holds.length&&r.checks==='passed'&&quiet.length?' Now it waits for '+allOf(quiet.map(w=>WAITS[w]))+'.':''):'New versions are installed only when you ask.'),flip())
