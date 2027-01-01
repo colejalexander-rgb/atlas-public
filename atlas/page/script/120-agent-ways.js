@@ -186,7 +186,7 @@ function runList(a){
  const top=el('summary',(overview.older_tasks?'Newest runs, ':'Runs, ')+mine.length);top.key=key;box.append(top,...mine.slice(0,20).map(x=>{
   const t=crew.tasks.find(t=>t.id===x.task)
   if(x.verdict)return item('Check of '+(t?.title||x.task)+' · try '+x.number,x.verdict==='approved'?'approved':'sent back',x.evidence,(at(x)?moment(at(x)):'at an unknown time')+(x.real?' · real AI':' · pretend AI'))
-  const from=x.number===t?.attempts&&t?.inputs?.length?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
+  const from=t?.inputs?.length&&(asRead().attempts||[]).findLast(y=>y.task===x.task)===x?'Made from '+t.inputs.map(i=>i.task+' attempt '+i.attempt+(i.current?'':', out of date')).join(', '):''
   const n=item((t?.title||x.task)+' · try '+x.number,x.outcome,x.evidence,(x.recorded_at?moment(x.recorded_at):'at an unknown time')+' · ran on '+(x.provider||'unknown')+(x.verdict?'':x.simulated===0?' · real AI':' · pretend AI')+(x.provider&&x.provider!==a.provider&&x.provider!=='script'?', it prefers '+a.provider:'')+' · model '+(x.model||'unknown')+(asked(x)?', asked for '+asked(x):'')+' · effort '+(x.effort||'unknown')+(x.commit?' · commit '+short(x.commit):''),from)
   if(x.sent_back)n.append(ownerWords(x));if(x.has_result)n.append(resultView(x,isDesign(t)));return n}),...(mine.length>20||overview.older_tasks&&mine.length?[el('p',overview.older_tasks?'Older ones are not listed here.':'And '+(mine.length-20)+' older.')]:mine.length?[]:[el('p','None yet.')]))
  box.open=opened.has(key);box.ontoggle=()=>{if(box.isConnected)box.open?opened.add(key):opened.delete(key)}
