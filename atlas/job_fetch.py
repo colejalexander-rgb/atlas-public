@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
-import core, job_records, job_sources as sources, job_store, word_search as words
+import core, job_records, job_service as service, job_sources as sources, job_store, word_search as words
 from adapters.jobsearch import gate, local, posting
 from adapters.jobsearch import rating as scoring
 from core import Request, Strict, authenticate, digest, fail, mutate, note, store
@@ -57,10 +57,10 @@ def wait(data):
 def planned(searches):
     """[(name shown, site, its settings)] of what one run reads."""
     out = [(f"{e['name']} ({e['ats']})",e["ats"],e) for e in searches["companies"] if e["enabled"] and sources.readable(e)]
-    return out+[(sources.LABELS[n],n,cfg) for n,cfg in searches["remote_boards"].items()]+words.planned(searches)
+    return out+[(sources.LABELS[n],n,cfg) for n,cfg in searches["remote_boards"].items()]+words.planned(searches)+service.planned(searches)
 def gap(site):
     """Seconds between two runs that ask this site."""
-    return words.GAP if site in words.SITES else BOARD_GAP if site in sources.REMOTE_BOARDS else 0
+    return words.GAP if site in words.SITES else service.GAP if site==service.SITE else BOARD_GAP if site in sources.REMOTE_BOARDS else 0
 def board(site,cfg):
     """A name for one company or remote board that stays the same when the lists are saved again."""
     return site if gap(site) else f"{site} {sources.scope(cfg)[1]}"
@@ -77,12 +77,14 @@ def read(site,cfg,web,settings,known,dropped):
     IDs under which jobs that were not read in full are listed already, why the full postings stopped before the end or None)"""
     proves,details = False,{}      # what is asked by words, and a remote board's newest, never show what has closed
     if site in words.SITES: found = words.Found(site,cfg,web,settings["home"]["state"],details)
+    elif site==service.SITE: found = service.Found(cfg,web)
     elif site in sources.REMOTE_BOARDS: found = sources.REMOTE_BOARDS[site](cfg,web)
     else: found,proves,details = sources.COMPANY[sources.kind(cfg)](cfg,web)
     listed,near_ones = set(),[]
     def judge(job):
         place,now = posting.where(job,settings),datetime.fromtimestamp(core.now(),timezone.utc)
         g = gate.gate(job,settings,place,now)
+        if site==service.SITE and g.passed: g.reasons.append(service.START)
         return g,place,None if g.passed or not lists else local.judge(job,place,settings,now)
     lists = not local.problem(settings)      # without the part judge() gives None
     def ordered():
@@ -122,7 +124,8 @@ def read(site,cfg,web,settings,known,dropped):
             if g.passed or near: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False,near)); new.append((job,g,place,near))
             else: out.append(job.id)
         except sources.BAD: bad += 1
-    if site in words.SITES: cut = cut or found.cut
+    if site in words.SITES or site==service.SITE: cut = cut or found.cut
+    if site==service.SITE: cfg["seen"] = found.seen
     return listed,proves and not web.bad and not cut,new,out,left,bad+web.bad,same,cut
 def sound(job,made):
     """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
@@ -298,7 +301,7 @@ def in_turn(sources_planned,asked):
 def reading(once): return once["last"] and dict(once["last"],at=moment(once["at"]))      # what an employer gave when it was last asked (FETCH-14)
 def left_alone(data):
     """The sites that are not to be asked yet. A time further off than any rest comes from a clock that was wrong."""
-    return {k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+(sources.CHECKED if k=="check" else DAY)+AHEAD}
+    return {k for k,t in data.get("later",{}).items() if core.now()<t<=core.now()+(sources.CHECKED if k.startswith("check") else DAY)+AHEAD}
 def not_now(at,tried):
     """Why a Workday employer that was asked at this time is not asked in this run, or None."""
     if 0<=core.now()-at<ONCE: return "asked in the last day"
@@ -307,7 +310,7 @@ def days_read(old,asked):
     """The time of the first reading of each of the last days on which a board was read but not whole, with this one."""
     old = [t for t in old if t<=moment(core.now()+AHEAD)]
     return [*old,*([asked] if asked[:10] not in {t[:10] for t in old} else [])][-ABSENT:]
-NOTES = ("boards","days","later","near_since","read","workday","words")
+NOTES = ("boards","days","later","near_since","read","workday","words","service")
 def remember(c,data):
     """Store the run's notes. rate_found and start write to the same row, so only these."""
     held = state(c)
@@ -340,7 +343,7 @@ def ask_all(web):
         if 0<=core.now()-boards.get(site,0)<gap(site):
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
         once = turns.get(turn(name,cfg),NEVER) if site=="workday" else None
-        if once and (why_not := not_now(once["at"],tried)):
+        if once and "check" not in web.slow and (why_not := not_now(once["at"],tried)):      # behind a check they all say that, not when they would be asked
             results.append(dict(name=name,ok=True,why=why_not,added=0,asked=False,before=reading(once))); continue
         result,stopped = dict(name=name,ok=False,why=None,added=0),False
         if site in words.SITES:      # when each search was last tried, and last answered with nothing left unread
@@ -361,6 +364,7 @@ def ask_all(web):
                 if len(days)==ABSENT: long_ago = days[0]
             with store() as c:
                 n,closed = apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same)
+                if site==service.SITE: data["service"] = dict(at=core.now(),seen=cfg["seen"])      # for the page, also at a run that does not ask it
                 result.update(ok=True,why=cut,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
             if days: data.setdefault("days",{})[key] = days
             elif listed: data.get("days",{}).pop(key,None)      # nothing is open to doubt

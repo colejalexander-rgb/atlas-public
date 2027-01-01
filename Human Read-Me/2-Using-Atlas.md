@@ -1,6 +1,6 @@
 # Using Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 This page says how to open Atlas and what each part of it does. Pictures show made-up data.
 
@@ -58,7 +58,7 @@ Atlas finds jobs, helps you decide and keeps track. You send every application y
 
 **Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check compares words and can miss things, so read every part. Once drafts are on, the agents' loop on your computer fetches the draft you asked for. If it could not reach Claude, the draft keeps waiting and says why. Atlas never sends an application.
 
-Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Employers on Workday refuse Atlas, so your older app still reads those. What you decide in Atlas does not go back to the older app. If both changed, Atlas keeps yours and shows both.
+Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Workday refuses Atlas, so Atlas does not read it. It can read many of those employers at careers sites of their own once you add them under **Settings**, **Employers**, and it can ask Adzuna, a job search service, once you give it a free key. What you decide in Atlas does not go back to the older app. If both changed, Atlas keeps yours and shows both.
 
 ## Finance
 

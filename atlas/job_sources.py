@@ -20,6 +20,7 @@ LONGEST = 45                      # seconds for one request in all
 MOST_SOURCE,MOST_RUN = 150,1000   # requests
 SPARE = 6                         # requests that one full posting of job_sites.py may take
 GAP,SLOW_GAP = 1.0,2.0            # seconds between two requests. Jobicy limits quick ones
+ADZUNA,ADZUNA_GAP = "api.adzuna.com",2.6      # it allows 25 requests a minute (JOB-28)
 # Workday (JOB-07 v4). Every employer there is behind one front door, so all of this is shared between them
 WAITS = (5,10,20,30)              # seconds before the same thing is asked again when Workday names none
 MOST_WAIT = 60                    # a longer named wait is not waited out
@@ -34,6 +35,7 @@ WORKDAY_MOST,WORKDAY_TIME = 600,900      # requests and seconds Workday may take
 SLOWED = "the site asked Atlas to slow down"
 RESTS = "Workday asked Atlas to slow down"      # said of the employers that were not asked because of it
 CHECKS = "Workday checks for automated visitors, so Atlas leaves it alone"
+DENIED = "the site refused Atlas, so Atlas leaves it alone for 30 days"      # an employer's own careers site (JOB-29)
 HTML = 400_000                    # characters of a description that are read
 WORKDAY = r"[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com"
 SLUG = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}"
@@ -48,6 +50,8 @@ class Refused(Trouble):
     """Workday said to slow down and this employer is given up for the run."""
 class Checked(Refused):
     """Workday answered with a check for automated visitors."""
+class Denied(Trouble):
+    """An employer's own site refused Atlas, or answered with a check."""
 class Limit(Trouble):
     """A limit on requests or time is reached."""
 class Late(Limit):
@@ -69,6 +73,7 @@ class Web:
         self.began = time.monotonic()      # with the source in hand
         self.until,self.run,self.source,self.bad,self.last = self.began+seconds,0,0,0,0.0
         self.slow,self.asked = set(slow),{}      # who asked to be left alone, and for how many seconds
+        self.gaps = {}      # the pause a site's robots.txt asks for, by its host
         self.warned,self.line,self.open = False,None,None      # has Workday said to slow down, the connection to it that is kept, and the host that last answered there
         self.share,self.spent,self.resume = 0,0.0,0.0      # Workday's requests and seconds, and when it may be asked again
         self.gave_up,self.named = False,None      # of the source in hand
@@ -107,6 +112,7 @@ class Web:
                 self.asked[limit] = max(wanted,REST); self.slow.add(limit); self.gave_up = True
                 raise Refused(SLOWED)
             self.resume = time.monotonic()+(wanted or WAITS[again])
+        if code in (401,403) and host in self.gaps: raise Denied(DENIED)
         if code in (404,410): raise Gone("there is no such board at this site")
         if 300<=code<400: raise Moved("sent Atlas to another address")
         if code!=200: raise Trouble(f"refused with status {code}")
@@ -118,7 +124,7 @@ class Web:
         if not workday and now-self.began>SLOW: raise Late(LATE)
         if self.source>=MOST_SOURCE: raise Limit("needs more requests than one run allows")
         if self.run>=MOST_RUN: raise Stopped("needs more requests than one run allows")
-        gap = SLOW_GAP if host=="jobicy.com" else WARNED_GAP if workday and self.warned else GAP
+        gap = max(SLOW_GAP if host=="jobicy.com" else ADZUNA_GAP if host==ADZUNA else WARNED_GAP if workday and self.warned else GAP,self.gaps.get(host,0))
         wait = max(0,self.last+gap-now,self.resume-now if workday else 0)
         if now+wait>self.until: raise Stopped("the run took too long")
         if workday and (self.share>=WORKDAY_MOST or self.spent+wait>=WORKDAY_TIME): raise Stopped("Workday employers had used their share of this run")

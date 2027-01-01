@@ -1,6 +1,6 @@
 # Desktop and phone rehearsal
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 The order of work is in [HOME.md](HOME.md). Sections 1 to 7 have the detail for its steps. Sections 8 to 14 each switch on one more thing. The Linux commands keep a move to another computer possible.
 
@@ -185,6 +185,11 @@ Run the commands here in atlas/, with the owner's sign-in in ATLAS_OWNER_TOKEN. 
 3. Switch it on.
 
 Once Atlas runs, the owner can also change the employers and the search words on the page, under **Settings** in Job Search (JOB-20), without a file. **Get the list** there downloads about 35 MB from codeload.github.com, and only when it is pressed (JOB-21). Atlas keeps the result as employers-known.txt beside the database. It is in no backup, and deleting it does no harm.
+
+**Employers Atlas may not read at their own system**, such as those on Workday, can be covered in two ways.
+
+1. Their own careers site (JOB-29). Read the site's terms first, and leave it out if they forbid automated reading. Then under **Settings**, **Employers**, paste the link of that site, or of its feed, and give the employer the same name as on the list, so that one job from two places stays one. Atlas obeys the site's robots.txt and leaves a site that refuses it alone for 30 days.
+2. Adzuna, a job search service (JOB-28). Make a free key of your own at developer.adzuna.com and read its terms. Put `ATLAS_ADZUNA_ID=...` and `ATLAS_ADZUNA_KEY=...` in .env on this PC, never in a chat, and use the same `up` line. Adzuna then sees the names of those employers, the key and the home's internet address. It gives only the start of each posting's text.
 
 In a list, an employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 lost it, so save it again. An employer with its own PeopleSoft search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 

@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from adapters.jobsearch import posting
 import job_sources as sources
-import job_sites      # adds its sites to the sources
+import job_sites,job_careers      # add their sites to the sources
 
 # The older app's stages. Shortlisted is saved, and passed is hidden: the owner decided not to apply.
 STATUSES = ("shortlisted","ready_to_apply","applied","recruiter_screen","interview","offer","rejected","withdrawn","closed","passed")

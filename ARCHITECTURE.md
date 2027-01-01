@@ -1,6 +1,6 @@
 # Architecture and what to simplify next
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off, so nothing essential at home may depend on Atlas. It must be able to move: one database file, settings in place of fixed paths, and pinned images ([what keeps that true](HOME.md#moving-to-another-computer)). [STATUS.md](process/STATUS.md) says which parts are installed. What the installed copy holds is in the private notes.
 
@@ -52,7 +52,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. home/ 
 | Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, income, resale, auctions, chat, chatgpt |
 | Practice and tests | appviews, insights, walkthrough, sample_work, fake_provider, fake_upstream, pretend_openai, acceptance, api_case, browser_case, isolation, old_database |
 
-The job modules use each other in one direction: job_store (tables and rows), job_list (status, rating and pay of each posting), job_decisions (what the owner changes, and undo), then job_search (what the page reads, and settings), job_copy (records of the older app) and job_day (what to do today). Around them are job_records (shape of the records), job_limits, job_apply, job_drafts and claims (drafts for an application), job_me (resume texts and facts), career (the weekly review), job_options, job_talks, job_results, job_add, job_places, job_known and job_search_import (brings the older app's records). job_fetch finds new postings through job_sources, job_sites and word_search, and judges them by the rules in jobs/. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.
+The job modules use each other in one direction: job_store (tables and rows), job_list (status, rating and pay of each posting), job_decisions (what the owner changes, and undo), then job_search (what the page reads, and settings), job_copy (records of the older app) and job_day (what to do today). Around them are job_records (shape of the records), job_limits, job_apply, job_drafts and claims (drafts for an application), job_me (resume texts and facts), career (the weekly review), job_options, job_talks, job_results, job_add, job_places, job_known and job_search_import (brings the older app's records). job_fetch finds new postings through job_sources, job_sites, job_careers (an employer's own site), job_service (a job search service) and word_search, and judges them by the rules in jobs/. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.
 
 **The owner's own records** are in atlas.db, and only the owner's sign-in reads them.
 
@@ -66,7 +66,7 @@ The job modules use each other in one direction: job_store (tables and rows), jo
 | Module | Asks | Kept in |
 |---|---|---|
 | bank.py | SimpleFIN Bridge, every 6 hours | bank.json |
-| job_fetch.py, word_search.py | Job boards. job_known.py gets a list of employers from GitHub when pressed | |
+| job_fetch.py, word_search.py | Job boards and employers' own sites, and a job search service once the owner has a key (job_service.py). job_known.py gets a list of employers from GitHub when pressed | |
 | burble_weather.py, burble_directory.py | Two weather services while viewed, load boards when pressed | |
 | auctions.py | The government's surplus auctions | auctions.json |
 | push.py | Apple's push service | push.json |

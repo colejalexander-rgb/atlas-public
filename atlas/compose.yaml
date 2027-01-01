@@ -12,6 +12,8 @@ services:
       ATLAS_CHAT: ${ATLAS_CHAT:-}   # "on" lets the owner's chat reach ChatGPT, see process/specs/CHAT-01.md
       ATLAS_BURBLE_WEATHER: ${ATLAS_BURBLE_WEATHER:-}   # "on" lets Burble ask two weather services, see HOST.md
       ATLAS_JOB_FETCH: ${ATLAS_JOB_FETCH:-}   # "on" lets Atlas ask job boards for new postings, see HOST.md
+      ATLAS_ADZUNA_ID: ${ATLAS_ADZUNA_ID:-}   # with the key below, lets that fetch ask Adzuna for the employers on Workday, see HOST.md
+      ATLAS_ADZUNA_KEY: ${ATLAS_ADZUNA_KEY:-}
       ATLAS_PRACTICE: ${ATLAS_PRACTICE:-}   # "off" leaves the practice screens and buttons out of the page, see process/specs/PAGE-01.md
       ATLAS_LIVE_STATUS: ${ATLAS_LIVE_STATUS:-${RELAY_LIVE_STATUS:-}}
     volumes: ["state:/state"]
