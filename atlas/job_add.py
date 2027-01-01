@@ -70,8 +70,8 @@ def read(req:Link,authorization:str|None=Header(None)):
     if not (found := at_site(u,searches)): return dict(job=None,why="Atlas cannot read this site. Type what the job says")
     if not job_fetch.allowed(): return dict(job=None,why="Fetching is switched off, so Atlas did not ask the site. Type what the job says")
     site,employer,id = found
-    if not _one.acquire(blocking=False): fail(409,"Atlas is reading another link")
     web = sources.Web(READ,alone)
+    if not _one.acquire(blocking=False): fail(409,"Atlas is reading another link")
     try: jobs,_,_ = sources.COMPANY[site](employer,web)
     except sources.Stopped as error: return dict(job=None,why="The site asked Atlas to wait, so Atlas did not ask it. Type the job in by hand" if str(error)==sources.SLOWED else f"The site could not be read: {error}. Type what the job says")
     except sources.Trouble as error: return dict(job=None,why=f"The site could not be read: {error}. Type what the job says")
