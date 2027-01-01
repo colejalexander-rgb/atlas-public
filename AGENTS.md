@@ -45,7 +45,9 @@ Anyone can read it. No host data, credentials, statements, personal exports, emp
 - Commit with a no-reply address as author and committer, such as `Claude <noreply@anthropic.com>`, never Cole's own.
 - Add the trailers `AI-Provider: NAME` and `AI-Model: NAME` for the actual provider and model, also on conflict resolutions. Mark mixed work `AI-Model: Mixed` and omit what you do not know (LOC-01 in SPEC.md).
 
-**Ask Cole first** about security or permission changes, deploying, spending, deleting data, GitHub settings, sharing something new and sending personal data to an outside service. Do not ask again for work that is already authorized.
+**A merge to main is a deployment.** The installed Atlas updates itself from main without asking Cole, so merge only what may run there now.
+
+**Ask Cole first** about security or permission changes, deploying by hand, spending, deleting data, GitHub settings, sharing something new and sending personal data to an outside service. Do not ask again for work that is already authorized.
 
 **Keep the sandbox local.** No paid fallback, automatic provider calls, deployment or physical controls.
 

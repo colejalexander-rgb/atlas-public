@@ -46,3 +46,17 @@
 1. FRESH-3 and FRESH-4, refined. Any press covers a change to stored data, also when only the trial finds it and when main has moved on since the page was drawn. The page says beside the button that this can happen, and that going back later would lose what was recorded since. Changes to the container settings or to programs on the computer are known before the press, so they are still named first and need a yes for that one commit. Without a press such a version and one that changes stored data still wait.
 2. FRESH-8, refined. After an update that changed stored data the page names the tables, and never a record.
 3. Unchanged: the backup, the trial on a copy, the copy of the database at the switch, the checks afterwards and going back by itself.
+
+## UPDATE-01 v4
+
+1 January 2027. Refines v3. Requested by the owner on 1 January 2027: updates install without asking.
+
+**Outcome.** A version that changes settings or stored data installs like any other. One that removes stored data still asks. Every merge to main is therefore a deployment.
+
+1. FRESH-3, replaced for settings and data. A change to the Compose files or the Dockerfile no longer waits, and neither does a change to stored data that removes nothing. Before anything stops, new Compose settings must read with the installed settings file. A version that brings a file in place of that `.env` still waits.
+2. FRESH-4, refined. The trial also says what a start removed: a table, a column, or rows from a table that does not empty itself by design (PASSING in atlas/trial.py). Such a version waits for a yes that names it, for that one commit. A press alone no longer covers it. A trial that does not say is taken to have removed something.
+3. Programs on the computer wait as before, until they have a way back of their own.
+4. Unchanged: GitHub's checks, no page in view, the fresh backup, the copy of the database at the switch, the checks afterwards and going back by itself.
+5. GitHub's Docker job also rehearses each change: it installs the version before, with made-up records, and updates it.
+
+**Known limits.** The trial lasts two seconds on a copy. It does not see values written over in place, or data that the new version removes later. New Compose settings can give a container access to more of the computer, and nothing but review stands before that.
