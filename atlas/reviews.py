@@ -4,9 +4,9 @@ These apply to tasks that ask for review. Who may review comes from the credenti
 with the review scope cannot also hold task or worker, and the owner decides but does not review.
 """
 from typing import ClassVar, Literal
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import Field
-import briefs, checks, core, rules, screen
+import briefs, checks, core, isolated, rules, screen, workflow
 from core import Hold, Request, Rev, add_columns, fail, match, mutate, stamp, task
 
 router = APIRouter(prefix="/v1/tasks")
@@ -14,7 +14,7 @@ WAIT,LONGEST_WAIT,STOP_AFTER = 30,600,3   # seconds, seconds, failures in a row
 SPLIT = "An identity that can review cannot also record or run work"
 
 def tables(c):
-    add_columns(c,"tasks",needs_review="INTEGER",retry_wait="INTEGER",cleared="INTEGER",ended_reason="TEXT")
+    add_columns(c,"tasks",needs_review="INTEGER",retry_wait="INTEGER",cleared="INTEGER",ended_reason="TEXT",passes_on="INTEGER")
     c.execute("""CREATE TABLE IF NOT EXISTS task_reviews(task TEXT NOT NULL, number INTEGER NOT NULL, reviewer TEXT NOT NULL, verdict TEXT NOT NULL,
         commit_id TEXT, evidence TEXT NOT NULL, at TEXT NOT NULL, epoch REAL NOT NULL, PRIMARY KEY(task,number))""")
     add_columns(c,"task_reviews",agent="TEXT")
@@ -26,6 +26,16 @@ def setup(c,id,needed,wait):
 def separate(scopes):
     if "review" in scopes and {"task","worker"}&set(scopes): fail(422,SPLIT)
 
+def pass_on(c,id):
+    """The owner allowed this one job to count as accepted once its review approves it. Only an approval of a ticket says so (tickets.py), and only for tests that are written before the work (LINE-03)."""
+    c.execute("UPDATE tasks SET passes_on=1 WHERE id=?",(id,))
+def passed_on(c,id,number):
+    """Take that yes. What was typed in by hand has no result, so it still waits for the owner, and so does a change to anything but that one file, whatever the worker said."""
+    t = task(c,id)
+    kept = c.execute("SELECT diff FROM results WHERE task=? AND number=?",(id,number)).fetchone()
+    if not t["passes_on"] or not kept or not (at := isolated.first(t)) or not isolated.alone(kept[0],at): return
+    try: core.take(c,id)
+    except HTTPException: pass      # then the owner decides, as about any other result
 def verdict(c,id,number):
     row = c.execute("SELECT verdict FROM task_reviews WHERE task=? AND number=?",(id,number)).fetchone()
     return row and row[0]
@@ -35,8 +45,8 @@ def returned(c,id):
     return bool(c.execute("SELECT 1 FROM task_returns WHERE task=:t AND number=(SELECT max(number) FROM attempts WHERE task=:t AND outcome NOT IN ('running','paused'))",dict(t=id)).fetchone())
 def details(c,id):
     """What stands between this task and its next step, worked out from the stored attempts and reviews."""
-    needed,wait,cleared,ended,status = c.execute("SELECT needs_review,retry_wait,cleared,ended_reason,status FROM tasks WHERE id=?",(id,)).fetchone()
-    out = dict(needs_review=bool(needed),review=None,failures=0,retry_at=None,held=None,ended_reason=ended,sent_back=returned(c,id))
+    needed,wait,cleared,ended,status,on = c.execute("SELECT needs_review,retry_wait,cleared,ended_reason,status,passes_on FROM tasks WHERE id=?",(id,)).fetchone()
+    out = dict(needs_review=bool(needed),review=None,failures=0,retry_at=None,held=None,ended_reason=ended,sent_back=returned(c,id),passes_on=bool(on))
     if not needed or status=="cancelled": return out
     rows = c.execute("""SELECT a.number,a.outcome,a.recorded_at,CASE WHEN l.id IS NULL THEN 0 ELSE a.duration_ms END,r.verdict,r.epoch FROM attempts a
         LEFT JOIN worker_leases l ON l.task=a.task AND l.attempt=a.number   -- a typed-in attempt is recorded when it ends, and its duration is only a claim
@@ -86,6 +96,7 @@ def review(id:str,req:Review,authorization:str|None=Header(None)):
         c.execute("INSERT INTO task_reviews(task,number,reviewer,verdict,commit_id,evidence,at,epoch,agent) VALUES(?,?,?,?,?,?,?,?,?)",(id,req.number,actor,req.verdict,req.commit,req.evidence,stamp(),core.now(),req.agent))
         # Asking for changes sends the task back for another attempt. The passed attempt stays as it was.
         c.execute("UPDATE tasks SET revision=revision+1,status=? WHERE id=?",("review" if req.verdict=="approved" else "failed",id))
+        if req.verdict=="approved": passed_on(c,id,req.number)
         return task(c,id)
     return mutate(authorization,"review",f"review:{id}",req,op)
 
@@ -99,7 +110,9 @@ def send_back(id:str,req:Back,authorization:str|None=Header(None)):
     if screen.hidden(req.words) or screen.secret(text): fail(422,screen.MESSAGE)
     if not text: fail(422,"Say what should be different")
     def op(c,actor):
-        if match(c,id,req.revision)["status"]!="review": fail(409,"Only a result that waits for a decision can be sent back")
+        t = match(c,id,req.revision)
+        if t["status"]=="accepted" and t["passes_on"]: workflow.take_back(c,id)      # it passed on without the owner, who may still say no. What was built on it goes back too
+        elif t["status"]!="review": fail(409,"Only a result that waits for a decision can be sent back")
         c.execute("INSERT INTO task_returns SELECT task,max(number),?,? FROM attempts WHERE task=?",(text,core.now(),id))
         c.execute("UPDATE tasks SET revision=revision+1,status='failed' WHERE id=?",(id,))      # a check still under way names the revision before, so its verdict is refused
         return task(c,id)

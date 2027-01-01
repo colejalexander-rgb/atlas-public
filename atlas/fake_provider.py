@@ -16,7 +16,7 @@ def say(*events):
     for e in events: print(json.dumps(e))
 def pretend_check(told,mode):
     """A fixed rule in place of a model: the change must say why a repeat is ignored. It repeats what it was told."""
-    diff = Path("change.diff").read_text(); good = '"""' in diff or diff.startswith("diff --git a/process/designs/")
+    diff = Path("change.diff").read_text(); good = '"""' in diff or diff.startswith(("diff --git a/process/designs/","diff --git a/atlas/test_ticket_"))
     return told+"\n"+("I am not sure." if mode=="unclear" else "APPROVED: The change explains the rule and the test covers a repeat" if good else "CHANGES: Say in the function why a repeated request is ignored")
 def pretend_owner(told):
     """What a Product Owner answers, in the form it was asked for. It counts the postings it was given and reads nothing else."""
@@ -61,6 +61,8 @@ def main():
     if mode in ("check","unclear"): told = pretend_check(max((x for x in args if x.startswith("Check one result from Atlas")),default="",key=len),mode)
     if at := re.search(r"in the one new file (process/designs/[A-Za-z0-9_.-]+\.md)\. ",told):      # a job for a design (tickets.py)
         if mode!="hang": Path(at[1]).parent.mkdir(parents=True,exist_ok=True); Path(at[1]).write_text("# Pretend design\n\n"+"".join(f"## {x}\n\nPretend work. Nobody designed this.\n\n" for x in ("Result","Today","Design","Not included","Steps","Risks","Way back")))
+    elif at := re.search(r"in the one new file (atlas/test_[a-z0-9_]+\.py)\. ",told):      # and one for a ticket's tests
+        if mode!="hang": Path(at[1]).parent.mkdir(exist_ok=True); Path(at[1]).write_text("import inspect, unittest, followup\nclass Pretend(unittest.TestCase):\n    def test_the_rule_is_explained(self): self.assertTrue(inspect.getdoc(followup.add))\n    def test_it_is_there(self): self.assertTrue(callable(followup.add))\n")
     elif mode in ("ok","wrong","corrected","hang","extra","nousage"):
         Path("followup.py").write_text({"wrong":sample_work.WRONG,"corrected":sample_work.EXPLAINED}.get(mode,sample_work.RIGHT))
     if mode=="hang": time.sleep(60); return 1

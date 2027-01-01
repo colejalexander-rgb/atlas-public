@@ -162,11 +162,11 @@ function taskRow(t,from=overview){
 // outlives a check and never goes on about another try.
 const backForms=new Map(),ownerWords=a=>{const p=el('p',(overview.identity.scopes.includes('owner')?'You':'The owner')+' sent attempt '+a.number+' back: '+seenAs(a.sent_back));p.className='owner-words';return p}
 function sendBack(t,place){
- const key=place+' '+t.id+' '+t.attempts,held=backForms.get(key);if(held){held.t=t;return held.box}
- const box=el('details',''),head=el('summary','Send '+t.id+' back'),label=el('label','What should be different'),words=el('textarea',''),f={t,box}
+ const key=place+' '+t.id+' '+t.attempts,held=backForms.get(key);if(held){held.t=t;held.tell();return held.box}
+ const box=el('details',''),head=el('summary','Send '+t.id+' back'),label=el('label','What should be different'),words=el('textarea',''),about=el('p',''),f={t,box,tell(){about.textContent='The next try is told your words and sees what was made. It uses one of the tries that are left.'+(f.t.status==='accepted'?' Work that was built on this has to be done again too.':'')}};f.tell()
  head.key='send back '+t.id;words.className='field';words.rows=3;words.maxLength=1000;words.key='words '+t.id;label.append(words)
  const go=action('Send it back with these words',async()=>{if(!words.value.trim())throw Error('Say what should be different.');await api('tasks/'+t.id+'/send-back',{revision:f.t.revision,words:words.value});backForms.delete(key)});go.key=t.id+' send back'
- box.className='sendback';box.append(head,el('p','The next try is told your words and sees what was made. It uses one of the tries that are left.'),label,go)
+ box.className='sendback';box.append(head,about,label,go)
  backForms.set(key,f);return box
 }
 // What the owner can decide about a job that waits for them. Used where Work is hidden, so the decision is never out of reach.

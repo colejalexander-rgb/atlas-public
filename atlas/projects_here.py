@@ -10,6 +10,7 @@ A pass needs the proof that the tests ran. unittest and pytest are known. For an
 group around the number of tests, and it can ask for more than one test: "proof": {"unit": {"says": "^([0-9]+) checks passed$", "least": 12}}
 "named" protects files by a rule for their names, wherever they lie, such as "named": ["test_*.py"]. It is worked out from each copy, so a test that is
 new on the branch is protected as soon as the copy has it.
+A test for tests that are written before the work has {file} in its command, for the name of the ticket's own file (LINE-03).
 refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
 over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
 """

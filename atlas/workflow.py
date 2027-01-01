@@ -64,6 +64,16 @@ def given(c,id,number):
         out.append(dict(task=i["task"],attempt=i["attempt"],digest=i["digest"],made_from=[p["task"] for p in pinned(c,i["task"],i["attempt"])],base=row and row[0],commit=row and row[1],diff=row and row[2]))
     return dict(task=id,attempt=number,workflow=name(c,id),inputs=out,simulated=True)
 
+def take_back(c,id):
+    """Open an accepted job again, and all that was built on it. Returns which."""
+    from worker_api import interrupt
+    again = [id]
+    for t,status in [(t,task(c,t)["status"]) for t, in c.execute(TREE,(id,)).fetchall()]:
+        if status=="running": interrupt(c,f"{id} was opened again","paused",task=t)      # not its fault, so it costs no try
+        if status in ("running","review","accepted"): again.append(t)
+        elif status in ("ready","failed"): c.execute("UPDATE tasks SET revision=revision+1 WHERE id=?",(t,))      # so that work begun by hand on the old result is refused
+    c.executemany("UPDATE tasks SET revision=revision+1,status='ready',accepted_at=NULL WHERE id=? AND status IN ('review','accepted')",[(t,) for t in again])
+    return again
 class Reopen(Rev):
     reason:str|None=Field(default=None,min_length=1,max_length=200)
     added:ClassVar=("reason",)
@@ -72,13 +82,6 @@ def reopen(id:str,req:Reopen,authorization:str|None=Header(None)):
     """The owner takes back an acceptance. Whatever was built on it has to be made again. Nothing else is touched."""
     if req.reason and screen.secret(req.reason): fail(422,screen.MESSAGE)
     def op(c,actor):
-        from worker_api import interrupt
         if match(c,id,req.revision)["status"]!="accepted": fail(409,"Only an accepted task can be opened again")
-        again = [id]
-        for t,status in [(t,task(c,t)["status"]) for t, in c.execute(TREE,(id,)).fetchall()]:
-            if status=="running": interrupt(c,f"{id} was opened again","paused",task=t)      # not its fault, so it costs no try
-            if status in ("running","review","accepted"): again.append(t)
-            elif status in ("ready","failed"): c.execute("UPDATE tasks SET revision=revision+1 WHERE id=?",(t,))      # so that work begun by hand on the old result is refused
-        c.executemany("UPDATE tasks SET revision=revision+1,status='ready',accepted_at=NULL WHERE id=? AND status IN ('review','accepted')",[(t,) for t in again])
-        return dict(task(c,id),again=again,reason=req.reason)
+        again = take_back(c,id); return dict(task(c,id),again=again,reason=req.reason)
     return mutate(authorization,"owner",f"reopen:{id}",req,op)

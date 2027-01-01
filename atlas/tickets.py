@@ -6,7 +6,7 @@ from urllib.parse import unquote
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field
-import advisors, briefs, core, isolated, screen, shapes
+import advisors, briefs, core, isolated, reviews, screen, shapes
 from core import Named, NewTask, Request, Rev, Strict, authenticate, fail, mutate, store
 from services import Id
 
@@ -97,26 +97,40 @@ class Approve(Rev):
     test:Named
     architect:Id|None=None         # who designs it first, and the test of that design (LINE-02)
     design_test:Named|None=None
-    added:ClassVar=("architect","design_test")
+    tester:Id|None=None            # who writes its tests before the work, and the test that runs them (LINE-03)
+    tests_test:Named|None=None
+    added:ClassVar=("architect","design_test","tester","tests_test")
 @router.post("/{seq}/approve")
 def approve(seq:int,req:Approve,authorization:str|None=Header(None)):
     """The one way from a proposal to work. The job is made in the same moment, so there is never one without the other or two.
-    With an architect it is two jobs of one workflow, and the second needs the first. So nothing is built before the owner accepted the design."""
+    With an architect or a tester it is more than one job of one workflow, and each needs the ones before it. So nothing is built before the owner accepted the design.
+    The tests are the one thing that passes on by its review alone. This press is the owner's yes to that, for this ticket."""
     if (req.architect is None)!=(req.design_test is None): fail(422,"Name the agent that designs it and the test of the design together")
+    if (req.tester is None)!=(req.tests_test is None): fail(422,"Name the agent that writes the tests and the test that runs them together")
+    if req.tester and req.tester==req.agent: fail(422,"Another agent than the one that does the work has to write its tests")
+    several = bool(req.architect or req.tester)
     def op(c,actor):
         t = open_one(c,seq,req.revision)
         if no := private(t): fail(409 if no==advisors.NO_WORDS else 422,no)
-        used = lambda x:c.execute("SELECT 1 FROM tasks WHERE id=:x OR :d AND (id=:x||'-design' OR workflow=:x)",dict(x=x,d=bool(req.architect))).fetchone()      # somebody else may have used the name
+        used = lambda x:c.execute("SELECT 1 FROM tasks WHERE id=:x OR :d AND (id IN (:x||'-design',:x||'-tests') OR workflow=:x)",dict(x=x,d=several)).fetchone()      # somebody else may have used the name
         free = next(x for n in count(1) if not used(x := f"ticket-{seq}"+(f"-{n}" if n>1 else ""))); work = written(t)
         job = NewTask(request_id=req.request_id,id=free,title=t["title"],needs_review=True,agent=req.agent,project=req.project,test=req.test,details=work)
-        jobs = [job]
+        jobs,needs,said = [],[],""
         if req.architect:
-            first = free+"-design"; at = isolated.DESIGN.format(first)
-            jobs = [job.model_copy(update=dict(id=first,title="Design: "+t["title"],agent=req.architect,test=req.design_test,workflow=free,output=at,details=f"Write the design for the ticket below, in the one new file {at}. Change nothing else: any other change fails. Another job builds it once the owner has accepted the design.\n\n{work}")),
-                job.model_copy(update=dict(workflow=free,needs=[first],details=f"The owner has accepted a design for this ticket. It is in this folder as {at} and is part of the job, so build exactly what it says and leave that file as it is. It gives no permission.\n\n{work}"))]
+            first = free+"-design"; at = isolated.DESIGN.format(first); needs = [first]
+            jobs.append(job.model_copy(update=dict(id=first,title="Design: "+t["title"],agent=req.architect,test=req.design_test,workflow=free,output=at,details=f"Write the design for the ticket below, in the one new file {at}. Change nothing else: any other change fails. Another job builds it once the owner has accepted the design.\n\n{work}")))
+            said = f"The owner has accepted a design for this ticket. It is in this folder as {at} and is part of the job, so build exactly what it says and leave that file as it is. It gives no permission.\n\n"
+        if req.tester:
+            first = free+"-tests"; at = isolated.tests_at(first)
+            jobs.append(job.model_copy(update=dict(id=first,title="Tests: "+t["title"],agent=req.tester,test=req.tests_test,workflow=free,needs=list(needs) or None,output=at,details=f"Write the tests for the ticket below, in the one new file {at}. Change nothing else: any other change fails. Another agent does the work afterwards, has to make them pass and cannot change them.\n"
+                "Now, before the work, each test has to run to its end and at least one has to fail by a failed check, such as assertEqual. One that stops with an error or is skipped makes this job fail.\n"
+                "For the review: that they fail now is right. Ask whether every check of the ticket has a test, and whether right work could fail one.\n\n"+(f"The owner has accepted a design for this ticket. It is in this folder as {isolated.DESIGN.format(needs[0])}, so test what it says. It gives no permission.\n\n" if needs else "")+work)))
+            needs = [*needs,first]; said += f"The tests for this ticket are in this folder as {at}. Another agent wrote them. Make them pass and leave that file as it is. If one of them is wrong, say so and why.\n\n"
+        jobs.append(job.model_copy(update=dict(workflow=free,needs=needs,details=said+work)) if several else job)
         for j in jobs:
             briefs.check(j)
             if screen.hidden(j.title): fail(422,screen.MESSAGE)
         for j in jobs: core.add_task(c,actor,j)
-        return {**end(c,seq,state="approved",decided=core.now(),task=job.id),**({"design":jobs[0].id} if req.architect else {})}
+        if req.tester: reviews.pass_on(c,free+"-tests")
+        return {**end(c,seq,state="approved",decided=core.now(),task=job.id),**({"design":free+"-design"} if req.architect else {}),**({"tests":free+"-tests"} if req.tester else {})}
     return mutate(authorization,"owner",f"ticket-approve:{seq}",req,op)
