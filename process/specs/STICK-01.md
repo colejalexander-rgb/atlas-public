@@ -18,7 +18,7 @@
 - A copy counts only while Git finds it whole: its history, its files and the mark that it may be used. Otherwise a new one takes its place. What Git reads but disapproves of is no damage. If the new copy is not whole either, it is thrown away and the one before stays in use. The damaged one is left alone, and every result that can still be read comes along.
 - The state of the loop is kept in the container's memory. Nothing else changes for the setup that reads it.
 - A worker asks Atlas as often as before, so a stop, a drain or a lost lease is noticed as fast. Atlas writes the new end of a lease only when a third of its length is used up. A lease never gets longer than asked for or than the job's own limit.
-- Atlas's log leaves out the good answers to the questions that are asked all day: its health, the overview, the state of the workers, a sign of life and what an advisor, an owner or a draft has next. Each line made the disk write. A refusal or a fault is still written, and so is everything else.
+- Atlas's log leaves out the good answers to the questions that are asked all day: its health, the overview, the state of the workers, a sign of life and what an advisor, an owner or a draft has next. Each line made the disk write. A refusal or a fault is still written, and so is everything else. So a stolen sign-in that only reads the overview leaves no line there. The history never had such reads either.
 - The loop's leases are two minutes long instead of one, so that Atlas may be away as long as before. A worker that died is noticed up to a minute later.
 
 **What happens to a job in progress at the update.** The loop ends it when Atlas is new, as at every update, and its next try starts afresh. Results that were handed in stay.

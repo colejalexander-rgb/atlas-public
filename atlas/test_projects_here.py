@@ -54,7 +54,14 @@ class Projects(unittest.TestCase):
             if n<6:
                 with self.assertRaises(isolated.Ended): git(copy,"fsck","--no-dangling")      # so Git does complain
             self.assertEqual((copy,False),(lambda r:(r[0].copy,r[1]))(here.refresh("sample")))
-        # A lost file beside them still counts.
+        for n,name in enumerate((".gitmodules",".gitattributes")):      # a repository of its own in a folder of that name
+            tree = self.d/f"nest{n}"; git(copy,"worktree","add","-q","--detach",str(tree),base); (tree/name).mkdir()
+            for a in (("init","-q"),("commit","-q","--allow-empty","-m","x")): subprocess.run(["git","-C",str(tree/name),"-c","user.name=S","-c","user.email=s@example.invalid",*a],check=True)
+            isolated.record(copy,tree,base,f"atlas/nest-{n}","Nest",self.d); git(copy,"worktree","remove","--force",str(tree))
+            with self.assertRaises(isolated.Ended): git(copy,"fsck","--no-dangling")
+            self.assertEqual((copy,False),(lambda r:(r[0].copy,r[1]))(here.refresh("sample")))
+        # A lost file beside them still counts, also a .gitmodules.
+        at = git(copy,"rev-parse","atlas/odd-1:.gitmodules").strip(); lost = copy/".git/objects"/at[:2]/at[2:]; held = lost.read_bytes(); lost.unlink(); self.assertFalse(here.whole(copy,base)); lost.write_bytes(held); self.assertTrue(here.whole(copy,base))
         tree = self.d/"tree"; git(copy,"worktree","add","-q","--detach",str(tree),base); (tree/"own.txt").write_text("own"); at = isolated.record(copy,tree,base,"atlas/own-1","Own",self.d)[0]; git(copy,"worktree","remove","--force",str(tree)); at = git(copy,"rev-parse",at+":own.txt").strip()
         lost = copy/".git/objects"/at[:2]/at[2:]; held = lost.read_bytes(); lost.unlink(); self.assertFalse(here.whole(copy,base)); lost.write_bytes(held); self.assertTrue(here.whole(copy,base))
         (source/"more.txt").write_text("x"); subprocess.run(["git","-C",str(source),"add","."],check=True); subprocess.run(["git","-C",str(source),"-c","user.name=S","-c","user.email=s@example.invalid","commit","-qm","More"],check=True)

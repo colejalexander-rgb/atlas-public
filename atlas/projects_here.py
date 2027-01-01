@@ -90,7 +90,8 @@ def meant(p,copy):
 
 def commit(copy): return git(copy,"rev-parse","HEAD").strip()
 # What Git only disapproves of in files that a job may write. That is no damage, and the commit would come along into each new copy.
-STYLE = [x for id in "gitmodulesUrl gitmodulesName gitmodulesPath gitmodulesUpdate gitmodulesParse gitmodulesLarge gitmodulesBlob gitmodulesSymlink gitattributesLineLength gitattributesLarge gitattributesBlob".split() for x in ("-c",f"fsck.{id}=ignore")]
+# The two called Missing come from a repository inside a job's folder of that name. A file that is truly lost is still found, as a missing blob.
+STYLE = [x for id in "gitmodulesUrl gitmodulesName gitmodulesPath gitmodulesUpdate gitmodulesParse gitmodulesLarge gitmodulesBlob gitmodulesSymlink gitmodulesMissing gitattributesMissing gitattributesLineLength gitattributesLarge gitattributesBlob".split() for x in ("-c",f"fsck.{id}=ignore")]
 def sound(copy): git(copy,*STYLE,"fsck","--no-dangling","--no-progress"); return True
 def whole(copy,head):
     """Whether a copy stands on that commit and nothing in it is damaged. A power cut can leave files empty. Asked twice, as a job that starts or ends just then looks the same."""
