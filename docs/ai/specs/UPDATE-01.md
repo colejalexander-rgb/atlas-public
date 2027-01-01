@@ -53,10 +53,10 @@
 
 **Outcome.** A version that changes settings or stored data installs like any other. One that removes stored data still asks. Every merge to main is therefore a deployment.
 
-1. FRESH-3, replaced for settings and data. A change to the Compose files or the Dockerfile no longer waits, and neither does a change to stored data that removes nothing. Before anything stops, new Compose settings must read with the installed settings file. A version that brings a file in place of that `.env` still waits.
+1. FRESH-3, replaced for settings and data. The Dockerfile and a change to stored data that removes nothing no longer wait. Compose files arrive by themselves when, worked out with the installed settings file, only these keys of the service atlas differ: HARMLESS in install/updater.py (environment, labels, health check, limits and the like). Any other difference waits for a yes, as does a file in place of `.env`. The trial gets the settings that the start will have.
 2. FRESH-4, refined. The trial also says what a start removed: a table, a column, or rows from a table that does not empty itself by design (PASSING in atlas/trial.py). Such a version waits for a yes that names it, for that one commit. A press alone no longer covers it. A trial that does not say is taken to have removed something.
 3. Programs on the computer wait as before, until they have a way back of their own.
 4. Unchanged: GitHub's checks, no page in view, the fresh backup, the copy of the database at the switch, the checks afterwards and going back by itself.
 5. GitHub's Docker job also rehearses each change: it installs the version before, with made-up records, and updates it.
 
-**Known limits.** The trial lasts two seconds on a copy. It does not see values written over in place, or data that the new version removes later. New Compose settings can give a container access to more of the computer, and nothing but review stands before that.
+**Known limits.** The trial lasts two seconds on a copy. It does not see values written over in place, or data that the new version removes later. Rows that are deleted while as many are added do not show. An environment setting can pass a value from the installed settings file to Atlas.

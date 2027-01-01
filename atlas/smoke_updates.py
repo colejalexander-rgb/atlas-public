@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     page.keyboard.press("Enter"); page.get_by_text("It starts within a minute.",exact=False).wait_for(); assert report()["pull"]["commit"] is None
     page.get_by_text("You asked for it at").wait_for(); assert comes(at,"Take it back")=="Take it back",at(); page.wait_for_timeout(300); press("Take it back"); page.get_by_role("button",name="Pull from main",exact=True).wait_for(); assert report()["pull"] is None
     # What the owner has to say yes to is named, and the yes counts for that commit alone.
-    report(holds=["data","settings","programs"]); check("holds",["This one waits for your yes","It would remove stored data","replace the settings file","programs that run beside Atlas","Yes, pull from main"])
+    report(holds=["data","settings","programs"]); check("holds",["This one waits for your yes","It would remove stored data","more access to the computer","programs that run beside Atlas","Yes, pull from main"])
     # A press that did not name all of it installs nothing, and the page says so until something else happens.
     asked = ask("updates/pull",commit=NEW,accept=["programs"])["pull"]["asked"]; report(holds=["data","settings","programs"],answered=asked)
     check("again",["Not installed yet: it needs one more yes","You asked for an update at","Nothing was installed","It would remove stored data","Yes, pull from main"],["This one waits for your yes","You asked for it at"])

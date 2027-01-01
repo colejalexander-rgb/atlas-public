@@ -19,7 +19,7 @@ class FakeAtlas:
     def ident(self,name):
         if name not in self.images: raise RuntimeError("no such image")
         return self.images[name]
-    def build(self,sha): self.step("build"); self.images["next"] = sha
+    def build(self,sha): self.step("build"); self.images["next"] = sha; return self.compose_found
     def settings(self):
         if "settings" in self.bad: raise RuntimeError("Docker is busy")
         return {}
@@ -46,7 +46,7 @@ class Case(unittest.TestCase):
         subprocess.run(["git","clone","-q","--no-hardlinks",str(self.main),str(self.here)],check=True); (self.home/"token").write_text("t"*40); os.chmod(self.home/"token",0o600)
         self.time,self.answer,self.told,self.checks,self.asked = 1e9,dict(pull=None,free=True,may=False),[],"passed",0
         self.code = u.Code(self.here); self.code.project = lambda:"made/up"
-        self.atlas = FakeAtlas(self.code); self.atlas.removes = []; self.atlas.first = self.first; self.atlas.images = dict(latest=self.first)
+        self.atlas = FakeAtlas(self.code); self.atlas.removes = []; self.atlas.compose_found = None; self.atlas.first = self.first; self.atlas.images = dict(latest=self.first)
         def docker(*args,**kw):
             if args[0]=="tag": self.atlas.images[args[2].split(":")[1]] = self.atlas.images.get(args[1].split(":")[-1],args[1])
             elif args[:2]==("image","rm"): self.atlas.did.append("rm "+args[2])
@@ -103,6 +103,20 @@ class Updater(Case):
         said = self.turn(700,may=True); self.assertEqual((new,"updated",["gig_shifts"],[]),(self.runs()[0],said["last"]["outcome"],said["last"].get("changed"),said["holds"]))
         self.assertEqual(["gig_shifts"],self.turn(pull=None)["last"]["changed"],"it stays until the next update")
         self.atlas.changes = []; self.commit("a","2"); self.assertNotIn("changed",self.turn(4000,may=True)["last"],"an older Atlas knows no such word")
+    def test_settings_that_reach_further_wait_for_a_yes(self):
+        new = self.commit("atlas/compose.yaml","x"); self.atlas.compose_found = ["atlas.volumes"],{}; said = self.turn(700,may=True)
+        self.assertEqual((["settings"],self.first),(said["holds"],self.runs()[0])); self.assertNotIn("stop",self.atlas.did)
+        self.turn(pull=self.press()); self.assertEqual((self.first,[]),(self.runs()[0],self.atlas.did))
+        self.turn(pull=self.press(new,["settings"])); self.assertEqual(new,self.runs()[0])
+    def test_only_harmless_keys_of_atlas_arrive_by_themselves(self):
+        old = dict(name="atlas",volumes=dict(state={}),services=dict(atlas=dict(environment=dict(A="1"),volumes=["state"]),deliver=dict(environment={})))
+        def new(atlas={},**more): return dict(old,services=dict(old["services"],atlas=dict(old["services"]["atlas"],**atlas)),**more)
+        self.assertEqual([],u.wider(old,new(dict(environment=dict(A="secret"),mem_limit="1g",healthcheck={}))))
+        for key,value in (("volumes",["/:/host"]),("privileged",True),("ports",["1:1"]),("network_mode","host"),("cap_add",["SYS_ADMIN"]),("command",["sh"]),("devices",["x"])):
+            self.assertEqual(["atlas."+key],u.wider(old,new({key:value})),key)
+        self.assertEqual(["volumes"],u.wider(old,new(volumes=dict(state={},drive={}))))
+        changed = new(); changed["services"]["deliver"] = dict(environment=dict(secret="x")); changed["services"]["more"] = {}
+        self.assertEqual(["deliver.environment","service more"],u.wider(old,changed))
     def test_a_version_that_removes_stored_data_waits_for_a_yes_and_is_not_built_twice(self):
         new = self.commit("a","1"); self.atlas.changes = self.atlas.removes = ["gig_shifts"]; said = self.turn(700,may=True)
         self.assertEqual((["data"],self.first),(said["holds"],self.runs()[0])); self.assertEqual(["backup","build","trial"],self.atlas.did)

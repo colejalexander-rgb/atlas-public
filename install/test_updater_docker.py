@@ -66,7 +66,8 @@ class Real(unittest.TestCase):
         if base := os.environ.get("ATLAS_TEST_BASE"):
             f = self.main/"atlas/Dockerfile"; f.write_text(re.sub(r"(?m)^FROM python\S+",f"FROM {base}",f.read_text()).replace("pip install --no-cache-dir -r requirements.txt","true"))
         new = self.commit("This version"); said = self.press()
-        if said["holds"]: said = self.press(new,said["holds"])      # a version with a program, or one that means to remove something
+        accepted = []      # a version with a program, or one that means to reach further or remove something, asks once or twice
+        while set(said["holds"])-set(accepted): accepted = sorted({*accepted,*said["holds"]}); said = self.press(new,accepted)
         self.assertEqual(("updated",new,new),(said["last"]["outcome"],said["installed"],self.runs()[1]),self.log)
         self.assertEqual((1,1),(self.shifts(),self.signed_in()))
     def test_the_whole_way(self):
@@ -85,6 +86,13 @@ class Real(unittest.TestCase):
         # It adds a table. One press covers that, and what changed is said afterwards.
         (self.main/"atlas/app.py").write_text(text,encoding="utf-8"); f = self.main/"atlas/gig.py"; f.write_text(f.read_text(encoding="utf-8").replace("def tables(c):\n",'def tables(c):\n    c.execute("CREATE TABLE IF NOT EXISTS made_up(x)")\n'),encoding="utf-8"); grown = self.commit("Adds a table")
         said = self.press(); self.assertEqual(("updated",grown,["made_up"],1,1),(said["last"]["outcome"],said["installed"],said["last"]["changed"],self.shifts(),self.signed_in()),self.log); self.assertEqual(grown,self.runs()[1])
+        # A harmless Compose setting arrives by itself. One that reaches further waits.
+        f = self.main/"atlas/compose.yaml"; text = f.read_text(encoding="utf-8")
+        f.write_text(text.replace("    environment:","    labels: {made.up: x}\n    environment:",1),encoding="utf-8"); eased = self.commit("A label")
+        said = self.press(); self.assertEqual(("updated",eased),(said["last"]["outcome"],said["installed"]),self.log)
+        f.write_text(f.read_text(encoding="utf-8").replace("    environment:","    cap_add: [SYS_ADMIN]\n    environment:",1),encoding="utf-8"); self.commit("More access")
+        was = self.runs(); said = self.press(); self.assertEqual((["settings"],eased),(said["holds"],said["installed"]),self.log); self.assertEqual(was,self.runs()); self.assertIn("atlas.cap_add",self.log)
+        f.write_text(text,encoding="utf-8")
         # The computer goes off while the next one starts. The next turn finishes it.
         last = self.commit("Cut short"); self.turn(); self.post("updates/pull")
         with patch.object(u.Atlas,"works",side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt): self.turn()

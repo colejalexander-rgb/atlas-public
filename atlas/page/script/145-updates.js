@@ -1,5 +1,5 @@
 // UPDATE-01. Atlas on the newest main. The updater on the computer decides what it installs. This page only asks, and shows what it said.
-const HOLDS={data:'It would remove stored data. Going back later than right away would lose what was recorded since.',settings:'It would replace the settings file on the computer.',programs:'It changes programs that run beside Atlas on the computer.'}
+const HOLDS={data:'It would remove stored data. Going back later than right away would lose what was recorded since.',settings:'It gives Atlas or a container more access to the computer, or replaces the settings file.',programs:'It changes programs that run beside Atlas on the computer.'}
 const WAITS={agent:'an agent to finish',chat:'a chat answer to finish',bank:'the bank update to finish',jobs:'the job search to finish',auctions:'the auction list to finish',import:'an import to finish',page:'every page of Atlas to be closed or out of view for five minutes',started:'Atlas to have run for five minutes',game:'the game to end',stopped:'work to be allowed again'}
 const RUNNING=['agent','chat','bank','jobs','auctions','import']
 const ENDED={updated:'worked','went-back':'went back',failed:'not installed',stuck:'needs a person'}
