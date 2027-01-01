@@ -82,6 +82,7 @@ HEADERS = {
     "Cache-Control":"no-store",
     "Content-Security-Policy":f"default-src 'none'; script-src 'sha256-{SCRIPT}'; style-src 'unsafe-inline'; "
                               "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Opener-Policy":"same-origin",
     "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"}
 
 # The most a request may send. Only the owner's imports may be long, and their text may need two characters for each of its own.
@@ -140,7 +141,7 @@ app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # befo
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
-    if response.status_code<400: follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin",IMPORTS)
+    if 200<=response.status_code<300: follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin",IMPORTS)
     return response
 
 async def private_access(request,call_next):

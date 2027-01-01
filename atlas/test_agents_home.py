@@ -44,6 +44,8 @@ class Files(unittest.TestCase):
         for f in ("agents_home","loop","isolated","agents_signin","agents-start"):
             m = modulefinder.ModuleFinder([str(HERE)]); m.run_script(str(HERE/(f+".py"))); loaded |= {Path(x.__file__).name for x in m.modules.values() if x.__file__ and Path(x.__file__).parent==HERE}
         for f in loaded: self.assertIn("atlas/"+f,p.protect)
+        # And what decides what may be public (SAFE-06).
+        for f in ("deliver","deliveries","advisors","shapes"): self.assertIn(f"atlas/{f}.py",p.protect)
         for name,test in p.tests.items(): self.assertTrue(name=="ticket" and test[-1]=="{file}" or list((HERE).glob(test[-1])),test)
 
 @unittest.skipIf(os.name=="nt","it runs on Linux")

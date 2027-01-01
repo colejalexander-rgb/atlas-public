@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Header
 from pydantic import AfterValidator, Field, StringConstraints, ValidationError
 import advisors, briefs, chat, claims, controls, core, fuel, job_apply, job_list, job_store, packs, pauses, screen
-from job_me import LEFT, me, without
+from job_me import LEFT, me, named, without
 from core import Request, Rev, Strict, authenticate, fail, mutate, store
 
 router = APIRouter(prefix="/v1/job-search/drafts")
@@ -95,6 +95,7 @@ def save_me(req:SaveMe,authorization:str|None=Header(None)):
     return mutate(authorization,"owner","job-search:me",req,op)
 
 # ─── What is sent ────────────────────────────────────────────────────────────
+UNNAMED = "Put your name into Settings first. Atlas takes it out of what is sent, and makes no draft while it is empty"
 def mark(): return hashlib.sha256(core.stringify([RULE,SENT,NEVER]).encode()).hexdigest()[:16]
 def rows(text): return [x for x in (" ".join(l.split()) for l in briefs.lines(advisors.clean(text)).split("\n")) if x]
 def asked(questions,answers):
@@ -120,6 +121,7 @@ def standing(c):
 def made(c,id,questions,resume,letter):
     """What a draft for this job would be sent now, and what its answer is judged by."""
     p = job_list.listed(c,id); row = job_store.rows(c,"postings","id=?",p["id"])[0]; m,own = me(c),job_apply.held(c)
+    if not named(m): fail(409,UNNAMED)
     got = c.execute("SELECT text FROM job_texts WHERE digest=?",(row["text"],)).fetchone(); posting = got[0] if got else row["text"] or ""
     if not posting.strip(): fail(409,"Atlas has no text of this posting, so there is nothing to write a draft for")
     name,resume_text = picked(c,p,row,posting,m,resume); form = asked(questions,own["answers"])
@@ -165,6 +167,7 @@ def full(c,job=None):
 def barred(c,r):
     """Why the text of this draft may not leave, or None."""
     if why := closed(c): return why
+    if not named(me(c)): return UNNAMED
     if r["mark"]!=drafting(c)["agreed_to"]: return "This text was made for an older list than the one you said yes to. Withdraw it and ask again"
     if r["facts"]!=standing(c): return "Your facts or answers changed since. Withdraw it and ask again"
 def ready(c,r): return barred(c,r) or fuel.halfway(c,r["provider"])

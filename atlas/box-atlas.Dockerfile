@@ -4,5 +4,5 @@
 FROM atlas-box-claude
 USER 0
 COPY atlas/requirements.txt /opt/agent/requirements.txt
-RUN pip install --no-cache-dir -r /opt/agent/requirements.txt
+RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /opt/agent/requirements.txt
 USER 10001:10001

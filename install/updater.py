@@ -8,7 +8,7 @@ checks passed, after a backup and a trial on a copy, and puts the old version an
 It has no GitHub key and merges nothing. It never opens or changes atlas/.env. Beside the token file it keeps state.json,
 log.txt and, while Atlas is being replaced, under-way.json.
 """
-import argparse, contextlib, http.client, json, os, re, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import argparse, contextlib, hashlib, http.client, json, os, re, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,8 +26,8 @@ JOBS = ("portable","docker","browser")
 WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
 # What runs on the computer itself, outside the container: all of install/ and linux/, and these. test_updater.py fails when a
-# program there uses a file that is not here.
-PROGRAMS = re.compile(r"tools/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|deliver|deliveries|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
+# program there uses a file that is not here. Also what decides the content of an image, and how GitHub checks a version.
+PROGRAMS = re.compile(r"tools/loc\.py|atlas/(acceptance|advisors|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|deliver|deliveries|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|shapes|trial|ways|worker)\.py|atlas/[^/]*Dockerfile|(.+/)?[^/]*\.dockerignore|\.github/(workflows|actions)/.+|atlas/(box-claude|gate)/.+",re.I)
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
 # The trial gets these as they are installed, because a start may clear rows by them. Without passkeys it ends every saved sign-in.
 # No key and no switch for a timed job: a trial must hold no secret and look for no work.
@@ -47,13 +47,16 @@ def wider(old,new):
         else: out += [f"{name}.{key}" for key in sorted({*a,*b}) if a.get(key)!=b.get(key) and not (name=="atlas" and key in HARMLESS)]
     return out
 def program(path):
-    """Whether this runs on the computer, or Python there would load it in place of what does: anything in atlas/ with the name of
-    one of these programs or of a module of Python's own. Windows does not tell big letters from small ones."""
+    """Whether this waits like a program: it runs on the computer, decides an image or the checks, or Python would load it in place
+    of what does, as anything in atlas/ or tools/ with the name of one of these programs or of a module of Python's own.
+    Windows does not tell big letters from small ones."""
     path = path.casefold(); top,_,rest = path.partition("/"); name = rest.split("/")[0].split(".")[0]
     if top in ("install","linux"): return not ASIDE.fullmatch(path)
     if top not in ("atlas","tools") or path.endswith(".md"): return bool(PROGRAMS.fullmatch(path))
-    return bool(PROGRAMS.fullmatch(path) or PROGRAMS.fullmatch(f"{top}/{name}.py")) or "__pycache__" in path or top=="atlas" and name in NAMES
-NAMES = {n.casefold() for n in ("loc",*sys.stdlib_module_names,*(p.stem for f in ("install","linux") for p in (ROOT/f).glob("*.py") if not p.name.startswith("test_")))}
+    return bool(PROGRAMS.fullmatch(path) or PROGRAMS.fullmatch(f"{top}/{name}.py")) or "__pycache__" in path or name in NAMES
+# Names that Python 3.12 tries to load and does not list among its own.
+UNLISTED = ("_winreg","_wmi","apport_python_hook","distutils","java","org","sitecustomize","usercustomize","vms_lib","win32evtlog","win32evtlogutil")
+NAMES = {n.casefold() for n in ("loc",*UNLISTED,*sys.stdlib_module_names,*(p.stem for f in ("install","linux") for p in (ROOT/f).glob("*.py") if not p.name.startswith("test_")))}
 
 # Both run on the volume while Atlas is stopped, in the image that ran before. The word they get names this one update.
 # Each can be run again after being cut off, and neither ever replaces or removes what a failed version wrote.
@@ -92,6 +95,21 @@ if not filecmp.cmp(live,keep,shallow=False) or any(os.path.exists(live+e) for e 
     os.replace(new,live)
 """
 
+# The updater reads Compose settings from the checkout alone, so that what it compares is what it starts. With these, Compose
+# loads nothing from Git or a registry.
+LOCAL = dict(COMPOSE_EXPERIMENTAL_GIT_REMOTE="false",COMPOSE_EXPERIMENTAL_OCI_REMOTE="false",GIT_ALLOW_PROTOCOL="none")
+def outside(config):
+    """Whether worked-out Compose settings build from anywhere but the checkout, which Atlas.config writes as a dot."""
+    for service in config.get("services",{}).values():
+        build = service.get("build") or {}
+        for found in (build.get("context","."),*(build.get("additional_contexts") or {}).values()):
+            if not str(found).startswith((".","service:","target:")): return True
+    return False
+
+REFUSED = "remote resource is disabled"      # what Compose says when LOCAL keeps it from loading something
+def digest(config): return hashlib.sha256(json.dumps(config,sort_keys=True).encode()).hexdigest()
+class Outside(Exception):
+    """The new Compose settings bring in something from outside the checkout."""
 class Failed(Exception):
     """A step did not work. args: the word Atlas knows, and the detail for the log on this computer."""
 
@@ -172,15 +190,15 @@ class Atlas:
     def __init__(self,code,project,base):
         self.code,self.project,self.base = code,project,base.rstrip("/")
         self.image,self.volume = project+"-atlas",project+"_state"
-    def compose(self,*args,**kw): return docker("compose","-p",self.project,*args,cwd=self.code.root/"atlas",**kw)
+    def compose(self,*args,**kw): return docker("compose","-p",self.project,*args,cwd=self.code.root/"atlas",given=LOCAL,**kw)
     def tag(self,name): return f"{self.image}:{name}"
     def ident(self,name): return docker("image","inspect","--format","{{.Id}}",self.tag(name))
     def label(self,name):
         with contextlib.suppress(RuntimeError): return docker("image","inspect","--format",'{{index .Config.Labels "atlas.commit"}}',self.tag(name))
-    def config(self,root):
+    def config(self,root,files=(),flags=(),**given):
         """The Compose settings of the checkout at root, as Docker works them out with this computer's settings file."""
         env = self.code.root/"atlas/.env"
-        said = docker("compose","-p",self.project,*(("--env-file",str(env)) if env.exists() else ()),"--profile","*","config","--format","json",cwd=Path(root)/"atlas")
+        said = docker("compose","-p",self.project,*(("--env-file",str(env)) if env.exists() else ()),*(x for f in files for x in ("-f",f)),"--profile","*","config",*flags,"--format","json",cwd=Path(root)/"atlas",given={**LOCAL,**given})
         # The copy lies elsewhere, which is no difference.
         return json.loads(said.replace(json.dumps(str(root))[1:-1],"."))
     def build(self,sha):
@@ -191,10 +209,30 @@ class Atlas:
             # On every update, as one file can bring in another. They must read with the owner's settings before anything stops.
             # Docker's words can quote .env, so they are not kept.
             try: old,new = self.config(self.code.root),self.config(os.path.realpath(d))
-            except (RuntimeError,ValueError): raise RuntimeError("The new Compose settings do not fit the settings file of this computer") from None
-            found = wider(old,new),needed(new)
+            except (RuntimeError,ValueError) as e:
+                if REFUSED in str(e): raise Outside() from None
+                raise RuntimeError("The new Compose settings do not fit the settings file of this computer") from None
+            if outside(new): raise Outside()
+            self.others(os.path.realpath(d))
+            found,self.read = (wider(old,new),needed(new)),digest(new)
             docker("build","--quiet","--label","atlas.commit="+sha,"-f",str(Path(d)/"atlas/Dockerfile"),"-t",self.tag("next"),d,wait=1800)
             return found
+    def others(self,root):
+        """Every Compose file of the new version, also one that this computer does not use yet and may be told to later."""
+        for f in sorted(Path(root).rglob("*compose*.y*ml")):
+            name = os.path.relpath(f,Path(root)/"atlas")
+            # Atlas's further files build on its first one.
+            files = ("compose.yaml",name) if f.parent.name=="atlas" and f.name!="compose.yaml" else (name,)
+            for flags in ((),("--no-interpolate",)):      # the second reads a file that needs a setting this computer does not have
+                try: found = self.config(root,files,flags,ATLAS_OTHER_TOKEN="x")
+                except (RuntimeError,ValueError) as e:
+                    if REFUSED in str(e): raise Outside() from None
+                    continue
+                if outside(found): raise Outside()
+                break
+    def same(self,read):
+        """Whether the checkout, now that it holds the new version, reads as the settings that were compared."""
+        return digest(self.config(os.path.realpath(self.code.root)))==read
     def settings(self):
         """Those of NEEDED that are set, worked out by Docker as for the start itself."""
         return needed(json.loads(self.compose("config","--format","json")))
@@ -339,13 +377,16 @@ class Turn:
             self.finish("failed",self.new,why,detail,final=why=="trial")
         self.see()
         with contextlib.suppress(Failed): self.tell("idle",press and press["asked"])
-    def ready(self): return self.state.get("prepared")==self.new and self.atlas.label("next")==self.new
+    def ready(self): return self.state.get("prepared")==self.new and bool(self.state.get("read")) and self.atlas.label("next")==self.new
     def prepare(self):
         """Everything that can go wrong while the old version still runs. Gives what of it needs a yes."""
         self.tell("preparing"); self.log("Preparing "+self.new[:12]); self.backup()
         try: given = self.atlas.settings()      # a fault here says nothing about the new version
         except (RuntimeError,OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as e: raise Failed("computer",f"The settings could not be read: {type(e).__name__} {str(e)[-200:]}")
         try: compose = self.atlas.build(self.new)
+        except Outside:      # no yes installs this, so "outside" stands among what no press can accept
+            self.log("Its Compose settings bring in something from outside the checkout. The updater does not install it. See HOST.md section 13")
+            self.state.put(prepared=None,data=[],wide=[self.new]); return {"settings","outside"}
         except (RuntimeError,OSError,subprocess.SubprocessError) as e: raise Failed("build",str(e)[-300:])
         reaches,given = compose or ([],given)      # the trial gets the settings that the start will have
         if reaches: self.log("Its settings reach further: "+", ".join(reaches)[:500])
@@ -356,7 +397,7 @@ class Turn:
         # A trial that does not say what it removed is taken to have removed something.
         removes = bool(found.get("removed",changes))
         if removes: self.log("Its start removes stored data: "+(", ".join(found.get("removed") or found["tables"]) or "the shape of a table"))
-        self.state.put(prepared=self.new,data=[self.new] if removes else [],wide=[self.new] if reaches else [],found=dict(commit=self.new,tables=[t for t in found["tables"] if re.fullmatch(r"\w{1,80}",t)][:50]) if changes else None)
+        self.state.put(prepared=self.new,read=self.atlas.read,data=[self.new] if removes else [],wide=[self.new] if reaches else [],found=dict(commit=self.new,tables=[t for t in found["tables"] if re.fullmatch(r"\w{1,80}",t)][:50]) if changes else None)
         return {*(["data"] if removes else []),*(["settings"] if reaches else [])}
     def backup(self):
         try: desktop_backup.run(self.a.backup)
@@ -371,6 +412,11 @@ class Turn:
         try: self.code.unlock(); self.code.git("merge","--quiet","--ff-only",self.new)
         except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
             self.put_back(); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
+        try: same = self.atlas.same(self.state.get("read"))
+        except (RuntimeError,OSError,ValueError,subprocess.SubprocessError): same = False
+        if not same:      # Atlas still runs. The next try prepares anew
+            self.put_back(); self.state.journal.unlink(); self.state.put(prepared=None)
+            raise Failed("build","The new Compose settings read differently once in place")
         try:
             # Only now, so that tries that change nothing do not use up the marks. A copy left unmarked is no reason to give the version up.
             with contextlib.suppress(OSError,ValueError): desktop_backup.mark(self.a.backup)

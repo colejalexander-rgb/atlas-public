@@ -129,6 +129,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [SAFE-03](specs/SAFE-03.md) | Is the backup in Google Drive, without AI | off | The owner to set it up at Google |
 | [SAFE-04](specs/SAFE-04.md) | Hourly copies from a Linux server to Google Drive | off | The owner to sign in at Google on the server |
 | [SAFE-05](specs/SAFE-05.md) | Timers on the Linux server | off | The move to the server |
+| [SAFE-06](specs/SAFE-06.md) | Tighter limits after the move to the server | development | The install on the server |
 | [UPDATE-01](specs/UPDATE-01.md) | Atlas keeps itself on main | installed | A look at the first update it makes by itself |
 
 ## The page and signing in

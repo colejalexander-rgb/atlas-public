@@ -3,7 +3,7 @@ import base64, hashlib, http.server, io, itertools, json, re, shutil, subprocess
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
-import deliver
+import deliver, reading
 from deliver import MAIN, TO, Trouble, Unfit, named
 
 KEY = "github_pat_"+"Ab1"*20
@@ -129,6 +129,22 @@ class Never(unittest.TestCase):
                 one("x").replace("+++ b/x","+++ b/y"),one("x")+"+more\n",one("x")[:-3],one("x").replace("+x","\\ No newline"),one("x").replace("@@ -0,0 +1 @@","@@ -0,0 +1,5 @@"),"nothing\n","","diff --git a/x b/x\nindex "+"1"*40+".."+"2"*40+" 100644\nBinary files a/x and b/x differ\n",
                 f"diff --git a/x b/x\nsimilarity index 100%\nrename from x\nrename to .github/x\n","diff --git a/x b/y\nsimilarity index 100%\nrename from x\nrename to z\n",one("x").replace("+x","+z"),two+"\\ No newline at end of file\n"+"+b\n",two+"\\ No newline at end of file\n"*2,two+"\\ odd\n+b\n"):
             with self.subTest(bad): self.assertRaises(Unfit,deliver.apply,{"x":("100644","1"*40)} if "rename" in bad or "Binary" in bad else {},lambda n:b"",bad) if bad else self.assertEqual([],deliver.parse(bad))
+
+class Reserved(unittest.TestCase):
+    """SAFE-06, HARD-5. What an assistant or an editor reads by itself is the owner's to change."""
+    THEIRS = (".claude/settings.json",".mcp.json","mcp.json",".vscode/tasks.json",".cursorrules","docs/.claude/x.md","CLAUDE.md","docs/CLAUDE.md","sub/CLAUDE.local.md","sub/AGENTS.md",
+        "sub/AGENTS.override.md","codex.md","a/b/GEMINI.md","x/SKILL.md","copilot-instructions.md","sub/claude.md",".env","sub/.envrc")
+    PLAIN = ("docs/notes.md","docs/human/agents-guide.md","docs/ai/specs/AGENT-01.md","atlas/agents.py","atlas/compose.agents.yaml","claude_notes.py",".gitignore","sub/.gitattributes",".gitmodules",".dockerignore","a/.gitkeep")
+    def test_which_names(self):
+        self.assertEqual(([p for p in self.THEIRS if not deliver.steering(p)],[p for p in self.PLAIN if deliver.steering(p)]),([],[]))
+        self.assertTrue(all(reading.steers(p) for p in self.THEIRS if p!="mcp.json"))      # a reader of a change gets these set apart too
+    def test_new_changed_and_renamed_ones_are_not_sent(self):
+        head = lambda a,b:f"diff --git a/{a} b/{b}\n"
+        for at in self.THEIRS:
+            for diff in (head(at,at)+f"new file mode 100644\nindex {'0'*40}..{'1'*40}\n",head(at,at)+f"index {'1'*40}..{'2'*40} 100644\n",head(at,at)+f"deleted file mode 100644\nindex {'1'*40}..{'0'*40}\n",
+                    head("a.md",at)+f"similarity index 100%\nrename from a.md\nrename to {at}\n"):
+                with self.subTest(at=at,diff=diff), self.assertRaisesRegex(deliver.Unfit,"never sent by itself"): deliver.parse(diff)
+        for at in self.PLAIN: self.assertEqual(deliver.parse(head(at,at)+f"new file mode 100644\nindex {'0'*40}..{'1'*40}\n")[0]["new"],at)
 
 class Sending(unittest.TestCase):
     def hub(self,files=FILES,**more): h = Hub(files,**more); self.addCleanup(h.stop); return h

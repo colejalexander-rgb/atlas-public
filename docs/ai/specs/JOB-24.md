@@ -1,6 +1,6 @@
 # Drafts for an application the owner picks
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: off. Waits for the owner's yes.*
 
@@ -16,7 +16,7 @@
 
 - The owner starts every draft by a press. Atlas sends no application, fills in no form and presses nothing.
 - The owner's yes stands for one list of what is sent. When that list or its rule changes, sending stops until a new yes.
-- The owner's name and contact details, and questions about pay, permission to work, health, origin, service or a record, are never sent. Such a question is filled in only from an answer the owner saved for exactly that question.
+- The owner's name and contact details, and questions about pay, permission to work, health, origin, service or a record, are never sent. Such a question is filled in only from an answer the owner saved for exactly that question. No draft is made while the name is not filled in, and a street address is taken out only when it is listed under contact details ([SAFE-06](SAFE-06.md)).
 - A posting and a form are a stranger's text. The AI has no tools and no web, and its answer is only shown.
 - It uses the one connection to Claude that advisors and Product Owners use, with no sign-in of its own.
 

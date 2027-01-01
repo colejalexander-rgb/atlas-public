@@ -77,7 +77,7 @@ def ask(provider,fake,job,diff,instructions=None,effort=None,seconds=600,image=N
                 if box: box.put(folder/"work")
                 said,code = run([*stand_in,*chosen.sign_in[1:]],folder,20,subprocess.STDOUT,box,over=over)
                 if not chosen.included(code,said,gated=g is not None): raise Paused(Run("billing",f"{provider} is not signed in with a subscription"))
-                said,code = run([*stand_in,*chosen.command(prompt(instructions,around),effort,look=True,model=model)[1:]],folder,seconds,box=box,over=over)
+                said,code = run([*stand_in,*chosen.command(None,effort,look=True,model=model)[1:]],folder,seconds,box=box,told=prompt(instructions,around),over=over)
     seen = chosen.read(code,said)
     if seen.state in ("quota","billing"): raise Paused(seen)
     if seen.state!="ok": raise NoVerdict(seen.detail)

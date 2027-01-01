@@ -1,6 +1,6 @@
 """Record denied requests without letting repeats fill the audit log or hold the write lock.
 
-The first denial for an actor, route and status is written at once. Repeats inside the
+The first denial for an actor, route and status is written at once. Without a recognised sign-in, every route counts as one. Repeats inside the
 window are counted in memory and written as one row, when the window ends, the owner reads
 the log or the server stops. A crash loses only repeat counts that were not yet written.
 """
@@ -38,6 +38,8 @@ def _take(entry):
 
 def record(actor, route, status, at):
     """Never pass request bodies, headers or tokens here."""
+    # Without a recognised sign-in the route is not kept, so that these rows do not grow with the number of routes.
+    if actor=="unverified" or status==401: route = "any route"
     key = (_path(),actor,route,status)
     with _lock:
         entry = _seen.setdefault(key,dict(count=0,first=None,last=at,due=clock()))
