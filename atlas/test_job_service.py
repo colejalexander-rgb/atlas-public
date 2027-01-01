@@ -49,7 +49,13 @@ class Service(jobs.Fetching):
         names = [f"Shed {c}{d}" for c in "abcdef" for d in "ghijk"]; self.rows = {("company",n):[row(i*1000+j,n,title="Head Seed Packer") for j in range(160)] for i,n in enumerate(names)}
         self.ready(self.lists(*names)); got = self.adzuna(self.fetch())
         self.assertEqual(service.MOST,len(self.asks)); self.assertEqual([1]*30+[2]*30+[3]*5,[p["page"] for p in self.asks]); self.assertEqual((True,"needs more requests than one run allows"),(got["ok"],got["why"]))
-        first = self.asks[0]["company"]; self.asks.clear(); self.fetch(86400); self.assertNotEqual(first,self.asks[0]["company"])
+        self.assertEqual({(str(service.DAYS),"date")},{(p["max_days_old"],p["sort_by"]) for p in self.asks})
+    def test_the_longest_not_asked_goes_first(self):
+        """SERVICE-3. And the page still says what the others had."""
+        names = [f"Shed {c}" for c in "abcdefg"]; self.rows = {("company",n):[row(i,n)] for i,n in enumerate(names)}; self.ready(self.lists(*names))
+        with patch.object(service,"MOST",3):
+            for _ in range(3): self.adzuna(self.fetch(86400))
+        self.assertEqual(names,[p["company"] for p in self.asks][:7]); self.assertEqual(dict.fromkeys(names,1),self.get("owner","job-search/places")["service"]["seen"])
     def test_refusals(self):
         """SERVICE-3. What was read before one counts."""
         self.code = lambda p:401; self.ready(self.lists("Bulb Works","Far Shed")); got = self.adzuna(self.fetch()); self.assertEqual((False,"the key was refused",1),(got["ok"],got["why"],len(self.asks)))
@@ -61,9 +67,9 @@ class Service(jobs.Fetching):
         out = io.StringIO(); h = logging.StreamHandler(out); root = logging.getLogger(); was = root.level; root.addHandler(h); root.setLevel(logging.INFO); self.addCleanup(lambda:(root.removeHandler(h),root.setLevel(was)))
         self.code = lambda p:500; self.ready(self.lists("Bulb Works")); self.fetch(); self.code = lambda p:200; self.rows = {("company","Bulb Works"):[row(1,"Bulb Works")]}; self.fetch(86400)
         said = out.getvalue()+lasting(json.dumps([self.get("owner",p) for p in ("job-search/fetch","job-search/places","audit")])); self.assertNotIn("madeupsecret",said); self.assertNotIn("Bulb Works",lasting(json.dumps(self.get("owner","audit"))))
-        self.assertTrue(all(u.host!=sources.ADZUNA for u in self.sites.asked)); self.assertEqual({"madeupsecret"},{p["app_key"] for p in self.asks})
+        self.assertTrue(all(u.host!=sources.ADZUNA for u in self.sites.asked)); self.assertEqual({"madeupsecret"},{p["app_key"] for p in self.asks}); self.assertNotIn("madeupid",json.dumps(list(self.postings().values())))
     def test_names(self):
-        for a,b,is_it in (("Bulb Works","BULB WORKS LLC",1),("Bulb Works","Bulb Works Ohio",1),("Bulb Works Ohio","Bulb Works",1),("Bulb Works","Bulb",0),("Bulb","Bulbs",0),("Bulb Works","",0)): self.assertEqual(bool(is_it),service.same(a,b),(a,b))
+        for a,b,is_it in (("Bulb Works","BULB WORKS LLC",1),("Bulb Works","Bulb Works Ohio",1),("Bulb Works Ohio","Bulb Works",1),("Delta","Delta Dental",0),("Delta Dental","Delta",0),("Bulb Works","Bulb",0),("Bulb","Bulbs",0),("Bulb Works","",0)): self.assertEqual(bool(is_it),service.same(a,b),(a,b))
     def test_places(self):
         self.assertEqual("United States",service.place(dict(area=["US"],display_name="United States"))); self.assertEqual("Ohio",service.place(dict(area=["US","Ohio","Sample County"])))
 

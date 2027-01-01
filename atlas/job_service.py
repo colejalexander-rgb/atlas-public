@@ -7,7 +7,7 @@ It gives only the start of a posting's text. job_fetch.py judges and keeps a pos
 """
 import logging, os, re, urllib.parse
 import core, job_sources as sources
-from adapters.jobsearch import posting
+from adapters.jobsearch import local, posting
 from adapters.jobsearch.posting import Job
 from job_sources import Trouble, number, plain, word
 
@@ -17,7 +17,7 @@ HOST = sources.ADZUNA
 GAP = 20*3600                     # seconds between two runs that ask it: about once a day
 MOST = 65                         # requests in one run. A free key has about 250 a day, 1,000 a week and 2,500 a month
 ROWS,PAGES,DAYS = 50,3,30         # postings on a page, pages of one employer, and how old a posting may be
-START = "only the start of its text was read, open the original"
+START = local.ONLY_START
 LINK = re.compile(r"(www\.)?adzuna\.com")
 
 def key(): return [os.environ.get(n,"").strip() for n in ("ATLAS_ADZUNA_ID","ATLAS_ADZUNA_KEY")]
@@ -28,9 +28,10 @@ def planned(searches):
     return [(LABEL,SITE,dict(employers=names))] if names else []
 
 def same(name,said):
-    """Whether the employer that Adzuna names is the one on the owner's list. A branch or unit of it counts."""
+    """Whether the employer that Adzuna names is the one on the owner's list. A unit or parent of it counts when the shorter
+    name has two words or more, as one word alone starts too many names."""
     a,b = posting.company_key(name),posting.company_key(said)
-    return bool(a and b) and (a==b or b.startswith(a+" ") or " " in b and a.startswith(b+" "))
+    return bool(a and b) and (a==b or " " in a and b.startswith(a+" ") or " " in b and a.startswith(b+" "))
 def place(loc):
     """The town and state. Adzuna also names the county, which the rules do not know."""
     area = [word(a) for a in loc.get("area") or []]
@@ -39,6 +40,7 @@ def place(loc):
 def made(row,name):
     id,link,pay = str(row["id"]),word(row.get("redirect_url")),{}
     u = urllib.parse.urlsplit(link)
+    link = urllib.parse.urlunsplit(u._replace(query="&".join(p for p in u.query.split("&") if p and not p.startswith("utm_")),fragment=""))      # utm_source is the owner's ID
     if not re.fullmatch(r"\d{1,20}",id) or u.scheme!="https" or not LINK.fullmatch(u.netloc): raise ValueError
     low,high = number(row.get("salary_min")),number(row.get("salary_max"))
     # A guess of Adzuna's is no pay, and outside what the rules take for a year's pay it is a mistake.
@@ -51,14 +53,17 @@ class Found(list):
     """The postings of one run. `cut` says why it stopped early, or None, and `seen` how many postings each employer had that was asked about."""
     def __init__(self,cfg,web):
         super().__init__(); self.cut,self.seen,ids = None,{},set()
-        names = cfg["employers"]; first = int(core.now()//86400)%len(names); names = names[first:]+names[:first]      # so that a limit never leaves the same ones out
+        self.last = {n:t for n,t in cfg.get("asked",{}).items() if n in cfg["employers"]}
+        names = sorted(cfg["employers"],key=lambda n:self.last.get(n,0))      # the longest not asked first, so that a limit never leaves the same ones out for long
         more,asked = [],0
         def page(name,n,**by):
             """Whether the page was full."""
             nonlocal asked
             if asked==MOST: raise sources.Limit("needs more requests than one run allows")
             asked += 1; id,secret = key()
-            rows = web.json(f"https://{HOST}/v1/api/jobs/us/search/{n}",dict(app_id=id,app_key=secret,results_per_page=ROWS,max_days_old=DAYS,sort_by="date",**by))["results"]
+            got = web.json(f"https://{HOST}/v1/api/jobs/us/search/{n}",dict(app_id=id,app_key=secret,results_per_page=ROWS,max_days_old=DAYS,sort_by="date",**by))
+            rows = got.get("results") if isinstance(got,dict) else None
+            if not isinstance(rows,list): raise Trouble("answer not readable")
             self.seen.setdefault(name,0)
             for row in web.rows(rows):
                 with web.one():
@@ -71,6 +76,7 @@ class Found(list):
                 full = page(name,1,company=name)
                 if self.seen[name]: more += [(name,n) for n in range(2,PAGES+1)] if full else []
                 else: page(name,1,what_phrase=name)      # Adzuna may know it under a longer name
+                self.last[name] = core.now()
             done = set()
             for name,n in sorted(more,key=lambda m:m[1]):      # the newest of all before the older ones of any
                 if name not in done and not page(name,n,company=name): done.add(name)

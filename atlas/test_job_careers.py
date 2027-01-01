@@ -23,11 +23,12 @@ class Careers(jobs.Fetching):
         super().setUp(); self.web,self.asks,self.codes = {"/robots.txt":ROBOTS},[],{}
         inner = self.sites
         def answer(request):
-            if request.url.host!=HOST: return inner(request)
+            if request.url.host!=HOST: self.hosts.add(request.url.host); return inner(request)
+            self.hosts.add(HOST); self.times.append(self.pace.monotonic())
             path = request.url.raw_path.decode(); self.asks.append(path)
             code = self.codes.get(path,200 if path in self.web else 404)
             return httpx.Response(code,stream=httpx.ByteStream(self.web[path].encode() if code==200 else b""))
-        self.ip = "8.8.8.8"
+        self.ip,self.times,self.hosts = "8.8.8.8",[],set()
         for p in (patch.object(sources,"TRANSPORT",httpx.MockTransport(answer)),patch.object(job_sites.socket,"getaddrinfo",lambda *a,**k:[(0,0,0,"",(self.ip,443))])): p.start(); self.addCleanup(p.stop)
     def lists(self,url=BASE): return dict(companies=[dict(name="Seed Works",ats="careers",url=url)],remote_boards={})
     def went(self,later=86400): return self.fetch(later)["sources"][0]
@@ -76,6 +77,36 @@ class Careers(jobs.Fetching):
         self.sitemap(); own = dict(data=dict(job=dict(title="Seed Packer",city="Exampleton",state="Ohio",country="United States of America",postedDate="2026-12-29T00:00:00.000+0000",description="<p>Pack seeds.</p>")))
         self.web["/us/en/job/R100/Seed-Packer"] = '<script type="application/ld+json"></script><script>phApp.ddo = {"jobDetail":{"status":200},"x":{"jobDetail":'+json.dumps(own)+"}};</script>"
         self.ready(self.lists()); self.went(); self.assertEqual("Exampleton, Ohio",self.held()[HOST+":R100"]["location"])
+    def test_the_newest_first_and_the_pause_the_site_asks(self):
+        """CAREERS-2 and 3."""
+        self.web.update({"/us/en/sitemap.xml":urlset(("/us/en/job/R1/Seed-Packer","2026-01-01"),("/us/en/job/R2/Seed-Packer","2026-12-31"),("/us/en/job/R3/Seed-Packer","2026-06-01")),**{f"/us/en/job/R{n}/Seed-Packer":page(town=f"Town{n}") for n in (1,2,3)}})
+        self.ready(self.lists()); self.went(); self.assertEqual([f"/us/en/job/R{n}/Seed-Packer" for n in (2,3,1)],self.asks[2:]); self.assertGreaterEqual(min(b-a for a,b in zip(self.times,self.times[1:])),3)
+    def test_nothing_leads_away(self):
+        """CAREERS-1, 5 and 7."""
+        other = "https://elsewhere.invalid"
+        self.web["/us/en/sitemap.xml"] = f"<urlset><url><loc>{other}/us/en/job/R9/Seed-Packer</loc></url><url><loc>{BASE}/us/en/job/R100/Seed-Packer</loc></url></urlset>"; self.codes["/us/en/job/R100/Seed-Packer"] = 302
+        self.ready(self.lists()); got = self.went(); self.assertEqual(0,got["added"]); self.assertEqual({HOST},self.hosts)
+        self.web["/feed.xml"] = feed((1,"Seed Packer",dict(url=other+"/jobs/1"))); self.ready(self.lists(BASE+"/feed.xml")); got = self.went(); self.assertEqual((0,1),(got["found"],got["skipped"]))
+    def test_ids_are_the_postings_own(self):
+        """CAREERS-3."""
+        for path,wanted in (("/job/exampleton/seed-packer/123/45678",("45678","seed packer")),("/en/jobs/2026/12/seed-packer",("2026/12/seed-packer","seed packer")),("/slug-words/job/J294745",("J294745","slug words"))): self.assertEqual(wanted,careers.named(path),path)
+        self.web["/us/en/sitemap.xml"] = urlset(*((f"/job/town-{c}/seed-packer-{c}/900100",d) for c,d in (("a","2026-12-30"),("b","2026-12-29"))))
+        self.ready(self.lists()); self.assertEqual(2,self.went()["found"])
+    def test_a_hostile_robots_file(self):
+        """CAREERS-2."""
+        r = careers.Rules("User-agent: *\n"*5000+"Disallow: /x\n"*5000); self.assertEqual(careers.RULES,len(r.rules))
+        self.assertFalse(careers.Rules("\ufeffUser-agent: *\nDisallow: /us/\n").allow(BASE+"/us/en"))
+    def test_a_check_for_visitors_rests_the_site(self):
+        """CAREERS-6."""
+        self.sitemap(); self.codes = {"/us/en/sitemap.xml":202}; self.ready(self.lists()); self.assertEqual(sources.DENIED,self.went()["why"])
+        self.codes = {}; self.asks.clear(); self.assertEqual(sources.DENIED,self.went(86400*28)["why"]); self.assertEqual([],self.asks); self.assertTrue(self.went(86400*3)["ok"])
+    def test_one_broken_page(self):
+        self.sitemap(); self.web["/us/en/sitemap1.xml"] = urlset(("/us/en/job/R5/Seed-Packer","2026-12-31"),("/us/en/job/R100/Seed-Packer","2026-12-30")); self.codes["/us/en/job/R5/Seed-Packer"] = 500
+        self.ready(self.lists()); got = self.went(); self.assertEqual((True,1,1),(got["ok"],got["added"],got["skipped"]))
+    def test_one_job_on_two_lists(self):
+        """CAREERS-8."""
+        self.sitemap(); self.web["/feed.xml"] = feed((1,"Seed Packer")); s = self.lists(); s["companies"].append(dict(name="Seed Works",ats="careers",url=BASE+"/feed.xml"))
+        self.ready(s); self.assertEqual(1,self.fetch(86400)["added"])
     def test_places_of_a_page(self):
         """CAREERS-4."""
         self.sitemap(); self.web["/us/en/job/R100/Seed-Packer"] = page(jobLocation=[],jobLocationType="TELECOMMUTE",applicantLocationRequirements={"@type":"State","name":"Ohio"},

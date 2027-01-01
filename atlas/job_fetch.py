@@ -135,7 +135,7 @@ def read(site,cfg,web,settings,known,dropped,unsaid=frozenset()):
             else: out.append(left_out(job,g,place))
         except sources.BAD: bad += job.id not in dropped      # one that was left out before is not news
     if site in words.SITES or site==service.SITE: cut = cut or found.cut
-    if site==service.SITE: cfg["seen"] = found.seen
+    if site==service.SITE: cfg["seen"],cfg["asked"] = found.seen,found.last
     return listed,proves and not web.bad and not cut,new,out,left,bad+web.bad,same,cut
 def sound(job,made):
     """Refuse a posting that must not or cannot be stored: a link that is not https, too long a link or ID, or broken text."""
@@ -360,6 +360,7 @@ def ask_all(web):
         if site in words.SITES:      # when each search was last tried, and last answered with nothing left unread
             before_words = data.get("words",{}).get(site,{})
             cfg = {**cfg,**{k:dict(before_words.get(k,{})) for k in ("tried","whole")}}
+        if site==service.SITE: cfg = {**cfg,"asked":data.get("service",{}).get("asked",{})}
         web.next_source()      # here, so that nothing of the last source is taken for this one's
         try:
             asked = moment()
@@ -375,7 +376,9 @@ def ask_all(web):
                 if len(days)==ABSENT: long_ago = days[0]
             with store() as c:
                 n,closed = apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same)
-                if site==service.SITE: data["service"] = dict(at=core.now(),seen=cfg["seen"])      # for the page, also at a run that does not ask it
+                if site==service.SITE:      # for the page, also at a run that does not ask it, and whom to ask first next time
+                    held = data.get("service",{}).get("seen",{})
+                    data["service"] = dict(at=core.now(),seen={n:k for n,k in {**held,**cfg["seen"]}.items() if n in cfg["employers"]},asked=cfg["asked"])
                 result.update(ok=True,why=cut,added=n,found=len(listed),closed=closed,waiting=left,skipped=bad); added += n
             if days: data.setdefault("days",{})[key] = days
             elif listed: data.get("days",{}).pop(key,None)      # nothing is open to doubt

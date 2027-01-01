@@ -16,11 +16,11 @@
 
 1. CAREERS-1. The list. Atlas reads robots.txt, then the feed that the link names, or the sitemaps that robots.txt names, or `/sitemap.xml`, all on the same host.
 2. CAREERS-2. Rules. What robots.txt does not allow for Atlas is not asked. Its pause between requests is kept, and a site that asks for more than 15 seconds is not read.
-3. CAREERS-3. Only what fits. A job is judged first by the title in its address or feed. Only then is its page read, the newest first and within the limits of a run.
-4. CAREERS-4. A job's page. The title, places, day, pay and text come from the schema.org JobPosting data on it, or, where a site built by Phenom leaves that out, from the job data the page holds for itself. A page with neither is left out and counted.
+3. CAREERS-3. Only what fits. A job is judged first by the title in its address or feed, and one number on several pages is not taken for one posting. Only then is its page read, the newest first and within the limits of a run.
+4. CAREERS-4. A job's page. The title, places, day, pay and text come from the schema.org JobPosting data on it, or, where a site built by Phenom leaves that out, from the job data the page holds for itself. A page with neither, or one that does not answer, is left out and counted, and after three that do not answer the rest wait.
 5. CAREERS-5. A feed holds whole postings, so no page is read.
-6. CAREERS-6. A refusal. After a 401, a 403 or a check Atlas leaves that host alone for 30 days and says so.
-7. CAREERS-7. Only a public https site, with no redirect, port or address inside the home.
+6. CAREERS-6. A refusal. After a 401, a 403, a 202 or a check for automated visitors Atlas leaves that host alone for 30 days and says so.
+7. CAREERS-7. Only a public https site, with no redirect, port or address inside the home. Its robots.txt, lists and pages are read only in so much.
 8. CAREERS-8. Adding. A link to such a site with careers or jobs in its name is understood on the employers page. One job on two lists is one job, by employer, title and place.
 
 **Checks.** atlas/test_job_careers.py for CAREERS-1 to 8, with made-up sites.

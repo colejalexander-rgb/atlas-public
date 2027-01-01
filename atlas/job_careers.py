@@ -8,7 +8,7 @@ form (schema.org JobPosting), so no page needs a reader of its own.
 The host is the owner's to name. Everything stays on it: no other host, no redirect, no cookies, and only a public address.
 A site that refuses Atlas is left alone for 30 days. Atlas does not try to get past a check.
 """
-import html, json, re, urllib.parse
+import collections, html, json, re, urllib.parse
 import job_sites as sites, job_sources as sources
 from job_sites import PAGE, a_year, line, pieces, posting_data, rest
 from job_sources import mode, moment, number, plain, word
@@ -18,13 +18,17 @@ from adapters.jobsearch.posting import REMOTE, Job
 SITE,LABEL = "careers","Own careers site"
 ME = "job-reader"                 # the name in sources.CLIENT that a robots.txt can speak to
 LISTS = 60                        # sitemaps of one site in one run
-MOST = 30_000                     # job pages of one site that are looked at, the newest first
+MOST = 5_000                      # job pages of one site that are looked at, the newest first
+FOUND = 60_000                    # addresses of job pages gathered from its sitemaps, before only the newest are kept
+ROBOTS,RULES,NAMES = 500_000,500,20      # characters of a robots.txt that are read, rules of one group, and names before one group
+BROKEN = 3                        # job pages of one site that may fail in a run before the rest wait
 PLACES = 50                       # places of one posting
 LONGEST_GAP = 15                  # seconds a robots.txt may ask for between two requests. With more, a run would read next to nothing
 ENGLISH = re.compile(r"(?<![a-z])en(?![a-z])",re.I)
 ABOUT_JOB = re.compile(r"job|position|vacanc|opening|requisition",re.I)
 JOB = re.compile(r"/(?:jobs?|positions?|vacanc(?:y|ies)|openings?|requisitions?)/",re.I)
-ID = re.compile(r"[A-Za-z]{0,8}[-_]?\d{3,}[\d_-]*|[0-9a-fA-F]{16,}|"+sites.UUID)
+ID = re.compile(r"[A-Za-z]{0,8}[-_]?\d{3,}(?:[-_][\d_-]*)?|[0-9a-fA-F]{16,}|"+sites.UUID)
+YEAR = re.compile(r"(19|20)\d\d")      # of a date in a path, which is no posting's ID
 # Sites with a reader of their own, and job search sites, whose terms do not allow this.
 ELSEWHERE = re.compile(r"(?:^|\.)(?:myworkdayjobs|myworkdaysite|workday|icims|ultipro|ukg|oraclecloud|adp|paylocity|rippling|governmentjobs|taleo|smartrecruiters|workable|linkedin|indeed|glassdoor|ziprecruiter|monster|careerbuilder|simplyhired|dice|adzuna|dejobs|usnlx|jobicy|remotive|weworkremotely)\.(?:com|net|org)$|(?:^|\.)(?:greenhouse\.io|lever\.co|ashbyhq\.com|himalayas\.app)$",re.I)
 
@@ -50,17 +54,19 @@ def fits(rule,path):
     return path.endswith(last) and len(path)-len(last)>=at if end else path.find(last,at)>=0
 class Rules:
     def __init__(self,text):
-        groups,names,fresh,self.lists = {},[],False,[]
-        for row in text.splitlines()[:20_000]:
+        groups,names,fresh,self.lists = {},set(),False,[]
+        for row in text[:ROBOTS].removeprefix("\ufeff").splitlines():
             key,colon,value = row.split("#",1)[0].partition(":"); key,value = key.strip().lower(),value.strip()
             if not colon: continue
             if key=="sitemap": self.lists.append(value)
             elif key=="user-agent":
-                if not fresh: names = []
-                names.append(value.lower()); fresh = True; groups.setdefault(value.lower(),[])
+                if not fresh: names = set()
+                fresh = True
+                if len(names)<NAMES: names.add(value.lower()); groups.setdefault(value.lower(),[])
             elif key in ("allow","disallow","crawl-delay"):
                 fresh = False
-                for name in names: groups[name].append((key,value))
+                for name in names&{ME,"*"}:
+                    if len(groups[name])<RULES: groups[name].append((key,value[:sources.URL]))
         mine = groups.get(ME,groups.get("*",[]))
         self.rules = [(len(v),k=="allow",urllib.parse.unquote(v)) for k,v in mine if k!="crawl-delay" and v]
         self.gap = max((n for k,v in mine if k=="crawl-delay" and (n := number(v))),default=0)
@@ -74,7 +80,7 @@ def ask(web,url):
     sites.outside(host)
     if "check "+host in web.slow: raise sources.Denied(sources.DENIED)
     web.gaps.setdefault(host,0)      # from here on a 401 or 403 of this host is a refusal of Atlas
-    try: return web.ask(url,accept=PAGE).decode("utf-8","replace")
+    try: return web.ask(url,accept=PAGE,guard=True).decode("utf-8-sig","replace")
     except sources.Denied: web.slow.add("check "+host); web.asked["check "+host] = sources.CHECKED; raise
 def rules_of(host,web):
     try: rules = Rules(ask(web,f"https://{host}/robots.txt"))
@@ -93,13 +99,19 @@ def entries(text,name):
     """[(address, when it changed)] of a sitemap."""
     return [(tag(p[:5000],"loc").strip(),tag(p[:5000],"lastmod").strip()) for p in pieces(text,f"<{name}>",f"</{name}>")]
 def named(path):
-    """(the posting's ID at the site, its title as the address spells it)."""
+    """(the posting's ID at the site, its title as the address spells it). The ID stands nearest the end, and the title is the
+    last words after the step that says it is a job, or before it."""
     steps = [s for s in urllib.parse.unquote(path).split("/") if s]
-    at = max(n for n,s in enumerate(steps) if JOB.fullmatch(f"/{s}/")); near = steps[at+1:]+steps[at-1:at]
-    id = next((s for s in near if ID.fullmatch(s)),None); titles = [s for s in near if s!=id and len(s)>2]
-    title = (steps[at+1:] and next((s for s in steps[at+1:] if s in titles),None)) or (titles and titles[-1]) or ""
+    at = max(n for n,s in enumerate(steps) if JOB.fullmatch(f"/{s}/")); before,after = steps[:at],steps[at+1:]
+    ids = lambda part:[s for s in part if ID.fullmatch(s) and not YEAR.fullmatch(s)]
+    words = lambda part:[s for s in part if len(s)>2 and not ID.fullmatch(s) and not s.isdigit()]
+    found = ids(after) or ids(before)
+    title = (words(after) or words(before) or [""])[-1]
     title = re.sub(r"(-"+sites.UUID+r"|\.html?)$","",title)      # a long ID after the words is not part of the title
-    return id or "/".join(steps[at+1:]),re.sub(r"[-_+\s]+"," ",title).strip()
+    return found[-1] if found else "/".join(after),re.sub(r"[-_+\s]+"," ",title).strip()
+def trimmed(query):
+    """A link's question without what only counts visits."""
+    return "&".join(p for p in query.split("&") if p and not p.lower().startswith("utm_"))[:sources.URL]
 def feed(e,host,text,web):
     out = []
     for part in web.rows(pieces(text,"<job>","</job>")):
@@ -107,8 +119,10 @@ def feed(e,host,text,web):
             get = lambda name:line(tag(part,name))
             link = urllib.parse.urlsplit(tag(part,"url").strip()); away = mode(get("remotetype")) or (REMOTE if posting.AWAY.search(get("remotetype")) else None)
             if link.scheme!="https" or link.netloc!=host or not get("title"): raise ValueError
+            given = get("requisitionid") or get("referencenumber"); query = trimmed(link.query)
             country = get("country"); spot = sites.places([get("city"),get("state"),"" if re.fullmatch(r"(?i)us|usa|united states( of america)?",country) else country]).replace("; ",", ")
-            out.append(rest(Job(SITE,f"{host}:{get('requisitionid') or get('referencenumber') or link.path}",e["name"],get("title"),urllib.parse.urlunsplit(link._replace(query="",fragment="")),spot,
+            # Without a number of its own a posting is known by its whole link, which a question can be part of.
+            out.append(rest(Job(SITE,f"{host}:{given or link.path+('?'+query if query else '')}",e["name"],get("title"),urllib.parse.urlunsplit(link._replace(query="" if given else query,fragment="")),spot,
                 posted_at=moment(get("date")),work_mode_hint=away),plain(tag(part,"description"))))
             out[-1].id
     return out,text.rstrip().endswith("</source>"),{}
@@ -116,34 +130,47 @@ def careers(e,web):
     """(postings, whether the list was read in full, {posting ID: its page})"""
     host,path = address(e); rules = rules_of(host,web); mine = f"https://{host}/"
     def english(urls): return [u for u in urls if ENGLISH.search(urllib.parse.urlsplit(u).path)] or urls
-    todo = [f"https://{host}{path}"] if path else english([u for u in rules.lists if u.startswith(mine)]) or [mine+"sitemap.xml"]
+    todo = [f"https://{host}{path}"] if path else english([u for u in rules.lists[:LISTS] if u.startswith(mine)]) or [mine+"sitemap.xml"]
     seen,found,whole,refused = set(),{},True,0
     while todo:
         url = todo.pop(0)
         if url in seen: continue
         if not rules.allow(url): refused += 1; whole = False; continue
-        if len(seen)==LISTS: whole = False; break
+        if len(seen)==LISTS or len(found)>=FOUND: whole = False; break
         seen.add(url); text = ask(web,url)
         if "<job>" in text and "<source" in text[:2000]: return feed(e,host,text,web)
         if "<sitemapindex" in text[:2000]:
             inner = [u for u,_ in entries(text,"sitemap") if u.startswith(mine)]; about = [u for u in inner if ABOUT_JOB.search(urllib.parse.urlsplit(u).path)]
-            todo += english(about or inner)
+            todo = (todo+english(about or inner))[:LISTS+1]
         elif "<urlset" in text[:2000]:
-            found |= {u:day for u,day in entries(text,"url") if u.startswith(mine) and JOB.search(urllib.parse.urlsplit(u).path)}
+            for u,day in entries(text,"url"):
+                if len(found)>=FOUND: whole = False; break
+                if u.startswith(mine) and len(u)<=sources.URL and JOB.search(urllib.parse.urlsplit(u).path): found[u] = day[:40]
             whole = whole and text.rstrip().endswith("</urlset>")
         else: raise sources.Trouble("has no list of jobs that Atlas can read")
     if refused and not seen: raise sources.Trouble("its robots.txt does not allow reading the list")
     if not found: raise sources.Trouble("its list names no job pages")
-    pages = sorted((u for u in found if rules.allow(u)),key=lambda u:found[u],reverse=True)
+    newest = sorted(found,key=lambda u:found[u],reverse=True); whole = whole and len(newest)<=MOST
+    pages,n = [],0
+    for url in newest[:MOST]:
+        web.in_time()
+        if rules.allow(url): pages.append(url)
+        else: whole = False
     if not pages: raise sources.Trouble("its robots.txt does not allow reading the job pages")
-    out,details = [],{}
-    for url in pages[:MOST]:
+    read = []
+    for url in pages:
         with web.one():
             id,title = named(urllib.parse.urlsplit(url).path)
             if not title: raise ValueError
+            read.append((url,id,title))
+    times = collections.Counter(id for _,id,_ in read)
+    out,details = [],{}
+    for url,id,title in read:
+        with web.one():
+            if times[id]>1: id = urllib.parse.urlsplit(url).path      # one number on several pages is not a posting's own
             job = sources.known(Job(SITE,f"{host}:{id}",e["name"],title,url))
             if job.id not in details: out.append(job); details[job.id] = url
-    return out,whole and len(pages)==len(found)<=MOST,details
+    return out,whole,details
 
 # ---- A job's page
 def said(v): return word(v.get("name") if isinstance(v,dict) else v).strip()
@@ -163,7 +190,11 @@ def own_data(text):
                 jobLocation=dict(address=dict(addressLocality=j.get("city"),addressRegion=j.get("state"),addressCountry=j.get("country"))))
     raise ValueError
 def careers_full(job,at,web):
-    text = ask(web,at)
+    if web.broken>=BROKEN: raise sources.Limit("too many of its job pages do not answer")
+    try: text = ask(web,at)
+    except (sources.Gone,sources.Denied,sources.Limit): raise
+    except sources.Trouble:
+        web.broken += 1; raise ValueError from None      # one page that does not answer does not stop the site
     try: d = posting_data(text)
     except ValueError: d = own_data(text)
     away = any(word(x).upper()=="TELECOMMUTE" for x in many(d.get("jobLocationType")))

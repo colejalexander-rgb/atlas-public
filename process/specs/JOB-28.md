@@ -15,12 +15,12 @@
 **Exclusions.** No sign-up, key or request without the owner. No scraping of a job search site, and no site whose terms forbid this use. No new table.
 
 1. SERVICE-1. Off. Without both `ATLAS_ADZUNA_ID` and `ATLAS_ADZUNA_KEY` nothing is asked and nothing changes.
-2. SERVICE-2. Who is asked about. The Workday employers of the owner's list that are not paused, by name, and again by the words of the name when the first answer holds none of them. A posting counts only when Adzuna names the same employer, or a unit of it.
-3. SERVICE-3. Limits. About once a day, at most 65 requests, slower than the service allows, newest first and no older than 30 days. A limit leaves other employers out on the next day. A refusal ends the asking, and what was read counts.
+2. SERVICE-2. Who is asked about. The Workday employers of the owner's list that are not paused, by name, and again by the words of the name when the first answer holds none of them. A posting counts only when Adzuna names the same employer, or, where the shorter name has two words or more, a unit or parent of it.
+3. SERVICE-3. Limits. About once a day, at most 65 requests, slower than the service allows, newest first and no older than 30 days. The employers not asked for longest come first, so that a limit leaves none out for long. A refusal ends the asking, and what was read counts.
 4. SERVICE-4. One job. A posting has the owner's name for the employer, so that the same job from Workday, the older app or this service is one job with one decision.
-5. SERVICE-5. Honest. Adzuna gives only the start of a posting's text, and the posting says so. Its guess of the pay is no pay. The link is kept only when it leads to Adzuna.
+5. SERVICE-5. Honest. Adzuna gives only the start of a posting's text, and the posting says so, on either list. Its guess of the pay is no pay. The link is kept only when it leads to Adzuna, without the parts that count visits.
 6. SERVICE-6. Said. The employers page says whether the service is asked, for how many employers it had postings, and for which none.
-7. SERVICE-7. The key is in no log, answer or record, and goes only to the service. No other log holds an employer's name.
+7. SERVICE-7. The key is in no log, answer or record, and goes only to the service. Nor is the key's ID kept. No other log holds an employer's name.
 
 **Checks.** atlas/test_job_service.py for SERVICE-1 to 5 and 7, with a pretend service and made-up records. atlas/smoke_jobplaces.py for SERVICE-6.
 

@@ -72,14 +72,18 @@ class Web:
     def __init__(self,seconds,slow=()):
         self.began = time.monotonic()      # with the source in hand
         self.until,self.run,self.source,self.bad,self.last = self.began+seconds,0,0,0,0.0
+        self.broken = 0      # job pages of the source in hand that did not answer
         self.slow,self.asked = set(slow),{}      # who asked to be left alone, and for how many seconds
         self.gaps = {}      # the pause a site's robots.txt asks for, by its host
         self.warned,self.line,self.open = False,None,None      # has Workday said to slow down, the connection to it that is kept, and the host that last answered there
         self.share,self.spent,self.resume = 0,0.0,0.0      # Workday's requests and seconds, and when it may be asked again
         self.gave_up,self.named = False,None      # of the source in hand
     def next_source(self):
-        self.source = self.bad = 0; self.began = time.monotonic()
+        self.source = self.bad = self.broken = 0; self.began = time.monotonic()
         self.gave_up,self.named = False,None
+    def in_time(self):
+        """Stop reading what is long, as a request would be stopped."""
+        if time.monotonic()>self.until: raise Stopped("the run took too long")
     @contextlib.contextmanager
     def one(self):
         """One posting. One of another shape is left out and counted."""
@@ -161,15 +165,17 @@ class Web:
 def client(cookies=None,limits=httpx.Limits()):
     """What asks. It says honestly what it is, takes no proxy from the environment and follows no redirect."""
     return httpx.AsyncClient(headers={"User-Agent":CLIENT,"Accept-Encoding":"identity"},follow_redirects=False,trust_env=False,cookies=cookies,timeout=httpx.Timeout(30,connect=10),limits=limits,transport=TRANSPORT)
-async def fetch(url,params,body,accept,visit=None,form=None):
+async def fetch(url,params,body,accept,visit=None,form=None,guard=False):
     """answer() over a connection of its own. Cookies are kept only in the visit that a reader gives, and that is over
     with its board."""
-    async with client(visit and visit.cookies) as http: return await answer(http,url,params,body,accept,visit,form)
-async def answer(http,url,params,body,accept,visit=None,form=None,rest=None):
+    async with client(visit and visit.cookies) as http: return await answer(http,url,params,body,accept,visit,form,guard=guard)
+async def answer(http,url,params,body,accept,visit=None,form=None,rest=None,guard=False):
     """(status, bytes of a good answer, Retry-After). rest reads what comes with any other."""
     got = bytearray()
     async with http.stream("GET" if body is None and form is None else "POST",url,params=params,json=body,data=form,headers={"Accept":accept}) as r:
         if visit: visit.cookies = httpx.Cookies(http.cookies); visit.to = r.headers.get("location","")
+        # A check for automated visitors, at an employer's own site (JOB-29). Atlas does not try to get past one.
+        if guard and (r.status_code==202 or r.headers.get("cf-mitigated","").strip().lower()=="challenge" or r.headers.get("x-amzn-waf-action")): raise Denied(DENIED)
         if r.status_code!=200:
             if rest:      # Workday
                 if r.headers.get("cf-mitigated","").strip().lower()=="challenge": raise Checked(CHECKS)
