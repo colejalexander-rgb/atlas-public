@@ -114,7 +114,7 @@ function planForm(){
   n.continue_if=longField(b,'Promising if');n.stop_if=longField(b,'Stop if')
   n.records=resaleField(b,'Records to finish','numeric',5);n.passes=resaleField(b,'Passes needed','numeric',5);n.minutes=resaleField(b,'Your minutes at most','numeric',5)
   n.hourly_dollars=resaleField(b,'Hourly target, $ (optional)','numeric',5);n.end_date=resaleField(b,'End date','',10);n.end_date.type='date'
-  n.needs_owner=choice(b,'Your time',['yes','Needs my time'],['no','Runs without me']);n.next_step=longField(b,'Next step')
+  n.needs_owner=choice(b,'Your time',['yes','Needs my time'],['no','Runs without me']);n.needs_owner.parentElement.className='wide';n.next_step=longField(b,'Next step')
   const l=el('label',''),t=el('input','');t.type='checkbox';l.className='tick wide';l.append(t,el('span','Start a new round. The count begins again, and earlier records stay but no longer count.'));b.append(l);n.new_round=t;me.round=l
  },async me=>{
   const n=me.n,current=session,body={needs_owner:n.needs_owner.value==='yes'};for(const k of ['name','question','continue_if','stop_if','next_step'])body[k]=n[k].value.trim()
