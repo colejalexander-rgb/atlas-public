@@ -501,6 +501,11 @@ function burbleChecks(){
  assert.match(score(wishes({minimumCeilingFt:14000,maximumWindKt:27}),'Breeze').why[0],/Meets all four/)
  const low=list({d:{...d,settings:{...d.settings,preferences:{...d.settings.preferences,minimumCeilingFt:14000,minimumVisibilitySm:4}}},w:{...w,got:{...w.got,forecasts:{1:forecast(places[0],{cloud_cover_low:30})}}}})
  assert.match(score(low.rows,'Calm').why[0],/6,000 ft, and you like at least 14,000 ft\./);assert.match(score(wishes({maximumWindKt:18.5}),'Breeze').why[0],/you like up to 18\.5 kt\./)
+ // What the forecast lacks reads not known, and never the harmless value that the older score puts in its place.
+ const without=(...keys)=>score(list({w:{...w,got:{...w.got,forecasts:{1:forecast(places[0],Object.fromEntries(keys.map(k=>[k,null])))}}}}).rows,'Calm'),figure=(r,name)=>{const all=n=>[n,...(n.children||[]).flatMap(all)],row=vm.runInNewContext('burRow(given,"")',Object.assign(ctx,{given:r})),pair=all(row).find(n=>n.children?.[0]?.textContent===name&&n.children.length===2);return pair.children[1].textContent}
+ const bare=without('cloud_cover_low','wind_speed_10m','wind_gusts_10m','precipitation_probability','visibility')
+ assert.equal(bare.word,'Not known');for(const name of ['Ceiling','Wind','Strongest gust','Rain chance','Visibility'])assert.match(figure(bare,name),/^not known/,name)
+ assert.match(figure(without('visibility'),'Wind'),/^6 kt/);assert.match(figure(without('cloud_cover_mid'),'Ceiling'),/^not known/);assert.deepEqual(calm.gaps,[])
  // Forecasts of different ages: the top holds for every row, whichever of them is hidden.
  const at=now+21*60000,mixed={...w,got:{...w.got,fetchedAt:{1:now,2:at-60000,3:at-60000}}},half=list({w:mixed,now:at}),top=state({w:mixed},at)
  assert.deepEqual(half.rows.filter(r=>r.score!==null).map(r=>r.name),['Breeze']);assert.equal(top.title,'Part of this weather is old');assert.doesNotMatch(top.lines.join(),/nothing/);assert.match(top.figures[0][1],/ to .*, the oldest 21 minutes old/)

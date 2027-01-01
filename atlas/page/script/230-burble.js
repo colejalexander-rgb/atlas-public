@@ -23,12 +23,18 @@ function burList(d,w,day,now,waiting=''){
  else raw=Burble.board({day,catalog:d.places,boardDzIds:boards,homeLat:s.homeLat,homeLon:s.homeLon,maxDistanceMi:s.maxDistanceMi,preferences:s.preferences,dzOverrides:s.dzOverrides},w?.got||{},now).rows
  const rows=raw.filter(r=>!hidden.has(r.dzId)).map(r=>{
   const word=['No-Go','Poor','Marginal','Good','Excellent'].includes(r.shown)?r.shown:'Not known',scored=word!=='No-Go'&&word!=='Not known',worst=r.scoreBreakdown?.[r.limitingFactor],[name,write]=WISH[r.limitingFactor]||[]
-  return {...r,name:burName(d,r.dzId),reported:w?.got.metars.find(m=>m.icaoId===r.metarStation)?.obsTime,board:boards.includes(r.dzId),word,score:scored?r.score:null,
+  return {...r,name:burName(d,r.dzId),reported:w?.got.metars.find(m=>m.icaoId===r.metarStation)?.obsTime,board:boards.includes(r.dzId),gaps:burGaps(r,w,day),word,score:scored?r.score:null,
    why:[...(word==='No-Go'?[r.gateHits.map(Burble.gateExplanation).join(', ').replace(/^./,c=>c.toUpperCase())+'.']:[]),...(scored?[r.subScores[r.limitingFactor]<1?name+' takes off the most: '+write(worst.actual)+', and '+burWish(r.limitingFactor,worst.target)+'.':'Meets all four of your wishes.']:why(r).map(t=>word==='No-Go'?'Also uncertain: '+t:t))]}
  })
  const listed=new Set(rows.map(r=>r.dzId)),rest=d.places.filter(p=>!listed.has(p.dzId)&&!hidden.has(p.dzId)),own=p=>s.dzOverrides[p.dzId],placed=p=>(own(p)||p).lat!=null
  const names=list=>list.map(p=>burName(d,p.dzId)).sort((a,b)=>a.localeCompare(b)),lost=rest.filter(p=>!placed(p)),wrong=rest.filter(p=>placed(p)&&!own(p)&&p.geoConfidence==='low'),far=rest.filter(p=>!lost.includes(p)&&!wrong.includes(p))
  return {rows,aside:[['Farther than '+s.maxDistanceMi.toLocaleString('en-US')+' miles',names(far)],['Hidden by you',names(s.hiddenDzIds.map(dzId=>({dzId})))],['Position not trusted',names(wrong)],['Position not known',names(lost)]].filter(x=>x[1].length)}
+}
+// What the forecast never gave for the hours that count. weather.js puts a calm value there, as the older app did.
+function burGaps(r,w,day){
+ const f=r.forecastSource==='open-meteo'&&w?.got.forecasts[r.dzId],s=f&&Burble.extractDaySlice(f,day);if(!s)return []
+ const cloud=s.cloudCoverLow==null||s.cloudCoverLow<25&&s.cloudCoverMid==null      // from 25 percent on the low cloud alone decides
+ return [r.ceilSource!=='metar'&&cloud&&'ceiling',s.windKt==null&&'wind',s.gustKt==null&&'gust',s.precipProb==null&&'precip',s.visM==null&&'visibility'].filter(Boolean)
 }
 function burSort(rows,order){
  const near=(a,b)=>(a.distanceMi??1e9)-(b.distanceMi??1e9)||a.name.localeCompare(b.name),group=r=>r.word==='No-Go'?0:r.word==='Not known'?1:2
@@ -87,7 +93,8 @@ function burRow(r,told){
   const close=r.metarStationDistMi!=null&&r.metarStationDistMi<=40
   if(r.word==='Not known')box.append(el('p','What did come is below. It is not enough to rely on, so it gets no score.'))
   if(r.score!==null){box.append(el('h4',r.score+' of 100 points'));for(const [k,b] of Object.entries(r.scoreBreakdown)){const [title,write]=WISH[k];box.append(item(title,b.points+' of '+b.maxPoints,write(b.actual)+', and '+burWish(k,b.target)))}}
-  box.append(facts([['Ceiling',feet(r.ceilFt)+(r.ceilSource==='metar'?', measured':', guessed from the forecast')],['Wind',knots(r.windKt)],['Strongest gust',knots(r.gustKt)],['Rain chance',Math.round(r.precipProb)+'%'],['Visibility',sight(r.visSm)],
+  const figure=(k,text)=>r.gaps.includes(k)?'not known':text
+  box.append(facts([['Ceiling',figure('ceiling',feet(r.ceilFt)+(r.ceilSource==='metar'?', measured':', guessed from the forecast'))],['Wind',figure('wind',knots(r.windKt))],['Strongest gust',figure('gust',knots(r.gustKt))],['Rain chance',figure('precip',Math.round(r.precipProb)+'%')],['Visibility',figure('visibility',sight(r.visSm))],
    ['Nearest station',!close?'none within 40 miles':r.metarStation+', '+many(r.metarStationDistMi,'mile')+' away'+(Number.isFinite(r.reported)?', reported '+new Date(r.reported*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')]]))
  }
  const b=el('button','Change this drop zone');b.type='button';b.ariaLabel='Change '+r.name;b.onclick=()=>burPick(r.dzId);const acts=el('div','');acts.className='row';acts.append(b,burBoard(r.dzId,r.name));box.append(acts)
