@@ -222,6 +222,12 @@ class Reading(fetching.ApiCase):
         self.assertFalse(self.read("rippling",dict(totalPages=3,items=[dict(id="R1",name="Seed Packer")]))[1],"The same page three times")
         self.assertFalse(self.read("icims","Page 1 of 2"+card(1,"Seed Packer"))[1],"The same page twice")
         self.assertEqual(1,len(self.read("icims",("Page 1 of 1"+card(1,"Seed Packer")).replace('CardItem"','CardItem featured"'))[0]))
+    def test_the_data_for_search_engines_in_every_form(self):
+        job = dict({"@type":"JobPosting"},description="x"); also = dict(job,**{"@type":["Thing","JobPosting"]}); site = {"@type":"WebSite"}
+        text = lambda *given:"".join('<script type="application/ld+json">'+json.dumps(g)+"</script>" for g in given)
+        for given,found in ((job,job),([site,job],job),({"@graph":[site,job]},job),(also,also),([site,{"@graph":[site,also]}],also)): self.assertEqual(found,job_sites.posting_data(text(site,"x",[1,None],given)))
+        for given in (site,[],{"@type":None},{"@type":{"a":1}},{"@graph":"JobPosting"}):
+            with self.assertRaises(ValueError): job_sites.posting_data(text(given))
     def test_pay(self):
         """SITE-6."""
         self.assertEqual([2080.0,26*2.0,24*2.0,60000.0,None,None,None],[job_sites.a_year(*p) for p in (("1","Per Hour"),(2,"Bi-Weekly"),(2,"Semi-Monthly"),(60000,""),(40.5,""),(40.5,"Per Shift"),(None,"Hour"))])
