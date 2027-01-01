@@ -213,12 +213,14 @@ def after(c):
 async def post(url,headers,body):
     # No proxy from the environment, and no redirect that could carry the message elsewhere.
     async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=SECONDS,transport=TRANSPORT) as http:
-        async with http.stream("POST",url,headers=headers,content=body) as r:
+        async with http.stream("POST",url,headers={**headers,"Accept-Encoding":"identity"},content=body) as r:
             got = bytearray()
             if r.is_success: return r.status_code,None,b""      # Apple has it, whatever becomes of the rest of the answer
-            async for part in r.aiter_bytes():
-                got += part
-                if len(got)>4096: break
+            # Only words for the owner are in it, so one that comes packed all the same is left unread.
+            if r.headers.get("content-encoding","identity")=="identity":
+                async for part in r.aiter_raw():
+                    got += part
+                    if len(got)>4096: break
             return r.status_code,r.headers.get("date"),bytes(got[:4096])
 def reason(code,date,body):
     """Why Apple refused, in words. Apple's own text is only compared, never repeated."""

@@ -1,8 +1,9 @@
 """JOB-11: eight more hiring systems. The sites are pretend, and every employer, posting and address is made up."""
-import hashlib, json, re, time, unittest, urllib.parse
+import asyncio, hashlib, json, re, time, unittest, urllib.parse
 from unittest.mock import patch
 import httpx
-import app, job_fetch, job_records, job_sites, job_sources as sources
+import app, job_careers, job_fetch, job_records, job_sites, job_sources as sources
+from adapters.jobsearch import posting
 import test_job_fetch as fetching
 from test_job_fetch import PACK, Pace
 
@@ -311,6 +312,32 @@ class OwnHost(Reading):
         self.ready(self.lists())
         for self.ip in ("192.0.2.7","127.0.0.1","::1","fe80::1%eth0","fec0::1","64:ff9b::c0a8:101","224.0.0.1"): self.assertEqual("is not at a public address",self.fetch()["sources"][0]["why"])
         self.assertEqual([],self.at.asked)
+    def test_the_addresses_of_a_public_name(self):
+        """HARD-11."""
+        def found(*ips):
+            with patch.object(job_sites.socket,"getaddrinfo",lambda *a,**k:[(0,0,0,"",(ip,443)) for ip in ips]): return job_sites.outside("jobs.sampletown.gov")
+        self.assertEqual(["8.8.8.8","2606:4700::1"],found("8.8.8.8","2606:4700::1","8.8.8.8")); self.assertEqual(["8.8.8.8"],found("::ffff:8.8.8.8")); self.assertEqual(["64:ff9b::808:808"],found("64:ff9b::808:808"))
+        for ips in (("::ffff:6464:6464",),("::ffff:c0a8:101",),("::127.0.0.1",),("::8.8.8.8",),("::ffff:0:8.8.8.8",),("2002:7f00::1",),("127.0.0.1",),("fd7a::1",),("8.8.8.8","127.0.0.1"),()):
+            with self.subTest(ips),self.assertRaises(sources.Trouble): found(*ips)
+    def test_the_connection_goes_to_the_checked_address(self):
+        """HARD-11. The name is still the one the certificate and the Host header are for, and the cookies stay with it."""
+        asked,down = [],{"8.8.8.8"}
+        def answer(request):
+            asked.append(request)
+            if request.url.host in down: raise httpx.ConnectError("made up")
+            return httpx.Response(200,headers={"Set-Cookie":"kept=1; Path=/"},stream=httpx.ByteStream(b"ok"))
+        async def both():
+            async with sources.client(at=["8.8.8.8","2606:4700::1"]) as http:
+                for _ in range(2): await sources.answer(http,"https://jobs.sampletown.gov/77",None,None,"text/html")
+                return dict(http.cookies)
+        with patch.object(sources,"TRANSPORT",None),patch.object(sources.httpx,"AsyncHTTPTransport",lambda **k:httpx.MockTransport(answer)): cookies = asyncio.run(both())
+        self.assertEqual(["8.8.8.8","2606:4700::1"]*2,[r.url.host for r in asked]); self.assertEqual({("jobs.sampletown.gov","jobs.sampletown.gov")},{(r.headers["host"],r.extensions["sni_hostname"]) for r in asked})
+        self.assertEqual(([None,None,"kept=1","kept=1"],dict(kept="1")),([r.headers.get("cookie") for r in asked],cookies))
+    def test_the_checked_address_is_handed_on(self):
+        """HARD-11."""
+        self.ready(self.lists()); seen,real = [],sources.client
+        with patch.object(sources,"client",lambda *a,**k:(seen.append(k.get("at")),real(*a,**k))[1]),patch.object(job_sites.socket,"getaddrinfo",lambda *a,**k:[(0,0,0,"",("8.8.8.8",443))]): self.assertTrue(self.fetch()["sources"][0]["ok"])
+        self.assertEqual([["8.8.8.8"]],[list(x) for x in {tuple(x) for x in seen}])
     def test_one_name_for_two_sites(self):
         """SITE-8."""
         s = self.lists(); s["companies"].append(dict(self.ENTRY,name="Othertown",url="https://jobs.othertown.gov/77"))
@@ -322,6 +349,24 @@ class OwnHost(Reading):
             with self.assertRaisesRegex(ValueError,r"^companies\.1\.url"): job_records.searches(json.dumps(self.lists(url=url)))
         for change in (dict(ats="greenhouse"),dict(ats="workday",url="https://x.wd1.myworkdayjobs.com/Jobs"),dict(system="other")):
             with self.assertRaisesRegex(ValueError,r"^companies\.1\.system"): job_records.searches(json.dumps(self.lists(**change)))
+class Strangers(unittest.TestCase):
+    def test_far_more_lists_than_any_board(self):
+        """HARD-10."""
+        with patch.object(sources,"BRACKETS",100):
+            many = "["+"{},"*200+"{}]"
+            with patch.object(sources.Web,"ask",lambda *a,**k:many.encode()),self.assertRaisesRegex(sources.Trouble,"not readable"): sources.Web(60).json("https://x.example.invalid/")
+            with self.assertRaises(ValueError): job_sites.posting_data(f'<script type="application/ld+json">{many}</script>')
+            with self.assertRaises(ValueError): job_sites.data_from("window.pageData = "+many,"window.pageData =")
+            with self.assertRaises(ValueError): job_careers.own_data('"jobDetail":{"data":{}}'+many)
+        self.assertEqual("[{},{}]",sources.sized("[{},{}]"))
+    def test_characters_nobody_sees(self):
+        """HARD-10. The posting is the same one, with the same keys, as when they were kept."""
+        s = job_records.posting.example()
+        def job(title,company,place): return posting.Job("greenhouse","samplegardens:1",company,title,"https://x.example.invalid/",place)
+        got = job("Seed\u200b \u202ePacker\u2069","Sample\u00a0Gardens\x07","Example\u00adton, OH")
+        self.assertEqual(("Seed Packer","Sample Gardens","Example ton, OH"),(got.title,got.company,got.location))
+        clean = job("Seed Packer","Sample Gardens","Example ton, OH"); self.assertEqual((clean.id,posting.job_key(clean,s)),(got.id,posting.job_key(got,s)))
+        self.assertEqual(posting.norm("Seed\u200bPacker"),posting.norm(job("Seed\u200bPacker","x","").title))
 for name in dir(Reading):
     if name.startswith("test_") and name not in vars(OwnHost): setattr(OwnHost,name,None)      # they run once, above
 

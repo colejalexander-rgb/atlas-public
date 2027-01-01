@@ -10,7 +10,8 @@ from pathlib import Path
 import proof, screen
 from box import NOTES, Bad, Box, quiet
 import gate
-from providers import PROVIDERS, Off, asked, program
+from deliver import steering
+from providers import PROVIDERS, Off, asked, plain as as_prompt, program
 from settings import setting
 from worker import post
 
@@ -137,6 +138,14 @@ def alone(change,at):
 def beside(path,protected):
     """Whether Python would load this in place of a protected file: a folder, a link or a compiled part of the same name."""
     stem = protected.removesuffix(".py"); return stem!=protected and (path==stem or path.startswith(stem+"/") or path.startswith(stem+".") and path.endswith(proof.LOADED) and path!=protected)
+def called(rule):
+    """A rule for the names of files, with * for any part of a name, as a pattern."""
+    return re.compile(".*".join(map(re.escape,rule.split("*"))),re.I)
+OF_TESTS = re.compile(r"^(test|smoke)|[_.-](test|spec)[_.]",re.I)      # a rule for the names of tests, which a job may well add to
+def reserved(path,rules):
+    """Whether a new file has a name that a rule keeps from jobs (projects_here.py). A new test is welcome."""
+    name = path.rsplit("/",1)[-1]; fits = [r for r in rules if called(r).fullmatch(name)]
+    return bool(fits) and not any(map(OF_TESTS.search,fits))
 def shorten(text):
     """The start and the end of a long text. It is cut between two lines if there are any near, so that no half of a key is left that nobody would know."""
     if len(text)<=LIMIT: return text
@@ -258,11 +267,12 @@ def tied(parent):
     if not LIBC: return
     LIBC.prctl(1,signal.SIGKILL)      # PR_SET_PDEATHSIG
     if os.getppid()!=parent: os._exit(1)      # the worker died before that took hold
-def run(cmd,cwd,env,lease,progress=None):
-    """Run a command, but never past the lease. Its whole process group goes with it."""
+def run(cmd,cwd,env,lease,progress=None,told=None):
+    """Run a command, but never past the lease. Its whole process group goes with it. told is what it reads on its input."""
     me,loud = os.getpid(),False
-    with tempfile.TemporaryFile() as out:
-        p = subprocess.Popen(cmd,cwd=cwd,env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=lambda:tied(me))
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as given:
+        given.write((told or "").encode()); given.seek(0)
+        p = subprocess.Popen(cmd,cwd=cwd,env=env,stdin=subprocess.DEVNULL if told is None else given,stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=lambda:tied(me))
         try:
             while p.poll() is None:
                 lease.check()
@@ -277,14 +287,14 @@ def run(cmd,cwd,env,lease,progress=None):
         lease.empty = gone(p.pid)
         out.seek(0)
         return p.returncode or int(loud),out.read(LOUD).decode(errors="replace")+("\nEnded, because it printed too much" if loud else "")
-def boxed(image,cmd,tree,env,lease,progress=None,take=False,way=None):
+def boxed(image,cmd,tree,env,lease,progress=None,take=False,way=None,told=None):
     """Run a command on a copy of the tree in a fresh sandbox. Returns its exit code, its output and why its files could not be taken over.
     way makes a gateway for the time of this one command. What it allowed and refused is added to the output."""
     bad = None
     with (way() if way else contextlib.nullcontext()) as g, Box(image,g) as b:
         b.put(tree,seconds=lease.left())
         if progress: progress.enter(b)
-        code,log = run(b.command(cmd,**env),tree,quiet(),lease,progress)
+        code,log = run(b.command(cmd,told is not None,**env),tree,quiet(),lease,progress,told)
         if take:
             try: b.take(tree,min(60,lease.left()))
             except Bad as e: bad = str(e)
@@ -400,9 +410,9 @@ def work(a,token,repo,lease,folder):
         home = Path(folder)/"home"; home.mkdir()
         env = dict(ATLAS_ATTEMPT=str(attempt)) if a.box else clean(home,ATLAS_ATTEMPT=str(attempt)); bad = None
         progress = (Inside if a.box else Progress)(lease,folder,given["checkpoint"]) if a.can_yield else None
-        told = {**env,**progress.env} if progress else env
-        if a.box: code,log,bad = boxed(a.box,a.work,tree,told,lease,progress,take=True,way=a.way); absent = "Ran in a sandbox"+(" with a gateway to its provider" if a.way else "")+"\n"+absent
-        else: code,log = run(a.work,tree,told,lease,progress)
+        held = {**env,**progress.env} if progress else env
+        if a.box: code,log,bad = boxed(a.box,a.work,tree,held,lease,progress,take=True,way=a.way,told=a.told); absent = "Ran in a sandbox"+(" with a gateway to its provider" if a.way else "")+"\n"+absent
+        else: code,log = run(a.work,tree,held,lease,progress,a.told)
         # Its programs are gone, and it did not say itself that something is still held.
         freed = dict(released="yes" if lease.empty and (not progress or progress.free is not False) else "no")
         if progress and progress.refused: absent += f"Atlas refused to save step {progress.refused[0]} ({progress.refused[1]}), so a later run starts from step {progress.step}\n"
@@ -417,6 +427,10 @@ def work(a,token,repo,lease,folder):
         set_aside(folder,fresh)
         stray = astray(repo,folder,commit,changed,a.only) if a.only and changed else None
         guarded = [f for f in changed if f!=a.only and any(p in (".",f) or f.startswith(p+"/") or beside(f,p) for p in a.protect)]
+        # From Git and not from the folder, as a test runs there and may change it.
+        with plain(repo,folder) as g: added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
+        steered = [f for f in changed if f!=a.only and steering(f)]
+        kept_names = [f for f in added if f!=a.only and reserved(f,a.named)]
         # The test runs even after a bad start, so the log shows what state the work was in. It never sees a file that is not in the commit.
         env = {**env,"PYTHONUNBUFFERED":"1"}      # or what a test printed could stand after its ending
         def test(cmd,fresh):
@@ -427,13 +441,12 @@ def work(a,token,repo,lease,folder):
         # A line by which the agent asks an advisor. Atlas looks for it in what is kept of the attempt (advisors.py).
         wish = next((x.strip() for x in (without(PROVIDERS[a.provider].said(log).replace(token,"[removed]"),a.secrets) if a.provider else "").split("\n") if x.strip().startswith(WISH)),None)
         problem = (seen.detail if seen and seen.state!="ok" else f"The worker stopped with exit {code}" if code else "The worker made no change" if not changed else stray if stray else
-                   "The worker changed a protected file: "+guarded[0][:200] if guarded else f"The test failed with exit {tested}" if tested and not a.fails else f"The ticket's tests failed with exit {also}" if also else None)
+                   "The worker changed a protected file: "+guarded[0][:200] if guarded else
+                   "The worker changed a file that steers an assistant or an editor: "+steered[0][:200] if steered else "The worker added a file whose name is kept from jobs: "+kept_names[0][:200] if kept_names else f"The test failed with exit {tested}" if tested and not a.fails else f"The ticket's tests failed with exit {also}" if also else None)
         done = f"The test passed. {len(changed)} files changed"
         if a.fails and not problem: problem,done = proof.failing(text) if tested else ("The tests pass already, before the work is done, so they do not show what is missing",None)
         if not problem and a.proof is not None:
-            # From Git and not from the folder, as the test ran there and may have changed it.
             with plain(repo,folder) as g:
-                added = [f for f in g("diff","--name-only","--no-renames","--diff-filter=A","--ignore-submodules=none","-z",base,commit).split("\0") if f]
                 before,after = ({f:about[:6] for about,_,f in (x.partition("\t") for x in g("ls-tree","-r","-z",at).split("\0")) if f} for at in (base,commit))
             problem = proof.refused(added,{f for f in added if after.get(f)=="120000"},{f.removesuffix("/__init__.py") for f in before if f in after and f.endswith("/__init__.py")}) or (None if a.fails else shown_to_run(text,a.proof,lease)) or (shown_to_run(more,a.also["proof"],lease) if a.also else None)
         diff,unfit = kept(without(diff.replace(token,"[removed]"),a.secrets),lease); problem = problem or unfit
@@ -466,7 +479,7 @@ def main():
     kind.add_argument("--provider",choices=sorted(PROVIDERS),help="use a provider adapter. With --fake a made-up program runs. Without it the provider's own, which only Claude has and only behind a gateway")
     p.add_argument("--agent",help="whose job this is. Atlas then checks that agent's switch and provider")
     p.add_argument("--version",type=int,help="which version of that agent. Atlas refuses any but the one that applies now")
-    p.add_argument("--prompt",default="Finish the task")
+    p.add_argument("--prompt",default="Finish the task",help="what the agent is told, or - to read it on standard input")
     p.add_argument("--effort",choices=["low","medium","high"],help="left out, the provider decides and Atlas shows unknown")
     p.add_argument("--model",help="the model that the version names. The gateway then lets no other one through")
     p.add_argument("--brief",help="the mark of the project, test and details that the prompt was made from. Atlas refuses another one")
@@ -479,6 +492,7 @@ def main():
     p.add_argument("--fails",action="store_true",help="the job writes tests before the work is done, so its test has to run to the end and fail by a failed check. unittest only")
     p.add_argument("--also",type=named,help='a second test that has to pass, as JSON with test, a command as a list, and proof')
     p.add_argument("--protect",action="append",default=[],help="a path the worker may not change, such as the tests. Repeatable")
+    p.add_argument("--named",action="append",default=[],metavar="RULE",help="a rule for names, with * for any part, that no new file may fit, tests aside. Repeatable")
     p.add_argument("--only",metavar="PATH",help="the one file the job may write, such as a design. It is allowed even inside a protected folder, and any other change fails")
     p.add_argument("--ttl",type=int,default=30)
     p.add_argument("--can-yield",action="store_true",help="the program saves its state and stops when asked. See Progress")
@@ -487,7 +501,8 @@ def main():
     if not token: p.error("Set ATLAS_WORKER_TOKEN privately")
     try:
         a.protect,a.only = [inside(p) for p in a.protect],inside(a.only) if a.only else None
-        a.way,a.secrets = None,[]
+        a.way,a.secrets,a.told = None,[],None
+        if a.prompt=="-": a.prompt = sys.stdin.buffer.read().decode("utf-8")
         models = asked(a.provider,a.model) if a.provider and a.model else None      # also refuses a model that is not this provider's
         if a.gate:
             if not (a.box and a.provider): raise Off("A gateway is for a provider's program in a sandbox, so it needs --box and --provider")
@@ -502,7 +517,8 @@ def main():
         tidy(a.repo)
         if a.provider:
             chosen,stand_in = PROVIDERS[a.provider],program(a.provider,a.fake,gated=bool(a.way))      # with no --fake: the provider's own program, which needs the gateway
-            a.work = [*stand_in,*chosen.command(a.prompt,a.effort,model=a.model)[1:]]
+            a.told = as_prompt(a.prompt)      # it goes in on the program's input: arguments show in the list of running programs
+            a.work = [*stand_in,*chosen.command(None,a.effort,model=a.model)[1:]]
             r = sign_in(a.box,[*stand_in,*chosen.sign_in[1:]],a.way)      # also so that nothing is claimed without a working gateway
             if not chosen.included(r.returncode,r.stdout+r.stderr,gated=bool(a.way)):
                 detail = f"{a.provider} is not signed in with a subscription"

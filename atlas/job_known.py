@@ -63,7 +63,7 @@ def link_of(e):
 def employer(line):
     """(name, link) of one row, or None for one that is retired, of another shape or not readable by Atlas."""
     try:
-        row = json.loads(line); name = " ".join(row["name"].split()); u = urllib.parse.urlsplit(row["careers_url"])
+        row = json.loads(sources.sized(line)); name = " ".join(row["name"].split()); u = urllib.parse.urlsplit(row["careers_url"])
         if row.get("retired") or not 0<len(name)<=200 or not name.isprintable() or u.scheme!="https" or not u.hostname: return None
         found = places.by_name(u) or places.by_address(u); link = found and link_of(found[0])
         return (name,link) if link and link.isprintable() and places.at_link(link)[0]==found[0] else None      # so that every one can be picked

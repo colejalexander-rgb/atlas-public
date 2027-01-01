@@ -9,7 +9,7 @@ ATLAS_PROJECTS names a JSON file that only the person at this computer writes:
 A pass needs the proof that the tests ran. unittest and pytest are known. For another test program, "proof" says what it prints at the end, with one
 group around the number of tests, and it can ask for more than one test: "proof": {"unit": {"says": "^([0-9]+) checks passed$", "least": 12}}
 "named" protects files by a rule for their names, wherever they lie, such as "named": ["test_*.py"]. It is worked out from each copy, so a test that is
-new on the branch is protected as soon as the copy has it.
+new on the branch is protected as soon as the copy has it. A job may not add a file that such a rule fits either, except a test.
 A test for tests that are written before the work has {file} in its command, for the name of the ticket's own file (LINE-03).
 refresh adds "copy", the folder that agents work from. It never touches an older copy, because a result that nobody has taken
 over yet may exist nowhere else. A job only names a project and a test. It can never bring a folder or a command.
@@ -85,7 +85,7 @@ def meant(p,copy):
     """The files that the rules for names mean in this copy. A rule that fits none is a mistake, as it would protect nothing."""
     files = [f for f in git(copy,"ls-files","-z").split("\0") if f] if p.named else []; out = []
     for rule in p.named:
-        fits = re.compile(".*".join(map(re.escape,rule.split("*"))),re.I); found = [f for f in files if fits.fullmatch(f.rsplit("/",1)[-1])]
+        fits = isolated.called(rule); found = [f for f in files if fits.fullmatch(f.rsplit("/",1)[-1])]
         if not found: raise Unknown(f"No file of {p.name} is called {rule}, so that rule protects nothing. Correct the list")
         out += found
     return tuple(f for f in dict.fromkeys(out) if not any(f==x or f.startswith(x+"/") for x in p.protect))

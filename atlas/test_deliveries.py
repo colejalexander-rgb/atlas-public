@@ -1,8 +1,8 @@
 """LINE-04: what Atlas hands out to be sent to GitHub, what it keeps back and what it remembers. Every record is made up."""
-import os, sqlite3, tempfile, unittest
+import os, sqlite3, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
-import core, deliver, deliveries, isolated, recovery
+import core, deliver, deliveries, isolated, recovery, shapes
 from api_case import ApiCase
 
 def new(at,*lines): return f"diff --git a/{at} b/{at}\nnew file mode 100644\nindex {'0'*40}..{deliver.named(''.join(x+chr(10) for x in lines).encode())}\n--- /dev/null\n+++ b/{at}\n@@ -0,0 +1,{len(lines)} @@\n"+"".join(f"+{x}\n" for x in lines)
@@ -106,5 +106,21 @@ class Rights(Case):
         self.on(); self.done("a"); self.next(); to = self.path+".copy"; recovery.check(self.path,to)
         with sqlite3.connect(to) as c: self.assertEqual((0,None),c.execute("SELECT enabled,since FROM delivery_switch").fetchone())
         c.close()
+
+class Shapes(unittest.TestCase):
+    """SAFE-06, HARD-7. A very long line is checked in no noticeable time, and the same things are found in it."""
+    def test_long_lines_are_quick(self):
+        long = ["a"*200_000,"_"*200_000,"-"*200_000,"1"*200_000,"a."*100_000,"x@"+"a."*100_000,"a@"*100_000,"@"*200_000,".ts.net"*30_000,"a.ts.netx"*20_000,
+            "docs.google.com/"*12_000,"drive.google.com/d/"*10_000,"claude.ai/chat/"*13_000,"c:"+"\\"*200_000,"c:\\users"+"/"*200_000,"aa:"*70_000,"(555) "*30_000]
+        for line in long:
+            with self.subTest(line[:20]): began = time.perf_counter(); shapes.reasons(line); self.assertLess(time.perf_counter()-began,1)
+    def test_what_is_found(self):
+        mail,net,google = "an email address","a Tailscale name","a private Google link"
+        at,ts,doc = "@",".ts"+".net","docs."+"google.com/document/d/"      # put together, so that this file holds no such value
+        for line,found in ((f"someone{at}mail-host.org",[mail]),(f"to: a.b+c-d_e{at}sub.mail-host.org.",[mail]),(f"x{at}example.com-bob{at}mail-host.org",[mail]),(f"x{at}example.com+y{at}mail-host.org",[mail]),
+                ("q"*5000+f"{at}mail-host.org",[mail]),("x"+f"{at}"*3+"mail-host.org",[]),(f"{at}mail-host.org",[]),(f"someone{at}example.com",[]),(f"someone{at}host",[]),(f"someone{at}mail-host.org1",[]),
+                (f"box{ts}",[net]),(f"http://my-box{ts}/x",[net]),(f"example{ts}",[]),(f"example{ts}-box{ts}",[net]),("q"*5000+ts,[net]),(ts,[]),(f"box{ts}work",[]),
+                (f"https://{doc}"+"k"*30,[google]),(f"{doc}{doc}"+"k"*30,[google]),(f"{doc}x?k="+"k"*25,[google]),(f"{doc}"+"k"*20+doc,[]),(f"{doc} "+"k"*30,[])):
+            with self.subTest(line[:60]): self.assertEqual(shapes.reasons(line),found)
 
 if __name__=="__main__": unittest.main()

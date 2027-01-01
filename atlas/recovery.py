@@ -170,6 +170,15 @@ APPS = {
     "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads","income_lab_state","income_lab_rules","income_lab_predictions"},
     "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split())}
 
+# How SQLite writes down a table and an index. A trigger or a view is neither, whatever its row in the list calls it.
+PLAIN = ("CREATE TABLE ","CREATE INDEX ","CREATE UNIQUE INDEX ")
+
+def plain(c,part="main"):
+    """Refuse a copy that holds more than tables and indexes. Atlas makes no trigger and no view."""
+    for kind,sql in c.execute(f"SELECT type,sql FROM {part}.sqlite_master"):
+        if kind not in ("table","index") or sql is not None and not str(sql).startswith(PLAIN):
+            raise ValueError("The copy holds a trigger or a view, which Atlas never makes, so it is not restored")
+
 def check(src,dst):
     src,dst=Path(src),Path(dst)
     if not src.is_file() or dst.exists() or src.resolve()==dst.resolve():
@@ -179,6 +188,7 @@ def check(src,dst):
         tmp=Path(folder)/"copy.db"
         with closing(sqlite3.connect(src.resolve().as_uri()+"?mode=ro",uri=True)) as a, closing(sqlite3.connect(tmp)) as b:
             a.backup(b)
+            plain(b)      # before the first write
             tables={r[0] for r in b.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if not REQUIRED <= tables:
                 raise ValueError("Missing Atlas tables")
@@ -253,6 +263,7 @@ def one(live,copy,app,dst):
         tmp = Path(folder)/"one.db"
         with closing(sqlite3.connect(live.resolve().as_uri()+"?mode=ro",uri=True)) as a, closing(sqlite3.connect(tmp.resolve().as_uri(),uri=True)) as b:
             a.backup(b); b.execute("ATTACH ? AS old",(copy.resolve().as_uri()+"?mode=ro",))
+            plain(b,"old")
             here,there = named(b),named(b,"old")
             if not REQUIRED<=here&there: raise ValueError("Missing Atlas tables")
             prefix = min(APPS[app]).split("_")[0]+"_"

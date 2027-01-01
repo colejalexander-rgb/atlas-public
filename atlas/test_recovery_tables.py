@@ -89,6 +89,20 @@ class Classified(Tables):
         self.path += ".copy"
         self.assertEqual(self.sql("SELECT name,revision,enabled,paused FROM providers ORDER BY name"),[("claude",3,0,"quota"),("codex",1,0,None)])
 
+    def test_a_copy_is_restored_only_when_it_holds_tables_and_indexes_alone(self):
+        """HARD-3. Atlas, fully set up, makes no trigger and no view, and a copy with one is not restored."""
+        with closing(sqlite3.connect(self.path)) as c:
+            self.assertEqual({"table","index"},{kind for kind, in c.execute("SELECT type FROM sqlite_master")})
+            recovery.plain(c)
+        for number,(add,gone) in enumerate((("CREATE TRIGGER made_up AFTER INSERT ON audit BEGIN SELECT 1; END","DROP TRIGGER made_up"),
+                ("CREATE VIEW made_up AS SELECT 1","DROP VIEW made_up"))):
+            with self.subTest(add):
+                copy,new = f"{self.path}.{number}",f"{self.path}.{number}.new"
+                with closing(sqlite3.connect(self.path)) as a, closing(sqlite3.connect(copy)) as b: a.backup(b); b.execute(add); b.commit()
+                with self.assertRaisesRegex(ValueError,"trigger or a view"): recovery.check(copy,new)
+                with self.assertRaisesRegex(ValueError,"trigger or a view"): recovery.one(self.path,copy,"burble",new)
+                self.assertFalse(Path(new).exists())
+
 class OneApp(Tables):
     def test_every_kept_table_of_an_app_is_in_that_app(self):
         """ONE-2."""

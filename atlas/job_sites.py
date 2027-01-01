@@ -31,13 +31,13 @@ def line(markup): return " ".join(html.unescape(re.sub(r"<[^<>]*>"," ",markup[:C
 def data_from(text,mark):
     """The JSON value that follows the mark."""
     m = re.compile(re.escape(mark)+r"\s*").search(text)
-    return json.JSONDecoder(strict=False).raw_decode(text,m.end())[0]
+    return json.JSONDecoder(strict=False).raw_decode(sources.sized(text),m.end())[0]
 def posting_data(text):
     """The description that a page holds for search engines."""
     for part in pieces(text,"<script","</script>"):
         head,_,body = part.partition(">")
         if "application/ld+json" not in head: continue
-        try: found = json.loads(body,strict=False)
+        try: found = json.loads(sources.sized(body),strict=False)
         except ValueError: continue
         if isinstance(found,dict) and isinstance(found.get("@graph"),list): found = found["@graph"]
         for x in found if isinstance(found,list) else [found]:
@@ -337,20 +337,28 @@ PLACES = dict(id="HRS_APP_JBSCH_I_HRS_JOB_OPENING_ID",title="SCH_JOB_TITLE",plac
 NOT_OUTSIDE = r"(local|localhost|localdomain|internal|intranet|lan|home|corp|private|arpa|test|docker|box|homenet|intra|workgroup|ip|ts\.net|nip\.io|sslip\.io)"
 HOPS = sources.SPARE      # requests for one page, redirects included
 NAT64 = ipaddress.ip_network("64:ff9b::/96")      # an IPv4 address inside an IPv6 one
+OLD_FORMS = tuple(map(ipaddress.ip_network,("::/96","::ffff:0:0:0/96")))      # other IPv6 ways to write an IPv4 address, none of them public
+def public(ip):
+    """Whether the address is one on the internet. An IPv4 address inside an IPv6 one is judged as itself."""
+    if ip.version==6 and ip in NAT64: ip = ipaddress.IPv4Address(ip.packed[-4:])
+    if ip.version==6 and any(ip in n for n in OLD_FORMS): return False
+    return ip.is_global and not ip.is_multicast and not getattr(ip,"is_site_local",False)
 def outside(host):
-    """Refuse a public name that leads into the home."""
-    try: found = {ipaddress.ip_address(i[4][0].split("%")[0]) for i in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)}
+    """The addresses of a public name, to connect to. A name that leads into the home is refused."""
+    try: found = [ipaddress.ip_address(i[4][0].split("%")[0]) for i in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)]
     except (OSError,ValueError): raise sources.Trouble("could not be reached") from None
-    found = {ipaddress.IPv4Address(ip.packed[-4:]) if ip in NAT64 else ip for ip in found}
-    if not all(ip.is_global and not ip.is_multicast and not getattr(ip,"is_site_local",False) for ip in found): raise sources.Trouble("is not at a public address")
+    found = list(dict.fromkeys(getattr(ip,"ipv4_mapped",None) or ip for ip in found))
+    if not found: raise sources.Trouble("could not be reached")
+    if not all(map(public,found)): raise sources.Trouble("is not at a public address")
+    return [str(ip) for ip in found]
 class Visit:
     def __init__(self,host): self.host,self.cookies,self.to,self.url = host,httpx.Cookies(),"",None
     def page(self,web,url,form=None):
-        outside(self.host)
+        at = outside(self.host)
         for _ in range(HOPS):
             if (u := urllib.parse.urlsplit(url)).scheme!="https" or u.netloc not in (self.host,self.host+":443"): raise sources.Moved("sent Atlas to another address")
             self.url = url
-            try: return web.ask(url,accept=PAGE,visit=self,form=form).decode("utf-8","replace")
+            try: return web.ask(url,accept=PAGE,visit=self,form=form,at=at).decode("utf-8","replace")
             except sources.Moved: url,form = urllib.parse.urljoin(url,self.to),None
         raise sources.Moved("sent Atlas to another address")
 def peoplesoft_host(e):
@@ -394,7 +402,7 @@ sources.COMPANY.update(icims=icims,ultipro=ultipro,oracle=oracle,adp=adp,ripplin
 sources.FULL.update({k:only_this(f) for k,f in dict(icims=icims_full,ultipro=ultipro_full,oracle=oracle_full,adp=adp_full,rippling=rippling_full,paylocity=paylocity_full,taleo_tbe=taleo_full,peoplesoft=peoplesoft_full).items()})
 # A Paylocity posting names its employer nowhere but in the name the owner gave, so its scope is that name.
 sources.SCOPE.update(peoplesoft=lambda e:("url",f"https://{peoplesoft_host(e)}/"),icims=lambda e:("external_id",icims_host(e)+":"),ultipro=lambda e:("url",ultipro_board(e)+"/OpportunityDetail?"),oracle=lambda e:("url",oracle_page(*oracle_board(e))),
-    adp=lambda e:("external_id",adp_ids(e)[0]+":"),paylocity=lambda e:("company",posting.tidy(e["name"],posting.TITLE)),taleo_tbe=lambda e:("external_id",taleo_board(e)[1]+":"))
+    adp=lambda e:("external_id",adp_ids(e)[0]+":"),paylocity=lambda e:("company",posting.tidy(posting.shown(e["name"]),posting.TITLE)),taleo_tbe=lambda e:("external_id",taleo_board(e)[1]+":"))
 sources.CHECK.update(peoplesoft=address(peoplesoft_host,"https://HOST/NUMBER, at a public site"),rippling=short,neogov=short,icims=address(icims_host,"https://careers-NAME.icims.com"),ultipro=address(ultipro_board,"https://recruiting.ultipro.com/COMPANY/JobBoard/ID"),
     oracle=address(oracle_board,"https://NAME.fa.REGION.oraclecloud.com/hcmUI/CandidateExperience/en/sites/SITE"),adp=address(adp_ids,ADP+"mdf/recruitment/recruitment.html?cid=ID"),
     paylocity=address(paylocity_id,PAYLOCITY+"All/ID"),taleo_tbe=address(taleo_board,"https://NAME.tbe.taleo.net/SITE/ats/careers/v2/searchResults?org=ORG&cws=NUMBER"))

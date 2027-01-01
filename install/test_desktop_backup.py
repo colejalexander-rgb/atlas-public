@@ -64,6 +64,14 @@ class Backup(unittest.TestCase):
         self.go("run"); p = b.copies(self.to)[0]
         with closing(sqlite3.connect(p)) as c, c: c.execute("DELETE FROM tasks")
         self.assertEqual(1,self.go("drill"))
+    def test_a_copy_with_a_trigger_or_a_view_is_not_restored(self):
+        for add in ("CREATE TRIGGER made_up AFTER INSERT ON audit BEGIN SELECT 1; END","CREATE VIEW made_up AS SELECT 1"):
+            with closing(sqlite3.connect(self.live)) as c, c: c.execute(add)
+            self.go("run"); given = []
+            with patch.object(b,"put",given.append), patch.object(b,"running",lambda:False): self.assertEqual((1,1),(self.go("restore"),self.go("drill")))
+            self.assertEqual([],given); self.assertIn("trigger or a view",(self.to/"log.jsonl").read_text())
+            with closing(sqlite3.connect(self.live)) as c, c: c.execute(f"DROP {add.split()[1]} made_up")
+            self.time += timedelta(minutes=1)
     def test_a_restore_needs_a_stopped_atlas_and_a_good_copy(self):
         with closing(sqlite3.connect(self.live)) as c, c: c.execute("INSERT INTO identities VALUES('agent',0)")
         self.go("run"); given = []

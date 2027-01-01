@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: merged. Waits for the install on the server.*
+*State: development. Waits for the install on the server.*
 
 ## SAFE-06 v1
 

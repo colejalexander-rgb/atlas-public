@@ -79,6 +79,9 @@ def usable(pattern,bad):
 LONG_GAP = re.compile(r"\s{9,}")
 TITLE,LOCATION,DESCRIPTION = 1000,20000,200000   # characters kept
 def closed(text): return LONG_GAP.sub(lambda m:"\n  " if "\n" in m[0] else "  ",text or "")
+def shown(text):
+    """One line without control, invisible or direction-changing characters. Each becomes a space, which the keys below read the same way."""
+    return text if not text or text.isprintable() else " ".join("".join(x if x.isprintable() or "\ud800"<=x<="\udfff" else " " for x in text).split())
 def tidy(text,most):
     text = closed(text)
     return text if len(text)<=most else text[:max(text.rfind(end,0,most) for end in ".!?;|\n")+1 or most]
@@ -100,6 +103,7 @@ class Job:
     home_search:bool=False           # found in a search for remote jobs placed in the home state
     cut:tuple=()                     # the parts too long to be read whole
     def __post_init__(self):
+        for name in ("company","title","location"): setattr(self,name,shown(getattr(self,name)))
         for name,most in dict(company=TITLE,title=TITLE,location=LOCATION,description=DESCRIPTION).items():
             if len(closed(getattr(self,name)))>most: self.cut += (name,)
             setattr(self,name,tidy(getattr(self,name),most))

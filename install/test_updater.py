@@ -1,5 +1,5 @@
 """The updater with a real Git history, and made-up answers in place of Docker, GitHub and Atlas. test_updater_docker.py does a real update."""
-import ast, io, json, os, sqlite3, subprocess, sys, tempfile, unittest
+import ast, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -10,6 +10,7 @@ import desktop_backup, updater as u
 def git(folder,*args): return subprocess.run(["git","-C",str(folder),"-c","user.name=x","-c","user.email=x@example.com",*args],check=True,capture_output=True,text=True).stdout.strip()
 class FakeAtlas:
     """Containers, image and volume as words. bad: the step that does not work."""
+    read = "made-up digest"
     def __init__(self,code): self.code,self.bad,self.did,self.live,self.data,self.saved,self.changes = code,set(),[],code.head(),"old data",None,[]
     def tag(self,name): return "atlas-atlas:"+name
     def step(self,name):
@@ -19,6 +20,7 @@ class FakeAtlas:
     def ident(self,name):
         if name not in self.images: raise RuntimeError("no such image")
         return self.images[name]
+    def same(self,read): return "same" not in self.bad and read==self.read
     def build(self,sha): self.step("build"); self.images["next"] = sha; return self.compose_found
     def settings(self):
         if "settings" in self.bad: raise RuntimeError("Docker is busy")
@@ -108,7 +110,7 @@ class Updater(Case):
         self.turn(pull=self.press(new,["settings"])); self.assertEqual([],self.atlas.did)
         self.turn(pull=self.press(new,["settings","programs"])); self.assertEqual(new,self.runs()[0])
     def test_new_settings_and_data_changes_arrive_by_themselves(self):
-        self.commit("atlas/compose.installed.yaml","x"); new = self.commit("atlas/Dockerfile","x"); self.atlas.changes = ["gig_shifts","odd name"]
+        self.commit("atlas/compose.installed.yaml","x"); self.commit("verify.py","x"); new = self.commit("atlas/requirements.txt","x"); self.atlas.changes = ["gig_shifts","odd name"]
         said = self.turn(700,may=True); self.assertEqual((new,"updated",["gig_shifts"],[]),(self.runs()[0],said["last"]["outcome"],said["last"].get("changed"),said["holds"]))
         self.assertEqual(["gig_shifts"],self.turn(pull=None)["last"]["changed"],"it stays until the next update")
         self.atlas.changes = []; self.commit("a","2"); self.assertNotIn("changed",self.turn(4000,may=True)["last"],"an older Atlas knows no such word")
@@ -117,6 +119,19 @@ class Updater(Case):
         self.assertEqual((["settings"],self.first),(said["holds"],self.runs()[0])); self.assertNotIn("stop",self.atlas.did)
         self.turn(pull=self.press()); self.assertEqual((self.first,[]),(self.runs()[0],self.atlas.did))
         self.turn(pull=self.press(new,["settings"])); self.assertEqual(new,self.runs()[0])
+    def test_settings_from_outside_the_checkout_are_never_loaded_or_installed(self):
+        new = self.commit("atlas/compose.yaml","x")
+        def build(sha): self.atlas.did.append("build"); raise u.Outside()
+        self.atlas.build = build; said = self.turn(700,may=True)
+        self.assertEqual((["settings"],self.first,["backup","build"]),(said["holds"],self.runs()[0],self.atlas.did))
+        self.turn(4000,pull=None); self.assertEqual([],self.atlas.did)
+        press = self.press(new,["settings"]); said = self.turn(pull=press)
+        self.assertEqual((["settings"],self.first,press["asked"]),(said["holds"],self.runs()[0],said["answered"])); self.assertNotIn("stop",self.atlas.did)
+    def test_only_the_settings_that_were_compared_are_started(self):
+        new = self.commit("a","1"); self.atlas.bad = {"same"}; said = self.turn(700,may=True)
+        self.assertEqual(("failed","build",self.first),(said["last"]["outcome"],said["last"]["why"],self.runs()[0])); self.assertNotIn("stop",self.atlas.did)
+        self.assertFalse((self.home/"under-way.json").exists()); self.assertEqual("",git(self.here,"status","--porcelain"))
+        self.atlas.bad = set(); self.turn(4000,may=True); self.assertIn("build",self.atlas.did,"prepared anew"); self.assertEqual(new,self.runs()[0])
     def test_only_harmless_keys_of_atlas_arrive_by_themselves(self):
         old = dict(name="atlas",volumes=dict(state={}),services=dict(atlas=dict(environment=dict(A="1"),volumes=["state"]),deliver=dict(environment={})))
         def new(atlas={},**more): return dict(old,services=dict(old["services"],atlas=dict(old["services"]["atlas"],**atlas)),**more)
@@ -313,6 +328,44 @@ class Trial(unittest.TestCase):
             (args,env), = ran; self.assertEqual(names,[args[i+1] for i,x in enumerate(args) if x=="-e"]); self.assertLess(args.index("none"),args.index("atlas-atlas:next"))
             self.assertEqual({n:set_up[n] for n in names},{k:v for k,v in env.items() if k.startswith("ATLAS")}); self.assertNotIn("made-up.example.ts.net"," ".join(args))
 
+def compose_here():
+    try: return bool(shutil.which("docker")) and subprocess.run(["docker","compose","version"],capture_output=True,timeout=60).returncode==0
+    except (OSError,subprocess.SubprocessError): return False
+
+@unittest.skipUnless(compose_here(),"needs Docker Compose. It asks nothing of Docker's service")
+class Settings(unittest.TestCase):
+    """The build step with the real Compose. Only the image itself is not built."""
+    BASE = 'services:\n  atlas:\n    build: {context: "..", dockerfile: atlas/Dockerfile}\n'
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); d = Path(d.name); self.main,self.here = d/"main",d/"here"; (self.main/"atlas").mkdir(parents=True)
+        git(self.main,"init","-q","-b","main"); self.put("compose.yaml",self.BASE); self.put("Dockerfile","FROM scratch\n"); self.commit()
+        subprocess.run(["git","clone","-q","--no-hardlinks",str(self.main),str(self.here)],check=True); self.built = []
+        real = u.docker
+        def docker(*args,**kw): return self.built.append(args) if args[0]=="build" else real(*args,**kw)
+        p = patch.object(u,"docker",docker); p.start(); self.addCleanup(p.stop)
+        self.code = u.Code(self.here); self.atlas = u.Atlas(self.code,"made-up","http://127.0.0.1:1")
+    def put(self,name,text): (self.main/"atlas"/name).write_text(text,encoding="utf-8")
+    def commit(self): git(self.main,"add","-A"); git(self.main,"commit","-q","-m","Made up"); return git(self.main,"rev-parse","HEAD")
+    def build(self):
+        sha = self.commit(); self.code.fetch(); return self.atlas.build(sha)
+    def test_what_was_compared_is_what_the_checkout_reads_once_it_holds_the_version(self):
+        self.put("compose.yaml",self.BASE+'    labels: {made.up: x}\n'); self.assertEqual([],self.build()[0])
+        self.assertFalse(self.atlas.same(self.atlas.read)); git(self.here,"merge","-q","--ff-only","origin/main"); self.assertTrue(self.atlas.same(self.atlas.read))
+    def test_nothing_from_outside_the_checkout_is_brought_in(self):
+        there = "https://example.invalid/made-up.git#main"
+        for name,text in (("compose.yaml",f'include: ["{there}"]\n'+self.BASE),("compose.yaml",'include: ["oci://example.invalid/made-up:1"]\n'+self.BASE),
+                ("compose.yaml",self.BASE+f'  more:\n    extends: {{file: "{there}", service: more}}\n'),("compose.yaml",f'services:\n  atlas:\n    build: "{there}"\n'),
+                ("compose.yaml",self.BASE+'  more:\n    build: {context: "..", additional_contexts: {x: "docker-image://made-up"}}\n'),
+                ("compose.later.yaml",f'include: ["{there}"]\n')):      # a file that this computer does not use yet
+            with self.subTest(text):
+                self.put("compose.yaml",self.BASE); self.put(name,text)
+                with self.assertRaises(u.Outside): self.build()
+                (self.main/"atlas"/name).unlink()
+        self.assertEqual([],self.built)
+    def test_the_files_of_atlas_itself_pass(self):
+        for f in (here.parent/"atlas").glob("compose*.yaml"): shutil.copy(f,self.main/"atlas"/f.name)
+        (self.here/"atlas/.env").write_text("ATLAS_OWNER_TOKEN=made-up\n"); self.build(); self.assertTrue(self.built)
+
 class Rules(unittest.TestCase):
     def test_every_program_outside_the_container_is_named(self):
         root,seen,todo = here.parent,set(),[p for f in ("install","linux") for p in (here.parent/f).glob("*.py") if not p.name.startswith("test_")]+[here.parent/"atlas"/n for n in ("worker.py","loop.py","box.py","gatekeeper.py")]
@@ -324,7 +377,7 @@ class Rules(unittest.TestCase):
             todo += [root/f/(n.split(".")[0]+".py") for n in names for f in ("atlas","install","linux","tools")]
         missing = [p.relative_to(root).as_posix() for p in seen if not u.program(p.relative_to(root).as_posix())]; self.assertIn(root/"tools/loc.py",seen)
         self.assertEqual([],missing,"Name it in PROGRAMS in install/updater.py")
-        self.assertEqual([],u.holds(["atlas/app.py","README.md","install/test_plan.py","atlas/index.html"])); self.assertEqual([],u.holds(["compose.yaml","atlas/compose.yaml","atlas/Dockerfile"])); self.assertEqual(["settings"],u.holds(["atlas/.env"]))
+        self.assertEqual([],u.holds(["atlas/app.py","README.md","install/test_plan.py","atlas/index.html"])); self.assertEqual([],u.holds(["compose.yaml","atlas/compose.yaml","verify.py","atlas/requirements.txt","atlas/requirements-check.txt"])); self.assertEqual(["settings"],u.holds(["atlas/.env"]))
         for name in ("atlas/deliver.py","atlas/deliveries.py"): self.assertEqual(["programs"],u.holds([name]))      # in the container, but with a key that could merge
         self.assertEqual(["programs"],u.holds(["install/first-job/run.py"])); self.assertEqual(["programs"],u.holds(["atlas/box.Dockerfile"]))
     def test_a_file_that_takes_the_place_of_a_program_is_held(self):
@@ -332,6 +385,17 @@ class Rules(unittest.TestCase):
         for name in (".env","atlas/.env","ATLAS/.ENV"): self.assertEqual(["settings"],u.holds([name]),name)
         ours = subprocess.run(["git","ls-files"],cwd=here.parent,capture_output=True,text=True).stdout.split("\n")
         for name in (n for n in ours if n.startswith(("atlas/page/","atlas/smoke_","atlas/test_","atlas/job_","docs/ai/specs/")) or n.endswith(".md") and not n.startswith("atlas/gate/")): self.assertEqual([],u.holds([name]),name)
+    def test_what_decides_an_image_or_the_checks_waits_like_a_program(self):
+        for name in ("atlas/Dockerfile","atlas/Dockerfile.dockerignore","atlas/box-atlas.Dockerfile",".dockerignore","atlas/.dockerignore",".github/workflows/verify.yml",
+                ".github/workflows/more.yml",".github/actions/x/action.yml","atlas/advisors.py","atlas/shapes.py","tools/subprocess.py",
+                *(f"atlas/{n}.py" for n in u.UNLISTED),"atlas/_wmi/__init__.py","atlas/_wmi.pyd"): self.assertEqual(["programs"],u.holds([name]),name)
+    def test_the_images_install_only_packages_with_the_recorded_content(self):
+        root = here.parent/"atlas"; said = (root/"requirements.txt").read_text(encoding="utf-8").replace("\\\n"," ")
+        pins = [line for line in said.splitlines() if line and not line.lstrip().startswith("#")]
+        self.assertEqual([],[line for line in pins if "--hash=sha256:" not in line])
+        for file in root.glob("*Dockerfile"):
+            for line in file.read_text(encoding="utf-8").splitlines():
+                if "pip install" in line: self.assertIn("--require-hashes",line,file.name)
     def github(self,run=None,**jobs):
         sha = "a"*40; run = dict(dict(id=5,run_number=3,head_sha=sha,event="push",head_branch="main",path=".github/workflows/verify.yml",status="completed",conclusion="success"),**(run or {}))
         found = [dict(name=n,head_sha=sha,status="completed",conclusion=jobs.get(n,"success")) for n in u.JOBS if jobs.get(n,1)]

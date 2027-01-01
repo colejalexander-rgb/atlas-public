@@ -82,6 +82,7 @@ HEADERS = {
     "Cache-Control":"no-store",
     "Content-Security-Policy":f"default-src 'none'; script-src 'sha256-{SCRIPT}'; style-src 'unsafe-inline'; "
                               "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Opener-Policy":"same-origin",
     "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"}
 
 # The most a request may send. Only the owner's imports may be long, and their text may need two characters for each of its own.

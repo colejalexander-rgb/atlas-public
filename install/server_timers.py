@@ -11,7 +11,7 @@
 
 The updater needs Docker, which amounts to full rights over the computer. So it runs as atlas-updater, an account that nobody
 signs in to, which alone owns the checkout and so alone can change what it runs. The other three run as the person who typed
-sudo, without Docker. It writes files and switches nothing on. SERVER.md has the account, the sign-ins and the way back.
+sudo, without Docker. It writes files and switches nothing on, and writes none while atlas/.env is open to other accounts. SERVER.md has the account, the sign-ins and the way back.
 """
 import argparse, os, re, stat, sys
 from pathlib import Path
@@ -66,10 +66,15 @@ def others_can_change(code,owner=None):
         s = os.lstat(path)
         return s.st_uid!=owner or not stat.S_ISLNK(s.st_mode) and s.st_mode & 0o022      # a link's own mode means nothing
     return open_to(code) or any(open_to(os.path.join(top,n)) for top,folders,files in os.walk(code) for n in (*folders,*files))
+def open_settings(code):
+    """Whether the settings file, which holds the owner key, is open to any account but its own."""
+    path = Path(code)/"atlas/.env"
+    return path.exists() and bool(path.stat().st_mode & 0o077)
 def person_id(name):
     import pwd      # not on Windows
     return pwd.getpwnam(name).pw_uid
 def write(folder,names,who=None,code=ROOT):
+    if open_settings(code): raise ValueError(f"Other accounts can open the settings file. Run: sudo chmod 600 {Path(code)/'atlas/.env'}")
     found = {}
     for name in names:
         if name=="updater":

@@ -401,7 +401,7 @@ class Rehearsing(Standing):
     """GATE-7 and GATE-8: the real Claude Code program in the sandbox, against a stand-in that plays Anthropic. No account and no model.
     The tests start the program themselves: providers.program still runs nothing but fake_provider.py."""
     plays = ("-e","ATLAS_FAKE_PLAYS=anthropic","-e","ATLAS_FAKE_WORDS=30000")
-    def run_in(self,b,cmd): r = subprocess.run(b.command(list(cmd)),capture_output=True,text=True,env=box.quiet(),timeout=180,stdin=subprocess.DEVNULL); return r.returncode,r.stdout,r.stderr
+    def run_in(self,b,cmd,told=None): r = subprocess.run(b.command(list(cmd),told is not None),capture_output=True,text=True,env=box.quiet(),timeout=180,**(dict(stdin=subprocess.DEVNULL) if told is None else dict(input=told))); return r.returncode,r.stdout,r.stderr
     def test_the_real_program_takes_the_placeholder_for_a_sign_in(self):
         claude = providers.PROVIDERS["claude"]
         with self.way() as g, box.Box(CLAUDE,g) as b: code,out,err = self.run_in(b,claude.sign_in); version = self.run_in(b,["claude","--version"])[1]
@@ -411,9 +411,9 @@ class Rehearsing(Standing):
     def test_a_whole_turn_of_the_real_program_passes_through_the_gateway(self):
         claude = providers.PROVIDERS["claude"]; before = len(self.came())
         with self.way() as g, box.Box(CLAUDE,g) as b:
-            code,out,err = self.run_in(b,claude.command("Write the file",effort="medium")); wrote = self.run_in(b,["cat","/job/hello.txt"])[1]
+            code,out,err = self.run_in(b,claude.command(None,effort="medium"),"Write the file"); wrote = self.run_in(b,["cat","/job/hello.txt"])[1]
             self.assertEqual(self.run_in(b,["rm","/job/hello.txt"])[0],0)
-            look = self.run_in(b,claude.command("Say what the file holds",look=True)); there = self.run_in(b,["ls","-A","/job"])[1].split()
+            look = self.run_in(b,claude.command(None,look=True),"Say what the file holds"); there = self.run_in(b,["ls","-A","/job"])[1].split()
         seen = claude.read(code,out); self.assertEqual(seen.state,"ok",(seen,out[-1500:],err[-500:])); self.assertTrue(seen.model); self.assertEqual(wrote,"hello from the pretend model\n")
         words = claude.said(out); self.assertTrue(words.startswith("Done. 0 1 2 ") and words.endswith(" 29998 29999") and len(words)>150_000,(len(words),words[:80]))      # a long answer, whole
         self.assertEqual((claude.read(look[0],look[1]).state,there),("ok",[]),look[1][-1500:])      # the checker's way of asking: it may read, and it wrote nothing
@@ -430,7 +430,7 @@ class Rehearsing(Standing):
         """TEAM-1 and TEAM-2 with the real program: started with a model it asks for that one alone, and the gateway stops any other."""
         claude = providers.PROVIDERS["claude"]
         def go(model,allowed):
-            with gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,self.pretend,providers.asked("claude",allowed)) as g, box.Box(CLAUDE,g) as b: code,out,err = self.run_in(b,claude.command("Write the file",effort="low",model=model))
+            with gate.Gate(GATE,gate.ROUTES["claude"],SIGN_IN,self.pretend,providers.asked("claude",allowed)) as g, box.Box(CLAUDE,g) as b: code,out,err = self.run_in(b,claude.command(None,effort="low",model=model),"Write the file")
             return claude.read(code,out),[l for l in g.said if l["path"]=="/v1/messages"]
         seen,asks = go("sonnet","sonnet"); self.assertEqual(seen.state,"ok",seen); self.assertRegex(seen.model,providers.asked("claude","sonnet")); self.assertTrue(asks and all(l["allowed"] for l in asks),asks)
         seen,asks = go("opus","sonnet"); self.assertNotEqual(seen.state,"ok"); self.assertTrue(asks and not any(l["allowed"] for l in asks),asks); self.assertIn("not the one chosen",asks[0]["why"])

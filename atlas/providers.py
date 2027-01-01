@@ -96,7 +96,7 @@ class Codex:
     keys = ("OPENAI_API_KEY","CODEX_API_KEY","CODEX_ACCESS_TOKEN")
     def included(self,code,text,gated=False): return code==0 and text.strip()=="Logged in using ChatGPT"
     def command(self,prompt,effort=None,look=False,model=None):
-        return ["codex","exec","--json","--ephemeral","--sandbox",*(["read-only","--skip-git-repo-check"] if look else ["workspace-write"]),*(["--model",model] if model else []),*(["-c",f"model_reasoning_effort={effort}"] if effort else []),plain(prompt)]
+        return ["codex","exec","--json","--ephemeral","--sandbox",*(["read-only","--skip-git-repo-check"] if look else ["workspace-write"]),*(["--model",model] if model else []),*(["-c",f"model_reasoning_effort={effort}"] if effort else []),"-" if prompt is None else plain(prompt)]
     def said(self,text):
         items = [e.get("item") for e in events(text) if e.get("type")=="item.completed"]
         return next((str(i.get("text") or "") for i in reversed(items) if isinstance(i,dict) and i.get("type")=="agent_message"),"")

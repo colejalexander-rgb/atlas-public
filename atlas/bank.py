@@ -3,7 +3,7 @@
 The access address holds a user and a password. It lives in bank.json beside the database, as the ChatGPT sign-in does,
 so no backup, log or answer carries it. Nothing here repeats an exception's own words, which could hold an address.
 """
-import asyncio, base64, json, logging, os, re, secrets, socket, ssl, sys, threading, time
+import asyncio, base64, json, logging, os, re, secrets, socket, ssl, sys, threading, time, zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
@@ -98,16 +98,26 @@ def access(text):
     if not url or not url.username or not url.password: raise Trouble(REFUSED)
     return f"https://{url.hostname}{url.path.rstrip('/')}/accounts",(unquote(url.username),unquote(url.password))
 
+async def body(r):
+    """The answer, of at most MOST bytes. Atlas asks for it as it is. One packed once all the same is unpacked only that far."""
+    how = r.headers.get("content-encoding","identity").strip().lower()
+    if how not in ("identity","","gzip","x-gzip"): raise Trouble("SimpleFIN's answer could not be read")
+    unpack = zlib.decompressobj(16+zlib.MAX_WBITS) if how.endswith("gzip") else None
+    got = bytearray()
+    async for part in r.aiter_raw():
+        if unpack:
+            try: part = unpack.decompress(part,MOST+1-len(got))
+            except zlib.error: raise Trouble("SimpleFIN's answer could not be read") from None
+        got += part
+        if len(got)>MOST: raise Trouble("SimpleFIN's answer is too large")
+    if unpack and not unpack.eof: raise Trouble("SimpleFIN broke off the connection before its answer was complete")
+    return bytes(got)
 async def ask(method,url,silence,**more):
     # No proxy from the environment, and no redirect that could carry the password elsewhere: fetch() looks at each one first.
-    async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=httpx.Timeout(silence,connect=10),transport=TRANSPORT) as http:
+    async with httpx.AsyncClient(headers={"Accept-Encoding":"identity"},trust_env=False,follow_redirects=False,timeout=httpx.Timeout(silence,connect=10),transport=TRANSPORT) as http:
         async with http.stream(method,url,**more) as r:
-            got = bytearray()
-            if r.is_success:
-                async for part in r.aiter_bytes():
-                    got += part
-                    if len(got)>MOST: raise Trouble("SimpleFIN's answer is too large")
-            return r.status_code,bytes(got),r.headers.get("location") if 300<=r.status_code<400 else None
+            got = await body(r) if r.is_success else b""
+            return r.status_code,got,r.headers.get("location") if 300<=r.status_code<400 else None
 def call(method,url,left=TOGETHER,**more):
     """The status, the body and where a redirect points. Only for a thread: it waits."""
     longest,silence = (min(LONGEST,left),SILENCE) if method=="GET" else WHILE_CONNECTING
