@@ -351,7 +351,7 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
 
 4. **Every hour,** once this server holds the live Atlas.
 
-        sudo python3 drive_copy.py units /etc/systemd/system --copies /srv/atlas-backup
+        sudo python3 /usr/local/lib/atlas-drive/install/drive_copy.py units /etc/systemd/system --copies /srv/atlas-backup
         sudo systemctl daemon-reload
         sudo systemctl enable --now atlas-drive-copy.timer atlas-drive-drill.timer
 
@@ -362,7 +362,7 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
         sudo systemctl daemon-reload
         sudo systemctl enable --now atlas-reporter.timer
 
-`sudo python3 drive_copy.py status` lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. When the sign-in ends, do step 2 again and press Enter to keep the secret. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
+`drive_copy.py status`, in that folder, lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. When the sign-in ends, do step 2 again and press Enter to keep the secret. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
 
 To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) with its FOLDER set to AtlasCopies.
 
