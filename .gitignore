@@ -23,6 +23,9 @@ bank.*.new
 # The key for the government's auctions
 auctions.json
 auctions.*.new
+# The directory of load boards, which belongs to somebody else
+burble-directory.json
+burble-directory.new
 # The keys and phones for alerts
 push.json
 push.*.new

@@ -74,7 +74,7 @@ def unread(searches):
 # ─── One source ──────────────────────────────────────────────────────────────
 def read(site,cfg,web,settings,known,dropped):
     """(IDs listed, whether a posting missing from them has closed, [(posting, decision, place, what the local list says or None)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
-    IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
+    IDs under which jobs that were not read in full are listed already, why the full postings stopped before the end or None)"""
     proves,details = False,{}      # what is asked by words, and a remote board's newest, never show what has closed
     if site in words.SITES: found = words.Found(site,cfg,web,settings["home"]["state"],details)
     elif site in sources.REMOTE_BOARDS: found = sources.REMOTE_BOARDS[site](cfg,web)
@@ -112,10 +112,11 @@ def read(site,cfg,web,settings,known,dropped):
                 try: job = found.full(job) if site in words.SITES else sources.placed(sources.full(job,details[job.id],web,sources.kind(cfg)),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
                 except sources.Trouble as error:
+                    if isinstance(error,sources.Late): cut = str(error)
                     if again: lost += LOST if isinstance(error,(sources.Refused,sources.Limit)) else 1; left += 1; continue
                     if not isinstance(error,(sources.Refused,sources.Limit)): raise
-                    # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, WORDS-6).
-                    if site!="workday" and site not in words.SITES: raise
+                    # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, FETCH-16, WORDS-6).
+                    if site!="workday" and site not in words.SITES and not isinstance(error,sources.Late): raise
                     cut = str(error); left += 1; continue
                 asked += 1; g,place,near = judge(job)
             if g.passed or near: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False,near)); new.append((job,g,place,near))
@@ -309,7 +310,10 @@ def days_read(old,asked):
 NOTES = ("boards","days","later","near_since","read","workday","words")
 def remember(c,data):
     """Store the run's notes. rate_found and start write to the same row, so only these."""
-    keep(c,{**state(c),**{k:data[k] for k in NOTES if k in data}})
+    held = state(c)
+    for k in left_alone(held):      # a link that was read during the run may have been told to wait
+        if held["later"][k]>data.get("later",{}).get(k,0): data.setdefault("later",{})[k] = held["later"][k]
+    keep(c,{**held,**{k:data[k] for k in NOTES if k in data}})
 def run():
     web = sources.Web(RUN)
     try: ask_all(web)
@@ -330,7 +334,8 @@ def ask_all(web):
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
     data["workday"] = turns = {k:t for k,t in turns.items() if t["at"]<=core.now()+AHEAD and (k in held_now or core.now()-t["at"]<ONCE)}
-    for name,site,cfg in in_turn(planned(searches),turns):
+    slow = {r["name"] for r in (data.get("last") or {}).get("sources",()) if r.get("why")==sources.LATE}      # these come last this time (FETCH-11)
+    for name,site,cfg in sorted(in_turn(planned(searches),turns),key=lambda s:s[0] in slow):
         boards = data.get("boards",{})
         if 0<=core.now()-boards.get(site,0)<gap(site):
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue

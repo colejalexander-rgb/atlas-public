@@ -1,6 +1,6 @@
 # At home
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 This page says what Atlas does on your desktop without you, and what to do when something is lost. For setting something up, follow [HOME.md](HOME.md) and [HOST.md](../ai/HOST.md), one step at a time and best with an assistant.
 
@@ -26,7 +26,7 @@ New versions come from GitHub after every test there has passed. The switch is o
 
 - **By itself:** with automatic updates on, Atlas updates while nobody uses it, at most once an hour.
 - **By your press:** **Pull from main** updates now.
-- **Always waiting for your press:** a version that changes stored data, Atlas's settings or a program on the computer. The page names which.
+- **Always waiting for your press:** a version that changes stored data, Atlas's settings or a program on the computer. One press is enough. The page names the last two before it, and a change to stored data afterwards.
 
 Before each update a backup is made and the new version is tried on a copy of your data. Atlas is then away for about half a minute. If the new version does not work, the old one comes back. Going back later means restoring that backup, so what you recorded since is lost and your devices sign in again.
 

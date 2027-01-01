@@ -36,7 +36,7 @@ async function refresh(first){
  if(can('task'))ws.append(giveBox)
  if(can('owner'))ws.append(waysBox,crewFormBox,advisorBox)
  place('Agents')
- ws.append(updateBox,changesBox)
+ ws.append(updateBox,sentBox,changesBox)
  if(can('owner'))ws.append(changeFormBox)
  ws.append(featuresBox,...codeView(overview.usage_log?.code))
  place('Development')
@@ -101,6 +101,7 @@ async function refresh(first){
    to.append(press('Record sample failure',()=>attempt('codex','failed')),press('Record sample pass',()=>attempt('claude','passed')))
   }
   if(can('owner')&&t.held&&t.status==='failed')to.append(press('Let it continue',()=>api('tasks/'+t.id+'/continue',{revision:t.revision})))
+  if(can('owner'))to.append(sentNote(t))
   if(can('owner')&&t.status==='review'&&(!t.needs_review||t.review==='approved'))to.append(press('Accept reviewed result',()=>api('tasks/'+t.id+'/accept',{revision:t.revision})))
   if(can('owner')&&(t.status==='review'||t.passes_on&&t.status==='accepted'&&!overview.controls?.stopped))to.append(sendBack(t,'work'))
  }
@@ -205,7 +206,7 @@ async function refresh(first){
  const ready=showTab(tab)
  signedIn(true);if(first)wm.textContent='Signed in to Atlas'
  if(can('owner')&&passkeys.on)showDevices().catch(e=>devicesBox.replaceChildren(el('p','The devices are unavailable. '+e.message)))
- await Promise.all([loadUpdates(),ready])
+ await Promise.all([loadUpdates(),loadSent(),ready])
  if(old())return
  if(can('worker'))try{
   const w=await api('workers/status')

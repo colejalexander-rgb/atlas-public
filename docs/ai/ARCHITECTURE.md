@@ -1,6 +1,6 @@
 # Architecture and what to simplify next
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 Atlas is a container on the owner's Windows desktop, under Docker Desktop. The desktop is sometimes off, so nothing essential at home may depend on Atlas. It must be able to move: one database file, settings in place of fixed paths, and pinned images ([what keeps that true](../human/HOME.md#moving-to-another-computer)). [STATUS.md](STATUS.md) says which parts are installed. What the installed copy holds is in the private notes.
 
@@ -18,7 +18,8 @@ A program's tests are in `test_` files beside it, such as test_backup.py. Most o
 | Word search for LinkedIn and Indeed | atlas/compose.words.yaml, off without that file | Nothing | Runs outside code (JobSpy) as another user, without network, settings or data of Atlas | Those two sites are not read |
 | Worker | atlas/worker.py or atlas/isolated.py, by hand | Nothing. Results go through the API | The worker scope: no overview, no accepting. isolated.py needs a disposable Git repository | Its lease ends and the attempt reads interrupted |
 | Agent loop | atlas/loop.py, by hand | Nothing. It asks Atlas what is next each time | Three tokens: read, worker and review, never the owner's. Needs Docker. By hand it starts only pretend programs. The real Claude needs the next row | Jobs wait. A running lease ends |
-| The loop's home, not installed | atlas/compose.agents.yaml, a container beside Atlas, once the owner has run install/connect_agents.py ([HOST.md section 15](HOST.md#15-let-agents-work-with-claude)) | Copies of Atlas's public project, three limited sign-ins to Atlas, and Claude's sign-in in a volume that nothing else mounts | It holds Docker's control, runs only Atlas's own code and starts the sandboxes and gateways. Needs Docker with 4 GB and a fresh allowance reading | It waits and says what is missing. Nothing real starts |
+| The loop's home, not installed | atlas/compose.agents.yaml, [HOST.md section 15](HOST.md#15-let-agents-work-with-claude) | Copies of Atlas's public project, three limited sign-ins to Atlas, and Claude's sign-in in a volume that nothing else mounts | It holds Docker's control, runs only Atlas's own code and starts the sandboxes and gateways. Needs Docker with 4 GB and a fresh allowance reading | It waits and says what is missing. Nothing real starts |
+| Sender of accepted work, not installed | atlas/compose.deliver.yaml, [HOST.md section 16](HOST.md#16-let-accepted-work-become-a-pull-request) | Its two keys | The deliver scope alone. Opens pull requests. No AI | Accepted work waits |
 | Sandbox and gateway of one job | atlas/box.py and atlas/gate.py | Nothing | The sandbox has no network. The gateway leads to one provider and holds its sign-in | The job fails |
 | Desktop backup | install/desktop_backup.py, Windows tasks | Plain copies on a second disk, seven daily and four weekly | Runs as the owner. Not encrypted | Its `status` fails after 48 hours |
 | Encrypted copy in Google Drive | install/offsite_backup.py, Windows tasks | restic copies and log.jsonl | Runs as the owner. Needs restic, rclone and the copies on the second disk. Google access covers its own files only | The copies on the second disk stay |
@@ -48,7 +49,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. Most o
 | Development | features, feature_steps, rules, changes, projects, handoff |
 | Finance | ledger, ledger_shape, ledger_edit, ledger_settings, ledger_import, bank, bank_merge, bank_reads |
 | Job Search | See below |
-| Other apps | gig, gig_import, burble, burble_import, burble_weather, income, resale, auctions, chat, chatgpt |
+| Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, income, resale, auctions, chat, chatgpt |
 | Practice and tests | appviews, insights, walkthrough, sample_work, fake_provider, fake_upstream, pretend_openai, acceptance, api_case, browser_case, isolation, old_database |
 
 The job modules use each other in one direction: job_store (tables and rows), job_list (status, rating and pay of each posting), job_decisions (what the owner changes, and undo), then job_search (what the page reads, and settings), job_copy (records of the older app) and job_day (what to do today). Around them are job_records (shape of the records), job_limits, job_apply, job_drafts and claims (drafts for an application), job_me (resume texts and facts), career (the weekly review), job_options, job_talks, job_results, job_add, job_places, job_known and job_search_import (brings the older app's records). job_fetch finds new postings through job_sources, job_sites and word_search, and judges them by the rules in jobs/. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.
@@ -66,7 +67,7 @@ The job modules use each other in one direction: job_store (tables and rows), jo
 |---|---|---|
 | bank.py | SimpleFIN Bridge, every 6 hours | bank.json |
 | job_fetch.py, word_search.py | Job boards. job_known.py gets a list of employers from GitHub when pressed | |
-| burble_weather.py | Two weather services, only while someone looks | |
+| burble_weather.py, burble_directory.py | Two weather services while viewed, load boards when pressed | |
 | auctions.py | The government's surplus auctions | auctions.json |
 | push.py | Apple's push service | push.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
@@ -77,7 +78,7 @@ jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migrat
 
 ## The older programs on the desktop
 
-The source of GigCheck, Burble, Finance and Job Search was read on 30 December 2026. Nobody has read Host Metrics, Gig Gateway, Pilot Dashboard, Harness or the old controller, so their databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. No package of Atlas replaces an app until tools/migration/move.py proves that the data matches.
+GigCheck, Burble, Finance and Job Search were read on 30 December 2026. Nobody has read Host Metrics, Gig Gateway, Pilot Dashboard, Harness or the old controller, so their databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. No package of Atlas replaces an app until tools/migration/move.py proves that the data matches.
 
 ## Who retries
 

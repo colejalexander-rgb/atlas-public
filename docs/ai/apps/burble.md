@@ -1,6 +1,6 @@
 # Drop zone weather
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 The weather score of the older Burble app without its requests, used by Atlas's page (BURBLE-03). **This is weather arithmetic, not a safety decision.** Nothing here says that jumping is safe.
 
@@ -34,6 +34,6 @@ Kept and tested. The owner decided on 30 December 2026 to change no scoring rule
 
 ## Load boards and private settings
 
-The page links to the provider's own board, built from the drop zone's number. Atlas asks the provider nothing ([BURBLE-04](../specs/BURBLE-04.md) says why there is no frame or proxy).
+The page links to the provider's own board, built from the drop zone's number. Atlas asks the provider nothing ([BURBLE-04](../specs/BURBLE-04.md) says why there is no frame or proxy). The names to pick from come from a public directory that the owner's own Atlas reads when asked ([BURBLE-05](../specs/BURBLE-05.md)). No copy of it belongs in Git.
 
 The home position, boards, hidden and corrected drop zones and wishes are the owner's and never in Git. The home position has no default. dropzones.sample.json shows the shape with made-up ocean places. Put a real file at apps/burble/dropzones.json, which Git ignores. atlas/burble_import.py brings it into Atlas with the settings ([BURBLE-02](../specs/BURBLE-02.md)).

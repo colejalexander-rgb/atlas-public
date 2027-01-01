@@ -19,10 +19,10 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 @media print{.top{display:none}h2{break-before:page}#contents{break-before:auto}body{background:#fff}}
 </style></head>
 <body><main>
-<!-- part Contents from 91932b57012748ec2a7d3c752438364a4c1429fe66e5616976d269924a222993 made d89fafe555ef27fe05624bd9612d44e5b54901d29cd134144cba68b1679adaf4 -->
+<!-- part Contents from bfe4a4719c26a02407a47f0dbed604b8e370a6506c44bfec095ab441c81e640e made 7bab4e1fd6df29f0920320f581a1afccda507dab7a80f4006456993b4b4fc1c9 -->
 
 <h1 id="the-complete-atlas-guide">The complete Atlas guide</h1>
-<p><em>Last edited 31 December 2026.</em></p>
+<p><em>Last edited 1 January 2027.</em></p>
 <p>All the guides in one file.</p>
 <!-- Built by combine.py. Edit the separate pages, then run: python tools/combine.py --write -->
 
@@ -124,10 +124,10 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </ul>
 <p>For the technical side start at the <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/README.md">main page of the project</a>. <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/docs/ai/STATUS.md">STATUS.md</a> lists every feature and what it waits for.</p>
 <hr />
-<!-- part 2-Using-Atlas.md from f9bb7e1a1353efac1e0801b7a6a886edee22dcc48436b13744c43c4861f9b9cd made a375f85f8fb226e572d64374bb85a8c13b31b2c170e975930f0edc90c62cda17 -->
+<!-- part 2-Using-Atlas.md from dd6e3e7c7fe7eca0c3085860630fe5db873c619b3ada468b7e206e1a1b10d46c made 1a13abb692c7371bcbd0d637d650a45a72a91be7fd4a6380687d3116ef758a66 -->
 
 <h2 id="2-using-atlas">2. Using Atlas</h2>
-<p><em>Last edited 31 December 2026.</em></p>
+<p><em>Last edited 1 January 2027.</em></p>
 <p>This page says how to open Atlas and what each part of it does. Pictures show made-up data.</p>
 <h3 id="open-it">Open it</h3>
 <ol>
@@ -221,15 +221,17 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <h3 id="finance">Finance</h3>
 <ul>
 <li><strong>At the top:</strong> what is left to spend per day, what a month costs and brings in, and each day's spending. "Left per day" needs a monthly limit, set on the <strong>Budget</strong> card.</li>
-<li><strong>Below:</strong> subscriptions and price rises, loans, accounts, how long the cash lasts, bills, budget and every transaction with a search.</li>
-<li><strong>To change something,</strong> press the button beside it. A category can change for one row or for every row with the same text. You cannot change amounts, dates or names that came from the bank.</li>
-<li><strong>Bank data</strong> comes every 6 hours through SimpleFIN Bridge, which only reads. You connect it under <strong>Settings</strong>. <strong>Sync now</strong> asks at once. After a bank was away Atlas gets up to 89 days back, and the bank card names any days that may be missing.</li>
-<li>Hotels and flights count as work travel. The card <strong>Spending</strong> says how much that is, and one press counts them.</li>
+<li><strong>Below:</strong> subscriptions and price rises, loans, accounts, bills, budget and every transaction with a search.</li>
+<li><strong>To change something,</strong> press the button beside it. A category can change for one row or all with the same text. The bank's amounts, dates and names stay.</li>
+<li><strong>Balances the bank does not send,</strong> such as retirement, you type under <strong>Accounts and cards</strong> or <strong>Net worth</strong>.</li>
+<li><strong>How long the cash lasts</strong> lets you try another income, unsaved.</li>
+<li><strong>Bank data</strong> comes every 6 hours through SimpleFIN Bridge, read only. Connect it under <strong>Settings</strong>. <strong>Sync now</strong> asks at once. After an outage Atlas gets up to 89 days back and names days that may be missing.</li>
+<li>Hotels and flights count as work travel until you press the button on <strong>Spending</strong>.</li>
 </ul>
-<p>A pending purchase can come back as a new row when the bank posts it. It then loses what you changed.</p>
+<p>A pending purchase can return as a new row once posted, without your changes.</p>
 <h3 id="the-other-apps">The other apps</h3>
 <ul>
-<li><strong>Burble</strong> scores the weather at your drop zones, with the reasons. <strong>Open load board</strong> opens Burble's own live page. It is weather arithmetic, not a safety decision.</li>
+<li><strong>Burble</strong> scores the weather at your drop zones, with the reasons. <strong>Open load board</strong> opens Burble's own page. To add one, press <strong>Get the directory</strong> under <strong>Load boards</strong> and type its name. It is weather arithmetic, not a safety decision.</li>
 <li><strong>Income experiments</strong> tests ways of earning on paper. Each experiment ends with keep going, stop or promising. Your usual costs and the auctions to look for are under <strong>Settings</strong>. Atlas never buys or bids.</li>
 <li><strong>GigCheck</strong> is set aside for now. It shows once a shift is stored.</li>
 </ul>
@@ -249,6 +251,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <h3 id="development">Development</h3>
 <ul>
 <li><strong>Atlas's own version</strong> says what runs here and what is newer. <a href="#updates">Updates</a> has the details.</li>
+<li><strong>Accepted work</strong> shows what became of results you accepted. Once you set it up, accepting one opens a pull request at GitHub, where anyone can read it. You can switch that off there. Nothing is merged by it.</li>
 <li><strong>Open changes</strong> lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.</li>
 <li><strong>Features</strong> shows for each feature what was agreed, what is proven, what blocks it and who acts next. <strong>Accept this commit</strong> appears when only your decision is missing.</li>
 <li><strong>Lines of code</strong> shows the size of the project over time, and <strong>Where the lines go</strong> what they are for.</li>
@@ -264,10 +267,10 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 </ul>
 <p><strong>Chat</strong> with ChatGPT is built and off. A practice copy with made-up data has more screens. <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/docs/ai/atlas.md">docs/ai/atlas.md</a> says how to start one.</p>
 <hr />
-<!-- part 3-At-Home.md from 93d04621fe2f3acbea79f0d36c8f692ccaf6b42fcfc5cabc1d231f8cfb60d743 made 7a006069a3d51d6c54037792421f945743e4d2a49208615cab7a7b5811691108 -->
+<!-- part 3-At-Home.md from a5aba66fde4609176ff6d83691d453586903a9e3f723551171d9a267cacfc895 made b514094efbbbe4f4b7b381640bc323574f31e80d4d3164a93ca6c6e7e8785af4 -->
 
 <h2 id="3-at-home">3. At home</h2>
-<p><em>Last edited 31 December 2026.</em></p>
+<p><em>Last edited 1 January 2027.</em></p>
 <p>This page says what Atlas does on your desktop without you, and what to do when something is lost. For setting something up, follow <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/docs/human/HOME.md">HOME.md</a> and <a href="https://github.com/colejalexander-rgb/atlas-public/blob/main/docs/ai/HOST.md">HOST.md</a>, one step at a time and best with an assistant.</p>
 <h3 id="how-it-runs">How it runs</h3>
 <p>Atlas runs in Docker, in a sealed box beside your older apps. It starts after you sign in to Windows. It has a small limit on memory and processor, so games come first.</p>
@@ -285,7 +288,7 @@ img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;b
 <ul>
 <li><strong>By itself:</strong> with automatic updates on, Atlas updates while nobody uses it, at most once an hour.</li>
 <li><strong>By your press:</strong> <strong>Pull from main</strong> updates now.</li>
-<li><strong>Always waiting for your press:</strong> a version that changes stored data, Atlas's settings or a program on the computer. The page names which.</li>
+<li><strong>Always waiting for your press:</strong> a version that changes stored data, Atlas's settings or a program on the computer. One press is enough. The page names the last two before it, and a change to stored data afterwards.</li>
 </ul>
 <p>Before each update a backup is made and the new version is tried on a copy of your data. Atlas is then away for about half a minute. If the new version does not work, the old one comes back. Going back later means restoring that backup, so what you recorded since is lost and your devices sign in again.</p>
 <h3 id="backups">Backups</h3>

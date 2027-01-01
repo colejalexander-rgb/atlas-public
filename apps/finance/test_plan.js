@@ -44,6 +44,13 @@ test("PLAN-1 figures a person can check", () => {
   assert.deepEqual([scenarios.asIs.runsOutOn, scenarios.asIs.points[6]], ["2027-05-05", { date: "2027-01-05", balance: 712.53 }]);   // 1,000 - 300 + 6 days of 63.50 a month. On 5 April 0.42 is left
   assert.equal(work(set({ items: [item({ amount: 10 })], runway: { everydayMonthly: 0 } })).runway.value.scenarios.asIs.runsOutOn, null);   // not within two years
 });
+test("another income gives what the same income saved would (FIN-16)", () => {
+  const given = { items: [item(), item({ id: "c2", name: "Club", match: "club", amount: 40, decision: "cancel" }), item({ id: "c3", name: "Gone", match: "gone", decision: "cancelled", cancelledOn: "2026-01-01" })] };
+  const held = work(set({ ...given, runway: { monthlyIncome: 100, everydayMonthly: 36.5 } })).runway.value, kept = JSON.stringify(held);
+  for (const monthlyIncome of [0, 50.5, 100, 9000]) assert.deepEqual(require("./plan.js").parts.runwayWith(held, monthlyIncome), work(set({ ...given, runway: { monthlyIncome, everydayMonthly: 36.5 } })).runway.value.scenarios);
+  assert.equal(JSON.stringify(held), kept);
+});
+
 test("PLAN-1 the days a bill or commitment falls on", () => {
   const next = (dueDay, now) => work(set({ settings: { manualBills: [{ id: "m", name: "Parcel box", amount: 1, dueDay }] } }), OWNER, new Date(now)).bills.value.due.find((bill) => bill.name === "Parcel box")?.date;
   assert.deepEqual([next(31, "2026-02-20T12:00:00Z"), next(31, "2026-02-28T12:00:00Z"), next(30, "2026-01-31T12:00:00Z"), next(5, "2026-12-30T12:00:00Z"), next(31, "2028-02-29T12:00:00Z")], ["2026-02-28", "2026-02-28", undefined, "2027-01-05", "2028-02-29"]);
