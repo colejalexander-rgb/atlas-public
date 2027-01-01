@@ -22,7 +22,7 @@
 @media(min-width:700px){.jobviews{display:flex;max-width:none}.jobviews button{padding:8px 16px}.jobfacts div{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr)}.jobapp{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,.8fr)}.jobapp .jobline{grid-column:auto}.jobends{margin-inline:calc((100% - 28px)*.294 + 21px) calc((100% - 28px)*.235 + 21px)}}
 /* One of the two on a narrow page: the picks, or the one that is open. */
 @container jobs (max-width:699px){.jobdesk.one .jobbar kbd{display:none}}
-@container jobs (max-width:899px){.jobstrip:has(+.jobdesk.one){display:none}.jobdesk:not(.one,.bare)>.jobpick,.jobdesk.one>.jobside{display:none}}
+@container jobs (max-width:899px){.jobstrip:has(~.jobdesk.one){display:none}.jobdesk:not(.one,.bare)>.jobpick,.jobdesk.one>.jobside{display:none}}
 @container jobs (min-width:700px){.jobstrip{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px}.jobway{display:flex;background:none;border:0}.jobway div{flex-direction:row-reverse;align-items:baseline;gap:6px;padding:0 16px;text-align:left}.jobway div:first-child{padding-left:0}.jobway dd{font-size:17px}.jobway dt{font-size:14px}}
 @container jobs (min-width:900px){
 #jobday .jobline-pick[aria-current=true]{background:var(--wash)}

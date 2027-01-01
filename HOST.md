@@ -1,6 +1,6 @@
 # Desktop and phone rehearsal
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 The order of work is in [HOME.md](HOME.md). Sections 1 to 7 have the detail for its steps. Sections 8 to 14 each switch on one more thing. The Linux commands keep a move to another computer possible.
 
@@ -188,12 +188,12 @@ Once Atlas runs, the owner can also change the employers and the search words on
 
 In a list, an employer on NEOGOV or Taleo can have a `state`, such as "OH", for a site that names only the town. A list saved before JOB-11 lost it, so save it again. An employer with its own PeopleSoft search needs `system` set to `peoplesoft` and the short link of its search as `url`.
 
-**The list of local jobs** (JOB-22) needs a `local` part in the rules. You can start and change one on the page, in Job Search under **Settings**, **Local jobs** (JOB-26). To take the older app's own, `python job_search_import.py --settings FILE.json --local EXAMPLE.yaml PROFILE.yaml` writes it into FILE from the older app's config/profile.example.yaml and then the owner's profile.yaml. It only reads those two and needs PyYAML. Then save FILE as in step 1, with `--replace-settings`.
+**The list of local jobs** (JOB-22) needs a `local` part in the rules. You can make one in Job Search under **Settings**, **Local jobs** (JOB-26). To take the older app's own, `python job_search_import.py --settings FILE.json --local EXAMPLE.yaml PROFILE.yaml` writes it into FILE from the older app's config/profile.example.yaml and then the owner's profile.yaml. It only reads those two and needs PyYAML. Then save FILE as in step 1, with `--replace-settings`.
 
 **LinkedIn and Indeed** are a switch of their own, only for the owner to turn on. Both sites forbid automated reading in their terms, and may refuse this address for a while, also in the owner's own browser. They see the home's internet address and the search words, never a sign-in. Atlas asks about once a day and stops for a day at the first refusal ([JOB-10](process/specs/JOB-10.md)).
 
-1. Add the searches on the page, in Job Search under **Settings**, **Searches**. Or save lists that have a `jobspy` part, as in step 2 above. jobs/README.md shows its shape. The older app's profile file has one already. If it names another site than `linkedin` and `indeed`, take that out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
-2. Name one more Compose file. In .env, add `;compose.words.yaml` to the end of the line `COMPOSE_FILE=` (on Linux `:compose.words.yaml`), with `ATLAS_JOB_FETCH=on` in the same file, and use the same `up` line. That file starts the program that does the reading, in a container of its own called words, and tells Atlas to use it. `docker compose ps` then shows two containers. The new one has no network, no data and no sign-in of Atlas's. It uses up to 384 MB of memory while it reads.
+1. Add the searches on the page, in Job Search under **Settings**, **Searches**. Or save lists that have a `jobspy` part, as in step 2 above. jobs/README.md shows its shape. The older app's profile file has one already. Take any site but `linkedin` and `indeed` out of the copy. Lists saved before stay as they are until you give `--replace-searches` too.
+2. Name one more Compose file. In .env, add `;compose.words.yaml` to the end of the line `COMPOSE_FILE=` (on Linux `:compose.words.yaml`), with `ATLAS_JOB_FETCH=on` in the same file, and use the same `up` line. That starts the reading program in a container of its own called words, without network, data or sign-in of Atlas's. `docker compose ps` then shows two containers. The new one uses up to 384 MB while it reads.
 
 To switch it off, take the file out of that line again and use the `up` line with `--remove-orphans` at the end. What was found stays.
 
@@ -201,6 +201,7 @@ To switch it off, take the file out of that line again and use the `up` line wit
 
 | Older than | Take out | Otherwise |
 |---|---|---|
+| JOB-27 | With Atlas stopped: `ALTER TABLE job_dropped DROP COLUMN why`, and the same for `about` | A site whose postings it drops fails |
 | JOB-22 | `local` in the rules | It fetches nothing |
 | JOB-10 | `jobspy` in the lists. First switch LinkedIn and Indeed off as above | It fetches nothing. Docker misses compose.words.yaml and starts nothing |
 | JOB-09 v4 (PR 59) | `left_out` in the rules' `rating` part | It fetches, but rates nothing |

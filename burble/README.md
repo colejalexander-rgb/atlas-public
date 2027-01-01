@@ -1,6 +1,6 @@
 # Drop zone weather
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 The weather score of the older Burble app without its requests, used by Atlas's page (BURBLE-03). **This is weather arithmetic, not a safety decision.** Nothing here says that jumping is safe.
 

@@ -20,7 +20,7 @@ class Copies(ApiCase):
         self.send(dict(records,postings=many(*held),ratings=[fit(n,90-n) for n in held]),as_of=day(at)); return self.finish(**then or {})
     def find(self,**q): return self.ok("owner","job-search/find",**q)
     def seen(self,**q): return numbers(self.find(**q)["rows"])
-    def picks(self): return numbers(self.get("owner",days.TODAY+"&goal=50")["picks"])
+    def picks(self): return numbers(self.get("owner",days.TODAY+"&size=50")["picks"])
     def row(self,n): return self.get("owner","job-search/postings/"+id(n))["shown"]
 
     def test_one_that_left_is_offered_no_more(self):
