@@ -8,7 +8,10 @@ const stage=p=>STAGES[p.status]+(p.decided_on?', on another copy of this posting
 const dayOf=t=>t?new Date(t).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'unknown'
 const clipped=t=>t.length>120?t.slice(0,119)+'…':t,payOf=p=>p.pay+(p.pay.includes(', worked out from ')&&p.posted_pay?'. Posted as “'+clipped(p.posted_pay)+'”':'')
 const ratedBy=p=>({ai:'the older app’s AI',rules:'the older app’s rules',local:'the older app’s list of local jobs'})[p.by]||'the older app'
-const ratingOf=p=>p.dropped?'Dropped by the older app':p.rank==null?'Not rated yet':Math.round(p.rank)+' of 100'+(p.verdict?', “'+p.verdict+'”':'')+(p.local?', local jobs':'')+(p.by==='atlas'?', rated by Atlas with the older app’s rules':'')
+const CHANCE={apply:'Strong chance',maybe:'Possible',skip:'Long shot'}
+const ratingOf=p=>p.dropped?'Dropped by the older app':p.rank==null?'Not rated yet':(p.local?'Local fit, ':'')+Math.round(p.rank)+' of 100'+(p.old?', old score':p.verdict?', '+CHANCE[p.verdict]:'')+(p.by==='atlas'?', rated by Atlas':'')
+// Pay and drive stand together, in the same place on every row.
+const payDrive=p=>payOf(p)+' · '+(p.mode==='remote'?'Remote':p.drive==null?'Drive unknown':p.drive+' min drive')
 const reasonOf=p=>p.dropped?p.flags[0]||'No reason was saved':p.summary||(p.verdict==='skip'?[...p.why_not,...p.gaps]:[...p.why,...p.why_not])[0]||p.flags[0]||'No reason was saved'
 const gone=p=>['closed','broken'].includes(p.link_status)
 const listing=p=>(p.again?'Listed again: an earlier posting of this job was first found on '+dayOf(p.again)+' and has closed. ':'')+(gone(p)?'The older app found its link '+p.link_status+'. It is probably gone.':p.yours?'You added this on '+dayOf(p.yours)+'.'+(p.active?' Atlas cannot see whether it is still listed.':' It is no longer listed.'):(p.active?'Last seen listed on ':'No longer listed. Last seen on ')+dayOf(p.last_seen)+(p.active?'. It may be gone by now.':'.')+(p.absent?' The older app no longer lists it since its copy of '+dayOf(p.absent)+': it closed or was screened out there.':''))+(p.open_at?' This job has another posting, which has not closed.':'')
@@ -24,7 +27,7 @@ async function loadHunt(focus){
  const current=session,mine=++hunt.asked,old=()=>current!==session||mine!==hunt.asked,q=hunt.parts,order=huntOrder()
  if(q){q.count.textContent='Looking…';q.order.value=order}
  try{
-  const d=await listParts((start,size)=>api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,start,size,weak:!!hunt.weak},true,10),hunt.size,'rows','found')
+  const d=await listParts((start,size)=>api('job-search/find',{words:(q?.words.value||'').trim(),status:q?.status.value||'',order,role:+(q?.role.value||0),industry:+(q?.industry.value||0),start,size,weak:!!hunt.weak},true,10),hunt.size,'rows','found')
   if(old())return
   hunt.data=d;hunt.lost='';hunt.read=new Date().toLocaleTimeString()
  }catch(e){if(old())return;hunt.lost=e.message}
@@ -35,7 +38,7 @@ async function loadHunt(focus){
 async function moreHunt(){
  const d=hunt.data,q=hunt.parts,n=d?.rows.length;if(!q||!n||n>=d.found||hunt.more||hunt.busy)return
  const current=session,mine=hunt.asked;hunt.more=true;huntEnd();let got=null,lost=''
- try{got=await api('job-search/find',{words:q.words.value.trim(),status:q.status.value||'',order:huntOrder(),start:n,size:25,weak:!!hunt.weak},true,10)}catch(e){lost=e.message}
+ try{got=await api('job-search/find',{words:q.words.value.trim(),status:q.status.value||'',order:huntOrder(),role:+(q.role.value||0),industry:+(q.industry.value||0),start:n,size:25,weak:!!hunt.weak},true,10)}catch(e){lost=e.message}
  if(current!==session)return
  hunt.more=false
  if(mine!==hunt.asked||hunt.data!==d){huntEnd();return}
@@ -50,17 +53,17 @@ function huntParts(){
  const put=(label,n)=>{const l=el('label',label);n.className='field';l.append(n);q.sift.append(l);return n}
  q.told=el('div','');q.told.className='told'
  q.words=put('Title, employer or place',el('input',''));q.words.type='search';q.words.autocomplete='off';q.words.spellcheck=false;q.words.maxLength=200;q.words.enterKeyHint='search'
- q.status=put('Your status',el('select',''));q.order=put('Order',el('select',''))
- for(const [value,name] of [['best','Best rating first'],['newest','Newest found first']])q.order.append(option(value,name))
+ q.status=put('Your status',el('select',''));q.order=put('Order',el('select',''));q.role=put('Type of role',el('select',''));q.industry=put('Industry',el('select',''))
+ for(const [value,name] of JOBSORTS)q.order.append(option(value,name))
  q.order.value=huntOrder()
  const again=()=>{clearTimeout(q.idle);hunt.size=25;loadHunt()}
- q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
+ q.words.oninput=()=>{clearTimeout(q.idle);q.idle=setTimeout(again,350)};q.status.onchange=again;q.order.onchange=()=>{hunt.picked=q.order.value;again()};q.role.onchange=again;q.industry.onchange=again;q.sift.onsubmit=e=>{e?.preventDefault?.();again()}
  q.about=el('details','');q.about.append(el('summary','About this list'),q.note);q.tally.append(q.count,q.weak,jobButton('Add a job',openAdd,'add'));q.listed.append(q.about,q.list,q.end);q.panes.append(q.listed,q.posting)
  return q
 }
 function postRow(p){
  const b=el('button','');b.type='button';b.className='post';b.posting=p.id;b.ariaCurrent=String(p.id===hunt.open)
- const money=el('span',payOf(p)),rate=el('span',ratingOf(p)),state=el('small',stage(p)+' · found '+dayOf(p.first_seen)+(p.again?' · listed again':'')+(p.active?'':' · no longer listed')+(gone(p)?' · its link was '+p.link_status:'')+(p.absent?' · left the older app’s copy':''));money.className='money';rate.className='rate';state.className='stage'
+ const money=el('span',payDrive(p)),rate=el('span',ratingOf(p)),state=el('small',stage(p)+' · found '+dayOf(p.first_seen)+(p.again?' · listed again':'')+(p.active?'':' · no longer listed')+(gone(p)?' · its link was '+p.link_status:'')+(p.absent?' · left the older app’s copy':''));money.className='money';rate.className='rate';state.className='stage'
  b.append(el('b',p.title),el('span',p.company+' · '+(p.location||'place unknown')),money,rate,el('small',reasonOf(p)),state)
  b.onclick=()=>openPosting(p.id)
  const row=el('div','');row.className='job-row';row.post=b;row.append(b);const go=quickBar(p,()=>openPosting(p.id,true));if(go)row.append(go);return row
@@ -77,6 +80,8 @@ function drawHunt(){
  const chosen=q.status.value||''
  q.status.replaceChildren(...[['','Any status ('+(d.held-(d.left||0))+')'],...Object.entries(STAGES).filter(([k])=>d.statuses[k]||k===chosen).map(([k,name])=>[k,name+' ('+(d.statuses[k]||0)+')']),...(d.differs||chosen==='differs'?[['differs','Differs from the older app ('+d.differs+')']]:[]),...(d.local||chosen==='local'?[['local','Local jobs ('+(d.local||0)+')']]:[]),...(d.left||chosen==='left'?[['left','Left the older app’s copy ('+(d.left||0)+')']]:[])].map(([value,name])=>option(value,name)))
  q.status.value=chosen
+ const role=q.role.value||'0';q.role.replaceChildren(...roleOptions(d.roles||[]));q.role.value=role
+ const industry=q.industry.value||'0';q.industry.replaceChildren(...industryOptions(d.industries||[]));q.industry.value=industry
  q.count.textContent=d.found?many(d.found,'posting'):d.weak?'Only weak matches are here, and they are hidden.':'No posting matches. Change the words or the status.'
  const n=document.activeElement,held=q.list.contains?.(n)&&(n.posting||n.of),name=n?.stage
  q.list.replaceChildren(...d.rows.map(postRow))
@@ -111,12 +116,12 @@ async function openPosting(id,pass){
 function drawPosting(body,d){
  const {posting:o,shown:p,rating:r,local:l}=d,held=body.contains?.(document.activeElement)&&document.activeElement,part=(title,...lines)=>lines.length?[el('h3',title),...lines]:[],list=(title,words)=>{if(!words.length)return [];const u=el('ul','');u.append(...words.map(w=>el('li',w)));return [el('h3',title),u]},said=t=>{const x=el('pre',t);return x}
  const minutes=p.local?l?.commute_min:r?.commute_min,also=[...(p.open_at?[['Open the posting that has not closed',p.open_at]]:[]),...(p.decided_on?[['Open the copy you decided about',p.decided_on]]:[]),...d.repeats.map(i=>['Open a repeat of this posting',i]),...(o.duplicate_of?[['Open the posting this one repeats',o.duplicate_of]]:[])].filter(([,i],n,all)=>all.findIndex(x=>x[1]===i)===n)
- body.replaceChildren(el('h3',o.title),el('p',o.company+' · '+(o.location||'place unknown')),original(o.url),el('p',listing(p)),
+ body.replaceChildren(el('h3',o.title),el('p',o.company+' · '+(o.location||'place unknown')),el('p',industryGuess(p)),original(o.url),el('p',listing(p)),
   facts([['Your status',stage(p)],['Pay',p.pay],...(p.posted_pay&&p.posted_pay!==p.pay?[['Pay as posted',p.posted_pay]]:[]),['Rating',ratingOf(p)],['Found',dayOf(o.first_seen)],['Posted',/^\d{4}-\d\d-\d\d/.exec(o.posted_at||'')?.[0]||o.posted_at||'unknown'],['Commute',minutes==null?'unknown':many(minutes,'minute')],['Years asked for',r?.yoe==null?'unknown':r.yoe]]),
   ...also.map(([name,i])=>{const b=el('button',name);b.type='button';b.onclick=()=>openPosting(i);return b}),
   huntDecision(d),
-  ...part('Rating',el('p',d.fetched?'Not rated. Atlas fetched this posting. '+(seek.data?.unrated?flat(seek.data.unrated)+'.':'Atlas rates its own postings when it fetches.'):p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':p.by==='atlas'?ratingOf({...p,by:null})+'. Atlas rated it on '+dayOf(p.rated)+' by the older app’s rules, without AI.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[])),
-  ...(p.dropped?list('Why it was dropped',p.flags):[...list('For',p.why),...list('Against',p.why_not),...list('Missing',p.gaps),...list('Remarks',p.flags)]),
+  ...part('Rating',el('p',d.fetched?'Not rated. Atlas fetched this posting. '+(seek.data?.unrated?flat(seek.data.unrated)+'.':'Atlas rates its own postings when it fetches.'):p.dropped?'The older app dropped this posting on '+dayOf(p.rated)+'. Atlas has not looked at it again.':p.rank==null?'The older app did not rate this posting.':p.by==='atlas'?ratingOf({...p,by:null})+'. Atlas rated it on '+dayOf(p.rated)+' by fixed rules, without AI.':ratingOf(p)+'. Made by '+ratedBy(p)+' on '+dayOf(p.rated)+'. Atlas has not rated it again.'),...(p.summary&&!p.dropped?[el('p',p.summary)]:[]),...(p.rank!=null&&!p.dropped?jobScore(p,'all'):[])),
+  ...(p.dropped?list('Why it was dropped',p.flags):[...list('For',p.why),...list('Against',p.why_not),...list('Missing',p.gaps),...list(NOTED,p.noted||[]),...list('Remarks',p.flags)]),
   ...part('What the posting said',o.text?said(o.text):el('p',d.fetched||p.by==='atlas'?'Atlas got no text for this posting.':'The older app saved no text for this posting.')))
  if(held&&document.activeElement!==held)(held.isConnected&&held.offsetParent?held:[...body.querySelectorAll('button')].find(b=>b.textContent===held.textContent)||hunt.said).focus({preventScroll:true})
 }

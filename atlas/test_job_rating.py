@@ -40,7 +40,7 @@ class Rating(ApiCase):
 
     def test_rated_by_the_end_of_the_run(self):
         """RATE-3. Each posting says that Atlas rated it, and the best come first."""
-        self.sites.has["greenhouse"] = [dict(n=1,text=PAY),dict(n=2,title="Night Seed Packer",text="Pay $40,000 a year. Overtime and weekends required. On-call rota.")]
+        self.sites.has["greenhouse"] = [dict(n=1,text=PAY),dict(n=2,title="Night Seed Packer",text="Pay $40,000 a year. Minimum of 3 years of experience.")]
         self.begin(with_settings(lambda s:s["pay"].update(floor=30000)))
         rows = self.ok("owner","job-search/find",order="best")["rows"]
         self.assertEqual(["atlas","atlas"],[r["by"] for r in rows]); self.assertGreater(rows[0]["rank"],rows[1]["rank"]); self.assertEqual(FIRST,rows[0]["id"])
@@ -90,12 +90,13 @@ class Rating(ApiCase):
         d = self.opened(); self.assertEqual((None,None),(d["rating"]["kw_score"],d["rating"]["kw_missing"])); self.assertEqual("atlas",d["shown"]["by"])
         self.assertIn(job_list.UNCOMPARED,d["shown"]["flags"])
     def test_the_copy_wins(self):
-        """RATE-4. The older app's rating takes Atlas's place, and no later run changes it."""
+        """RATE-4. The older app's rating takes Atlas's place. Atlas then rates it by the same rules (JOB-30), and a copy that says nothing new leaves that."""
         self.begin(); self.assertEqual("atlas",self.listed()["by"])
         self.a_copy(self.old()); self.bring()
-        theirs = self.stored(); self.assertEqual((61.5,None),(theirs["rank"],theirs["rule_components"])); self.assertIsNone(self.listed()["by"])
-        self.save(with_settings(lambda s:s["pay"].update(target=52000))); self.fetch()
-        self.assertEqual(theirs,self.stored())
+        theirs = self.stored(); self.assertEqual((61.5,None),(theirs["rank"],theirs["rule_components"])); self.assertEqual((None,True),(self.listed()["by"],self.listed()["old"]))
+        job_fetch.tick(); ours = self.stored(); self.assertEqual(("atlas",False),(self.listed()["by"],self.listed()["old"])); self.assertNotEqual(61.5,ours["rank"])
+        self.bring(); self.assertEqual(ours,self.stored(),"The same copy again needs no update and undoes nothing")
+        job_fetch.tick(); self.assertEqual(ours["rank"],self.stored()["rank"])
     def test_a_copy_without_a_rating_is_not_given_atlas_s(self):
         """RATE-4. The older app holds Atlas's posting as a repeat, which it does not rate."""
         self.begin(); other = "0"*11+"9"
@@ -133,7 +134,7 @@ class Rating(ApiCase):
         self.save(with_settings(rarer))
         with patch.object(job_fetch,"listed_texts",side_effect=AssertionError("counted")): self.fetch()
         after = json.loads(self.stored()["rule_components"]); self.assertIsNone(self.unrated())
-        self.assertEqual(scoring.SKILL_CAP,after["skill_fit"]); self.assertLess(before["skill_fit"],after["skill_fit"])
+        self.assertTrue(scoring.SQUEEZE_FROM<after["skill_fit"]<scoring.SKILL_CAP); self.assertLess(before["skill_fit"],after["skill_fit"])
         self.assertEqual({k:v for k,v in before.items() if k!="skill_fit"},{k:v for k,v in after.items() if k!="skill_fit"})
         self.save(with_settings(lambda s:s["rating"].update(rarity=dict(postings=1,other=0,words={}))),422)
     def test_a_copy_that_takes_a_posting_over_during_a_run(self):
