@@ -11,12 +11,12 @@ Run the lines as the person's own user, in Atlas's folder, which is /srv/atlas b
 The updater needs Docker, which amounts to full rights over the server. So it gets an account of its own that nobody signs in to, and that account takes Atlas's folder. Your own user can then read the folder but not change it, and gains no rights.
 
     sudo useradd --system --create-home --home-dir /var/lib/atlas-updater --shell /usr/sbin/nologin atlas-updater
-    sudo chown -R atlas-updater:atlas-updater /srv/atlas && sudo chmod 755 /srv/atlas
+    sudo chown -R atlas-updater:atlas-updater /srv/atlas && sudo chmod -R go-w /srv/atlas && sudo chmod 755 /srv/atlas
     sudo -u atlas-updater install -d -m 700 /var/lib/atlas-updater/AtlasUpdater /var/lib/atlas-updater/AtlasUpdater/backups
 
-The settings file atlas/.env stays readable by its owner alone. From now on Git in that folder runs as the account, such as `sudo -u atlas-updater git -C /srv/atlas pull --ff-only`, and [the copy line for the Drive program](SETUP.md) starts with `sudo -u atlas-updater git -C /srv/atlas`. Atlas itself keeps running.
+The settings file atlas/.env stays readable by its owner alone, so where [SETUP.md](SETUP.md) reads or adds to it, use `sudo`, or do that step first. From now on Git in that folder runs as the account, such as `sudo -u atlas-updater git -C /srv/atlas pull --ff-only`, and [the copy line for the Drive program](SETUP.md) starts with `sudo -u atlas-updater git -C /srv/atlas`. Atlas itself keeps running.
 
-**The way back:** switch the updater's timer off, then `sudo chown -R "$USER":root /srv/atlas && sudo chmod 750 /srv/atlas && sudo userdel --remove atlas-updater`.
+**The way back** removes the copies made before updates with the account, so move any you want first. Switch the updater's timer off, then `sudo chown -R "$USER":root /srv/atlas && sudo chmod 750 /srv/atlas && sudo userdel --remove atlas-updater`.
 
 ## The files
 
@@ -27,7 +27,7 @@ This writes `atlas-server-checkin`, `-updater`, `-changes` and `-allowance` and 
 
 ## Their sign-ins
 
-    umask 077; mkdir -p ~/AtlasCheckin ~/AtlasReader ~/AtlasAllowance
+    sudo -v; umask 077; mkdir -p ~/AtlasCheckin ~/AtlasReader ~/AtlasAllowance
     owner() { curl -sSf -H @<(sudo sed -n 's/^ATLAS_OWNER_TOKEN=/Authorization: Bearer /p' atlas/.env) -H 'Content-Type: application/json' "$@"; }
     new() { owner -d "{\"name\":\"$1\",\"request_id\":\"$1\",\"scopes\":[\"report\"]}" http://127.0.0.1:8876/v1/identities | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'; }
     save() { new "$1" > "$2.new" && mv "$2.new" "$2"; }

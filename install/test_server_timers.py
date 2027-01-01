@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import server_timers as s
+REAL = s.others_can_change
 
 @unittest.skipIf(sys.platform=="win32","Linux host tool")
 class Timers(unittest.TestCase):
@@ -28,6 +29,12 @@ class Timers(unittest.TestCase):
     def test_no_updater_from_a_folder_that_others_can_change_and_nothing_is_written(self):
         with patch.object(s,"others_can_change",lambda code:True): self.assertIn("alone can change",self.go(code=1))
         self.assertFalse((self.to/"u").exists())
+    def test_one_writable_file_anywhere_in_the_folder_is_enough_to_refuse(self):
+        d = self.to/"code"; (d/"linux").mkdir(parents=True); d.chmod(0o755); (d/"linux").chmod(0o755)
+        f = d/"linux/changes_reader.py"; f.write_text("x"); f.chmod(0o644); (d/"link").symlink_to("linux")
+        check = lambda:REAL(d,d.stat().st_uid)
+        self.assertFalse(check()); f.chmod(0o666); self.assertTrue(check())
+        f.chmod(0o644); self.assertTrue(REAL(d,d.stat().st_uid+1))
     def test_the_others_never_run_as_root_or_as_the_updater(self):
         for user in ("root","atlas-updater"): self.go("checkin",code=1,user=user)
         self.assertFalse((self.to/"u").exists())

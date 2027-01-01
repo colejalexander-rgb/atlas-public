@@ -13,7 +13,7 @@ The updater needs Docker, which amounts to full rights over the computer. So it 
 signs in to, which alone owns the checkout and so alone can change what it runs. The other three run as the person who typed
 sudo, without Docker. It writes files and switches nothing on. SERVER.md has the account, the sign-ins and the way back.
 """
-import argparse, os, re, sys
+import argparse, os, re, stat, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,11 +59,16 @@ def person(name):
     try: found = pwd.getpwnam(name)
     except KeyError: raise ValueError(f"There is no account {name}. SERVER.md makes it") from None
     return found.pw_name,found.pw_dir
-def others_can_change(code):
-    """Whether anyone but the updater's account could change what it runs with Docker."""
-    import pwd
-    return any((s := p.stat()).st_uid!=pwd.getpwnam(UPDATER).pw_uid or s.st_mode & 0o022
-        for p in (code,code/".git",code/"atlas",code/"install",code/"linux",code/"install/updater.py") if p.exists())
+def others_can_change(code,owner=None):
+    """Whether anyone but the updater's account could change anything in the folder that it runs from with Docker."""
+    if owner is None: owner = person_id(UPDATER)
+    def open_to(path):
+        s = os.lstat(path)
+        return s.st_uid!=owner or not stat.S_ISLNK(s.st_mode) and s.st_mode & 0o022      # a link's own mode means nothing
+    return open_to(code) or any(open_to(os.path.join(top,n)) for top,folders,files in os.walk(code) for n in (*folders,*files))
+def person_id(name):
+    import pwd      # not on Windows
+    return pwd.getpwnam(name).pw_uid
 def write(folder,names,who=None,code=ROOT):
     found = {}
     for name in names:
