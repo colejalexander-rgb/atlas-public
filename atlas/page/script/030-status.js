@@ -18,6 +18,12 @@ function desktopUnknown(d){
  const {network,plug}=d.power.signals
  return [d.state==='unknown'&&'Windows',network.value==='unknown'&&'network',plug.fitted&&plug.value==='unknown'&&'smart plug'].filter(Boolean)
 }
+// Only a host whose copies need a sign-in that ends has this line.
+const signInFact=b=>{
+ if(b.status==='off'||!(b.sign_in_ended||b.sign_in_ends))return []
+ const day=b.sign_in_ends?new Date(b.sign_in_ends).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''
+ return [['Google sign-in',b.sign_in_ended?'ended, copies stopped':(new Date(b.sign_in_ends)<new Date()?'was due to end ':'ends ')+day]]
+}
 // Current readings that are a confirmed problem. An old one reads unknown instead.
 const desktopProblems=d=>[d.state==='frozen'&&'Desktop Windows is frozen',d.power.signals.network.value==='down'&&'Desktop network is down'].filter(Boolean)
 const shownDevice=d=>d.practice===false?null:d.device

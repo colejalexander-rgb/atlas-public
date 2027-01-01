@@ -24,6 +24,8 @@ class Backup(Strict):
     target_hours:float=Field(default=48,gt=0,le=24*60)
     restore_verified:bool=False
     restore_at:core.When|None=None
+    sign_in_ends:core.When|None=None    # when the sign-in that the copies are sent with stops working
+    sign_in_ended:bool=False            # copies have stopped for that reason
 class Service(Strict):
     name:Name
     state:Literal["running","unhealthy","stopped","unknown"]
@@ -50,6 +52,7 @@ class Payload(Strict):
     power:Literal["mains","battery"]|None=None
     backup:Backup|None=None
     backup_off:bool=False   # the owner has chosen to run without backups for now
+    reporter_old:bool=False # the copy of the reporter that sends this differs from the one in Atlas's folder
     @model_validator(mode="after")
     def one_answer(self):
         if self.backup and self.backup_off: raise ValueError("A host either has backups or has them off")
@@ -85,6 +88,7 @@ def classify(r):
 RESTORE_DAYS = 30
 DRIVE_HOT = 65     # °C. Above what an SSD sees at work
 BACKUP_MAX_HOURS = 48   # roadmap C7: a reporter may ask for less, never more
+SIGN_IN_WARN_HOURS = 24 # a sign-in that is about to end is told this long before
 def recent(at):
     """Whether a restore was tested lately. Without a date, or with one still to come, nobody can tell."""
     return at is not None and -CLOCK_SLACK/3600<=hours(at)<=RESTORE_DAYS*24
@@ -93,18 +97,19 @@ def backup(b,feed):
     if age is not None and age<-CLOCK_SLACK/3600: age = None
     if feed!="healthy": state = feed
     elif not b: state = "unknown"
-    elif b["result"]!="success": state = "error"
+    elif b["result"]!="success" or b.get("sign_in_ended"): state = "error"
     elif age is None: state = "unknown"
     else: state = "stale" if age>min(b["target_hours"],BACKUP_MAX_HOURS) else "healthy"
     return dict(status=state,completed_at=b and b["completed_at"],age_hours=None if age is None else round(max(0,age),1),
-                restore_verified=bool(b and b["restore_verified"] and recent(b["restore_at"])),restore_at=b and b["restore_at"])
+                restore_verified=bool(b and b["restore_verified"] and recent(b["restore_at"])),restore_at=b and b["restore_at"],
+                sign_in_ends=b and b.get("sign_in_ends"),sign_in_ended=bool(b and b.get("sign_in_ended")))
 
 METRICS = ("cpu_pct","memory_pct","disk_pct","temp_c","uptime_s")
 def show(r):
     feed,p = classify(r),r["payload"]
     ok = feed=="healthy"
     return dict(id=r["id"],simulated=r["simulated"],feed=feed,last_contact=r["last_success_at"],
-                condition=p["condition"] if ok else "unknown",planned=ok and p["planned"],
+                condition=p["condition"] if ok else "unknown",planned=ok and p["planned"],reporter_old=ok and bool(p.get("reporter_old")),
                 **{k:p[k] if ok else None for k in METRICS},
                 drive=p.get("drive") if ok else None,power=p.get("power") if ok else None,
                 services=[dict(name=s["name"],state=s["state"] if ok else "unknown") for s in p["services"]],
@@ -120,6 +125,7 @@ def problems(s):
     out = []
     if s["condition"]=="down": return [alert("condition",f"{name} is down")]
     if s["condition"]=="unknown": out.append(alert("condition",f"{name} has not confirmed that it is up","unknown"))
+    if s["reporter_old"]: out.append(alert("reporter",f"{name}: the program that sends this is an old copy. Copy linux/reporter.py to it again"))
     out += [alert("service:"+x["name"],f"{name}: {x['name']} is {x['state']}","unknown" if x["state"]=="unknown" else "problem")
             for x in s["services"] if x["state"]!="running"]
     if (s["disk_pct"] or 0)>=90: out.append(alert("disk",f"{name}: disk is {s['disk_pct']:.0f}% full"))
@@ -131,7 +137,11 @@ def problems(s):
     if s.get("power")=="battery": out.append(alert("power",f"{name} is running on battery"))
     b = s["backup"]
     if b["status"]=="off": return out
-    if b["status"]!="healthy":
+    if b["sign_in_ended"]: out.append(alert("signin-ended",f"{name}: copies to Google Drive stopped when the Google sign-in ended, and none has arrived since. Sign in again if you have not"))
+    elif b["sign_in_ends"] and (late := hours(b["sign_in_ends"]))>=-SIGN_IN_WARN_HOURS:
+        when = "was due to end" if late>=0 else "ends within a day"
+        out.append(alert("signin",f"{name}: the Google sign-in {when}. Sign in again, or copies to Google Drive stop"))
+    if b["status"]!="healthy" and not b["sign_in_ended"]:
         failed = "the last backup failed"
         # A failure must not hide how old the newest good copy has become.
         if (b["age_hours"] or 0)>BACKUP_MAX_HOURS: failed += f" and the newest good copy is {b['age_hours']:.0f} hours old"
@@ -142,6 +152,9 @@ def problems(s):
 def unread(s,key):
     """Whether this reading says nothing about an open problem, so it must not be taken as fixed."""
     if s["condition"]=="down": return key not in ("condition","contact")
+    # The ended sign-in is told in place of these, which are not thereby fixed. Without a backup reading nothing is known.
+    if s["backup"]["sign_in_ended"] and key in ("signin","backup"): return True
+    if key.startswith("signin") and s["backup"]["status"]=="unknown": return True
     d = s.get("drive") or {}
     unsaid = dict(disk=s["disk_pct"],temperature=s["temp_c"],power=s.get("power"),**{"drive":d.get("healthy"),"drive-errors":d or None,"drive-temperature":d.get("temp_c")})
     return key in unsaid and unsaid[key] is None
@@ -157,11 +170,13 @@ def over(s,key):
     own = s["id"]=="desktop" and not s["simulated"]
     name = "Your PC" if own else s["id"]
     if key.startswith("service:"): return f"{KNOWN.get(key[8:],key[8:])} is running again" if own else f"{name}: {key[8:]} is running again"
-    if key in ("backup","restore") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
+    if key in ("backup","restore","signin","signin-ended") and s["backup"]["status"]=="off": return f"{name}: backups are switched off, so they are no longer checked"
     return {"contact":f"{name} is reporting again","condition":f"{name} is up again","disk":f"{name}: disk is below 90% full again","temperature":f"{name}: temperature is below 90 °C again",
             "drive":f"{name}: the drive says it is healthy again","drive-errors":f"{name}: the drive's error count has held for a day",
             "drive-temperature":f"{name}: the drive is no longer too hot","power":f"{name} is on mains power again",
-            "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested"}.get(key)
+            "backup":f"{name}: backup is up to date again","restore":f"{name}: a restore has been tested",
+            "reporter":f"{name}: the reporter is up to date again",
+            "signin":f"{name}: the Google sign-in is no longer about to end","signin-ended":f"{name}: copies to Google Drive run again"}.get(key)
 
 def left_out(c,sources):
     """Open service alerts that nothing checks now. The alert code decides when each one ends."""

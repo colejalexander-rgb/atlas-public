@@ -71,6 +71,7 @@ function monitorCard(h){
  copies.append(el('h3','Copies and programs'),lines([
   ['Backup age',off?'not set up':b.age_hours==null?'unknown':many(b.age_hours,'hour')+(b.status==='healthy'?'':' ('+b.status+')'),!off&&b.status!=='healthy'],
   ['Restore test',off?'not set up':b.restore_verified?'passed'+(b.restore_at?' '+new Date(b.restore_at).toLocaleDateString():''):'not verified',!off&&!b.restore_verified],
+  ...signInFact(h.backup),
   ...(h.power?[['Power',h.power==='battery'?'on battery':'on mains',h.power==='battery']]:[]),
   ...h.services.map(x=>[x.name,x.state,x.state!=='running'])]))
  panels.append(drive,copies)
