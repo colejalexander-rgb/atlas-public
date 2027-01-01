@@ -7,14 +7,14 @@ import json, re, urllib.parse
 from typing import Annotated, Any, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError
-import core, job_add, job_fetch, job_records, job_sites as sites, job_sources as sources, word_search
+import core, job_add, job_careers as careers, job_fetch, job_records, job_service as service, job_sites as sites, job_sources as sources, word_search
 from core import Request, Strict, authenticate, fail, mutate, store
 
 router = APIRouter(prefix="/v1/job-search/places")
 READ = 60            # seconds that looking at one employer may take
 SITES = dict(greenhouse="Greenhouse",lever="Lever",ashby="Ashby",smartrecruiters="SmartRecruiters",workable="Workable",workday="Workday",icims="iCIMS",ultipro="UKG",oracle="Oracle",adp="ADP",
-    paylocity="Paylocity",rippling="Rippling",neogov="NEOGOV",taleo_tbe="Taleo",peoplesoft="PeopleSoft")
-UNKNOWN = "Atlas cannot tell from this link which employer's jobs to read. Use the link of the employer's own jobs page, at one of these sites: "+", ".join(v for k,v in SITES.items() if k!="peoplesoft")
+    paylocity="Paylocity",rippling="Rippling",neogov="NEOGOV",taleo_tbe="Taleo",peoplesoft="PeopleSoft",careers="Own careers site")
+UNKNOWN = "Atlas cannot tell from this link which employer's jobs to read. Use the link of the employer's own jobs page, at one of these sites: "+", ".join(v for k,v in SITES.items() if k not in ("peoplesoft","careers"))+". A careers site of the employer's own, with careers or jobs in its name, works too"
 
 # ─── Which employer a link belongs to ────────────────────────────────────────
 SHORT = {**{host:site for host,(site,_) in job_add.BOARDS.items()},"jobs.smartrecruiters.com":"smartrecruiters","careers.smartrecruiters.com":"smartrecruiters","apply.workable.com":"workable",
@@ -40,6 +40,9 @@ def by_address(u):
     if at := sites.adp_ids(e): return dict(ats="adp",url=f"{sites.ADP}mdf/recruitment/recruitment.html?cid={at[0]}&ccId={at[1]}"),""
     if at := sites.paylocity_id(e): return dict(ats="paylocity",url=f"{sites.PAYLOCITY}All/{at}"),""
     if at := sites.taleo_board(e): return dict(ats="taleo_tbe",url=f"{at[0]}searchResults?org={at[1]}&cws={at[2]}"),at[1]
+    # The employer's own site (JOB-29): its first page, its job pages or its feed.
+    if (at := careers.address(e)) and re.search(r"(^|\.)(careers?|jobs)[.-]|\.jobs$",at[0]) and (at[1] or re.match(r"/?$|/([a-z]{2}/|jobs?\b|careers\b|search\b|[a-z-]*careers\b)",u.path)):
+        return dict(ats="careers",url=f"https://{at[0]}{at[1]}"),re.sub(r"^(www\.)?(careers?|jobs)[.-]","",at[0]).split(".")[0]
     return None
 def at_link(link):
     """(the employer as the lists hold it, without its name, a guess at the name or ""), or a refusal."""
@@ -132,7 +135,8 @@ def shown(c):
         e = job_records.Employer.model_validate(entry).model_dump(); kind = sources.kind(e)
         return dict(name=e["name"],site=SITES.get(kind,e["ats"]),on=e["enabled"],readable=sources.readable(e),words=e["search"],place=e["place"],last=went(f"{e['name']} ({e['ats']})"),entry=entry)
     jobspy = raw.get("jobspy") or {}
-    return dict(out,at=last.get("at"),employers=[employer(e) for e in raw["companies"]],
+    given = job_fetch.state(c).get("service"); mine = {e["name"] for e in raw["companies"]}      # how many postings of each Workday employer Adzuna had (JOB-28)
+    return dict(out,at=last.get("at"),service=dict(on=service.allowed(),last=went(service.LABEL),at=given and job_fetch.moment(given["at"]),seen={n:k for n,k in given["seen"].items() if n in mine} if given else {}),employers=[employer(e) for e in raw["companies"]],
         searches=[dict(term=s["term"],remote=s.get("remote",False),location=s.get("location"),distance=s.get("distance",40),sites=s.get("sites") or jobspy["sites"],entry=s) for s in rows(raw,"searches")],
         words=[dict(term=w,entry=w) for w in rows(raw,"words")],boards=[dict(name=sources.LABELS[k],groups=v.get("industries") or v.get("categories") or []) for k,v in raw["remote_boards"].items() if k!="himalayas"],
         asked={name:went(name) for name in ("LinkedIn","Indeed","Himalayas")})

@@ -25,7 +25,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 **Not reliable yet**
 
 - LinkedIn is on trial. It can ask Atlas to slow down, and then nothing comes from it for a day.
-- Employers on Workday refuse Atlas. The older app still reads those, so it stays on.
+- Employers on Workday refuse Atlas. Many show their jobs at a careers site of their own, which Atlas can read once it is added.
 
 **Built and switched off**
 

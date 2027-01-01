@@ -8,7 +8,7 @@ from math import comb
 from statistics import median
 from fastapi import APIRouter, Header, Query
 from typing import Annotated
-import core, job_day, job_list, job_sources, job_store, word_search
+import core, job_day, job_list, job_service, job_sources, job_store, word_search
 from core import authenticate, store
 from job_day import ANSWERS, when
 from job_records import REASONS, Moment
@@ -18,7 +18,7 @@ EARLY,FEW,BOTH,APART = 14,15,8,.2      # days after which an application can be 
 CHANCE = .01                           # how often chance alone may put a line this far ahead of the others
 BY_HAND = 1/24                         # days. An answer pressed sooner after "applied" is the owner catching up, not an employer
 TIMED = 3                              # answers with sure days, for how long one takes
-BOARDS = {**word_search.LABELS,**job_sources.LABELS}
+BOARDS = {**word_search.LABELS,**job_sources.LABELS,job_service.SITE:job_service.LABEL}
 UNSAID = {"closed","other"}            # reasons that say nothing about a kind of job, and are not kept each time they are given
 SOON = ((2,"First 2 days"),(7,"Within a week"),(None,"Later"))
 
