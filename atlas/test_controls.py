@@ -36,6 +36,13 @@ class Stop(ApiCase):
         self.ok("owner","controls/resume",revision=data["controls"]["revision"])
         self.refused(409,"robot","workers/finish",lease_id=lease["lease_id"],outcome="passed",evidence="late")
 
+    def test_a_run_ended_by_stop_is_no_failure(self):
+        """The attempt is still used, and no wait or hold follows from it."""
+        for _ in range(3):
+            self.ok("robot","workers/claim",task_id="t",revision=self.get("owner","overview")["tasks"][0]["revision"]); self.stop()
+            self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"])
+        task = self.get("owner","overview")["tasks"][0]
+        self.assertEqual((task["attempts"],task.get("failures",0),task.get("held"),task.get("retry_at")),(3,0,None,None))
     def test_stop_survives_a_restart_and_works_twice(self):
         self.stop(); storage._initialized = None; self.stop()
         self.assertTrue(self.get("owner","overview")["controls"]["stopped"])

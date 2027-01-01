@@ -92,12 +92,24 @@ test("a station's ceiling counts only when it is recent and from that day", () =
   const got = (...x) => show({ forecasts: low, metars: [station(...x)] });
   assert.equal(got(high, 120).shown, "Excellent");
   for (const minutes of [121, -1, NaN]) assert.deepEqual([got(high, minutes).doubts, got(high, minutes).shown], [["old ceiling reading"], "Not known"]);
-  // The day before: the older app lets this reading replace a forecast of low cloud.
-  const before = NOW - 864e5, early = { ...station(high), obsTime: before / 1000 };
-  const ahead = show({ forecasts: low, metars: [early], fetchedAt: { 1: before } }, { now: before });
-  assert.deepEqual([ahead.label, ahead.shown, ahead.doubts], ["Excellent", "Not known", ["ceiling read on another day"]]);
+  // Read yesterday evening, just before midnight there, and looked at just after it.
+  const night = Date.parse(`${DAY}T02:30:00Z`), late = { ...station(high), obsTime: night / 1000 - 3600 };
+  assert.ok(show({ forecasts: low, metars: [late], fetchedAt: { 1: night } }, { now: night }).doubts.includes("ceiling read on another day"));
   // An open note in docs/ai/apps/burble.md, kept on purpose: a recent reading from the same day replaces a forecast of 90% low cloud.
   assert.equal(got(high, 10).shown, "Excellent");
+});
+test("BURBLE-01 v3 a current reading decides today only, and a later day is its forecast", () => {
+  const before = NOW - 864e5, at = (clouds) => [{ ...station(clouds), obsTime: before / 1000 - 600 }];
+  const closed = at([{ cover: "OVC", base: 300 }]), clear = at([]);
+  const ahead = (x, metars, more = {}) => show({ forecasts: { 1: forecast(x) }, metars, fetchedAt: { 1: before }, ...more }, { now: before, check: false });
+  assert.deepEqual(ahead({}, closed), { doubts: [], shown: "Excellent", label: "Excellent" });   // low cloud now says nothing of tomorrow
+  assert.equal(ahead({ cloud_cover_low: 90 }, clear).shown, "No-Go");
+  assert.equal(ahead({}, at([{ cover: "OVX", base: 100 }]), { stationsMissing: [1], extra: { 1: closed } }).shown, "Excellent");
+  for (const x of [{ cloud_cover_low: null }, { cloud_cover_mid: null }, { cloud_cover_low: null, cloud_cover_mid: null }]) {
+    const got = ahead(x, clear); assert.equal(got.shown, "Not known", JSON.stringify(x)); assert.match(got.doubts.join(), /cloud missing/);   // never a good word
+  }
+  // Today still goes by the reading.
+  assert.equal(show({ forecasts: { 1: forecast() }, metars: [station([{ cover: "OVC", base: 300 }])] }).shown, "No-Go");
 });
 test("No-Go stays No-Go, and a position known to be wrong is Not known", () => {
   const got = show({ forecasts: { 1: forecast({ precipitation: 2, visibility: null }) } });

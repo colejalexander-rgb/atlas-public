@@ -34,8 +34,9 @@ def stop(req:Request,authorization:str|None=Header(None)):
     # No revision needed. Stopping must work from any page, however old, and twice.
     def op(c,actor):
         from worker_api import interrupt
+        import reviews
         import power
-        interrupt(c,"stopped by the owner")
+        interrupt(c,reviews.STOP_REASON)
         power.end(c,"stopped")
         cancel(c)
         c.execute("UPDATE controls SET revision=revision+1,stopped=1,at=? WHERE id=1",(stamp(),))
