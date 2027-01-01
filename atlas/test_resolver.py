@@ -143,7 +143,7 @@ class OwnerOnly(Dns):
     def test_only_the_owner_gets_the_totals(self):
         import core
         # Between them, these two hold every scope there is. A reviewer may not also hold the working ones.
-        self.scoped("report","report"); self.scoped("reviewer","read","review"); self.scoped("phone",*(x for x in core.SCOPES if x!="review"))
+        self.scoped("report","report"); self.scoped("reviewer","read","review"); self.scoped("phone",*(x for x in core.SCOPES if x not in ("review","deliver")))
         self.report(queries_total=77123,queries_blocked=33456); self.clock += 86400; self.report(queries_total=88123,queries_blocked=44456)
         for path,part in (("dns",lambda x:x),("overview",lambda x:x["dns"])):
             mine = self.get("owner",path); full = part(mine)["resolvers"][0]

@@ -27,7 +27,7 @@ WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
 # What runs on the computer itself, outside the container: all of install/ and linux/, and these. test_updater.py fails when a
 # program there uses a file that is not here.
-PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
+PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|deliver|deliveries|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
 # The trial gets these as they are installed, because a start may clear rows by them. Without passkeys it ends every saved sign-in.
 # No key and no switch for a timed job: a trial must hold no secret and look for no work.

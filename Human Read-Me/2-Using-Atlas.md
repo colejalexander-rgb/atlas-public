@@ -95,6 +95,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 ## Development
 
 - **Atlas's own version** says what runs here and what is newer. [Updates](3-At-Home.md#updates) has the details.
+- **Accepted work** shows what became of results you accepted. Once you set it up, accepting one opens a pull request at GitHub, where anyone can read it. You can switch that off there. Nothing is merged by it.
 - **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
 - **Lines of code** shows the size of the project over time, and **Where the lines go** what they are for.
