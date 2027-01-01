@@ -118,6 +118,9 @@ KEEP = dict(
     job_answers="The owner's own answers for application forms and the wording of a follow-up. Atlas sends none of it",
     job_me="The owner's resume texts, facts and contact details. Nothing is sent without a new yes",
     job_copies="Postings as they read when the owner applied",
+    job_master="The owner's record of work, schooling and skills, and the resume versions. Atlas sends none of it",
+    job_files="Resume files the owner last downloaded for a job. Atlas sends none of them",
+    job_sent="Resume files and facts kept with each application",
     job_talks="The interviews and offers the owner noted, and the next step they set. Atlas sends none of it",
     job_ready="What the owner tells and asks at an interview, and the wording of two notes",
     job_fetch="How the last fetch went, with its times",
@@ -163,7 +166,7 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_me job_copies job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_me job_copies job_master job_files job_sent job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},

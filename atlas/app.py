@@ -35,7 +35,7 @@ MODULES = tuple("""
     advisors
     owners tickets app_notes
     deliveries
-    job_drafts
+    job_drafts job_record
     """.split())
 
 # What Atlas does by itself while it runs: each of these has a forever().
