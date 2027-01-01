@@ -165,10 +165,11 @@ function jobPickRow(p){
 }
 // All that is due. More than a few scroll in a box of their own, so that the list of jobs stays near.
 function jobSteps(d){
- const [first,...rest]=d.steps,b=el('div','');b.className='jobsteps';b.append(jobStep(first))
+ // What has a day stays in sight, three at most. A reminder that a posting went quiet waits with the rest.
+ const dated=d.steps.filter(s=>s.kind!=='quiet').slice(0,3),head=dated.length?dated:d.steps.slice(0,1),rest=d.steps.filter(s=>!head.includes(s)),b=el('div','');b.className='jobsteps';b.append(...head.map(jobStep))
  if(rest.length){const more=el('details','');more.open=!!jobs.stepsOpen;more.ontoggle=()=>{jobs.stepsOpen=more.open}
-  const urgent=d.steps.filter(s=>['offer','late','after'].includes(s.kind)).length
-  more.append(el('summary','All '+d.steps.length+' next steps'+(urgent?' · '+urgent+' urgent':'')),...rest.map(jobStep));b.append(more)}
+  const urgent=rest.filter(s=>['offer','late','after','today'].includes(s.kind)).length
+  more.append(el('summary',many(rest.length,'more next step')+(urgent?' · '+urgent+' urgent':'')),...rest.map(jobStep));b.append(more)}
  return b
 }
 async function openSaved(){

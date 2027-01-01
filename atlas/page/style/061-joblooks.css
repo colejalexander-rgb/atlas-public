@@ -16,6 +16,6 @@
 /* Beside a list that goes on, the open job stays in sight and scrolls by itself. */
 @container jobs (min-width:900px){.jobdesk.one>.jobpick,.jobdesk>.jobpick{position:sticky;top:calc(var(--bar,0px) + 12px);max-height:calc(100dvh - var(--bar,0px) - 24px);overflow-y:auto;scrollbar-width:thin}.jobdesk.bare .jobside>:first-child{order:2}}
 
-.jobstrip.compact{grid-template-columns:minmax(0,1fr);gap:0}
+.jobstrip.compact{grid-template-columns:minmax(0,1fr);gap:0}@container jobs (min-width:900px){.jobstrip.compact>.jobgo{justify-content:flex-end}}
 .job-search-rules>summary{align-content:center}
 .job-search-rules .joblooks{margin-top:8px}

@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(box.locator(".jobway div").evaluate_all("l=>l.map(n=>n.lastChild.textContent)")==["18","9","6","3","1"],f"DAY-7 the counts: {box.locator('.jobway').inner_text()}")
     card = lambda name:box.locator(".day-card",has=page.get_by_role("heading",name=name,exact=True)); rows = box.locator(".jobline-pick"); expect(rows.count()==9 and "Greenhouse Coordinator" in rows.first.inner_text() and rows.first.inner_text().split("\n")[0]=="93" and rows.first.inner_text().endswith("new"),"DAY-1 the picks: "+text())
     card("What to do next").locator("summary").click()
-    steps = [r.split("\n") for r in card("What to do next").locator(".day-row").all_inner_texts()]; expect([s[0] for s in steps]==["Send the form","Answer the offer","Ask how it stands","Prepare for the interview","Follow up"] and steps[0][-1]=="2 days late","DAY-6 the next steps: "+str(steps)); every("today")
+    steps = [r.split("\n") for r in card("What to do next").locator(".day-row").all_inner_texts()]; expect([s[0] for s in steps]==["Send the form","Answer the offer","Prepare for the interview","Ask how it stands","Follow up"] and steps[0][-1]=="2 days late","DAY-6 the next steps: "+str(steps)); every("today")
     # DAY-3. One job, beside what Atlas knows of the owner. The whole posting on demand.
     expect(not box.locator(".jobpick").is_visible(),"VIEW-2 both on a phone"); rows.first.click(); comes(title,"Greenhouse Coordinator"); expect(active()=="pick title","DAY-11 the focus after starting: "+active())
     glance = box.locator(".jobglance").inner_text(); compare = box.locator(".jobcompare")

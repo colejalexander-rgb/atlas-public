@@ -146,7 +146,7 @@ function finReview(newest,work){
  const day=work.paceReview?.day,first=work.paceReview?.first,month=pace?.runRate.value?.month,left=work.paceReview?.left.value
  const entered=fin.files['budget-settings']?.monthlySpendLimit
  const noLimit=entered==null||String(entered).trim()===''||FinanceFigures.parts.isAmount(entered)&&FinanceFigures.parts.toNumber(entered)===0
- const warning=end.value?.distrust[0]||end.unknown[0]
+ const warning=end.value?end.value.distrust[0]:end.unknown.find(w=>w.includes(' '))      // a missing setting is only a name, which says nothing here
  const bills=plan?.bills.value,bill=bills?.due[0]
  const projected=bill&&bills.detected.some(b=>b.name===bill.name&&b.amount===bill.amount&&b.nextDate===bill.date)
  const knownDay=day&&newest===pace.today&&!day.waiting&&!day.before
