@@ -145,6 +145,7 @@ SPECS = {
     'docs/ai/specs/SAFARI-01.md': ('c740b48f55b8', 'SAFARI-01 v1', {'SAF-1','SAF-2','SAF-3','SAF-4','SAF-5','SAF-6'}),
     'docs/ai/specs/SPEED-01.md': ('6ef0d81b2e45', 'SPEED-01 v1', {'SPEED-1','SPEED-2','SPEED-3','SPEED-4','SPEED-5','SPEED-6','SPEED-7'}),
     'docs/ai/specs/SPEED-02.md': ('11859b2d8459', 'SPEED-02 v1', {'QUICK-1','QUICK-2','QUICK-3','QUICK-4','QUICK-5'}),
+    'docs/ai/specs/SPEED-03.md': ('f10696a439f4', 'SPEED-03 v1', {'YEARS-1','YEARS-2','YEARS-3','YEARS-4','YEARS-5'}),
     'docs/ai/specs/DEPS-01.md': ('9d8545a7911b', 'DEPS-01 v1', {'UPD-1','UPD-2','UPD-3','UPD-4','UPD-5','UPD-6'}),
     'docs/ai/specs/NEWS-01.md': ('e3c0b60d0fa4', 'NEWS-01 v1', {'NEWS-1','NEWS-2','NEWS-3','NEWS-4','NEWS-5','NEWS-6','NEWS-7'}),
     'docs/ai/specs/UPDATE-01.md': ('5dbb9aadb2cb', 'UPDATE-01 v1', {'FRESH-1','FRESH-2','FRESH-3','FRESH-4','FRESH-5','FRESH-6','FRESH-7','FRESH-8','FRESH-9'}),
