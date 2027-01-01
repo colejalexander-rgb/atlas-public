@@ -497,6 +497,10 @@ function burbleChecks(){
  assert.equal(calm.score,100);assert.ok(score(wishes({maximumWindKt:8}),'Breeze').score<breeze.score);assert.ok(score(wishes({maximumWindKt:27}),'Breeze').score>breeze.score)
  for(const [wish,part,value] of [['minimumCeilingFt','ceiling',9000],['maximumWindKt','wind',12],['maximumPrecipChance','precip',45],['minimumVisibilitySm','visibility',8]])assert.equal(score(wishes({[wish]:value}),'Calm').scoreBreakdown[part].target,value,wish)
  assert.match(score(wishes({maximumWindKt:12}),'Breeze').why[0],/25 kt, and you like up to 12 kt/)
+ // A wish stands as it was typed. Only what the weather gave is rounded.
+ assert.match(score(wishes({minimumCeilingFt:14000,maximumWindKt:27}),'Breeze').why[0],/Meets all four/)
+ const low=list({d:{...d,settings:{...d.settings,preferences:{...d.settings.preferences,minimumCeilingFt:14000,minimumVisibilitySm:4}}},w:{...w,got:{...w.got,forecasts:{1:forecast(places[0],{cloud_cover_low:30})}}}})
+ assert.match(score(low.rows,'Calm').why[0],/6,000 ft, and you like at least 14,000 ft\./);assert.match(score(wishes({maximumWindKt:18.5}),'Breeze').why[0],/you like up to 18\.5 kt\./)
  // Forecasts of different ages: the top holds for every row, whichever of them is hidden.
  const at=now+21*60000,mixed={...w,got:{...w.got,fetchedAt:{1:now,2:at-60000,3:at-60000}}},half=list({w:mixed,now:at}),top=state({w:mixed},at)
  assert.deepEqual(half.rows.filter(r=>r.score!==null).map(r=>r.name),['Breeze']);assert.equal(top.title,'Part of this weather is old');assert.doesNotMatch(top.lines.join(),/nothing/);assert.match(top.figures[0][1],/ to .*, the oldest 21 minutes old/)
