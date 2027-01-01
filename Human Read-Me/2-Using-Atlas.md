@@ -56,7 +56,7 @@ Atlas finds jobs, helps you decide and keeps track. You send every application y
 - **Add a job** takes in one you found yourself.
 - **Settings** has everything you can change here: your limits, the drive to each town, local jobs, employers, hidden employers, searches, fetching, your answers, drafts and the **Product Owner**. Nothing counts until you press **Save**.
 
-**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check can miss things, so read every part. If the loop could not reach Claude, the draft keeps waiting and says why. Atlas never sends an application.
+**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check can miss things, so read every part. If the loop could not reach Claude, the draft keeps waiting and says why. Atlas never sends an application.
 
 Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Employers on Workday refuse Atlas, so your older app still reads those. What you decide in Atlas does not go back there. If both changed, Atlas shows both.
 
@@ -98,7 +98,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 ## Development
 
 - **Atlas's own version** says what runs here and what is newer. [Updates](3-At-Home.md#updates) has the details.
-- **Accepted work** shows what became of results you accepted. Once set up, accepting one opens a pull request at GitHub, where anyone can read it. Nothing is merged by it.
+- **Accepted work** shows what became of results you accepted. Once set up, accepting one opens a pull request at GitHub, where anyone can read it. Nothing is merged.
 - **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
 - **Lines of code** shows the size of the project over time, and **Where the lines go** what they are for.
