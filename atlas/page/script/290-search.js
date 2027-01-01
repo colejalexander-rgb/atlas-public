@@ -1,5 +1,5 @@
 // Search. It only moves around the page: nothing it lists changes, starts or stops anything on the server.
-const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisions agents working blocked briefing',Status:'machines notices backup',Services:'uptime history',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'pull from main updates update newest version features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory projects',Settings:'configure options preferences devices passkey sign-ins alerts iphone theme look gear',Chat:'chatgpt claude conversation message ask'}
+const find=$('#find'),words=$('#find-text'),about={Today:'needs attention decisions agents working blocked briefing',Status:'machines notices backup services uptime history graphs cpu memory temperature drive',Work:'tasks attempts providers',Agents:'map messages crew staff experiments give job',Development:'pull from main updates update newest version features pull requests changes github projects checks review',Usage:'cost allowance subscriptions fuel gauge forecast',Apps:'',Home:'desktop light plug',Network:'dns pi-hole blocked',Records:'memory projects',Settings:'configure options preferences devices passkey sign-ins alerts iphone theme look gear',Chat:'chatgpt claude conversation message ask'}
 let things=[],hits=[],picked=0,asking=0,going=0,shutAt=-1e9,outside=false,single=true
 try{single=(localStorage.atlasSingleKeys??localStorage.relaySingleKeys)!=='off'}catch{}
 // The second press of a double tap, or a held Enter, must not reach what was under the search. That could be the stop switch.
@@ -54,10 +54,10 @@ async function openFind(keys){
  openMore(false);things=fixedThings();find.missing='';find.loading=true;hits=[];words.value='';$('#keys').open=!!keys;$('#single').checked=single
  find.showModal();been();words.focus();listFound()
  // Services, features and agents are asked for each time, so an old state is never listed as current.
- const mayAsk=overview.identity.scopes.includes('owner'),has=name=>tabs.includes(name),[s,f,m,g]=await Promise.allSettled([has('Services')?api('services',undefined,false,10):{services:[]},api('features',undefined,false,10),has('Agents')?api('crew/map?days=1',undefined,false,10):{nodes:[]},mayAsk?api('changes',undefined,false,10):{changes:[]}])
+ const mayAsk=overview.identity.scopes.includes('owner'),has=name=>tabs.includes(name),[s,f,m,g]=await Promise.allSettled([has('Status')?api('services',undefined,false,10):{services:[]},api('features',undefined,false,10),has('Agents')?api('crew/map?days=1',undefined,false,10):{nodes:[]},mayAsk?api('changes',undefined,false,10):{changes:[]}])
  if(current!==session||mine!==asking||!find.open)return
  find.loading=false
- if(s.value)things.push(...s.value.services.map(x=>({name:x.name,kind:'service · '+x.state+(x.simulated?' · sample data':''),extra:x.group,trouble:x.state!=='running',run:()=>{opened.add('service '+x.id);goTo('Services',()=>[...servicesBox.children].find(n=>n.service===x.id)?.firstChild)}})))
+ if(s.value)things.push(...s.value.services.map(x=>({name:x.name,kind:'service · '+x.state+(x.simulated?' · sample data':''),extra:x.group,trouble:x.state!=='running',run:()=>{opened.add('service '+x.id);goTo('Status',()=>[...servicesBox.children].find(n=>n.service===x.id)?.firstChild)}})))
  if(f.value)things.push(...f.value.features.map(x=>({name:x.id+' · '+x.title,kind:'feature · '+x.stage+(bare&&x.simulated?' · sample data':''),extra:'',run:()=>goFeature(x.id)})))
  if(g.value)things.push(...g.value.changes.map(x=>({name:x.title,kind:'change · '+changeState(x)+(x.mine?'':' · from someone else')+(x.simulated?' · sample data':''),extra:x.repo+' '+x.number+' '+(x.task?.id||''),trouble:x.need==='failed'||x.need==='ready',run:()=>goChange(x)})))
  if(m.value)things.push(...m.value.nodes.filter(n=>n.agent).map(n=>({name:n.name,kind:'agent · '+stand(n.agent)[1],extra:n.id+' '+n.agent.duty,trouble:stand(n.agent)[1]==='waiting',run:()=>goAgent(n.id)})))
@@ -96,7 +96,7 @@ document.addEventListener('keydown',e=>{
 })
 const practice=['nav','#view','#demo-row','#msg']
 // Each area clears what it holds and shows. smoke_ownapps.py looks for anything that is left, in memory too.
-const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetNotes,forgetFeatures,forgetChanges,forgetSent,forgetServices,forgetApps,forgetAtlasSettings,forgetSettings,forgetUpdates,forgetNews,forgetGig,forgetResale,forgetIncome,forgetFood,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
+const FORGET=[forgetSearch,forgetDock,forgetBack,clearChat,forgetStatus,forgetMonitor,forgetControls,forgetAlerts,forgetUsage,forgetFuel,forgetAgents,forgetAdvisors,forgetNotes,forgetFeatures,forgetChanges,forgetSent,forgetServices,forgetApps,forgetAtlasSettings,forgetSettings,forgetUpdates,forgetNews,forgetGig,forgetResale,forgetIncome,forgetFood,forgetHunt,forgetFin,forgetBur,forgetToday,forgetSignIns,forgetSections]
 function signedIn(yes){
  $('#signin').hidden=$('#show-token').hidden=yes;showToken(false)
  document.body.classList.toggle('signed',!!yes);$('#home').disabled=!yes

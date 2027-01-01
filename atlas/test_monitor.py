@@ -5,6 +5,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from isolation import isolate
 import app, core
+from api_case import ApiCase
 
 OWNER = "monitor-owner-token-"*2
 START = datetime(2026,12,28,12,tzinfo=timezone.utc)
@@ -199,3 +200,42 @@ class Status(unittest.TestCase):
     def test_overview_carries_status(self):
         self.send()
         self.assertEqual(self.call("GET","overview",self.phone).json()["status"]["overall"],"ok")
+
+class DriveAndPower(ApiCase):
+    def send(self,**payload):
+        self.clock += 60
+        now = datetime.fromtimestamp(self.clock,timezone.utc).isoformat()
+        self.ok("owner","status/report",reading=dict(id="box",kind="host",mode="active",last_attempt="success",last_attempt_at=now,
+            last_success_at=now,max_age_minutes=5,payload=dict(condition="up",**payload)))
+    def said(self): return {a["key"] for a in self.get("owner","overview")["status"]["alerts"] if a["key"].startswith(("drive","power"))}
+    def test_a_reading_without_them_is_taken_as_before(self):
+        self.send()
+        [s] = self.get("owner","overview")["status"]["sources"]
+        self.assertEqual((s["drive"],s["power"],self.said()),(None,None,set()))
+    def test_trouble_with_the_drive_or_the_power_is_said(self):
+        self.send(drive=dict(healthy=True,temp_c=40,transfer_errors=7),power="mains")
+        self.assertEqual(self.said(),set(),"a count that only stands there is not news")
+        self.send(drive=dict(healthy=True,temp_c=40,transfer_errors=7),power="mains")
+        self.assertEqual(self.said(),set())
+        self.send(drive=dict(healthy=False,temp_c=70,transfer_errors=8),power="battery")
+        self.assertEqual(self.said(),{"drive","drive-errors","drive-temperature","power"})
+    def test_a_risen_count_stops_being_news_after_a_day(self):
+        self.send(drive=dict(transfer_errors=7)); self.send(drive=dict(transfer_errors=8))
+        self.assertEqual(self.said(),{"drive-errors"})
+        self.clock += 25*3600; self.send(drive=dict(transfer_errors=8))
+        self.assertEqual(self.said(),set())
+    def test_a_drive_no_longer_read_is_said_and_clears_nothing(self):
+        self.send(drive=dict(transfer_errors=7,dropouts=0)); self.send(drive=dict(transfer_errors=8,dropouts=0))
+        self.send(drive=dict(dropouts=0))
+        said = self.said()
+        self.assertIn("drive-unread",said)
+        for _ in range(30):
+            self.clock += 60; self.send(drive=dict(dropouts=0))
+        self.assertTrue(any(a["text"].endswith("error count has risen") for a in self.get("owner","overview")["alerts"]["open"]),"an unread count was told as held")
+        self.clock += 25*3600; self.send()
+        self.assertNotIn("drive-unread",self.said())
+    def test_no_name_or_serial_number_is_taken(self):
+        now = datetime.fromtimestamp(self.clock,timezone.utc).isoformat()
+        r = self.post("owner","status/report",reading=dict(id="box",kind="host",mode="active",last_attempt="success",last_attempt_at=now,
+            last_success_at=now,max_age_minutes=5,payload=dict(drive=dict(serial="made-up"))))
+        self.assertEqual(r.status_code,422)

@@ -8,6 +8,7 @@ import argparse, http.client, json, os, re, subprocess, sys, time, urllib.error,
 from datetime import datetime, timezone
 from pathlib import Path
 
+DRIVE_OLD = 15*60     # seconds. The drive is read every five minutes
 CPU_SENSORS = ("coretemp","k10temp","zenpower","cpu_thermal","acpitz")
 SERVICE = """[Unit]
 Description=Atlas host reporter (reads only)
@@ -83,6 +84,17 @@ def services(names,root):
         said = {"active":"running","inactive":"stopped","failed":"stopped"}.get(state,"unknown") if state else group(root,name)
         out.append(dict(name=name,state=said))
     return out
+def power(root):
+    """Mains or battery. A computer that does not say gives nothing."""
+    online = [(s/"online").read_text().strip() for s in (root/"sys/class/power_supply").iterdir() if (s/"type").read_text().strip()=="Mains"]
+    return ("mains" if "1" in online else "battery") if online else None
+DRIVE = ("healthy","temp_c","transfer_errors","reallocated","uncorrectable","timeouts","dropouts")
+def drive(root):
+    """What drive_reader.py last wrote. It runs as the administrator, so this program needs no rights."""
+    found = json.loads((root/"run/atlas-drive/drive.json").read_text())
+    # An old file says nothing about the drive now.
+    if not -60<=time.time()-found["at"]<=DRIVE_OLD: return None
+    return {k:found[k] for k in DRIVE if k in found} or None
 def backup(path):
     s = json.loads(Path(path).read_text())
     if not s["last_attempt"]: return None
@@ -100,7 +112,7 @@ def old_copy(source):
 
 def without_newer(payload):
     """Take out what only a newer Atlas knows. Says whether there was any."""
-    found = [payload.pop("reporter_old",None),*((payload.get("backup") or {}).pop(k,None) for k in ("sign_in_ends","sign_in_ended"))]
+    found = [payload.pop("reporter_old",None),payload.pop("drive",None),payload.pop("power",None),*((payload.get("backup") or {}).pop(k,None) for k in ("sign_in_ends","sign_in_ended"))]
     return any(x is not None for x in found)
 
 def reading(a):
@@ -111,6 +123,9 @@ def reading(a):
         # Atlas answers for itself: this line only arrives if it is running.
         services=[dict(name="atlas",state="running"),*services(a.service,root)],
         backup=attempt(lambda:backup(a.backup_status)) if a.backup_status and not a.no_backup else None,backup_off=a.no_backup)
+    # Left out when unknown, like the words below.
+    for key,read in (("drive",drive),("power",power)):
+        if found := attempt(lambda:read(root)): payload[key] = found
     # Only said when true, so an Atlas that does not know the word yet is not troubled by it.
     if a.compare and old_copy(a.compare): payload["reporter_old"] = True
     now = datetime.now(timezone.utc).isoformat()

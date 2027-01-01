@@ -172,6 +172,14 @@ class Reporter(unittest.TestCase):
         self.assertEqual([True,False],["reporter_old" in p for p in sent])
         self.assertNotIn("sign_in_ended",sent[1]["backup"])
         self.assertIn("not allowed",self.run_tool("--units",self.dir/"bad","--compare",self.dir/"a b.py",ok=False))
+    def test_the_drive_and_the_power_are_said_when_known(self):
+        self.assertFalse({"drive","power"}&set(self.show()["payload"]))
+        self.put("sys/class/power_supply/ADP/type","Mains\n"); self.put("sys/class/power_supply/ADP/online","0\n")
+        self.put("run/atlas-drive/drive.json",json.dumps(dict(at=time.time(),healthy=True,temp_c=31,transfer_errors=4,extra="no")))
+        p = self.show()["payload"]
+        self.assertEqual((p["power"],p["drive"]),("battery",dict(healthy=True,temp_c=31,transfer_errors=4)))
+        self.put("run/atlas-drive/drive.json",json.dumps(dict(at=time.time()-3600,healthy=True)))
+        self.assertNotIn("drive",self.show()["payload"],"an old reading of the drive says nothing about now")
     def test_reads_only(self):
         source = TOOL.read_text()
         for bad in ("shell=True","docker.sock","os.system","sudo"): self.assertNotIn(bad,source)

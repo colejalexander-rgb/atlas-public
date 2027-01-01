@@ -27,7 +27,10 @@ def workflows(page,api,b,url):
     api.host("sample-failed",backup=dict(result="error",completed_at=ago(20))); api.host("sample-old",backup=dict(result="success",completed_at=ago(60))); api.host("sample-off",backup_off=True)
     api.host("sample-ended",backup=dict(result="success",completed_at=ago(5),sign_in_ends=ago(1),sign_in_ended=True))
     page.click("#connect"); page.locator("#hosts h2",has_text="sample-off").wait_for()
-    def card(id): return dict(zip(*(page.locator("#hosts .host",has_text=id+" · sample data").locator(t).all_inner_texts() for t in ("dt","dd"))))
+    def card(id):
+        box = page.locator("#hosts .host",has_text=id+" · sample data"); read = lambda t:box.locator(t).all_text_contents()
+        # The four graph tiles say the figure now, and the line under the name says how long it has been up.
+        return dict([*zip(read("dt"),read("dd")),*zip(read(".tile>small:first-child"),read(".tile strong")),("Uptime",box.locator(".monitor-head p").inner_text().split(" · ")[1][3:])])
     bare = card("sample-bare"); expect({bare[k] for k in ("CPU","Memory","Disk","Temperature","Uptime","Backup age")}=={"unknown"},f"UI-1 missing sensors: {bare}")
     expect(card("sample-good")["CPU"]=="0%","UI-1 a reading of zero stays zero")
     for id,want in (("sample-good","5 hours"),("sample-failed","20 hours (error)"),("sample-old","60 hours (stale)"),("sample-off","not set up")): expect(card(id)["Backup age"]==want,f"UI-1 backup of {id}: {card(id)['Backup age']}")
