@@ -636,7 +636,7 @@ A Test Engineer can write the tests before the work, so that the agent that does
 
 After your yes, a result that you accept in Atlas becomes a pull request at GitHub within about two minutes. A small program without AI opens it. It never merges. The rules are in [LINE-04](process/specs/LINE-04.md).
 
-1. Atlas searches everything for your private words before it leaves. It needs them as a text file on this computer, one word or phrase a line.
+1. Atlas searches everything for your private words before it leaves. They must be in a text file here, one word or phrase a line.
 2. Open `C:\Atlas\install` and double-click **Connect-GitHub.cmd**. It offers the list it finds in your user folder, or asks for the file.
 3. It shows a page of GitHub and what to choose there: **atlas-public** alone, **Contents** and **Pull requests** on read and write, nothing else. Make the key, copy it and paste it into the window. It stays hidden, and nobody else should see it.
 4. Type `yes`. What you accepted before is not sent, unless you press **Send it to GitHub** at that job under **Development**.
