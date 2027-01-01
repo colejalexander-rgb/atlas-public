@@ -12,7 +12,7 @@
 A failed run changes no earlier copy. linux/backup.py does the same with encryption on a Linux host.
 The copies hold hashes and public keys, not sign-ins. A second disk does not protect against losing the whole computer.
 """
-import argparse, contextlib, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
+import argparse, contextlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,6 +24,7 @@ PROJECT = "atlas"      # the Compose project, which names the container, the ima
 DAYS,WEEKS,MAX_HOURS = 7,4,48
 UPDATES = 5      # the copies from just before this many updates stay, however many are made in a day
 MARK = ".before-update"
+DATA_WAIT = 3600      # seconds for a step that reads or writes the whole database, which takes longer every year
 FEW = 10      # records of an app. So few are not worth a copy of their own
 NAME = re.compile(r"atlas-(\d{8}-\d{6})\.db")
 # Runs inside the container: one consistent copy, streamed out and not left behind.
@@ -58,17 +59,17 @@ def now(): return datetime.now(timezone.utc)
 def docker():
     usual = Path(os.environ.get("LOCALAPPDATA",""))/"Programs/DockerDesktop/resources/bin/docker.exe"
     return shutil.which("docker") or str(usual)
-def call(*args,**kw):
+def call(*args,wait=300,**kw):
     # A nightly run must not flash a window.
-    done = subprocess.run([docker(),*args],stderr=subprocess.PIPE,timeout=300,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),**kw)
+    done = subprocess.run([docker(),*args],stderr=subprocess.PIPE,timeout=wait,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),**kw)
     if done.returncode: raise RuntimeError("Docker refused: "+done.stderr.decode(errors="replace").strip()[-300:])
     return done.stdout
 def fetch(into):
-    with open(into,"wb") as f: call("exec",PROJECT+"-atlas-1","python","-c",STREAM,stdout=f)
+    with open(into,"wb") as f: call("exec",PROJECT+"-atlas-1","python","-c",STREAM,stdout=f,wait=DATA_WAIT)
 def running(): return bool(call("ps","-q","--filter",f"volume={PROJECT}_state",stdout=subprocess.PIPE).strip())
 def put(src):
     at = f"{now():%Y%m%d-%H%M%S}"
-    with open(src,"rb") as f: call("run","--rm","-i","--network","none","-v",f"{PROJECT}_state:/state",PROJECT+"-atlas","python","-c",PUT,str(src.stat().st_size),at,stdin=f,stdout=subprocess.DEVNULL)
+    with open(src,"rb") as f: call("run","--rm","-i","--network","none","-v",f"{PROJECT}_state:/state",PROJECT+"-atlas","python","-c",PUT,str(src.stat().st_size),at,stdin=f,stdout=subprocess.DEVNULL,wait=DATA_WAIT)
 def facts(path):
     """What a good copy holds. Raises if it is not a whole Atlas database."""
     with closing(sqlite3.connect(Path(path).resolve().as_uri()+"?mode=ro",uri=True)) as c:
@@ -76,7 +77,7 @@ def facts(path):
         tables = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
         if not recovery.REQUIRED<=set(tables): raise ValueError("The copy is not a whole Atlas database")
         counts = {t:c.execute('SELECT count(*) FROM "'+t.replace('"','""')+'"').fetchone()[0] for t in tables}
-    return dict(sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),counts=counts)
+    return dict(sha256=recovery.file_sha256(path),counts=counts)
 def copies(folder):
     """The finished copies, newest first. Nothing else in the folder is ever looked at or removed."""
     return sorted((p for p in Path(folder).iterdir() if NAME.fullmatch(p.name) and p.with_suffix(".json").is_file()),reverse=True)

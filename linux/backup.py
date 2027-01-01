@@ -24,11 +24,11 @@ KEEP = ("--keep-daily","7","--keep-weekly","4")
 MAX_HOURS = 48
 # Runs inside the container: a consistent copy of the live database, streamed out and not left behind.
 STREAM = """
-import os,sqlite3,sys,tempfile
+import os,shutil,sqlite3,sys,tempfile
 name=next((n for n in ('atlas.db','relay.db') if os.path.exists('/state/'+n)),'atlas.db')
 with tempfile.NamedTemporaryFile(dir='/state') as f:
     a=sqlite3.connect('file:/state/'+name+'?mode=ro',uri=True); b=sqlite3.connect(f.name)
-    a.backup(b); b.close(); sys.stdout.buffer.write(open(f.name,'rb').read())
+    a.backup(b); b.close(); shutil.copyfileobj(open(f.name,'rb'),sys.stdout.buffer)
 """
 UNITS = {
 "atlas-backup.service":"""[Unit]
@@ -262,9 +262,13 @@ def give_back(extra,folder,owners):
         shutil.copystat(extra/name,p,follow_symlinks=False)   # changing the owner clears some permission bits
     return ""
 
+def file_sha256(path):
+    """Read in pieces: a database of some years is larger than the memory of a small computer."""
+    with open(path,"rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
+
 def hashes(folder):
     """Every ordinary file below folder, by its relative path."""
-    return {p.relative_to(folder).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+    return {p.relative_to(folder).as_posix():file_sha256(p)
             for p in sorted(folder.rglob("*")) if p.is_file() and not p.is_symlink()}
 
 def facts(path):
@@ -273,7 +277,7 @@ def facts(path):
         names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         if "tasks" not in names: raise Problem("This is not an Atlas database")
         counts = {n:c.execute('SELECT count(*) FROM "'+n.replace('"','""')+'"').fetchone()[0] for n in sorted(names)}
-    return dict(sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),counts=counts)
+    return dict(sha256=file_sha256(path),counts=counts)
 
 def units(folder,config):
     folder = Path(folder)
