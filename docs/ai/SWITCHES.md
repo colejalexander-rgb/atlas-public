@@ -9,7 +9,7 @@ Atlas reads these from a file named .env beside the Compose file, or from the en
 | Name | What it does | Without it |
 |---|---|---|
 | ATLAS_ADZUNA_ID | With the key below, lets that fetch ask Adzuna for the employers on Workday | empty in atlas/compose.yaml |
-| ATLAS_ADZUNA_KEY | A free key of the owner's own, never shown again | empty in atlas/compose.yaml |
+| ATLAS_ADZUNA_KEY | A key of the owner's own, never shown again. Left empty | empty in atlas/compose.yaml |
 | ATLAS_BURBLE_WEATHER | "on" lets Burble ask two weather services | off in atlas/compose.yaml |
 | ATLAS_CHAT | "on" lets the owner's chat reach ChatGPT | off in atlas/compose.yaml |
 | ATLAS_JELLYFIN_BIND | The address Jellyfin listens at | 127.0.0.1 in home/home-assistant/compose.yaml |

@@ -84,7 +84,7 @@ const placeRead=e=>e.last.ok==null?'Read, but another employer has the same name
 const placeBad=e=>!e.readable||placeShut(e)||e.on&&e.last?.ok===false
 // Adzuna, a job search service, is asked about the Workday employers (JOB-28).
 function serviceSays(v){
- if(!v.on)return 'Atlas can ask Adzuna, a free job search service, about them. That needs a key of your own. HOST.md says how.'
+ if(!v.on)return 'Atlas can ask Adzuna, a job search service, about them. It charges after a few test calls, so it is left off.'
  const all=Object.entries(v.seen),none=all.filter(([,n])=>!n).map(([name])=>flat(name)).sort(),lost=v.last?.ok===false?' Not read last time: '+flat(v.last.why)+'.':''
  return (all.length?'Adzuna is asked about them once a day, and had postings of '+(all.length-none.length)+' of '+many(all.length,'employer')+' on '+bankWhen(v.at)+'.'+(none.length?' None of '+none.join(', ')+'.':''):'Adzuna is asked about them from the next fetch on.')+lost
 }

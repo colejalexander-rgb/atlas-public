@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The same words as job_sources.py gives (JOB-07, FETCH-15).
     LAST[0]["later"] = job_sources.CHECKS; press("All settings").click(); open_it(); says("leaves Workday alone and looks once a month whether the check is gone"); expect("asked about once a day" not in page.locator(".jobplaces").inner_text().split("Himalayas")[0],"FETCH-15 no word of a daily turn"); every("check"); LAST[0]["later"] = "left for a later fetch"
     # SERVICE-6. What Adzuna had of the employers on Workday.
-    says("Atlas can ask Adzuna, a free job search service, about them"); shown = lambda v:page.route("**/job-search/places",lambda r:(lambda a:r.fulfill(response=a,json={**a.json(),"service":v}))(r.fetch()) if r.request.method=="GET" else r.continue_())
+    says("Atlas can ask Adzuna, a job search service, about them. It charges after a few test calls, so it is left off"); shown = lambda v:page.route("**/job-search/places",lambda r:(lambda a:r.fulfill(response=a,json={**a.json(),"service":v}))(r.fetch()) if r.request.method=="GET" else r.continue_())
     shown(dict(on=True,at="2026-12-30T12:00:00+00:00",last=dict(ok=True),seen={"Bulb Works":7,EVIL:0})); press("All settings").click(); open_it(); says("had postings of 1 of 2 employers on "); says("None of "+EVIL); expect(not page.evaluate("window.ran"),"SERVICE-6 a name is only text"); every("service")
     shown(dict(on=True,at=None,last=dict(ok=False,why="the key was refused"),seen={})); press("All settings").click(); open_it(); says("from the next fetch on. Not read last time: the key was refused.")
     # PLACE-7 and 9. Paused, gone on, taken away and back.
