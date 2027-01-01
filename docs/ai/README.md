@@ -13,7 +13,7 @@ The rules come first, in [AGENTS.md](../../AGENTS.md).
 | What was agreed | [SPEC.md](SPEC.md) and [specs](specs), plans for tickets in [designs](designs) |
 | What is built and what it waits for | [STATUS.md](STATUS.md) |
 | The owner's computer | [HOST.md](HOST.md), its [switches](SWITCHES.md), and [ACTIVATION.md](ACTIVATION.md) for real AI |
-| One app | [apps](apps) |
+| One app | Its page in [areas](../human/areas/README.md): purpose, next steps and the owner's decisions. Then [apps](apps) for the details |
 | A part of the setup, or another computer | [setup](setup) |
 | Open-source choices | [reuse.md](reuse.md) |
 | Work with a next step still open | [handoffs](handoffs) |
