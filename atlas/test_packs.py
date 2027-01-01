@@ -45,6 +45,12 @@ class Told(Area):
         self.assertIn(f"new: 60\nleft_out: {60-shown}",text); self.assertTrue(got.startswith("title: Seed Packer\ncompany: Garden 60\n"))
         with patch.object(packs,"MOST",20_000): text,_,_ = self.made(); shown = text.count("company: Garden"); self.assertLessEqual(len(text),20_000); self.assertIn(f"left_out: {60-shown}",text); self.assertLess(shown,20)
         text,new,_ = self.made(known={id(n) for n in range(2,61)}); self.assertEqual([id(1)],new); self.assertIn("company: Garden 1\n",text)
+    def test_the_length_is_counted_to_the_character(self):
+        self.hold(postings=many(*range(1,41),description="y"*1500),ratings=[fit(n,n) for n in range(1,41)],decisions=[decided(n) for n in range(1,31)])
+        with patch.object(packs,"MOST",20_000): text = self.made()[0]
+        self.assertLessEqual(len(text),20_000)
+        with patch.object(packs,"MOST",len(text)): self.assertEqual(text,self.made()[0])
+        with patch.object(packs,"MOST",len(text)-1): self.assertLess(len(self.made()[0]),len(text))
     def test_applications_and_choices(self):
         self.hold(postings=many(1,2,3,4),ratings=[fit(n) for n in (1,2,3,4)],decisions=[decided(1,next_action="zqcall",next_action_at="2026-12-20"),blank("decisions",id=id(2),status="shortlisted",updated_at=T1,next_action_at="2027-01-20")])
         text,new,stand = self.made(); got = part(text,"Applications and saved postings that are open"); self.assertIn("stage: applied\nnext_day: 2026-12-20\ndue: overdue",got); self.assertIn("stage: shortlisted\nnext_day: 2027-01-20",got); self.assertNotIn("zq",text); self.assertTrue(stand)
