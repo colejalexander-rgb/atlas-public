@@ -2,13 +2,15 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for the independent review, the update and the owner's key.*
+*State: off. Waits for a yes to pay for the service, which the owner has not given.*
 
 ## JOB-28 v1
 
 1 January 2027. Workday answers Atlas with a check for automated visitors, and Atlas leaves it alone (FETCH-15). The owner asked for a plan to get those employers' jobs in Atlas, and for it to be carried out. Follows [JOB-07](JOB-07.md), and stands beside [JOB-29](JOB-29.md).
 
-**Outcome.** With a free key of the owner's own, Atlas asks Adzuna, a job search service, about the Workday employers on the list.
+**Dropped, 1 January 2027.** The service is not free beyond about 25 test calls, and the owner doubts it is worth paying. The code stays, off. Nothing below is to be switched on.
+
+**Outcome.** With a key of the owner's own, Atlas asks Adzuna, a job search service, about the Workday employers on the list.
 
 **Affected files.** New: atlas/job_service.py and atlas/test_job_service.py. Changed: job_fetch.py, job_sources.py, job_places.py, job_results.py, the employers page, the two Compose files and the guides.
 

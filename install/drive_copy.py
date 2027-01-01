@@ -1,6 +1,9 @@
 """Send the copies that desktop_backup.py makes to Google Drive, and ask Google whether they arrived. SAFE-04. It uses rclone.
 
   sudo python3 install/drive_copy.py connect        sign in to Google once, with your own client. Again when the sign-in ends
+      --days 7                                  how long the sign-in lasts, if not as Google says. It stays until changed. 0: it does not end
+      --new-secret                              type a new client secret. Otherwise the saved ID and secret are used
+  sudo python3 install/drive_copy.py signed-in --at "2027-01-01 12:24"    note when a sign-in was made before this program kept it
   sudo python3 install/drive_copy.py run FOLDER     send the newest finished copy and check what Google holds. Keeps seven days and four weeks
       --accept-smaller                              once, when the records really did shrink
   sudo python3 install/drive_copy.py drill          download the newest copy from Google and restore it to a temporary place
@@ -39,6 +42,7 @@ ABOUT = "https://www.googleapis.com/drive/v3/about?fields=kind"
 SCOPE = "https://www.googleapis.com/auth/drive.file"      # only the files this client made
 PORT = 53682            # the port rclone uses too. HOST.md section 7 forwards it from the computer with the browser
 SIGN_IN = 600           # seconds to finish in the browser
+TESTING_DAYS = 7        # what a sign-in lasts while its Google app is in testing
 API_OFF = "The Google Drive API is off in your Google project. Enable it in the Google Cloud console, wait a few minutes and run this again"
 AGAIN = "Google no longer accepts the sign-in. Run: sudo python3 install/drive_copy.py connect"
 
@@ -95,23 +99,23 @@ class Place:
             elif api_off(said): said = API_OFF
             raise offsite_backup.Refused(done.returncode,f"{said[-400:] or 'It was stopped'} (rclone {args[0]})")
         return done.stdout.decode(errors="replace")
-    def client(self):
+    def client(self,new=False):
         """The client that was typed before, so that signing in again asks for nothing. Never another one for the same copies:
         Google shows them only to the client that made them."""
         conf = self.home/"rclone.conf"
         if conf.is_file():
             found = dict(re.findall(r"(?m)^(client_id|client_secret) = (\S+)$",conf.read_text(encoding="utf-8")))
             if len(found)==2:
-                new = getpass.getpass("A new client secret, or just Enter to keep the saved one: ").strip()
-                return self.checked((found["client_id"],new or found["client_secret"]))
+                typed = getpass.getpass("New client secret (stays hidden): ").strip() if new else found["client_secret"]
+                return self.checked((found["client_id"],typed))
         found = input("Client ID: ").strip(),getpass.getpass("Client secret (stays hidden): ").strip()
         return self.checked(found)
     def checked(self,found):
         if not all(re.fullmatch(r"[A-Za-z0-9._-]{10,200}",x) for x in found): raise ValueError("That is not a client ID and secret. Copy each alone, as Google shows it. Nothing was changed")
         return found
-    def connect(self):
+    def connect(self,days=None,new_secret=False):
         self.home.mkdir(parents=True,exist_ok=True,mode=0o700)
-        ident,secret = self.client()
+        ident,secret = self.client(new_secret)
         state,proof = secrets.token_urlsafe(24),secrets.token_urlsafe(48)
         back = f"http://127.0.0.1:{PORT}/"
         url = AUTH+"?"+urllib.parse.urlencode(dict(client_id=ident,redirect_uri=back,response_type="code",scope=SCOPE,access_type="offline",
@@ -120,7 +124,7 @@ class Place:
         status,text = google(TOKEN,dict(client_id=ident,client_secret=secret,code=code,code_verifier=proof,redirect_uri=back,grant_type="authorization_code"))
         got = json.loads(text) if status==200 else {}
         if not (got.get("refresh_token") and got.get("access_token")):
-            raise RuntimeError("Google refused the sign-in"+(": the client ID or secret is wrong" if "invalid_client" in text else "")+". Nothing was changed")
+            raise RuntimeError("Google refused the sign-in"+(": the client ID or secret is wrong. connect --new-secret asks for the secret again" if "invalid_client" in text else "")+". Nothing was changed")
         token = dict(access_token=got["access_token"],token_type="Bearer",refresh_token=got["refresh_token"],
             expiry=(now()+timedelta(seconds=int(got.get("expires_in",0)))).strftime("%Y-%m-%dT%H:%M:%SZ"))
         conf,new = self.home/"rclone.conf",self.home/"rclone.conf.new"
@@ -128,15 +132,29 @@ class Place:
         with os.fdopen(os.open(new,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w",encoding="utf-8") as f:
             f.write(f"[atlas-drive]\ntype = drive\nclient_id = {ident}\nclient_secret = {secret}\nscope = drive.file\ntoken = {json.dumps(token)}\n")
         os.replace(new,conf)
+        # Google names a lifetime only for a sign-in that ends by itself, as one does while its app is in testing.
+        lasts = got.get("refresh_token_expires_in")
+        kept = self.signed(now(),days,max(1,round(int(lasts)/86400)) if lasts else 0)
         # Saved first: what follows is put right in the Google console, not by signing in once more.
         status,text = google(ABOUT,bearer=token["access_token"])
         if api_off(text): raise RuntimeError(API_OFF)
         if status!=200: raise RuntimeError(f"Signed in, but Google Drive answered {status}. Try run, and see what it says")
-        # Google names a lifetime only for a sign-in that ends by itself, as one does while its app is in testing.
-        if ends := got.get("refresh_token_expires_in"):
-            raise RuntimeError(f"Signed in, but this sign-in ends by itself in {max(1,round(int(ends)/86400))} days. The usual reason: the Google app is "
-                "still in testing. In the console, under Audience, press Publish app, then run connect again")
-        return dict(connected=True,drive_api="on",ends_by_itself=False)
+        if not kept["sign_in_ends"]: kept["note"] = "No end is known for this sign-in, so no reminder will come. If it does end after 7 days, add --days 7"
+        if self.address==PLACE: start_copy()      # copies that had stopped are tried at once, not in up to an hour
+        return dict(connected=True,drive_api="on",**kept)
+    def signed(self,at,days=None,usual=TESTING_DAYS):
+        """Keep when the sign-in was made and how long it lasts. A number the owner chose stays at later sign-ins."""
+        if days is None: days = (signin(self.home) or {}).get("chosen")
+        kept = dict(at=at.isoformat(),days=usual if days is None else days,chosen=days)
+        (self.home/"signin.json").write_text(json.dumps(kept),encoding="utf-8")
+        end = ends(kept)
+        return dict(sign_in_ends=end and f"{end.astimezone():%A %d %B %Y, %H:%M %Z}")
+    def signed_in(self,at,days=None):
+        if not (self.home/"rclone.conf").is_file(): raise RuntimeError("Nothing is signed in here")
+        try: when_ = datetime.fromisoformat(at).astimezone(timezone.utc)      # without a zone: this computer's
+        except ValueError: raise ValueError('Give the date as "2027-01-01 12:24"') from None
+        if when_>now(): raise ValueError("That is still to come")
+        return self.signed(when_,days)
     def there(self):
         """What Google says it holds: name to a set of (size, MD5). Drive allows one name twice."""
         try: listed = json.loads(self.rclone("lsjson","--files-only","--hash","--hash-type","MD5",self.address))
@@ -200,6 +218,30 @@ class Place:
 def whole(have): return {n for n in have if NAME.fullmatch(n) and pair(n)[1] in have}
 def newest(paths): return offsite_backup.current([(p,when(p)) for p in paths])[0]
 
+def note(home,said):
+    with open(home/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
+def start_copy():
+    """Ask systemd for a copy now, where the hourly timer is on. Where it is off, nothing is sent."""
+    ask = lambda *words:subprocess.run(["systemctl",*words],capture_output=True,timeout=30).returncode
+    with contextlib.suppress(OSError,subprocess.SubprocessError):
+        if ask("is-active","--quiet","atlas-drive-copy.timer")==0: ask("start","--no-block","atlas-drive-copy.service")
+def signin(home):
+    try: return json.loads((Path(home)/"signin.json").read_text(encoding="utf-8"))
+    except (OSError,ValueError): return None
+def ends(kept): return datetime.fromisoformat(kept["at"])+timedelta(days=kept["days"]) if kept and kept["days"] else None
+def sign_in(home):
+    """For Status: when the sign-in ends, and whether copies stopped because it has. Only a copy that arrives ends that:
+    signing in again does not yet, and neither does a run that failed for another reason."""
+    ended = False
+    for s in offsite_backup.lines(home):
+        if s["action"]!="run": continue
+        if s["ok"]: break
+        if str(s.get("error","")).startswith(AGAIN): ended = True; break
+    end = ends(signin(home)); sent = offsite_backup.last(home,"run",ok=True)
+    # Copies that still arrive well after that time show that the number of days is wrong.
+    if end and sent and datetime.strptime(sent["at"],"%Y-%m-%d %H:%M UTC").replace(tzinfo=timezone.utc)>end+timedelta(hours=2): end = None
+    return dict(ends_at=end and end.isoformat(),ended=ended) if end or ended else None
+
 def report(home):
     """status.json in the form linux/reporter.py reads. The time of the last good copy is when the newest copy that Google
     confirmed was made, so that it ages by itself when nothing new arrives. Dates and results only."""
@@ -207,7 +249,8 @@ def report(home):
     at = passed and datetime.strptime(passed["at"],"%Y-%m-%d %H:%M UTC").replace(tzinfo=timezone.utc)
     good = bool(at) and test["ok"] and now()-at<timedelta(days=TEST_DAYS)
     said = dict(last_attempt="success" if sent and not sent["smaller"] else "error",last_attempt_at=now().isoformat(),
-        last_success_at=sent and sent["made"],target_hours=MAX_HOURS,restore=test and dict(result="success" if good else "error",at=at and at.isoformat()))
+        last_success_at=sent and sent["made"],target_hours=MAX_HOURS,restore=test and dict(result="success" if good else "error",at=at and at.isoformat()),
+        sign_in=sign_in(home))
     file = home.parent/"status.json"; new = file.with_suffix(".tmp")
     new.write_text(json.dumps(said,indent=1),encoding="utf-8"); new.chmod(0o644); os.replace(new,file)
     if home==Path(HOME): home.parent.chmod(0o711)      # the reporter may open the file by name, and list nothing
@@ -265,27 +308,32 @@ def units(folder,copies):
 
 def main(args=None):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action",choices=["connect","run","drill","fetch","status","units"]); p.add_argument("folder",type=Path,nargs="?")
+    p.add_argument("action",choices=["connect","signed-in","run","drill","fetch","status","units"]); p.add_argument("folder",type=Path,nargs="?")
     p.add_argument("--repository",default=PLACE); p.add_argument("--home",type=Path,default=Path(HOME))
     p.add_argument("--copy"); p.add_argument("--copies",type=Path); p.add_argument("--accept-smaller",action="store_true")
+    p.add_argument("--days",type=int); p.add_argument("--new-secret",action="store_true"); p.add_argument("--at")
     a = p.parse_args(args)
-    if (a.folder is None)!=(a.action in ("connect","drill","status")): p.error("run, fetch and units take one folder, the others none")
+    if (a.folder is None)!=(a.action in ("connect","signed-in","drill","status")): p.error("run, fetch and units take one folder, the others none")
     if a.copy and a.action!="fetch": p.error("--copy belongs to fetch")
     if a.accept_smaller and a.action!="run": p.error("--accept-smaller belongs to run")
     if (a.copies is None)==(a.action=="units"): p.error("units needs --copies, and only units takes it")
+    if a.days is not None and (a.action not in ("connect","signed-in") or not 0<=a.days<=3650): p.error("--days is 0 to 3650, for connect and signed-in")
+    if a.new_secret and a.action!="connect": p.error("--new-secret belongs to connect")
+    if (a.at is None)==(a.action=="signed-in"): p.error("signed-in needs --at, and only signed-in takes it")
     place = Place(a.repository,a.home)
     try:
         if a.action=="units":
             print(f"Wrote {units(a.folder,a.copies.resolve())} files to {a.folder}. Nothing is scheduled yet"); return 0
         if a.action=="run": open_to_others(a.folder)
         with one_at_a_time(a.home) if a.action in ("run","drill") else contextlib.nullcontext():
-            said = place.run(a.folder,a.accept_smaller) if a.action=="run" else place.fetch(a.folder,a.copy) if a.action=="fetch" else getattr(place,a.action)()
+            said = place.run(a.folder,a.accept_smaller) if a.action=="run" else place.fetch(a.folder,a.copy) if a.action=="fetch" else place.connect(a.days,a.new_secret) if a.action=="connect" else place.signed_in(a.at,a.days) if a.action=="signed-in" else getattr(place,a.action)()
     except (OSError,RuntimeError,ValueError,KeyError,sqlite3.Error,subprocess.SubprocessError) as e: said = dict(ok=False,error=str(e))
     said = dict(at=f"{now():%Y-%m-%d %H:%M} UTC",action=a.action,**{"ok":True,**said})
     # A trial at another place must not make Status believe that the usual one is fine.
     if a.action in ("run","drill") and a.repository==PLACE and a.home.is_dir():
-        with open(a.home/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
-        report(a.home)
+        note(a.home,said); report(a.home)
+    # A new sign-in or date shows on Status at once, once there is a copy to speak of.
+    if a.action in ("connect","signed-in") and a.repository==PLACE and offsite_backup.last(a.home,"run"): report(a.home)
     if sys.stdout: print(json.dumps(said))
     return 0 if said["ok"] else 1
 if __name__=="__main__": sys.exit(main())
