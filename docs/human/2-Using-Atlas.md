@@ -112,6 +112,6 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 - **Services** lists the jobs Atlas runs by itself and how each did this week.
 - **Network** shows NextDNS counts, once that is set up.
 - **Records** has the history.
-- **Settings** has Atlas's colors, the alerts on your phone, the devices that can sign in and the limited sign-ins, where **Revoke** cancels one. It also leads to the settings of each app, and each app's settings lead back.
+- **Settings** has **What’s new** after updates, Atlas's colors, the alerts on your phone, the devices that can sign in and the limited sign-ins, where **Revoke** cancels one. It also leads to the settings of each app, and each app's settings lead back.
 
 **Chat** with ChatGPT is built and off. A practice copy with made-up data has more screens. [docs/ai/atlas.md](../ai/atlas.md) says how to start one.

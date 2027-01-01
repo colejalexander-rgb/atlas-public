@@ -24,7 +24,7 @@ function drawSettings(){
  if(!overview?.identity.scopes.includes('owner'))return
  if(!settingsBox.children.length){
   const split=el('div',''),left=el('div',''),right=el('div','');split.className='split'
-  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople);split.append(left,right);settingsBox.append(el('h2','Settings'),split)
+  left.append(setCard('Each app',setApps),setCard('Look',setLook),setCard('What’s new',newsPast),setCard('Set beside what it changes',setElse));right.append(pushBox,setPeople);split.append(left,right);settingsBox.append(el('h2','Settings'),split)
   setPeople.className='host';setPeople.replaceChildren(el('h3','Who can sign in'),...signInsView(),devicesBox)
  }
  const apps=(overview.apps||[]).join(),places=tabs.join()

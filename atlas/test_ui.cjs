@@ -5,6 +5,7 @@ assert.doesNotMatch(html,/\son[a-z]+=/i,'Inline handlers would need a weaker con
 function node(){return {style:{},children:[],focus(){},setAttribute(k,v){this[k]=v},append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}}}
 const nodes={}, $=id=>nodes[id]??=node()
 const data={overview:{identity:{name:'owner',scopes:['read','task','memory','home','worker','owner']},usage:[{provider:'script',passed:1,attempts:1}],tasks:[],attempts:[],accepted:0,device:{state:'unknown'},memory:[]},
+ 'whats-new/look':{entries:[]},
  samples:{shifts:4,replay_added:0,bank_entries:0,totals:{spendableCents:9271,preTaxCents:13037,reserveCents:3766},job:{outcome:'passed',evidence:'test'}}}
 const asked=[]
 let tick

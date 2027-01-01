@@ -151,7 +151,8 @@ KEEP = dict(
     food_prices="What the owner paid or saw on a shelf",
     food_recipes="The owner's own recipes",
     food_marks="Which recipes the owner likes or hid",
-    food_undo="How the rows of the last changes were before, so that they can be undone")
+    food_undo="How the rows of the last changes were before, so that they can be undone",
+    whats_new="Which update notes the owner has seen and closed. It allows nothing")
 
 # What one() brings back together. test_recovery_tables.py fails for a kept table of an app that is not here.
 # job, without anything after it, is the practice step and belongs to no app.
