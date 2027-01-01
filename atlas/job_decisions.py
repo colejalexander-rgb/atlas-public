@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import ClassVar
 from fastapi import APIRouter, Header
 from pydantic import Field
-import core, job_records, screen
+import core, job_record, job_records, screen
 from adapters.jobsearch.posting import company_key
 from core import Request, digest, fail, mutate
 from job_list import listed
@@ -124,7 +124,9 @@ def decide(req:Decide,authorization:str|None=Header(None)):
             if given.reasons is not None and (teaches(reasons,"") or note or "company" in reasons): changed.append(("passes",None,answer(on,posting,reasons,title=posting["title"],detail=detail or None,note=note or None)))
             also = [name for name,yes in (("reasons",reasons),("note",note),("next",any(row[n]!=was[n] for n in ("next_action","next_action_at"))),("resume",row["resume_variant"]!=was["resume_variant"]),("hide","company" in reasons)) if yes]
             keep(c,on,[stage,row["status"],*also],changed)
-            if row["applied_at"]!=was["applied_at"]: keep_copy(c,on,row["applied_at"],p["id"])       # as it reads on the day (JOB-14)
+            if row["applied_at"]!=was["applied_at"]:
+                keep_copy(c,on,row["applied_at"],p["id"])       # as it reads on the day (JOB-14)
+                job_record.keep_sent(c,on,row["applied_at"],p["id"],row["resume_variant"])      # the files and facts of that day (JOB-31)
         return dict(changed=1)
     return mutate(authorization,"owner","job-search:decide",req,op)
 @router.post("/undo")

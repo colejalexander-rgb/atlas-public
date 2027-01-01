@@ -50,12 +50,12 @@ function drawApply(){
 }
 const UNNAMED='\u0000other'
 function applySteps(d){
- const own=applyOwn(),names=[...new Set([...d.resumes.map(r=>r.name),...d.used])],pick=el('select',''),label=el('label','Resume to send'),why=el('div',''),free=el('label','Its name'),name=el('input',''),chosen=()=>pick.value===UNNAMED?name.value.trim():pick.value
+ const own=applyOwn(),made=d.versions||[],names=[...new Set([...made.map(v=>v.name),...d.resumes.map(r=>r.name),...d.used])],pick=el('select',''),label=el('label','Resume to send'),why=el('div',''),free=el('label','Its name'),name=el('input',''),chosen=()=>pick.value===UNNAMED?name.value.trim():pick.value
  pick.className=name.className='field';pick.key='resume';name.key='resume name';name.maxLength=200;name.autocomplete='off';name.value=own.other||''
  // Without a comparison nothing is chosen for the owner.
- if(!d.resumes.length)pick.append(option('','Not chosen'))
+ if(!d.resumes.length&&!made.length)pick.append(option('','Not chosen'))
  pick.append(...names.map(n=>option(n,resumeName(n))),(()=>option(UNNAMED,'Another one'))())
- pick.value=own.resume??d.decision?.resume_variant??d.resumes[0]?.name??''
+ pick.value=own.resume??d.decision?.resume_variant??(d.closest||!d.resumes.length?made[0]?.name:d.resumes[0].name)??''
  label.append(pick);free.append(name)
  const tell=()=>{
   const r=d.resumes.find(r=>r.name===pick.value),first=d.resumes[0],near=d.resumes.filter(o=>o.near&&o!==r).map(o=>resumeName(o.name)),out=[];free.hidden=pick.value!==UNNAMED
@@ -66,12 +66,15 @@ function applySteps(d){
    if(r.has.length)out.push('The posting asks for '+listOf(r.has)+', and this resume has '+(r.has.length===1?'it.':'them.'))
    if(r.elsewhere.length)out.push('It also asks for '+listOf(r.elsewhere.map(e=>e.skill+' (on '+resumeName(e.on)+')'))+', which this one does not say.')
   }
-  why.replaceChildren(...out.map(t=>el('p',t)))
+  // A version of the record has files of its own (JOB-31).
+  const v=made.find(v=>v.name===pick.value),files=[]
+  if(v){out.splice(0,out.length,(d.closest&&v===made[0]?'The version closest to this posting. ':'')+'Made from your record. Atlas keeps what you download here with this application.');const said=el('p','');said.role='status';files.push(jobRowOf(...fileButtons(v.id,d.id,t=>{said.textContent=t})),said)}
+  why.replaceChildren(...out.map(t=>el('p',t)),...files)
  }
  pick.onchange=()=>{own.resume=pick.value;draftStale();tell();if(pick.value===UNNAMED)name.focus()};name.oninput=()=>{own.other=name.value;draftStale()};tell()
  const went=jobButton('I sent it',async()=>{
   const n=chosen(),day=inWeek();await doJob(d,{status:'applied',resume_variant:n,next_action:'Follow up',next_action_at:day},'“'+clipped(d.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(day+'T12:00')+'.')},'sent');went.className='solid'
- return [applyPart('1. The resume',label,free,why,el('p','Atlas compares only the words of each resume. Read the posting before you choose.')),
+ return [applyPart('1. The resume',label,free,why,el('p','Atlas compares only words. Read the posting before you choose.')),
   draftBox(),
   applyPart('2. Send it yourself',el('p','Atlas never applies for you. The answers to copy are on this page.'),original(d.url),jobRowOf(went,jobButton('Open everything about it',()=>showJob(d.id))))]
 }
@@ -85,8 +88,15 @@ function applySent(d){
  }
  const kept=el('details',''),s=el('summary','The posting as it read when you applied'),c=d.copy;s.key='kept';kept.open=applying.open;kept.ontoggle=()=>{applying.open=kept.open}
  if(c)kept.append(s,el('p',[c.title,c.company,c.location,c.salary_text||(c.salary_max||c.salary_min?[...new Set([c.salary_min,c.salary_max].filter(Boolean))].map(jobMoney).join(' to '):'')].filter(Boolean).map(flat).join(' · ')),c.text?el('pre',c.text):el('p','No text was saved for this posting.'),original(c.url))
- out.push(applyPart('What you sent',facts([['Status',STAGES[n.status]],['Applied',dayOf(n.applied_at)],['Resume',n.resume_variant?resumeName(n.resume_variant):'Not noted']]),...(c?[kept]:[el('p','The posting was not kept on the day you applied, so only what it says now is there.')]),jobRowOf(jobButton('Change its stage or next step',()=>showJob(d.id)))))
+ out.push(applyPart('What you sent',facts([['Status',STAGES[n.status]],['Applied',dayOf(n.applied_at)],['Resume',n.resume_variant?resumeName(n.resume_variant):'Not noted']]),...(c?[kept]:[el('p','The posting was not kept on the day you applied, so only what it says now is there.')]),...keptFiles(d),jobRowOf(jobButton('Change its stage or next step',()=>showJob(d.id)))))
  return out
+}
+// The resume files kept for this application (JOB-31).
+function keptFiles(d){
+ const s=d.sent;if(!s?.files)return []
+ const other=d.decision?.resume_variant!==s.version,said=el('p',(other?'These are not of the resume noted above. ':'')+(s.downloaded?'These are the files of '+resumeName(s.version)+' that you downloaded for this job.':'Made from '+resumeName(s.version)+' on the day you marked it, as you had not downloaded it here.'));said.role='status'
+ const get=kind=>jobButton(kind==='pdf'?'Download PDF':'Download Word',async()=>{const current=session;try{const got=await api('job-search/record/sent/'+encodeURIComponent(d.id),undefined,false,15);if(current===session)recordSave(got,kind)}catch(e){if(current===session)said.textContent='Not read. '+e.message}},'kept '+kind)
+ return [said,jobRowOf(get('pdf'),get('docx'))]
 }
 function applyAnswers(d){
  // A form that Settings opened and nobody typed in makes way for the answers.

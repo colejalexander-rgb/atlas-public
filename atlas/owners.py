@@ -68,6 +68,8 @@ def tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS owner_runs(seq INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL, began REAL NOT NULL, expires REAL NOT NULL,
         ended REAL, state TEXT NOT NULL, why TEXT, worker TEXT NOT NULL, claim TEXT, provider TEXT NOT NULL, model TEXT, version INTEGER, answered_by TEXT, real INTEGER,
         notes INTEGER, new TEXT NOT NULL, stand TEXT NOT NULL, mark TEXT NOT NULL, about TEXT NOT NULL, text TEXT NOT NULL, note TEXT)""")
+    c.execute("CREATE INDEX IF NOT EXISTS owner_runs_of ON owner_runs(agent,kind)")      # each run holds its whole text, so a scan reads all of them
+    c.execute("CREATE INDEX IF NOT EXISTS owner_runs_by_provider ON owner_runs(provider,real,began)")      # when a provider last worked, with every overview
     c.execute("CREATE TABLE IF NOT EXISTS owner_told(agent TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY(agent,item))")
 
 COLS = ("agent","revision","area","hour","zone","trial","agreed","agreed_to","day","career","career_to")

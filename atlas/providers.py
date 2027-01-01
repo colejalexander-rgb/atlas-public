@@ -52,6 +52,9 @@ def whole(text):
 def counts(usage,*names):
     values = [usage.get(n) if isinstance(usage,dict) else None for n in names]
     return values if all(type(v) is int and v>=0 for v in values) else None
+def moment(value):
+    """A time as Atlas takes it, or None. An odd one may not cost the pause that it came with."""
+    return value if type(value) in (int,float) and 0<=value<=1e11 else None
 def stopped(text,resets_at=None):
     """Classify a refusal. Anything about money comes first, because it must never be retried."""
     if MONEY.search(text): return Run("billing","The provider asked for credits or a different way to pay")
@@ -82,7 +85,7 @@ class Claude:
         if any(x.get("overageEnabled") for x in limits): return Run("billing","Extra paid usage is switched on for this account")
         if first.get("apiKeySource")!="none": return Run("billing","The output does not show that the subscription paid for this")
         for x in limits:
-            if x.get("status")=="rejected": return Run("quota","The subscription's allowance is used up",x.get("resetsAt"))
+            if x.get("status")=="rejected": return Run("quota","The subscription's allowance is used up",moment(x.get("resetsAt")))
         if last is None: return Run("failed",f"Claude Code stopped with exit {code} and no result")
         if last.get("api_error_status")==401: return Run("billing","Claude did not take the sign-in. Make a new one, then resume Claude in Atlas")      # it pauses like billing: only a person can put it right
         if last.get("is_error") or code: return stopped(str(last.get("result"))) or Run("failed",f"Claude Code reported an error, exit {code}")

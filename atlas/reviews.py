@@ -11,6 +11,7 @@ from core import Hold, Request, Rev, add_columns, fail, match, mutate, stamp, ta
 
 router = APIRouter(prefix="/v1/tasks")
 WAIT,LONGEST_WAIT,STOP_AFTER = 30,600,3   # seconds, seconds, failures in a row
+STOP_REASON = "stopped by the owner"
 SPLIT = "An identity that can review cannot also record or run work"
 
 def tables(c):
@@ -48,13 +49,14 @@ def details(c,id):
     needed,wait,cleared,ended,status,on = c.execute("SELECT needs_review,retry_wait,cleared,ended_reason,status,passes_on FROM tasks WHERE id=?",(id,)).fetchone()
     out = dict(needs_review=bool(needed),review=None,failures=0,retry_at=None,held=None,ended_reason=ended,sent_back=returned(c,id),passes_on=bool(on))
     if not needed or status=="cancelled": return out
-    rows = c.execute("""SELECT a.number,a.outcome,a.recorded_at,CASE WHEN l.id IS NULL THEN 0 ELSE a.duration_ms END,r.verdict,r.epoch FROM attempts a
+    rows = c.execute("""SELECT a.number,a.outcome,a.recorded_at,CASE WHEN l.id IS NULL THEN 0 ELSE a.duration_ms END,r.verdict,r.epoch,a.evidence FROM attempts a
         LEFT JOIN worker_leases l ON l.task=a.task AND l.attempt=a.number   -- a typed-in attempt is recorded when it ends, and its duration is only a claim
         LEFT JOIN task_reviews r ON r.task=a.task AND r.number=a.number WHERE a.task=? AND a.outcome NOT IN ('running','paused') ORDER BY a.number DESC""",(id,)).fetchall()
     if rows and not out["sent_back"]: out["review"] = rows[0][4] or ("waiting" if rows[0][1]=="passed" else None)
     last = None
-    for number,outcome,began,took,said,reviewed in rows:
+    for number,outcome,began,took,said,reviewed,evidence in rows:
         if number<=(cleared or 0) or (outcome=="passed" and said!="changes"): break
+        if outcome=="interrupted" and evidence==STOP_REASON: continue      # the owner pressed Stop: not the job's failure, and no end to the failures before it
         last = last or reviewed or (began or 0)+(took or 0)/1000
         out["failures"] += 1
     n = out["failures"]

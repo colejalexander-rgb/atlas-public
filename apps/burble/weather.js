@@ -490,7 +490,7 @@ function findCandidates({ catalog, homeLat, homeLon, maxDistanceMi, boardDzIds, 
 
 // `seen` keeps what each score was made from, so that board() can judge it. The older app gives up on every row when
 // one answer is malformed, and so does this, unless `rowByRow` is set.
-function rank(request, got, rowByRow = false) {
+function rank(request, got, rowByRow = false, now = NaN) {
   const { day } = request;
   const { candidates, needsLocationRows, excludedLowConfidence } = findCandidates(request);
   const preferences = normalizePreferences(request.preferences);
@@ -511,10 +511,14 @@ function rank(request, got, rowByRow = false) {
     }
     if (!slice) return noForecast(dz, forecast);
     const nearest = nearestMETAR(metars, dz.lat, dz.lon) ?? nearestMETAR(got.extra?.[dz.dzId] ?? [], dz.lat, dz.lon);
-    const metar = nearest && nearest.distKm <= METAR_RADIUS_KM ? nearest.station : null;
-    seen[dz.dzId] = { slice, metar };
+    // A station says what the sky does now. With a time given, it counts for the drop zone's today only (BURBLE-01 v3).
+    const offset = forecastSource === "open-meteo" && Number.isFinite(forecast?.utc_offset_seconds) ? forecast.utc_offset_seconds : Math.round(dz.lon / 15) * 3600;
+    const later = Number.isFinite(now) && /^\d{4}-\d{2}-\d{2}$/.test(day) && day > new Date(now + offset * 1000).toISOString().slice(0, 10);
+    const metar = !later && nearest && nearest.distKm <= METAR_RADIUS_KM ? nearest.station : null;
+    seen[dz.dzId] = { slice, metar, later };
     return {
       ...dz, needsLocation: false, ...scoreSlice(slice, metar, preferences),
+      ...(later && { later }),
       metarStation:       nearest?.station?.icaoId ?? null,
       metarStationName:   nearest?.station?.name ?? null,
       metarStationDistMi: nearest ? Math.round(nearest.distKm * 0.621371) : null,
@@ -643,7 +647,7 @@ function otherReport(row, { slice, metar }, reports, preferences) {
 
 function doubts(row, request, got, seen, now) {
   if (row.score == null) return [row.needsLocation ? "no position" : "no forecast"];
-  const { day } = request, { slice, metar } = seen;
+  const { day } = request, { slice, metar, later } = seen;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return ["day not readable"];
   const forecast = got.forecasts?.[row.dzId], grid = got.grids?.[row.dzId], nws = row.forecastSource === "nws";
   const out = labelDoubts(row, forecast, grid, now);
@@ -661,14 +665,14 @@ function doubts(row, request, got, seen, now) {
     else if (local(now) >= `${day}T${nws ? 15 : 16}`) out.push("jump hours are over");
   }
   if (row.geoConfidence === "low") out.push("position known to be wrong");
-  if (got.stationsMissing?.includes(row.dzId)) out.push("station reports missing");
+  if (!later && got.stationsMissing?.includes(row.dzId)) out.push("station reports missing");
   if (cloudsUnclear(metar)) out.push("station clouds unclear");
   if (metar) {   // an old report of a clear sky misleads as much as an old ceiling
     const at = Number.isFinite(metar.obsTime) ? metar.obsTime * 1000 : NaN;   // seconds
     if (!(at <= now && now - at <= STATION_MS)) out.push(row.ceilSource === "metar" ? "old ceiling reading" : "old station report");
     else if (row.ceilSource === "metar" && local(at).slice(0, 10) !== day) out.push("ceiling read on another day");
   }
-  if (otherReport(row, seen, [...got.metars, ...(got.extra[row.dzId] ?? [])], request.preferences)) out.push("another station report differs");
+  if (!later && otherReport(row, seen, [...got.metars, ...(got.extra[row.dzId] ?? [])], request.preferences)) out.push("another station report differs");
   return [...new Set(out)];
 }
 
@@ -678,7 +682,7 @@ function board(request, got, now) {
   const each = (answers, f) => Object.fromEntries(Object.entries(answers ?? {}).map(([id, answer]) => [id, f(answer)]));
   const reports = (list) => (Array.isArray(list) ? list.filter((m) => m && typeof m === "object") : []);
   const safe = { ...got, metars: reports(got.metars), extra: each(got.extra, reports), grids: each(got.grids, (grid) => shorten(grid, request.day)) };
-  const { rows, excludedLowConfidence, seen } = rank(request, safe, true);
+  const { rows, excludedLowConfidence, seen } = rank(request, safe, true, now);
   return {
     notice: NOTICE,
     excludedLowConfidence,

@@ -57,6 +57,9 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.route("**/v1/food/trips",lambda r:(lost.append(r.request.post_data),r.fetch(),r.abort()) if not lost else (lost.append(r.request.post_data),r.continue_()))
     button("Save receipt").click(); slip.get_by_text("Atlas did not answer").wait_for(); button("Save receipt").click()
     says("3 foods came in","the receipt says nothing"); page.unroute("**/v1/food/trips"); expect(len(now()["trips"])==1,f"{len(now()['trips'])} receipts after a lost answer"); expect(len(set(lost))==1,"the second try was another receipt")
+    # What is not food counts in the total of a receipt too, with the price as it was typed.
+    button("Add a receipt").click(); button("Add a row").click(); rows.nth(0).get_by_label("What it is").fill("Eggs"); rows.nth(0).get_by_label("Price, $").fill("2.00"); button("Add a row").click(); rows.nth(1).get_by_label("Price, $").fill("1.50"); rows.nth(1).get_by_label("Not food").check()
+    button("Save receipt").click(); says("1 food came in","a receipt by hand says nothing"); expect(now()["trips"][0]["cents"]==350,f"a receipt of 3.50 is kept as {now()['trips'][0]['cents']} cents"); food.locator(".eatline button").click(); says("Undone: added a receipt","undo of a receipt")
     # FOOD-4, 5 and 6: recipes from it, with the cost, and cooking one.
     view("Cook"); ready = food.locator(".host").filter(has=page.locator("h3",has_text="Ready to cook")); ready.locator(".dish").first.wait_for(); count = ready.locator(".dish").count(); expect(count>=2,f"only {count} recipes are ready")
     button("15 minutes or less").click(); button("No chopping").click(); expect(all("no chopping" in t and int(t.split(" min")[0].split("\n")[-1])<=15 for t in ready.locator(".dish").all_inner_texts()),"the choices let others through"); button("15 minutes or less").click(); button("No chopping").click()

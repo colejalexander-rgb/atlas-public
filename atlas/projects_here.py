@@ -80,7 +80,9 @@ def find(name,test):
     if p.copy is None or not p.copy.is_dir(): raise Unknown(f"The project {name} has no copy on this computer yet. Run projects_here.py refresh {name}")
     # An update of Atlas can bring a new list before the newest project could be fetched. The older copy keeps its tests at other places.
     if gone := [x for x in p.protect if not (p.copy/x).exists()]: raise Unknown(f"The copy of {name} on this computer is older than its list of protected files: it has no {gone[0]}. The next refresh makes a new one")
-    return replace(p,protect=p.protect+meant(p,p.copy)),p.tests[test],p.proof[test]
+    try: named = meant(p,p.copy)
+    except Ended: raise Unknown(f"The copy of {name} on this computer cannot be read, so nothing starts in it. The next refresh makes a new one") from None
+    return replace(p,protect=p.protect+named),p.tests[test],p.proof[test]
 def meant(p,copy):
     """The files that the rules for names mean in this copy. A rule that fits none is a mistake, as it would protect nothing."""
     files = [f for f in git(copy,"ls-files","-z").split("\0") if f] if p.named else []; out = []
@@ -137,6 +139,8 @@ def refresh(name):
     said = read()
     if name not in said: raise Unknown(f"The project {name} is not set up on this computer")
     p = one(name,said[name]); p.folder.mkdir(parents=True,exist_ok=True)
+    for left in p.folder.glob(".making-*"):      # half a clone of a run that was killed. A day later none is still being made
+        if time.time()-left.stat().st_mtime>86400: shutil.rmtree(left,ignore_errors=True)
     now = source(p,"ls-remote","-q","--exit-code","--",p.source,"refs/heads/"+p.branch).splitlines(); now = next((at for at,_,ref in (x.partition("\t") for x in now) if ref=="refs/heads/"+p.branch),None)      # Git also finds names that only end like this
     if now is None: raise Unknown(f"{p.name} could not be copied from its source. It has no branch {p.branch}")
     if p.copy and p.copy.is_dir() and whole(p.copy,now): fits(p,p.copy); return p,False

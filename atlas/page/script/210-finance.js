@@ -39,7 +39,7 @@ async function loadFin(){
  fin.lost='';fin.read=new Date().toLocaleString()
  // The same records again leave the page alone, with what was typed in the search.
  if(fin.data&&fin.day===today()&&['records','settings','imported'].every(k=>fin.data[k]===d[k])&&JSON.stringify([fin.data.edit,fin.data.balances])===JSON.stringify([d.edit,d.balances])){if(fin.note)fin.note.textContent='';return}
- fin.data=d
+ fin.data=d;daily.money=null   // Today works the day the cash runs out from the same records
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();drawFinTabs();showTag()
 }
@@ -324,7 +324,7 @@ const finMoney=v=>FinanceFigures.parts.isAmount(v)?FinanceFigures.parts.toNumber
 // Only for an account that statements filled. The bank's next sync would take back a balance typed for one it feeds.
 function finTyped(a,name){
  const card=a.subtype==='credit_card',held=finMoney(a.ledger),credit=card&&Number(held)>0
- return finBalanceForm('v'+a.id,'Change the balance','Change the balance of '+name,{title:card?'Owed, $':'Balance, $',was:credit?'':card?held.replace('-',''):held,asOf:a.balanceAt||a.balanceDate,below:!card,change:{op:'balance',id:a.id},done:'The balance of “'+clipped(name)+'” was changed.',
+ return finBalanceForm('v'+a.id,'Change the balance','Change the balance of '+name,{title:card?'Owed, $':'Balance, $',was:credit?'':card?held.replace('-',''):held,asOf:a.balanceDate||a.balanceAt,below:!card,change:{op:'balance',id:a.id},done:'The balance of “'+clipped(name)+'” was changed.',
   hint:(credit?'This card holds a credit of '+dollars(Number(held))+', which Atlas counts as owed. Type 0 if nothing is owed. ':'')+'The bank does not send this balance, so it stays as you type it until you change it again.'})
 }
 function finRetirement(){
@@ -422,9 +422,11 @@ function finPlanMissed(part){
  return finCard('Missed payments',finPlanBig(many(n,'payment looks missed','payments look missed')),el('p',(n===1?'It is':'They are')+' listed under Needs attention.'),...finWhy(part))
 }
 function finPair(...n){const box=el('div','');box.className='split';box.append(...n);return box}
+// The day of a balance where the owner is. asOf comes from its time in UTC, which is tomorrow already on an evening in America.
+const finAsOf=r=>String(fin.files['finance-data'].accounts[r.id]?.balanceDate||r.asOf||'').slice(0,10)
 function finWorth(f){
  const w=f.netWorth.value,a=f.accounts.value,big=el('strong',dollars(w?.netWorth));big.className='big'
- const days=a?[...a.rows.cash,...a.rows.card].map(r=>r.asOf).filter(Boolean).sort():[]
+ const days=a?[...a.rows.cash,...a.rows.card].map(finAsOf).filter(Boolean).sort():[]
  return finCard('Net worth',big,el('p',days.length?'From balances of '+(days[0]===days.at(-1)?dayText(days[0]):dayText(days[0])+' to '+dayText(days.at(-1)))+'.':'No balance has a date.'),...finOld(a),
   facts([['Cash',dollars(a?.cash)],['Owed on cards',dollars(a?.cardDebt)],['Owed on loans',dollars(f.loans.value?.total)],...(w?.retirement?[['Retirement, estimated',dollars(w.retirement.estimate)]]:[])]),
   ...(!w&&a?[el('p','Cash less cards is '+dollars(a.position)+'.')]:[]),...finWhy(f.netWorth),finRetirement())
@@ -458,7 +460,7 @@ function finSpending(f,newest){
 }
 function finAccounts(f,data){
  const a=f.accounts.value,out=[]
- const line=r=>{const box=finItem(r.name,dollars(r.amount),[r.institution,r.asOf?'balance of '+dayText(r.asOf)+', '+oldText(r.asOf):'no date for this balance',r.delayed&&'reports once a month',data.accounts[r.id]?.closed&&'closed']);box.append(finTypeForm(data,r.id,flat(r.name),data.accounts[r.id]?.subtype,false),...(r.group!=='excluded'&&data.accounts[r.id]?.source==='statements'?[finTyped(data.accounts[r.id],flat(r.name))]:[]));return box}
+ const line=r=>{const box=finItem(r.name,dollars(r.amount),[r.institution,finAsOf(r)?'balance of '+dayText(finAsOf(r))+', '+oldText(finAsOf(r)):'no date for this balance',r.delayed&&'reports once a month',data.accounts[r.id]?.closed&&'closed']);box.append(finTypeForm(data,r.id,flat(r.name),data.accounts[r.id]?.subtype,false),...(r.group!=='excluded'&&data.accounts[r.id]?.source==='statements'?[finTyped(data.accounts[r.id],flat(r.name))]:[]));return box}
  if(a)for(const [title,rows] of [['Cash',a.rows.cash],['Cards, owed',a.rows.card],['Not counted',a.rows.excluded]])if(rows.length)out.push(el('h4',title),...rows.map(line))
  const waiting=Object.values(data.unsupportedAccounts||{}).filter(w=>!data.accounts[w.id])   // one that is in the records has its button above
  if(waiting.length)out.push(el('h4','Waiting for a type'),...waiting.map(w=>{const name=flat(w.name||'Account'),box=finItem(name,finOwn('accountTypeOverrides')?.[w.id]?'type chosen':'not counted',[w.institution]);box.append(finTypeForm(data,w.id,name,'',true));return box}))

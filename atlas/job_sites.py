@@ -39,9 +39,9 @@ def posting_data(text):
         if "application/ld+json" not in head: continue
         try: found = json.loads(sources.sized(body),strict=False)
         except ValueError: continue
-        if isinstance(found,dict) and isinstance(found.get("@graph"),list): found = found["@graph"]
         for x in found if isinstance(found,list) else [found]:
-            if isinstance(x,dict) and x.get("@type")=="JobPosting": return x
+            for y in x["@graph"] if isinstance(x,dict) and isinstance(x.get("@graph"),list) else [x]:
+                if isinstance(y,dict) and "JobPosting" in (kind if isinstance(kind := y.get("@type"),list) else [kind]): return y      # one thing can have several types
     raise ValueError
 def without(text,*tags):
     """The page without those elements."""

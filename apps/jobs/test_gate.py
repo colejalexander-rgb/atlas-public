@@ -44,7 +44,7 @@ class SameAnswers(unittest.TestCase):
 
 class Reading(unittest.TestCase):
     def test_years(self):
-        for text,years in (("Requires 3+ years of experience in gardens.",3),("2-4 years of relevant experience",2),("Minimum of five years experience",5),("1+ years of experience required; 5+ years preferred",1),("5+ years of experience preferred",None),
+        for text,years in (("Requires 3+ years of experience in gardens.",3),("2-4 years of relevant experience",2),("Minimum of five years experience",5),("Minimum of nine years experience",9),("1+ years of experience required; 5+ years preferred",1),("5+ years of experience preferred",None),
             ("Experience: Minimum of 5 years as a gardener",5),("- 1+ years working with compost",1),("* **5–7 years** supporting a large garden",5),("Planting/Pruning (2 Years)",2),("A course preferred.\n - 2+ years of pruning experience",2),
             ("- 4+ years outdoor experience, with at least 2 years of pruning experience",4),("- Certificate with 5+ years’ experience or a degree with 3+ years’ experience.",3),("* 1+ years of experience in planting (large park preferred)",1),
             ("**Required Qualifications**\n* 3-5 years of planting work\n**Preferred Qualifications**\n* 1-2 years of seed experience",3),("For more than 25 years, people have turned to us.",None),("Must be at least 18 years of age.",None),
@@ -52,6 +52,21 @@ class Reading(unittest.TestCase):
     def test_pay(self):
         for text,pay in (("The pay range is $70,000 - $85,000 annually.",(70000,85000)),("Compensation: $68K-$74K",(68000,74000)),("$22.00 - $28.00 per hour",(45760,58240)),("$25/hr",(52000,52000)),("We raised $50 million",(None,None)),("$4,000 to $5,000 a month",(48000,60000))):
             self.assertEqual(pay,gate.parse_salary(text)[:2],text)
+    def test_pay_with_cents_or_the_currency(self):
+        for text,pay in (("$62,500.00 - $74,000.00 per year",(62500,74000)),("$62,500.00/year",(62500,62500)),("$52,000.50 to $60,000",(52000.5,60000)),("$70,000 USD - $85,000 USD",(70000,85000)),("$70,000.00 USD to $85,000.00 USD annually",(70000,85000)),
+            ("$4,000.00 - $5,000.00 a month",(48000,60000)),("$25.50 USD - $30.50 USD per hour",(53040,63440)),("We manage $62,500.00 - and 75 beds",(None,None))): self.assertEqual(pay,gate.parse_salary(text)[:2],text)
+    def test_pay_by_the_day_or_visit_is_not_by_the_hour(self):
+        for text in ("$100 - $150 per day","$45 - $65 a visit","$100-$150/shift","$90 - $120 USD per week"): self.assertEqual((None,None,None),gate.parse_salary(text),text)
+        self.assertEqual((41600,52000),gate.parse_salary("$20 - $25 day shift")[:2]); self.assertEqual((41600,52000),gate.parse_salary("$45 - $65 a visit, or $20 - $25 per hour")[:2])
+    def test_a_heading_or_a_day_shift_after_yearly_pay_takes_nothing_from_it(self):
+        for text,pay in (("Salary: $60,000 - $70,000\n\nA day in the life",(60000,70000)),("$60,000 - $70,000 / Day shift",(60000,70000)),("$22 - $28\nA Day in the Life",(45760,58240)),("$22 - $28 a day shift",(45760,58240))):
+            self.assertEqual(pay,gate.parse_salary(text)[:2],text)
+    def test_money_paid_once_is_not_the_pay(self):
+        self.assertEqual((70000,80000),gate.parse_salary("Sign-on bonus $5,000.00 - $16,000.00. Salary $70,000 - $80,000")[:2])
+        self.assertEqual((70000,80000),gate.parse_salary("Pay plus bonus: $70,000 - $80,000")[:2])
+    def test_one_k_for_both_ends(self):
+        for text,pay in (("$60-$80k",(60000,80000)),("$60 - $80K a year",(60000,80000)),("$5-$6k a month",(60000,72000)),("$60k-$80k",(60000,80000)),("$60,000 - $80k",(60000,80000))): self.assertEqual(pay,gate.parse_salary(text)[:2],text)
+        g = judge(description="Pay: $60-$80k."); self.assertEqual((60000,80000,"meets"),(g.low,g.high,g.lane))      # it was 124,800 to 80,000
     def test_families(self):
         for title,text,family in (("Seed Packer","","plants"),("Gardener","Turn the compost and do the pruning.","plants"),("Gardener","Turn the compost.","grounds"),("Helper","Set the window display and the price tags.","shop"),
             ("Helper","Pick paint colors.",None),("Distill Helper","",None),("Till Lead","","shop")): self.assertEqual(family,gate.job_family(title,text,S),title)

@@ -1,6 +1,6 @@
 # What is owed, owned and spent
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed.*
 
@@ -16,7 +16,7 @@
 
 **Exclusions.** The calculations are split by figure, because all of them would be too much to review at once. Left for FIN-03: bills, recurring charges, budget, runway, the ledger and history by month, missed payments, work trips, loan schedules, forecasts and suggestions. No screen, no route, no table. No real record or setting is read. The older app is not stopped, changed or replaced, and its files are not copied whole.
 
-1. SUM-1. The same answers. From one set of records Atlas gives the same accounts, cards, cash, card debt, loan balances, retirement estimate, net worth, spending by category, monthly spending check and attention items as the unmodified older code, to the cent and in the same order. finance/figures-cases.json holds made-up records with the older code's own answers. Example: 6,100.60 of cash, 310.86 of card debt and a loan of 4,600.00 make a net worth of 1,189.74. No difference is tolerated, not even one cent.
+1. SUM-1. The same answers. From one set of records Atlas gives the same accounts, cards, cash, card debt, loan balances, retirement estimate, net worth, spending by category, monthly spending check and attention items as the unmodified older code, to the cent and in the same order. finance/figures-cases.json holds made-up records with the older code's own answers. Example: 6,100.60 of cash, 310.86 of card debt and a loan of 4,600.00 make a net worth of 1,189.74. No difference is tolerated, not even one cent. One difference since 1 January 2027: a payment due on a day its month lacks is named as that month's last day, not as a day such as 2026-11-31.
 2. SUM-2. No fact about the owner is built in. Employer, reimbursement threshold, automatic work travel and every named merchant, bank, lender, card and airline come from a private file. finance/owner.sample.json shows its shape with made-up names, and Git ignores the real one. General words such as rent, grocery and hotel stay in the code. A setting the records already carry comes first.
 3. SUM-3. A missing setting is said, never filled in. A figure that needs it is null and Not known, with the settings it lacks by name. Example: without the merchant names there is no spending figure at all, but cash is still given. Leaving a list empty on purpose counts as an answer. A setting of the wrong kind is refused in plain words.
 4. SUM-4. Missing or old data never looks complete. Each figure has a list of doubts, and `complete` is true only when that list is empty. Doubts include a balance over three days old, without a date or not returned by the last update, an account without a balance or a type, another currency, an update that failed or is over two days old, a loan whose balance has no date, a payment that fits two loans, pending rows, a card that reports once a month, and records that start after the period does. No accounts or no transactions gives Not known, not zero.

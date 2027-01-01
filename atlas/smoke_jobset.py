@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The list notices by itself that a fetch has ended.
     all_jobs(page); page.evaluate("()=>{const f={...seek.data,running:true};hunt.data=null;drawHunt();takeFetch(f)}"); expect(comes(lambda:page.locator("#hunt .post").count(),4,10)==4,"VIEW-6 the list misses the end of a fetch"); job_settings(page,"Employers")
     # VIEW-1 and VIEW-2 on a desktop: side by side, and one press on another pick.
-    tab("Today").click(); expect(box.locator(".jobviews button").evaluate_all("l=>l.map(n=>n.firstChild.data)")==["Today","Applied","All jobs","Settings"],"VIEW-1 the tabs"); comes(picks.count,3)
+    tab("Today").click(); expect(box.locator(".jobviews button").evaluate_all("l=>l.map(n=>n.firstChild.data)")==["Today","Applied","All jobs","Resumes","Settings"],"VIEW-1 the tabs"); comes(picks.count,3)
     expect(pick.is_visible() and side.is_visible() and not press("All picks").is_visible() and picks.nth(0).get_attribute("aria-current")=="true","VIEW-2 side by side")
     high = page.evaluate("[...document.querySelectorAll('.jobbar button,.jobfacts dd')].reduce((n,x)=>Math.max(n,x.getBoundingClientRect().bottom),0)-document.querySelector('.jobviews').getBoundingClientRect().bottom"); expect(high<800,f"VIEW-3 the buttons and the comparison take {high} px")
     picks.nth(1).click(); expect(pick.locator(".picktitle").inner_text()=="Seed Packer 2" and active()=="pick title" and picks.nth(1).get_attribute("aria-current")=="true" and now()==["Today"],"VIEW-2 another pick: "+active()); every("today")

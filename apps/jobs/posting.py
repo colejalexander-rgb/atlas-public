@@ -329,7 +329,8 @@ def where(job,s):
         if minutes>c["max"]: return fit("local_reject",note+f"(over the {c['max']}-min cap)",minutes=minutes)
         bucket = "local_ideal" if minutes<=c["ideal"] else "local_ok" if minutes<=c["acceptable"] else "local_stretch"
         return fit(bucket,note+"(town estimate, verify site)",minutes=minutes,flags=["long commute"] if bucket=="local_stretch" else [])
-    if re.search(rf",\s*{home}\b|\b{state}\b",text):
+    # "OH" or "OH, United States" alone names the state, and no town.
+    if re.search(rf",\s*{home}\b|\b{state}\b|(?:^|[;|])\s*(?:USA?-)?{home}\s*(?:,\s*(?:USA?|United States)\s*)?(?:$|[;|])",text):
         town = home_town(text,home)
         if town and c["unlisted_is_far"]: return fit("local_reject",f"in {town}, {home}: not on your commute list, so likely over {c['max']} min")
         return fit("commute_unverified",f"in {state}, commute unknown: check the actual site",flags=["commute unverified"])

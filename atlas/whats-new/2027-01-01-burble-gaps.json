@@ -1,0 +1,1 @@
+{"title": "Burble no longer fills in missing weather", "text": "When a forecast lacks the wind, rain chance, cloud or visibility, an opened drop zone now says not known there. Before, it showed a calm value such as 5 kt, 0% or over 10 miles."}

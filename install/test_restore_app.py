@@ -24,7 +24,7 @@ class OneApp(unittest.TestCase):
         with closing(sqlite3.connect(self.live)) as c, c: c.execute(f"INSERT INTO {table} VALUES(?)",(f"{PRIVATE} {text}",))
     def held(self,table,path=None):
         with closing(sqlite3.connect(path or self.live)) as c: return [x.removeprefix(PRIVATE+" ") for x, in c.execute(f"SELECT x FROM {table} ORDER BY rowid")]
-    def call(self,*args,**kw):
+    def call(self,*args,wait=None,**kw):
         """What Docker would do."""
         self.calls.append(args)
         if args[0]=="ps": return b"id\n" if self.up else b""

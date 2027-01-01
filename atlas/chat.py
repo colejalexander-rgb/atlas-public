@@ -31,6 +31,7 @@ def tables(c):
     # state: done, or for an answer also writing, stopped, failed and interrupted. why says what happened.
     c.execute("""CREATE TABLE IF NOT EXISTS chat_messages(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, chat TEXT NOT NULL, role TEXT NOT NULL,
         text TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL, why TEXT, at REAL NOT NULL, ended REAL, tokens_in INTEGER, tokens_out INTEGER)""")
+    c.execute("CREATE INDEX IF NOT EXISTS messages_of_chat ON chat_messages(chat)")      # without it the list of chats read every message once for each chat
 def on(): return setting("CHAT").lower()=="on"
 def enabled(): return on() or fail(404,"The chat is off")
 def sweep():

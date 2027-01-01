@@ -196,6 +196,8 @@ class Worker(unittest.TestCase):
         """One job of its own on the same repository: how it ended and what Atlas keeps of it."""
         self.id = f"{self.id_()[-30:]}-{self.n}".strip("_").replace("_","-"); self.api("tasks",id=self.id,title="x"); self.start(*(["sh","-c",work] if isinstance(work,str) else work),test=list(test))
         a, = self.attempts(); return a,self.api(f"tasks/{self.id}/attempts/1/result")
+    def test_an_id_that_git_takes_for_no_name_still_runs(self):
+        for n,id in enumerate((f"v{self.n}..2",f".h{self.n}","...")): self.id = id; self.api("tasks",id=id,title="x"); self.start("sh","-c","echo x > new",test=["true"]); a, = self.attempts(); self.assertEqual(a["outcome"],"passed"); self.assertEqual(len(self.git("branch","--list","atlas/*").splitlines()),n+1)
     PLANTED = """import py_compile,pathlib,sys
 here = pathlib.Path('followup.py'); bad = here.read_text(); here.write_text(sys.argv[1]); py_compile.compile('followup.py',invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
 here.write_text(bad+'# touched\\n'); open('.gitignore','w').write('__pycache__/\\n')"""

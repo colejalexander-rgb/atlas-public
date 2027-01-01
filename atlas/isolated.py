@@ -395,11 +395,14 @@ def set_aside(folder,fresh):
     mark = Path(folder)/("worker-"+secrets.token_hex(16)); mark.write_text(f"{os.getpid()} {birth(os.getpid())}")
     for left in list(Path(folder).iterdir()):
         if left not in (fresh,mark): left.rename(left.with_name("left-"+secrets.token_hex(16)))
+def branch_of(task,attempt):
+    """Where a try's commit stays. Git allows no name with a dot in front or two in a row, and Atlas allows such an ID."""
+    return f"atlas/{re.sub(r'^[.]|(?<=[.])[.]','%2E',task)}-{attempt}"
 def work(a,token,repo,lease,folder):
     tree,attempt = Path(folder)/"tree",lease.claim["attempt"]
     (Path(folder)/"worker").write_text(f"{os.getpid()} {birth(os.getpid())}")
     base = git(repo,"rev-parse","HEAD").strip()
-    branch = f"atlas/{a.task}-{attempt}"; git(repo,"worktree","add","-q","-B",branch,str(tree),base)
+    branch = branch_of(a.task,attempt); git(repo,"worktree","add","-q","-B",branch,str(tree),base)
     try:
         try: given = post(a.base,token,f"leases/{lease.claim['lease_id']}/inputs",None,max(0,lease.left()))
         except urllib.error.HTTPError as e: raise Ended("Atlas ended this run" if e.code<500 else f"Atlas is in trouble: {e.code}") from None

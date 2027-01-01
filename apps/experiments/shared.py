@@ -94,7 +94,7 @@ def verdict(experiment,records,today):
     out = dict(done=len(done),passes=len(good),minutes=minutes,spent=spent,left_out=len(records)-len(mine),hourly=None)
     if target:
         hours = minutes+sum(r.get("later",0) for r in good if whole(r.get("later",0),0))
-        out["hourly"] = sum(r["left"] for r in good)*60//hours if hours else 0
+        out["hourly"] = sum(r["left"] for r in good)*60//max(hours,1)      # no time at all counts as a minute: money made in none is not $0 an hour
     def say(answer,why):
         if out["left_out"]: why += f". {out['left_out']} made under other rules left out"
         return dict(out,answer=answer,why=why)

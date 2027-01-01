@@ -309,6 +309,10 @@ class Volume(unittest.TestCase):
         self.assertEqual({"t":1},json.loads(self.go(u.FREEZE,"1"))); self.put("new"); self.go(u.THAW,"1"); self.go(u.THAW,"1")
         self.assertEqual(["old"],self.rows("atlas.db")); self.assertEqual(["old","new"],self.rows("failed-update-1-1.db")); self.assertEqual(1,len(list(self.state.glob("failed-*"))))
         self.put("newer"); self.go(u.THAW,"1"); self.assertEqual((["old"],["old","newer"]),(self.rows("atlas.db"),self.rows("failed-update-1-2.db")))
+    def test_a_copy_that_fails_leaves_no_half_file(self):
+        (self.state/"atlas.db").write_bytes(b"SQLite format 3\0"+b"damaged"*600)
+        with self.assertRaises(subprocess.CalledProcessError): self.go(u.FREEZE,"1")
+        self.assertEqual(["atlas.db"],sorted(p.name for p in self.state.iterdir()))
     def test_the_last_five_are_kept(self):
         for i in range(7): self.go(u.FREEZE,str(i))
         self.assertEqual([f"before-update-{i}.db" for i in range(2,7)],sorted(p.name for p in self.state.glob("before-*")))
@@ -327,6 +331,13 @@ class Trial(unittest.TestCase):
                 self.assertEqual(dict(shape=False,tables=[]),(a := u.Atlas(u.Code(here),"atlas","http://127.0.0.1:1")).trial(f.name,a.settings()))
             (args,env), = ran; self.assertEqual(names,[args[i+1] for i,x in enumerate(args) if x=="-e"]); self.assertLess(args.index("none"),args.index("atlas-atlas:next"))
             self.assertEqual({n:set_up[n] for n in names},{k:v for k,v in env.items() if k.startswith("ATLAS")}); self.assertNotIn("made-up.example.ts.net"," ".join(args))
+
+    def test_a_step_that_reads_the_whole_database_may_take_long(self):
+        waits = []
+        def command(args,wait=300,**kw): waits.append(wait); return "{}"
+        with tempfile.NamedTemporaryFile() as f, patch.object(u,"command",command), patch.object(desktop_backup,"docker",lambda:"docker"):
+            a = u.Atlas(u.Code(here),"atlas","http://127.0.0.1:1"); a.trial(f.name,{}); a.volume_run(u.FREEZE,"x"); a.look()
+        self.assertEqual([desktop_backup.DATA_WAIT]*3,waits)
 
 def compose_here():
     try: return bool(shutil.which("docker")) and subprocess.run(["docker","compose","version"],capture_output=True,timeout=60).returncode==0
