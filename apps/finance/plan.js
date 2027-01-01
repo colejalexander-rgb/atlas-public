@@ -143,7 +143,7 @@
       const classification = older.classifyTransaction(transaction, settings).classification;
       if (classification !== "expense" && classification !== "debt_payment") continue;
       const key = merchantKey(transaction);
-      if (!key || dismissed.has(key)) continue;
+      if (!key || dismissed.has(key.trim())) continue;   // cut at 120 characters it can end in a space, and a stored one never does
       const group = groups.get(key) || [];
       group.push({
         key,
