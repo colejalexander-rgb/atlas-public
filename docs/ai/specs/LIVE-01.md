@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: planned. A first part is on a branch and nothing of it is merged or installed.*
+*State: planned. Waits for the rest of step 1, a second reader and an install on the server.*
 
 ## LIVE-01 v1
 
