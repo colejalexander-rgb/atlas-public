@@ -1,0 +1,11 @@
+/* A computer on Status (MON-01). One series per graph, in the accent; mint, amber and red stay for states. */
+.host.monitor{background:none;border:0;padding:0;margin:8px 0}.monitor-head p{margin:2px 0 8px}#hosts>.spans{flex-wrap:wrap;justify-content:flex-end;margin:10px 0 0}#hosts>.spans,#hosts>.host.monitor{grid-column:1/-1}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tiles .tile{background:var(--sheet);min-width:0}.tiles small{display:block;overflow-wrap:anywhere}
+.plot svg{display:block;width:100%;height:64px;margin-top:6px;touch-action:pan-y}.plot svg *{vector-effect:non-scaling-stroke}.plot-base{stroke:var(--line)}.plot-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}.plot-dot{stroke-width:4}.plot-wash{fill:var(--accent);opacity:.1}.plot-mark{stroke:var(--soft)}.plot-axis{display:flex;justify-content:space-between}.plot-axis small{font-size:11px}
+.panel{background:var(--sheet);border:1px solid var(--line);border-radius:var(--panel);padding:12px 14px;margin-top:10px;min-width:0}.panel .row{flex-wrap:wrap;gap:2px 12px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:start}
+.uptime{display:flex;gap:2px;height:28px;margin-top:10px;align-items:flex-end}.uptime i{flex:1;height:100%;border-radius:2px;background:var(--ok)}.uptime i.part{background:var(--warn);height:70%}.uptime i.none{background:var(--line);height:4px}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;background:var(--accent)}
+.lines{margin:6px 0 0}.lines>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.lines dt{color:var(--soft);min-width:0;overflow-wrap:anywhere}.lines dd{margin:0;text-align:right;font-weight:500;min-width:0;overflow-wrap:anywhere}.lines dd.bad{color:var(--bad)}.lines dd.bad::before{content:"▲ "}
+.uptime i,.meter i{forced-color-adjust:none}
+@media(max-width:899px){.tiles{grid-template-columns:1fr 1fr}.panels{grid-template-columns:1fr}}

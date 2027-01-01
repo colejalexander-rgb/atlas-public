@@ -11,7 +11,7 @@ def open_row(page,name):
 
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     errors = []; page = b.new_page(); page.on("pageerror",lambda e:errors.append(str(e))); sign_in(page,url)
-    section(page,"Services"); page.get_by_text("No service is listed yet.").wait_for()
+    section(page,"Status"); page.get_by_text("No service is listed yet.").wait_for()
     page.get_by_text("Add sample services").click(); page.get_by_role("heading",name="Sample GigCheck").wait_for()
     # Closed rows already say what matters, with trouble first in each group.
     names = page.locator(".service h3").all_inner_texts(); expect(names[0].startswith("Sample Finance"),f"a stopped service is not first: {names}")
@@ -45,13 +45,13 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The list alone fails, then all of Atlas does.
     page.route("**/v1/services",lambda r:r.abort()); page.click("#connect"); page.get_by_text("The list is unavailable.",exact=False).wait_for()
     expect("running" not in text(page),"an old state stays when the list fails"); section(page,"Work"); page.get_by_text("Create sample task").wait_for(); page.unroute("**/v1/services")
-    section(page,"Services"); page.get_by_role("heading",name="Site").wait_for()
+    section(page,"Status"); page.get_by_role("heading",name="Site").wait_for()
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); page.get_by_text("Atlas cannot be reached",exact=False).first.wait_for(); expect("running" not in text(page),"an old state stays while offline")
     page.unroute("**/v1/**"); page.evaluate("checkStatus()"); page.get_by_role("heading",name="Site").wait_for()
     page.get_by_text("Remove sample services").click(); page.get_by_text("Add sample services").wait_for(); expect("GigCheck" not in text(page) and "Site" in text(page),"removing the samples")
     # A sign-in that can only read sees the list and no buttons that change it.
     q = urllib.request.Request(url+"/v1/identities",data=json.dumps(dict(request_id="i",name="phone",scopes=["read"])).encode(),headers={"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"})
-    phone = b.new_page(); sign_in(phone,url,json.load(urllib.request.urlopen(q))["token"]); section(phone,"Services"); phone.get_by_role("heading",name="Site").wait_for()
+    phone = b.new_page(); sign_in(phone,url,json.load(urllib.request.urlopen(q))["token"]); section(phone,"Status"); phone.get_by_role("heading",name="Site").wait_for()
     expect(not any(w in text(phone) for w in ("Retire","Add or change","sample services")),"a read-only sign-in is offered owner buttons")
     # Made-up readings for what the samples do not hold: an unhealthy service, unknown opens beside none, and a group from somewhere else.
     week = lambda **k: dict(dict(checks=9,up_pct=100,hours_seen=9,hours_expected=9,opens=0,errors=0,memory_mb=1,storage_mb=1),**k)
@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # The check every 30 seconds leaves the page and the keyboard alone.
     open_row(page,"zz-stopped"); page.evaluate("scrollTo(0,600)"); at = page.evaluate("scrollY"); page.evaluate("loadServices()"); page.wait_for_timeout(300); expect(at>0 and page.evaluate("scrollY")==at,"a refresh scrolls the page")
     row(page,"zz-stopped").locator("summary").focus(); page.evaluate("window.wait=loadServices(),document.querySelector('#theme').focus(),window.wait"); expect(page.evaluate("document.activeElement.id")=="theme","a refresh takes the keyboard back")
-    page.click("#disconnect"); page.fill("#token",TOKEN); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for(); section(page,"Services"); row(page,"zz-stopped").wait_for(); expect(row(page,"zz-stopped").get_attribute("open") is None,"an open row survives signing out")
+    page.click("#disconnect"); page.fill("#token",TOKEN); page.click("#connect"); page.get_by_text("Signed in to Atlas").wait_for(); section(page,"Status"); row(page,"zz-stopped").wait_for(); expect(row(page,"zz-stopped").get_attribute("open") is None,"an open row survives signing out")
     page.click("#disconnect"); expect(text(page)=="","something stays after disconnect"); expect(not errors,str(errors))
 if problems: print("\n".join(problems)); sys.exit(f"{len(problems)} problems")
 print("The Services section passed at 4 widths and in every state")

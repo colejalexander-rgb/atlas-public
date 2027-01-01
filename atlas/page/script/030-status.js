@@ -34,27 +34,14 @@ function showStatus(s,problem,device){
  }
  for(const w of wrong)box.append(el('p','Alert: '+w))
  if(missing.length)box.append(el('p','Unknown: No current desktop reading for '+missing.join(', ')))
- const cards=problem||!s?[]:s.sources.map(h=>{
-  const card=el('div',''),facts=el('dl','')
-  card.className='host';facts.className='facts'
-  const up=h.uptime_s==null?null:h.uptime_s<172800?many(Math.floor(h.uptime_s/3600),'hour'):many(Math.floor(h.uptime_s/86400),'day')
-  for(const [k,v] of [['Host',h.feed==='paused'?'paused':h.planned?h.condition+' (planned)':h.condition],['Last contact',ago(h.last_contact)],
-    ['Backup age',h.backup.status==='off'?'not set up':h.backup.age_hours==null?'unknown':many(h.backup.age_hours,'hour')+(h.backup.status==='healthy'?'':' ('+h.backup.status+')')],
-    ['Restore test',h.backup.status==='off'?'not set up':h.backup.restore_verified?'passed'+(h.backup.restore_at?' '+new Date(h.backup.restore_at).toLocaleDateString():''):'not verified'],
-    ['CPU',orUnknown(h.cpu_pct,'%')],['Memory',orUnknown(h.memory_pct,'%')],['Disk',orUnknown(h.disk_pct,'%')],
-    ['Temperature',orUnknown(h.temp_c,' °C')],['Uptime',orUnknown(up)],...h.services.map(x=>[x.name,x.state])]){
-   const pair=el('div','');pair.append(el('dt',k),el('dd',v));facts.append(pair)
-  }
-  card.append(el('h2',h.id+(h.simulated?' · sample data':'')),facts)
-  return card
- })
- if(!problem&&device&&device.power)cards.push(desktopCard(device))
+ const sources=problem||!s?[]:s.sources
+ const draw=()=>{const cards=sources.map(h=>Object.assign(monitorCard(h),{monitorId:h.id}));if(!problem&&device&&device.power)cards.push(desktopCard(device));drawHosts(cards)}
+ hostsDrawn={sources,draw};draw();loadMonitor()
  // An open app shows this as one word in its bar.
  const chip=$('#state-open');chip.className=state;$('#state-now').textContent=headline[state]==='All reporting and healthy'?'Healthy':headline[state];chip.title=[...box.children].map(n=>n.textContent).join('\n')
  // Screen readers are told of every change here, so it is only drawn again when it says something else.
  const said=JSON.stringify([state,...[...box.children].map(n=>n.textContent)])
  if(statusBox.said!==said){statusBox.said=said;statusBox.replaceChildren(box)}
- $('#hosts').replaceChildren(...cards)
 }
 const reading=r=>r.value+(r.stale?' (last reading too old)':'')+(r.observed_at&&!r.stale&&r.value!=='unknown'?' at '+new Date(r.observed_at).toLocaleTimeString():'')
 function powerLine(p){
@@ -100,7 +87,7 @@ let checks=0
 async function checkStatus(){
  if(!credential||!overview||document.hidden)return
  const current=session,mine=++checks,old=()=>current!==session||mine!==checks
- try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();loadUpdates();loadSent();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Services')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Services')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
+ try{const data=await api('overview',undefined,false,10);if(old())return;crew.tasks=data.tasks||[];daySeen(data);if(tab==='Development')loadFeatures();loadUpdates();loadSent();if(data.practice!==overview.practice){await refresh();return}if(offered(data)!==offered(overview)){Object.assign(overview,{practice:data.practice,sections:data.sections,apps:data.apps});layOut(overview);showTab(tab);offerApps?.();mendHead()}if(/^Not updated/.test(wm.textContent))wm.textContent='Atlas answers again';failed='';moved=workNow(data)!==workNow(overview);drawOld();showStatus(data.status,null,shownDevice(data));showControls(data);showNotices(data);showLive(data);if(data.fuel)showFuel(data.fuel,data.costs||[],data.identity.scopes.includes('owner'));if(tab!=='Status')servicesBox.replaceChildren();if(tab!=='Agents')lostAgents();if(tab==='Development'||tab==='Work')await loadChanges();else dropChanges();if(tab==='Today')await loadToday();if(tab==='Status')await loadServices();if(tab==='Agents')await loadAgents();if(dock.open)await loadDock()}
  catch(e){if(!old())notCurrent(e)}
 }
 // A worker's diff and log are untrusted, so they are only ever shown as text. A character that cannot be seen, or that turns the

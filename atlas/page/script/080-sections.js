@@ -1,5 +1,5 @@
 // One section shows at a time. Status, the stop switch and approvals stay above all of them.
-const tabs=['Today','Apps','Development','Agents','Status','Services','Work','Usage','Home','Network','Records','Settings'],EVERY=[...tabs]
+const tabs=['Today','Apps','Development','Agents','Status','Work','Usage','Home','Network','Records','Settings'],EVERY=[...tabs]
 // The ones a phone keeps along the bottom. The rest wait behind More.
 const main=['Today','Apps','Development','Agents']
 const offered=d=>JSON.stringify([d.practice,d.sections,d.apps])
@@ -9,7 +9,7 @@ function layOut(d){
  document.body.classList.toggle('bare',bare)
  if(bare)plainSignIn()
  tabs.splice(0,tabs.length,...(d.sections||EVERY))
- main.splice(0,main.length,...['Today','Apps','Development','Agents','Status','Services'].filter(t=>tabs.includes(t)).slice(0,4))
+ main.splice(0,main.length,...['Today','Apps','Development','Agents','Status'].filter(t=>tabs.includes(t)).slice(0,4))
  offerChat()
  $('#keys-ten').hidden=tabs.length<10;$('#keys-shown').hidden=tabs.length>9
  if(!tabs.includes(tab))tab=tabs[0]
@@ -54,7 +54,7 @@ function showTab(name){
  if(bare&&overview)showTag()
  if(tab==='Today')turnMesh()
  been()
- return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():eat.shown?loadFood():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Services'?loadServices():tab==='Agents'?loadAgents():tab==='Chat'?loadChat():tab==='Settings'?drawSettings():null
+ return tab==='Today'?back&&daily.data?(drawToday(),checkStatus()):loadToday():tab==='Apps'?!appsLoaded?loadApps():gig.shown?loadGig():eat.shown?loadFood():income.shown?loadIncome():hunt.shown?Promise.all([loadFetch(),loadHunt(),loadJobs(),loadOwner()]):fin.shown?againFin():bur.shown?loadBur(true):null:tab==='Development'?Promise.all([loadChanges(),loadFeatures()]):tab==='Work'?loadChanges():tab==='Status'?Promise.all([loadServices(),loadMonitor()]):tab==='Agents'?loadAgents():tab==='Chat'?loadChat():tab==='Settings'?drawSettings():null
 }
 // Where the owner is. An open app has one bar above it and the rest of the window to itself (FRAME-01).
 // What the bar leaves out is one press away and lies over the app: Atlas's sections, the other apps, and the lines behind the state. One at a time.
