@@ -28,6 +28,7 @@ with tempfile.TemporaryDirectory() as d:
         with c: c.execute("UPDATE app_notes SET mark='0000000000000000'")
         c.close(); page.evaluate("loadNotes()"); told("Unchecked: the file changed since"); expect(comes(lambda:"(1 unchecked)" in box.get_by_label("App").inner_text(),True),"the app does not say one is unchecked")
         press(f"Statement {n} is still right"); expect(comes(lambda:notes()[0]["state"],"checked")=="checked","not checked")
+        box.get_by_text("Unchecked: the file changed",exact=False).wait_for(state="hidden")      # the row is drawn anew, which shuts its form
         part(f"Change statement {n}"); box.get_by_label("Statement",exact=True).fill("The list is read newest first"); press(f"Save statement {n}"); told("The list is read newest first")
         for width,theme in looks(page,(320,390,768,1440)):
             page.wait_for_timeout(60); expect(not sideways(page),f"{width} {theme} scrolls sideways")
