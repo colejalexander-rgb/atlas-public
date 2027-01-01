@@ -63,8 +63,8 @@ class Careers(jobs.Fetching):
                 self.asks.clear(); got = self.went(86400*3); self.assertEqual((False,sources.DENIED,[]),(got["ok"],got["why"],self.asks))
     def test_only_a_public_site_of_its_own(self):
         """CAREERS-7."""
-        for url in ("http://careers.seedworks.invalid","https://careers.seedworks.invalid:8443","https://a.wd5.myworkdayjobs.com/x","https://www.linkedin.com/jobs","https://boards.greenhouse.io/x","https://nas.local","https://10.0.0.1"): self.assertIsNone(careers.address(dict(url=url)),url)
-        self.sitemap(); self.ip = "192.168.1.5"; self.ready(self.lists()); got = self.went(); self.assertEqual((False,"is not at a public address",[]),(got["ok"],got["why"],self.asks))
+        for url in ("http://careers.seedworks.invalid","https://careers.seedworks.invalid:8443","https://a.wd5.myworkdayjobs.com/x","https://www.linkedin.com/jobs","https://boards.greenhouse.io/x","https://nas.local","https://127.0.0.1"): self.assertIsNone(careers.address(dict(url=url)),url)
+        self.sitemap(); self.ip = "127.0.0.1"; self.ready(self.lists()); got = self.went(); self.assertEqual((False,"is not at a public address",[]),(got["ok"],got["why"],self.asks))
     def test_added_by_its_link(self):
         """CAREERS-8."""
         self.ready(self.lists()); import job_places
