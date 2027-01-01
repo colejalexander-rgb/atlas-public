@@ -5,10 +5,12 @@ It only reads what job_store.py keeps and stores nothing, so what it leaves out 
 import json
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 from fastapi import APIRouter, Header, Query
-import core, job_decisions, job_list, job_store
+import core, job_decisions, job_industry, job_list, job_store
 from adapters.jobsearch import gate
 from core import authenticate, fail, store
+from job_list import paid, yearly
 from job_records import Moment
 from job_store import SENT, lead, words_of
 
@@ -21,11 +23,6 @@ def when(text):
     try: found = datetime.fromisoformat(text)
     except (TypeError,ValueError): return None
     return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
-def yearly(low,high):
-    """The most a job pays in a year, or None. The older app keeps small figures as pay by the hour."""
-    most = max(low or 0,high or 0)
-    return None if not most else most*2080 if most<300 else most
-def paid(r): return yearly(r["sal_min"],r["sal_max"]) or yearly(r["salary_min"],r["salary_max"]) or yearly(r["hourly_min"],r["hourly_max"])
 FACTS = """SELECT p.id,p.location,p.salary_min,p.salary_max,r.sal_min,r.sal_max,r.senior,r.family,r.yoe,r.work_mode,r.bucket,r.commute_min,r.kw_hits,r.kw_missing,l.hourly_min,l.hourly_max,l.commute_min near_min
  FROM job_postings p LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id"""
 def facts(c):
@@ -85,7 +82,7 @@ def sift(c,every,known,own):
         if not worth(p): continue
         if why := beyond(p,known[p["id"]],own) or against(known[p["id"]]): left.append((p,why))
         else: found.append(p)
-    found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); found.sort(key=lambda p:(not p["local"],p["verdict"]=="apply",p["rank"]),reverse=True)      # local jobs last (JOB-22)
+    found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True); job_list.arrange(found,"best")      # as All jobs does: local jobs last (JOB-22)
     return found,left
 def candidates(c,every,known,own):
     """(the postings to decide about, how many each reason leaves out)."""
@@ -142,7 +139,7 @@ def own_day(day,since):
     """Refuse a day that cannot be today where the owner is."""
     if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
 @router.get("/day")
-def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=Query(PAGE,ge=1,le=1000),authorization:str|None=Header(None)):
+def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=Query(PAGE,ge=1,le=1000),sort:Literal[job_list.SORTS]="best",role:int=Query(0,ge=0,le=1000),industry:int=Query(0,ge=0,le=len(job_industry.CHOICES)),authorization:str|None=Header(None)):
     """day is the owner's own date and since the moment it began, because Atlas does not know where the owner is.
     start and size name a part of the one list (JOB-27). A later part comes without the rest of the page."""
     with store(False) as c:
@@ -150,7 +147,9 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         own_day(day,since)
         every,known = job_list.shown(c),facts(c)
         _,own,problem = job_store.saved(c); own = own or {}
-        found,left = candidates(c,every,known,own); 
+        found,left = candidates(c,every,known,own); worth_ = len(found); names = job_list.role_names(own)
+        found = job_list.of_industry(c,job_list.of_role(found,names,min(role,len(names)+1)),industry)
+        if sort!="best": job_list.arrange(found,sort)      # "best" is the order sift() made
         part,marks = job_list.part_of(found,start,size); picks,hiding = [],job_decisions.hidings(c)
         for p in part:
             r = known[p["id"]]
@@ -160,7 +159,7 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         decided = decided_since(c,since); applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])
         last = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),decided=decided,picks=picks,waiting=len(found),**marks,left_out=left,problem=problem,
+        return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),unfiltered=worth_,**marks,left_out=left,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
-            way=dict(found=len(every),worth=len(found)+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
+            way=dict(found=len(every),worth=worth_+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
             steps=steps([a for a in applied if a["open"]]+saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))

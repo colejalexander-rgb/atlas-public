@@ -3,13 +3,14 @@
 It only reads. What the page asks for and how it is sorted and filtered is in job_search.py.
 """
 import hashlib, json, re
+import job_industry
 from adapters.jobsearch.posting import company_key
 from core import fail
 from job_store import SENT, about, gone, rows, words_of
 
 UNCOMPARED = "not compared with a resume, so closeness, experience gaps and missing skills are left out"
 SHOWN = """SELECT p.id,p.title,p.company,p.location,p.salary_text,p.salary_min,p.salary_max,p.first_seen,p.last_seen,p.active,p.link_status,p.duplicate_of,CASE WHEN o1.dedupe_key<>'' AND o1.dedupe_key NOT LIKE '|%' THEN o1.dedupe_key ELSE coalesce(o1.id,p.id) END job,d.status,d.updated_at,
- r.passed kept,r.rank,r.sal_min,r.sal_max,r.sal_source,r.scored_at,r.ai_scored_at,r.ai_verdict,r.rule_verdict,r.rule_components IS NOT NULL ruled,r.ai_fit IS NOT NULL AND r.components IS NOT NULL ai,f.added=1 own,o.at yours,
+ r.passed kept,r.rank,r.sal_min,r.sal_max,r.sal_source,r.scored_at,r.ai_scored_at,r.ai_verdict,r.rule_verdict,r.rule_components IS NOT NULL ruled,r.ai_fit IS NOT NULL AND r.components IS NOT NULL ai,f.added=1 own,o.at yours,r.rule_components LIKE '%"scale"%' hire,r.work_mode mode,r.commute_min drive,l.commute_min near_drive,r.family,l.kind,
  l.passed near,l.score,l.hourly_min,l.hourly_max,l.pay_source,l.scored_at near_at,s.absent
  FROM job_postings p LEFT JOIN job_postings o1 ON o1.id=coalesce(p.duplicate_of,p.id) LEFT JOIN job_decisions d ON d.id=p.id LEFT JOIN job_ratings r ON r.id=p.id LEFT JOIN job_locals l ON l.id=p.id LEFT JOIN job_fetched f ON f.id=p.id LEFT JOIN job_signs s ON s.id=p.id LEFT JOIN job_own o ON o.id=p.id AND o.seen=0"""
 PER_YEAR = {2080:"hourly",260:"daily",52:"weekly",26:"two-weekly",12:"monthly"}   # how the older app makes pay yearly
@@ -35,6 +36,31 @@ def pay(p):
     if max(low or 0,high or 0)<300: return span(low,high," an hour"),wording   # too little for a year
     made = worked_from(low,high,wording)
     return span(low,high," a year")+(f", worked out from {made} pay" if made else ""),wording
+def yearly(low,high):
+    """The most a job pays in a year, or None. The older app keeps small figures as pay by the hour."""
+    most = max(low or 0,high or 0)
+    return None if not most else most*2080 if most<300 else most
+def paid(r): return yearly(r["sal_min"],r["sal_max"]) or yearly(r["salary_min"],r["salary_max"]) or yearly(r["hourly_min"],r["hourly_max"])
+SORTS = ("best","pay","drive","newest")
+def arrange(found,sort):
+    """The list in the order that was asked for (JOB-30). It is sorted where it stands, and what comes out equal stays as it was."""
+    if sort=="newest": found.sort(key=lambda p:p["first_seen"],reverse=True)
+    elif sort=="pay": found.sort(key=lambda p:-(paid(p) or 0))
+    elif sort=="drive": found.sort(key=lambda p:0 if p["mode"]=="remote" else 10**9 if p["drive"] is None else p["drive"])
+    else: found.sort(key=lambda p:(p["rank"] is None,bool(p["local"]),p["verdict"]=="skip",-(p["rank"] or 0)))      # long shots after the rest, then local jobs, then what has no score
+def role_names(settings):
+    """The types of role to choose from: the title families, then the kinds of local job."""
+    return [*settings["titles"]["families"],*("local:"+k for k in settings.get("local",{}).get("kinds",{}))] if settings else []
+def role_words(names): return [("Local: " if n.startswith("local:") else "")+n.removeprefix("local:").replace("_"," ") for n in names]+["Other"] if names else []
+def of_industry(c,found,n):
+    """The jobs of one industry: n counts from 1 in job_industry.CHOICES. 0 is all. A number, as for the type of role."""
+    if not n: return found
+    known,want = job_industry.guesses(c,[p["id"] for p in found]),job_industry.CHOICES[n-1]
+    return [p for p in found if known[p["id"]]==want]
+def of_role(found,names,n):
+    """The jobs of one type: n counts from 1, and one past the named ones is the rest. 0 is all. A number, so that no address holds a name."""
+    if not n or not names: return found
+    return [p for p in found if (p["role"]==names[n-1] if n<=len(names) else p["role"] not in names)]
 RAW = ("ai_scored_at","scored_at","salary_text","salary_min","salary_max","sal_min","sal_max","sal_source","hourly_min","hourly_max","pay_source")
 def shown(c,only=None):
     """Every posting as the list needs it, with the owner's status and the one rating that counts. only: just these IDs, which must be all postings of a job.
@@ -63,8 +89,12 @@ def shown(c,only=None):
         # The older app's local list has its own rating, for a posting that its first list did not keep.
         near,kept = p.pop("near"),p.pop("kept"); p["local"],p["dropped"] = bool(near and not kept),kept==0 and not near
         ai,ruled,own,by_ai,by_rule,near_at,score = (p.pop(k) for k in ("ai","ruled","own","ai_verdict","rule_verdict","near_at","score"))
-        if p["local"]: p.update(by="atlas" if own else "local",verdict=None,rank=score,rated=near_at)
+        hire,near_drive,family,kind = (p.pop(k) for k in ("hire","near_drive","family","kind"))
+        p["role"] = "local:"+(kind or "") if p["local"] else family
+        if p["local"]: p.update(by="atlas" if own else "local",verdict=None,rank=score,rated=near_at,mode=None,drive=near_drive)
+        elif hire: p.update(by="atlas",verdict=by_rule,rated=p["scored_at"])
         else: p.update(by="ai" if ai else ("atlas" if own else "rules") if ruled else None,verdict=by_ai if ai else by_rule if ruled else None,rated=ai and p["ai_scored_at"] or p["scored_at"])
+        p["old"] = not p["local"] and not hire and p["rank"] is not None      # rated before a score meant the chance of being hired (JOB-30)
         if p["dropped"]: p.update(verdict=None,rank=None)   # what is left of its rating says nothing
         p["gone"] = gone(p)      # absent stays beside it: the date of the copy that lacked it, or None
     stand_ins(found)
@@ -116,8 +146,9 @@ def stand_ins(found):
 def reasons(c,p):
     """A posting as the page gets it: its pay, and why, why not, what is missing and other remarks from the rating that is shown."""
     p["pay"],p["posted_pay"] = pay(p)
+    p["industry"] = job_industry.guesses(c,[p["id"]])[p["id"]]      # a guess, see job_industry.py
     for name in RAW: del p[name]
-    p.update(summary=None,why=[],why_not=[],gaps=[],flags=[])
+    p.update(summary=None,why=[],why_not=[],gaps=[],flags=[],noted=[])
     if p["local"]:
         signals,flags = c.execute("SELECT signals,reasons FROM job_locals WHERE id=?",(p["id"],)).fetchone()
         p.update(why=words_of(signals),flags=words_of(flags))
@@ -126,7 +157,13 @@ def reasons(c,p):
         if p["by"]=="atlas" and row[6] is None: p["flags"].append(UNCOMPARED)      # Atlas holds no words of a resume
         # A label of the pay settings at the fetch would say the opposite of a rating made with today's.
         if p["by"]=="atlas" and "pay meets your target" in p["why"]: p["flags"] = [f for f in p["flags"] if not f.startswith("compromise pay")]
+    if not p["local"] and p["by"]!="ai" and not p["dropped"]: p["noted"] = noted(c,p["id"])
     return p
+PAY_LINE = re.compile(r"\$\s?\d|\b(?:pay|paid|salary|salaries|compensation|wages?|hourly|per (?:hour|year)|\d{2,3}k)\b|/\s?(?:hr|hour|yr|year)\b",re.I)
+def noted(c,id):
+    """What the older app's AI had noted as missing or against, without what it said about pay (JOB-30). Nothing counts it."""
+    row = c.execute("SELECT gaps,why_not FROM job_ratings WHERE id=?",(id,)).fetchone()
+    return list(dict.fromkeys(line for text in row or () for line in words_of(text) if isinstance(line,str) and not PAY_LINE.search(line)))
 def is_weak(p): return p["status"]=="none" and (p["verdict"]=="skip" or p["dropped"])
 def undecided(p): return p["status"] in ("none","hidden")
 def set_aside(p):

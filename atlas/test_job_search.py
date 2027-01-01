@@ -146,7 +146,7 @@ class Kept(ApiCase):
         self.assertEqual(dict(interview=1,applied=2,hidden=1,passed=1,none=2),d["statuses"]); self.assertEqual((7,T3,T3),(d["held"],d["newest"],d["as_of"]))
         self.assertEqual((f"{4:012x}",None),(row[5]["decided_on"],row[4]["decided_on"]),"A decision about a repeat is about the same job")
         self.assertEqual([("rules","maybe",["near"],T2),("ai","apply",[],T3),("local",None,["starts soon"],T2),(None,None,[],None)],[(r["by"],r["verdict"],r["why"],r["rated"]) for r in (row[1],row[2],row[7],row[3])])
-        self.assertEqual(([2,7,1,5],[5,2]),(ids()[:4],ids(order="newest")[:2]))
+        self.assertEqual(([2,1,7,5],[5,2]),(ids()[:4],ids(order="newest")[:2]))
         self.assertEqual(([2],[2],[1],[],[3]),(ids(words="SORTER exampleton"),ids(words="bulb"),ids(status="interview"),ids(words="bulb",status="interview"),ids(status="hidden")))
         self.assertEqual([],ids(words="bench"),"Only title, employer and place are searched")
         for bad in (dict(status="maybe"),dict(order="worst"),dict(start=-1),dict(words="x"*201)): self.refused(422,"owner","job-search/find",**bad)
