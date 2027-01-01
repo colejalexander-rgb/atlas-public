@@ -196,9 +196,10 @@ async function readMoney(){
 // The overview and when it was read belong together, whichever section is open.
 function daySeen(data){daily.data=data;daily.read=clock(Date.now()/1000)}
 const PARTS={features:async()=>(await api('features',undefined,false,10)).features,changes:()=>api('changes',undefined,false,10),due:()=>api('job-search/due?day='+today(),undefined,false,10),money:readMoney}
+// The money card keeps the last figures when a later read fails, and says so beside them.
 async function readDay(names,draw){
  const current=session,mine=++daily.asked,old=()=>current!==session||mine!==daily.asked
- await Promise.all(names.map(async name=>{try{const v=await PARTS[name]();if(old())return;daily.parts[name]=v;delete daily.why[name]}catch(e){if(old())return;if(name!=='money')daily.parts[name]=null;daily.why[name]=e.message}   // the money card keeps the last figures and says so beside themdraw();if(name==='due'||name==='money')showTag()}))
+ await Promise.all(names.map(async name=>{try{const v=await PARTS[name]();if(old())return;daily.parts[name]=v;delete daily.why[name]}catch(e){if(old())return;if(name!=='money')daily.parts[name]=null;daily.why[name]=e.message}draw();if(name==='due'||name==='money')showTag()}))
 }
 function loadToday(){
  drawToday()
