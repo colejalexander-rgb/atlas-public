@@ -84,7 +84,9 @@ class Work(test_isolated.Worker):
 
     def test_what_the_agent_is_told_arrives_on_its_input(self):
         """SAFE-06, HARD-6. Neither Docker's command nor the one inside holds the words."""
-        self.api("tasks",id=self.id,title="x"); self.claude("switch",enabled=True); told = "Do this one job from Atlas, made up: juniper"
+        self.api("tasks",id=self.id,title="x"); self.claude("switch",enabled=True)
+        if next(p for p in self.api("overview")["providers"] if p["name"]=="claude").get("paused"): self.claude("resume")      # another test of this class may have left it paused
+        told = "Do this one job from Atlas, made up: juniper"
         self.start("unused",provider=("claude","ok"),prompt=told); self.assertEqual(self.last()["outcome"],"passed",self.last()); self.assertIn("Pretend work. "+told,self.log())
     def test_it_finds_nothing_of_the_computer(self):
         self.api("tasks",id=self.id,title="x"); secret = self.dir/"secret"; secret.write_text("private-words")
