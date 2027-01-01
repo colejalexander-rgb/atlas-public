@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from fastapi import APIRouter, Header, Query
-import core, job_decisions, job_list, job_store
+import core, job_decisions, job_industry, job_list, job_store
 from adapters.jobsearch import gate
 from core import authenticate, fail, store
 from job_list import paid, yearly
@@ -139,7 +139,7 @@ def own_day(day,since):
     """Refuse a day that cannot be today where the owner is."""
     if abs(when(since)-datetime.fromtimestamp(core.now(),timezone.utc))>timedelta(days=2) or abs(datetime.combine(day,datetime.min.time(),timezone.utc)-when(since))>timedelta(hours=15): fail(422,"The day on this device is not today's")
 @router.get("/day")
-def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=Query(PAGE,ge=1,le=1000),sort:Literal[job_list.SORTS]="best",role:int=Query(0,ge=0,le=1000),authorization:str|None=Header(None)):
+def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=Query(PAGE,ge=1,le=1000),sort:Literal[job_list.SORTS]="best",role:int=Query(0,ge=0,le=1000),industry:int=Query(0,ge=0,le=len(job_industry.CHOICES)),authorization:str|None=Header(None)):
     """day is the owner's own date and since the moment it began, because Atlas does not know where the owner is.
     start and size name a part of the one list (JOB-27). A later part comes without the rest of the page."""
     with store(False) as c:
@@ -148,7 +148,7 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         every,known = job_list.shown(c),facts(c)
         _,own,problem = job_store.saved(c); own = own or {}
         found,left = candidates(c,every,known,own); worth_ = len(found); names = job_list.role_names(own)
-        found = job_list.of_role(found,names,min(role,len(names)+1))
+        found = job_list.of_industry(c,job_list.of_role(found,names,min(role,len(names)+1)),industry)
         if sort!="best": job_list.arrange(found,sort)      # "best" is the order sift() made
         part,marks = job_list.part_of(found,start,size); picks,hiding = [],job_decisions.hidings(c)
         for p in part:
@@ -159,7 +159,7 @@ def the_day(day:date,since:Moment,start:int=Query(0,ge=0,le=1_000_000),size:int=
         decided = decided_since(c,since); applied,saved = standings(c,every,day,since)
         reached = lambda a,which:any(e["status"] in which for e in a["events"])
         last = c.execute("SELECT as_of FROM job_import WHERE one=2").fetchone()
-        return dict(held=len(every),roles=job_list.role_words(names),decided=decided,picks=picks,waiting=len(found),**marks,left_out=left,problem=problem,
+        return dict(held=len(every),roles=job_list.role_words(names),industries=job_industry.CHOICES,decided=decided,picks=picks,waiting=len(found),**marks,left_out=left,problem=problem,
             floor=own.get("pay",{}).get("floor"),your_years=own.get("rating",{}).get("experience_years"),
             way=dict(found=len(every),worth=worth_+sum(left.values()),applied=len(applied),answered=sum(reached(a,ANSWERS) for a in applied),offers=sum(reached(a,("offer",)) for a in applied)),
             steps=steps([a for a in applied if a["open"]]+saved),applications=applied,as_of=last and last[0],newest=max((p["first_seen"] for p in every),default=None))

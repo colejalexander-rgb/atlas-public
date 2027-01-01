@@ -31,10 +31,11 @@ PAY = dict(well=90,meets=78,compromise=55,unknown=50,below=15)
 WELL = 1.15                      # of the target
 GROWTH_WORD = 4
 STEADY,DUTY_OFF,TRAVEL_SHARE,SHARE_OFF,TRAVEL_OFF,ON_CALL_OFF,OVERTIME_OFF,CONTRACT_OFF = 64,15,25,25,15,15,10,15
+SQUEEZE_FROM = 85      # JOB-30: above this the skill part of the new score rises ever more slowly towards SKILL_CAP
 STRETCH_OFF,COMPROMISE_OFF,SKIP_TIMES,SKILL_TO_APPLY,PAY_TO_APPLY = 5,5,.3,55,50
 
 HIRE = dict(actionable=55,skill_fit=45)      # JOB-30: the only parts of the rank, and their weights
-SCALE = 2      # kept beside the parts of a rating whose rank is the chance of being hired
+SCALE = 3      # kept beside the parts of a rating whose rank is the chance of being hired
 
 # ---- Words
 EMPTY = set("""a an and or of in with on for to the as at by from into within using use including include such similar related relevant professional progressive proven recent prior direct hands hands-on
@@ -216,16 +217,20 @@ def stored(posting,row,settings,now,stock=None,lessons=(),told=None,older=False)
     return rate(job,gated,SimpleNamespace(weight=row["loc_weight"] or 0,note=row.get("loc_note")),settings,now,stock,lessons,told,older)
 
 PARTS = dict(actionable="What they ask for",skill_fit="Similar work and skills",compensation="Pay",trajectory="Growth",sustainability="Hours and steadiness",location="Place")
-def table(parts,weights,why,cuts,rank,names=PARTS):
+def squeeze(value):
+    """A part above SQUEEZE_FROM, brought under SKILL_CAP without making two values equal (JOB-30)."""
+    over,room = value-SQUEEZE_FROM,SKILL_CAP-SQUEEZE_FROM
+    return value if over<=0 else SQUEEZE_FROM+room*over/(over+room)
+def table(parts,weights,why,cuts,rank,names=PARTS,digits=1):
     """The sum behind a rank, as the page shows it (JOB-30). Each line adds what it moves the total by when rounded, so the lines add up to it."""
     whole,run,shown,out,below = sum(weights.values()),0,0,[],[]
     for key,value in parts.items():
-        run += weights[key]*value; now = round(run/whole,1)
-        out.append(dict(name=names[key],score=round(value,1),weight=weights[key],points=round(now-shown,1),why=why[key])); shown = now
+        run += weights[key]*value; now = round(run/whole,digits)
+        out.append(dict(name=names[key],score=round(value,digits),weight=weights[key],points=round(now-shown,digits),why=why[key])); shown = now
     for what,after in [*cuts,*([("A score does not go below 0",0)] if rank<0 else [])]:
-        now = round(after,1); below.append(dict(what=what,points=round(now-shown,1))); shown = now
-    total,last = round(max(rank,0),1),(below or out)[-1]
-    last["points"] = round(last["points"]+total-shown,1)      # a half that the sum and the rank round apart
+        now = round(after,digits); below.append(dict(what=what,points=round(now-shown,digits))); shown = now
+    total,last = round(max(rank,0),digits),(below or out)[-1]
+    last["points"] = round(last["points"]+total-shown,digits)      # a half that the sum and the rank round apart
     return dict(parts=out,cuts=below,total=total,weights=whole)
 
 def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=False):
@@ -288,13 +293,17 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=Fals
     if blank: actionable = min(actionable,BLIND_CAP); why_not.append("no description to check requirements against"); say("actionable",f"No description to check, so at most {BLIND_CAP}")
 
     # ---- Skill fit
-    skill = round(CLOSE_BASE+CLOSE_TIMES*close) if close is not None else kinds[kind]["skill"]+HIT*min(len(hits),MOST_HITS)
-    if close is not None: say("skill_fit",f"Starts at {skill}, from how close the words of the posting are to your resume")
+    skill = CLOSE_BASE+CLOSE_TIMES*close if close is not None else kinds[kind]["skill"]+HIT*min(len(hits),MOST_HITS)
+    if older: skill = round(skill)      # the new score keeps every difference, so that equal tops stay rare (JOB-30)
+    if close is not None: say("skill_fit",f"Starts at {round(skill,2):g}, from how close the words of the posting are to your resume")
     else: say("skill_fit",f"Starts at {skill}: {kinds[kind]['skill']} for {kind} work, plus {HIT} for each of your skills it names ({min(len(hits),MOST_HITS)} counted, at most {MOST_HITS}). Not compared with a resume")
     if gaps: say("skill_fit",f"−{SKILL_GAP_OFF*len(gaps)}: {SKILL_GAP_OFF} for each of {len(gaps)} gaps above")
     if missing: say("skill_fit",f"−{MISSING_OFF*min(len(missing),MOST_MISSING)} for skills it asks that your resume lacks: {', '.join(missing[:MOST_MISSING])}")
     skill -= SKILL_GAP_OFF*len(gaps)+MISSING_OFF*min(len(missing),MOST_MISSING)
-    if skill>SKILL_CAP: skill = SKILL_CAP; say("skill_fit",f"This part goes up to {SKILL_CAP}")
+    if older and skill>SKILL_CAP: skill = SKILL_CAP; say("skill_fit",f"This part goes up to {SKILL_CAP}")
+    elif not older and skill>SQUEEZE_FROM:
+        say("skill_fit",f"Above {SQUEEZE_FROM} this part rises ever more slowly and stays under {SKILL_CAP}, so {round(skill,2):g} counts as {round(squeeze(skill),2):g}")
+        skill = squeeze(skill)
     front = found(s["front_line_titles"]["pattern"],title)
     if front and older: skill -= FRONT_SKILL_OFF; say("skill_fit",f"−{FRONT_SKILL_OFF} for a front-line title")
     if hits: why.append("mentions your skills: "+", ".join(hits[:5]))
@@ -340,7 +349,9 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=Fals
     for k,v in dict(actionable=actionable,skill_fit=skill,trajectory=trajectory,sustainability=steady).items():
         if v<0: say(k,"A part does not go below 0")
     every = dict(parts,location=round(100*place.weight))
-    rank = round(sum(weights[k]*every[k] for k in weights)/sum(weights.values()),1)
+    rank = sum(weights[k]*every[k] for k in weights)/sum(weights.values())
+    digits = 1 if older else 2
+    if older: rank = round(rank,1)
     cuts = []
     senior_kept = gated.senior and gated.years is not None and gated.years<=settings["titles"]["senior_max_years"]
     def cut(words,after): cuts.append((words,after)); return after
@@ -353,7 +364,7 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=Fals
     if told is not None:
         because["location"].append(f"{getattr(place,'note',None) or 'How the place counts'}: {every['location']}")
         counted = {k:v for k,v in every.items() if k in weights}
-        told.update(table(counted,weights,because,cuts,rank),facts=[dict(name=PARTS[k],score=v,why=because[k]) for k,v in every.items() if k not in counted])
+        told.update(table(counted,weights,because,cuts,rank,digits=digits),facts=[dict(name=PARTS[k],score=v,why=because[k]) for k,v in every.items() if k not in counted])
     said = lambda values:json.dumps(values)
-    return dict(kw_score=score if resumes else None,kw_hits=said(hits),kw_missing=said(missing[:12]) if resumes else None,rule_components=said(parts if older else dict(parts,scale=SCALE)),rule_verdict=verdict,
-        rule_why=said(why[:3]),rule_why_not=said(why_not[:4]),rule_gaps=said(gaps[:4]),rank=round(max(rank,0),1))
+    return dict(kw_score=score if resumes else None,kw_hits=said(hits),kw_missing=said(missing[:12]) if resumes else None,rule_components=said(parts if older else dict({k:round(v,2) for k,v in parts.items()},scale=SCALE)),rule_verdict=verdict,
+        rule_why=said(why[:3]),rule_why_not=said(why_not[:4]),rule_gaps=said(gaps[:4]),rank=round(max(rank,0),digits))

@@ -48,9 +48,9 @@ What needs you, who is working and how far development is. Press a row to open i
 
 Atlas finds jobs, helps you decide and keeps track. You send every application.
 
-- **Today** lists every job worth a look, best chance first. Sort or filter it.
+- **Today** lists every job worth a look, best chance first. Sort or filter it; industry is guessed.
 - **Your limits** stand above the jobs. **Left out** shows the jobs each rule dropped, and towns not on your list.
-- **The open pick** shows pay, years and skills beside yours, with reasons for and against. The score is your chance of hire; press it for the sum. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss something, so read the posting first.
+- **The open pick** shows pay, years and skills beside yours, with reasons for and against. The score is your chance of hire; press it for the sum. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss things, so read it.
 - **Get ready to apply** says which resume fits best, has your usual answers to copy and keeps the posting as it read that day. **I sent it** sets a follow-up a week later.
 - **Applied** shows where each application stands. **Add an interview** and **Add an offer** are inside each one. **What gets answers** adds up what worked.
 - **All jobs** searches every posting. Weak matches are hidden until you show them. **Local jobs**, under status, are jobs near home outside your own kind of work.

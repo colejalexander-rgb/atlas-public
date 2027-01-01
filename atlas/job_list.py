@@ -3,6 +3,7 @@
 It only reads. What the page asks for and how it is sorted and filtered is in job_search.py.
 """
 import hashlib, json, re
+import job_industry
 from adapters.jobsearch.posting import company_key
 from core import fail
 from job_store import SENT, about, gone, rows, words_of
@@ -51,6 +52,11 @@ def role_names(settings):
     """The types of role to choose from: the title families, then the kinds of local job."""
     return [*settings["titles"]["families"],*("local:"+k for k in settings.get("local",{}).get("kinds",{}))] if settings else []
 def role_words(names): return [("Local: " if n.startswith("local:") else "")+n.removeprefix("local:").replace("_"," ") for n in names]+["Other"] if names else []
+def of_industry(c,found,n):
+    """The jobs of one industry: n counts from 1 in job_industry.CHOICES. 0 is all. A number, as for the type of role."""
+    if not n: return found
+    known,want = job_industry.guesses(c,[p["id"] for p in found]),job_industry.CHOICES[n-1]
+    return [p for p in found if known[p["id"]]==want]
 def of_role(found,names,n):
     """The jobs of one type: n counts from 1, and one past the named ones is the rest. 0 is all. A number, so that no address holds a name."""
     if not n or not names: return found
@@ -140,6 +146,7 @@ def stand_ins(found):
 def reasons(c,p):
     """A posting as the page gets it: its pay, and why, why not, what is missing and other remarks from the rating that is shown."""
     p["pay"],p["posted_pay"] = pay(p)
+    p["industry"] = job_industry.guesses(c,[p["id"]])[p["id"]]      # a guess, see job_industry.py
     for name in RAW: del p[name]
     p.update(summary=None,why=[],why_not=[],gaps=[],flags=[])
     if p["local"]:

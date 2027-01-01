@@ -2,16 +2,28 @@
 import json, os, unittest
 from unittest.mock import patch
 import httpx
-import app, job_fetch
+import app, job_fetch, job_industry
 import test_job_day
 import test_job_rating as rated_by_atlas, test_job_search as shared
 from api_case import ApiCase
 from test_job_day import id, many
 from test_job_search import nearby, one, own, rated
 
+class Guess(unittest.TestCase):
+    def test_from_the_name_and_else_from_clear_words(self):
+        """SCORE-8."""
+        g = job_industry.guess
+        for name,want in (("Sample Health Insurance","Insurance"),("University Hospital of Sample","Health care"),("City of Sampleville","Government"),("Sampleville School District","Education"),
+            ("Demo Credit Union","Banking and lending"),("Sample Food Bank","Nonprofit"),("Demo Freight","Transport and logistics"),("Sample Builders","Construction and property"),("Demo Foundry","Manufacturing"),("Sample Stores","Retail")):
+            self.assertEqual(want,g(name,""),name)
+        for text,want in (("Our patients come first. Work beside the nurses.","Health care"),("We're a family-owned trucking company.","Transport and logistics"),
+            ("We offer medical and dental insurance, paid bank holidays and student loan help.","Unknown"),("Help users with our software.","Unknown"),
+            ("Patient care and our patients. Policyholders and underwriting.","Unknown"),("","Unknown")):
+            self.assertEqual(want,g("Acme",text),text)
+
 class Sum:
     def score(self,n,code=200): return self.get("owner","job-search/score/"+(n if isinstance(n,str) else id(n)),code)
-    def adds_up(self,d): self.assertEqual(d["total"],round(sum(x["points"] for x in d["parts"]+d["cuts"]),1))
+    def adds_up(self,d): self.assertEqual(d["total"],round(sum(x["points"] for x in d["parts"]+d["cuts"]),2))
 
 class Fetched(Sum,ApiCase):
     save,begin,stored,opened = (getattr(rated_by_atlas.Rating,n) for n in ("save","begin","stored","opened"))
@@ -40,6 +52,9 @@ class Copied(Sum,ApiCase):
         d = self.score(1); self.assertEqual(("old",70,[]),(d["how"],d["score"],d["parts"]))
         job_fetch.tick(); d = self.score(1); self.adds_up(d); self.assertEqual(("rules",d["total"]),(d["how"],d["score"])); self.assertEqual(2,len(d["cuts"]),"Years and the skip, and no pay")
         self.assertEqual(dict(how="old",score=80,parts=[dict(name="Similar work and skills",score=75),dict(name="What they ask for",score=40)],total=None),{k:v for k,v in self.score(2).items() if k in ("how","score","parts","total")})
+        self.sql("UPDATE job_ratings SET rank=1 WHERE id=?",id(1)); job_fetch.tick(); self.assertEqual(1,self.score(1)["score"],"Rated once, and not again")
+        with patch.object(job_fetch.scoring,"SCALE",job_fetch.scoring.SCALE+1): job_fetch.tick()      # a later change of what a score means
+        self.assertEqual(self.score(1)["total"],self.score(1)["score"])
         d = self.score(3); self.adds_up(d); self.assertEqual(("local",33,["Pay","Drive","Hours","Steadiness","Quick start and pay"]),(d["how"],d["score"],[x["name"] for x in d["parts"]]))
         for n in (4,5,99): self.score(n,404)
     def test_sort_and_type_of_role(self):
@@ -56,6 +71,25 @@ class Copied(Sum,ApiCase):
         d = day(); self.assertEqual((roles,3),(d["roles"],d["waiting"])); self.assertEqual([2,1,3],[int(p["id"],16) for p in d["picks"]])
         d = day("&role=1&sort=pay"); self.assertEqual([3,1],[int(p["id"],16) for p in d["picks"]]); self.assertEqual((2,3),(d["waiting"],d["way"]["worth"]))
         self.assertEqual(["remote",None],[d["picks"][0]["mode"],d["picks"][0]["drive"]])
+    def test_equal_scores_newest_first(self):
+        """SCORE-7."""
+        self.send(dict(postings=many(1,3)+[one(2,first_seen=shared.T3)],ratings=[rated(n,rank=70,rule_components="{}",rule_verdict="maybe") for n in (1,2,3)])); self.finish()
+        self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
+        first = [int(p["id"],16) for p in self.ok("owner","job-search/find")["rows"]]; self.assertEqual(2,first[0]); self.assertEqual(first,[int(p["id"],16) for p in self.get("owner",test_job_day.TODAY)["picks"]])
+    def test_filter_by_industry(self):
+        """SCORE-8."""
+        bank = "We are a small regional credit union. Keep the office computers working."
+        names = {1:"Sample General Hospital",2:"Sample Gardens",3:"Sample Software",4:"Acme"}
+        self.send(dict(postings=[one(1,company=names[1]),one(2,company=names[2],description=bank),one(3,company=names[3],description=bank),one(4,company=names[4])],
+            ratings=[rated(n,rank=90-n,rule_components="{}",rule_verdict="maybe") for n in names])); self.finish()
+        self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
+        number = lambda name:job_industry.CHOICES.index(name)+1
+        found = lambda **more:[int(p["id"],16) for p in self.ok("owner","job-search/find",**more)["rows"]]
+        for name,want in (("Health care",[1]),("Banking and lending",[2]),("Software and IT",[3]),("Unknown",[4]),("Retail",[])):
+            self.assertEqual(want,found(industry=number(name)),name); self.assertEqual(want,[int(p["id"],16) for p in self.get("owner",test_job_day.TODAY+f"&industry={number(name)}")["picks"]],name)
+        d = self.ok("owner","job-search/find"); self.assertEqual(list(job_industry.CHOICES),d["industries"]); self.assertEqual(["Health care","Banking and lending","Software and IT","Unknown"],[p["industry"] for p in d["rows"]])
+        self.assertEqual("Health care",self.get("owner","job-search/postings/"+id(1))["shown"]["industry"])
+        self.get("owner",test_job_day.TODAY+"&industry=99",422)
     def test_only_the_owner(self):
         self.scoped("w","worker","read","task"); self.get("w","job-search/score/"+id(1),403)
 if __name__=="__main__": unittest.main()

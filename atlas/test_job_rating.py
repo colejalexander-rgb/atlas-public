@@ -134,7 +134,7 @@ class Rating(ApiCase):
         self.save(with_settings(rarer))
         with patch.object(job_fetch,"listed_texts",side_effect=AssertionError("counted")): self.fetch()
         after = json.loads(self.stored()["rule_components"]); self.assertIsNone(self.unrated())
-        self.assertEqual(scoring.SKILL_CAP,after["skill_fit"]); self.assertLess(before["skill_fit"],after["skill_fit"])
+        self.assertTrue(scoring.SQUEEZE_FROM<after["skill_fit"]<scoring.SKILL_CAP); self.assertLess(before["skill_fit"],after["skill_fit"])
         self.assertEqual({k:v for k,v in before.items() if k!="skill_fit"},{k:v for k,v in after.items() if k!="skill_fit"})
         self.save(with_settings(lambda s:s["rating"].update(rarity=dict(postings=1,other=0,words={}))),422)
     def test_a_copy_that_takes_a_posting_over_during_a_run(self):

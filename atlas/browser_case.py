@@ -125,15 +125,6 @@ def rated(folder):
     """Say that the stored scores are rated, so that the look of every minute does not rate them again in the middle of a check (JOB-30)."""
     c = sqlite3.connect(folder+"/test.db")
     with c:
-        done = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone()
-        row = c.execute("SELECT data FROM job_fetch").fetchone()
-        c.execute("INSERT OR REPLACE INTO job_fetch VALUES(1,?)",(json.dumps(dict(json.loads(row[0]) if row else {},scale=[rating.SCALE,done and done[0]])),))
-    c.close()
-
-def rated(folder):
-    """Say that the stored scores are rated, so that the look of every minute does not rate them again in the middle of a check (JOB-30)."""
-    c = sqlite3.connect(folder+"/test.db")
-    with c:
         done,row = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone(),c.execute("SELECT data FROM job_fetch").fetchone()
         c.execute("INSERT OR REPLACE INTO job_fetch VALUES(1,?)",(json.dumps(dict(json.loads(row[0]) if row else {},scale=[rating.SCALE,done and done[0]])),))
     c.close()

@@ -1,6 +1,6 @@
 // Job Search by the day (JOB-12): a few picks, one job at a time, and where each application stands. job_day.py works it out.
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
-const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:'',sort:'best',role:0}
+const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:'',sort:'best',role:0,industry:0}
 jobDay.id='jobday';allJobs.append(huntBox)
 const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
@@ -12,7 +12,7 @@ const jobButton=(name,go,key=name)=>{const b=el('button',name);b.type='button';b
 // The job on the screen stays there while it is a pick, whatever a new reading brings. Later puts a pick behind the others.
 const jobQueue=()=>{const p=jobs.data?.picks||[],at=x=>x.id===jobs.shown?-2:jobs.later.indexOf(x.id);return [...p].sort((a,b)=>at(a)-at(b))}
 // The address of a part of the one list of picks (JOB-27).
-const jobPart=(start,size)=>{const began=new Date();began.setHours(0,0,0,0);return 'job-search/day?day='+jobs.day+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00')+'&start='+start+'&size='+size+'&sort='+jobs.sort+'&role='+jobs.role}
+const jobPart=(start,size)=>{const began=new Date();began.setHours(0,0,0,0);return 'job-search/day?day='+jobs.day+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00')+'&start='+start+'&size='+size+'&sort='+jobs.sort+'&role='+jobs.role+'&industry='+jobs.industry}
 // More of the list, as its end comes near. When the list has changed meanwhile, all of it is read again.
 // What is there stays as it is, so that an open text, the keyboard and the place do not move.
 async function moreJobs(){
@@ -161,16 +161,19 @@ function jobSteps(d){const b=el('div','');b.className='jobsteps';b.append(...d.s
 // The order of the list and the type of role (JOB-30). They stay until signing out.
 const JOBSORTS=[['best','Best chance'],['pay','Pay'],['drive','Drive'],['newest','Newest']]
 const roleOptions=(roles,n)=>[['0','All types'],...roles.map((name,i)=>[String(i+1),name])].map(([v,name])=>option(v,name))
+// The guess is by fixed words, so it is said as one.
+const industryGuess=p=>p.industry&&p.industry!=='Unknown'?'Industry, as a guess: '+p.industry:'Industry unknown'
+const industryOptions=(names,n)=>[option('0','All industries'),...names.map((name,i)=>option(String(i+1),name))]
 function jobSift(d){
  const box=el('div','');box.className='jobsift'
  const put=(label,options,value,take)=>{const l=el('label',label),s=el('select','');s.className='field';s.append(...options);s.value=value;s.key='sift '+label;s.onchange=()=>{take(s.value);jobs.size=25;jobs.shown='';loadJobs()};l.append(s);box.append(l)}
- put('Sort by',JOBSORTS.map(([v,n])=>option(v,n)),jobs.sort,v=>jobs.sort=v);put('Type of role',roleOptions(d.roles||[]),String(jobs.role),v=>jobs.role=+v)
+ put('Sort by',JOBSORTS.map(([v,n])=>option(v,n)),jobs.sort,v=>jobs.sort=v);put('Type of role',roleOptions(d.roles||[]),String(jobs.role),v=>jobs.role=+v);put('Industry',industryOptions(d.industries||[]),String(jobs.industry),v=>jobs.industry=+v)
  return box
 }
 function jobToday(d){
- const n=d.waiting,p=jobQueue()[0],desk=el('div',''),side=el('div',''),list=el('div',''),title=el('h3',n?many(n,'job')+' worth your time':jobs.role?'No job of this type is waiting':d.decided?'You have decided about every job':'No new job is worth your time today')
+ const n=d.waiting,p=jobQueue()[0],desk=el('div',''),side=el('div',''),list=el('div',''),title=el('h3',n?many(n,'job')+' worth your time':jobs.industry?'No job of this industry is waiting':jobs.role?'No job of this type is waiting':d.decided?'You have decided about every job':'No new job is worth your time today')
  desk.className='jobdesk'+(p?jobs.view==='decide'?' one':'':' bare');side.className='jobside';list.className='day-card joblist';title.className='jobtitle';title.tabIndex=-1;title.key='title'
- list.append(title,jobSift(d),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs));jobEnd()
+ list.append(title,jobSift(d),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',jobs.role||jobs.industry?'Other jobs may be waiting. Choose all types and all industries to see them.':d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs));jobEnd()
  const next=jobCard('What to do next',...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
  side.append(next,list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
  return [jobStrip(d),lookBox(),desk,...(d.problem?[el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years. HOST.md, under New job postings, says how to save them.')]:[])]
@@ -203,7 +206,8 @@ function jobDecide(d,p){
  const press=(name,k,go)=>{const b=jobButton(name,go,'do '+k);if(hasKeys()){const x=el('kbd',k);x.setAttribute('aria-hidden','true');b.append(x);b.setAttribute('aria-keyshortcuts',k)}b.ariaDisabled=String(jobs.busy);return b}
  const ready=jobButton('Get ready to apply',()=>openApply(p.id),'ready');ready.className='solid'
  bar.append(ready,...jobPresses(p).map(p=>press(...p)))
- head.append(title,about,el('p',(p.local?'Local fit, ':p.old?'Old score, ':p.verdict?CHANCE[p.verdict]+', ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
+ const guess=el('p',industryGuess(p));guess.className='jobmeta'
+ head.append(title,about,guess,el('p',(p.local?'Local fit, ':p.old?'Old score, ':p.verdict?CHANCE[p.verdict]+', ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
  left.append(el('h4','Against what you want'),jobFacts(p,d))
  right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
@@ -280,4 +284,4 @@ document.addEventListener('keydown',e=>{
  const p=jobQueue()[0],go=p&&jobPresses(p).find(([,k])=>k===e.key.toUpperCase());if(!go)return
  e.preventDefault();go[2]()
 })
-function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false})}
+function forgetJobs(){forgetLimits();forgetApply();forgetDrafts();forgetTalk();forgetResults();forgetAdd();forgetPlaces();forgetSettings();forgetOptions();forgetLooks();jobs.asked++;jobDay.replaceChildren();allJobs.hidden=false;jobs.texts.clear();Object.assign(jobs,{parts:null,shown:'',settle:null,moved:false,more:false,spot:null,at:null,data:null,lost:'',read:'',view:'today',size:25,later:[],why:'',told:{},busy:false,drawn:'',from:'',day:'',ended:false,sort:'best',role:0,industry:0})}

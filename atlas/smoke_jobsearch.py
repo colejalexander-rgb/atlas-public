@@ -73,8 +73,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for bad in ("JaVaScRiPt:alert(1)"," java\nscript:alert(1)","data:text/html,x","vbscript:x","file:///c:/x","//x.invalid","/x","blob:https://x.invalid/1","https:","",None): expect(page.evaluate("w=>original(w).querySelector('a')===null",bad),f"LIST-2 a link from {bad!r}")
     # By keyboard alone.
     hunt.get_by_label("Title, employer or place").focus(); reached = []
-    for _ in range(6): page.keyboard.press("Tab"); reached.append(page.evaluate("document.activeElement.tagName+' '+document.activeElement.className"))
-    expect(reached[:6]==["SELECT field","SELECT field","SELECT field","BUTTON ","SUMMARY ","BUTTON post"],f"LIST-7 the keyboard reaches {reached}"); page.locator("#hunt .post").first.focus(); page.keyboard.press("Enter"); said("What the posting said"); expect(page.evaluate("document.activeElement.textContent")=="Back to the list","LIST-7 the focus after opening")
+    for _ in range(7): page.keyboard.press("Tab"); reached.append(page.evaluate("document.activeElement.tagName+' '+document.activeElement.className"))
+    expect(reached[:7]==["SELECT field","SELECT field","SELECT field","SELECT field","BUTTON ","SUMMARY ","BUTTON post"],f"LIST-7 the keyboard reaches {reached}"); page.locator("#hunt .post").first.focus(); page.keyboard.press("Enter"); said("What the posting said"); expect(page.evaluate("document.activeElement.textContent")=="Back to the list","LIST-7 the focus after opening")
     # What the review found. These come in with a later copy: hourly pay made yearly, a link found closed, a posting that was dropped, a repeat of a decided one, and a reason that is no list.
     more = dict(postings=[one(101,title="Fern Waterer",link_status="closed"),one(102,title="Moss Trimmer"),one(103,title="Seed Packer again",duplicate_of=f"{91:012x}"),one(104,title="Pot Stacker")],decisions=[blank("decisions",id=f"{102:012x}",status="applied",next_action_at="next week",updated_at=at(24))],
         passes=[blank("passes",id=9,job_id=f"{104:012x}",reasons="null",note="Kept words",created_at=at(24),active=1)],
