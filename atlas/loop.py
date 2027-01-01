@@ -220,7 +220,7 @@ class Loop:
     def model(self,agent,version): m = self.c.own(agent,version)["model"]; return {**({"model":m} if m else {}),**({"real":True} if self.c.ways.truly else {})}
     def tell(self,tasks,lacks):
         """Say in Atlas what this computer is missing for a job, and take it back once it is there. Saying it is never worth stopping for."""
-        lacks = {t["id"]:lacks[t["id"]] for t in tasks if t["id"] in lacks and t.get("project") and t["status"]!="running"}
+        lacks = {t["id"]:lacks[t["id"]][:200] for t in tasks if t["id"] in lacks and t.get("project") and t["status"]!="running"}
         if self.told is None: self.told = {t["id"]:None for t in tasks if t.get("missing") and t["id"] not in lacks}      # perhaps said by this computer before the loop was started again
         for id in [*lacks,*(self.told.keys()-lacks.keys())]:
             if id in lacks and self.told.get(id)==lacks[id]: continue
