@@ -536,6 +536,30 @@ class Fetching(ApiCase):
             self.ready(only("lever"))
             with self.pretend(lambda r:rows): self.fetch()
         self.assertEqual("USD",self.postings()[ident("lever",1)]["salary_text"])
+    def test_the_day_at_lever(self):
+        """Lever counts in thousandths of a second, so its number is far larger than any pay."""
+        self.assertIsNone(sources.number(1798000000000)); self.ready(only("lever")); self.fetch()
+        self.assertEqual("2026-12-23T04:26:40+00:00",self.postings()[ident("lever",1)]["posted_at"])
+        for odd in (None,True,"soon",float("inf"),10**30):
+            with self.subTest(odd),self.pretend(lambda r:[dict(listed("lever",2,title="Seed Packer II"),createdAt=odd)]): jobs,_,_ = sources.lever(dict(slug="demonursery",name="Demo Nursery"),sources.Web(60))
+            self.assertEqual([None],[j.posted_at for j in jobs])
+    def test_pay_is_judged_in_dollars_a_year(self):
+        """A month's pay must not drop a job as a year's. Another currency or an unknown period is no pay that the rules can judge."""
+        yearly = lambda period,low,high,currency="USD":sources.yearly(low,high,period,currency)
+        for period,low,high in (("per-month-salary",5000,6000),("1 MONTH",5000,6000),("monthly",5000,6000),("semi-month-salary",2500,3000),("0.5 MONTH",2500,3000),("per-year-salary",60000,72000),("Annual",60000,72000),("",60000,72000),(None,60000,72000)):
+            with self.subTest(period): self.assertEqual((60000,72000),yearly(period,low,high))
+        self.assertEqual([(52000,104000)]*3,[yearly("weekly",1000,2000),yearly("bi-week-salary",2000,4000),yearly("2 WEEK",2000,4000)]); self.assertEqual((52000,None),yearly("per-day-wage",200,None)); self.assertEqual((62400,None),yearly("hourly",30,0))
+        for odd in (("one-time",500,900),("bi-month-salary",1,2),("per-year-salary",45000,48000,"GBP"),(["x"],"a",{}),("0 MONTH","x",None)): self.assertEqual((None,None),yearly(*odd),odd)
+        # Each of these was dropped as "pay tops out at $6,000, below floor", or the like.
+        lever = [dict(listed("lever",1),salaryRange=dict(min=5200,max=6000,currency="USD",interval="per-month-salary")),dict(listed("lever",2,title="Seed Packer II"),salaryRange=dict(min=45000,max=48000,currency="GBP",interval="per-year-salary")),
+            dict(listed("lever",3,title="Seed Packer III"),salaryRange=dict(min=30,max=36,currency="USD",interval="per-hour-wage"))]
+        ashby = dict(jobs=[dict(listed("ashby",1),compensation=dict(summaryComponents=[dict(compensationType="Salary",interval="1 MONTH",currencyCode="USD",minValue=5200,maxValue=6000),dict(compensationType="Salary",interval="1 YEAR",currencyCode="CAD",minValue=1,maxValue=2)]))])
+        himalayas = dict(jobs=[dict(listed("himalayas",1),minSalary=1200,maxSalary=1400,salaryPeriod="weekly",currency="USD")]); jobicy = dict(jobs=[dict(listed("jobicy",1),salaryMin=40000,salaryMax=45000,salaryPeriod="yearly",salaryCurrency="EUR")])
+        answers = {"api.lever.co":lever,"api.ashbyhq.com":ashby,"himalayas.app":himalayas,"jobicy.com":jobicy}
+        self.ready(only("lever","ashby","himalayas","jobicy"))
+        with self.pretend(lambda r:answers[r.url.host]): self.fetch()
+        got = self.postings(); pay = lambda site,n:tuple(got[ident(site,n)][k] for k in ("salary_min","salary_max"))
+        self.assertEqual([(62400,72000),(None,None),(30,36),(62400,72000),(62400,72800),(None,None)],[pay("lever",1),pay("lever",2),pay("lever",3),pay("ashby",1),pay("himalayas",1),pay("jobicy",1)])
     def test_how_often(self):
         """FETCH-7."""
         self.ready(only("greenhouse","remotive")); self.fetch()

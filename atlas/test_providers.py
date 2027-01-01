@@ -19,6 +19,11 @@ class Adapters(unittest.TestCase):
     def test_quota_is_recognised(self):
         self.assertEqual((read("claude","quota").state,read("claude","quota").resets_at),("quota",fake_provider.RESET))
         self.assertEqual((read("codex","quota").state,read("codex","quota").resets_at),("quota",None))
+    def test_an_odd_reset_time_does_not_cost_the_pause(self):
+        """Atlas refuses a time it cannot use, and with it the whole report. The used-up provider would go on."""
+        for at in ("soon",-1,1e12,True,float("nan"),[1]):
+            lines = json.dumps(dict(type="system",subtype="init",apiKeySource="none"))+"\n"+json.dumps(dict(type="rate_limit_event",rate_limit_info=dict(status="rejected",resetsAt=at)))
+            r = providers.PROVIDERS["claude"].read(1,lines); self.assertEqual((r.state,r.resets_at),("quota",None),at); pauses.Pause(reason=r.state,detail=r.detail,resets_at=r.resets_at)
     def test_anything_unclear_about_billing_pauses(self):
         for name in providers.PROVIDERS:
             for mode in ("credits","garbled","nousage"): self.assertEqual(read(name,mode).state,"billing",(name,mode))

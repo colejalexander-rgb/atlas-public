@@ -86,7 +86,7 @@ const plainRow=t=>{const p=el('p',t);p.className='none';return p}
 const AGENT={working:'Working',silent:'No answer','needs you':'Needs you',waiting:'Waiting',idle:'Idle',off:'Off',unknown:'Unknown'}
 function agentLine(a){
  if(a.job)return (a.job.title)+(a.state==='working'?a.job.since?' · since '+clock(a.job.since):'':a.state==='silent'?' · its time ran out at '+clock(a.job.until):' · was running at '+daily.read)
- return a.why||(a.last?'Last: '+(a.last.outcome==='passed'?'passed ':a.last.outcome+' ')+when(a.last.recorded_at):a.state==='off'?'Switched off':'No job yet')
+ return a.why||(a.last?'Last: '+(a.last.outcome==='passed'?'passed ':a.last.outcome+' ')+when(a.last.ended):a.state==='off'?'Switched off':'No job yet')
 }
 // Made-up work says so in its row. Without the practice parts nothing else on the page would.
 const sample=n=>n.simulated||n.kind==='task'&&bare?'Simulated · ':''

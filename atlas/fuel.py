@@ -76,7 +76,7 @@ def decide(settings,week,short,use,now):
     elif reset is None: problem = "The last allowance reading has no reset time"
     elif now>=reset: problem = "The week has reset since the last allowance reading"
     elif read>now: problem = "The last allowance reading is dated ahead of Atlas's clock"
-    elif now-read>MAX_AGE: problem = "The last allowance reading is more than an hour old"
+    elif now-read>MAX_AGE: problem = "The last allowance reading is more than an hour old"; out["resets_at_epoch"] = reset      # what is left may have changed, the reset has not
     else:
         problem = None
         per_day = use["owner_pct_per_day"] or 0
