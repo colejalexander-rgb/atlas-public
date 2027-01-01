@@ -1,4 +1,4 @@
-"""The Google script against a made-up Drive, mailbox and clock. Nothing here has run at Google."""
+"""The Google script against a made-up Drive, mailbox and clock."""
 import shutil, subprocess, unittest
 from pathlib import Path
 

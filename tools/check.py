@@ -115,7 +115,7 @@ SPECS = {
     'docs/ai/specs/SAFE-01.md': ('caba55c1e96b', 'SAFE-01 v1', {'SAFE-1','SAFE-2','SAFE-3','SAFE-4','SAFE-5','SAFE-6','SAFE-7','SAFE-8'}),
     'docs/ai/specs/JOB-10.md': ('36dbf625336d', 'JOB-10 v2', {'WORDS-1','WORDS-2','WORDS-3','WORDS-4','WORDS-5','WORDS-6','WORDS-7','WORDS-8'}),
     'docs/ai/specs/SAFE-02.md': ('defeff22920c', 'SAFE-02 v1', {'OFF-1','OFF-2','OFF-3','OFF-4','OFF-5','OFF-6','OFF-7','OFF-8'}),
-    'docs/ai/specs/SAFE-03.md': ('91e862c836ea', 'SAFE-03 v1', {'WATCH-1','WATCH-2','WATCH-3','WATCH-4','WATCH-5','WATCH-6','WATCH-7'}),
+    'docs/ai/specs/SAFE-03.md': ('285245934fa7', 'SAFE-03 v2', {'WATCH-1','WATCH-2','WATCH-3','WATCH-4','WATCH-5','WATCH-6','WATCH-7'}),
     'docs/ai/specs/SAFE-04.md': ('1a56581fac49', 'SAFE-04 v2', {'DRIVE-1','DRIVE-2','DRIVE-3','DRIVE-4','DRIVE-5','DRIVE-6','DRIVE-7','DRIVE-8','DRIVE-9'}),
     'docs/ai/specs/MON-01.md': ('9a09fae7d020', 'MON-01 v1', {'MON-1','MON-2','MON-3','MON-4','MON-5','MON-6'}),
     'docs/ai/specs/LIVE-01.md': ('23c0ec5897a5', 'LIVE-01 v1', {'LIVE-1','LIVE-2','LIVE-3','LIVE-4','LIVE-5'}),

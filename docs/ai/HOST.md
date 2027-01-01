@@ -277,7 +277,7 @@ A simple way to keep a copy away from the computer. **It is not encrypted.** Any
 
 **When this computer is lost,** the Google sign-in is enough. Download the newest pair and restore it into a new Atlas as in section 6. The connection to the bank and the sign-in to ChatGPT are not in the copy, and limited sign-ins and passkeys do not survive a restore, so set them up again.
 
-**To hear when a copy does not arrive,** set up [home/monitoring/drive_watch.gs](../../home/monitoring/drive_watch.gs) by the steps at its top. Status only shows that the Drive app runs.
+**To hear when a copy does not arrive,** set up [home/monitoring/drive_watch.gs](../../home/monitoring/drive_watch.gs) by the steps at its top, with its FOLDER set to AtlasBackup. Status only shows that the Drive app runs.
 
 ### An encrypted copy in Google Drive
 
@@ -567,7 +567,7 @@ install/updater.py runs every minute and can keep the installed Atlas on the new
 
    `$HOME\AtlasUpdater\log.txt` has a line for each step of an update, not for each run.
 4. Ask for one update and watch it: **Pull from main** under **Development** in Atlas. Without the page, `Ask updates/pull @{}` in the window of step 1 asks for the same. `Invoke-RestMethod http://127.0.0.1:8876/v1/updates -Headers @{Authorization="Bearer $owner"}` says how it went, under `report` and `last`.
-5. Only when that went well, and with the owner's yes, press **Switch automatic updates on** in the same place. It then waits until nobody has used Atlas for about five minutes, no game is on and nothing runs in it, and updates at most once an hour. The same button switches it off.
+5. Only when that went well, and with the owner's yes, press **Switch automatic updates on** in the same place. It then waits until Atlas is unused for five minutes, no game is on and nothing runs in it, and updates at most once an hour. The same button switches it off.
 
 **What waits for your yes.** A version that removes stored data, one whose Compose files give more access to the computer, one that would replace your `.env`, and one that changes programs outside the container, how images are built or GitHub's checks, or adds a file Python would load in their place. The page names it and asks, for that one version. Everything else installs by itself. The updater never installs Compose settings that bring in anything from outside the checkout.
 

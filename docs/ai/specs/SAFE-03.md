@@ -2,9 +2,11 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for the owner to set it up at Google.*
+*State: installed.*
 
-## SAFE-03 v1
+## SAFE-03 v2
+
+1 January 2027. A Linux server has taken over Atlas and sends its hourly copies to the Drive folder AtlasCopies (SAFE-04), so the script looks there and names the server's reasons. Everything else is as in v1, whose text about the desktop computer is history.
 
 31 December 2026. Requested by the owner on 31 December 2026: stop using AI for the daily look at the backup in Google Drive, and program it. The owner chose a Google script over building it into Atlas. Refines C8 and SAFE-01. Owner acceptance is pending.
 
@@ -18,7 +20,7 @@
 
 **Exclusions.** No AI, no change to Atlas, its page or the computer, no new dependency, nothing on Status or the iPhone alerts. The copies are not changed or removed.
 
-1. WATCH-1. Once a day in the evening it takes the latest uploaded `atlas-DATE.db` that has its `.json` beside it in the folder AtlasBackup. Half a copy, a deleted one, and any folder or file that another account owns or shared do not count.
+1. WATCH-1. Once a day in the evening it takes the latest uploaded `atlas-DATE.db` that has its `.json` beside it in the folder AtlasCopies. Half a copy, a deleted one, and any folder or file that another account owns or shared do not count.
 2. WATCH-2. It emails the owner when that copy is over 48 hours old, when there is none, or when it is under three quarters of the size of the last good one. A smaller copy never becomes the measure.
 3. WATCH-3. One email for one problem, and another after 7 days while it lasts. A new problem is told at once.
 4. WATCH-4. When Drive cannot be searched on two days in a row, it says so.
