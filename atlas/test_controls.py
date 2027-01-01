@@ -37,12 +37,16 @@ class Stop(ApiCase):
         self.refused(409,"robot","workers/finish",lease_id=lease["lease_id"],outcome="passed",evidence="late")
 
     def test_a_run_ended_by_stop_is_no_failure(self):
-        """The attempt is still used, and no wait or hold follows from it."""
-        for _ in range(3):
-            self.ok("robot","workers/claim",task_id="t",revision=self.get("owner","overview")["tasks"][0]["revision"]); self.stop()
+        """The attempt is still used, and no wait or hold follows from it. A run that had died before the Stop still counts."""
+        self.ok("owner","tasks",id="r",title="x",needs_review=True)
+        task = lambda:next(t for t in self.get("owner","overview")["tasks"] if t["id"]=="r")
+        def run(wait=0):
+            self.ok("robot","workers/claim",task_id="r",revision=task()["revision"]); self.clock += wait; self.stop()
             self.ok("owner","controls/resume",revision=self.get("owner","overview")["controls"]["revision"])
-        task = self.get("owner","overview")["tasks"][0]
-        self.assertEqual((task["attempts"],task.get("failures",0),task.get("held"),task.get("retry_at")),(3,0,None,None))
+        for _ in range(3): run()
+        self.assertEqual((task()["attempts"],task()["failures"],task()["held"],task()["retry_at"]),(3,0,None,None))
+        run(wait=7200)
+        self.assertEqual((task()["attempts"],task()["failures"]),(4,1))
     def test_stop_survives_a_restart_and_works_twice(self):
         self.stop(); storage._initialized = None; self.stop()
         self.assertTrue(self.get("owner","overview")["controls"]["stopped"])

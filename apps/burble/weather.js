@@ -513,11 +513,12 @@ function rank(request, got, rowByRow = false, now = NaN) {
     const nearest = nearestMETAR(metars, dz.lat, dz.lon) ?? nearestMETAR(got.extra?.[dz.dzId] ?? [], dz.lat, dz.lon);
     // A station says what the sky does now. With a time given, it counts for the drop zone's today only (BURBLE-01 v3).
     const offset = forecastSource === "open-meteo" && Number.isFinite(forecast?.utc_offset_seconds) ? forecast.utc_offset_seconds : Math.round(dz.lon / 15) * 3600;
-    const later = Number.isFinite(now) && day > new Date(now + offset * 1000).toISOString().slice(0, 10);
+    const later = Number.isFinite(now) && /^\d{4}-\d{2}-\d{2}$/.test(day) && day > new Date(now + offset * 1000).toISOString().slice(0, 10);
     const metar = !later && nearest && nearest.distKm <= METAR_RADIUS_KM ? nearest.station : null;
     seen[dz.dzId] = { slice, metar, later };
     return {
       ...dz, needsLocation: false, ...scoreSlice(slice, metar, preferences),
+      ...(later && { later }),
       metarStation:       nearest?.station?.icaoId ?? null,
       metarStationName:   nearest?.station?.name ?? null,
       metarStationDistMi: nearest ? Math.round(nearest.distKm * 0.621371) : null,

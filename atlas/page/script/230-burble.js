@@ -95,7 +95,7 @@ function burRow(r,told){
   if(r.score!==null){box.append(el('h4',r.score+' of 100 points'));for(const [k,b] of Object.entries(r.scoreBreakdown)){const [title,write]=WISH[k];box.append(item(title,b.points+' of '+b.maxPoints,write(b.actual)+', and '+burWish(k,b.target)))}}
   const figure=(k,text)=>r.gaps.includes(k)?'not known':text
   box.append(facts([['Ceiling',figure('ceiling',feet(r.ceilFt)+(r.ceilSource==='metar'?', measured':', guessed from the forecast'))],['Wind',figure('wind',knots(r.windKt))],['Strongest gust',figure('gust',knots(r.gustKt))],['Rain chance',figure('precip',Math.round(r.precipProb)+'%')],['Visibility',figure('visibility',sight(r.visSm))],
-   ['Nearest station',!close?'none within 40 miles':r.metarStation+', '+many(r.metarStationDistMi,'mile')+' away'+(Number.isFinite(r.reported)?', reported '+new Date(r.reported*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')]]))
+   ['Nearest station',!close?'none within 40 miles':r.metarStation+', '+many(r.metarStationDistMi,'mile')+' away'+(Number.isFinite(r.reported)?', reported '+new Date(r.reported*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')+(close&&r.later?'. Not used for this day.':'')]]))
  }
  const b=el('button','Change this drop zone');b.type='button';b.ariaLabel='Change '+r.name;b.onclick=()=>burPick(r.dzId);const acts=el('div','');acts.className='row';acts.append(b,burBoard(r.dzId,r.name));box.append(acts)
  return box

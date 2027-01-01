@@ -1,6 +1,6 @@
 # Burble's settings and weather in Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed.*
 
@@ -100,3 +100,9 @@ Other ways, and why not: only drop zones near home, as the older app does, shows
 | Aviation Weather Center | aviationweather.gov | Its ready-made file with the last report of every station, about 0.3 MB |
 
 The names of the labels were read on 30 December 2026 from real answers for the public example position in the National Weather Service's own guide and for one place in the ocean, and from the station file. They are as BURBLE-01 expects. One request for several places gives a list in the same order.
+
+## BURBLE-02 v4
+
+1 January 2027. With BURBLE-01 v3 a station counts for today only. Version 3 otherwise stands.
+
+1. SKY-6. A row is Not known for a missing or unclear station report today. A later day goes by its forecast.
