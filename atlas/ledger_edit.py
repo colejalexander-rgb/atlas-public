@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, ClassVar, Literal
 from fastapi import APIRouter, Header
 from pydantic import Field, TypeAdapter, ValidationError, field_validator
-import bank_merge, ledger, screen
+import bank, bank_merge, ledger, screen
 import ledger_shape as shape
 from core import Request, Strict, digest, fail, mutate, stamp
 
@@ -44,6 +44,10 @@ def plain(value):
     return value
 def real(value):
     if value and (not re.fullmatch(r"\d{4}-\d\d-\d\d",value) or not date.fromisoformat(value)): raise ValueError("is not a date")
+    return value
+def past(value):
+    # The page asks for the owner's own day. Here it is only not later than the day after, which is the latest it can be anywhere.
+    if real(value)>str(datetime.now(timezone.utc).date()+timedelta(days=1)): raise ValueError("is in the future")
     return value
 def Cents(least,most): return Field(ge=least,le=most,strict=True)
 RowId = Field(min_length=1,max_length=600)
@@ -114,10 +118,7 @@ class Owed(Text):
     match:str=Field(default="",max_length=200)
     @field_validator("asOf")
     @classmethod
-    def past(cls,value):
-        # The page asks for the owner's own day. Here it is only not later than the day after, which is the latest it can be anywhere.
-        if real(value)>str(datetime.now(timezone.utc).date()+timedelta(days=1)): raise ValueError("is in the future")
-        return value
+    def day(cls,value): return past(value)
     @field_validator("match")
     @classmethod
     def parts(cls,value):
@@ -133,7 +134,18 @@ class Loan(Strict):
 class Travel(Strict):
     op:Literal["travel"]
     spending:bool=Field(strict=True)            # whether hotels and flights count as spending, not as work travel
-CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan|Travel,Field(discriminator="op")])
+class Retirement(Strict):
+    op:Literal["retirement"]
+    cents:int=Cents(0,1_000_000_000)
+    asOf:str=Field(min_length=10,max_length=10)
+    @field_validator("asOf")
+    @classmethod
+    def day(cls,value): return past(value)
+class Balance(Retirement):
+    op:Literal["balance"]
+    id:str=RowId
+    cents:int=Cents(-1_000_000_000,1_000_000_000)      # for a card what is owed, so never below 0
+CHANGE = TypeAdapter(Annotated[Row|Unrule|Budget|Income|Commitment|Bill|Dismiss|Account|Loan|Travel|Balance|Retirement,Field(discriminator="op")])
 
 def read(files,path):
     node = files
@@ -275,7 +287,27 @@ def travel(files,given):
     path = (SETTINGS,"profile"); was = held(files,path,dict)
     # Where no profile is held the whole of it is new, so that undo leaves none behind.
     return "travel",[((*path,"autoWorkTravel"),[not given.spending]) if was else (path,[dict(autoWorkTravel=not given.spending)])]
-OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel)
+def typed(files,id):
+    """An account that only statements filled. The bank never feeds it."""
+    found = read(files,(shape.RECORDS,"accounts",id))
+    return found[0] if found and isinstance(found[0],dict) and found[0].get("source")=="statements" else None
+def balance(files,given):
+    was = typed(files,given.id); card = was and was.get("subtype")=="credit_card"
+    if not was: fail(422,"Only an account that came from statements takes a typed balance. Nothing was saved")
+    if not card and was.get("type")!="depository": fail(422,"That account is left out of cash and cards, so its balance counts nowhere. Nothing was saved")
+    if card and given.cents<0: fail(422,"Type what is owed on the card, 0 or more. Nothing was saved")
+    new = dict(ledger=shape.number(-given.cents if card else given.cents),balanceDate=given.asOf,**(dict(balanceAt=None) if was.get("balanceAt") else {}))
+    if amount(was.get("ledger"))==amount(new["ledger"]): new.pop("ledger")      # the same amount stays as it was written
+    return "balance",[((shape.RECORDS,"accounts",given.id,name),[value]) for name,value in new.items()]
+def retirement(files,given):
+    path = (SETTINGS,"profile"); was = held(files,path,dict); new = dict(retirementBalance=shape.number(given.cents),retirementAsOf=given.asOf)
+    if amount(was.get("retirementBalance"))==given.cents: new.pop("retirementBalance")
+    return "retirement",[((*path,name),[value]) for name,value in new.items()] if was else [(path,[new])]
+def counted(files):
+    """A day that a sync already kept shows the balances as they are now. Without one, the next sync brings them in."""
+    data = files[shape.RECORDS]; day = bank.today(); kept = data.get("balanceSnapshots")
+    if day and isinstance(kept,list) and all(isinstance(s,dict) for s in kept) and any(s.get("date")==day for s in kept): bank_merge.snapshot(data,day)
+OPS = dict(row=row,unrule=unrule,budget=budget,income=income,commitment=commitment,bill=bill,dismiss=dismiss,restore=dismiss,account=account,loan=loan,travel=travel,balance=balance,retirement=retirement)
 
 class Undo(Request):
     version:str=Field(min_length=1,max_length=64)     # of what the page showed
@@ -312,6 +344,7 @@ def change(req:Change,authorization:str|None=Header(None)):
         # An account keeps every place, so that undo can tell an account that was here from one that waited for a type.
         if given.op!="account": cells = differ
         for path,_,new in cells: write(files,path,new)
+        if what in ("balance","account"): counted(files)
         store(c,files)
         c.execute("INSERT INTO ledger_changes(at,what,cells) VALUES(?,?,?)",(stamp(),what,shape.write(cells)))
         return dict(changed=1)
@@ -321,14 +354,17 @@ def undo(req:Undo,authorization:str|None=Header(None)):
     """Put back what stood in each place before the newest change that is not undone."""
     def op(c,actor):
         files = current(c,req)
-        last = c.execute("SELECT id,cells FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+        last = c.execute("SELECT id,cells,what FROM ledger_changes WHERE undone IS NULL ORDER BY id DESC LIMIT 1").fetchone()
         if not last: fail(409,"There is no change to undo")
         cells = json.loads(last[1])
+        # The bank feeds the account since the balance was typed, so its own balance stays.
+        if last[2]=="balance" and not typed(files,cells[0][0][2]): cells = []
         for path,was,_ in reversed(cells): write(files,path,was)
         # A first type for an account that waited: a sync may have made the account since, and it waits again.
-        path,was,_ = cells[0]
+        path,was,_ = cells[0] if cells else ([],[],[])
         if len(cells)==1 and path[:2]==[SETTINGS,"accountTypeOverrides"] and not was:
             for name,value in (("type","other"),("subtype","")): write(files,[shape.RECORDS,"accounts",path[2],name],[value])
+        if last[2] in ("balance","account"): counted(files)
         store(c,files)
         c.execute("UPDATE ledger_changes SET undone=? WHERE id=?",(stamp(),last[0]))
         return dict(undone=1)

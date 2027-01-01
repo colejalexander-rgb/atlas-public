@@ -1,5 +1,5 @@
 """BURBLE-03 in Chromium: the owner's drop zones with fetching off, with weather, with old, partial and no weather, and the settings. Every place is made up and the weather comes from a server on this computer."""
-import csv, gzip, io, json, os, re, socket, subprocess, sys, tempfile, threading, time, urllib.request
+import csv, gzip, html, io, json, os, re, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,10 +26,13 @@ class Weather(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlsplit(self.path); q = {k:v[0].split(",") for k,v in parse_qs(u.query).items()}; Weather.seen.append(self.path); time.sleep(Weather.slow)
         down = u.path.startswith(Weather.broken) if Weather.broken else False
-        body = b"{}" if down else json.dumps([forecast(*map(float,p)) for p in zip(q["latitude"],q["longitude"])]).encode() if u.path=="/v1/forecast" else stations()
+        body = b"{}" if down else json.dumps([forecast(*map(float,p)) for p in zip(q["latitude"],q["longitude"])]).encode() if u.path=="/v1/forecast" else directory() if u.path=="/dzlist.html" else stations()
         self.send_response(503 if down else 200); self.send_header("Content-Length",str(len(body))); self.end_headers()
         try: self.wfile.write(body)
         except OSError: pass
+LISTED = {900001:"Example Calm",900003:"Example Breeze",5:"Éxample Söns® <b> &dz_id=1# of the rather long Eastern Shore",6:"Example Twice",7:"Example Twice",**{1000+n:f"Example Field {n:02}" for n in range(60)}}
+def directory():
+    rows = "".join(f'<tr><td>{html.escape(n)}</td><td><a href="https://dzm.burblesoft.com/jumper_manifest_public?dz_id={i}">x</a></td></tr>' for i,n in LISTED.items()); return f"DZLIST VERSION: 2026-12-31<table>{rows}</table>".encode()
 def forecast(lat,lon):
     if lat==11.3: return None
     offset = round(lon/15)*3600
@@ -44,7 +47,7 @@ def stations():
     row = lambda id,lat,lon:[f"METAR {id} AUTO 10SM CLR 07/05",id,at,lat,lon,*[""]*9]
     out = io.StringIO(); csv.writer(out).writerows([head,row("ZZZA","12.4","-30.3"),*(row(f"X{n}","-99.99","-99.99") for n in range(3)),*(row(f"Y{n}","-70.0","100.0") for n in range(4100))]); return gzip.compress(out.getvalue().encode(),1)
 
-START = "import os,sys,uvicorn,app,storage,burble_weather as w; w.HOSTS.update(dict.fromkeys(w.HOSTS,sys.argv[2])); storage.READ_WAIT=storage.WRITE_WAIT; uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),log_level='critical')"
+START = "import os,sys,uvicorn,app,storage,burble_directory,burble_weather as w; burble_directory.FROM=sys.argv[2]+'/dzlist.html'; w.HOSTS.update(dict.fromkeys(w.HOSTS,sys.argv[2])); storage.READ_WAIT=storage.WRITE_WAIT; uvicorn.run(app.app,host='127.0.0.1',port=int(sys.argv[1]),log_level='critical')"
 @contextmanager
 def fetching(source,broken=(),slow=0):
     """Atlas with fetching switched on for this check only, and pointed at the made-up services."""
@@ -174,7 +177,7 @@ with browser() as b:
         row(page,"Example Calm").locator("summary").click(); page.get_by_role("button",name="Change Example Calm").click(); expect(pick.locator("option:checked").inner_text()=="Example Calm" and page.evaluate("document.activeElement.tagName")=="SELECT","DZVIEW-6 from the row to its settings")
         # Atlas not answering, and no home position.
         page.route("**/v1/burble",lambda r:r.abort()); section(page,"Apps","Finance"); section(page,"Apps","Burble"); page.locator("#bur .tabs").get_by_text("Drop zones").click(); page.get_by_text("The settings could not be read again",exact=False).wait_for(); expect(len(lines(page))==8,"DZVIEW-5 Atlas not answering empties the list"); page.unroute("**/v1/burble")
-        page.locator("#bur .tabs").get_by_text("Settings").click(); field("Home latitude").fill(""); field("Home longitude").fill(""); save(home); comes(lambda:said(home),"Saved."); field("Wind up to, kt").fill("16"); save(home); comes(lambda:kept()["preferences"]["maximumWindKt"],16); k = kept(); expect((k["homeLat"],k["homeLon"],k["preferences"]["maximumWindKt"])==(None,None,16),f"DZVIEW-6 the home position taken out, and wishes without one: {k} "+said(home)); every(page,"settings-no-home"); page.locator("#bur .tabs").get_by_text("Drop zones").click(); comes(lambda:title(page),"No home position is set"); expect(title(page)=="No home position is set" and set(words(page))=={"Not known"} and len(lines(page))==9,"DZVIEW-5 no home: "+text(page)); every(page,"no-home")
+        page.locator("#bur .tabs").get_by_text("Settings").click(); field("Home latitude").fill(""); field("Home longitude").fill(""); save(home); comes(lambda:said(home),"Saved."); field("Wind up to, kt").fill("16"); save(home); comes(lambda:kept()["preferences"]["maximumWindKt"],16); k = kept(); expect((k["homeLat"],k["homeLon"],k["preferences"]["maximumWindKt"])==(None,None,16),f"DZVIEW-6 the home position taken out, and wishes without one: {k} "+said(home)); every(page,"settings-no-home"); page.locator("#bur .tabs").get_by_text("Drop zones").click(); comes(lambda:title(page),"No home position is set"); expect(title(page)=="No home position is set" and set(words(page))=={"Not known"} and len(lines(page))==10 and line(page,"Example Guest"),"DZVIEW-5 no home: "+text(page)); every(page,"no-home")
         page.evaluate("fixedThings().find(x=>x.name==='Status').run()"); page.evaluate("fixedThings().find(x=>x.name==='Burble').run()"); page.locator("#bur .big").wait_for()   # as the search opens it
         # A hostile name is text.
         bring(url,places=[dict(name="<img src=x onerror=alert(1)>",dzId=1,lat=12.4,lon=-30.3)]); section(page,"Apps","Finance"); section(page,"Apps","Burble"); row(page,"<img").wait_for(); expect(not page.locator("#bur img").count(),"a name becomes part of the page")
@@ -182,6 +185,28 @@ with browser() as b:
         held = page.evaluate("JSON.stringify([location.href,document.title,{...localStorage},{...sessionStorage},document.cookie])"); expect(not any(w in held for w in ("12.34","Example","9000")),"DZVIEW-7 kept in the browser: "+held); page.locator("#bur .tabs").get_by_text("Settings").click(); field("Home latitude").fill("77.7"); page.click("#disconnect"); expect(page.evaluate("bur.parts===null&&bur.data===null&&bur.weather===null&&!burBox.children.length") and "Example" not in page.locator("main").evaluate("n=>n.textContent"),"DZVIEW-7 signing out leaves it")
         sign_in(page,url); section(page,"Apps","Burble"); page.locator("#bur .tabs").get_by_text("Settings").click(); expect(field("Home latitude").input_value()=="12.3456","DZVIEW-7 what was typed outlives the sign-in: "+field("Home latitude").input_value()); page.click("#disconnect")
         token = call(url,"identities",name="phone",scopes=["read"])["token"]; asked = []; page.on("request",lambda r:asked.append(r.url)); sign_in(page,url,token); section(page,"Apps"); page.locator("#apps").wait_for(state="attached"); expect(page.locator("#apps button").all_inner_texts()==["Job Search","GigCheck","Finance"] and not any("burble" in a for a in asked) and not page.evaluate("fixedThings().some(x=>x.name==='Burble')"),"DZVIEW-7 another sign-in"); page.close()
+
+    # ---- The directory of load boards (BURBLE-05), from a made-up page on this computer. No home position is set.
+    with fetching(source) as url:
+        bring(url,settings=dict(OWN,homeLat=None,homeLon=None)); Weather.seen.clear(); page = fresh(url); section(page,"Apps","Burble"); page.locator("#bur .tabs").get_by_text("Load boards",exact=True).click()
+        find = page.locator("#bur .find"); kept = lambda:[x["dzId"] for x in call(url,"burble")["settings"]["boards"]]; get = lambda name:find.get_by_role("button",name=name,exact=True); told = lambda:find.locator("[role=status]").inner_text(); named = lambda:find.locator(".board strong").all_inner_texts()
+        find.get_by_text("A public directory lists",exact=False).wait_for(); expect("sees your internet address" in find.inner_text() and not find.locator("input").is_visible() and not Weather.seen,f"DIR-1 and DIR-6 before the press: {find.inner_text()} {Weather.seen}"); every(page,"directory-none")
+        Weather.broken = ("/dzlist",); get("Get the directory").click(); find.get_by_text("status 503",exact=False).wait_for(); expect(not find.locator("input").is_visible(),"DIR-4 a failure"); Weather.broken = ()
+        call(url,"burble") ; get("Get the directory").click(); find.get_by_text("Wait a minute",exact=False).wait_for(); expect(Weather.seen==["/dzlist.html"],f"DIR-1 asked again at once: {Weather.seen}")
+    with fetching(source) as url:
+        bring(url,settings=dict(OWN,homeLat=None,homeLon=None)); Weather.seen.clear(); page = fresh(url); section(page,"Apps","Burble"); page.locator("#bur .tabs").get_by_text("Load boards",exact=True).click(); find = page.locator("#bur .find"); get("Get the directory").click(); typed = find.get_by_label("Name of a drop zone"); typed.wait_for()
+        seen = find.inner_text(); expect("Atlas read 65 boards on" in seen and "from Dec 31, 2026" in seen and "has not checked it" in seen and find.get_by_role("link",name="Fourway Solutions").get_attribute("href")=="https://www.fourway.org/dzlist.html" and Weather.seen==["/dzlist.html"],f"DIR-6 what is said: {seen} {Weather.seen}")
+        typed.fill("field"); expect(told().startswith("The first 20 of 60") and len(named())==20,"DIR-5 many: "+told()); typed.fill("zzz"); expect("No drop zone in the directory" in told() and not named(),"DIR-5 none: "+told()); typed.fill("twice"); expect(named()==["Example Twice Number 6","Example Twice Number 7"],f"DIR-5 twice: {named()}")
+        typed.fill("sons EX"); expect(len(named())==1 and "<b> &dz_id=1#" in named()[0] and not find.locator("b").count() and find.locator(".board a").get_attribute("href")=="https://dzm.burblesoft.com/jmp?dz_id=5",f"DIR-3 and DIR-5 accents, and a name is text: {named()}"); every(page,"directory")
+        typed.fill("example"); add = find.locator(".board button").nth(0); expect(add.get_attribute("aria-label") is not None or add.evaluate("n=>!!n.ariaLabel"),"DIR-8 a button without a name"); typed.fill("twice"); first = find.locator(".board button").nth(0); first.focus()
+        s = call(url,"burble"); call(url,"burble/settings",revision=s["revision"],settings=json.dumps(dict(s["settings"],maxDistanceMi=90))); page.keyboard.press("Enter"); comes(kept,[900003,6]); comes(lambda:first.inner_text(),"Remove")
+        expect(kept()==[900003,6] and call(url,"burble")["settings"]["maxDistanceMi"]==90,f"DIR-5 added beside another change: {kept()}"); expect(comes(lambda:page.evaluate("document.activeElement.ariaLabel"),"Remove Example Twice from your boards, number 6")=="Remove Example Twice from your boards, number 6" and find.locator(".board button").nth(1).inner_text()=="Add","DIR-8 the keyboard loses its place: "+str(page.evaluate("document.activeElement.ariaLabel")))
+        expect(page.locator("#bur .zones .board strong").all_inner_texts()==["Example Breeze","Example Twice"] and typed.input_value()=="twice","DIR-5 it stands with the boards"); page.keyboard.press("Enter"); comes(kept,[900003]); expect(comes(lambda:first.inner_text(),"Add")=="Add" and kept()==[900003],"DIR-5 taken off")
+        # Typed in Settings and not saved, then several boards at once: all are kept, and what was typed can still be saved.
+        go = lambda name:page.locator("#bur .tabs").get_by_text(name,exact=True).click(); go("Settings"); wind = page.locator("#bur").get_by_label("Wind up to, kt",exact=True); wind.fill("21"); go("Load boards"); typed.fill("field 0"); page.evaluate("[...document.querySelectorAll('#bur .find .board button')].slice(0,4).forEach(b=>b.click())"); comes(lambda:len(kept()),5); expect(kept()==[900003,1000,1001,1002,1003],f"DIR-5 several at once: {kept()}")
+        go("Settings"); home = page.locator("#bur form").nth(0); home.get_by_role("button",name="Save").click(); comes(lambda:home.locator("[role=status]").inner_text(),"Saved."); expect(call(url,"burble")["settings"]["preferences"]["maximumWindKt"]==21 and len(kept())==5,"DIR-5 what was typed in Settings: "+home.locator("[role=status]").inner_text())
+        go("Drop zones"); expect(row(page,"Example Field 00").count()==1,"DIR-5 an added one is listed, also without a home position")
+        section(page,"Apps","Finance"); section(page,"Apps","Burble"); page.locator("#bur .tabs").get_by_text("Load boards",exact=True).click(); expect("Atlas read 65 boards on" in find.inner_text() and Weather.seen==["/dzlist.html"],"DIR-1 opened again"); page.click("#disconnect"); expect(not page.locator(".find").count(),"the directory outlives the sign-in")
 
     # ---- With weather.
     with fetching(source,slow=1) as url:

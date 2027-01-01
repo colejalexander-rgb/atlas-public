@@ -1,6 +1,6 @@
 # What Atlas can do and what is open
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 <!-- Built by process/status.py from the line under the date of each spec. Edit that line, then run: python process/status.py --write -->
 
@@ -62,6 +62,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [FIN-13](specs/FIN-13.md) | Adding and changing loans | installed | The owner's own use |
 | [FIN-14](specs/FIN-14.md) | Hotels and flights as spending | installed | The owner's own use |
 | [FIN-15](specs/FIN-15.md) | Waiting for SimpleFIN when it is not ready | installed |  |
+| [FIN-16](specs/FIN-16.md) | Typed balances and another income | practice | The update on the desktop |
 | [SUBS-01](specs/SUBS-01.md) | Subscriptions and price rises | installed |  |
 | [SUBS-02](specs/SUBS-02.md) | Subscriptions and price rises on the Finance page | installed | The owner's own use |
 
@@ -73,6 +74,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [BURBLE-02](specs/BURBLE-02.md) | Burble's settings and weather in Atlas | installed |  |
 | [BURBLE-03](specs/BURBLE-03.md) | The Burble screen | installed | The owner's own use |
 | [BURBLE-04](specs/BURBLE-04.md) | Burble's load boards | installed | A real board opened by the owner |
+| [BURBLE-05](specs/BURBLE-05.md) | The directory of load boards | planned | The owner's use |
 | [GIG-01](specs/GIG-01.md) | Forecast against the finished shift | practice |  |
 | [GIG-02](specs/GIG-02.md) | Atlas keeps the shift log | aside | The phone's offer reading, not specified yet |
 | [GIG-03](specs/GIG-03.md) | The GigCheck screen | aside |  |
@@ -179,6 +181,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [REF-01](specs/REF-01.md) | The code made easier to change | development |  |
 | [SAFARI-01](specs/SAFARI-01.md) | The page in Safari's engine | development | A real iPhone: keyboard, date pickers, notch and the Home Screen |
 | [SPEED-01](specs/SPEED-01.md) | Fast with years of data | installed |  |
+| [SPEED-02](specs/SPEED-02.md) | Finance saves quickly with years of data | planned | A second reader |
 
 ## Agreed in a shared page
 

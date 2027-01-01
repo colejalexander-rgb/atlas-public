@@ -1,6 +1,6 @@
 # Atlas fetches new job postings
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for a look at every source. Workday refuses automated visitors, so the older app still reads it.*
 
@@ -87,3 +87,32 @@ v2 follows a review of the first build on the same day. It says which boards cou
 **Not known.** What sets off the check, and whether it will go away. Until there is another way to these postings, such as an employer's own feed, job alerts by email or permission, the older app cannot retire.
 
 **Rollback target.** Revert the implementation commit. A note of when each employer was asked stays unused.
+
+## JOB-07 v5
+
+1 January 2027. A review found that one slow site could use up a whole run. One source may ask 150 times and wait up to 45 seconds for each answer, which is more than the 30 minutes of a run. The sources after it were then not read, and at the next run the same one came first again. The owner agreed on 31 December 2026 to fixing the small known faults that this belongs to. Outcome, exclusions, data and rollback target are those of version 4.
+
+**Starting point.** Code: 5821492c4ca3.
+
+**Affected files.** atlas/job_sources.py, atlas/job_fetch.py and their tests.
+
+1. FETCH-1. As version 4.
+2. FETCH-2. As version 4.
+3. FETCH-3. As version 4.
+4. FETCH-4. As version 4, and FETCH-16 is a second case in which a part counts.
+5. FETCH-5. As version 4.
+6. FETCH-6. As version 4.
+7. FETCH-7. As version 4.
+8. FETCH-8. As version 4.
+9. FETCH-9. As version 4.
+10. FETCH-10. As version 4.
+11. FETCH-11. As version 4, but a source that answered too slowly comes after all the others in the next run, for that run. So when several are slow, those that were not reached get their turn.
+12. FETCH-12. As version 4.
+13. FETCH-13. As version 4.
+14. FETCH-14. As version 4.
+15. FETCH-15. As version 4.
+16. FETCH-16. A slow site holds up only itself. After 7.5 minutes, a quarter of a run, Atlas asks a source nothing more and goes on to the next. If its list was read and only full postings were left, what was read is kept and the rest wait for the next run, as in FETCH-10. If not even the list was read, nothing of it changes. The page says that it answers too slowly. Workday keeps its own 15 minutes, and a search by words its own 12.
+
+**Checks.** atlas/test_job_fetch.py with pretend sites and a pretend clock: a slow board before a good one, a slow board whose list is read, and the next run.
+
+**Known limits.** The request under way when the time is over is waited for, up to 45 seconds. Three or more slow sites can still fill one run. Then the rest is read in the next one, with up to six slow sites. A site whose list alone takes more than 7.5 minutes is never read, and its postings stay listed. Until now it was read, if nothing else needed the time. Postings that cannot be read in full are tried again at each run, so on a slow site with many of them the good ones behind them wait.

@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase
 from test_bank import BankCase, REAL, answer
-import bank, screen, ledger_shape as shape
+import bank, ledger_edit, screen, ledger_shape as shape
 
 DATA,RULES,BUDGET = "finance-data","analysis-settings","budget-settings"
 def records():
@@ -31,6 +31,11 @@ class Case(ApiCase):
     def undo(self,code=200): r = self.post("owner","ledger/edit/undo",version=self.screen()["edit"]["version"]); self.assertEqual(code,r.status_code,r.text); return r.json()
 
 class Changes(Case):
+    def test_a_save_that_does_not_come_back_leaves_nothing(self):
+        """QUICK-3."""
+        before = self.files()
+        with patch.object(shape,"differences",lambda *_:["something"]): self.assertIn("unchanged. Nothing was saved",self.edit("row",422,id="t1",category="dining"))
+        self.assertEqual(before,self.files()); self.assertIsNone(self.screen()["edit"]["undo"])
     def test_a_transaction(self):
         """EDIT-1."""
         self.edit("row",id="t1",category="dining",kind="ignore")
@@ -106,6 +111,34 @@ class Changes(Case):
         self.edit("travel",409,version=page,spending=False); self.edit("travel",spending=False); self.assertEqual(files[RULES]["profile"],held())
         self.undo(); self.assertIs(False,held()["autoWorkTravel"]); self.undo(); self.assertTrue(shape.same(files,self.files()))
         for bad in ({},dict(spending=1),dict(spending="yes"),dict(spending=None),dict(spending=True,extra=1)): self.edit("travel",422,**bad)
+    def test_a_typed_balance(self):
+        """BALANCE-1 and BALANCE-4: only an account that statements filled, and only its amount and its day."""
+        files = records(); more = files[DATA]["accounts"]; more["a"].update(balanceDate="2026-08-31",balanceAt="2026-08-31T12:00:00.000Z",available="90.00",closed=True)
+        more["card"] = dict(more["old"],id="card",type="credit",subtype="credit_card",ledger="300.00"); more["fed"] = dict(more["old"],id="fed",source="simplefin"); more["bare"] = {k:v for k,v in more["old"].items() if k!="source"}|dict(id="bare"); more["out"] = dict(more["old"],id="out",type="other",subtype="")
+        self.ok("owner","ledger/import",records=shape.write(files),replace=True); one = lambda id:self.files()[DATA]["accounts"][id]
+        page = self.screen()["edit"]["version"]; self.edit("balance",id="a",cents=-1250,asOf="2026-12-20")
+        self.assertEqual(dict(more["a"],ledger=-12.5,balanceDate="2026-12-20",balanceAt=None),one("a")); self.assertEqual("balance",self.screen()["edit"]["undo"]["what"]); self.assertNotIn("balanceSnapshots",self.files()[DATA])
+        self.edit("balance",409,version=page,id="a",cents=1,asOf="2026-12-20"); self.assertEqual(0,self.edit("balance",id="a",cents=-1250,asOf="2026-12-20")["changed"])
+        self.edit("balance",id="card",cents=25000,asOf="2026-12-20"); self.assertEqual((-250,"2026-12-20"),(one("card")["ledger"],one("card")["balanceDate"])); self.assertNotIn("balanceAt",one("card"))
+        self.edit("balance",id="old",cents=700,asOf="2026-12-21"); self.assertEqual(("7.00","2026-12-21"),(one("old")["ledger"],one("old")["balanceDate"]))
+        for id in ("fed","bare","nobody","u"): self.assertIn("came from statements",self.edit("balance",422,id=id,cents=1,asOf="2026-12-20"))
+        self.assertIn("counts nowhere",self.edit("balance",422,id="out",cents=1,asOf="2026-12-20")); self.assertIn("owed",self.edit("balance",422,id="card",cents=-1,asOf="2026-12-20"))
+        for bad in (dict(cents=1.5),dict(cents="1"),dict(cents=True),dict(cents=10**9+1),dict(asOf="2026-02-30"),dict(asOf=""),dict(asOf="2999-01-01"),dict(extra=1)): self.edit("balance",422,**{**dict(id="a",cents=1,asOf="2026-12-20"),**bad})
+        for _ in range(3): self.undo()
+        self.assertTrue(shape.same(files,self.files())); self.undo(409)
+    def test_undo_leaves_an_account_that_the_bank_feeds_by_then(self):
+        """BALANCE-4."""
+        self.edit("income",cents=100); self.edit("balance",id="old",cents=900,asOf="2026-12-20"); files = self.files(); files[DATA]["accounts"]["old"].update(source="simplefin",ledger="55.00")
+        with ledger_edit.ledger.store() as c: ledger_edit.store(c,files)
+        self.undo(); self.assertEqual(("55.00","2026-12-20"),tuple(self.files()[DATA]["accounts"]["old"][k] for k in ("ledger","balanceDate"))); self.assertEqual("income",self.screen()["edit"]["undo"]["what"]); self.undo()
+    def test_the_retirement_balance(self):
+        """BALANCE-2 and BALANCE-4, with and without a profile before."""
+        held = lambda:self.files()[RULES].get("profile"); self.edit("retirement",cents=1234550,asOf="2026-12-01"); self.assertEqual(dict(retirementBalance=12345.5,retirementAsOf="2026-12-01"),held())
+        self.undo(); self.assertTrue(shape.same(records(),self.files())); self.assertNotIn("profile",self.files()[RULES])
+        files = records(); files[RULES]["profile"] = was = dict(employerMatch="paper mill",retirementBalance="500",retirementAsOf="2026-01-01",retirementPerPaycheck=10); self.ok("owner","ledger/import",records=shape.write(files),replace=True)
+        self.edit("retirement",cents=50000,asOf="2026-12-01"); self.assertEqual(dict(was,retirementAsOf="2026-12-01"),held()); self.edit("retirement",cents=0,asOf="2026-12-02"); self.assertEqual(dict(was,retirementBalance=0,retirementAsOf="2026-12-02"),held()); self.assertEqual("retirement",self.screen()["edit"]["undo"]["what"])
+        self.undo(); self.undo(); self.assertTrue(shape.same(files,self.files()))
+        for bad in (dict(cents=-1),dict(asOf="2999-01-01"),dict(id="a"),dict(cents=None)): self.edit("retirement",422,**{**dict(cents=1,asOf="2026-12-20"),**bad})
     def test_commitments_and_income(self):
         """EDIT-3."""
         item = dict(name="Room",cents=31000,dueDay=1,everyMonths=3,match="paper room",kind="housing",decision="cancelled",cancelledOn="2027-01-31",nextDate="2027-01-01")
@@ -211,6 +244,21 @@ class Sync(BankCase):
         self.changes(); seen = self.version(); self.assertTrue(self.sync()["last_try"]["ok"]); self.stands()
         self.assertEqual(seen,self.version())      # new bank rows do not make a page out of date
         self.assertEqual(0,self.bank()["summary"]["missing"])
+    def test_a_typed_balance_and_the_history(self):
+        """BALANCE-3 and BALANCE-4: today's figure at once, also after undo, and no sync takes the balance back."""
+        files = self.files(); files[DATA]["accounts"]["s"] = dict(id="s",name="Made up s",type="depository",subtype="savings",currency="USD",ledger="10.00",balanceDate="2026-01-01",source="statements")
+        with ledger_edit.ledger.store() as c: ledger_edit.store(c,files)
+        self.assertTrue(self.sync()["last_try"]["ok"]); days = lambda:self.get("owner","ledger/screen")["balances"]; before = days(); [day,first] = before[-1]
+        self.edit("balance",id="s",cents=51000,asOf="2026-01-02"); self.assertEqual([*before[:-1],[day,first+50000]],days()); self.assertEqual(510,self.files()[DATA]["balanceSnapshots"][-1]["savingsBalance"])
+        self.assertTrue(self.sync()["last_try"]["ok"]); self.assertEqual((510,"2026-01-02"),tuple(self.files()[DATA]["accounts"]["s"][k] for k in ("ledger","balanceDate"))); self.assertEqual([day,first+50000],days()[-1])
+        self.ok("owner","ledger/edit/undo",version=self.version()); self.assertEqual(before,days()); self.assertEqual("10.00",self.files()[DATA]["accounts"]["s"]["ledger"])
+        # The type of an account counts at once too.
+        self.edit("account",id="s",type="credit_card"); self.edit("balance",id="s",cents=2000,asOf="2026-01-02"); self.assertEqual([day,first-3000],days()[-1])
+        [self.ok("owner","ledger/edit/undo",version=self.version()) for _ in range(2)]; self.assertEqual(before,days())
+        # On a day without a sync so far, the days before stay as Atlas kept them.
+        self.clock += 86400; self.edit("balance",id="s",cents=51000,asOf="2026-01-02"); self.assertEqual(before,days())
+        # Without the bank the day is not known, and typing still works.
+        self.assertEqual(200,self.post("owner","bank/disconnect").status_code); self.edit("balance",id="s",cents=52000,asOf="2026-01-02"); self.assertEqual(before,days())
     def test_a_change_during_a_sync_stays(self):
         def while_asking(request): self.changes(leave=False); return __import__("httpx").Response(200,json=self.given_answer("-4.50","-12.00","-1.00"))
         self.given = while_asking
