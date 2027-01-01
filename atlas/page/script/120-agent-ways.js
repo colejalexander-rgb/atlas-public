@@ -33,7 +33,8 @@ function waysForm(){
  return box
 }
 // One state in words for each version. Atlas says whether it was tried, at the kind of work this agent does.
-const isChecker=a=>a.id==='checker',proven=(a,v)=>a.looks_after?v.tried:isChecker(a)?v.opinions.some(o=>['approved','changes'].includes(o.state)):v.worked
+// By the ID the loop is started for: checker by hand (loop.py), code-reviewer where it is installed (agents_home.py).
+const isChecker=a=>['checker','code-reviewer'].includes(a.id),proven=(a,v)=>a.looks_after?v.tried:isChecker(a)?v.opinions.some(o=>['approved','changes'].includes(o.state)):v.worked
 function wayState(a,v){
  if(a.looks_after)return v.in_use?'in use':v.tried?'tried, ready to use':'not tried yet'
  if(isChecker(a)){const last=v.opinions[v.opinions.length-1];return v.in_use?'in use':last?.state==='waiting'?'second opinion asked':proven(a,v)?'tried, ready to use':last?'gave no answer':'not tried yet'}
