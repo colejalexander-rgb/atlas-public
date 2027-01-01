@@ -25,6 +25,7 @@ def tables(c):
     add_columns(c,"crew",topic="TEXT")
     add_columns(c,"attempts",agent="TEXT")
     add_columns(c,"tasks",agent="TEXT",priority="INTEGER")
+    c.execute("CREATE INDEX IF NOT EXISTS attempts_of_agent ON attempts(agent,provider)")      # asked for every agent shown (SPEED-01)
 
 def job(c,id):
     """Which agent must do a task, if any, and how soon it should go."""
