@@ -145,8 +145,8 @@ function codeChart(data){
    const credit=!areas&&data.rows.find(r=>r[0]===name)
    if(credit){const [,added,removed,left]=credit,note=el('small',added.toLocaleString()+' added · '+removed.toLocaleString()+' removed · '+(added?(100*left/added).toFixed(1):'0')+'% retained');note.className='credit';row.append(note)}
    row.onclick=()=>{off?S.off.delete(name):S.off.add(name);draw()}
-   const only=button('only',null,()=>{S.off=new Set(have.map(x=>x[0]).filter(x=>x!==name))},'only'+name);only.className='only';only.setAttribute('aria-label','Only '+name)
-   const chip=group('chip'+(off?' off':''),row,only);return chip})
+   const solo=button('only',null,()=>{S.off=new Set(have.map(x=>x[0]).filter(x=>x!==name))},'only'+name);solo.className='only';solo.setAttribute('aria-label','Only '+name)
+   const chip=group('chip'+(off?' off':''),row,solo);return chip})
   const preset=(label,hide)=>button(label,S.off.size===hide.length&&hide.every(x=>S.off.has(x)),()=>S.off=new Set(hide))
   const presets=group('choices',el('small','Show'),...areas?[preset('Code only',['Documentation']),preset('Code and docs',[]),preset('Apps only',['Documentation','Tests','Atlas core','Tools and setup'])]:[preset('Everything',[]),preset('Models only',['Initial imports','Unknown','Mixed'])])
   const list5=bigs.length&&S.marks.has('Big merges')?el('ol',''):null
@@ -174,6 +174,8 @@ function codeView(data){
  return [el('h2','Lines of code'),
   el('p','Revision '+data.revision+' of '+atTime(data.at)+'. '+codeFrom(data)),
   codeChart(data),
+  // A count from an older reader has no model at each point, so the chart cannot split by model. The totals still show.
+  ...data.held?[]:[codeFold('By model',...data.rows.map(([name,added,removed,left])=>item(name,data.trend.at(-1)[1]?(100*left/data.trend.at(-1)[1]).toFixed(1)+'%':'—',left.toLocaleString()+' remaining · '+added.toLocaleString()+' added · '+removed.toLocaleString()+' removed · '+(added?(100*left/added).toFixed(1)+'%':'—')+' retained')))],
   el('p','Physical lines of Python, JavaScript, HTML, CSS, shell and PowerShell, with tests and blank lines, and documentation where it is shown.'+(data.joined?' Up to '+codeDay(data.joined)+' the history comes from the private archive.':'')+' A file is sorted by where it is kept. Settings, data files and your records are not counted.'),
   codeFold('Lines by day (UTC)',...daily)]
 }
