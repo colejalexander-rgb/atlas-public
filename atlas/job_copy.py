@@ -123,6 +123,9 @@ def take(req:Part,authorization:str|None=Header(None)):
         c.execute("UPDATE job_import SET got=? WHERE one=1",(req.part,))
         return dict(part=req.part,rows=sum(map(len,given.values())))
     return mutate(authorization,"owner","job-search:import-part",req,op)
+def rated_again(names,new,here):
+    """Whether Atlas rated the row that it holds, and the copy says nothing else that is new."""
+    return '"scale"' in (dict(zip(names,here))["rule_components"] or "") and all(a==b for n,a,b in zip(names,new,here) if n not in job_records.RATED)
 @router.post("/import/finish")
 def finish(req:Finish,authorization:str|None=Header(None)):
     """All of the parts or none. A row that only Atlas holds stays, and so does what the owner decided in Atlas."""
@@ -151,6 +154,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
                     if news and differ: c.execute("INSERT INTO job_theirs VALUES(?,?,?,?)",(kind,id,data,as_of))
                 elif not here: c.execute(f"INSERT INTO job_{kind}({','.join(names)}) VALUES({','.join('?'*len(names))})",row); added += 1
                 elif row!=here:
+                    if kind=="ratings" and rated_again(names,row,here): continue      # only what Atlas rated again differs (JOB-30)
                     taken = kind in ("postings","ratings","locals") and fetched.get(id)==1      # the copy takes over what the fetch added
                     looked = kind=="postings" and fetched.get(id) in (0,1,2) and all(n in LOOKED or a==b for n,a,b in zip(names,row,here))
                     if looked and not news:      # an older copy may not close what is still listed

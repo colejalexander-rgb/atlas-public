@@ -2,7 +2,7 @@
 import json, os, sqlite3, sys, tempfile, urllib.request
 from datetime import datetime, timedelta, timezone
 import job_records, test_job_search as kept
-from browser_case import CUT, NAMELESS, SMALL, TOKEN, browser, comes, looks, picture, section, server, sideways, sign_in
+from browser_case import CUT, NAMELESS, SMALL, TOKEN, browser, comes, looks, picture, rated, section, server, sideways, sign_in
 
 problems = []
 def expect(ok,what): problems.append(what) if not ok else None
@@ -14,9 +14,9 @@ def call(url,path,**body):
 def blank(kind,**given): return {**dict.fromkeys(job_records.KINDS[kind].model_fields),**given}
 TEXT = "Pack and label seeds for the spring orders. Work with compost and seedlings in the greenhouse. Keep the benches tidy. Minimum of 3 years of experience. Some on-call weeks and overtime at planting time. " + EVIL
 def job(n,title,**more): return blank("postings",**{**dict(id=id(n),source="a",external_id=str(n),company="Sample Gardens",title=title,location="Exampleton, OH",url=f"https://jobs.example.invalid/{n}",description=TEXT,first_seen=at(1),last_seen=at(0),active=1),**more})
-def scored(n,rank,**more): return blank("ratings",**{**dict(id=id(n),passed=1,eligible=1,rank=rank,rule_components="{}",rule_verdict="maybe",rule_why="[]",rule_why_not="[]",rule_gaps="[]",reasons="[]",scored_at=at(1),yoe=3,family="plants",
+def scored(n,rank,**more): return blank("ratings",**{**dict(id=id(n),passed=1,eligible=1,rank=rank,rule_components='{"scale": 2}',rule_verdict="maybe",rule_why="[]",rule_why_not="[]",rule_gaps="[]",reasons="[]",scored_at=at(1),yoe=3,family="plants",
     salary_lane="compromise",sal_min=52000,sal_max=58000,loc_weight=.8,loc_note="on-site in Exampleton, ~20 min drive (town estimate, verify site)",commute_min=20,work_mode="on-site",kw_hits="[]",kw_missing="[]"),**more})
-RECORDS = dict(passes=[],locals=[],decisions=[],postings=[job(1,"Seed Packer"),job(2,"Nursery Helper"),job(3,"Bulb Sorter")],
+RECORDS = dict(passes=[],locals=[],decisions=[],postings=[job(1,"Seed Packer"),job(2,"Nursery Helper"),job(3,"Bulb Sorter",description=None)],
     ratings=[scored(1,90.0),scored(2,89.0),scored(3,12.0,components='{"skill_fit":72,"actionable":58,"compensation":55}',ai_fit=70,ai_verdict="maybe",ai_scored_at=at(2),rule_components=None,rule_verdict=None)])
 PICTURES = os.environ.get("SCORE_PICTURES")
 
@@ -28,12 +28,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     total = call(url,"job-search/score/"+id(1))["total"]      # the first one's saved score is today's sum, the second's is not
     c = sqlite3.connect(d+"/test.db")
     with c: c.execute("UPDATE job_ratings SET rank=? WHERE id=?",(total,id(1))); c.execute("UPDATE job_ratings SET rank=? WHERE id=?",(total-1,id(2))); c.execute("UPDATE job_ratings SET rank=? WHERE id=?",(12,id(3)))
-    c.close()
+    c.close(); rated(d)
     section(page,"Apps"); picks.first.wait_for()
     def choose(name): picks.filter(has_text=name).click(); comes(lambda:box.locator(".picktitle").inner_text(),name); page.wait_for_timeout(400)
     choose("Seed Packer"); expect(ring.get_attribute("aria-expanded")=="false" and not sums.is_visible(),"SCORE-1 closed at first")
     ring.focus(); page.keyboard.press("Enter"); sums.locator("table").wait_for(); said = sums.inner_text()
-    expect(ring.get_attribute("aria-expanded")=="true" and all(w in said for w in ("A realistic chance now","Skill fit","Pay","Growth","Hours and steadiness","Place","on-call","Total")),"SCORE-2: "+said)
+    expect(ring.get_attribute("aria-expanded")=="true" and all(w in said for w in ("Your chance of being hired","What they ask for","Similar work and skills","Facts that do not count","Pay","Growth","Hours and steadiness","Place","on-call","Total")),"SCORE-2: "+said)
     points = [float(t.replace("−","-")) for t in sums.locator("tr:is(.part,.cut) td:last-child").all_inner_texts()]; shown = float(sums.locator(".total td").inner_text()); expect(abs(sum(points)-shown)<.01 and shown==total and "saved on" not in said,f"SCORE-2 the sum: {points} {shown} {total}")
     expect(not page.evaluate("window.ran") and not box.locator("img").count(),"SCORE-5 what a posting says ran")
     for width,theme in looks(page,(320,390,768,1440,1920)):
@@ -44,7 +44,12 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     sums.locator("table").click(); ring.focus(); page.keyboard.press("Enter"); expect(not sums.is_visible(),"SCORE-1 closing")
     page.keyboard.press("Enter"); sums.locator("table").wait_for(); page.keyboard.press("Escape"); expect(not sums.is_visible() and page.evaluate("document.activeElement.key")=="score "+id(1),"SCORE-1 Escape")
     choose("Nursery Helper"); ring.click(); sums.locator("table").wait_for(); expect("With today’s settings" in sums.inner_text(),"SCORE-3: "+sums.inner_text())
-    choose("Bulb Sorter"); ring.click(); sums.locator("table").wait_for(); said = sums.inner_text(); expect("older app’s AI" in said and "72" in said and "Total" not in said and "Adds" not in said,"SCORE-4: "+said)
+    choose("Bulb Sorter"); ring.click(); sums.locator("table").wait_for(); said = sums.inner_text(); expect("old score" in said and "older app’s AI" in said and "72" in said and "Total" not in said and "Adds" not in said,"SCORE-4: "+said)
+    # SCORE-2 and 5. The verdict in words, a row's pay and drive, the order and the type of role.
+    choose("Seed Packer"); expect(any(w in box.locator(".jobhead").inner_text() for w in ("Strong chance","Possible","Long shot")),"SCORE-2 the verdict: "+box.locator(".jobhead").inner_text())
+    expect("a year · 20 min drive" in picks.first.inner_text(),"SCORE-5 pay and drive: "+picks.first.inner_text())
+    sort = box.get_by_label("Sort by"); role = box.get_by_label("Type of role"); sort.select_option("pay"); role.select_option(label="Other"); expect(comes(lambda:"No job of this type" in box.inner_text(),True),"SCORE-5 the filter: "+box.inner_text()[:300])
+    role.select_option(label="All types"); sort.select_option("best"); comes(picks.count,3); choose("Bulb Sorter")
     box.locator(".jobtext").get_by_role("button",name="Open everything about it").click(); hunt.get_by_text("What the posting said").wait_for(); hunt.locator(".scorebutton").click(); hunt.locator(".jobhow table").wait_for(); expect(not sideways(page),"SCORE-1 in All jobs")
     if PICTURES:
         for name,size in (("phone",(390,1500)),("desktop",(1440,1150))):

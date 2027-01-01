@@ -2,7 +2,8 @@
 import json, os, unittest
 from unittest.mock import patch
 import httpx
-import app
+import app, job_fetch
+import test_job_day
 import test_job_rating as rated_by_atlas, test_job_search as shared
 from api_case import ApiCase
 from test_job_day import id, many
@@ -24,22 +25,37 @@ class Fetched(Sum,ApiCase):
         """SCORE-1 to 3 and 5."""
         self.begin(); id_ = rated_by_atlas.FIRST; before = self.stored(); d = self.score(id_)
         self.assertEqual(("rules",before["rank"],before["rank"],None),(d["how"],d["score"],d["total"],d["problem"])); self.adds_up(d)
-        self.assertEqual(["A realistic chance now","Skill fit","Pay","Growth","Hours and steadiness","Place"],[x["name"] for x in d["parts"]]); self.assertEqual(before,self.stored(),"Reading changes nothing")
-        s = own(); s["rating"]["lenses"]["steady"].update(compensation=90); self.save(s); d = self.score(id_)
+        self.assertEqual(["What they ask for","Similar work and skills"],[x["name"] for x in d["parts"]]); self.assertEqual(["Pay","Growth","Hours and steadiness","Place"],[x["name"] for x in d["facts"]]); self.assertEqual(before,self.stored(),"Reading changes nothing")
+        s = own(); s["rating"]["verdict"]["skip_below"] = 99; self.save(s); d = self.score(id_)
         self.assertNotEqual(d["total"],d["score"],"The saved score waits for a fetch"); self.assertEqual(before["rank"],d["score"]); self.adds_up(d)
         self.save(rated_by_atlas.with_settings(lambda s:s.pop("rating"))); d = self.score(id_); self.assertEqual(([],None),(d["parts"],d["total"])); self.assertIn("no rating part",d["problem"])
 
 class Copied(Sum,ApiCase):
     begin,send,finish,about,decide = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide"))
     def test_each_kind_of_rating(self):
-        """SCORE-2 to 5."""
-        self.send(dict(postings=many(1,2,3,4,5),ratings=[rated(1,rank=70,rule_components="{}",rule_verdict="maybe",eligible=1,yoe=9,family="plants",salary_lane="compromise",loc_weight=.9,loc_note="on-site"),
+        """SCORE-3 to 5. An old score shows what was saved. Then Atlas rates it by the same rules, where its text is saved."""
+        self.send(dict(postings=many(1,3,4,5)+many(2,description=None),ratings=[rated(1,rank=70,rule_components="{}",rule_verdict="maybe",eligible=1,yoe=9,family="plants",salary_lane="compromise",loc_weight=.9,loc_note="on-site"),
             rated(2,rank=80,components='{"skill_fit":75,"growth":"<b>","actionable":40}',ai_fit=75,ai_verdict="apply",ai_scored_at=shared.T3),rated(4,passed=0,rank=0),rated(5,rank=None)],
             locals=[nearby(3,score=33,hourly_max=18,commute_min=12)])); self.finish(); self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
-        d = self.score(1); self.adds_up(d); self.assertEqual(("rules",70),(d["how"],d["score"])); self.assertEqual(3,len(d["cuts"]),"Years, pay and the skip")
-        self.assertEqual(dict(how="ai",score=80,parts=[dict(name="Skill fit",score=75),dict(name="A realistic chance now",score=40)],total=None),{k:v for k,v in self.score(2).items() if k in ("how","score","parts","total")})
+        d = self.score(1); self.assertEqual(("old",70,[]),(d["how"],d["score"],d["parts"]))
+        job_fetch.tick(); d = self.score(1); self.adds_up(d); self.assertEqual(("rules",d["total"]),(d["how"],d["score"])); self.assertEqual(2,len(d["cuts"]),"Years and the skip, and no pay")
+        self.assertEqual(dict(how="old",score=80,parts=[dict(name="Similar work and skills",score=75),dict(name="What they ask for",score=40)],total=None),{k:v for k,v in self.score(2).items() if k in ("how","score","parts","total")})
         d = self.score(3); self.adds_up(d); self.assertEqual(("local",33,["Pay","Drive","Hours","Steadiness","Quick start and pay"]),(d["how"],d["score"],[x["name"] for x in d["parts"]]))
         for n in (4,5,99): self.score(n,404)
+    def test_sort_and_type_of_role(self):
+        """SCORE-5."""
+        self.send(dict(postings=many(1,2,3,salary_min=None)+[one(4,company="Garden 4",salary_min=None,first_seen=shared.T2)],
+            ratings=[rated(n,rank=90-n,rule_components="{}",rule_verdict=v,family=f,sal_max=pay,commute_min=drive,work_mode=mode) for n,v,f,pay,drive,mode in
+                ((1,"maybe","plants",50000,30,"on-site"),(2,"apply","shop",70000,None,"on-site"),(3,"maybe","plants",60000,None,"remote"),(4,"skip","adjacent",80000,5,"on-site"))])); self.finish()
+        self.ok("owner","job-search/settings",revision=0,settings=json.dumps(own()))
+        found = lambda **more:[int(p["id"],16) for p in self.ok("owner","job-search/find",**more)["rows"]]
+        self.assertEqual([1,2,3,4],found(order="best"),"The long shot stands last"); self.assertEqual([4,2,3,1],found(order="pay")); self.assertEqual([3,4,1,2],found(order="drive")); self.assertEqual(4,found(order="newest")[0])
+        roles = self.ok("owner","job-search/find")["roles"]; self.assertEqual(["plants","shop","grounds"],roles[:3]); self.assertEqual("Other",roles[-1])
+        self.assertEqual([1,3],found(role=1)); self.assertEqual([4],found(role=len(roles)))
+        day = lambda more="":self.get("owner",test_job_day.TODAY+more)
+        d = day(); self.assertEqual((roles,3),(d["roles"],d["waiting"])); self.assertEqual([2,1,3],[int(p["id"],16) for p in d["picks"]])
+        d = day("&role=1&sort=pay"); self.assertEqual([3,1],[int(p["id"],16) for p in d["picks"]]); self.assertEqual((2,3),(d["waiting"],d["way"]["worth"]))
+        self.assertEqual(["remote",None],[d["picks"][0]["mode"],d["picks"][0]["drive"]])
     def test_only_the_owner(self):
         self.scoped("w","worker","read","task"); self.get("w","job-search/score/"+id(1),403)
 if __name__=="__main__": unittest.main()

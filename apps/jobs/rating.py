@@ -1,6 +1,8 @@
 """How a kept posting rates: five parts from 0 to 100, a verdict, short reasons and a rank. JOB-09.
 
-The rules are those the older Job Search app uses without AI. Everything about the person looking is in the "rating"
+The parts are those the older Job Search app works out without AI. The verdict and the rank say only how likely the
+employer is to hire (JOB-30): what is asked for and similar work count, and pay, growth, hours and place are facts
+beside them. older=True gives the older app's own verdict and rank. Everything about the person looking is in the "rating"
 part of the settings. Without that part, or with one that does not fit, nothing is rated. The fixed numbers here are the
 older app's own, tuned by hand there. rating-cases.json holds what its own code answers, and test_rating.py compares.
 
@@ -30,6 +32,9 @@ WELL = 1.15                      # of the target
 GROWTH_WORD = 4
 STEADY,DUTY_OFF,TRAVEL_SHARE,SHARE_OFF,TRAVEL_OFF,ON_CALL_OFF,OVERTIME_OFF,CONTRACT_OFF = 64,15,25,25,15,15,10,15
 STRETCH_OFF,COMPROMISE_OFF,SKIP_TIMES,SKILL_TO_APPLY,PAY_TO_APPLY = 5,5,.3,55,50
+
+HIRE = dict(actionable=55,skill_fit=45)      # JOB-30: the only parts of the rank, and their weights
+SCALE = 2      # kept beside the parts of a rating whose rank is the chance of being hired
 
 # ---- Words
 EMPTY = set("""a an and or of in with on for to the as at by from into within using use including include such similar related relevant professional progressive proven recent prior direct hands hands-on
@@ -204,13 +209,13 @@ def problem(settings):
     except (ValueError,RecursionError) as error: return f"The rating part of the settings no longer fits, so no posting is rated. {error}"
 
 # ---- The rating
-def stored(posting,row,settings,now,stock=None,lessons=(),told=None):
+def stored(posting,row,settings,now,stock=None,lessons=(),told=None,older=False):
     """rate() for a posting that is held already, from the columns of its rating. posting has title and description."""
     job = SimpleNamespace(title=posting["title"],description=posting["description"],employment_type=row["employment_type"])
     gated = Gate(bool(row["passed"]),[],row["yoe"],row["family"],low=row["sal_min"],high=row["sal_max"],lane=row["salary_lane"] or "unknown",eligible=bool(row["eligible"]),senior=bool(row["senior"]))
-    return rate(job,gated,SimpleNamespace(weight=row["loc_weight"] or 0,note=row.get("loc_note")),settings,now,stock,lessons,told)
+    return rate(job,gated,SimpleNamespace(weight=row["loc_weight"] or 0,note=row.get("loc_note")),settings,now,stock,lessons,told,older)
 
-PARTS = dict(actionable="A realistic chance now",skill_fit="Skill fit",compensation="Pay",trajectory="Growth",sustainability="Hours and steadiness",location="Place")
+PARTS = dict(actionable="What they ask for",skill_fit="Similar work and skills",compensation="Pay",trajectory="Growth",sustainability="Hours and steadiness",location="Place")
 def table(parts,weights,why,cuts,rank,names=PARTS):
     """The sum behind a rank, as the page shows it (JOB-30). Each line adds what it moves the total by when rounded, so the lines add up to it."""
     whole,run,shown,out,below = sum(weights.values()),0,0,[],[]
@@ -223,7 +228,7 @@ def table(parts,weights,why,cuts,rank,names=PARTS):
     last["points"] = round(last["points"]+total-shown,1)      # a half that the sum and the rank round apart
     return dict(parts=out,cuts=below,total=total,weights=whole)
 
-def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None):
+def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=False):
     """The rating of a posting that gate.py kept, under the names job_records.Rating has. None where nothing is rated:
     the settings have no rating part, or the posting is dropped for good. The part has to pass check(), see problem().
 
@@ -291,7 +296,7 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None):
     skill -= SKILL_GAP_OFF*len(gaps)+MISSING_OFF*min(len(missing),MOST_MISSING)
     if skill>SKILL_CAP: skill = SKILL_CAP; say("skill_fit",f"This part goes up to {SKILL_CAP}")
     front = found(s["front_line_titles"]["pattern"],title)
-    if front: skill -= FRONT_SKILL_OFF; say("skill_fit",f"−{FRONT_SKILL_OFF} for a front-line title")
+    if front and older: skill -= FRONT_SKILL_OFF; say("skill_fit",f"−{FRONT_SKILL_OFF} for a front-line title")
     if hits: why.append("mentions your skills: "+", ".join(hits[:5]))
 
     # ---- Pay
@@ -328,26 +333,27 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None):
     parts = {k:max(v,0) for k,v in dict(actionable=actionable,skill_fit=skill,compensation=compensation,trajectory=trajectory,sustainability=steady).items()}
     cut_at = s["verdict"]
     if parts["actionable"]<cut_at["skip_below"] or len(gaps)>=cut_at["skip_gaps"] or taught: verdict = "skip"
-    elif parts["actionable"]>=cut_at["apply_from"] and parts["skill_fit"]>=SKILL_TO_APPLY and parts["compensation"]>=PAY_TO_APPLY and not gaps and not front: verdict = "apply"
+    elif parts["actionable"]>=cut_at["apply_from"] and parts["skill_fit"]>=SKILL_TO_APPLY and not gaps and (not older or parts["compensation"]>=PAY_TO_APPLY and not front): verdict = "apply"
     else: verdict = "maybe"
 
-    weights = s["lenses"][s["lens"]]
+    weights = s["lenses"][s["lens"]] if older else HIRE
     for k,v in dict(actionable=actionable,skill_fit=skill,trajectory=trajectory,sustainability=steady).items():
         if v<0: say(k,"A part does not go below 0")
     every = dict(parts,location=round(100*place.weight))
-    rank = round(sum(weights[k]*v for k,v in every.items())/sum(weights.values()),1)
+    rank = round(sum(weights[k]*every[k] for k in weights)/sum(weights.values()),1)
     cuts = []
     senior_kept = gated.senior and gated.years is not None and gated.years<=settings["titles"]["senior_max_years"]
     def cut(words,after): cuts.append((words,after)); return after
     if senior_kept or (gated.years or 0)>settings["years"]["stretch"]:
         rank = cut("A senior title, kept for the few years it asks" if senior_kept else f"Asks for {gated.years} years, more than the {settings['years']['stretch']} you count as no stretch",rank-STRETCH_OFF)
-    if gated.lane=="compromise": rank = cut("Pay under your target",rank-COMPROMISE_OFF)
+    if gated.lane=="compromise" and older: rank = cut("Pay under your target",rank-COMPROMISE_OFF)
     if verdict=="skip":
         because_of = [*([f"a realistic chance under {cut_at['skip_below']}"] if parts["actionable"]<cut_at["skip_below"] else []),*([f"{len(gaps)} gaps"] if len(gaps)>=cut_at["skip_gaps"] else []),*(["an answer you gave before"] if taught else [])]
         rank = cut(f"Times {SKIP_TIMES} because it is rated “skip”: {' and '.join(because_of)}",rank*SKIP_TIMES)
     if told is not None:
         because["location"].append(f"{getattr(place,'note',None) or 'How the place counts'}: {every['location']}")
-        told.update(table(every,weights,because,cuts,rank))
+        counted = {k:v for k,v in every.items() if k in weights}
+        told.update(table(counted,weights,because,cuts,rank),facts=[dict(name=PARTS[k],score=v,why=because[k]) for k,v in every.items() if k not in counted])
     said = lambda values:json.dumps(values)
-    return dict(kw_score=score if resumes else None,kw_hits=said(hits),kw_missing=said(missing[:12]) if resumes else None,rule_components=said(parts),rule_verdict=verdict,
+    return dict(kw_score=score if resumes else None,kw_hits=said(hits),kw_missing=said(missing[:12]) if resumes else None,rule_components=said(parts if older else dict(parts,scale=SCALE)),rule_verdict=verdict,
         rule_why=said(why[:3]),rule_why_not=said(why_not[:4]),rule_gaps=said(gaps[:4]),rank=round(max(rank,0),1))

@@ -1,7 +1,8 @@
 """How the score of one posting is made up (JOB-30): the parts, their weights, what each adds and why, and what is taken off.
 
 Nothing is stored. The rules of jobs/ are asked again, with today's settings and answers, about the posting that is held, so the total can differ
-from the score that was saved, and the answer holds both. Of a rating by the older app's AI only the saved parts are given, with no reason made up.
+from the score that was saved, and the answer holds both. Of an old score, from before a score meant the chance of being hired and not rated
+again, only the saved parts are given, with no reason made up.
 It changes nothing.
 """
 import json
@@ -19,7 +20,7 @@ def saved_parts(text):
     try: found = json.loads(text or "{}")
     except (ValueError,RecursionError): return []
     if not isinstance(found,dict): return []
-    return [dict(name=rating.PARTS.get(k,k.replace("_"," ")),score=v) for k,v in found.items() if type(v) in (int,float) and abs(v)<1e9]
+    return [dict(name=rating.PARTS.get(k,k.replace("_"," ")),score=v) for k,v in found.items() if k!="scale" and type(v) in (int,float) and abs(v)<1e9]
 
 def near(c,id,settings):
     """(the sum of a local job, or why there is none)."""
@@ -37,9 +38,9 @@ def view(id:str,authorization:str|None=Header(None)):
         authenticate(c,authorization,"owner")
         p = job_list.listed(c,id)
         if p["dropped"] or p["rank"] is None: fail(404,"This posting has no score")
-        out = dict(how="local" if p["local"] else "ai" if p["by"]=="ai" else "rules",score=p["rank"],rated=p["rated"],by=p["by"],parts=[],cuts=[],total=None,weights=None,problem=None)
-        if out["how"]=="ai":
-            row = job_store.held(c,"ratings",id); return dict(out,parts=saved_parts(row and row["components"]))
+        out = dict(how="local" if p["local"] else "old" if p["old"] else "rules",score=p["rank"],rated=p["rated"],by=p["by"],parts=[],cuts=[],facts=[],total=None,weights=None,problem=None)
+        if p["old"]:
+            row = job_store.held(c,"ratings",id); return dict(out,parts=saved_parts(row and (row["components"] if p["by"]=="ai" else row["rule_components"])))
         revision,settings,wrong = job_store.saved(c)
         if wrong: return dict(out,problem=wrong)
         if p["local"]:
@@ -47,7 +48,7 @@ def view(id:str,authorization:str|None=Header(None)):
         if wrong := rating.problem(settings): return dict(out,problem=wrong)
         held,row = job_fetch.held_job(c,id) or (None,None)
         if not held: return dict(out,problem="Nothing is saved to work it out from")
-        if p["by"]=="atlas":      # as job_fetch.rate_found rates what Atlas fetched
+        if c.execute("SELECT 1 FROM job_fetched WHERE id=? AND added=1",(id,)).fetchone():      # as job_fetch.rate_found rates what Atlas fetched
             row = job_fetch.today(held,row,settings); row["loc_note"] = posting.where(job_fetch.as_job(c,held),settings).note
         lessons = rating.lessons(job_store.rows(c,"passes","active=1 ORDER BY id"))
         count = c.execute("SELECT count(*) FROM job_postings").fetchone()[0]

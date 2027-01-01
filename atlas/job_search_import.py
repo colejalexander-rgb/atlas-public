@@ -201,11 +201,16 @@ def differences(copy,get,kept=None):
     """The copy's rows that Atlas holds otherwise or not at all. Those that wait beside a decision of the owner's are no fault, and go into kept."""
     mark,wrong = lambda row:hashlib.sha256(json.dumps(row,sort_keys=True).encode()).digest(),[]
     for kind in KINDS:
-        ours,after = {row["id"]:mark(held(row)) for row in copy.rows(kind)},0
+        ours,after = {row["id"]:held(row) for row in copy.rows(kind)},0
         while after is not None:
             page = get(f"records/{kind}?after={after}"); after = page["after"]
             shut = set(page.get("closed",()))      # Atlas's fetch closed these, and a copy that still calls them active is no difference
-            differ = [r["id"] for r in page["rows"] if (said := ours.pop(r["id"],None)) not in (None,mark(r)) and not (r["id"] in shut and said==mark({**r,"active":1}))]
+            differ = []
+            for r in page["rows"]:
+                if (said := ours.pop(r["id"],None)) is None: continue
+                # What Atlas rated again itself is not compared (JOB-30).
+                without = (lambda row:{k:v for k,v in row.items() if k not in job_records.RATED}) if kind=="ratings" and '"scale"' in (r["rule_components"] or "") else (lambda row:row)
+                if mark(without(said))!=mark(without(r)) and not (r["id"] in shut and mark(said)==mark({**r,"active":1})): differ.append(r["id"])
             wrong += [f"{kind}, ID {id} differs" for id in differ if id not in page["yours"]]
             if kept is not None: kept += [f"{kind}, ID {id}" for id in differ if id in page["yours"]]
         wrong += [f"{kind}, ID {id} is missing" for id in ours if id not in page["yours"]]
@@ -396,7 +401,7 @@ def compare(copy,given):
     verdicts,parts,unread = {},{},0
     for row in copy.rows("ratings"):
         if not row["rule_components"] or not row["rule_verdict"]: continue
-        try: theirs = json.loads(row["rule_components"]); ours = rating.stored(postings[row["id"]],row,given,now,stock,lessons)
+        try: theirs = json.loads(row["rule_components"]); ours = rating.stored(postings[row["id"]],row,given,now,stock,lessons,older=True)
         except (ValueError,TypeError,KeyError,RecursionError): theirs = None
         if not isinstance(theirs,dict) or not ours: unread += 1; continue
         both = row["rule_verdict"],ours["rule_verdict"]

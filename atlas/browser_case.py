@@ -1,8 +1,9 @@
 """Shared setup for browser checks: a temporary Atlas on loopback and one signed-in page."""
-import json, os, time, urllib.error, urllib.request
+import json, os, sqlite3, time, urllib.error, urllib.request
 from contextlib import contextmanager
 from playwright.sync_api import sync_playwright
 from acceptance import serve
+from adapters.jobsearch import rating
 
 TOKEN = "test-browser-case-owner-"*2
 WIDTHS = (360,390,768,1440)
@@ -119,6 +120,23 @@ def all_jobs(page):
 def job_settings(page,part):
     """One part of Job Search's settings, by its name."""
     page.locator(".jobviews").get_by_text("Settings",exact=True).click(); page.locator(".jobsetnav").get_by_text(part,exact=True).click()
+
+def rated(folder):
+    """Say that the stored scores are rated, so that the look of every minute does not rate them again in the middle of a check (JOB-30)."""
+    c = sqlite3.connect(folder+"/test.db")
+    with c:
+        done = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone()
+        row = c.execute("SELECT data FROM job_fetch").fetchone()
+        c.execute("INSERT OR REPLACE INTO job_fetch VALUES(1,?)",(json.dumps(dict(json.loads(row[0]) if row else {},scale=[rating.SCALE,done and done[0]])),))
+    c.close()
+
+def rated(folder):
+    """Say that the stored scores are rated, so that the look of every minute does not rate them again in the middle of a check (JOB-30)."""
+    c = sqlite3.connect(folder+"/test.db")
+    with c:
+        done,row = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone(),c.execute("SELECT data FROM job_fetch").fetchone()
+        c.execute("INSERT OR REPLACE INTO job_fetch VALUES(1,?)",(json.dumps(dict(json.loads(row[0]) if row else {},scale=[rating.SCALE,done and done[0]])),))
+    c.close()
 
 def sideways(page): return page.evaluate("document.documentElement.scrollWidth>innerWidth")
 

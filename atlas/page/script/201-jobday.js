@@ -1,6 +1,6 @@
 // Job Search by the day (JOB-12): a few picks, one job at a time, and where each application stands. job_day.py works it out.
 // The list with every posting is one of the views. Whatever a posting says goes in as text.
-const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:''}
+const jobDay=el('div',''),allJobs=el('div',''),jobs={data:null,lost:'',read:'',asked:0,view:'today',size:25,more:false,end:null,spot:null,later:[],shown:'',fresh:0,why:'',told:{},busy:false,settle:null,drawn:'',from:'',texts:new Map(),day:'',sort:'best',role:0}
 jobDay.id='jobday';allJobs.append(huntBox)
 const JOBVIEWS={today:'Today',applied:'Applied',all:'All jobs',settings:'Settings'}
 // The tab that a view belongs to. A pick, a job that is added and an application belong to the tab they were opened from.
@@ -12,7 +12,7 @@ const jobButton=(name,go,key=name)=>{const b=el('button',name);b.type='button';b
 // The job on the screen stays there while it is a pick, whatever a new reading brings. Later puts a pick behind the others.
 const jobQueue=()=>{const p=jobs.data?.picks||[],at=x=>x.id===jobs.shown?-2:jobs.later.indexOf(x.id);return [...p].sort((a,b)=>at(a)-at(b))}
 // The address of a part of the one list of picks (JOB-27).
-const jobPart=(start,size)=>{const began=new Date();began.setHours(0,0,0,0);return 'job-search/day?day='+jobs.day+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00')+'&start='+start+'&size='+size}
+const jobPart=(start,size)=>{const began=new Date();began.setHours(0,0,0,0);return 'job-search/day?day='+jobs.day+'&since='+encodeURIComponent(began.toISOString().slice(0,19)+'+00:00')+'&start='+start+'&size='+size+'&sort='+jobs.sort+'&role='+jobs.role}
 // More of the list, as its end comes near. When the list has changed meanwhile, all of it is read again.
 // What is there stays as it is, so that an open text, the keyboard and the place do not move.
 async function moreJobs(){
@@ -129,9 +129,9 @@ function jobAge(d){
  return out.length?[el('p',out.join(' '))]:[]
 }
 // The rating as a ring that fills up, with the number in it.
-function jobRing(rank,fresh){
+function jobRing(rank,fresh,name='Score'){
  const i=el('i',String(Math.round(rank))),g=drawing('svg',{viewBox:'0 0 40 40'}),c=(cls,more={})=>drawing('circle',{cx:20,cy:20,r:17,class:cls,...more});i.className='jobring'+(fresh?' new':'')
- g.setAttribute('aria-hidden','true');g.append(c('all'),c('part',{pathLength:100,'stroke-dasharray':Math.max(0,Math.min(100,rank))+' 100'}));i.append(g);i.title='Rating '+Math.round(rank)+' of 100';return i
+ g.setAttribute('aria-hidden','true');g.append(c('all'),c('part',{pathLength:100,'stroke-dasharray':Math.max(0,Math.min(100,rank))+' 100'}));i.append(g);i.title=name+' '+Math.round(rank)+' of 100';return i
 }
 function pickJob(id){if(jobs.view==='today')leaveSpot(id);jobs.at=null;jobs.later=jobs.later.filter(i=>i!==id);jobShows(id);jobs.told={};turnJobs('decide');jobs.fresh=Date.now();jobNext()}
 const jobSeen=n=>n&&n.offsetParent!==null?n:null
@@ -152,16 +152,25 @@ function jobFetched(){
  const b=jobButton(!d.on?'Fetching is off':d.problem?'Fetching is not ready':d.running?'Fetching now…':!d.last?'Not fetched yet':'Looked '+bankWhen(d.last.at)+', '+d.last.added.toLocaleString('en-US')+' new'+(bad?', '+bad+' failed':''),()=>openJobSettings('fetching'),'fetched');b.className='jobfetched'+(d.on&&(bad||d.problem)?' warn':'');return b
 }
 function jobPickRow(p){
- const b=jobButton('',()=>pickJob(p.id),'pick '+p.id),words=el('span',''),money=el('small',payOf(p));b.className='jobline-pick';b.ariaCurrent=String(p.id===jobs.shown);money.className='money'
- words.append(el('b',p.title),el('small',jobMeta(p)),money);b.append(jobRing(p.rank,p.new),words);const tag=p.new?'new':jobs.later.includes(p.id)?'later':'';if(tag){const t=el('em',tag);t.className=p.new?'on':'';b.append(t)}return b
+ const b=jobButton('',()=>pickJob(p.id),'pick '+p.id),words=el('span',''),money=el('small',payDrive(p));b.className='jobline-pick';b.ariaCurrent=String(p.id===jobs.shown);money.className='money'
+ words.append(el('b',p.title),el('small',jobMeta(p)),money);b.append(jobRing(p.rank,p.new,scoreName(p)),words);const tag=p.new?'new':jobs.later.includes(p.id)?'later':'';if(tag){const t=el('em',tag);t.className=p.new?'on':'';b.append(t)}return b
 }
 // All that is due. More than a few scroll in a box of their own, so that the list of jobs stays near.
 function jobSteps(d){const b=el('div','');b.className='jobsteps';b.append(...d.steps.map(jobStep));return b}
 // The picks, and beside them the one that is open. On a narrow page one of the two shows.
+// The order of the list and the type of role (JOB-30). They stay until signing out.
+const JOBSORTS=[['best','Best chance'],['pay','Pay'],['drive','Drive'],['newest','Newest']]
+const roleOptions=(roles,n)=>[['0','All types'],...roles.map((name,i)=>[String(i+1),name])].map(([v,name])=>option(v,name))
+function jobSift(d){
+ const box=el('div','');box.className='jobsift'
+ const put=(label,options,value,take)=>{const l=el('label',label),s=el('select','');s.className='field';s.append(...options);s.value=value;s.key='sift '+label;s.onchange=()=>{take(s.value);jobs.size=25;jobs.shown='';loadJobs()};l.append(s);box.append(l)}
+ put('Sort by',JOBSORTS.map(([v,n])=>option(v,n)),jobs.sort,v=>jobs.sort=v);put('Type of role',roleOptions(d.roles||[]),String(jobs.role),v=>jobs.role=+v)
+ return box
+}
 function jobToday(d){
- const n=d.waiting,p=jobQueue()[0],desk=el('div',''),side=el('div',''),list=el('div',''),title=el('h3',n?many(n,'job')+' worth your time':d.decided?'You have decided about every job':'No new job is worth your time today')
+ const n=d.waiting,p=jobQueue()[0],desk=el('div',''),side=el('div',''),list=el('div',''),title=el('h3',n?many(n,'job')+' worth your time':jobs.role?'No job of this type is waiting':d.decided?'You have decided about every job':'No new job is worth your time today')
  desk.className='jobdesk'+(p?jobs.view==='decide'?' one':'':' bare');side.className='jobside';list.className='day-card joblist';title.className='jobtitle';title.tabIndex=-1;title.key='title'
- list.append(title,...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs));jobEnd()
+ list.append(title,jobSift(d),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs));jobEnd()
  const next=jobCard('What to do next',...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
  side.append(next,list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
  return [jobStrip(d),lookBox(),desk,...(d.problem?[el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years. HOST.md, under New job postings, says how to save them.')]:[])]
@@ -194,7 +203,7 @@ function jobDecide(d,p){
  const press=(name,k,go)=>{const b=jobButton(name,go,'do '+k);if(hasKeys()){const x=el('kbd',k);x.setAttribute('aria-hidden','true');b.append(x);b.setAttribute('aria-keyshortcuts',k)}b.ariaDisabled=String(jobs.busy);return b}
  const ready=jobButton('Get ready to apply',()=>openApply(p.id),'ready');ready.className='solid'
  bar.append(ready,...jobPresses(p).map(p=>press(...p)))
- head.append(title,about,el('p',(p.verdict?'Rated “'+p.verdict+'”, ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
+ head.append(title,about,el('p',(p.local?'Local fit, ':p.old?'Old score, ':p.verdict?CHANCE[p.verdict]+', ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
  left.append(el('h4','Against what you want'),jobFacts(p,d))
  right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))

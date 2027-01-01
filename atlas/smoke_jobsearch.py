@@ -41,13 +41,13 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # LIST-1 and LIST-3.
     section(page,"Status"); section(page,"Apps"); said("61 postings"); expect(tag().endswith("except Job Search"),"LIST-5 the header calls the records sample data: "+tag())
     expect("A copy of your records from Dec 28, 2026. It does not update by itself. The newest posting was found on Dec 27, 2026, so any of these may be gone by now." in hunt.text_content(),"LIST-3 the date of the copy: "+text()[:400])
-    top = hunt.locator(".post").first.inner_text(); expect(top.startswith("Head Gardener") and all(w in top for w in ("$51,000 to $61,234.50 a year (AI read)","88 of 100, “apply”","Good, near home.","Applied · found Dec 26, 2026")),"LIST-1 the first row: "+top)
-    second = hunt.locator(".post").nth(1).inner_text(); expect("Bulb Sorter" in second and "$18.50 to $20 an hour" in second and "61 of 100, local jobs" in second,"LIST-1 a local job: "+second)
-    third = hunt.locator(".post").nth(2).inner_text(); expect("Seed Packer 57" in third and "Pay unknown" in third and "57 of 100, “maybe”" in third and "close to the last job" in third and "No decision yet" in third,"LIST-1 what is unknown: "+third); every("list")
+    top = hunt.locator(".post").first.inner_text(); expect(top.startswith("Head Gardener") and all(w in top for w in ("$51,000 to $61,234.50 a year (AI read)","88 of 100, old score","Good, near home.","Applied · found Dec 26, 2026")),"LIST-1 the first row: "+top)
+    second = hunt.locator(".post").nth(1).inner_text(); expect("Bulb Sorter" in second and "$18.50 to $20 an hour" in second and "Local fit, 61 of 100" in second,"LIST-1 a local job: "+second)
+    third = hunt.locator(".post").nth(2).inner_text(); expect("Seed Packer 57" in third and "Pay unknown" in third and "57 of 100, old score" in third and "close to the last job" in third and "No decision yet" in third,"LIST-1 what is unknown: "+third); every("list")
     # LIST-6.
     hunt.locator(".post").nth(24).scroll_into_view_if_needed(); expect(comes(rows,61)==61 or (page.mouse.wheel(0,90000),comes(rows,61))[1]==61,f"LOOK-7 the list goes on: {rows()}"); said("That is all 61."); expect(hunt.get_by_text("Next 25").count()==0 and len(set(hunt.locator(".post b").all_inner_texts()))==61,"LOOK-7 a job twice")
     # LIST-1. Order, status and search start at the first page again.
-    hunt.get_by_label("Order").select_option(label="Newest found first"); said("61 postings"); comes(first,EVIL)
+    hunt.get_by_label("Order").select_option(label="Newest"); said("61 postings"); comes(first,EVIL)
     # LIST-4 and LIST-2.
     expect(first()==EVIL,"LIST-4 the title is not shown as it is: "+first()); hunt.locator(".post").first.click(); said("The original address is not a safe web link"); body = text()
     expect(body.count(EVIL)>=3 and "javascript:window.ran=1" in body and hunt.locator("a,img,script").count()==0,"LIST-4 what a posting says: "+body); expect("No longer listed. Last seen on Dec 22, 2026." in body and "The older app did not rate this posting." in body,"LIST-3 a posting that is gone: "+body)
@@ -73,8 +73,8 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     for bad in ("JaVaScRiPt:alert(1)"," java\nscript:alert(1)","data:text/html,x","vbscript:x","file:///c:/x","//x.invalid","/x","blob:https://x.invalid/1","https:","",None): expect(page.evaluate("w=>original(w).querySelector('a')===null",bad),f"LIST-2 a link from {bad!r}")
     # By keyboard alone.
     hunt.get_by_label("Title, employer or place").focus(); reached = []
-    for _ in range(5): page.keyboard.press("Tab"); reached.append(page.evaluate("document.activeElement.tagName+' '+document.activeElement.className"))
-    expect(reached[:5]==["SELECT field","SELECT field","BUTTON ","SUMMARY ","BUTTON post"],f"LIST-7 the keyboard reaches {reached}"); page.locator("#hunt .post").first.focus(); page.keyboard.press("Enter"); said("What the posting said"); expect(page.evaluate("document.activeElement.textContent")=="Back to the list","LIST-7 the focus after opening")
+    for _ in range(6): page.keyboard.press("Tab"); reached.append(page.evaluate("document.activeElement.tagName+' '+document.activeElement.className"))
+    expect(reached[:6]==["SELECT field","SELECT field","SELECT field","BUTTON ","SUMMARY ","BUTTON post"],f"LIST-7 the keyboard reaches {reached}"); page.locator("#hunt .post").first.focus(); page.keyboard.press("Enter"); said("What the posting said"); expect(page.evaluate("document.activeElement.textContent")=="Back to the list","LIST-7 the focus after opening")
     # What the review found. These come in with a later copy: hourly pay made yearly, a link found closed, a posting that was dropped, a repeat of a decided one, and a reason that is no list.
     more = dict(postings=[one(101,title="Fern Waterer",link_status="closed"),one(102,title="Moss Trimmer"),one(103,title="Seed Packer again",duplicate_of=f"{91:012x}"),one(104,title="Pot Stacker")],decisions=[blank("decisions",id=f"{102:012x}",status="applied",next_action_at="next week",updated_at=at(24))],
         passes=[blank("passes",id=9,job_id=f"{104:012x}",reasons="null",note="Kept words",created_at=at(24),active=1)],
