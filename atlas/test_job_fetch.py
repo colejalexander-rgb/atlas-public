@@ -536,6 +536,13 @@ class Fetching(ApiCase):
             self.ready(only("lever"))
             with self.pretend(lambda r:rows): self.fetch()
         self.assertEqual("USD",self.postings()[ident("lever",1)]["salary_text"])
+    def test_the_day_at_lever(self):
+        """Lever counts in thousandths of a second, so its number is far larger than any pay."""
+        self.assertIsNone(sources.number(1798000000000)); self.ready(only("lever")); self.fetch()
+        self.assertEqual("2026-12-23T04:26:40+00:00",self.postings()[ident("lever",1)]["posted_at"])
+        for odd in (None,True,"soon",float("inf"),10**30):
+            with self.subTest(odd),self.pretend(lambda r:[dict(listed("lever",2,title="Seed Packer II"),createdAt=odd)]): jobs,_,_ = sources.lever(dict(slug="demonursery",name="Demo Nursery"),sources.Web(60))
+            self.assertEqual([None],[j.posted_at for j in jobs])
     def test_how_often(self):
         """FETCH-7."""
         self.ready(only("greenhouse","remotive")); self.fetch()

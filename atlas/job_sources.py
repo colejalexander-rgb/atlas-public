@@ -239,7 +239,7 @@ def lever(e,web):
             low,high = number(pay.get("min")),number(pay.get("max"))
             said = f"{word(pay.get('currency'))} {pay_words(low,high).replace('$','')} {word(pay.get('interval'))}".strip() if low or high else None
             out.append(known(Job("lever",f"{slug}:{j['id']}",e["name"],word(j.get("text")),word(j.get("hostedUrl")),"; ".join(filter(None,map(word,cats.get("allLocations") or [cats.get("location")]))),
-                "\n\n".join(filter(None,parts)).strip(),moment(j["createdAt"]/1000) if number(j.get("createdAt")) else None,mode(j.get("workplaceType")),low,high,said)))
+                "\n\n".join(filter(None,parts)).strip(),moment(j["createdAt"]/1000) if type(j.get("createdAt")) in (int,float) else None,mode(j.get("workplaceType")),low,high,said)))
     return out,True,{}
 def ashby(e,web):
     slug = e["slug"]
