@@ -2,7 +2,7 @@
 import json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-import isolated, projects_here as here, sample_work
+import agents, isolated, projects_here as here, sample_work
 
 class Projects(unittest.TestCase):
     def setUp(self):
@@ -32,6 +32,11 @@ class Projects(unittest.TestCase):
         with self.assertRaisesRegex(here.Unknown,"has no nowhere.py"): here.refresh("sample")
         self.put(copy=str(first.copy),branch="none")
         with self.assertRaisesRegex(here.Unknown,"could not be copied"): here.refresh("sample")
+    @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
+    def test_a_copy_that_git_cannot_read_stops_only_its_own_jobs(self):
+        """The loop asks this about every open job before it takes one. Anything but Unknown would end its whole look."""
+        sample_work.make(self.d/"source"); self.put(named=["test_*.py"]); copy = here.refresh("sample")[0].copy; here.find("sample","unit"); (copy/".git"/"HEAD").write_bytes(b"")
+        self.assertIn("The copy of sample on this computer cannot be read",self.why()); c = agents.Coordinator(None,None,"w","r",["ok"]); self.assertIn("cannot be read",c.lacks(dict(id="a",project="sample",test="unit")))
     @unittest.skipIf(sys.platform=="win32" or not shutil.which("git"),"needs git on Linux")
     def test_a_damaged_copy_is_replaced_and_what_can_be_read_comes_along(self):
         sample_work.make(self.d/"source"); self.put(); git = isolated.git
