@@ -108,10 +108,10 @@ def asked(questions,answers):
         out.append(dict(question=q,id=f"Q{n}" if own is None and not mine else None,saved=own,yours=mine))
     return out
 def picked(c,p,row,text,m,name):
-    """The resume a draft is made from: the one named, or else the closest."""
+    """The resume a draft is made from: the one named, or else the closest whose text is here."""
     texts = {r["name"]:r["text"] for r in m["resumes"] if r["text"]}
     if not texts: fail(409,"Put the text of a resume into Settings first")
-    if not name: name = next((r["name"] for r in job_apply.compared(job_store.saved(c)[1],row["title"],text)),None) or (next(iter(texts)) if len(texts)==1 else fail(409,"Choose a resume first"))
+    if not name: name = next((r["name"] for r in job_apply.compared(job_store.saved(c)[1],row["title"],text) if r["name"] in texts),None) or (next(iter(texts)) if len(texts)==1 else fail(409,"Choose a resume first"))
     if name not in texts: fail(409,f"Atlas does not have the text of the resume {name}. Put it into Settings, or choose another")
     return name,texts[name]
 def standing(c):
