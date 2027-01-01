@@ -35,7 +35,7 @@ SPECS = {
     'docs/ai/specs/BURBLE-02.md': ('ab8131d0517d', 'BURBLE-02 v4', {'SKY-1','SKY-2','SKY-3','SKY-4','SKY-5','SKY-6','SKY-7'}),
     'docs/ai/specs/GIG-03.md': ('ebaecbf3a576', 'GIG-03 v1', {'SCREEN-1','SCREEN-2','SCREEN-3','SCREEN-4','SCREEN-5','SCREEN-6'}),
     'docs/ai/specs/GIG-02.md': ('ebaecbf3a576', 'GIG-02 v1', {'SHIFT-1','SHIFT-2','SHIFT-3','SHIFT-4','SHIFT-5'}),
-    'docs/ai/specs/NOTES-01.md': ('53c6a8613e46', 'NOTES-01 v1', {'NOTE-1','NOTE-2','NOTE-3','NOTE-4','NOTE-5','NOTE-6','NOTE-7'}),
+    'docs/ai/specs/NOTES-01.md': ('53c6a8613e46', 'NOTES-01 v1', {'NOTE-1','NOTE-2','NOTE-3','NOTE-4','NOTE-5','NOTE-6','NOTE-7','NOTE-8','NOTE-9'}),
     'docs/ai/specs/NET-01.md': ('ebaecbf3a576', 'NET-01 v2', {'NET-1','NET-2','NET-3','NET-4','NET-5'}),
     'docs/ai/specs/NET-02.md': ('8e5d468a4785', 'NET-02 v2', {'NEXT-1','NEXT-2','NEXT-3','NEXT-4','NEXT-5','NEXT-6','NEXT-7'}),
     'docs/ai/specs/INCOME-01.md': ('ebaecbf3a576', 'INCOME-01 v1', {'INCOME-1','INCOME-2','INCOME-3','INCOME-4'}),

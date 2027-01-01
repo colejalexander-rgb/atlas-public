@@ -4,7 +4,7 @@ from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import Field
 import briefs, core, controls, crew, fuel, isolated, limits, modes, pauses, pool, results, screen, versions, workflow
-from core import (Strict, Request, Rev, store, acting, authenticate, mutate, fail, match, task, note)
+from core import (Strict, Request, Rev, store, acting, authenticate, mutate, fail, match, task, note, over_reading)
 worker_router=APIRouter(prefix="/workers")
 # Questions asked every few seconds all day leave no line in the log while the answer is good: each line makes the disk write (STICK-01). A refusal stays.
 ASKED = {("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat"),("GET","/v1/advisors/next"),("GET","/v1/owners/next"),("GET","/v1/job-search/drafts/next")}
@@ -161,7 +161,7 @@ def finish(req:Finish,authorization:str|None=Header(None)):
         if req.result: results.check(req.outcome,req.result,bool(isolated.first(task(c,row[1]))))
         if req.outcome=="yielded" and not modes.asked(c,row[0]): fail(409,"Nobody asked this worker to stop")
         if req.outcome=="passed": workflow.still(c,row[1],row[7])
-        finish_attempt(c,row,req.outcome,req.evidence,max(0,int((now()-row[8])*1000)),req.released)
+        finish_attempt(c,row,req.outcome,over_reading(row[1],req.usage.fresh_tokens if req.usage else None,req.evidence),max(0,int((now()-row[8])*1000)),req.released)
         if req.pause: pauses.pause(c,row[3],req.pause)
         if req.usage: c.execute("UPDATE attempts SET model=?,fresh_tokens=?,cached_tokens=?,output_tokens=?,effort=? WHERE task=? AND number=?",(*req.usage.model_dump().values(),row[1],row[7]))
         if req.result: results.save(c,row[1],row[7],req.result)
