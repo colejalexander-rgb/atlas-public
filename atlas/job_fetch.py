@@ -248,14 +248,20 @@ def today(held,row,settings):
         salary_lane=gate.salary_lane(row["sal_min"],row["sal_max"],settings["pay"]),loc_weight=posting.where(job,settings).weight)
 def rate_found(only=None):
     """Rate what Atlas's fetch added and no copy holds: what has no rating yet, or all of it after the settings or an
-    answer "Needs experience I don't have" changed. only: one posting, just added by the owner (JOB-16). A rating that fails leaves the posting as it was."""
+    answer "Needs experience I don't have" changed. With it, what a copy holds with a score and its text is rated by the same rules (JOB-30).
+    only: one posting, just added by the owner (JOB-16). A rating that fails leaves the posting as it was."""
     with store() as c:
         revision,settings,_ = job_store.saved(c)
-        if not settings or scoring.problem(settings): return
+        if not settings or scoring.problem(settings): return False
         lessons = scoring.lessons(job_store.rows(c,"passes","active=1 ORDER BY id"))
-        basis = digest(json.dumps([revision,lessons]))
+        basis = digest(json.dumps([scoring.SCALE,revision,lessons]))
         every = only is None and state(c).get("rated")!=basis
-        ids = [id for id, in c.execute("SELECT f.id FROM job_fetched f JOIN job_ratings r ON r.id=f.id WHERE f.added=1 AND (? OR r.rank IS NULL) AND (? IS NULL OR f.id=?)",(every,only,only))]
+        found = c.execute("""SELECT r.id,coalesce(f.added,0)=1 FROM job_ratings r JOIN job_postings p ON p.id=r.id LEFT JOIN job_fetched f ON f.id=r.id
+            WHERE (f.added=1 AND (:every OR r.rank IS NULL OR coalesce(r.rule_components,'') NOT LIKE '%"scale"%')
+              OR :only IS NULL AND coalesce(f.added,0)<>1 AND r.passed=1 AND r.rank IS NOT NULL AND (p.text<>'' AND (:every OR coalesce(r.rule_components,'') NOT LIKE '%"scale"%') OR r.rule_components LIKE '%"scale":0%')
+              OR f.added=1 AND r.rule_components LIKE '%"scale":0%')
+            AND (:only IS NULL OR r.id=:only)""",dict(every=every,only=only)).fetchall()
+    ids,own = [id for id,_ in found],{id for id,added in found if added}
     stock = None
     if ids and any(settings["rating"].get("resumes",{}).values()): stock = scoring.kept_stock(settings) or scoring.stock(listed_texts())
     failed = 0
@@ -263,14 +269,27 @@ def rate_found(only=None):
         with store() as c: jobs = [job for id in ids[start:start+BATCH] if (job := held_job(c,id))]
         made = []
         for held,row in jobs:
-            try: made.append((held["id"],scoring.stored(held,today(held,row,settings),settings,core.now(),stock,lessons)))
+            try:
+                if values := scoring.stored(held,today(held,row,settings) if held["id"] in own else row,settings,core.now(),stock,lessons): made.append((held["id"],values,row["scored_at"]))
             except Exception as error: failed += 1; print("Job rating failed:",type(error).__name__,file=sys.stderr)
         with store() as c:
-            # A copy may have taken a posting over since it was read. Its rating stays.
-            for id,values in made:
-                c.execute(f"UPDATE job_ratings SET {','.join(n+'=?' for n in values)},scored_at=? WHERE id=? AND id IN (SELECT id FROM job_fetched WHERE added=1)",(*values.values(),moment(),id))
+            # A copy may have taken a posting over, or changed its rating, since it was read. Its rating stays.
+            for id,values,was in made:
+                still,more = ("id IN (SELECT id FROM job_fetched WHERE added=1)",()) if id in own else ("scored_at IS ?",(was,))
+                c.execute(f"UPDATE job_ratings SET {','.join(n+'=?' for n in values)},scored_at=? WHERE id=? AND {still}",(*values.values(),moment(),id,*more))
     if not failed and only is None:
         with store() as c: keep(c,{**state(c),"rated":basis})
+    return True      # it ran, whatever single postings did
+def catch_up():
+    """Rate the stored scores once after an update that changes what a score means, and after each copy, without waiting for a fetch (JOB-30)."""
+    with store(False) as c:
+        if job_store.saved(c)[2]: return
+        copy = c.execute("SELECT finished FROM job_import WHERE one=2").fetchone()
+        mark = [scoring.SCALE,copy and copy[0]]
+        if state(c).get("scale")==mark: return
+    # Kept only when the rating ran. A posting that fails every time waits for the next fetch or copy, not for the next minute.
+    if rate_found():
+        with store() as c: keep(c,{**state(c),"scale":mark})
 def as_job(c,held):
     """A posting that is held, as the rules read it. Without its age: it was young enough when it was found."""
     text = c.execute("SELECT text FROM job_texts WHERE digest=?",(held["text"],)).fetchone()
@@ -445,8 +464,11 @@ def start():
         _thread.start()
     return answer
 def tick():
-    """Fetch if the last run was long enough ago. Off, or without the owner's lists and rules, nothing."""
-    if not allowed() or _running or looking.locked(): return
+    """Fetch if the last run was long enough ago. Off, or without the owner's lists and rules, nothing is asked outside."""
+    if _running or looking.locked(): return
+    try: catch_up()      # never stops the fetch
+    except Exception as error: print("Job rating failed:",type(error).__name__,file=sys.stderr)
+    if not allowed(): return
     with store(False) as c:
         if problem(c): return
         done = times(state(c))

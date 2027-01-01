@@ -21,6 +21,15 @@ class Local(unittest.TestCase):
             with self.subTest(x["id"]):
                 got = judged(x); got = got and {k:json.loads(got[k]) if k in ("reasons","signals") else got[k] for k in x["answer"] or ()}
                 self.assertEqual(x["answer"],got)
+    def test_the_sum_behind_every_score(self):
+        """JOB-30."""
+        s = posting.example()["local"]
+        for x in CASES:
+            with self.subTest(x["id"]):
+                if not (got := judged(x)): continue
+                job = posting.Job(x.get("source","greenhouse"),x["id"],x["company"],x["title"],"https://example.invalid/1",description=x["description"])
+                parts,weights,why,total = local.explain(job,got,s)
+                self.assertEqual(got["score"],total); self.assertAlmostEqual(total,sum(weights[k]*v for k,v in parts.items())/sum(weights.values()),delta=.051); self.assertEqual(local.PARTS.keys(),why.keys())
     def test_what_the_settings_change(self):
         """NEAR-2."""
         plain = case("plain"); self.assertIsNone(judged(plain,changed(hourly_floor=19.51,hourly_good=20))); self.assertIsNone(judged(plain,changed(commute_max=11))); self.assertIsNone(judged(plain,changed(off=["stall"]))); self.assertIsNone(judged(case("part-time"),changed(part_time=False)))
