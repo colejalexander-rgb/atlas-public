@@ -16,6 +16,7 @@ from connect_agents import Setup as Base, Stop
 WORDS,FILE = "compose.private.yaml","compose.deliver.yaml"
 TO,NAME = "colejalexander-rgb/atlas-public","github"
 MAKE = "https://github.com/settings/personal-access-tokens/new"
+USUAL = (".git-guard","private-words.txt")
 SAFE = ("--rm","--pull","never","--user","0","--cap-drop","ALL","--security-opt","no-new-privileges")
 PUT = "import os,sys;d=sys.stdin.buffer.read();p=sys.argv[1];o=os.open(p+'.new',os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600);os.write(o,d);os.fchmod(o,int(sys.argv[3],8));os.fchown(o,int(sys.argv[2]),int(sys.argv[2]));os.close(o);os.replace(p+'.new',p)"
 LOOK = "import os;print(' '.join(sorted(os.listdir('/keys'))))"
@@ -51,7 +52,9 @@ class Setup(Base):
         if not file:
             if self.state()["words"]: self.say("Your list of private words is there"); return
             self.say("Before anything becomes public, Atlas searches it for your private words. It needs that list as a text file, one word or phrase a line")
-            file = self.ask("Paste the full name of that file here and press Enter: ").strip().strip('"')
+            usual = self.home.joinpath(*USUAL); known = usual.is_file()
+            if known: self.say("The list that guards your pushes to GitHub is here already: "+"/".join(USUAL)+" in your user folder")
+            file = self.ask("Press Enter to use it, or paste the full name of another file: " if known else "Paste the full name of that file here and press Enter: ").strip().strip('"') or (usual if known else "")
         try: data = Path(file).read_bytes(); lines = [x for x in data.decode("utf-8-sig").splitlines() if x.strip() and not x.startswith("#")]
         except (OSError,ValueError): raise Stop("That file cannot be read as text") from None
         if not lines or len(data)>1<<20: raise Stop("That file holds no list of words")
