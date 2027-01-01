@@ -1,0 +1,1 @@
+{"title": "Pay written with cents is understood", "text": "Pay such as $62,500.00 - $75,000.00 or $70,000 USD - $85,000 USD was shown as unknown. Atlas now reads it, in postings and in the pay field of a job you add. A job that then pays less than your lowest is left out like any other."}

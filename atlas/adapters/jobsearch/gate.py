@@ -102,8 +102,8 @@ def years_required(text):
     return min((math.ceil(a.years) for a in years_asks(text) if not a.preferred),default=None)
 
 # ---- Pay
-MONEY = r"\$\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*([kK])?"
-RANGE = re.compile(MONEY+r"\s*(?:-|–|—|to)\s*"+MONEY+r"(?:\s*(?:USD|usd))?\s*(?:/|per|an|a)?\s*(hour|hr|year|yr|annual|annually|month)?",re.I)
+MONEY = r"\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*([kK])?"
+RANGE = re.compile(MONEY+r"\s*(?:USD\s*)?(?:-|–|—|to)\s*"+MONEY+r"(?:\s*(?:USD|usd))?\s*(?:/|per|an|a)?\s*(hour|hr|year|yr|annual|annually|month)?",re.I)
 SINGLE = re.compile(MONEY+r"\s*(?:/|per|an|a)\s*(hour|hr|year|yr)",re.I)
 HOURS = 2080   # in a full-time year
 def parse_salary(text):

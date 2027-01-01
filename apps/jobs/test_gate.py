@@ -52,6 +52,9 @@ class Reading(unittest.TestCase):
     def test_pay(self):
         for text,pay in (("The pay range is $70,000 - $85,000 annually.",(70000,85000)),("Compensation: $68K-$74K",(68000,74000)),("$22.00 - $28.00 per hour",(45760,58240)),("$25/hr",(52000,52000)),("We raised $50 million",(None,None)),("$4,000 to $5,000 a month",(48000,60000))):
             self.assertEqual(pay,gate.parse_salary(text)[:2],text)
+    def test_pay_with_cents_or_the_currency(self):
+        for text,pay in (("$62,500.00 - $75,000.00 per year",(62500,75000)),("$62,500.00/year",(62500,62500)),("$52,000.50 to $60,000",(52000.5,60000)),("$70,000 USD - $85,000 USD",(70000,85000)),("$70,000.00 USD to $85,000.00 USD annually",(70000,85000)),
+            ("$4,000.00 - $5,000.00 a month",(48000,60000)),("$25.50 USD - $30.50 USD per hour",(53040,63440)),("We manage $62,500.00 - and 75 beds",(None,None))): self.assertEqual(pay,gate.parse_salary(text)[:2],text)
     def test_families(self):
         for title,text,family in (("Seed Packer","","plants"),("Gardener","Turn the compost and do the pruning.","plants"),("Gardener","Turn the compost.","grounds"),("Helper","Set the window display and the price tags.","shop"),
             ("Helper","Pick paint colors.",None),("Distill Helper","",None),("Till Lead","","shop")): self.assertEqual(family,gate.job_family(title,text,S),title)
