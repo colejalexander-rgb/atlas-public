@@ -77,13 +77,13 @@ def alerting(c):
     return [("updates","healthy",[dict(source="updates",key=k,level="problem",text=t) for k,t in found],[])]
 def over(c,name,key): return "The update no longer waits for your yes" if key=="yes" else "The problem with the update is settled"
 def again(c,before,req,said):
-    """When the owner's press was that ended without an update, because the version needs a yes that the press did not give. It
-    stays until something else is installed or the updater tried, also when a newer version comes meanwhile."""
+    """When the owner's press was that ended without an update, because the version needs a yes that the press did not give. Every
+    press covers a change to the data. It stays until something else is installed or the updater tried, also when a newer version comes meanwhile."""
     # The press itself and not row(), because a long build can outlast the hour that a press counts.
     asked,pull = c.execute("SELECT asked,pull FROM updates WHERE id=1").fetchone()
     if pull and asked==req.answered and req.checks=="passed" and req.trouble in (None,"github") and not (req.last and req.last.outcome!="failed" and req.last.at.timestamp()>=asked):
         pull = json.loads(pull)
-        if set(req.holds)-set(pull["accept"] if pull["commit"]==req.newest else ()):
+        if set(req.holds)-{"data"}-set(pull["accept"] if pull["commit"]==req.newest else ()):
             c.execute("DELETE FROM alerts WHERE source='updates' AND key='yes'"); return asked      # each such press is told anew
     same = before and all(before[k]==said[k] for k in ("installed","last")) and req.newest!=req.installed
     return before.get("again") if same else None

@@ -232,9 +232,11 @@ class Turn:
             c = self.code; self.known = head,new,*(([],0,[]) if head==new else ([] if self.trouble=="line" else holds(c.files(head,new)),c.behind(head,new),c.news(head,new)))
         holding,behind,news = self.known[2:]
         if new in s.get("data",[]): holding = ["data",*holding]
-        self.holding = holding; last = s.get("last")
+        self.holding = holding; last,changed = s.get("last"),s.get("changed")
+        # Named only when there is something to name, as an older Atlas refuses what it does not know.
+        if last and changed and changed["commit"]==last["commit"]: last = dict(last,changed=changed["tables"])
         return dict(observed_at=iso(now()),installed=head,newest=new,behind=behind,news=news,checks=self.checks,
-            holds=holding,step=step,trouble=self.trouble,last=last and dict(last,changed=s.get("changed")),answered=answered)
+            holds=holding,step=step,trouble=self.trouble,last=last,answered=answered)
     def tell(self,*args):
         body = self.report(*args)
         opener = urllib.request.build_opener(reporter.Stay,urllib.request.ProxyHandler({}))
@@ -391,9 +393,9 @@ class Turn:
         with contextlib.suppress(OSError,RuntimeError,subprocess.SubprocessError): self.atlas.up()
         return False
     def finish(self,outcome,commit,why=None,detail="",final=False):
-        # Beside last and not in it: an older updater would send it on to an older Atlas, which refuses what it does not know.
-        self.state.put(changed=self.state.get("tables",[]) if outcome=="updated" and commit in self.state.get("data",[]) else None)
-        self.state.put(other=False,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
+        # Beside last and not in it, or an older updater would send it on to an older Atlas.
+        changed = dict(commit=commit,tables=self.state.get("tables",[])) if outcome=="updated" and commit in self.state.get("data",[]) else None
+        self.state.put(other=False,changed=changed,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
 
 def options(argv):

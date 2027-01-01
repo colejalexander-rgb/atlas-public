@@ -43,6 +43,6 @@
 
 **Outcome.** A press installs a version that changes stored data without a second question, and the page says afterwards what changed.
 
-1. FRESH-3 and FRESH-4, refined. Any press covers a change to stored data, also when only the trial finds it and when main has moved on since the page was drawn. The page says beside the button that this can happen. Changes to the container settings or to programs on the computer are known before the press, so they are still named first and need a yes for that one commit. Without a press such a version and one that changes stored data still wait.
+1. FRESH-3 and FRESH-4, refined. Any press covers a change to stored data, also when only the trial finds it and when main has moved on since the page was drawn. The page says beside the button that this can happen, and that going back later would lose what was recorded since. Changes to the container settings or to programs on the computer are known before the press, so they are still named first and need a yes for that one commit. Without a press such a version and one that changes stored data still wait.
 2. FRESH-8, refined. After an update that changed stored data the page names the tables, and never a record.
 3. Unchanged: the backup, the trial on a copy, the copy of the database at the switch, the checks afterwards and going back by itself.
