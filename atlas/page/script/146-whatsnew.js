@@ -10,7 +10,7 @@ function drawNews(d){
  const got=action('Got it',async()=>{const current=session,after=await api('whats-new/close',{upto:open[0].id},true);if(current===session)drawNews(after)})
  newsBox.replaceChildren(el('h2','What’s new'),...open.map(newsNotes),got)
 }
-// Asked once for each sign-in. A version installed meanwhile reloads the page, which asks again.
+// Asked once for each sign-in. After an update the page offers to load the new version, and that one asks again.
 async function loadNews(){
  const current=session
  if(newsAsked||!overview.identity.scopes.includes('owner'))return
