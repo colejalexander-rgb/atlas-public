@@ -1,4 +1,4 @@
-"""What still stops a feature record. Used by process/check.py and by Atlas, so both give the same answer.
+"""What still stops a feature record. Used by tools/check.py and by Atlas, so both give the same answer.
 
 Pure: no files, no Git and no clock. The caller says what the agreed criteria are and which evidence can count.
 """

@@ -7,7 +7,7 @@ from api_case import OWNER, ApiCase
 import ledger_import, ledger_shape as shape
 from test_ledger import DATA, OLDER, RAW, RULES
 
-@unittest.skipUnless(OLDER,"needs finance/older-records.json, which the image leaves out")
+@unittest.skipUnless(OLDER,"needs apps/finance/older-records.json, which the image leaves out")
 class Importing(ApiCase):
     def setUp(self):
         super().setUp()

@@ -1,9 +1,9 @@
-// Burble on the owner's own list of drop zones (BURBLE-03). burble/weather.js scores here, on the page, and only what it calls shown becomes a word.
+// Burble on the owner's own list of drop zones (BURBLE-03). apps/burble/weather.js scores here, on the page, and only what it calls shown becomes a word.
 const burBox=el('div',''),bur={shown:false,data:null,weather:null,lost:'',missed:'',asking:false,asked:0,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set()}
 burBox.id='bur'
 const feet=v=>v>=14000?'over 14,000 ft':(Math.round(v/100)*100).toLocaleString('en-US')+' ft',knots=v=>Math.round(v)+' kt',sight=v=>v>=10?'over 10 miles':v.toFixed(1)+' miles'
 const WISH={ceiling:['Ceiling',feet,'at least '],wind:['Wind, with gusts at 85 percent',knots,'up to '],precip:['Rain chance',v=>Math.round(v)+'%','up to '],visibility:['Visibility',sight,'at least ']}
-// Why burble/weather.js doubts a row, in whole sentences.
+// Why apps/burble/weather.js doubts a row, in whole sentences.
 const DOUBT={'no position':'No position is known for it. Add one in Settings.','day not readable':'The day could not be read.','units not as expected':'The forecast came in other units than asked for.','forecast for another place':'The forecast is for another place.','time zone not as expected':'The forecast is in another time zone than expected.',
  'old forecast':'The forecast is 20 minutes old or more.','day has passed':'This day is over there.','jump hours are over':'The hours that count, 10:00 to 16:00, are over there.','position known to be wrong':'Its position on the list is marked as not trusted. Correct it in Settings.',
  'station reports missing':'The reports of weather stations nearby are missing, so a low cloud could go unseen.','station clouds unclear':'The station nearby does not say clearly what its sky is like.','old ceiling reading':'The station’s cloud height is over two hours old.','old station report':'The station’s report is over two hours old.',
@@ -176,7 +176,7 @@ function burParts(){
 function drawBur(){
  const d=bur.data
  if(!d){burBox.replaceChildren(el('p',bur.lost?'Your Burble settings could not be read. '+bur.lost:'Loading your drop zones…'),...(bur.lost?[action('Try again',loadBur)]:[]));return}
- if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','To type the settings in here yourself, run atlas/burble_import.py on the desktop with only a copy of the older app’s dropzones.json.'),el('p','To bring the settings too: in that app choose Manage dropzones, then Export settings. Then run it with that file as well. process/specs/BURBLE-02.md has the steps.'),atlasSettingsLink('Burble','Burble has no settings until its drop zones are here.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
+ if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','To type the settings in here yourself, run atlas/burble_import.py on the desktop with only a copy of the older app’s dropzones.json.'),el('p','To bring the settings too: in that app choose Manage dropzones, then Export settings. Then run it with that file as well. docs/ai/specs/BURBLE-02.md has the steps.'),atlasSettingsLink('Burble','Burble has no settings until its drop zones are here.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
  const first=!bur.parts,q=bur.parts||=burParts()
  if(first){q.body=el('div','');burBox.replaceChildren(q.tabs,q.body)}
  for(const b of q.tabs.children)b.ariaCurrent=String(b.textContent===bur.view)

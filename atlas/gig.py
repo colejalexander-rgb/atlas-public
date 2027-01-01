@@ -1,7 +1,7 @@
 """GigCheck's shift log, weekly plan and settings, kept in Atlas. The rules are those of the older GigCheck app.
 
 These are the owner's own records, not sample data, so only the owner's sign-in reads or writes them. Amounts are whole
-cents and hundredths of a mile, so nothing is lost to rounding. gigcheck/engine-cases.json holds what the older app's
+cents and hundredths of a mile, so nothing is lost to rounding. apps/gigcheck/engine-cases.json holds what the older app's
 own code answers, and test_gig.py compares.
 """
 from datetime import date, timedelta

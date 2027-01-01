@@ -1,4 +1,4 @@
-// What is left per day, the run rate, daily spending (FIN-09) and the record by month (FIN-10). finance/pace.js works them out here, on the page (FIN-08).
+// What is left per day, the run rate, daily spending (FIN-09) and the record by month (FIN-10). apps/finance/pace.js works them out here, on the page (FIN-08).
 const BARS=[30,60]
 function finPace(f,newest,{own,now}){
  try{

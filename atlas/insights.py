@@ -7,7 +7,7 @@ from worker import JobSearch
 ROOT = Path(__file__).resolve().parent.parent
 
 def module(folder):
-    spec = importlib.util.spec_from_file_location(folder, ROOT / folder / (folder + ".py"))
+    spec = importlib.util.spec_from_file_location(folder, ROOT / "apps" / folder / (folder + ".py"))
     result = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(result)
     return result
@@ -15,7 +15,7 @@ def module(folder):
 def samples():
     bridge = module("bridge")
     finance = module("finance")
-    csv = (ROOT / "bridge/sample-GigCheck-shifts.csv").read_text()
+    csv = (ROOT / "apps/bridge/sample-GigCheck-shifts.csv").read_text()
     with closing(finance.db()) as db:
         bridge.setup(db)
         count = bridge.import_csv(db, csv)["added"]

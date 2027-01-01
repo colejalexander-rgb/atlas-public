@@ -144,7 +144,7 @@ function drawToday(){
  if(held){const n=[...todayBox.querySelectorAll('button')].find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}
  drawMesh()
 }
-// The day the cash runs out, whether it can be trusted and what moved it (FIN-17). finance/endday.js works it out.
+// The day the cash runs out, whether it can be trusted and what moved it (FIN-17). apps/finance/endday.js works it out.
 const LATER='more than 24 months away',endText=t=>flat(t).replace(/\b\d{4}-\d\d-\d\d\b/g,dayText)
 function moveText(from,to,days){return days?many(Math.abs(days),'day')+(days>0?' later':' sooner'):to?'from '+LATER+' to '+dayText(to):'from '+dayText(from)+' to '+LATER}
 const MOVED={

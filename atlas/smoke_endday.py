@@ -34,7 +34,7 @@ if __name__=="__main__":
         bring = lambda *a,**k:call(url,"ledger/import",records=json.dumps(files(*a,**k)),replace=True)
         edit = lambda **change:call(url,"ledger/edit/change",version=call(url,"ledger/screen")["edit"]["version"],change=json.dumps(change))
         bring()
-        with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(Path(__file__).resolve().parent.parent/"finance/owner.sample.json"),"--url",url])==0
+        with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"),"--url",url])==0
         page = b.new_page(viewport=dict(width=1440,height=900)); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
         sign_in(page,url,to=None); card = page.locator("#today .day-card",has=page.get_by_role("heading",name="How long the cash lasts",exact=True))
         def has(*wants): [expect(comes(lambda:w in card.inner_text(),True),f"missing {w!r}: "+card.inner_text()) for w in wants]
@@ -64,7 +64,7 @@ if __name__=="__main__":
         page.click("#disconnect"); expect(not page.evaluate("todayBox.textContent.includes('$')||!!daily.money"),"ENDDAY-8 signing out leaves figures"); expect(not errors,str(errors))
     # Much cash, no commitments, and many rows.
     with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
-        with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(Path(__file__).resolve().parent.parent/"finance/owner.sample.json"),"--url",url])==0
+        with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"),"--url",url])==0
         bring("90000.00",many=5000,checkedOn=ago(1),monthlyIncome=0); page = b.new_page(viewport=dict(width=390,height=844)); sign_in(page,url,to=None); card = page.locator("#today .day-card",has=page.get_by_role("heading",name="How long the cash lasts",exact=True))
         has("More than 24 months","to more than 24 months away"); print("5,000 rows in",page.evaluate("async()=>{FinanceFigures.parts.forget();daily.money=null;const t=performance.now();await readMoney();return Math.round(performance.now()-t)}"),"ms")
         bring(items=[]); again(); has("Not known","No commitments are entered.")

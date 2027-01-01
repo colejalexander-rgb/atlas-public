@@ -74,7 +74,7 @@ class Rebuild(ApiCase):
     """A restored copy gives the same answers as the Atlas it came from, through the routes rebuild_check.py reads."""
     def setUp(self):
         super().setUp()
-        older = json.loads((here.parent/"finance/older-records.json").read_text(encoding="utf-8"))      # every name and amount in it is made up
+        older = json.loads((here.parent/"apps/finance/older-records.json").read_text(encoding="utf-8"))      # every name and amount in it is made up
         self.ok("owner","ledger/import",records=json.dumps(ledger_shape.leave_out(older)[0]))
         self.ok("owner","ledger/settings",settings=json.dumps(dict(words=dict(banks=["paper bank"]))))
         self.ok("owner","burble/settings",revision=1,settings=json.dumps(dict(homeLat=10.5,homeLon=20.5)))
