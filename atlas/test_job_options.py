@@ -62,7 +62,7 @@ class Options(ApiCase):
         self.hold(postings=[dict(j,company=n) for j,n in zip(many(1,2,3,4,salary_min=None),("Sample Gardens","Sample Gardens, Inc.","Demo Lamps","Birch Parks"))],ratings=[fit(n,90-n) for n in (1,2,3,4)])
         self.assertEqual([],self.employers()); self.assertEqual(1,self.hide("  sample   gardens ")); self.assertEqual(0,self.hide("Sample Gardens Inc")); self.assertEqual(1,self.hide("Not Held Ltd")); self.assertEqual([("Not Held Ltd",0),("sample gardens",2)],self.employers())
         shown = lambda:{int(p["id"],16) for p in self.get("owner",TODAY)["picks"]}; self.assertEqual({3,4},shown())
-        self.assertEqual(1,self.hide("Sample Gardens",False)); self.assertEqual(0,self.hide("Sample Gardens",False)); self.assertEqual([("Not Held Ltd",0)],self.employers()); self.assertEqual({1,3,4},shown(),"One pick of each employer")
+        self.assertEqual(1,self.hide("Sample Gardens",False)); self.assertEqual(0,self.hide("Sample Gardens",False)); self.assertEqual([("Not Held Ltd",0)],self.employers()); self.assertEqual({1,2,3,4},shown())
         self.decide(3,status="passed",reasons=["company","pay"]); self.assertIn(("Demo Lamps",0),self.employers()); self.hide("Demo Lamps",False); self.assertEqual([["pay"]],[json.loads(r) for r, in self.sql("SELECT reasons FROM job_passes WHERE active=1 AND company='Demo Lamps'")])
         self.assertIn("names no employer",self.refused(422,"owner","job-search/hidden",employer=" - ",hide=True)); self.assertEqual([("Not Held Ltd",0)],self.employers())
     def test_a_later_copy_keeps_it(self):

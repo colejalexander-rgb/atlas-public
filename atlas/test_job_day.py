@@ -14,22 +14,23 @@ class Day(ApiCase):
     begin,send,finish,about,decide,undo = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide","undo"))
     # The tests of the base class run in their own file.
     def hold(self,**records): self.send(records); self.finish()
-    def day(self,goal=5): return self.get("owner",TODAY+f"&goal={goal}")
-    def picks(self,goal=5): return [int(p["id"],16) for p in self.day(goal)["picks"]]
+    def day(self,size=5): return self.get("owner",TODAY+f"&size={size}")
+    def picks(self,size=5): return [int(p["id"],16) for p in self.day(size)["picks"]]
     def test_which_are_picked(self):
         """DAY-1, by hand: 1 apply, then by rating. The rest each fail one condition."""
         self.hold(postings=many(1,2,3)+many(4,active=0)+many(5,link_status="closed")+many(6,7,8)+many(9,duplicate_of=id(1))+[one(10,company="Garden 2"),one(11,company="Garden 11")],
             ratings=[fit(1,40,"apply"),fit(2,60),fit(3,55),*(fit(n,90) for n in (4,5,9)),fit(6,90,"skip"),fit(7,90,passed=0),fit(10,58)],locals=[nearby(11,score=30)])
-        d = self.day(); self.assertEqual([1,2,3,11],[int(p["id"],16) for p in d["picks"]],"10 is the second of one employer, and 8 has no rating")
-        self.assertEqual((11,5,0,5),(d["held"],d["goal"],d["decided"],d["waiting"]))
-    def test_five_a_day(self):
-        self.hold(postings=many(*range(1,14)),ratings=[fit(n,90-n) for n in range(1,14)]); self.assertEqual([1,2,3,4,5],self.picks())
-        self.decide(1,status="shortlisted"); self.decide(2,status="passed",reasons=[]); self.assertEqual([3,4,5],self.picks())
-        self.decide(1,status="applied"); self.assertEqual((2,[3,4,5]),(self.day()["decided"],self.picks()),"A second change to one job is no second decision")
-        self.undo(2); self.assertEqual([2,3,4,5],self.picks(),"Taking it back frees the place")
-        self.decide(2,status="passed",reasons=[]); [self.decide(n,status="shortlisted") for n in (3,4,5)]
-        self.assertEqual(([],[6,7,8,9,10]),(self.picks(),self.picks(10))); self.clock += 86400
-        self.assertEqual(5,len(self.get("owner","job-search/day?day=2026-12-29&since=2026-12-29T06:00:00%2B00:00")["picks"]),"A new day has five again")
+        d = self.day(); self.assertEqual([1,2,10,3,11],[int(p["id"],16) for p in d["picks"]],"8 has no rating. 10 is of the same employer as 2 and stands there too (JOB-27)")
+        self.assertEqual((11,0,5),(d["held"],d["decided"],d["waiting"]))
+    def test_one_list_in_parts(self):
+        """LOOK-6 and 11. Every job once, in the order of the whole, and a later part holds nothing else."""
+        self.hold(postings=many(*range(1,61)),ratings=[fit(n,90-n/2) for n in range(1,61)])
+        part = lambda start,size=25:self.get("owner",TODAY+f"&start={start}&size={size}"); got = [part(n) for n in (0,25,50)]
+        self.assertEqual(list(range(1,61)),[int(p["id"],16) for d in got for p in d["picks"]]); self.assertEqual([60]*3,[d["waiting"] for d in got]); self.assertEqual({"picks","waiting"},set(got[1]))
+        self.assertEqual(25,len(self.get("owner",TODAY)["picks"])); self.assertEqual([],part(60)["picks"]); self.assertEqual(60,len(part(0,1000)["picks"]))
+        self.decide(1,status="shortlisted"); self.decide(2,status="passed",reasons=[]); d = part(0); self.assertEqual((2,58,3,27),(d["decided"],d["waiting"],*(int(d["picks"][n]["id"],16) for n in (0,-1))))
+        self.decide(1,status="applied"); self.assertEqual(2,self.day()["decided"],"A second change to one job is no second decision"); self.undo(2); self.assertEqual([2,3,4,5,6],self.picks())
+        for wrong in ("&start=-1","&size=0","&size=1001"): self.get("owner",TODAY+wrong,422)
     def test_pay_teaches(self):
         """DAY-2. The highest pay refused is 52,000. By the hour, 25 is 52,000 and 26 is more. Unknown pay is no reason."""
         pay = lambda n,high:fit(n,90-n,sal_max=high)

@@ -88,7 +88,8 @@ def local_of(s):
 def missing(c,s):
     """Towns of the home state that open postings name and the list lacks, with the number of jobs."""
     found,names,home = Counter(),{},s["home"]["state"]
-    for text,jobs in c.execute("SELECT location,count(DISTINCT dedupe_key) FROM job_postings WHERE active=1 AND duplicate_of IS NULL AND location<>'' GROUP BY location"):
+    dropped = Counter(about["location"] for id,why,about,at in job_store.dropped(c) if why=="town").items()      # which the list also lacks (JOB-27)
+    for text,jobs in [*c.execute("SELECT location,count(DISTINCT dedupe_key) FROM job_postings WHERE active=1 AND duplicate_of IS NULL AND location<>'' GROUP BY location"),*dropped]:
         if len(text)<=300 and (town := posting.home_town(text,home)) and len(town)<=80 and not posting.drive(text,s): names.setdefault(town.casefold(),town); found[town.casefold()] += jobs
     return [dict(town=names[k],jobs=n) for k,n in sorted(found.items(),key=lambda x:(-x[1],x[0]))[:MISSING]]
 def hidden(c):
