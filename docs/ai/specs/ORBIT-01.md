@@ -1,6 +1,6 @@
 # The Orbit redesign
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for a look on the real iPhone.*
 
@@ -78,3 +78,5 @@ The parts are built in this order. Each part is a pull request of its own that l
 **Stored data.** One new column, the topic of an agent. Older databases get it empty, and an older Atlas ignores it. No other record changes.
 
 **Rollback target.** Revert the pull requests, newest first. The topic column can stay: nothing older reads it.
+
+Upcoming follow-ups and the cash review follow the attention section before Development and Agents. The Finance action opens the runway and focuses the relevant section. On a failed read, the money card reports the failure beside any last known figures.

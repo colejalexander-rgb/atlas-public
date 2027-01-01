@@ -1,6 +1,6 @@
 # Changing finance records
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for the owner's own use.*
 
@@ -18,7 +18,7 @@
 
 1. EDIT-1. A transaction. The owner changes its category, or what it counts as, such as a transfer or ignored, and can put it back to automatic. Optionally the same for every row that holds a text, as a rule of the older app, newest first, which can be removed again.
 2. EDIT-2. Budget. The monthly limit and a limit per category. An empty limit is none.
-3. EDIT-3. Commitments and income. Add, change and remove a commitment: name, amount, due day, every so many months, the text to find it by, the date it counts from, and a planned or made cancellation with its date. Change the monthly income.
+3. EDIT-3. Commitments and income. Add, change and remove a commitment: name, amount, due day, every so many months, the text to find it by, the date it counts from, and a planned or made cancellation with its date. Change the monthly income. An explicit zero is shown and reopens as 0.00. Missing income stays blank. Unreadable income asks for a correction. A blank edit cannot be saved as zero.
 4. EDIT-4. Bills. Add, change and remove a bill the owner enters. Say of a found charge that it is not a bill, and take that back.
 5. EDIT-5. Accounts. Set an account to checking, savings or credit card, or leave it out of cash and cards. Its transactions stay. The bank feed follows the choice.
 6. EDIT-6. Undo and messages. Every change can be undone, the newest first, and a plain message follows each. A page that is out of date is refused and saves nothing. A press sent twice counts once.

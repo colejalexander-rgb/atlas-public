@@ -1,6 +1,6 @@
 # Run rate and daily spending on the Finance page
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for the owner's own use.*
 
@@ -22,3 +22,5 @@
 6. PACEVIEW-6. Only the owner's sign-in gets these cards. Names from the bank are shown as text. Nothing is kept in the browser or sent, and signing out removes it.
 
 **Rollback target.** Revert the implementation commit. No record, setting or stored shape changes.
+
+The Finance overview leads with posted spending and separately labelled pending spending, the run-rate period, the budget limit status and the cash warning. It uses the existing daily and run-rate figures. A day outside the coverage of the records is unknown. The detailed charts and transactions stay available.

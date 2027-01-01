@@ -42,7 +42,7 @@ To add a phone or computer, open **Settings** on a device that is signed in and 
 
 ## Today
 
-What needs you, who is working and how far development is. Press a row to open it. **Start review** opens the first. **Coming up** has what is due within a week. What could not be read says so.
+What needs you, who is working and how far development is. Press a row to open it. **Coming up** has what is due within a week. What could not be read says so.
 
 ## Job Search
 

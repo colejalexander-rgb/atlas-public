@@ -1,6 +1,6 @@
 # The page Income experiments
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: installed. Waits for the owner's own use.*
 
@@ -24,5 +24,6 @@
 6. EXP-6. Nothing typed is lost. A failed save keeps the form, a second try cannot add twice, a change made elsewhere is told, and what is old is called old.
 7. EXP-7. The owner only. Another sign-in is offered nothing of it, and signing out clears it.
 8. EXP-8. Every screen. It works at 320, 390, 768 and 1440 pixels in both themes and by keyboard, with controls of at least 44 pixels and nothing cut off.
+9. EXP-9 (1 January 2027). The tested one first. The experiment on paper that still runs, or else one on paper with its answer, comes first and stands open: Atlas's verdict, counts and end date, and its presses. For retail arbitrage one press opens the form to check an item. Its rules and records are in a fold, and New experiment stays below the list. Progress that is not known is never shown as zero.
 
 **Rollback target.** Revert the implementation commit. No record is touched.

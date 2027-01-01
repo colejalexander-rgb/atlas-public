@@ -1,8 +1,9 @@
 // What is left per day, the run rate, daily spending (FIN-09) and the record by month (FIN-10). apps/finance/pace.js works them out here, on the page (FIN-08).
 const BARS=[30,60]
-function finPace(f,newest,{own,now}){
+function finPace(f,newest,work){
+ const {own,now}=work
  try{
-  const p=FinancePace.pace(fin.files,own,{now})
+  const p=work.pace=FinancePace.pace(fin.files,own,{now})
   const age=newest?'From records up to '+dayText(newest)+' · '+(newest===p.today?'today':oldText(newest))+'.':'No posted transactions are in this copy.'
   // As for the budget: a month the records do not reach is not a month with its whole limit left.
   const first=f.transactions.reduce((least,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<least?r.date:least,p.today)
@@ -10,6 +11,7 @@ function finPace(f,newest,{own,now}){
   const left=p.left.value&&gap?{value:null,doubts:[],unknown:[gap]}:p.left
   // After the newest posted row nothing is known, also when a purchase is pending on a later day.
   const days=(p.daily.value?.days||[]).map(d=>d.date>newest?{...d,waiting:true,spent:null,everyday:null,bills:null}:d)
+  work.paceReview={left,first,day:days.at(-1)}
   return [finPair(finPaceCard('Left per day',left,age,v=>finLeft(v,days.at(-1))),finPaceCard('Run rate',p.runRate,age,v=>finRate(v,first))),finDaily(f,p.daily,days,age),finByMonth(own,now,age)]
  }catch(e){return [finCard('Run rate and daily spending',el('p','These could not be worked out. '+e.message))]}
 }
