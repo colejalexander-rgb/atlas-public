@@ -20,7 +20,7 @@ function drawFinSet(){
  if(!fin.data?.records||!fin.files){finSetRows.className='';finSetRows.replaceChildren(...(fin.data&&!fin.data.records?[el('p','Spending limits, income and commitments can be set once Atlas has your finance records.')]:[]));return}
  const budget=fin.files['budget-settings']||{},each=Object.values(budget.categoryBudgets||{}).filter(finValue).length,runway=finOwn('runway')||{},items=Array.isArray(runway.items)?runway.items.length:0,travel=fin.openers.get('travel')
  const rows=[['budget','Spending limits',(finValue(budget.monthlySpendLimit)?dollars(finValue(budget.monthlySpendLimit))+' a month':'No monthly limit')+' · '+(each?many(each,'category','categories')+' with a limit':'no category has a limit')],
-  ['income','Monthly income',finValue(runway.monthlyIncome)?dollars(finValue(runway.monthlyIncome)):'Not set'],['c+','Commitments',items?many(items,'commitment'):'None'],['bills','What counts as a bill',''],
+  ['income','Monthly income',finIncomeLabel(finIncome(runway.monthlyIncome))],['c+','Commitments',items?many(items,'commitment'):'None'],['bills','What counts as a bill',''],
   ['travel','Hotels and flights',travel?/^Count/.test(travel.textContent)?'Left out as work travel':'Count as spending':'']]
  finSetRows.className='host';finSetRows.replaceChildren(el('h3','Figures and rules'),...rows.filter(([key])=>fin.openers.has(key)).map(([key,name,line])=>setRow(name,line,'Change',()=>finOpen(key),'Change: '+name)))
 }
@@ -139,6 +139,12 @@ function drawFin(){
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
 const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan',travel:'how hotels and flights count',balance:'a balance',retirement:'the retirement balance',checked:'that income and fixed costs are right'}
 const COUNTS=[['expense','Spending'],['income','Income'],['reimbursable','Work expense, not spending'],['reimbursement_received','Work repayment'],['debt_payment','Card or loan payment, not spending'],['transfer','Transfer, not spending'],['unresolved_credit','Unclassified card credit'],['ignore','Ignore it']]
+function finIncome(value){
+ if(value==null||String(value).trim()==='')return null
+ const parts=FinanceFigures.parts,amount=parts.toNumber(value)
+ return String(value).replace(/[$,\s]/g,'')&&parts.isAmount(value)&&amount>=0?amount:undefined
+}
+const finIncomeLabel=amount=>amount===null?'Not set':amount===undefined?'Check income':dollars(amount)
 const finValue=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0,finShown=v=>finValue(v)?finValue(v).toFixed(2):''
 const finOwn=name=>fin.files?.['analysis-settings']?.[name]
 function finButton(text,label,press){const b=el('button',text);b.type='button';if(label)b.ariaLabel=label;b.onclick=press;return b}
@@ -273,8 +279,16 @@ function finDueForm(key,text,label,op,at,was){
 }
 function finCommitments(){
  const runway=finOwn('runway')||{},items=Array.isArray(runway.items)?runway.items:[]
- const income=item('Monthly income',finValue(runway.monthlyIncome)?dollars(finValue(runway.monthlyIncome)):'not set')
- income.append(finEdit('income','Change','Change income',({field})=>{const n=field('income','Monthly income, $',finShown(runway.monthlyIncome));n.inputMode='decimal';return {read:()=>[{op:'income',cents:finCents(n,'Monthly income')},'Saved. The monthly income was changed.']}}))
+ const amount=finIncome(runway.monthlyIncome),income=item('Monthly income',finIncomeLabel(amount))
+ income.append(finEdit('income','Change','Change income',({field})=>{
+  const n=field('income','Monthly income, $',amount?.toFixed(2)??'')
+  n.inputMode='decimal'
+  const hint=el('p',amount===undefined?'The saved income could not be read. Enter an amount or 0 for no income.':'Enter 0 for no income.')
+  return {after:[hint],read:()=>{
+   if(!n.value.replace(/[$,\s]/g,'')){n.focus();throw Error('Enter 0 for no income, or enter a monthly amount.')}
+   return [{op:'income',cents:finCents(n,'Monthly income')},'Saved. The monthly income was changed.']
+  }}
+ }))
  return [finChecked(runway.checkedOn),finFold('Monthly income and commitments',income,...items.map((c,at)=>{
   const every=+c?.everyMonths||1,box=finItem(flat(c?.name??''),dollars(finValue(c?.amount)),[c?.dueDay&&'due day '+c.dueDay,every>1&&'every '+every+' months',c?.nextDate&&'from '+dayText(c.nextDate),c?.decision==='cancel'&&'cancellation planned',c?.decision==='cancelled'&&'cancelled '+dayText(c.cancelledOn)])
   box.append(finDueForm('c'+at+'|'+(c?.id??c?.name),'Change','Change '+flat(c?.name??''),'commitment',at,c));return box
