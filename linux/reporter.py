@@ -4,7 +4,7 @@ It needs an identity with the "report" scope, which can do nothing else in Atlas
 Readings are marked as sample data unless --live is given and Atlas has ATLAS_LIVE_STATUS=on.
 Anything that cannot be read is sent as missing, never as zero.
 """
-import argparse, http.client, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, http.client, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -98,6 +98,11 @@ def old_copy(source):
     """Whether this program differs from the one in Atlas's folder. A file that cannot be read says nothing."""
     return bool(attempt(lambda:Path(source).read_bytes()!=Path(__file__).read_bytes()))
 
+def without_newer(payload):
+    """Take out what only a newer Atlas knows. Says whether there was any."""
+    found = [payload.pop("reporter_old",None),*((payload.get("backup") or {}).pop(k,None) for k in ("sign_in_ends","sign_in_ended"))]
+    return any(x is not None for x in found)
+
 def reading(a):
     root = Path(a.root)
     payload = dict(condition="up",cpu_pct=attempt(lambda:cpu(root)),memory_pct=attempt(lambda:memory(root)),
@@ -149,6 +154,8 @@ def main():
     p.add_argument("--units",metavar="FOLDER",help="write the systemd schedule files, without installing them")
     p.add_argument("--root",default="/",help=argparse.SUPPRESS)
     a = p.parse_args()
+    # It ends up in a systemd command line, so no spaces, quotes or substitutions.
+    if a.compare and not re.fullmatch(r"[A-Za-z0-9_./-]+",str(Path(a.compare).resolve())): p.error("--compare names a folder with a character that is not allowed")
     if a.units:
         folder = Path(a.units); folder.mkdir(parents=True,exist_ok=True)
         (folder/"atlas-reporter.service").write_text(SERVICE.format(tool=Path(__file__).resolve(),
@@ -164,9 +171,9 @@ def main():
     except OSError: sys.exit(f"Cannot read the token file {a.token_file}")
     said = reading(a)
     try: send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
-    except Refused:
+    except Refused as e:
         # An older Atlas refuses the whole reading for a word it does not know. The rest must still arrive.
-        if not said["payload"].pop("reporter_old",False): raise
+        if not (str(e).endswith("422") and without_newer(said["payload"])): raise
         send(a.base,token,dict(request_id=uuid.uuid4().hex,reading=said))
 
 if __name__=="__main__": main()

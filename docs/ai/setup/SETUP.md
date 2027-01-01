@@ -362,7 +362,7 @@ Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-co
         sudo systemctl daemon-reload
         sudo systemctl enable --now atlas-reporter.timer
 
-**Updates do not renew these two copies.** After one that changes them, repeat step 1's second line and step 5. Status says when the reporter's is old. For an earlier sign-in: `drive_copy.py signed-in --at "2027-01-01 12:24"`.
+**Updates skip these copies.** When they change, repeat step 1's second line and step 5. Status flags an old reporter, if all can read Atlas's folder. For an earlier sign-in: `drive_copy.py signed-in --at "2027-01-01 12:24"`.
 
 `drive_copy.py status`, in that folder, lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` every run. A Google app in testing ends sign-ins after 7 days: step 2 again needs only the browser. With step 5, Status reminds you a day before. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
 

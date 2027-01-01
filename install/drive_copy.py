@@ -221,9 +221,10 @@ def newest(paths): return offsite_backup.current([(p,when(p)) for p in paths])[0
 def note(home,said):
     with open(home/"log.jsonl","a",encoding="utf-8") as f: f.write(json.dumps(said)+"\n")
 def start_copy():
-    """Ask systemd for a copy now, where the timers are set up. Where they are not, nothing happens."""
+    """Ask systemd for a copy now, where the hourly timer is on. Where it is off, nothing is sent."""
+    ask = lambda *words:subprocess.run(["systemctl",*words],capture_output=True,timeout=30).returncode
     with contextlib.suppress(OSError,subprocess.SubprocessError):
-        subprocess.run(["systemctl","start","--no-block","atlas-drive-copy.service"],capture_output=True,timeout=30)
+        if ask("is-active","--quiet","atlas-drive-copy.timer")==0: ask("start","--no-block","atlas-drive-copy.service")
 def signin(home):
     try: return json.loads((Path(home)/"signin.json").read_text(encoding="utf-8"))
     except (OSError,ValueError): return None

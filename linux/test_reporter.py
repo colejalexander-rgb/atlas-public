@@ -163,11 +163,15 @@ class Reporter(unittest.TestCase):
         import reporter
         sent = []
         def send(base,token,body):
-            sent.append(dict(body["reading"]["payload"]))
+            sent.append(json.loads(json.dumps(body["reading"]["payload"])))
             if "reporter_old" in sent[-1]: raise reporter.Refused("Atlas refused the reading: 422")
         other = self.dir/"other.py"; other.write_text("newer")
-        with patch.object(reporter,"send",send),patch.object(sys,"argv",["reporter","--token-file",str(self.secret),"--root",str(self.root),"--compare",str(other)]): reporter.main()
+        status = self.dir/"status.json"
+        status.write_text(json.dumps(dict(last_attempt="success",last_success_at=None,restore=None,sign_in=dict(ends_at=None,ended=True))))
+        with patch.object(reporter,"send",send),patch.object(sys,"argv",["reporter","--token-file",str(self.secret),"--root",str(self.root),"--compare",str(other),"--backup-status",str(status)]): reporter.main()
         self.assertEqual([True,False],["reporter_old" in p for p in sent])
+        self.assertNotIn("sign_in_ended",sent[1]["backup"])
+        self.assertIn("not allowed",self.run_tool("--units",self.dir/"bad","--compare",self.dir/"a b.py",ok=False))
     def test_reads_only(self):
         source = TOOL.read_text()
         for bad in ("shell=True","docker.sock","os.system","sudo"): self.assertNotIn(bad,source)

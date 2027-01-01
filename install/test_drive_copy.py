@@ -191,6 +191,14 @@ class SignIn(unittest.TestCase):
         self.assertIn("Nothing was changed",self.go(code=1,typed="x\ny = z")["error"])
         self.token = {}; self.go(code=1); self.assertFalse((self.home/"rclone.conf").exists())
 
+class Start(unittest.TestCase):
+    def test_a_copy_is_asked_for_only_where_the_hourly_timer_is_on(self):
+        for code,want in ((3,["is-active"]),(0,["is-active","start"])):
+            asked = []
+            def run(command,**kw): asked.append(command[1]); return subprocess.CompletedProcess(command,code)
+            with patch.object(g.subprocess,"run",run): g.start_copy()
+            self.assertEqual(want,asked)
+
 class Browser(unittest.TestCase):
     def test_only_the_answer_with_our_state_is_taken(self):
         seen = []
