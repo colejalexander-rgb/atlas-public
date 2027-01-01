@@ -313,6 +313,13 @@ class Trial(unittest.TestCase):
             (args,env), = ran; self.assertEqual(names,[args[i+1] for i,x in enumerate(args) if x=="-e"]); self.assertLess(args.index("none"),args.index("atlas-atlas:next"))
             self.assertEqual({n:set_up[n] for n in names},{k:v for k,v in env.items() if k.startswith("ATLAS")}); self.assertNotIn("made-up.example.ts.net"," ".join(args))
 
+    def test_a_step_that_reads_the_whole_database_may_take_long(self):
+        waits = []
+        def command(args,wait=300,**kw): waits.append(wait); return "{}"
+        with tempfile.NamedTemporaryFile() as f, patch.object(u,"command",command), patch.object(desktop_backup,"docker",lambda:"docker"):
+            a = u.Atlas(u.Code(here),"atlas","http://127.0.0.1:1"); a.trial(f.name,{}); a.volume_run(u.FREEZE,"x"); a.look()
+        self.assertEqual([desktop_backup.DATA_WAIT]*3,waits)
+
 class Rules(unittest.TestCase):
     def test_every_program_outside_the_container_is_named(self):
         root,seen,todo = here.parent,set(),[p for f in ("install","linux") for p in (here.parent/f).glob("*.py") if not p.name.startswith("test_")]+[here.parent/"atlas"/n for n in ("worker.py","loop.py","box.py","gatekeeper.py")]

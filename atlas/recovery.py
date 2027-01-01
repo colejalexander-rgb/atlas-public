@@ -170,6 +170,10 @@ APPS = {
     "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads","income_lab_state","income_lab_rules","income_lab_predictions"},
     "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split())}
 
+def file_sha256(path):
+    """Read in pieces. After years the database is several gigabytes, more than the computer can hold at once."""
+    with open(path,"rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
+
 def check(src,dst):
     src,dst=Path(src),Path(dst)
     if not src.is_file() or dst.exists() or src.resolve()==dst.resolve():
@@ -228,7 +232,7 @@ def check(src,dst):
             if b.execute("PRAGMA integrity_check").fetchone()!=("ok",):
                 raise ValueError("Integrity check failed")
             counts={n:b.execute('SELECT count(*) FROM "'+n.replace('"','""')+'"').fetchone()[0] for n in tables}
-        digest=hashlib.sha256(tmp.read_bytes()).hexdigest()
+        digest=file_sha256(tmp)
         os.chmod(tmp,0o600)
         os.link(tmp,dst)  # Atomic no-replace publication on a local filesystem.
     return {"path":str(dst),"sha256":digest,"counts":counts}
@@ -239,6 +243,7 @@ def columns(c,table,part="main"):
     """Each column, and whether a row has to bring a value for it."""
     return {name:bool(key or needed and default is None) for _,name,_,needed,default,key in c.execute(f"PRAGMA {part}.table_info({quoted(table)})")}
 def rows(c,table,names=("*",),part="main"): return c.execute(f"SELECT {','.join(names)} FROM {part}.{quoted(table)} ORDER BY rowid")
+def mark(row): return hashlib.sha256(repr(row).encode()).digest()      # stands for a row, so that counting holds no text
 def same(one,two): return all(repr(a)==repr(b) for a,b in zip_longest(one,two))      # 1 and 1.0 are two things
 def one(live,copy,app,dst):
     """Write a new file: the live database, with one app's tables as they are in the copy and one more line in the history.
@@ -278,11 +283,12 @@ def one(live,copy,app,dst):
             a.text_factory = b.text_factory = lambda text:("text",text)
             wrong = [t for t in sorted(here-APPS[app]-{"audit"}) if not same(rows(a,t),rows(b,t))]
             wrong += [t for t,names in shared.items() if not same(rows(b,t,names,"old"),rows(b,t,names))]
-            if not same(rows(a,"audit"),rows(b,"audit").fetchall()[:-1]): wrong.append("audit")
+            older = b.execute("SELECT * FROM main.audit ORDER BY rowid LIMIT (SELECT count(*)-1 FROM main.audit)")      # all but the line just added
+            if not same(rows(a,"audit"),older): wrong.append("audit")
             if wrong: raise ValueError("The new file is not right, so it was not made: "+", ".join(wrong))
             told = {}
             for t in mine:
-                was,now = Counter(rows(a,t)),Counter(rows(b,t))
+                was,now = Counter(map(mark,rows(a,t))),Counter(map(mark,rows(b,t)))
                 told[t] = dict(go=(was-now).total(),come=(now-was).total(),stay=(was&now).total())
         os.chmod(tmp,0o600)
         os.link(tmp,dst)

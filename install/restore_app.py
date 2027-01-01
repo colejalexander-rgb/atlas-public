@@ -36,7 +36,7 @@ class Unsure(RuntimeError): pass      # raised once the database may have been r
 
 def read(into):
     """The database of a stopped Atlas."""
-    with open(into,"wb") as f: backup.call("run","--rm","--pull","never","--network","none","-v",f"{backup.PROJECT}_state:/state:ro",backup.PROJECT+"-atlas","python","-c",READ,stdout=f)
+    with open(into,"wb") as f: backup.call("run","--rm","--pull","never","--network","none","-v",f"{backup.PROJECT}_state:/state:ro",backup.PROJECT+"-atlas","python","-c",READ,stdout=f,wait=backup.DATA_WAIT)
 def stopped():
     if backup.running(): raise RuntimeError(f"Stop Atlas first: docker compose down, without -v, in {HOME}")
 def chosen(folder,name=None):

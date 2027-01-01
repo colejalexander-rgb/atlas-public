@@ -198,10 +198,10 @@ class Atlas:
         return needed(json.loads(self.compose("config","--format","json")))
     def trial(self,copy,given):
         # By name only, so that no list of running programs shows the address.
-        with open(copy,"rb") as f: return json.loads(docker("run","--rm","-i","--network","none","--memory","512m",*(x for name in given for x in ("-e",name)),self.tag("next"),"python","trial.py","start",stdin=f,given=given).splitlines()[-1])
-    def volume_run(self,script,name): return docker("run","--rm","--network","none","-v",self.volume+":/state",self.tag("before"),"python","-c",script,name)
+        with open(copy,"rb") as f: return json.loads(docker("run","--rm","-i","--network","none","--memory","512m",*(x for name in given for x in ("-e",name)),self.tag("next"),"python","trial.py","start",stdin=f,given=given,wait=desktop_backup.DATA_WAIT).splitlines()[-1])
+    def volume_run(self,script,name): return docker("run","--rm","--network","none","-v",self.volume+":/state",self.tag("before"),"python","-c",script,name,wait=desktop_backup.DATA_WAIT)
     def up(self): self.compose("up","-d","--wait","--wait-timeout","240","--no-build",wait=400)
-    def look(self): return json.loads(self.compose("exec","-T","atlas","python","trial.py","look").splitlines()[-1])
+    def look(self): return json.loads(self.compose("exec","-T","atlas","python","trial.py","look",wait=desktop_backup.DATA_WAIT).splitlines()[-1])
     def page(self,path):
         opener = urllib.request.build_opener(reporter.Stay,urllib.request.ProxyHandler({}))
         try:

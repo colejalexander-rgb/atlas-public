@@ -1,11 +1,12 @@
 """The desktop backup on made-up databases. No Docker is used."""
-import io, json, shutil, sqlite3, subprocess, sys, tempfile, unittest
+import io, json, shutil, sqlite3, subprocess, sys, tempfile, tracemalloc, unittest
 from contextlib import closing, redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import desktop_backup as b
+fetch = b.fetch      # setUp puts a pretend one in its place
 
 class Backup(unittest.TestCase):
     def setUp(self):
@@ -76,6 +77,16 @@ class Backup(unittest.TestCase):
                 with open(b.copies(self.to)[0],"ab") as f: f.write(b"x")
                 self.assertEqual(1,self.go("restore"))
         self.assertEqual(1,len(given))
+    def test_a_large_database_is_checked_without_being_held_in_memory(self):
+        with closing(sqlite3.connect(self.live)) as c, c: c.execute("INSERT INTO tasks VALUES(?,'ready',1)",("x"*(30<<20),))
+        self.assertEqual(0,self.go("run")); src = b.newest(self.to)
+        tracemalloc.start(); self.addCleanup(tracemalloc.stop)
+        b.facts(src); self.assertLess(tracemalloc.get_traced_memory()[1],5<<20)
+    def test_steps_that_move_the_whole_database_may_take_long(self):
+        waits = []
+        with patch.object(b.subprocess,"run",lambda args,timeout=None,**kw:waits.append(timeout) or subprocess.CompletedProcess(args,0,b"",b"")):
+            with patch.object(b,"fetch",fetch): b.fetch(self.live); b.put(self.live); b.running()
+        self.assertEqual([b.DATA_WAIT,b.DATA_WAIT,300],waits)
     def swap(self,name,data=b"new",at="1"):
         """Runs what the container runs, with a folder in place of the volume."""
         state = Path(self.live).parent/"state"; state.mkdir(exist_ok=True)
