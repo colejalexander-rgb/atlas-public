@@ -29,3 +29,7 @@
 **Data terms.** The exchange's data page states none. Its rulebook (17 February 2026 copy, read in part) publishes trades and prices and limits redistribution (rules 311(c) and 411(a)). The data stays on the owner's computer.
 
 **Rollback target.** Revert the implementation commit. The three tables stay and are not read.
+
+## Correction, 1 January 2027
+
+LAB-1 says a restored copy is off. That holds for a copy restored elsewhere. The switch is a file in no backup, so a restore over the same folder leaves it as it was.
