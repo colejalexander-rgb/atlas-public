@@ -289,7 +289,7 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=Fals
 
     # ---- Skill fit
     skill = round(CLOSE_BASE+CLOSE_TIMES*close) if close is not None else kinds[kind]["skill"]+HIT*min(len(hits),MOST_HITS)
-    if close is not None: say("skill_fit",f"Starts at {skill}, from how close the words of the posting are to your resume ({CLOSE_BASE} plus {CLOSE_TIMES} times {close:.3f})")
+    if close is not None: say("skill_fit",f"Starts at {skill}, from how close the words of the posting are to your resume")
     else: say("skill_fit",f"Starts at {skill}: {kinds[kind]['skill']} for {kind} work, plus {HIT} for each of your skills it names ({min(len(hits),MOST_HITS)} counted, at most {MOST_HITS}). Not compared with a resume")
     if gaps: say("skill_fit",f"−{SKILL_GAP_OFF*len(gaps)}: {SKILL_GAP_OFF} for each of {len(gaps)} gaps above")
     if missing: say("skill_fit",f"−{MISSING_OFF*min(len(missing),MOST_MISSING)} for skills it asks that your resume lacks: {', '.join(missing[:MOST_MISSING])}")
