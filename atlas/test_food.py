@@ -245,10 +245,15 @@ class Food(ApiCase):
     def test_only_the_owner(self):
         """FOOD-10."""
         self.scoped("phone","read"); self.scoped("worker","worker")
+        every = dict(today=TODAY,text="",food="milk",level="low",what="got",id="x",name="x",place="pantry",day=TODAY,store="",rows=[dict(label="a",cents=1,skip=True)],cents=1,minutes=1,servings=1,needs="x",recipe="pbj",seq=1)
         for who in ("phone","worker"):
             self.get(who,f"food?today={TODAY}",403)
             for r in food.router.routes:
-                if "POST" in r.methods: self.assertIn(self.post(who,r.path.removeprefix("/v1/"),today=TODAY,text="",food="milk",level="low",what="got",id="x",name="x",place="pantry",day=TODAY,store="",rows=[dict(label="a",cents=1)],cents=1,minutes=1,servings=1,needs="x",recipe="pbj",seq=1).status_code,(403,422),r.path)
+                if "POST" not in r.methods: continue
+                # Only what the address knows, so that nothing but the sign-in can refuse it.
+                body = {k:v for k,v in every.items() if k in r.endpoint.__annotations__["req"].model_fields}
+                if r.path.endswith("recipes/mark"): body["what"] = "favorite"
+                self.assertEqual(403,self.post(who,r.path.removeprefix("/v1/"),**body).status_code,r.path)
         self.assertEqual(401,self.http.get(f"/v1/food?today={TODAY}").status_code); self.assertEqual([],self.view()["trips"])
     def test_text_is_plain_and_bounded(self):
         self.no(422,"foods",id="own-a",name="a\u202eb",place="pantry",new=True); self.no(422,"trips",id="t",day=TODAY,store="",rows=[dict(label="a",cents=1,food="milk")]*200)

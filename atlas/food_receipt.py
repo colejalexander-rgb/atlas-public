@@ -115,7 +115,7 @@ def when(text,today):
 
 def read(text,today,foods,names,stores):
     """What the receipt seems to say. names: what the owner taught, as key to (food or "", size). stores: the owner's own."""
-    lines = [" ".join(l.split()) for l in text.splitlines()]; lines = [l for l in lines if l]
+    lines = [" ".join(l.split())[:300] for l in text.splitlines()]; lines = [l for l in lines if l]
     first = lines[0] if lines else ""
     rows,total,subtotal,tax,left,off,hint = [],None,None,0,[],[],None
     paired,uneven = pair(lines)
