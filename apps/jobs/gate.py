@@ -11,7 +11,7 @@ try: from .posting import DESCRIPTION, tidy      # inside Atlas, where this fold
 except ImportError: from posting import DESCRIPTION, tidy
 
 # ---- Years of experience
-WORDS = dict(one=1,two=2,three=3,four=4,five=5,six=6,seven=7,eight=8,ten=10)
+WORDS = dict(one=1,two=2,three=3,four=4,five=5,six=6,seven=7,eight=8,nine=9,ten=10)
 N = "|".join(WORDS)
 PAREN = r"(?:\s*\(\s*\d{1,2}(?:\s*-\s*\d{1,2})?\s*\+?\s*\))?"   # five (5), Four to Five (4-5)
 YEARS = re.compile(rf"(?<![\w.$,])(\d{{1,2}}(?:\.\d)?|{N})(?![\d,]){PAREN}(\s*(?:\+|plus|or more))?\s*(?:(?:-|to)\s*(?:\d{{1,2}}|{N})\s*)?{PAREN}"

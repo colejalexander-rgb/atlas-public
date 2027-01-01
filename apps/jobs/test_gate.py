@@ -44,7 +44,7 @@ class SameAnswers(unittest.TestCase):
 
 class Reading(unittest.TestCase):
     def test_years(self):
-        for text,years in (("Requires 3+ years of experience in gardens.",3),("2-4 years of relevant experience",2),("Minimum of five years experience",5),("1+ years of experience required; 5+ years preferred",1),("5+ years of experience preferred",None),
+        for text,years in (("Requires 3+ years of experience in gardens.",3),("2-4 years of relevant experience",2),("Minimum of five years experience",5),("Minimum of nine years experience",9),("1+ years of experience required; 5+ years preferred",1),("5+ years of experience preferred",None),
             ("Experience: Minimum of 5 years as a gardener",5),("- 1+ years working with compost",1),("* **5–7 years** supporting a large garden",5),("Planting/Pruning (2 Years)",2),("A course preferred.\n - 2+ years of pruning experience",2),
             ("- 4+ years outdoor experience, with at least 2 years of pruning experience",4),("- Certificate with 5+ years’ experience or a degree with 3+ years’ experience.",3),("* 1+ years of experience in planting (large park preferred)",1),
             ("**Required Qualifications**\n* 3-5 years of planting work\n**Preferred Qualifications**\n* 1-2 years of seed experience",3),("For more than 25 years, people have turned to us.",None),("Must be at least 18 years of age.",None),
