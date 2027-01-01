@@ -27,6 +27,8 @@ const AtlasToday=(()=>{
   for(const t of tasksAll)put(tasksOf,agentOf(t.id),t)
   // Some times are a number of seconds and some are words.
   const epoch=t=>typeof t==='string'?(Date.parse(t)/1000||null):t??null
+  // A try taken by a worker is dated when it began. One recorded by hand is dated when it was over. Whole seconds, as a review has.
+  const over=x=>x.recorded_at==null?null:Math.floor(x.recorded_at+(x.agent||/^adapter /.test(x.command||'')?(x.duration_ms||0)/1000:0))
   for(const r of reviewsAll){const x=tryOf.get(r.task+'\n'+r.number);put(toldOf,x?.agent,r);if(r.agent&&r.agent!==x?.agent)put(toldOf,r.agent,r)}
   // Without the practice parts there is no Work section, but what an agent did still needs its owner.
   const shown=t=>!!t&&(!bare||!!agentOf(t.id)),tasks=tasksAll.filter(shown)
@@ -56,10 +58,11 @@ const AtlasToday=(()=>{
    const go=stop?' when it may':'',next=s==='unknown'?'Unknown':l?.live?'Hand in '+say(l.task):check?'Give its verdict on '+say(check.task):s==='silent'?spent?'Nothing until '+say(l.task)+' is allowed another try or cancelled':stop?'Take '+say(l.task)+' up again when it may':'Another worker can take the job over':s==='off'?mine.length?'Its open jobs wait until it is on':'Nothing until it is on'
     :ready?'Start '+say(ready.id)+go:held?'Go on with '+say(held.id):stuck?'Go on once you have decided':'No job waits for it'
    // The newest thing that happened to its work, with its time.
-   const did=[...tries.map(x=>({at:x.recorded_at+(x.duration_ms||0)/1000,text:'Try '+x.number+' of '+say(x.task)+' '+x.outcome})),...(toldOf.get(a.id)||[]).map(r=>({at:epoch(r.at),text:(r.agent===a.id?r.verdict==='approved'?'Approved ':'Sent back ':'')+say(r.task)+(r.agent===a.id?'':r.verdict==='approved'?' approved by '+r.reviewer:' sent back by '+r.reviewer)})),...(l?[{at:l.started_epoch,text:'Took '+say(l.task)}]:[])].filter(x=>x.at!=null).reduce((m,x)=>!m||x.at>=m.at?x:m,null)
+   const did=[...tries.map(x=>({at:over(x),text:'Try '+x.number+' of '+say(x.task)+' '+x.outcome})),...(toldOf.get(a.id)||[]).map(r=>({at:epoch(r.at),text:(r.agent===a.id?r.verdict==='approved'?'Approved ':'Sent back ':'')+say(r.task)+(r.agent===a.id?'':r.verdict==='approved'?' approved by '+r.reviewer:' sent back by '+r.reviewer)})),...(l?[{at:l.started_epoch,text:'Took '+say(l.task)}]:[])].filter(x=>x.at!=null).reduce((m,x)=>!m||x.at>=m.at?x:m,null)
    const at=featureOf(l?l.task:check?check.task:(ready||stuck||held)?.id)
+   const newestTry=tries.reduce((m,x)=>!m||x.recorded_at>=m.recorded_at?x:m,null)
    return {id:a.id,name:a.name,topic:a.topic||null,duty:a.duty||'',next,blocker,decision,event:did,feature:at?.title||'',words:[a.name,a.id,...mineAll.map(t=>t.title+' '+t.id),...new Set(mineAll.flatMap(t=>homes.get(t.id)||[]).map(f=>f.title+' '+f.id))].join('\n').toLowerCase(),
-    state:s,job:l&&(l.live||!check)?doing(l):check?{task:check.task,title:'Check '+say(check.task),feature:at?.title||'',since:null,until:null}:null,why:s==='needs you'?stuck.title+': '+said.get(stuck)[0]:s==='waiting'?a.why:'',last:tries.reduce((m,x)=>!m||x.recorded_at>=m.recorded_at?x:m,null),open:mine.length}
+    state:s,job:l&&(l.live||!check)?doing(l):check?{task:check.task,title:'Check '+say(check.task),feature:at?.title||'',since:null,until:null}:null,why:s==='needs you'?stuck.title+': '+said.get(stuck)[0]:s==='waiting'?a.why:'',last:newestTry&&{...newestTry,ended:over(newestTry)},open:mine.length}
   })
   // A worker without an agent works too, so it is counted, under its own name.
   const listed=new Set(agents.map(a=>a.id))
@@ -91,7 +94,7 @@ const AtlasToday=(()=>{
 
   // The newest thing about each task and feature that has ended. What needs a look is told above. proven: an independent review or the owner stands behind it.
   const newest=new Map(),note=(key,y)=>{const x={...y,at:epoch(y.at)},was=newest.get(key);if(x.at!=null&&(!was||x.at>=was.at))newest.set(key,{key,...x})}
-  for(const a of o?.attempts||[])if(a.outcome!=='running'&&(!bare||shown(byId.get(a.task))))note('task:'+a.task,{title:byId.get(a.task)?.title||a.task,line:'Try '+a.number+' '+a.outcome,at:a.recorded_at,good:a.outcome==='passed',kind:'task',id:a.task,agent:agentOf(a.task)})
+  for(const a of o?.attempts||[])if(a.outcome!=='running'&&(!bare||shown(byId.get(a.task))))note('task:'+a.task,{title:byId.get(a.task)?.title||a.task,line:'Try '+a.number+' '+a.outcome,at:over(a),good:a.outcome==='passed',kind:'task',id:a.task,agent:agentOf(a.task)})
   for(const r of o?.reviews||[])if(!bare||shown(byId.get(r.task)))note('task:'+r.task,{title:byId.get(r.task)?.title||r.task,line:(r.verdict==='approved'?'Approved by ':'Sent back by ')+r.reviewer,at:r.at,good:r.verdict==='approved',proven:r.verdict==='approved',kind:'task',id:r.task,agent:agentOf(r.task)})
   for(const f of fs||[]){
    const about={review:f.review&&(f.review.approved?'Approved by '+f.review.by:'Sent back by '+f.review.by),owner:f.owner&&(f.owner.decision==='accepted'?'Accepted by the owner':'Rejected by the owner'),completed:'Completed',deployment:'A deployment was recorded'}
