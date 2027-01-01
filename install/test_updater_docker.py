@@ -16,7 +16,8 @@ EXTRA = f"""services:
     ports: !override ["127.0.0.1:{PORT}:8000"]
     healthcheck: {{interval: 2s}}
 """
-def git(folder,*args): return u.command(["git","-C",str(folder),"-c","user.name=x","-c","user.email=x@example.com",*args])
+def git(folder,*args):      # no upkeep in the background: its lock files came and went under a clone
+    return u.command(["git","-C",str(folder),"-c","user.name=x","-c","user.email=x@example.com","-c","maintenance.auto=false","-c","gc.auto=0",*args])
 
 @unittest.skipUnless(os.environ.get("ATLAS_NEEDS_UPDATES")=="1","builds images. Set ATLAS_NEEDS_UPDATES=1")
 class Real(unittest.TestCase):
