@@ -63,14 +63,14 @@ Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as
 ## Finance
 
 - **At the top:** what is left to spend per day, what a month costs and brings in, and each day's spending. "Left per day" needs a monthly limit, set on the **Budget** card.
-- **Below:** subscriptions and price rises, loans, accounts, how long the cash lasts, bills, budget and every transaction with a search.
-- **To change something,** press the button beside it. A category can change for one row or every row with the same text. The bank's amounts, dates and names stay.
+- **Below:** subscriptions and price rises, loans, accounts, bills, budget and every transaction with a search.
+- **To change something,** press the button beside it. A category can change for one row or all with the same text. The bank's amounts, dates and names stay.
 - **Balances the bank does not send,** such as retirement, you type under **Accounts and cards** or **Net worth**.
 - **How long the cash lasts** lets you try another income, unsaved.
 - **Bank data** comes every 6 hours through SimpleFIN Bridge, read only. Connect it under **Settings**. **Sync now** asks at once. After an outage Atlas gets up to 89 days back and names days that may be missing.
 - Hotels and flights count as work travel until you press the button on **Spending**.
 
-A pending purchase can come back as a new row when the bank posts it. It then loses what you changed.
+A pending purchase can return as a new row once posted, without your changes.
 
 ## The other apps
 
