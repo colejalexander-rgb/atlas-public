@@ -267,6 +267,14 @@ class Kept(ApiCase):
         self.decide(2,employer="show"); self.decide(3,employer="hide"); self.decide(2,employer="show"); self.assertTrue(self.about(3)["undo"]["later"]); self.assertIn("another posting",self.undo(3,409))
         self.undo(2); self.undo(3); self.undo(2); self.assertEqual([refusal(5,company="Sample Gardens")],self.page("passes"))
         self.decide(2,status="passed",reasons=["pay"]); ids = [p["id"] for p in self.page("passes")]; self.undo(2); self.decide(2,status="passed",reasons=["pay"]); self.assertEqual(1,len({p["id"] for p in self.page("passes")}&{*ids}),"An ID is not used twice")
+    def test_the_version_after_a_change_on_a_repeated_posting(self):
+        """DECIDE-9. Undoing the only decision can move which copy holds it. The version given back is the one read next."""
+        self.send(dict(postings=[one(1),one(2,duplicate_of=f"{1:012x}")])); self.finish()
+        saved = self.ok("owner","job-search/decide",request_id="save-repeat",posting=f"{2:012x}",version=self.about(2)["version"],change=json.dumps(dict(status="shortlisted")))
+        self.assertEqual(saved["version"],self.about(2)["version"])
+        about = self.about(1)
+        undone = self.ok("owner","job-search/undo",request_id="undo-repeat",posting=f"{1:012x}",version=about["version"])
+        self.assertEqual(undone["version"],self.about(1)["version"])
     def test_what_an_import_may_change(self):
         """DECIDE-4."""
         base = dict(postings=[one(n) for n in range(1,6)],decisions=[decided(1),decided(2),decided(3)],passes=[refusal(1,job_id=f"{4:012x}",reasons='["pay"]'),refusal(2)])

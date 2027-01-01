@@ -330,7 +330,12 @@ function huntForm(id){
   if(!receipt?.changed){if(d)redraw(d);return 'Nothing was changed.'}
   if(!receipt.version){if(d)redraw(d);return 'Couldn’t confirm this change from the server response.'}
   if(d){
-   if(asked.change===body.change)f.fill(d);else f.reviewed=true
+   if(asked.change===body.change)f.fill(d);else{
+    // What the earlier press sent is saved now, so it does not go a second time.
+    const sent=JSON.parse(body.change)
+    if(sent.note&&oneLine(note.value)===sent.note)note.value=''
+    if(sent.reasons&&String(sent.reasons)===String(picked())){for(const n of ticks)n.checked=false;detail.value='';status.value=d.change.decision?.status||''}
+    f.reviewed=true}
    redraw(d)
    if(asked.change!==body.change)return 'The previous save was confirmed. Review and save your current entries separately.'
    if(d.change.version!==receipt.version)return 'Atlas saved this change earlier. This shows the newer edit.'

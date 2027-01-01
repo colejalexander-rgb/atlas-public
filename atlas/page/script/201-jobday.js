@@ -203,7 +203,7 @@ function jobToday(d){
  list.append(title,jobSift(d),...(n?d.decided?[el('p',d.decided+' decided today')]:[]:[el('p',jobs.role||jobs.industry?'Other jobs may be waiting. Choose all types and all industries to see them.':d.decided?'That was '+many(d.decided,'job')+' today. Nothing else is worth a look right now.':jobNone(d))]),...d.picks.map(jobPickRow),jobs.end||=endless(moreJobs));jobEnd()
  const next=jobCard('What to do next',...(d.steps.length?[jobSteps(d)]:[el('p',d.applications.some(a=>a.open)?'Nothing is due in the next seven days.':'Nothing yet. After you apply, the follow-ups show here.')]))
  side.append(next,jobRowOf(jobButton(d.saved?'Saved · '+d.saved:'Saved',openSaved,'saved')),list);desk.append(side,...(p?[jobDecide(d,p)]:[]))
- return [...(d.problem?[jobRowOf(el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years.'),jobButton('Open Job Search settings',openJobSettings,'fix settings'))]:[]),jobStrip(d,true),desk]
+ return [...(d.problem?[jobRowOf(el('p',flat(d.problem)+'. So the picks do not know your lowest pay or your years.'),jobButton('Open Job Search settings',()=>openJobSettings(),'fix settings'))]:[]),jobStrip(d,true),desk]
 }
 // The posting beside what Atlas knows of the owner. Unknown says so.
 function jobFacts(p,d){

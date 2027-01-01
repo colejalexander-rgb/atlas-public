@@ -23,10 +23,10 @@ function drawLab(){
  if(!d){labBox.replaceChildren(el('p',lab.lost?'The strategy lab could not be read. '+lab.lost:'Loading the strategy lab…'),...(lab.lost?[action('Try again',loadLab)]:[]));return}
  const top=el('div',''),acts=el('div',''),flip=el('button',d.on?'Switch off':'Switch on');top.className='host';acts.className='acts';flip.type='button';if(!d.on)flip.className='primary';flip.onclick=()=>labSwitch(!d.on,flip)
  const invalid=!!d.batch?.control,failed=!!lab.lost||d.last?.ok===false
- const stale=!!d.last?.at&&Date.now()-Date.parse(d.last.at)>2*864e5
+ const stale=d.on&&!!d.last?.at&&Date.now()-Date.parse(d.last.at)>2*864e5
  const s=d.stages,active=(s.live||0)+(s.repeat||0)
  const title=failed?'Read failed':stale?'Last reading is stale':invalid?'Control failed':!d.on?'Off':d.running?'Reading files':s.yours?'Paper review due':active?'Following on paper':s.stopped?'Paper runs stopped':d.tried?'No rule passed the screen':'Waiting for valid data'
- const state=el('p',failed||stale?'Current evidence is inconclusive.':invalid?'This batch is invalid. Review why the control passed.':!d.tried?'No rule has been tried yet.':active?'Rules need independent forward observations before review.':s.yours?'Review the evidence and decide whether to stop or continue on paper.':'Review the completed paper screen.')
+ const state=el('p',failed||stale?'Current evidence is inconclusive.':invalid?'This batch is invalid. Review why the control passed.':!d.tried?'No rule has been tried yet.':s.yours?'Review the evidence and decide whether to stop or continue on paper.':active?'Rules need independent forward observations before review.':'Review the completed paper screen.')
  const rules=el('details','');rules.append(el('summary','Paper test rules'),el('p','Four weeks and at least 300 paper trades are required for the first forward check. A repeat needs 600 fresh trades. Starting 1 March 2027 UTC, a rule below 2 cents per trade stops.'))
  const controls=el('details','');controls.append(el('summary','Reader settings'),el('p','The reader uses public price files. The first read is about 400 MB.'),acts)
  top.append(el('h3',title),el('p','Paper only · No orders or purchases'),state,rules,controls)

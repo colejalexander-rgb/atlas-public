@@ -28,4 +28,4 @@
 
 **Rollback target.** Revert the implementation commit. The two tables stay and are not read.
 
-An experiment with no observations shows that it is awaiting evidence. A built-in experiment with zero observations does not imply owner participation. Starting, changing and ending owner experiments still use the existing confirmation and record forms.
+A built-in experiment with no observations shows that it is awaiting evidence, which does not imply that the owner takes part. Starting, changing and ending owner experiments still use the existing confirmation and record forms.
