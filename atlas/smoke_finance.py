@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     PLANS = ("How long the cash lasts","Bills due","Budget")
     expect(not any(w in text() for w in PLANS),"FIN-04 cards without records: "+text())
     # Records without the private settings.
-    bring(made_up(400)); again(); fin.get_by_text("Copied",exact=False).or_(fin.get_by_text("This is a copy of your older Finance app",exact=False)).first.wait_for()
+    bring(made_up(400)); again(); fin.get_by_text("Daily review",exact=True).wait_for(); fin.get_by_text("Sources",exact=True).click(); fin.get_by_text("Copied",exact=False).or_(fin.get_by_text("This is a copy of your older Finance app",exact=False)).first.wait_for()
     expect("Records up to Dec 30, 2026 · today" in text() and "does not update by itself" in text(),"FINVIEW-2 "+text()[:300]); expect("Net worth\nNot known" in text() and "$11,520.55" in text() and "Cash less cards is $10,878.37." in text(),"FINVIEW-4 what is known without settings: "+card("Net worth"))
     expect("Not known: 31 private settings are missing" in card("Spending") and "$" not in card("Spending"),"FINVIEW-3 spending without settings: "+card("Spending")); expect("Kite Works payroll" in text(),"FINVIEW-4 the transactions"); [expect("Not known" in card(t) and "private settings are missing" in card(t) and "atlas/ledger_settings.py" in card(t) and "$" not in card(t),f"FIN-04 {t} without settings: "+card(t)) for t in PLANS]; expect(tag().endswith("except Finance"),"FINVIEW-5 the header: "+tag()); every("no-settings")
     # With them, and the figures by hand: 3,120.55 + 8,400.00 - 642.18 - 1,800.00.
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     expect(all(w in cash for w in ("As it is","After planned cancellations","Bills and loans only","2028","months","could make this wrong","From records up to Dec 30, 2026 · today.")),"FIN-04 how long: "+cash)
     expect(all(w in due for w in ("Bicycle insurance","$1,234.56","in 3 days","a month.","From records up to")),"FIN-04 bills: "+due)
     expect(all(w in budget for w in ("this month","Free to spend this week","Categories with a limit","From records up to")),"FIN-04 budget: "+budget)
-    expect(text().index("Net worth")<text().index("How long the cash lasts")<text().index("Accounts and cards"),"FIN-04 the order of the cards")
+    expect(text().index("Daily review")<text().index("How long the cash lasts")<text().index("Net worth")<text().index("Accounts and cards"),"FIN-04 the order of the cards")
     expect(not fin.locator(".host",has=page.locator("h3",has_text=re.compile("^Missed payments$"))).count(),"FIN-04 a card for no missed payment")
     doubts = fin.locator(".host",has=page.locator("h3",has_text=re.compile("^How long the cash lasts$"))).locator("details").first; doubts.locator("summary").focus(); page.keyboard.press("Enter")
     expect(doubts.get_attribute("open") is not None and "was never seen in the records" in doubts.inner_text(),"FIN-04 the doubts by keyboard: "+doubts.inner_text()); page.keyboard.press("Enter")
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.evaluate("loadFin()"); page.wait_for_timeout(300); expect(find.input_value()=="zzz","reading the same records again empties the search")
     page.route("**/v1/ledger/screen",lambda r:r.abort()); page.evaluate("loadFin()"); fin.get_by_text("Atlas could not be read again",exact=False).wait_for(); expect("$9,078.37" in text(),"a lost connection empties the page"); page.unroute("**/v1/ledger/screen")
     # Left open into a month the records do not reach.
-    page.clock.set_fixed_time("2027-01-05T09:00:00"); page.evaluate("finDay()"); fin.get_by_text("6 days old",exact=False).first.wait_for(); seen = card("Spending"); expect("All spending\tNot known\t$" in seen and "The records end before January 2027." in seen and "All spending\tNot known\t$0.00" not in seen,"FINVIEW-2 a month without records: "+seen); expect("Last sync was" in card("Needs attention"),"FINVIEW-3 an old sync"); every("old")
+    page.clock.set_fixed_time("2027-01-05T09:00:00"); page.evaluate("finDay()"); fin.get_by_text("6 days old",exact=False).filter(visible=True).first.wait_for(); seen = card("Spending"); expect("All spending\tNot known\t$" in seen and "The records end before January 2027." in seen and "All spending\tNot known\t$0.00" not in seen,"FINVIEW-2 a month without records: "+seen); expect("Last sync was" in card("Needs attention"),"FINVIEW-3 an old sync"); every("old")
     expect("Not known: The records end before January 2027." in card("Budget") and "$" not in card("Budget") and all("6 days old" in card(t) for t in PLANS) and "could make this wrong" in card("Bills due"),"FIN-04 old records: "+card("Budget")+card("Bills due"))
     # The newest row is from 30 December. Seven days on the figures still stand, a day later they do not.
     for day,old in (("2027-01-06",7),("2027-01-07",8),("2027-02-28",60)):
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     page.clock.set_fixed_time("2026-12-30T17:00:00")
     # Only a pending row in the new month, and later no row at all in the month before.
     waits = made_up(400); waits["finance-data"]["transactions"]["wait"]["date"] = "2027-01-04"; bring(waits,"--replace"); page.clock.set_fixed_time("2027-01-05T09:00:00"); again(); comes(lambda:"-$7.77" in text() and "Jan 4, 2027" in text(),True); seen = card("Spending")
-    expect("All spending\tNot known\t$" in seen and "Not known: The records end before January 2027." in seen and "Records up to Dec 30, 2026" in text(),"FINVIEW-2 a month with a pending row only: "+seen)
+    expect("All spending\tNot known\t$" in seen and "Not known: The records end before January 2027." in seen and "Records through Dec 30, 2026" in text(),"FINVIEW-2 a month with a pending row only: "+seen)
     gap = made_up(400); gap["finance-data"]["transactions"] = {k:t for k,t in gap["finance-data"]["transactions"].items() if t["date"][:7]!="2026-11"}; bring(gap,"--replace"); page.clock.set_fixed_time("2026-12-30T17:00:00"); again(); comes(lambda:"No posted transaction is in November 2026." in card("Spending"),True); seen = card("Spending")
     expect(re.search(r"All spending\t\$[0-9.,]+\tNot known",seen) and "No posted transaction is in November 2026." in seen,"FINVIEW-2 an empty month before: "+seen)
     # A payment that came every month and stopped is missed.

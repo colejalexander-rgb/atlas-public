@@ -130,10 +130,56 @@ function drawFin(){
  const data=fin.files['finance-data'],rows=f.transactions,newest=rows.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,''),synced=data.lastSync?localDay(data.lastSync):''
  const top=el('div',''),big=el('strong',newest?'Records up to '+dayText(newest)+' · '+(newest===f.today?'today':oldText(newest)):'No posted transactions in this copy');top.className='host';big.className='big'
  const copy=el('p',''),about=facts([['Brought into Atlas',d.imported?new Date(d.imported).toLocaleString():'not known'],['That app’s last bank update',synced?dayText(synced)+', '+oldText(synced):'not known'],['Newest transaction',newest?dayText(newest):'none']]);top.append(big,copy,about);fin.copy=[copy,about.children[1]?.children[0],true];finCopy()
- if(refused)top.append(el('p','Your private settings are not used, because one cannot be read. '+refused))
- finBox.replaceChildren(fin.note,finTold(),top,...finPace(f,newest,work),finHistory(f),finPair(finWorth(f),finSpending(f,newest)),finPlan(f,newest,work),...finLoans(newest,work),finSubs(newest),finPair(finAccounts(f,data),finAttention(f)),finRows(f))
+ const rejected=refused?[el('p','Your private settings are not used, because one cannot be read. '+refused)]:[]
+ try{work.end=FinanceEndDay.endDay(fin.files,work.own,{now:work.now})}
+ catch{work.end={value:null,unknown:["The runway could not be worked out."]}}
+ const plan=finPlan(f,newest,work),pace=finPace(f,newest,work),transactions=finRows(f)
+ transactions.id='finance-transactions'
+ const sources=finFold('Sources',top)
+ finBox.replaceChildren(fin.note,finTold(),...rejected,finReview(newest,work),plan,sources,...pace,finHistory(f),finPair(finWorth(f),finSpending(f,newest)),...finLoans(newest,work),finSubs(newest),finPair(finAccounts(f,data),finAttention(f)),transactions)
  if(was&&fin.fields){fin.fields.forEach((n,i)=>n.value=typed[i]);if(typed.some(Boolean))fin.redraw();if(held>=0)fin.fields[held].focus({preventScroll:true})}
  if(at)[...finSpots()].find(([,key])=>key===at)?.[0].focus({preventScroll:true})
+}
+// The summary reads the same calculations as the detailed cards.
+function finReview(newest,work){
+ const {pace,plan,end}=work
+ const day=work.paceReview?.day,first=work.paceReview?.first,month=pace?.runRate.value?.month,left=work.paceReview?.left.value
+ const entered=fin.files['budget-settings']?.monthlySpendLimit
+ const noLimit=entered==null||String(entered).trim()===''||FinanceFigures.parts.isAmount(entered)&&FinanceFigures.parts.toNumber(entered)===0
+ const warning=end.value?.distrust[0]||end.unknown[0]
+ const bills=plan?.bills.value,bill=bills?.due[0]
+ const projected=bill&&bills.detected.some(b=>b.name===bill.name&&b.amount===bill.amount&&b.nextDate===bill.date)
+ const knownDay=day&&newest===pace.today&&!day.waiting&&!day.before
+ const spend=knownDay?dollars(day.spent):'Not known'
+ const pending=day?.pending?' · '+dollars(day.pending)+' pending':''
+ const period=month&&first<=month.to&&newest>=month.from?dollars(month.out)+(first>month.from?' so far':' out')+' · '+dayText(first>month.from?first:month.from)+' to '+dayText(month.to):'Not known'
+ const limit=noLimit?'No limit':left?left.over?dollars(left.over)+' short':dollars(left.leftToday)+' left today':'Not known'
+ const estimate=warning?'Runway unconfirmed':end.value?finPlanSpan(end.value):'Runway unavailable'
+ const details=el('div',''),cash=el('p',estimate+(warning?' · '+endText(warning):''));cash.className='fin-confidence'
+ const open=jobButton(warning?'Review cash inputs':'View runway',()=>{finRunwayTarget();finJump('#finance-runway')})
+ const rows=jobButton('Transactions',()=>finJump('#finance-transactions'))
+ details.className='acts';details.append(open,rows)
+ const confirmedBills=!!plan?.bills.value&&!!newest&&daysOld(newest)<=FinanceFigures.parts.RECORDS_OLD_DAYS
+ const firstBill=!confirmedBills?'Not known':bill?flat(bill.name)+' · '+dayText(bill.date)+' · '+dollars(bill.amount)+(projected?' · projected':''):'None found due'
+ const age=el('small',newest?'Records through '+dayText(newest)+' · '+oldText(newest):'No posted records')
+ return finCard('Daily review',cash,age,facts([['Today’s spending',spend+pending],['Run rate',period],['Budget',limit],['Next bill',firstBill]]),details)
+}
+function finJump(selector){
+ const section=finBox.querySelector(selector),title=section?.querySelector('h3')
+ if(!title)return null
+ title.tabIndex=-1;title.focus({preventScroll:true});section.scrollIntoView({block:'start'});return title
+}
+function finRunwayTarget(){
+ const title=finBox.querySelector('#finance-runway h3')
+ if(title){
+  title.tabIndex=-1
+  const warnings=fin.work?.end?.value?.distrust||[]
+  if(warnings.some(w=>/income|commitment|fixed cost/i.test(w))){
+   const income=[...title.parentElement.querySelectorAll('summary')].find(n=>n.textContent==='Monthly income and commitments')
+   if(income)income.parentElement.open=true
+  }
+ }
+ return title
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
@@ -370,6 +416,13 @@ function finPlan(f,newest,work){
  const current=part=>ended?{value:null,doubts:[],unknown:[ended,...part.unknown]}:part
  const box=el('div','')
  const cash=finPlanCard('How long the cash lasts',current(runway),age,finPlanRunway),due=finPlanCard('Bills due',current(p.bills),age,v=>finPlanBills(v,p.today)),spend=finPlanCard('Budget',budget.value?current(budget):budget,age,finPlanBudget)
+ cash.id='finance-runway'
+ const warnings=work.end?.value?.distrust
+ if(warnings?.length){
+  const note=el('p','Runway unconfirmed · '+endText(warnings[0]))
+  cash.children[0].after(note)
+  if(warnings.length>1)note.after(finFold(many(warnings.length-1,'more warning','more warnings'),...warnings.slice(1).map(w=>el('p',endText(w)))))
+ }
  cash.append(...finCommitments());due.append(...finBills(p.bills.value));spend.append(finBudgetForm(f))
  box.append(finPair(cash,due),
   finPair(spend,...(p.missed.value?.length?[ended?finPlanCard('Missed payments',current(p.missed),age):finPlanMissed(p.missed)]:[])))
@@ -413,7 +466,8 @@ function finTryIncome(v){
   const s=FinancePlan.parts.runwayWith(v,Number(typed)),line=(name,key)=>item(name,finPlanSpan(s[key]),change(s[key],v.scenarios[key]))
   out.replaceChildren(el('p','With '+dollars(Number(typed))+' a month instead of '+dollars(v.monthlyIncome)+', from today on:'),line('As it is','asIs'),line('After planned cancellations','afterCuts'),line('Bills and loans only','essentials'))
  }
- n.oninput=show;l.append(n);box.append(el('h4','Another income'),l,out,el('p','Only this page works it out. What you type is not kept or sent, and your saved income stays.'));show()
+ const zero=jobButton('Try $0 income',()=>{n.value='0';show();n.focus()}),reset=jobButton('Reset',()=>{n.value='';show();n.focus()})
+ n.oninput=show;l.append(n);box.append(el('h4','Another income'),l,jobRowOf(zero,reset),out,el('p','Only this page works it out. What you type is not kept or sent, and your saved income stays.'));show()
  return box
 }
 function finPlanBills(v,day){

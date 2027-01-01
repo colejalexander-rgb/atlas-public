@@ -37,7 +37,11 @@ if __name__=="__main__":
         with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"),"--url",url])==0
         page = b.new_page(viewport=dict(width=1440,height=900)); errors = []; page.on("pageerror",lambda e:errors.append(str(e)))
         sign_in(page,url,to=None); card = page.locator("#today .day-card",has=page.get_by_role("heading",name="How long the cash lasts",exact=True))
-        def has(*wants): [expect(comes(lambda:w in card.inner_text(),True),f"missing {w!r}: "+card.inner_text()) for w in wants]
+        def has(*wants):
+            for w in wants:
+                read = lambda:card.evaluate("n=>{const d=n.querySelector('details');if(d)d.open=true;return n.innerText}")
+                expect(comes(lambda:w in read(),True),f"missing {w!r}: "+read())
+
         def again(): page.evaluate("()=>{daily.money=null;loadToday()}")
         def shot(name):
             for width,theme in looks(page,(320,390,768,1440)):
@@ -53,6 +57,7 @@ if __name__=="__main__":
         has("Monthly income went from $0.00 to $400.00","Bills and loans went from $1,110.00 to $1,160.00 a month","later","$400.00 a month of income is counted, but none came in for 35 days.","Income is counted evenly by day"); expect(big()!=first,"ENDDAY-1 the day did not move")
         # The press in Finance, by keyboard, and its undo. Today counts on the day after it.
         edit(op="income",cents=0); card.get_by_role("button",name="Finance").click(); fin = page.locator("#fin"); right = fin.get_by_role("button",name="Income and commitments are right"); right.wait_for()
+        expect(comes(lambda:page.evaluate("document.activeElement.closest('#finance-runway')!==null"),True),"Today did not focus the runway")
         seen = fin.locator(".host",has_text="How long the cash lasts").first.locator(".big").first.inner_text()
         right.focus(); page.keyboard.press("Enter"); told = fin.locator(".told"); told.get_by_text("Saved. Today counts on them for 31 days.").wait_for(); expect(not right.count() and "You said on" in fin.inner_text(),"ENDDAY-6 the press is still offered")
         page.click("#home"); again(); comes(lambda:"Don’t count" in card.inner_text(),False); expect("Don’t count" not in card.inner_text(),"ENDDAY-5 still not trusted: "+card.inner_text()); expect(big()==seen,f"ENDDAY-1 Today says {big()}, Finance {seen}"); shot("right")

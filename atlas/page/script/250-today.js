@@ -113,9 +113,8 @@ function drawToday(){
  count(t.waiting?(t.sure||reading?'':'At least ')+t.waiting+(t.waiting===1?' needs a look':' need a look'):reading?'Reading…':t.sure?'Nothing needs a look':'Unknown what needs a look','count needs',list,t.waiting?'hot':'')
  count(t.working==null?'Agents unknown':many(t.working,'agent')+' working','count agents',()=>goTo(tabs.includes('Agents')?'Agents':'Development'),t.working?'on':'')
  count(t.blocked==null?(wait('features')?'Development…':'Development unknown'):t.blocked?many(t.blocked,'feature')+' blocked':'No feature blocked','count blocked',()=>{const n=[...dayBox.querySelectorAll?.('.day-row')||[]].find(n=>n.key==='progress '+t.features?.[0]?.id);t.blocked&&n?(n.focus({preventScroll:true}),n.scrollIntoView({block:'center'})):goTo('Development')},t.blocked?'hot':'')
- const first=t.needs[0],go=el('button',first?'Start review':'');go.type='button';go.className='solid';go.key='start';go.onclick=()=>goNeed(first)
- const lead=el('p',lost?'Atlas could not be read again. '+failed:first?first.title+(first.line?'. '+first.line:'')+(/[.?!]$/.test(first.line||'')?'':'.'):reading?'Reading what is new.':!t.sure?'A part is not known, so this may not be all.':t.proven?'Last proven: '+t.proven.title+'. '+t.proven.line+' '+when(t.proven.at)+'.':'Nothing waits for you. No proven outcome is recorded yet.')
- heroSaid.replaceChildren(date,h1,counts,lead,...(first&&leads(first)?[go]:[]))
+ const briefing=lost?'Atlas could not be read again. '+failed:t.needs.length?'':reading?'Reading what is new.':!t.sure?'A part is not known, so this may not be all.':t.proven?'Last proven: '+t.proven.title+'. '+t.proven.line+' '+when(t.proven.at)+'.':'Nothing waits for you. No proven outcome is recorded yet.'
+ heroSaid.replaceChildren(date,h1,counts,...(briefing?[Object.assign(el('p',briefing),{className:lost?'read-failed':''})]:[]))
  // What needs a look, the most pressing first.
  const needs=dayCard('Needs attention',t.waiting||null,null,...t.needs.slice(0,some?3:undefined).map(n=>dayRow({key:n.key,symbol:NEEDICON[n.kind],title:n.title,line:sample(n)+n.line,state:n.state,tone:n.rank===2||n.late?'hot':'',go:way(n)})),
   ...(some?[Object.assign(el('button','Show all '+t.waiting),{type:'button',key:'all needs',onclick:list})]:[]),
@@ -132,12 +131,13 @@ function drawToday(){
   ...(c?.open?[...(t.features?.length?[]:rest.slice(0,4).map(x=>dayRow({key:'open '+x.repo+x.number,title:x.title,line:sample(x)+x.repo+' #'+x.number,state:changeState(x),go:()=>goChange(x)}))),plainRow(many(c.open,'open change')+': '+[c.failed&&c.failed+' failed',c.ready&&c.ready+' ready for you',(c.open-c.failed-c.ready)&&(c.open-c.failed-c.ready)+' waiting or in draft'].filter(Boolean).join(', ')+'.')]:c&&!c.unread.length&&t.features?.length===0?[plainRow('No feature is under way and no change is open.')]:t.features?.length===0?[plainRow(owner&&!c&&!wait('changes')?'No feature is under way. The open changes could not be read.':'No feature is under way.')]:[]))
  const crewCard=dayCard('Agents',null,tabs.includes('Agents')?['All agents',()=>goTo('Agents')]:null,...t.agents.slice(0,5).map(a=>dayRow({key:'agent '+(a.id||a.name),title:a.name,line:agentLine(a),state:AGENT[a.state],tone:{working:'on','needs you':'hot',silent:'hot'}[a.state]||'',more:a.job?.feature&&'For '+a.job.feature,go:a.id&&tabs.includes('Agents')?()=>goAgent(a.id):tabs.includes('Work')?()=>goTo('Work'):null})),
   ...(t.agents.length>5?[plainRow('And '+(t.agents.length-5)+' more.')]:t.agents.length?[]:[plainRow('No agent is added yet.')]),...(lost?[plainRow('Whether one works now is unknown.')]:[]),...(t.agents.length&&aiNote()?[plainRow(aiNote().trim())]:[]))
- const cards=[needs,development,crewCard]
+ const cards=[needs]
  if(owner){
   const d=p.due,m=p.money
   cards.push(dayCard('Coming up',null,['Job Search',()=>goApp('Job Search')],...(!d?[plainRow(wait('due')?'Reading the follow-ups…':'The follow-ups could not be read. '+(daily.why.due||''))]:!d.held?[plainRow('Job Search holds no records yet.')]:t.soon.length?t.soon.slice(0,4).map(x=>dayRow({key:'job:'+x.id,symbol:'Job Search',title:x.next_action||'Follow up',line:x.title+' at '+x.company,state:dayText(x.day).replace(/, \d{4}$/,''),go:()=>goNeed({kind:'job',id:x.id})})):[plainRow('No next step is due in the coming week.')])),
-   dayCard('How long the cash lasts',null,['Finance',()=>goApp('Finance')],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[...endRows(m.end),el('h3','Cash less cards'),Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
+   dayCard('How long the cash lasts',null,['Finance',()=>goApp('Finance',finRunwayTarget)],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[...(daily.why.money?[plainRow('Finance could not be read again. '+daily.why.money)]:[]),...cashReviewRows(m.end),el('h3','Cash less cards'),Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
  }
+ cards.push(development,crewCard)
  cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:sample(x)+x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:way(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
  cards.at(-1).classList?.add('wide')
  dayBox.replaceChildren(...cards)
@@ -172,9 +172,16 @@ function endRows(e){
  if(v.others)out.push(plainRow(many(v.others,'other thing')+' could make it wrong. Finance lists '+(v.others===1?'it':'them')+'.'))
  return out
 }
+function cashReviewRows(end){
+ const v=end.value,first=v?.distrust[0]
+ if(!first)return endRows(end)
+ const note=plainRow('Runway unconfirmed · '+endText(first)),details=el('details','')
+ details.append(el('summary','Runway details'+(v.distrust.length>1?' · '+many(v.distrust.length-1,'more warning','more warnings'):'')),...endRows(end))
+ return [note,details]
+}
 // The figures take a moment to work out, so they are kept for ten minutes and for the day.
 async function readMoney(){
- const kept=daily.money;if(kept&&kept.day===today()&&Date.now()-kept.at<6e5)return kept.said
+ const current=session,kept=daily.money;if(kept&&kept.day===today()&&Date.now()-kept.at<6e5)return kept.said
  const d=await api('ledger/screen',undefined,false,60);if(!d.records)return {held:false}
  const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date();let f
  try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;f=FinanceFigures.figures(files,null,{now})}
@@ -184,7 +191,7 @@ async function readMoney(){
  try{end=FinanceEndDay.endDay(files,own,{now,week})}catch(e){end={value:null,unknown:['It could not be worked out. '+e.message]}}
  const newest=f.transactions.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,'')
  const said={held:true,value:f.accounts.value?.position??null,newest,end,look:f.attention.items.slice(0,2).map(i=>i.text)}
- daily.money={said,day:today(),at:Date.now()};return said
+ if(current===session)daily.money={said,day:today(),at:Date.now()};return said
 }
 // The overview and when it was read belong together, whichever section is open.
 function daySeen(data){daily.data=data;daily.read=clock(Date.now()/1000)}
