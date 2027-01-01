@@ -5,6 +5,7 @@ owner. One fixed page is asked for, the same for everybody, and never Burble its
 stranger and are only text. Only a number goes into an address, and the page of Atlas makes that one.
 """
 import json, logging, os, re, ssl, threading
+from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 import certifi, httpx
@@ -90,12 +91,16 @@ def read(page):
         if m and name and int(m[1])<2**53: out.setdefault(int(m[1]),name)
     if not LEAST<=len(out)<=MOST: raise Trouble("the page no longer looks like a whole list of load boards")
     day = re.search(r"VERSION:\s*([0-9]{4}-[0-9]{2}-[0-9]{2})(?![0-9])"," ".join(p.all))
-    return day and day[1],sorted(([id,name] for id,name in out.items()),key=lambda r:(r[1].casefold(),r[0]))
+    try: day = date.fromisoformat(day[1]).isoformat()
+    except (TypeError,ValueError): day = None      # none is given, or there is no such day
+    return day,sorted(([id,name] for id,name in out.items()),key=lambda r:(r[1].casefold(),r[0]))
 
 # ─── The one request ─────────────────────────────────────────────────────────
 def trust():
     """The usual checks of a certificate and its name, with the missing middle one at hand."""
-    c = ssl.create_default_context(cafile=certifi.where()); c.load_verify_locations(cadata=MIDDLE); return c
+    c = ssl.create_default_context(cafile=certifi.where()); c.load_verify_locations(cadata=MIDDLE)
+    c.verify_flags &= ~ssl.VERIFY_X509_PARTIAL_CHAIN      # from Python 3.13 on, the middle one would else count as a root
+    return c
 async def ask():
     async with httpx.AsyncClient(headers={"User-Agent":CLIENT,"Accept":"text/html","Accept-Encoding":"identity"},verify=trust(),trust_env=False,follow_redirects=False,timeout=LONGEST,transport=TRANSPORT) as http, http.stream("GET",FROM) as r:
         if r.is_redirect: raise Trouble("it sent Atlas to another address")
@@ -132,10 +137,9 @@ def get():
     except (httpx.HTTPError,OSError): why = "it could not be reached, or its certificate could not be checked"
     except Trouble as error: why = str(error)
     else:
-        _failed.clear(); new = dict(at=now,day=day,rows=rows)
-        try: keep(new)
-        except OSError: raise Trouble("the list could not be kept on this computer") from None
-        return new
+        new = dict(at=now,day=day,rows=rows)
+        try: keep(new); _failed.clear(); return new
+        except OSError: why = "the list could not be kept on this computer"
     _failed.update(at=now,why=why); raise Trouble(why)
 
 @router.get("")
@@ -145,7 +149,7 @@ def show(authorization:str|None=Header(None)):
 @router.post("")
 def fetch(req:Request,authorization:str|None=Header(None)):
     with store(False) as c: authenticate(c,authorization,"owner")      # the database is free while the directory answers
-    if not _asking.acquire(blocking=False): fail(409,"Atlas is asking for the directory already")
+    if not _asking.acquire(blocking=False): fail(503,"Atlas is asking for the directory already")
     try: return get()
-    except Trouble as error: fail(409,f"The directory was not read: {error}")
+    except Trouble as error: fail(503,f"The directory was not read: {error}")
     finally: _asking.release()

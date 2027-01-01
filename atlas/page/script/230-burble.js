@@ -17,7 +17,7 @@ function burList(d,w,day,now,waiting=''){
  const s=d.settings,hidden=new Set(s.hiddenDzIds),boards=s.boards.map(b=>b.dzId),meteo=w?.services.find(x=>x.name==='Open-Meteo'),none=s.homeLat===null
  const why=r=>r.doubts.map(t=>DOUBT[t]||(t==='no forecast'?(none?'No home position is set, so nothing is asked.':!w?waiting||'The weather has not come yet.':!w.fetching?'Weather fetching is switched off.':r.shown==='Out of range'?'The forecast does not reach this day.':meteo?.failed?'Open-Meteo gave no forecast: '+meteo.why+'.':'No forecast came for this place.'):/ missing$/.test(t)?'The forecast lacks the '+t.replace(' missing','')+' for some of the hours that count.':t+'.'))
  let raw
- if(none)raw=d.places.map(p=>({...p,distanceMi:null,score:null,shown:'No data',doubts:['no forecast']}))
+ if(none)raw=[...d.places,...s.boards.filter(b=>!d.places.some(p=>p.dzId===b.dzId))].map(p=>({...p,distanceMi:null,score:null,shown:'No data',doubts:['no forecast']}))
  else raw=Burble.board({day,catalog:d.places,boardDzIds:boards,homeLat:s.homeLat,homeLon:s.homeLon,maxDistanceMi:s.maxDistanceMi,preferences:s.preferences,dzOverrides:s.dzOverrides},w?.got||{},now).rows
  const rows=raw.filter(r=>!hidden.has(r.dzId)).map(r=>{
   const word=['No-Go','Poor','Marginal','Good','Excellent'].includes(r.shown)?r.shown:'Not known',scored=word!=='No-Go'&&word!=='Not known',worst=r.scoreBreakdown?.[r.limitingFactor],[name,write,likes]=WISH[r.limitingFactor]||[]
@@ -115,11 +115,17 @@ function burMatches(rows,words){
  return rows.filter(([id,name])=>{const t=burPlain(name);return all.every(w=>t.includes(w)||w===String(id))})
 }
 // One board is added or taken off in whatever the settings are by now, so a change made elsewhere stays.
-async function burKeep(id,name,on){
+// Several presses go one after the other.
+let burTurn=Promise.resolve()
+function burKeep(id,name,on){const mine=burTurn.then(()=>burPut(id,name,on));burTurn=mine.catch(()=>{});return mine}
+async function burPut(id,name,on){
  for(let again=false;;again=true){
   const {revision,settings:s}=bur.data,has=s.boards.some(b=>b.dzId===id);if(has===on)return
   const settings={...s,boards:on?[...s.boards,{dzId:id,name}]:s.boards.filter(b=>b.dzId!==id)}
-  try{const r=await api('burble/settings',{revision,settings:JSON.stringify(settings)});bur.data={...bur.data,revision:r.revision,settings};bur.weather=null;drawBur();return}
+  try{const r=await api('burble/settings',{revision,settings:JSON.stringify(settings)})
+   // What is typed in Settings and not saved yet stays savable.
+   for(const f of [bur.parts?.home,bur.parts?.one])if(f?.edited&&f.known===revision){f.rebase(settings);f.known=r.revision;f.redraw?.()}
+   bur.data={...bur.data,revision:r.revision,settings};bur.weather=null;drawBur();return}
   catch(e){if(e.status!==409||again)throw e;await loadBur();if(bur.lost)throw Error('The settings changed and could not be read again. '+bur.lost)}
  }
 }
@@ -127,7 +133,7 @@ function burFind(){
  const MOST=20,box=el('div',''),about=el('p',''),from=el('p','The list is kept by '),source=el('a','Fourway Solutions'),label=el('label','Name of a drop zone'),words=el('input',''),told=el('p',''),list=el('div','')
  let have=null,wrong='',was='',asked=false
  box.className='host find';source.href='https://www.fourway.org/dzlist.html';source.target='_blank';source.rel='noopener noreferrer';source.referrerPolicy='no-referrer';source.className='away'
- from.append(source,'. Atlas has not checked it. A board you add is also always listed under Drop zones, however far it is.')
+ from.append(source,'. Atlas has not checked it. A board you add is also always listed under Drop zones, however far it is, unless you hid it.')
  words.type='search';words.className='field';words.autocomplete='off';words.spellcheck=false;words.maxLength=150;label.append(words);told.role='status';list.className='found'
  const take=d=>{have=d;wrong='';show()},get=action('Get the directory',async()=>{take(await api('burble/directory',{},true))})
  const read=async()=>{const current=session;asked=true;try{const d=await api('burble/directory',undefined,false,10);if(current===session)take(d)}catch(e){if(current===session){asked=false;wrong=e.message;show()}}}

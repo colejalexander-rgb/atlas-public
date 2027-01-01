@@ -30,6 +30,7 @@ class Reading(unittest.TestCase):
         self.assertEqual(61,len(rows)); self.assertIn([900000,"Example 000"],rows); self.assertEqual(2,sum(n=="Example 001" for _,n in rows))
     def test_a_page_that_leaves_ends_out_has_other_letters_or_no_day(self):
         rows = [r.replace("</td>","").replace("</tr>","") for r in ROWS]; self.assertEqual(60,len(d.read(page(rows,"today").encode())[1])); self.assertIsNone(d.read(page(rows,"today").encode())[0])
+        self.assertIsNone(d.read(page(ROWS,"VERSION: 2026-99-99").encode())[0])
         self.assertIn([5,"Éxample"],d.read(page([*ROWS,line(5,"Éxample")]).encode("cp1252"))[1])
         self.assertEqual(150,len(next(n for i,n in d.read(page([*ROWS,line(5,"a"*400)]).encode())[1] if i==5)))
     def test_a_page_that_is_not_the_list(self):
@@ -58,21 +59,24 @@ class Asking(ApiCase):
         good = self.press(); self.clock[0] += 4000
         for n,(say,words) in enumerate(((lambda r:answer(302,location="https://example.org"),"another address"),(lambda r:answer(500),"status 500"),(lambda r:answer(data=b"x"*(d.LARGEST+1)),"too large"),
                 (lambda r:answer(data=b"x",**{"content-encoding":"gzip"}),"could not be read"),(lambda r:answer(data=b"Gone"),"no longer looks"),(cut,"could not be reached"))):
-            self.answer = say; before = len(self.asked); self.assertIn(words,self.press(409,f"x{n}")["detail"]); self.assertIn("Wait a minute",self.press(409,f"y{n}")["detail"]); self.assertEqual(before+1,len(self.asked))
+            self.answer = say; before = len(self.asked); self.assertIn(words,self.press(503,f"x{n}")["detail"]); self.assertIn("Wait a minute",self.press(503,f"y{n}")["detail"]); self.assertEqual(before+1,len(self.asked))
             self.assertEqual(good,self.get("owner","burble/directory")); self.clock[0] += 61
+    def test_a_list_that_cannot_be_kept_is_not_asked_for_at_once_again(self):
+        with patch.object(d.os,"replace",side_effect=OSError): self.assertIn("could not be kept",self.press(503)["detail"])
+        self.assertIn("Wait a minute",self.press(503,"b")["detail"]); self.assertEqual(1,len(self.asked)); self.clock[0] += 61; self.press(request="c")
     def test_a_much_shorter_list_is_not_whole(self):
         self.answer = lambda r:answer(data=page([line(n+1,f"Example {n}") for n in range(200)]).encode()); self.press(); self.clock[0] += 4000
-        self.answer = lambda r:answer(data=page(ROWS).encode()); self.assertIn("far fewer",self.press(409)["detail"]); self.assertEqual(200,len(self.get("owner","burble/directory")["rows"]))
+        self.answer = lambda r:answer(data=page(ROWS).encode()); self.assertIn("far fewer",self.press(503)["detail"]); self.assertEqual(200,len(self.get("owner","burble/directory")["rows"]))
     def test_the_database_is_free_and_a_second_press_waits_for_no_answer(self):
         inside,go = threading.Event(),threading.Event()
         def slow(r): inside.set(); go.wait(10); return answer(data=page(ROWS).encode())
         self.answer = slow; t = threading.Thread(target=self.press); t.start(); self.addCleanup(go.set); self.assertTrue(inside.wait(10))
-        self.assertIn("already",self.press(409,"b")["detail"]); s = self.get("owner","burble"); self.ok("owner","burble/settings",revision=s["revision"],settings=json.dumps(s["settings"])); go.set(); t.join(10); self.assertEqual(1,len(self.asked))
+        self.assertIn("already",self.press(503,"b")["detail"]); s = self.get("owner","burble"); self.ok("owner","burble/settings",revision=s["revision"],settings=json.dumps(s["settings"])); go.set(); t.join(10); self.assertEqual(1,len(self.asked))
     def test_it_ends_in_time(self):
         async def never(): await __import__("asyncio").sleep(60)
-        with patch.object(d,"ask",never),patch.object(d,"LONGEST",.05): self.assertIn("in time",self.press(409)["detail"])
+        with patch.object(d,"ask",never),patch.object(d,"LONGEST",.05): self.assertIn("in time",self.press(503)["detail"])
     def test_the_certificate_is_checked_in_full(self):
-        c = d.trust(); self.assertEqual((ssl.CERT_REQUIRED,True),(c.verify_mode,c.check_hostname)); usual = ssl.create_default_context(cafile=certifi.where())
+        c = d.trust(); self.assertEqual((ssl.CERT_REQUIRED,True,0),(c.verify_mode,c.check_hostname,c.verify_flags&ssl.VERIFY_X509_PARTIAL_CHAIN)); usual = ssl.create_default_context(cafile=certifi.where())
         names = lambda c:{str(x["subject"]) for x in c.get_ca_certs()}; added, = names(c)-names(usual); self.assertIn("Sectigo Public Server Authentication CA DV R36",added)
         one, = [x for x in c.get_ca_certs() if str(x["subject"])==added]; self.assertIn(str(one["issuer"]),names(usual),"It ends at a root Atlas trusts already")
     def test_a_damaged_file_is_no_list(self):
