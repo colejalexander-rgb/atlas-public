@@ -89,12 +89,14 @@ class Careers(jobs.Fetching):
         self.web["/feed.xml"] = feed((1,"Seed Packer",dict(url=other+"/jobs/1"))); self.ready(self.lists(BASE+"/feed.xml")); got = self.went(); self.assertEqual((0,1),(got["found"],got["skipped"]))
     def test_ids_are_the_postings_own(self):
         """CAREERS-3."""
-        for path,wanted in (("/job/exampleton/seed-packer/123/45678",("45678","seed packer")),("/en/jobs/2026/12/seed-packer",("2026/12/seed-packer","seed packer")),("/slug-words/job/J294745",("J294745","slug words"))): self.assertEqual(wanted,careers.named(path),path)
+        for path,wanted in (("/job/exampleton/seed-packer/123/45678",("45678","exampleton seed packer")),("/en/jobs/2026/12/seed-packer",("2026/12/seed-packer","seed packer")),("/slug-words/job/J294745",("J294745","slug words")),("/job/seed-packer/exampleton-oh/123456",("123456","seed packer exampleton oh"))): self.assertEqual(wanted,careers.named(path),path)
         self.web["/us/en/sitemap.xml"] = urlset(*((f"/job/town-{c}/seed-packer-{c}/900100",d) for c,d in (("a","2026-12-30"),("b","2026-12-29"))))
         self.ready(self.lists()); self.assertEqual(2,self.went()["found"])
     def test_a_hostile_robots_file(self):
         """CAREERS-2."""
-        r = careers.Rules("User-agent: *\n"*5000+"Disallow: /x\n"*5000); self.assertEqual(careers.RULES,len(r.rules))
+        r = careers.Rules("User-agent: *\n"*5000+"Disallow: /x\n"*5000); self.assertEqual((careers.RULES,True),(len(r.rules),r.over))
+        self.assertFalse(careers.Rules("".join(f"User-agent: a{n}\n" for n in range(30))+"User-agent: *\nDisallow: /us/\n").allow(BASE+"/us/en"))
+        self.sitemap(); self.web["/robots.txt"] = "User-agent: *\n"+"Disallow: /x\n"*600; self.ready(self.lists()); self.assertEqual("its robots.txt is longer than Atlas reads",self.went()["why"]); self.assertEqual(["/robots.txt"],self.asks)
         self.assertFalse(careers.Rules("\ufeffUser-agent: *\nDisallow: /us/\n").allow(BASE+"/us/en"))
     def test_a_check_for_visitors_rests_the_site(self):
         """CAREERS-6."""
@@ -103,6 +105,15 @@ class Careers(jobs.Fetching):
     def test_one_broken_page(self):
         self.sitemap(); self.web["/us/en/sitemap1.xml"] = urlset(("/us/en/job/R5/Seed-Packer","2026-12-31"),("/us/en/job/R100/Seed-Packer","2026-12-30")); self.codes["/us/en/job/R5/Seed-Packer"] = 500
         self.ready(self.lists()); got = self.went(); self.assertEqual((True,1,1),(got["ok"],got["added"],got["skipped"]))
+    def test_a_second_address_of_one_job(self):
+        """CAREERS-3."""
+        self.sitemap(); self.web["/us/en/sitemap1.xml"] = urlset(("/us/en/job/R100/Seed-Packer","2026-12-30")); self.ready(self.lists()); self.went()
+        self.web["/us/en/sitemap1.xml"] = urlset(("/us/en/job/R100/Seed-Packer","2026-12-30"),("/us/en/jobs/R100/Seed-Packer","2026-12-29"))
+        got = self.went(); self.assertEqual((0,0,1),(got["added"],got["closed"],got["found"])); self.assertEqual({HOST+":R100"},set(self.held()))
+    def test_three_broken_pages(self):
+        paths = [f"/us/en/job/R{n}/Seed-Packer" for n in range(11,17)]
+        self.web.update({"/us/en/sitemap.xml":urlset(*((p,f"2026-12-{30-i}") for i,p in enumerate(paths))),**{p:page(town=f"Town{i}") for i,p in enumerate(paths)}}); self.codes = dict.fromkeys((paths[1],paths[3],paths[4]),500)
+        self.ready(self.lists()); got = self.went(); self.assertEqual((True,"too many of its job pages do not answer",2),(got["ok"],got["why"],got["added"]))
     def test_one_job_on_two_lists(self):
         """CAREERS-8."""
         self.sitemap(); self.web["/feed.xml"] = feed((1,"Seed Packer")); s = self.lists(); s["companies"].append(dict(name="Seed Works",ats="careers",url=BASE+"/feed.xml"))

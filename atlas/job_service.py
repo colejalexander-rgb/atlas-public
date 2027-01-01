@@ -18,6 +18,7 @@ GAP = 20*3600                     # seconds between two runs that ask it: about 
 MOST = 65                         # requests in one run. A free key has about 250 a day, 1,000 a week and 2,500 a month
 ROWS,PAGES,DAYS = 50,3,30         # postings on a page, pages of one employer, and how old a posting may be
 START = local.ONLY_START
+REFUSED = ("refused with status 401","refused with status 403")
 LINK = re.compile(r"(www\.)?adzuna\.com")
 
 def key(): return [os.environ.get(n,"").strip() for n in ("ATLAS_ADZUNA_ID","ATLAS_ADZUNA_KEY")]
@@ -72,17 +73,25 @@ class Found(list):
                     if job.id not in ids: ids.add(job.id); self.append(job); self.seen[name] += 1
             return len(rows)>=ROWS
         try:
+            failed,wrong = 0,None
             for name in names:
-                full = page(name,1,company=name)
-                if self.seen[name]: more += [(name,n) for n in range(2,PAGES+1)] if full else []
-                else: page(name,1,what_phrase=name)      # Adzuna may know it under a longer name
-                self.last[name] = core.now()
+                self.last[name] = core.now()      # also when it fails, so that one name does not stay first for good
+                try:
+                    full = page(name,1,company=name)
+                    if self.seen[name]: more += [(name,n) for n in range(2,PAGES+1)] if full else []
+                    else: page(name,1,what_phrase=name)      # Adzuna may know it under a longer name
+                except sources.Limit:
+                    del self.last[name]; raise
+                except Trouble as error:
+                    if str(error) in (*REFUSED,sources.SLOWED) or failed==2: raise
+                    failed,wrong = failed+1,error; self.cut = str(error)
+            if wrong and not self.seen: raise wrong
             done = set()
             for name,n in sorted(more,key=lambda m:m[1]):      # the newest of all before the older ones of any
                 if name not in done and not page(name,n,company=name): done.add(name)
         except Trouble as error:
             # What was read counts, and the rest comes at a later run.
             if not self.seen:
-                if str(error) in ("refused with status 401","refused with status 403"): raise Trouble("the key was refused") from None
+                if str(error) in REFUSED: raise Trouble("the key was refused") from None
                 raise
             self.cut = str(error)

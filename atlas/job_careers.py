@@ -20,7 +20,7 @@ ME = "job-reader"                 # the name in sources.CLIENT that a robots.txt
 LISTS = 60                        # sitemaps of one site in one run
 MOST = 5_000                      # job pages of one site that are looked at, the newest first
 FOUND = 60_000                    # addresses of job pages gathered from its sitemaps, before only the newest are kept
-ROBOTS,RULES,NAMES = 500_000,500,20      # characters of a robots.txt that are read, rules of one group, and names before one group
+ROBOTS,RULES = 500_000,500       # characters of a robots.txt that are read, and rules for Atlas. A site with more is not read
 BROKEN = 3                        # job pages of one site that may fail in a run before the rest wait
 PLACES = 50                       # places of one posting
 LONGEST_GAP = 15                  # seconds a robots.txt may ask for between two requests. With more, a run would read next to nothing
@@ -54,7 +54,7 @@ def fits(rule,path):
     return path.endswith(last) and len(path)-len(last)>=at if end else path.find(last,at)>=0
 class Rules:
     def __init__(self,text):
-        groups,names,fresh,self.lists = {},set(),False,[]
+        groups,names,fresh,self.lists,self.over = {},set(),False,[],len(text)>ROBOTS
         for row in text[:ROBOTS].removeprefix("\ufeff").splitlines():
             key,colon,value = row.split("#",1)[0].partition(":"); key,value = key.strip().lower(),value.strip()
             if not colon: continue
@@ -62,11 +62,12 @@ class Rules:
             elif key=="user-agent":
                 if not fresh: names = set()
                 fresh = True
-                if len(names)<NAMES: names.add(value.lower()); groups.setdefault(value.lower(),[])
+                if (name := value.lower()) in (ME,"*"): names.add(name); groups.setdefault(name,[])      # no other name is Atlas's
             elif key in ("allow","disallow","crawl-delay"):
                 fresh = False
-                for name in names&{ME,"*"}:
+                for name in names:
                     if len(groups[name])<RULES: groups[name].append((key,value[:sources.URL]))
+                    else: self.over = True
         mine = groups.get(ME,groups.get("*",[]))
         self.rules = [(len(v),k=="allow",urllib.parse.unquote(v)) for k,v in mine if k!="crawl-delay" and v]
         self.gap = max((n for k,v in mine if k=="crawl-delay" and (n := number(v))),default=0)
@@ -85,6 +86,7 @@ def ask(web,url):
 def rules_of(host,web):
     try: rules = Rules(ask(web,f"https://{host}/robots.txt"))
     except sources.Gone: rules = Rules("")      # a site without one allows it
+    if rules.over: raise sources.Trouble("its robots.txt is longer than Atlas reads")      # what is not read may forbid
     if rules.gap>LONGEST_GAP: raise sources.Trouble("asks for longer pauses than a fetch has time for")
     web.gaps[host] = rules.gap
     return rules
@@ -99,15 +101,14 @@ def entries(text,name):
     """[(address, when it changed)] of a sitemap."""
     return [(tag(p[:5000],"loc").strip(),tag(p[:5000],"lastmod").strip()) for p in pieces(text,f"<{name}>",f"</{name}>")]
 def named(path):
-    """(the posting's ID at the site, its title as the address spells it). The ID stands nearest the end, and the title is the
-    last words after the step that says it is a job, or before it."""
+    """(the posting's ID at the site, the words of its title as the address spells them). The ID stands nearest the end. Which step
+    after the one that says it is a job is the title differs between sites, so all of them are judged. The page gives the real one."""
     steps = [s for s in urllib.parse.unquote(path).split("/") if s]
     at = max(n for n,s in enumerate(steps) if JOB.fullmatch(f"/{s}/")); before,after = steps[:at],steps[at+1:]
     ids = lambda part:[s for s in part if ID.fullmatch(s) and not YEAR.fullmatch(s)]
     words = lambda part:[s for s in part if len(s)>2 and not ID.fullmatch(s) and not s.isdigit()]
     found = ids(after) or ids(before)
-    title = (words(after) or words(before) or [""])[-1]
-    title = re.sub(r"(-"+sites.UUID+r"|\.html?)$","",title)      # a long ID after the words is not part of the title
+    title = " ".join(re.sub(r"(-"+sites.UUID+r"|\.html?)$","",s) for s in words(after) or words(before)[-1:])      # a long ID after the words is not part of the title
     return found[-1] if found else "/".join(after),re.sub(r"[-_+\s]+"," ",title).strip()
 def trimmed(query):
     """A link's question without what only counts visits."""
@@ -138,7 +139,9 @@ def careers(e,web):
         if not rules.allow(url): refused += 1; whole = False; continue
         if len(seen)==LISTS or len(found)>=FOUND: whole = False; break
         seen.add(url); text = ask(web,url)
-        if "<job>" in text and "<source" in text[:2000]: return feed(e,host,text,web)
+        if "<job>" in text and "<source" in text[:2000]:
+            out,ended,details = feed(e,host,text,web)
+            return out,ended and whole and not todo,details      # another list beside the feed was not read
         if "<sitemapindex" in text[:2000]:
             inner = [u for u,_ in entries(text,"sitemap") if u.startswith(mine)]; about = [u for u in inner if ABOUT_JOB.search(urllib.parse.urlsplit(u).path)]
             todo = (todo+english(about or inner))[:LISTS+1]
@@ -163,11 +166,12 @@ def careers(e,web):
             id,title = named(urllib.parse.urlsplit(url).path)
             if not title: raise ValueError
             read.append((url,id,title))
-    times = collections.Counter(id for _,id,_ in read)
+    titles = collections.defaultdict(set)
+    for _,id,title in read: titles[id].add(title.casefold())
     out,details = [],{}
     for url,id,title in read:
         with web.one():
-            if times[id]>1: id = urllib.parse.urlsplit(url).path      # one number on several pages is not a posting's own
+            if len(titles[id])>1: id = urllib.parse.urlsplit(url).path      # one number under several titles is not a posting's own
             job = sources.known(Job(SITE,f"{host}:{id}",e["name"],title,url))
             if job.id not in details: out.append(job); details[job.id] = url
     return out,whole,details
@@ -190,7 +194,7 @@ def own_data(text):
                 jobLocation=dict(address=dict(addressLocality=j.get("city"),addressRegion=j.get("state"),addressCountry=j.get("country"))))
     raise ValueError
 def careers_full(job,at,web):
-    if web.broken>=BROKEN: raise sources.Limit("too many of its job pages do not answer")
+    if web.broken>=BROKEN: raise sources.Late("too many of its job pages do not answer")      # the rest wait, and what was read counts
     try: text = ask(web,at)
     except (sources.Gone,sources.Denied,sources.Limit): raise
     except sources.Trouble:

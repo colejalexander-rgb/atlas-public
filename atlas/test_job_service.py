@@ -50,6 +50,12 @@ class Service(jobs.Fetching):
         self.ready(self.lists(*names)); got = self.adzuna(self.fetch())
         self.assertEqual(service.MOST,len(self.asks)); self.assertEqual([1]*30+[2]*30+[3]*5,[p["page"] for p in self.asks]); self.assertEqual((True,"needs more requests than one run allows"),(got["ok"],got["why"]))
         self.assertEqual({(str(service.DAYS),"date")},{(p["max_days_old"],p["sort_by"]) for p in self.asks})
+    def test_one_failing_name_and_the_pause(self):
+        """SERVICE-3."""
+        self.rows = {("company",n):[row(i,n)] for i,n in enumerate(("Far Shed","Seed Barn"))}; self.ready(self.lists("Bulb Works","Far Shed","Seed Barn"))
+        self.code = lambda p:500 if "Bulb Works" in p.values() else 200
+        with patch.object(sources,"ADZUNA_GAP",2.6): got = self.adzuna(self.fetch())
+        self.assertEqual((True,2),(got["ok"],got["added"])); self.assertIn(3,self.pace.slept)
     def test_the_longest_not_asked_goes_first(self):
         """SERVICE-3. And the page still says what the others had."""
         names = [f"Shed {c}" for c in "abcdefg"]; self.rows = {("company",n):[row(i,n)] for i,n in enumerate(names)}; self.ready(self.lists(*names))
