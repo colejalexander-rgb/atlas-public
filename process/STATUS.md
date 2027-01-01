@@ -1,6 +1,6 @@
 # What Atlas can do and what is open
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 <!-- Built by process/status.py from the line under the date of each spec. Edit that line, then run: python process/status.py --write -->
 
@@ -42,6 +42,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-24](specs/JOB-24.md) | Drafts for an application the owner picks | off | The owner's yes |
 | [JOB-25](specs/JOB-25.md) | A weekly look at the direction of the job hunt | off | The owner's yes |
 | [JOB-26](specs/JOB-26.md) | Towns, local jobs and hidden employers under Settings | installed | A look with the owner's own settings |
+| [JOB-27](specs/JOB-27.md) | The limits beside the jobs, and one list without an end | installed | A look with the owner's own records |
 
 ## Finance
 
@@ -182,6 +183,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [REF-01](specs/REF-01.md) | The code made easier to change | development |  |
 | [SAFARI-01](specs/SAFARI-01.md) | The page in Safari's engine | development | A real iPhone: keyboard, date pickers, notch and the Home Screen |
 | [SPEED-01](specs/SPEED-01.md) | Fast with years of data | installed |  |
+| [SPEED-02](specs/SPEED-02.md) | Finance saves quickly with years of data | planned | A second reader |
 
 ## Agreed in a shared page
 

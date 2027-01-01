@@ -13,7 +13,7 @@ import core, job_records
 from adapters.jobsearch import local as near, rating as scoring
 from core import Request, authenticate, fail, mutate, store
 from job_decisions import hidings, mine, standing
-from job_list import is_weak, lines, listed, reasons, set_aside, shown
+from job_list import is_weak, lines, listed, part_of, reasons, set_aside, shown
 from job_records import KINDS, STATUSES
 from job_store import gone, rows, saved, words_of
 
@@ -29,6 +29,7 @@ class Find(Request):
     order:Literal["best","newest"]="best"
     weak:bool=True         # False leaves out what is rated "skip" or was dropped, unless something is looked for (JOB-12)
     start:int=Field(default=0,ge=0,le=1_000_000,strict=True)
+    size:int=Field(default=25,ge=1,le=1000,strict=True)        # what the page has loaded already is read again in one go (JOB-27)
 
 @router.get("")
 def view(authorization:str|None=Header(None)):
@@ -82,7 +83,6 @@ def one(id:str,authorization:str|None=Header(None)):
             change=standing(c,p := listed(c,id)),shown=reasons(c,p),repeats=[i for i, in c.execute("SELECT id FROM job_postings WHERE duplicate_of=? ORDER BY id",(id,))])
 
 # ---- The screen (JOB-05)
-PAGE = 25
 @router.post("/find")
 def find(req:Find,authorization:str|None=Header(None)):
     """A page of the list. It changes nothing. It is a POST so that what is searched for is in no address and no log."""
@@ -104,8 +104,8 @@ def find(req:Find,authorization:str|None=Header(None)):
         found.sort(key=lambda p:p["id"]); found.sort(key=lambda p:p["first_seen"],reverse=True)
         if req.order=="best": found.sort(key=lambda p:-1 if p["rank"] is None else p["rank"],reverse=True)
         last = c.execute("SELECT as_of,finished,counts FROM job_import WHERE one=2").fetchone()
-        hiding = hidings(c)
-        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=PAGE,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in found[req.start:req.start+PAGE]],statuses=statuses,left=len(aside),missing=json.loads(last[2]).get("missing",0) if last else 0,differs=sum(p["differs"] for p in every),local=sum(p["local"] and p["id"] not in aside for p in every),
+        hiding = hidings(c); part,marks = part_of(found,req.start,req.size)
+        return dict(held=len(every),found=len(found),weak=weak,start=req.start,size=req.size,rows=[dict(reasons(c,p),version=standing(c,p,hiding)["version"]) for p in part],**marks,statuses=statuses,left=len(aside),missing=json.loads(last[2]).get("missing",0) if last else 0,differs=sum(p["differs"] for p in every),local=sum(p["local"] and p["id"] not in aside for p in every),
             newest=max((p["first_seen"] for p in every),default=None),as_of=last and last[0],finished=last and last[1])
 
 @router.get("/settings")

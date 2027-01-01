@@ -1,6 +1,6 @@
 # The directory of load boards
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 *State: planned. Waits for the owner's use.*
 

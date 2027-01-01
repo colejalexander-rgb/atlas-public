@@ -36,6 +36,7 @@ def allowed(): return os.environ.get("ATLAS_JOB_FETCH")=="on"
 def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS job_searches(one INTEGER PRIMARY KEY CHECK(one=1), revision INTEGER NOT NULL, data TEXT NOT NULL, saved REAL NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS job_dropped(id TEXT PRIMARY KEY, at REAL NOT NULL)")      # so that its full text is not asked for again and again
+    core.add_columns(c,"job_dropped",why="TEXT",about="TEXT")      # the rule it failed, and what it was where its title fits (JOB-27)
     c.execute("CREATE TABLE IF NOT EXISTS job_fetch(one INTEGER PRIMARY KEY CHECK(one=1), data TEXT NOT NULL)")
 
 def moment(at=None): return datetime.fromtimestamp(core.now() if at is None else at,timezone.utc).isoformat(timespec="seconds")
@@ -72,9 +73,15 @@ def unread(searches):
     return out
 
 # ─── One source ──────────────────────────────────────────────────────────────
-def read(site,cfg,web,settings,known,dropped):
-    """(IDs listed, whether a posting missing from them has closed, [(posting, decision, place, what the local list says or None)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
-    IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
+def left_out(job,g,place):
+    """What is kept of a posting that the rules drop. Nothing but the rule where the title is not one the owner looks for."""
+    why,words = gate.rule_of(g.reasons[0],place),lambda text,most:(text or "")[:most].encode("utf8","replace").decode()
+    about = None if why=="family" else json.dumps(dict(title=words(job.title,300),company=words(job.company,200),location=words(job.location,300),url=job.url if job.url.startswith("https://") and len(job.url)<=sources.URL else None))
+    return job.id,why,about
+def read(site,cfg,web,settings,known,dropped,unsaid=frozenset()):
+    """unsaid: those of the dropped that no reason is kept of. They are judged again from what the list says, without a request.
+    (IDs listed, whether a posting missing from them has closed, [(posting, decision, place, what the local list says or None)] to add, what left_out() gives of each one dropped, how many wait for the next run, how many were left out as unreadable,
+    IDs under which jobs that were not read in full are listed already, why the full postings stopped before the end or None)"""
     proves,details = False,{}      # what is asked by words, and a remote board's newest, never show what has closed
     if site in words.SITES: found = words.Found(site,cfg,web,settings["home"]["state"],details)
     elif site in sources.REMOTE_BOARDS: found = sources.REMOTE_BOARDS[site](cfg,web)
@@ -98,11 +105,14 @@ def read(site,cfg,web,settings,known,dropped):
     for given,again in ordered():
         job = given
         listed.add(job.id)
-        if job.id in done and not again or job.id in known or job.id in dropped: continue
+        if job.id in done and not again or job.id in known or job.id in dropped and job.id not in unsaid: continue
         done.add(job.id)
         try:
             job = sources.placed(job,cfg.get("place"))
             g,place,near = judge(job)
+            if job.id in dropped:
+                if not (g.passed or g.read_posting or near): out.append(left_out(job,g,place))
+                continue
             if near and job.id in details and not g.read_posting and not again: near_ones.append(given); continue
             if job.id in details and (g.passed or g.read_posting or near):
                 if other := repeat(job,settings,near and not g.read_posting): same.append(other); continue
@@ -112,15 +122,16 @@ def read(site,cfg,web,settings,known,dropped):
                 try: job = found.full(job) if site in words.SITES else sources.placed(sources.full(job,details[job.id],web,sources.kind(cfg)),cfg.get("place"))
                 except sources.Gone: continue      # closed since the list was read
                 except sources.Trouble as error:
+                    if isinstance(error,sources.Late): cut = str(error)
                     if again: lost += LOST if isinstance(error,(sources.Refused,sources.Limit)) else 1; left += 1; continue
                     if not isinstance(error,(sources.Refused,sources.Limit)): raise
-                    # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, WORDS-6).
-                    if site!="workday" and site not in words.SITES: raise
+                    # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, FETCH-16, WORDS-6).
+                    if site!="workday" and site not in words.SITES and not isinstance(error,sources.Late): raise
                     cut = str(error); left += 1; continue
                 asked += 1; g,place,near = judge(job)
             if g.passed or near: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False,near)); new.append((job,g,place,near))
-            else: out.append(job.id)
-        except sources.BAD: bad += 1
+            else: out.append(left_out(job,g,place))
+        except sources.BAD: bad += job.id not in dropped      # one that was left out before is not news
     if site in words.SITES: cut = cut or found.cut
     return listed,proves and not web.bad and not cut,new,out,left,bad+web.bad,same,cut
 def sound(job,made):
@@ -181,7 +192,7 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
         key = posting.job_key(job,settings); first = held_as(c,key,near)
         if first and first[1]:      # the same job is listed already
             found(c,first[1])
-            if near: out.append(job.id)      # so that its full text is not asked for in every run
+            if near: out.append((job.id,"held",None))      # so that its full text is not asked for in every run
             continue
         row,rating = rows(job,g,place,key,first and first[0],now,not gap(site),near)
         text = row.pop("description"); row["text"] = digest(text) if text else text
@@ -201,7 +212,8 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
         c.execute("UPDATE job_postings SET active=0 WHERE id=?",(id,)); wrote(id,2); closed += 1
         c.execute("INSERT INTO job_signs(id,closed) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET closed=excluded.closed",(id,now if proves else long_ago))
         c.execute("UPDATE job_fetched SET added=0 WHERE id=? AND added=3",(id,))      # found before, and now written on
-    c.executemany("INSERT OR REPLACE INTO job_dropped VALUES(?,?)",[(id,core.now()) for id in out])
+    # One that gets its reason later is still judged again when it would have been.
+    c.executemany("INSERT INTO job_dropped(id,at,why,about) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET why=excluded.why,about=excluded.about",[(id,core.now(),why,about) for id,why,about in out])
     return added,closed
 
 # ─── Rating what Atlas found (JOB-09) ────────────────────────────────────────
@@ -309,7 +321,10 @@ def days_read(old,asked):
 NOTES = ("boards","days","later","near_since","read","workday","words")
 def remember(c,data):
     """Store the run's notes. rate_found and start write to the same row, so only these."""
-    keep(c,{**state(c),**{k:data[k] for k in NOTES if k in data}})
+    held = state(c)
+    for k in left_alone(held):      # a link that was read during the run may have been told to wait
+        if held["later"][k]>data.get("later",{}).get(k,0): data.setdefault("later",{})[k] = held["later"][k]
+    keep(c,{**held,**{k:data[k] for k in NOTES if k in data}})
 def run():
     web = sources.Web(RUN)
     try: ask_all(web)
@@ -330,7 +345,8 @@ def ask_all(web):
     turns,tried = data.get("workday",{}),0      # when each Workday employer was last asked, and how many this run has asked
     held_now = {turn(name,cfg) for name,site,cfg in planned(searches) if site=="workday"}      # a paused one keeps its turn for a day
     data["workday"] = turns = {k:t for k,t in turns.items() if t["at"]<=core.now()+AHEAD and (k in held_now or core.now()-t["at"]<ONCE)}
-    for name,site,cfg in in_turn(planned(searches),turns):
+    slow = {r["name"] for r in (data.get("last") or {}).get("sources",()) if r.get("why")==sources.LATE}      # these come last this time (FETCH-11)
+    for name,site,cfg in sorted(in_turn(planned(searches),turns),key=lambda s:s[0] in slow):
         boards = data.get("boards",{})
         if 0<=core.now()-boards.get(site,0)<gap(site):
             results.append(dict(name=name,ok=True,why="asked a short time ago",added=0)); continue
@@ -346,8 +362,8 @@ def ask_all(web):
             asked = moment()
             with store() as c:
                 known = {id for id, in c.execute("SELECT id FROM job_postings")}
-                dropped = {id for id, in c.execute("SELECT id FROM job_dropped")}
-            listed,proves,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped)
+                dropped = dict(c.execute("SELECT id,why FROM job_dropped"))
+            listed,proves,new,out,left,bad,same,cut = read(site,cfg,web,settings,known,dropped,{id for id,why in dropped.items() if not why})
             sure,key = gap(site)>0 or sources.alone(cfg,searches["companies"]),board(site,cfg)
             proves,days,long_ago = proves and sure,None,None
             if gap(site): long_ago = moment(core.now()-UNSEEN)
