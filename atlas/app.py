@@ -141,7 +141,7 @@ app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=5)      # befo
 async def protect(request,call_next):
     response=await private_access(request,call_next)
     response.headers.update(HEADERS)
-    if response.status_code<400: follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin",IMPORTS)
+    if 200<=response.status_code<300: follow.heard(request.url.path,request.headers.get("sec-fetch-site")=="same-origin",IMPORTS)
     return response
 
 async def private_access(request,call_next):

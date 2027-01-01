@@ -44,6 +44,6 @@
 7. SITE-7. One host. Atlas talks https only to the host in the owner's list, which must be a name without a port, not a number and not one of the usual names of a home network. Before each reading the name must lead to public addresses only, and the connection goes to an address that was checked ([SAFE-06](SAFE-06.md)). At most 5 redirects are followed for a page, each only when it stays on that host in https. Cookies are kept in memory for one reading, of the list or of one posting, sent to that host only and then forgotten.
 8. SITE-8. The owner's own name for the site. An entry with `system` set to `peoplesoft` keeps its postings under the name in `ats`, which may not be the name of a site Atlas already reads, nor stand for two sites. So a copy from the older app and a fetch bring one posting with one decision.
 
-**Known limit.** A name that changes where it leads between that check and the request is not caught. Only the owner's sign-in can save the lists, and the answers are only ever read as job postings.
+**Known limit.** Only the owner's sign-in can save the lists, and the answers are only ever read as job postings.
 
 **Rollback target.** Revert the implementation commit. The employer counts as not read again, and its postings stay.

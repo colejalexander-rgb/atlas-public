@@ -356,6 +356,8 @@ class Settings(unittest.TestCase):
         for name,text in (("compose.yaml",f'include: ["{there}"]\n'+self.BASE),("compose.yaml",'include: ["oci://example.invalid/made-up:1"]\n'+self.BASE),
                 ("compose.yaml",self.BASE+f'  more:\n    extends: {{file: "{there}", service: more}}\n'),("compose.yaml",f'services:\n  atlas:\n    build: "{there}"\n'),
                 ("compose.yaml",self.BASE+'  more:\n    build: {context: "..", additional_contexts: {x: "docker-image://made-up"}}\n'),
+                ("docker-compose.later.yml",f'include: ["{there}"]\n'),
+                ("compose.later.yaml",f'include: ["{there}"]\nservices:\n  later:\n    image: ${{MADE_UP:?no}}\n'),
                 ("compose.later.yaml",f'include: ["{there}"]\n')):      # a file that this computer does not use yet
             with self.subTest(text):
                 self.put("compose.yaml",self.BASE); self.put(name,text)

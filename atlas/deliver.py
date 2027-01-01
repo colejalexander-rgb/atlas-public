@@ -20,8 +20,8 @@ PLAIN,MARK = ("100644","100755"),"Atlas-Change: "
 KIND = re.compile(r"github_pat_[A-Za-z0-9_]{30,250}")
 
 # What an assistant or an editor reads by itself, as instructions or settings, wherever it lies. Such files are the owner's to change.
-LOADED = re.compile(r"(claude|agents|codex|gemini)(\.[a-z]+)?\.(md|mdc|json|toml)|(agent|conventions|copilot-instructions|skill)\.(md|mdc)|mcp\.json",re.I)
-PLAIN_DOTS = {".gitignore",".gitattributes",".gitmodules",".gitkeep",".dockerignore"}      # for Git and Docker, which no assistant or editor reads as orders
+LOADED = re.compile(r"(claude|agents|codex|gemini)(\.[a-z]+)?\.(md|mdc|json|toml)|(agent|conventions|copilot-instructions|skill)\.(md|mdc)|mcp\.json|(warp|qwen|crush)\.md|opencode\.jsonc?|.+\.code-workspace",re.I)
+PLAIN_DOTS = {".gitignore",".gitattributes",".gitmodules",".gitkeep",".dockerignore",".editorconfig",".env.example",".python-version",".nvmrc",".prettierignore",".eslintignore"}      # plain lists and values, which no assistant or editor reads as orders
 def steering(path):
     """Whether a file at this path is read as instructions or settings for an assistant or an editor. isolated.py asks the same."""
     *folders,name = [p.rstrip(". ") for p in path.split("/")]

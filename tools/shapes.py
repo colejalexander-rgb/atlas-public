@@ -7,13 +7,14 @@ import ipaddress, re
 MADE_UP = re.compile(r"(^|\.)(example(\.(com|org|net))?|invalid|test|localhost)$|^(noreply\.github|users\.noreply\.github|anthropic|evil|hc-ping)\.com$",re.I)
 ADDRESSES = {"192.168.1.50","192.168.7.7"}   # the two made-up ones in the guides and tests
 HOME = [ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10")]
-EMAIL = re.compile(r"[\w.+-]+@((?:[\w-]+\.)+[a-z]{2,})\b",re.I)
+# Each starts from little and reaches a bounded way, so that a very long line takes no longer for its length.
+EMAIL = re.compile(r"(?<=[\w.+-])@((?:[\w-]+\.)+[a-z]{2,})\b",re.I)
 IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]\d|\d)")
-TAILNET = re.compile(r"([\w-]+)\.ts\.net\b",re.I)
+TAILNET = re.compile(r"([\w-]{1,63})\.ts\.net\b",re.I)      # a name of a computer has at most 63 letters
 SHAPES = {
     "a Windows user folder": re.compile(r"[a-z]:[\\/]+users[\\/]+(?!public\b|you\b|name\b|example\b|\$|%|<)\w",re.I),
     "a link to a private chat": re.compile(r"(?:claude\.ai/(?:code/(?:session_|project/)|chat/|share/)|chatgpt\.com/(?:c|share)/)\w{12,}"),
-    "a private Google link": re.compile(r"(?:docs|drive)\.google\.com/[^\s\"'<>)]*[\w-]{25,}"),
+    "a private Google link": re.compile(r"(?:docs|drive)\.google\.com/(?:(?!(?:(?<=docs)|(?<=drive))\.google\.com/)[^\s\"'<>)])*?[\w-]{25}"),
     "a hardware address": re.compile(r"(?<![\w:-])(?!00[:-]00|aa[:-]bb)(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\w:-])",re.I),
     "a phone number": re.compile(r"(?<![\w.-])\(?[2-9]\d{2}\)?[ .-][2-9]\d{2}[.-]\d{4}(?![\w.-])"),
 }

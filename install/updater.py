@@ -193,10 +193,10 @@ class Atlas:
     def ident(self,name): return docker("image","inspect","--format","{{.Id}}",self.tag(name))
     def label(self,name):
         with contextlib.suppress(RuntimeError): return docker("image","inspect","--format",'{{index .Config.Labels "atlas.commit"}}',self.tag(name))
-    def config(self,root,files=(),**given):
+    def config(self,root,files=(),flags=(),**given):
         """The Compose settings of the checkout at root, as Docker works them out with this computer's settings file."""
         env = self.code.root/"atlas/.env"
-        said = docker("compose","-p",self.project,*(("--env-file",str(env)) if env.exists() else ()),*(x for f in files for x in ("-f",f)),"--profile","*","config","--format","json",cwd=Path(root)/"atlas",given={**LOCAL,**given})
+        said = docker("compose","-p",self.project,*(("--env-file",str(env)) if env.exists() else ()),*(x for f in files for x in ("-f",f)),"--profile","*","config",*flags,"--format","json",cwd=Path(root)/"atlas",given={**LOCAL,**given})
         # The copy lies elsewhere, which is no difference.
         return json.loads(said.replace(json.dumps(str(root))[1:-1],"."))
     def build(self,sha):
@@ -217,15 +217,17 @@ class Atlas:
             return found
     def others(self,root):
         """Every Compose file of the new version, also one that this computer does not use yet and may be told to later."""
-        for f in sorted(Path(root).rglob("compose*.y*ml")):
+        for f in sorted(Path(root).rglob("*compose*.y*ml")):
             name = os.path.relpath(f,Path(root)/"atlas")
             # Atlas's further files build on its first one.
             files = ("compose.yaml",name) if f.parent.name=="atlas" and f.name!="compose.yaml" else (name,)
-            try: found = self.config(root,files,ATLAS_OTHER_TOKEN="x")
-            except (RuntimeError,ValueError) as e:
-                if REFUSED in str(e): raise Outside() from None
-                continue      # it needs a setting that this computer does not have
-            if outside(found): raise Outside()
+            for flags in ((),("--no-interpolate",)):      # the second reads a file that needs a setting this computer does not have
+                try: found = self.config(root,files,flags,ATLAS_OTHER_TOKEN="x")
+                except (RuntimeError,ValueError) as e:
+                    if REFUSED in str(e): raise Outside() from None
+                    continue
+                if outside(found): raise Outside()
+                break
     def same(self,read):
         """Whether the checkout, now that it holds the new version, reads as the settings that were compared."""
         return digest(self.config(os.path.realpath(self.code.root)))==read

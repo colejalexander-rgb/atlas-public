@@ -44,13 +44,18 @@ class Updates(ApiCase):
         self.on(); own = {"sec-fetch-site":"same-origin"}
         for path in follow.OPEN:
             (self.http.post if path.endswith("start") else self.http.get)(path,headers=own); self.assertTrue(self.may(),path)
-        answered = []
-        for route in app.app.routes:
-            path = re.sub(r"\{[^}]*\}","1",getattr(route,"path",""))
-            if not path.startswith("/v1/"): continue
-            for method in route.methods:
-                if self.http.request(method,path,headers=own,**({"json":{}} if method=="POST" else {})).status_code<400: answered.append(path)
+        answered,tried = [],0
+        for name,ways in app.app.openapi()["paths"].items():
+            if not name.startswith("/v1/"): continue
+            path = re.sub(r"\{[^}]*\}","1",name)
+            for method in ways:
+                tried += 1
+                if self.http.request(method.upper(),path,headers=own,**({"json":{}} if method=="post" else {})).status_code<300: answered.append(path)
+        self.assertGreater(tried,250)
         self.assertFalse(set(answered)-set(follow.OPEN),"a route answers without a sign-in and is not listed in follow.OPEN")
+    def test_a_redirect_is_not_a_page(self):
+        """HARD-13."""
+        self.on(); self.http.get("/v1/overview/",headers={"sec-fetch-site":"same-origin"},follow_redirects=False); self.assertTrue(self.may())
     def test_after_a_start_an_open_page_gets_time_to_be_heard(self):
         self.on()
         with patch.object(follow,"_started",self.clock): self.assertFalse(self.may()); self.assertEqual(["started"],self.waits())
