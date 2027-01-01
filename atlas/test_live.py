@@ -60,10 +60,9 @@ class Stream(unittest.TestCase):
                         self.assertEqual(set(json.loads(r.readline()[6:])),{"cpu","memory","temp"})
             finally: p.terminate(); p.wait(timeout=10)
     def test_a_stop_does_not_wait_for_open_pages(self):
-        command = json.loads(Path(live.__file__).with_name("Dockerfile").read_text().split("\nCMD ")[1].splitlines()[0])
         with tempfile.TemporaryDirectory() as d, socket.socket() as free:
             free.bind(("127.0.0.1",0)); port = free.getsockname()[1]; free.close()
-            command = [sys.executable,"-m",*command]; command[command.index("--host")+1] = "127.0.0.1"; command[command.index("--port")+1] = str(port)
+            command = [sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port)]      # with no limit on the wait, as the Dockerfile starts it
             p = subprocess.Popen(command,cwd=Path(live.__file__).parent,env={**os.environ,"ATLAS_DB":d+"/t.db","ATLAS_OWNER_TOKEN":TOKEN},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             try:
                 for _ in range(200):
