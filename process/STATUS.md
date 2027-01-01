@@ -155,6 +155,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |
 | [MAP-03](specs/MAP-03.md) | Agents in the search | practice |  |
+| [NOTES-01](specs/NOTES-01.md) | What a Product Owner knows about its app | off | Its page, for the builders to be given the notes, and for its review |
 | [OWN-01](specs/OWN-01.md) | Custom agents: written, tried, put in use, taken back | practice |  |
 | [OWN-02](specs/OWN-02.md) | Custom agents on the page | practice |  |
 | [OWN-03](specs/OWN-03.md) | The checker follows the owner's words | practice | A real provider's read-only setting |
