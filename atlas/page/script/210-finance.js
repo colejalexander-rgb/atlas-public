@@ -39,7 +39,7 @@ async function loadFin(){
  fin.lost='';fin.read=new Date().toLocaleString()
  // The same records again leave the page alone, with what was typed in the search.
  if(fin.data&&fin.day===today()&&['records','settings','imported'].every(k=>fin.data[k]===d[k])&&JSON.stringify([fin.data.edit,fin.data.balances])===JSON.stringify([d.edit,d.balances])){if(fin.note)fin.note.textContent='';return}
- fin.data=d
+ fin.data=d;daily.money=null   // Today works the day the cash runs out from the same records
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();drawFinTabs();showTag()
 }
