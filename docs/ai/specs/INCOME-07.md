@@ -2,6 +2,8 @@
 
 *Last edited 1 January 2027.*
 
+*State: off. Waits for the owner's switch.*
+
 ## INCOME-07 v1
 
 1 January 2027. Follows [INCOME-06](INCOME-06.md). On 31 December the owner asked for "the infrastructure for success; ie running many many strategies in parallel as efficiently as possible until finding winning ones", and at midnight said to build the first version, switched off and with no real money. Owner acceptance of the result is pending.
