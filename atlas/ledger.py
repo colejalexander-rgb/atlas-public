@@ -57,8 +57,8 @@ def held(c):
     return shape.build(rows,kept)
 def keep(c,rows,kept):
     """Store these in place of what is here. Only what differs is written: what has to go first, as an ID stands once in all of them."""
-    parts = [name for name,*_ in shape.SECTIONS]
-    for table in shape.TABLES: c.execute(f"DELETE FROM {table} WHERE part NOT IN ({','.join('?'*len(parts))})",parts)      # of a section that is no more
+    for table in shape.TABLES:
+        parts = [name for name,*_,home in shape.SECTIONS if home==table]; c.execute(f"DELETE FROM {table} WHERE part NOT IN ({','.join('?'*len(parts))})",parts)      # of a section that is no more
     for name,_,_,_,table in shape.SECTIONS:
         names = columns(table)
         new = [(n,*(shape.write(row[k]) if k=="extra" else row[k] for k in names)) for n,row in enumerate(rows.get(name,()),1)]
