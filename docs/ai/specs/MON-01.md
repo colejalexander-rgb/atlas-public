@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Being built.*
+*State: off. Waits for the update and the drive reader on the server.*
 
 ## MON-01 v1
 

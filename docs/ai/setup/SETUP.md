@@ -370,7 +370,7 @@ The other programs: [SERVER.md](SERVER.md).
 
 ## 13. Show the server's status in Atlas
 
-The reporter reads CPU, memory, disk, temperature, uptime and the backup dates once a minute. It can only send readings. First look at what it would send:
+The reporter reads the computer's figures and backup dates each minute. It can only send readings. First look at what it would send:
 
     python3 linux/reporter.py --print
 
@@ -389,11 +389,11 @@ Install and schedule it:
     sudo systemctl enable --now atlas-reporter.timer
     systemctl status atlas-reporter.service
 
-The last line must say `status=0/SUCCESS`. **inactive (dead)** beside it is normal, because the reporter stops between runs. If Atlas shows docker as unknown, do step 5's updates and restart the server.
+The last line must say `status=0/SUCCESS`; **inactive (dead)** is normal between runs. If Atlas shows docker as unknown, do step 5's updates and restart the server.
 
-`--no-backup` makes Atlas show backups as "not set up". After step 12 run the second command again without it, then the third. Keep `--live` in it if you had it.
+`--no-backup` shows backups as "not set up". After step 12 run the `--units` command and the next without it, keeping `--live` if you had it.
 
-Open Atlas on the phone. The server shows first, marked as sample data. To mark its readings as real, in the `atlas` folder:
+It shows as sample data. To mark it real, in `atlas`:
 
     echo 'ATLAS_LIVE_STATUS=on' >> .env
     sudo docker compose up -d --wait
@@ -401,6 +401,16 @@ Open Atlas on the phone. The server shows first, marked as sample data. To mark 
     sudo systemctl daemon-reload
 
 If the reporter stops, Atlas shows unknown after five minutes.
+
+**The drive** (health and temperature, read as administrator):
+
+    sudo apt install -y smartmontools
+    sudo install -D -m 644 linux/drive_reader.py /usr/local/lib/atlas/drive_reader.py
+    sudo python3 /usr/local/lib/atlas/drive_reader.py --units /etc/systemd/system
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now atlas-drive-reader.timer
+
+After an update that changes either program, run its `install` line again.
 
 ## If something goes wrong
 
