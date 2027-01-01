@@ -14,7 +14,7 @@ from deliver import PROJECT, TO, Unfit, parse
 router = APIRouter(prefix="/v1/deliveries")
 KEPT,QUIET = 50,600      # how many the page lists, and seconds after which a silent program counts as gone
 TROUBLE = ("key","right","limit","unreachable","repository")      # the page has the words for them
-MAKERS = dict(claude=("Anthropic","Claude <noreply@anthropic.com>"),codex=("OpenAI","Codex <noreply@openai.com>"))
+MAKERS = dict(claude=("Anthropic","Claude <noreply@anthropic.com>"),codex=("OpenAI","Codex <noreply@codex.invalid>"))
 SPLIT = "A sign-in that sends finished work can do nothing else"
 
 def tables(c):

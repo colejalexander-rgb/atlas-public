@@ -53,7 +53,7 @@ class Offered(Case):
         self.ok("owner","tasks/a/reopen",revision=self.t("a")["revision"]); self.done("a",diff=new("a.py","y = 1")); e = self.next()["delivery"]; self.assertTrue(e["branch"].startswith("agents/a-2-")); self.assertNotEqual(d["digest"],e["digest"])
 class Kept(Case):
     def test_what_may_not_leave(self):
-        self.on(); cases = dict(word=new("a.py","for zebracorp"),split=new("a.py","blue","heron"),glued=new("a.py","ZebracorpIncome = 1"),name=new("zebracorp.py","x"),mail=new("a.py","write to someone@mail-host.net"),cut=new("a.py","x")+isolated.CUT)
+        self.on(); cases = dict(word=new("a.py","for zebracorp"),split=new("a.py","blue","heron"),glued=new("a.py","ZebracorpIncome = 1"),name=new("zebracorp.py","x"),mail=new("a.py","write to someone@mail-host"+".net"),cut=new("a.py","x")+isolated.CUT)
         for id,diff in cases.items():
             with self.subTest(id): self.done(id,diff=diff); self.assertIsNone(self.next()["delivery"]); r = self.row(id); self.assertEqual("stopped",r["state"]); self.assertNotIn("zebra",r["why"].lower()); self.assertNotIn("mail-host",r["why"])
         for id,line in (("seam","Zebra"),("seams","ghp_a1B2a1B2a1B2a1")):      # two lines that a program could read as one
