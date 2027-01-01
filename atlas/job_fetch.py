@@ -309,7 +309,10 @@ def days_read(old,asked):
 NOTES = ("boards","days","later","near_since","read","workday","words")
 def remember(c,data):
     """Store the run's notes. rate_found and start write to the same row, so only these."""
-    keep(c,{**state(c),**{k:data[k] for k in NOTES if k in data}})
+    held = state(c)
+    for k in left_alone(held):      # a link that was read during the run may have been told to wait
+        if held["later"][k]>data.get("later",{}).get(k,0): data.setdefault("later",{})[k] = held["later"][k]
+    keep(c,{**held,**{k:data[k] for k in NOTES if k in data}})
 def run():
     web = sources.Web(RUN)
     try: ask_all(web)
