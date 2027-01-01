@@ -1,4 +1,4 @@
-"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
+"""Loopback-only sandbox. No device commands. The only external calls are the owner's chat (chat.py) and the advisor on the same sign-in (advisors.py), Burble's weather (burble_weather.py), a public list of load boards when the owner presses for it (burble_directory.py), the owner's bank records (bank.py), job boards (job_sources.py), the government's surplus auctions (auctions.py) and Apple, for alerts on the owner's phone (push.py), each off until switched on."""
 import asyncio, importlib, sqlite3
 from settings import setting
 from storage import db, use_tables
@@ -25,9 +25,9 @@ MODULES = tuple("""
     passkeys
     gig
     chat
-    job_store job_search job_decisions job_copy job_day job_limits job_options job_apply job_talks job_results job_fetch job_add job_places job_known
+    job_store job_search job_decisions job_copy job_day job_limits job_options job_looks job_apply job_talks job_results job_fetch job_add job_places job_known
     ledger ledger_edit bank
-    burble
+    burble burble_directory
     resale income auctions
     push
     follow

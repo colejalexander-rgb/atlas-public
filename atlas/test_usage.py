@@ -83,10 +83,10 @@ class Lines(ApiCase):
         # A count of an older main than this copy was built from does not replace it.
         self.send(at=1)
         self.assertEqual(self.code(),built)
-    @unittest.skipUnless((Path(__file__).resolve().parent.parent/"process"/"loc.py").is_file(),"needs the counter, which the image leaves out")
+    @unittest.skipUnless((Path(__file__).resolve().parent.parent/"tools"/"loc.py").is_file(),"needs the counter, which the image leaves out")
     def test_what_the_counter_makes_is_taken_and_a_newer_build_wins(self):
         import usage
-        sys.path.append(str(Path(__file__).resolve().parent.parent/"process"))
+        sys.path.append(str(Path(__file__).resolve().parent.parent/"tools"))
         import loc
         made = loc.report([("#3","Claude Opus 5.6","a"*40,[("tool.py","@@ -0,0 +1,2 @@\n+one\n+two")],1_798_000_000)])
         self.send(**dict(made,read=1))

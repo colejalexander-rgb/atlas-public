@@ -21,7 +21,9 @@ function updateView(d){
   busy?r.step==='switching'?'Atlas restarts now. It is away for about half a minute.':'The new version is being prepared: a backup, the build and a trial on a copy. Atlas keeps running.':'',
   news&&r.checks==='failed'?'GitHub’s checks did not pass on the newest version, so it is not installed.':news&&r.checks!=='passed'?'Only a version whose checks passed is installed.':'',r.trouble?TROUBLE[r.trouble]:''))
  if(news&&r.news.length){const list=el('ul','');list.className='news';list.append(...r.news.map(t=>el('li',t)));if(r.behind>r.news.length)list.append(el('li','and '+(r.behind-r.news.length)+' more'));out.push(list)}
- if(news&&r.holds.length)out.push(el('h3',r.again&&!d.pull?'Not installed yet: it needs one more yes':'This one waits for your yes'),...(r.again&&!d.pull?[el('p','You asked for an update at '+moment(r.again)+'. Nothing was installed, because it also needs your yes to this:')]:[]),...r.holds.map(h=>el('p',HOLDS[h])))
+ // A press covers a change to the data, so that is no question any more once it is on its way.
+ const open=r.holds.filter(h=>h!=='data'||!d.pull&&!busy)
+ if(news&&open.length)out.push(el('h3',r.again&&!d.pull?'Not installed yet: it needs one more yes':'This one waits for your yes'),...(r.again&&!d.pull?[el('p','You asked for an update at '+moment(r.again)+'. Nothing was installed, because it also needs your yes to this:')]:[]),...open.map(h=>el('p',HOLDS[h])))
  else if(news&&r.again&&!d.pull&&!busy)out.push(el('p','You asked for an update at '+moment(r.again)+'. Nothing was installed, because it needed one more yes. There is a newer version since.'))
  const running=d.waits.filter(w=>RUNNING.includes(w))
  if(d.pull&&r.step!=='switching'){
@@ -29,11 +31,11 @@ function updateView(d){
   out.push(el('p','You asked for it at '+moment(d.pull.asked)+'.'+(first.length?' It waits for '+allOf(first)+', for up to an hour.':busy?'':' It starts within a minute.')),action('Take it back',()=>{updateNext='pull from main';return api('updates/cancel',{},true)}))
  }else if(news&&!busy&&!barred&&r.checks!=='failed'){
   const holding=r.holds.length>0
-  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first. Atlas is then away for about half a minute, and comes back as it was if the new version does not work.'))
+  out.push(action(holding?'Yes, pull from main':'Pull from main',()=>{updateNext='take it back';return api('updates/pull',holding?{commit:r.newest,accept:r.holds}:{},true)}),el('p','A backup and a trial come first. Atlas is then away for about half a minute, and comes back as it was if the new version does not work. It may change stored data. This page then says so, and going back later would lose what was recorded since.'))
  }
  const quiet=d.waits.filter(w=>w!=='page'||!d.pull)
  out.push(item('Automatic updates',auto?'on':'off',auto?'Installs a new version by itself when no page of Atlas is in use and nothing runs, at most once an hour.'+(spent?' It tried this version already, so it waits for the next one or for you.':news&&!barred&&!busy&&!d.pull&&!r.holds.length&&r.checks==='passed'&&quiet.length?' Now it waits for '+allOf(quiet.map(w=>WAITS[w]))+'.':''):'New versions are installed only when you ask.'),flip())
- if(r.last)out.push(item('Last update',ENDED[r.last.outcome],short(r.last.commit)+' · '+ago(r.last.at),stuck?'It was cut short and could not be undone by itself. HOST.md, section 13, says what to do.':r.last.outcome==='updated'?'':REASONS[r.last.why]||''))
+ if(r.last)out.push(item('Last update',ENDED[r.last.outcome],short(r.last.commit)+' · '+ago(r.last.at),stuck?'It was cut short and could not be undone by itself. HOST.md, section 13, says what to do.':r.last.outcome==='updated'?r.last.changed?'It changed stored data'+(r.last.changed.length?', in '+allOf(r.last.changed):'')+'.':'':REASONS[r.last.why]||''))
  out.push(facts([['Installed',short(r.installed)],['Newest on main',short(r.newest)],['Updater last heard',ago(d.heard_epoch*1000)]]))
  return out
 }

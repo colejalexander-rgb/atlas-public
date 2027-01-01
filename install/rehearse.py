@@ -11,7 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CODE = ("atlas","bridge","finance","gigcheck","burble","sdr","media","experiments")   # what atlas/Dockerfile copies from
+CODE = ("atlas","apps")   # what atlas/Dockerfile copies from
 PENDING = ["Docker Desktop on Windows: build from the pinned image, start and restart","The Windows share: only atlas-backup can open it","Backup from a Linux host to the desktop over the network",
            "Restore on the desktop with winget's restic and the saved password","A clear failure while the desktop is off or asleep","The nightly schedule and the 48-hour flag on real dates","Any real app or its data"]
 
@@ -63,7 +63,7 @@ class Home:
         self.dir,self.token,self.log = Path(folder),"rehearsal-"+secrets.token_urlsafe(32),[]
         with socket.socket() as s: s.bind(("127.0.0.1",0)); port = s.getsockname()[1]
         self.service = Containers(self,port,image) if image else Service(self,port)
-        self.move,self.backup = module(ROOT/"migration/move.py"),module(ROOT/"linux/backup.py")
+        self.move,self.backup = module(ROOT/"tools/migration/move.py"),module(ROOT/"linux/backup.py")
         self.app = self.dir/"example-app"; self.app.mkdir(); (self.app/"settings.yaml").write_text("synthetic: true\n")
         self.password = self.dir/"password"; self.password.write_text(secrets.token_urlsafe(24)); self.password.chmod(0o600)
         self.repo = self.dir/"desktop-share"/"atlas"; self.repo.parent.mkdir()

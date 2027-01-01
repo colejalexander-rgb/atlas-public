@@ -41,7 +41,7 @@ def private(text):
     """The owner's settings, read but not judged: figures.js says on the page whether it can use them."""
     try: given = shape.load(text)
     except shape.Problem as why: fail(422,f"The settings file {why}. Nothing was changed")
-    if not isinstance(given,dict) or not given or set(given)-PARTS or not all(isinstance(v,dict) for v in given.values()): fail(422,"The settings file has to hold profile, words and plan, as in finance/owner.sample.json. Nothing was changed")
+    if not isinstance(given,dict) or not given or set(given)-PARTS or not all(isinstance(v,dict) for v in given.values()): fail(422,"The settings file has to hold profile, words and plan, as in apps/finance/owner.sample.json. Nothing was changed")
     if shape.secret(given,()) is not None: fail(422,"The settings file holds something that looks like a password, token or key. Nothing was changed")
     return given
 def number(value): return sum(map(number,value.values())) if isinstance(value,dict) else 1
@@ -56,12 +56,19 @@ def held(c):
         for row in rows[name]: row["extra"] = json.loads(row["extra"])
     return shape.build(rows,kept)
 def keep(c,rows,kept):
-    for table in (*shape.TABLES,"ledger_kept"): c.execute(f"DELETE FROM {table}")
+    """Store these in place of what is here. Only what differs is written: what has to go first, as an ID stands once in all of them."""
+    for table in shape.TABLES:
+        parts = [name for name,*_,home in shape.SECTIONS if home==table]; c.execute(f"DELETE FROM {table} WHERE part NOT IN ({','.join('?'*len(parts))})",parts)      # of a section that is no more
     for name,_,_,_,table in shape.SECTIONS:
         names = columns(table)
-        c.executemany(f"INSERT INTO {table}(part,seq,{','.join(names)}) VALUES(?,?{',?'*len(names)})",
-            [(name,n,*(shape.write(row[k]) if k=="extra" else row[k] for k in names)) for n,row in enumerate(rows.get(name,()),1)])
-    c.executemany("INSERT INTO ledger_kept VALUES(?,?,?)",[(file,shape.write(k["held"]),shape.write(k["data"])) for file,k in kept.items()])
+        new = [(n,*(shape.write(row[k]) if k=="extra" else row[k] for k in names)) for n,row in enumerate(rows.get(name,()),1)]
+        here = c.execute(f"SELECT seq,{','.join(names)} FROM {table} WHERE part=? ORDER BY seq",(name,)).fetchall()
+        same = set(new)&set(here)
+        c.executemany(f"DELETE FROM {table} WHERE part=? AND seq=?",[(name,row[0]) for row in here if row not in same])
+        c.executemany(f"INSERT INTO {table}(part,seq,{','.join(names)}) VALUES(?,?{',?'*len(names)})",[(name,*row) for row in new if row not in same])
+    new = [(file,shape.write(k["held"]),shape.write(k["data"])) for file,k in kept.items()]
+    if new!=c.execute("SELECT file,held,data FROM ledger_kept ORDER BY rowid").fetchall():      # in the order of their files
+        c.execute("DELETE FROM ledger_kept"); c.executemany("INSERT INTO ledger_kept VALUES(?,?,?)",new)
 def counts(c):
     n = {name:c.execute(f"SELECT count(*) FROM {table} WHERE part=?",(name,)).fetchone()[0] for name,_,_,_,table in shape.SECTIONS}
     return dict(files=c.execute("SELECT count(*) FROM ledger_kept").fetchone()[0],records={k:v for k,v in n.items() if v})

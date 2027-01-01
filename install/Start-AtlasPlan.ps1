@@ -54,7 +54,7 @@ function Read-Drive([string]$Path) {
 }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $checkoutRoot = Split-Path -Parent $here
-$collector = Join-Path (Join-Path $checkoutRoot 'host-readiness') 'Collect-AtlasHostReadiness.ps1'
+$collector = Join-Path (Join-Path $here 'host-readiness') 'Collect-AtlasHostReadiness.ps1'
 
 if ($PrivateReport) {
     if (Test-Path -LiteralPath $PrivateReport) { Write-Error 'The report file already exists. Choose a new name.' -ErrorAction Continue; exit 1 }

@@ -78,6 +78,8 @@ def find(name,test):
     p = one(name,said[name])
     if test not in p.tests: raise Unknown(f"The project {name} has no test called {test} on this computer")
     if p.copy is None or not p.copy.is_dir(): raise Unknown(f"The project {name} has no copy on this computer yet. Run projects_here.py refresh {name}")
+    # An update of Atlas can bring a new list before the newest project could be fetched. The older copy keeps its tests at other places.
+    if gone := [x for x in p.protect if not (p.copy/x).exists()]: raise Unknown(f"The copy of {name} on this computer is older than its list of protected files: it has no {gone[0]}. The next refresh makes a new one")
     return replace(p,protect=p.protect+meant(p,p.copy)),p.tests[test],p.proof[test]
 def meant(p,copy):
     """The files that the rules for names mean in this copy. A rule that fits none is a mistake, as it would protect nothing."""

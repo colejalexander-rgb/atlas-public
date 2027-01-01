@@ -101,7 +101,23 @@ class Updater(Case):
     def test_a_version_that_changes_the_data_waits_and_is_not_built_twice(self):
         new = self.commit("a","1"); self.atlas.changes = ["gig_shifts"]; said = self.turn(700,may=True)
         self.assertEqual((["data"],self.first),(said["holds"],self.runs()[0])); self.assertEqual(["backup","build","trial"],self.atlas.did)
-        self.turn(4000); self.assertEqual([],self.atlas.did); self.turn(pull=self.press(new,["data"])); self.assertEqual(new,self.runs()[0]); self.assertNotIn("build",self.atlas.did)
+        self.assertIsNone(self.turn(4000,pull=None)["last"]); self.assertEqual([],self.atlas.did)
+        said = self.turn(pull=self.press(new,["data"])); self.assertEqual((new,["gig_shifts"]),(self.runs()[0],said["last"].get("changed"))); self.assertNotIn("build",self.atlas.did)
+    def test_one_press_is_enough_when_only_the_trial_finds_the_change(self):
+        for press in (self.press,lambda:self.press(new,[]),lambda:self.press("f"*40,["data"])):
+            new = self.commit("a","1"); self.atlas.changes = ["gig_shifts","odd name"]; said = self.turn(4000,pull=press())
+            self.assertEqual((new,"updated",["gig_shifts"]),(self.runs()[0],said["last"]["outcome"],said["last"].get("changed"))); self.assertEqual(["backup",*SWITCH],self.atlas.did[:7])
+        self.assertEqual(["gig_shifts"],self.turn(pull=None)["last"]["changed"],"it stays until the next update")
+        self.atlas.changes = []; self.commit("a","2"); self.assertNotIn("changed",self.turn(4000,may=True)["last"],"an older Atlas knows no such word")
+    def test_an_update_that_was_cut_short_still_says_what_it_changed(self):
+        new = self.commit("a","1"); self.atlas.changes = ["gig_shifts"]; press = self.press()
+        with patch.object(self.atlas,"works",side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt): self.turn(700,pull=press)
+        said = self.turn(); self.assertEqual((new,"updated",["gig_shifts"]),(self.runs()[0],said["last"]["outcome"],said["last"]["changed"]))
+    def test_a_press_does_not_cover_what_is_known_before(self):
+        self.commit("install/x.py","x"); self.atlas.changes = ["gig_shifts"]; said = self.turn(700,pull=self.press()); self.assertEqual((["programs"],[]),(said["holds"],self.atlas.did))
+    def test_a_press_does_not_save_a_version_that_fails_its_trial_or_goes_back(self):
+        self.commit("a","1"); self.atlas.changes = ["gig_shifts"]; self.atlas.bad = {"trial"}; said = self.turn(700,pull=self.press()); self.assertEqual(("failed","trial",None),tuple(said["last"].get(k) for k in ("outcome","why","changed"))); self.assertEqual((self.first,self.first,"old data"),self.runs())
+        self.atlas.bad = {"check"}; said = self.turn(pull=self.press()); self.assertEqual(("went-back",None),(said["last"]["outcome"],said["last"].get("changed"))); self.assertEqual((self.first,self.first,"old data"),self.runs())
     def test_a_page_opened_meanwhile_or_a_press_taken_back_stops_it(self):
         self.commit("a","1"); real = self.atlas.trial
         def opened(*args): self.answer = dict(self.answer,may=False,pull=None); return real(*args)
@@ -276,17 +292,17 @@ class Rules(unittest.TestCase):
             if p in seen or not p.is_file() or p.name=="app.py": continue      # trial.py loads that inside the image only
             seen.add(p); tree = ast.parse(p.read_text(encoding="utf-8"))
             names = {a.name for n in ast.walk(tree) if isinstance(n,ast.Import) for a in n.names}|{n.module for n in ast.walk(tree) if isinstance(n,ast.ImportFrom) and n.module}
-            todo += [root/f/(n.split(".")[0]+".py") for n in names for f in ("atlas","install","linux","process")]
-        missing = [p.relative_to(root).as_posix() for p in seen if not u.program(p.relative_to(root).as_posix())]; self.assertIn(root/"process/loc.py",seen)
+            todo += [root/f/(n.split(".")[0]+".py") for n in names for f in ("atlas","install","linux","tools")]
+        missing = [p.relative_to(root).as_posix() for p in seen if not u.program(p.relative_to(root).as_posix())]; self.assertIn(root/"tools/loc.py",seen)
         self.assertEqual([],missing,"Name it in PROGRAMS in install/updater.py")
         self.assertEqual([],u.holds(["atlas/app.py","README.md","install/test_plan.py","atlas/index.html"])); self.assertEqual(["settings"],u.holds(["compose.yaml"])); self.assertEqual(["settings"],u.holds(["atlas/Dockerfile"]))
         for name in ("atlas/deliver.py","atlas/deliveries.py"): self.assertEqual(["programs"],u.holds([name]))      # in the container, but with a key that could merge
         self.assertEqual(["programs"],u.holds(["install/first-job/run.py"])); self.assertEqual(["programs"],u.holds(["atlas/box.Dockerfile"]))
     def test_a_file_that_takes_the_place_of_a_program_is_held(self):
-        for name in ("atlas/uuid.py","atlas/json/__init__.py","atlas/Json.pyd","ATLAS/loop.py","atlas/recovery/__init__.py","atlas/ctypes/x.pyw","install/ctypes.pyd","install/loc/__init__.py","linux/run.cmd","atlas/reporter.py","atlas/loc.py","atlas/recovery.pyd","atlas/offsite_backup/__init__.py","process/loc/__init__.py","atlas/__pycache__/recovery.cpython-312.pyc","Install/updater.py","process/loc.py"): self.assertEqual(["programs"],u.holds([name]),name)
+        for name in ("atlas/uuid.py","atlas/json/__init__.py","atlas/Json.pyd","ATLAS/loop.py","atlas/recovery/__init__.py","atlas/ctypes/x.pyw","install/ctypes.pyd","install/loc/__init__.py","linux/run.cmd","atlas/reporter.py","atlas/loc.py","atlas/recovery.pyd","atlas/offsite_backup/__init__.py","tools/loc/__init__.py","atlas/__pycache__/recovery.cpython-312.pyc","Install/updater.py","tools/loc.py"): self.assertEqual(["programs"],u.holds([name]),name)
         for name in ("docker-compose.override.yml","atlas/compose.override.yaml","atlas/.env"): self.assertEqual(["settings"],u.holds([name]),name)
         ours = subprocess.run(["git","ls-files"],cwd=here.parent,capture_output=True,text=True).stdout.split("\n")
-        for name in (n for n in ours if n.startswith(("atlas/page/","atlas/smoke_","atlas/test_","atlas/job_","process/specs/")) or n.endswith(".md") and not n.startswith("atlas/gate/")): self.assertEqual([],u.holds([name]),name)
+        for name in (n for n in ours if n.startswith(("atlas/page/","atlas/smoke_","atlas/test_","atlas/job_","docs/ai/specs/")) or n.endswith(".md") and not n.startswith("atlas/gate/")): self.assertEqual([],u.holds([name]),name)
     def github(self,run=None,**jobs):
         sha = "a"*40; run = dict(dict(id=5,run_number=3,head_sha=sha,event="push",head_branch="main",path=".github/workflows/verify.yml",status="completed",conclusion="success"),**(run or {}))
         found = [dict(name=n,head_sha=sha,status="completed",conclusion=jobs.get(n,"success")) for n in u.JOBS if jobs.get(n,1)]

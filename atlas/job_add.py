@@ -63,18 +63,26 @@ def plain_link(link):
 
 @router.post("/read")
 def read(req:Link,authorization:str|None=Header(None)):
-    """What the site says about the job behind a link. Nothing is stored."""
+    """What the site says about the job behind a link. Kept is only that a site asked to be left alone."""
     with store(False) as c:
-        authenticate(c,authorization,"owner"); searches = job_fetch.held_searches(c)[1]
+        authenticate(c,authorization,"owner"); searches = job_fetch.held_searches(c)[1]; alone = job_fetch.left_alone(job_fetch.state(c))
     u = safe(req.link)
     if not (found := at_site(u,searches)): return dict(job=None,why="Atlas cannot read this site. Type what the job says")
     if not job_fetch.allowed(): return dict(job=None,why="Fetching is switched off, so Atlas did not ask the site. Type what the job says")
     site,employer,id = found
+    web = sources.Web(READ,alone)
     if not _one.acquire(blocking=False): fail(409,"Atlas is reading another link")
-    try: jobs,_,_ = sources.COMPANY[site](employer,sources.Web(READ))
+    try: jobs,_,_ = sources.COMPANY[site](employer,web)
+    except sources.Stopped as error: return dict(job=None,why="The site asked Atlas to wait, so Atlas did not ask it. Type the job in by hand" if str(error)==sources.SLOWED else f"The site could not be read: {error}. Type what the job says")
     except sources.Trouble as error: return dict(job=None,why=f"The site could not be read: {error}. Type what the job says")
     except sources.BAD: return dict(job=None,why="The site's answer was not readable. Type what the job says")
-    finally: _one.release()
+    finally:
+        try:
+            if web.asked:      # before the lock is let go, so that the next link and the next fetch see it
+                with store() as c:
+                    data = job_fetch.state(c); data.setdefault("later",{}).update({k:core.now()+s for k,s in web.asked.items()}); job_fetch.keep(c,data)
+        finally:
+            _one.release(); web.close()
     job = next((j for j in jobs if j.external_id==f"{employer['slug']}:{id}"),None)
     if not job: return dict(job=None,why="This job is not on the employer's list any more. It may be closed")
     pay,said = sources.pay_words(job.salary_min,job.salary_max),job.salary_text or ""

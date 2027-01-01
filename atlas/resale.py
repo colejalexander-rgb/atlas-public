@@ -1,6 +1,6 @@
 """The retail arbitrage test on the owner's page, one item at a time (INCOME-02).
 
-The rules, fees and limits are experiments/lab.py and register.json, used unchanged, so the page and `python lab.py`
+The rules, fees and limits are apps/experiments/lab.py and register.json, used unchanged, so the page and `python lab.py`
 give one answer. Atlas asks no marketplace or shop for anything: the owner looks each sold price up and types it.
 Only the owner's sign-in reads or writes these records. What was typed is kept as typed, and lab.py reads it.
 """
@@ -14,7 +14,7 @@ from pydantic import AfterValidator, Field
 from core import Request, Rev, Strict, authenticate, fail, mutate, store
 
 def load():
-    spec = importlib.util.spec_from_file_location("lab",Path(__file__).resolve().parent.parent/"experiments"/"lab.py")
+    spec = importlib.util.spec_from_file_location("lab",Path(__file__).resolve().parent.parent/"apps/experiments"/"lab.py")
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     return module
 lab = load()

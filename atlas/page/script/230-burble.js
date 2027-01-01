@@ -1,9 +1,9 @@
-// Burble on the owner's own list of drop zones (BURBLE-03). burble/weather.js scores here, on the page, and only what it calls shown becomes a word.
+// Burble on the owner's own list of drop zones (BURBLE-03). apps/burble/weather.js scores here, on the page, and only what it calls shown becomes a word.
 const burBox=el('div',''),bur={shown:false,data:null,weather:null,lost:'',missed:'',asking:false,asked:0,running:null,day:'',order:'first',view:'Drop zones',parts:null,open:new Set()}
 burBox.id='bur'
 const feet=v=>v>=14000?'over 14,000 ft':(Math.round(v/100)*100).toLocaleString('en-US')+' ft',knots=v=>Math.round(v)+' kt',sight=v=>v>=10?'over 10 miles':v.toFixed(1)+' miles'
 const WISH={ceiling:['Ceiling',feet,'at least '],wind:['Wind, with gusts at 85 percent',knots,'up to '],precip:['Rain chance',v=>Math.round(v)+'%','up to '],visibility:['Visibility',sight,'at least ']}
-// Why burble/weather.js doubts a row, in whole sentences.
+// Why apps/burble/weather.js doubts a row, in whole sentences.
 const DOUBT={'no position':'No position is known for it. Add one in Settings.','day not readable':'The day could not be read.','units not as expected':'The forecast came in other units than asked for.','forecast for another place':'The forecast is for another place.','time zone not as expected':'The forecast is in another time zone than expected.',
  'old forecast':'The forecast is 20 minutes old or more.','day has passed':'This day is over there.','jump hours are over':'The hours that count, 10:00 to 16:00, are over there.','position known to be wrong':'Its position on the list is marked as not trusted. Correct it in Settings.',
  'station reports missing':'The reports of weather stations nearby are missing, so a low cloud could go unseen.','station clouds unclear':'The station nearby does not say clearly what its sky is like.','old ceiling reading':'The station’s cloud height is over two hours old.','old station report':'The station’s report is over two hours old.',
@@ -17,7 +17,7 @@ function burList(d,w,day,now,waiting=''){
  const s=d.settings,hidden=new Set(s.hiddenDzIds),boards=s.boards.map(b=>b.dzId),meteo=w?.services.find(x=>x.name==='Open-Meteo'),none=s.homeLat===null
  const why=r=>r.doubts.map(t=>DOUBT[t]||(t==='no forecast'?(none?'No home position is set, so nothing is asked.':!w?waiting||'The weather has not come yet.':!w.fetching?'Weather fetching is switched off.':r.shown==='Out of range'?'The forecast does not reach this day.':meteo?.failed?'Open-Meteo gave no forecast: '+meteo.why+'.':'No forecast came for this place.'):/ missing$/.test(t)?'The forecast lacks the '+t.replace(' missing','')+' for some of the hours that count.':t+'.'))
  let raw
- if(none)raw=d.places.map(p=>({...p,distanceMi:null,score:null,shown:'No data',doubts:['no forecast']}))
+ if(none)raw=[...d.places,...s.boards.filter(b=>!d.places.some(p=>p.dzId===b.dzId))].map(p=>({...p,distanceMi:null,score:null,shown:'No data',doubts:['no forecast']}))
  else raw=Burble.board({day,catalog:d.places,boardDzIds:boards,homeLat:s.homeLat,homeLon:s.homeLon,maxDistanceMi:s.maxDistanceMi,preferences:s.preferences,dzOverrides:s.dzOverrides},w?.got||{},now).rows
  const rows=raw.filter(r=>!hidden.has(r.dzId)).map(r=>{
   const word=['No-Go','Poor','Marginal','Good','Excellent'].includes(r.shown)?r.shown:'Not known',scored=word!=='No-Go'&&word!=='Not known',worst=r.scoreBreakdown?.[r.limitingFactor],[name,write,likes]=WISH[r.limitingFactor]||[]
@@ -98,13 +98,66 @@ function burBoard(id,name){
 function burBoards(){
  const box=el('div',''),list=el('div',''),top=el('div',''),lost=el('p','');top.className='host';lost.role='status';let was
  top.append(el('strong','Live load boards'),el('p','Each one is Burble’s own page and opens in a new tab, outside Atlas. Atlas doesn’t read or check it. Not every drop zone shows its board to the public.'));box.append(top,lost,list)
+ const find=burFind();box.append(find.box)
  return {box,draw(d){
+  find.draw(d)
   const missed=bur.lost&&'The settings could not be read again. '+bur.lost;lost.hidden=!missed;if(lost.textContent!==missed)lost.textContent=missed
   const boards=d.settings.boards.map(b=>[b.dzId,burName(d,b.dzId)]),key=JSON.stringify([boards,d.settings.columns]);if(key===was)return
   was=key;list.className='zones cols'+(d.settings.columns||'');const at=document.activeElement?.href,held=at&&list.contains?.(document.activeElement)
-  list.replaceChildren(...(boards.length?boards.map(([id,name])=>{const row=el('div','');row.className='host board';row.append(el('strong',name),burBoard(id,name));return row}):[el('p','No boards yet. In Settings, pick a drop zone and tick Always list it. Then it stands here too.')]))
+  list.replaceChildren(...(boards.length?boards.map(([id,name])=>{const row=el('div','');row.className='host board';row.append(el('strong',name),burBoard(id,name));return row}):[el('p','No boards yet. Find one below and add it. Or pick a drop zone in Settings and tick Always list it.')]))
   if(held)[...list.querySelectorAll('a')].find(a=>a.href===at)?.focus({preventScroll:true})
  }}
+}
+// The public directory of boards (BURBLE-05). Atlas reads it when the owner presses, and its names are only text.
+const burPlain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+function burMatches(rows,words){
+ const all=burPlain(words).split(/\s+/).filter(Boolean)
+ return rows.filter(([id,name])=>{const t=burPlain(name);return all.every(w=>t.includes(w)||w===String(id))})
+}
+// One board is added or taken off in whatever the settings are by now, so a change made elsewhere stays.
+// Several presses go one after the other.
+let burTurn=Promise.resolve()
+function burKeep(id,name,on){const mine=burTurn.then(()=>burPut(id,name,on));burTurn=mine.catch(()=>{});return mine}
+async function burPut(id,name,on){
+ for(let again=false;;again=true){
+  const {revision,settings:s}=bur.data,has=s.boards.some(b=>b.dzId===id);if(has===on)return
+  const settings={...s,boards:on?[...s.boards,{dzId:id,name}]:s.boards.filter(b=>b.dzId!==id)}
+  try{const r=await api('burble/settings',{revision,settings:JSON.stringify(settings)})
+   // What is typed in Settings and not saved yet stays savable.
+   for(const f of [bur.parts?.home,bur.parts?.one])if(f?.edited&&f.known===revision){f.rebase(settings);f.known=r.revision;f.redraw?.()}
+   bur.data={...bur.data,revision:r.revision,settings};bur.weather=null;drawBur();return}
+  catch(e){if(e.status!==409||again)throw e;await loadBur();if(bur.lost)throw Error('The settings changed and could not be read again. '+bur.lost)}
+ }
+}
+function burFind(){
+ const MOST=20,box=el('div',''),about=el('p',''),from=el('p','The list is kept by '),source=el('a','Fourway Solutions'),label=el('label','Name of a drop zone'),words=el('input',''),told=el('p',''),list=el('div','')
+ let have=null,wrong='',was='',asked=false
+ box.className='host find';source.href='https://www.fourway.org/dzlist.html';source.target='_blank';source.rel='noopener noreferrer';source.referrerPolicy='no-referrer';source.className='away'
+ from.append(source,'. Atlas has not checked it. A board you add is also always listed under Drop zones, however far it is, unless you hid it.')
+ words.type='search';words.className='field';words.autocomplete='off';words.spellcheck=false;words.maxLength=150;label.append(words);told.role='status';list.className='found'
+ const take=d=>{have=d;wrong='';show()},get=action('Get the directory',async()=>{take(await api('burble/directory',{},true))})
+ const read=async()=>{const current=session;asked=true;try{const d=await api('burble/directory',undefined,false,10);if(current===session)take(d)}catch(e){if(current===session){asked=false;wrong=e.message;show()}}}
+ box.append(el('h3','Find a load board'),about,from,get,label,told,list);words.oninput=()=>show()
+ // The button stays the same one when its word changes, so the keyboard keeps its place.
+ const mine=id=>bur.data.settings.boards.some(b=>b.dzId===id)
+ function row(id,name){
+  const line=el('div',''),called=el('strong',flat(name)),acts=el('div',''),open=burBoard(id,name),keep=action('',()=>burKeep(id,name,!mine(id)))
+  called.append(' ',el('small','Number '+id));open.ariaLabel+=', number '+id;keep.className='';keep.key=id;acts.className='row';acts.append(open,keep);line.className='board';line.append(called,acts)
+  line.mark=()=>{const on=mine(id),text=on?'Remove':'Add';if(keep.textContent===text)return;keep.textContent=text;keep.ariaLabel=text+' '+name+(on?' from':' to')+' your boards, number '+id}
+  return line
+ }
+ function show(){
+  const rows=have?.rows||[],full=rows.length>0;from.hidden=!have;label.hidden=!full
+  get.textContent=full?'Get it again':'Get the directory'
+  const text=!have?(wrong?'The directory in Atlas could not be read. '+wrong:'Looking for the directory…'):full?'Atlas read '+many(rows.length,'board')+' on '+new Date(have.at*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+'.'+(have.day?' The list itself is from '+new Date(have.day+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+'.':''):'A public directory lists the load boards of many drop zones. Press the button and Atlas reads that one page. That site sees your internet address, as any site does, and nothing else about you.'
+  if(about.textContent!==text)about.textContent=text
+  const typed=words.value.trim(),hits=full&&typed?burMatches(rows,typed):[],some=hits.slice(0,MOST)
+  const said=!full?'':!typed?'Type part of a name to find its board.':!hits.length?'No drop zone in the directory has that in its name.':hits.length>MOST?'The first '+MOST+' of '+hits.length+'. Type more of the name.':many(hits.length,'drop zone')+' found.'
+  if(told.textContent!==said)told.textContent=said
+  const key=JSON.stringify(some);if(key!==was){was=key;list.replaceChildren(...some.map(([id,name])=>row(id,name)))}
+  for(const line of list.children)line.mark()
+ }
+ return {box,draw(){if(!have&&!asked)read();show()}}
 }
 function burPick(id){bur.view='Settings';drawBur();bur.parts.one.pick(id)}
 function burParts(){
@@ -123,7 +176,7 @@ function burParts(){
 function drawBur(){
  const d=bur.data
  if(!d){burBox.replaceChildren(el('p',bur.lost?'Your Burble settings could not be read. '+bur.lost:'Loading your drop zones…'),...(bur.lost?[action('Try again',loadBur)]:[]));return}
- if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','To type the settings in here yourself, run atlas/burble_import.py on the desktop with only a copy of the older app’s dropzones.json.'),el('p','To bring the settings too: in that app choose Manage dropzones, then Export settings. Then run it with that file as well. process/specs/BURBLE-02.md has the steps.'),atlasSettingsLink('Burble','Burble has no settings until its drop zones are here.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
+ if(!d.places.length){bur.parts=null;burBox.replaceChildren(el('p','No drop zones are in Atlas yet. They come from your older Burble app, with or without your settings.'),el('p','To type the settings in here yourself, run atlas/burble_import.py on the desktop with only a copy of the older app’s dropzones.json.'),el('p','To bring the settings too: in that app choose Manage dropzones, then Export settings. Then run it with that file as well. docs/ai/specs/BURBLE-02.md has the steps.'),atlasSettingsLink('Burble','Burble has no settings until its drop zones are here.'),...(bur.lost?[el('p','Not updated. '+bur.lost),action('Try again',loadBur)]:[]));return}
  const first=!bur.parts,q=bur.parts||=burParts()
  if(first){q.body=el('div','');burBox.replaceChildren(q.tabs,q.body)}
  for(const b of q.tabs.children)b.ariaCurrent=String(b.textContent===bur.view)

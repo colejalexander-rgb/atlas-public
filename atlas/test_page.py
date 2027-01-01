@@ -46,7 +46,7 @@ class Page(ApiCase):
         when = datetime.now().date(); day = lambda back:str(when-timedelta(days=back))
         ledger = {"finance-data":dict(accounts={"a":dict(id="a",name="Everyday",institution="Example Bank",type="depository",subtype="checking",currency="USD",ledger="1200.50",balanceDate=day(1))},
             transactions={"t":dict(id="t",accountId="a",amount="42.10",date=day(0),description="Paper shop",status="posted"),"u":dict(id="u",accountId="a",amount="-9.00",date=day(40),description="Kite refund",status="posted")})}
-        self.ok("owner","ledger/import",records=json.dumps(ledger)); self.ok("owner","ledger/settings",settings=(HERE.parent/"finance/owner.sample.json").read_text(encoding="utf8"))
+        self.ok("owner","ledger/import",records=json.dumps(ledger)); self.ok("owner","ledger/settings",settings=(HERE.parent/"apps/finance/owner.sample.json").read_text(encoding="utf8"))
         self.ok("owner","burble/import",settings=json.dumps(dict(homeLat=12.5,homeLon=-30.25)),places=json.dumps([dict(name="Sample Strip",dzId=900001,lat=12.4,lon=-30.2),dict(name="Sample Faraway",dzId=900002,lat=40.0,lon=-60.0)]),replace=True)
         self.ok("owner","services/sample"); self.ok("owner","services",id="web",name="Old web app"); self.ok("owner","services/web/retire",revision=1,retired=True)
         self.ok("owner","crew",id="builder",name="Builder",duty="Writes the change",part="staff",provider="claude")
