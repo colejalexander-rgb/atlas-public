@@ -130,7 +130,8 @@ def read_asks(text,held):
     return largest,list(gaps)
 
 # ---- Duties and hours
-TRAVEL = re.compile(r"travel\D{0,30}?(\d{1,2}|100)\s*%|(?<!\d)(\d{1,2}|100)\s*%\s*(?:of\s+the\s+time\s+)?travel",re.I)
+TRAVEL = re.compile(r"travel\D{0,30}?(\d{1,2})\s*%|travel(?:\s*:|\s+is|\s+up\s+to)?\s*(100)\s*%|(?<!\d)(\d{1,2})\s*%\s*(?:of\s+the\s+time\s+)?travel"     # 100 only right beside the word,
+                    r"|(?<!\d)(100)\s*%\s*(?:of\s+the\s+time\s+)?travel(?!\s+(?:reimburs|cost|expense|paid|insurance))",re.I)            # or "100% remote" would read as travel
 TRAVELS = re.compile(r"overnight travel|extensive travel|travel required",re.I)
 ON_CALL = re.compile(r"on-call|oncall|after-hours support|24/7",re.I)
 OVERTIME = re.compile(r"overtime|(?<!\d)50\+? hours|weekend(?:\(s\)|s)? (?:required|as needed)",re.I)
@@ -332,7 +333,7 @@ def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None,older=Fals
     steady = STEADY; say("sustainability",f"Starts at {STEADY}")
     def off(points,words): why_not.append(words); say("sustainability",f"−{points}: {words}"); return points
     if found(s["unwanted_duties"]["pattern"],text): steady -= off(DUTY_OFF,s["unwanted_duties"]["why_not"])
-    share = max((int(m[1] or m[2]) for m in TRAVEL.finditer(text)),default=0)
+    share = max((int(next(filter(None,m.groups()))) for m in TRAVEL.finditer(text)),default=0)
     if share>=TRAVEL_SHARE: steady -= off(SHARE_OFF,f"travel up to {share}%")
     elif TRAVELS.search(text): steady -= off(TRAVEL_OFF,"travel required")
     if ON_CALL.search(text): steady -= off(ON_CALL_OFF,"on-call or after-hours support")

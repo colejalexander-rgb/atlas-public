@@ -548,7 +548,7 @@ class Fetching(ApiCase):
         yearly = lambda period,low,high,currency="USD":sources.yearly(low,high,period,currency)
         for period,low,high in (("per-month-salary",5000,6000),("1 MONTH",5000,6000),("monthly",5000,6000),("semi-month-salary",2500,3000),("0.5 MONTH",2500,3000),("per-year-salary",60000,72000),("Annual",60000,72000),("",60000,72000),(None,60000,72000)):
             with self.subTest(period): self.assertEqual((60000,72000),yearly(period,low,high))
-        self.assertEqual([(52000,104000)]*3,[yearly("weekly",1000,2000),yearly("bi-week-salary",2000,4000),yearly("2 WEEK",2000,4000)]); self.assertEqual((65000,None),yearly("per-day-wage",250,None)); self.assertEqual((62400,None),yearly("hourly",30,0))
+        self.assertEqual([(52000,104000)]*3,[yearly("weekly",1000,2000),yearly("bi-week-salary",2000,4000),yearly("2 WEEK",2000,4000)]); self.assertEqual((52000,None),yearly("per-day-wage",200,None)); self.assertEqual((62400,None),yearly("hourly",30,0))
         for odd in (("one-time",500,900),("bi-month-salary",1,2),("per-year-salary",45000,48000,"GBP"),(["x"],"a",{}),("0 MONTH","x",None)): self.assertEqual((None,None),yearly(*odd),odd)
         # Each of these was dropped as "pay tops out at $6,000, below floor", or the like.
         lever = [dict(listed("lever",1),salaryRange=dict(min=5200,max=6000,currency="USD",interval="per-month-salary")),dict(listed("lever",2,title="Seed Packer II"),salaryRange=dict(min=45000,max=48000,currency="GBP",interval="per-year-salary")),

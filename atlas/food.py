@@ -220,10 +220,15 @@ class Trip(Dated):
     rows:Annotated[list[Bought],Field(min_length=1,max_length=food_receipt.MOST_ROWS)]
     again:bool=False
 STOCKED = 7            # days. An older receipt teaches prices, and no longer says what is in the kitchen
+ONE_EACH = re.compile(r"\b(?:cans?|jars?|box(?:es)?|bags?|heads?|bunch(?:es)?)\b",re.I)
+def packed(text,f):
+    """Whether these words name a package of several. A can of what the food list counts by the can is one."""
+    if BOOK.get(f["id"],{}).get("size")==1: text = ONE_EACH.sub("",text)
+    return bool(food_sums.PACKED.search(text))
 def amount_of(size,f,qty=1):
     """(how much, whether the size was assumed)"""
     # "1 pack" of a food that is counted one by one is its usual package, and not one piece.
-    if not size or f["base"]=="each" and food_sums.PACKED.search(size) and food_sums.size(size,"each")==1: return f["size"]*qty,True
+    if not size or f["base"]=="each" and packed(size,f) and food_sums.size(size,"each")==1: return f["size"]*qty,True
     return (food_sums.size(size,f["base"],f["piece"]) or fail(422,f"{f['name']}: type a size such as {food_sums.words(f['size'],f['base'])}"))*qty,False
 @router.post("/trips")
 def add_trip(req:Trip,authorization:str|None=Header(None)):
@@ -303,7 +308,7 @@ def need(line,known):
         if kind: n = food_sums.size(f"{amount} {word}",f["base"],f["piece"]) if kind[0]!="ml" or f["base"]=="ml" else None
         elif f["base"]=="each": n = food_sums.size(amount,"each")
         # "1 loaf of bread" is no single slice. How many it holds is not known, so nothing is claimed.
-        if f["base"]=="each" and f["size"]>1 and food_sums.PACKED.search(word if kind else re.sub(r"\(.*?\)","",text)): n = None
+        if f["base"]=="each" and f["size"]>1 and packed(word if kind else re.sub(r"\(.*?\)","",text),f): n = None
     return dict(foods=[id],amounts=[0 if "to taste" in text.lower() else n],text=text,extra=extra)
 class Recipe(Dated):
     id:Id

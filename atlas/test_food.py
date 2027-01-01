@@ -90,6 +90,10 @@ class Sums(unittest.TestCase):
         for line,amount in (("1 loaf bread",None),("1 pack tortillas",None),("1 package of hot dogs",None),("2 cartons eggs",None),("1 bunch green onions",None),("2 (10 ct) packs tortillas",None),
                             ("4 slices bread",4),("10 ct bag tortillas",10),("1 dozen eggs",12),("2 cloves garlic",2),("3 large eggs",3),("2 cans black beans",2),("1 jar tomato sauce",1),("1 box mac and cheese",1)):
             with self.subTest(line): self.assertEqual([amount],food.need(line,food.BOOK)["amounts"])
+    def test_a_can_is_one_of_what_is_counted_by_the_can(self):
+        beans = dict(food.BOOK["black-beans"],id="black-beans",size=12)      # the owner buys them by the dozen
+        self.assertEqual((1,False),food.amount_of("1 can",beans)); self.assertEqual([2],food.need("2 cans black beans",{"black-beans":beans})["amounts"])
+        self.assertEqual((12,True),food.amount_of("1 pack",beans))
     def test_a_price_is_judged_by_the_owners_own(self):
         self.assertEqual(dict(word="unknown",known=2),food_sums.judge(100,100,self.paid(100,200)))
         for cents,word in ((100,"lowest"),(170,"good"),(200,"usual"),(220,"usual"),(221,"high")):
