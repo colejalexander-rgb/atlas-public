@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 ## What it is for
 
@@ -26,24 +26,28 @@ In your words: "a platform and eventually persistent agent for running various t
 
 ## What is next, in order
 
-1. You look up 20 real items for retail arbitrage, by 31 January 2027. That takes at most 5 hours, and nothing is bought.
-2. Meanwhile Atlas collects surplus auctions, once you add the key.
-3. When retail arbitrage has its answer, the auction test starts on paper.
-4. Other online markets come after that.
+Not decided, and nothing is being built. On 31 December you agreed to two tests on paper, surplus auctions and prediction markets. Then you asked for a way to test many strategies at once first, and put that choice off for later.
+
+1. You decide whether Atlas gets a place to test many strategies at once, on paper.
+2. Then it is clear which test comes first, and whether the 20-item test still happens. Until then you don't have to look anything up.
 
 ## What you decided
 
 | Date | Decision |
 |---|---|
+| 31 Dec 2026 | Testing many strategies at once: you will think about it later |
+| 31 Dec 2026 | Surplus auctions and prediction markets are the two ideas to test on paper, but not before the choice above |
+| 31 Dec 2026 | No sign-up bonuses, and no work that is all your own hours |
+| 31 Dec 2026 | No custom spreadsheets or small apps for others, unless AI manages them |
 | 30 Dec 2026 | It is a platform for many experiments, not one resale test |
-| 30 Dec 2026 | Retail arbitrage goes first, because collecting listings and values is a simple start. Investing, Kalshi and other online markets come later |
+| 30 Dec 2026 | Retail arbitrage goes first, because collecting listings and values is a simple start. The choices of 31 December put this back in question |
 | 30 Dec 2026 | One experiment that needs your time at once, and up to two that don't |
 | 30 Dec 2026 | Atlas may read the government's surplus auctions |
 | 28 Dec 2026 | Hard to automate is fine |
 
 **Always yours:** starting an experiment, spending, opening accounts, publishing, and contacting people.
 
-**Parked by Claude's advice:** selling Grok bots, and Kalshi, whose rules limit collecting its prices. [The reasons for the first ideas](../../ai/apps/IDEAS.md).
+**Parked by Claude's advice:** selling Grok bots. Kalshi's rules limit collecting its prices, so a test of prediction markets needs another source. [The reasons for the first ideas](../../ai/apps/IDEAS.md).
 
 ## What bothers you
 
@@ -53,6 +57,7 @@ In your words: "a platform and eventually persistent agent for running various t
 ## Open questions
 
 - What do you know well enough to spot a wrong answer quickly? The less crowded ideas probably start there.
-- Are the limits of the 20-item test right for you? They are 5 good items, $10 left on each and $25 an hour. Change them before the first item, not after.
+- Do you want the place to test many strategies at once?
+- If the 20-item test goes ahead, are its limits right for you? They are 5 good items, $10 left on each and $25 an hour. Change them before the first item, not after.
 
 For the technical side, see [the rules of every experiment](../../ai/apps/experiments.md).

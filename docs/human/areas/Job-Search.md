@@ -1,6 +1,6 @@
 # Job Search
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 ## What it is for
 
@@ -28,7 +28,7 @@ Both come from [milestone 2](../ROADMAP-STATUS.md#milestones), which you approve
 
 **Built and switched off**
 
-- Drafts for an application, and the weekly look at where the search is going.
+- Drafts for an application, which use the closest resume whose text Atlas has, and the weekly look at where the search is going.
 - The Product Owner, an agent that proposes improvements.
 
 [STATUS.md](../../ai/STATUS.md#job-search) has every feature and what it waits for.
