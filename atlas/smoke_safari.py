@@ -4,7 +4,7 @@ WebKit on Linux is not an iPhone. It shows how Safari lays out and draws the pag
 keyboard, pickers, notch, toolbars or fonts, or Atlas opened from the Home Screen.
 """
 import json, sys, tempfile
-from browser_case import CHECK, LISTS, browser, comes, picture, section, server, sign_in, tab
+from browser_case import CHECK, LISTS, browser, comes, picture, section, server, sign_in, tab, unfold
 from smoke_today import ask, fill, post
 
 # Each section with words that are there once it is drawn and its folds are open.
@@ -38,7 +38,9 @@ with tempfile.TemporaryDirectory() as d, server(d,settings={"ATLAS_LIVE_STATUS":
             if not comes(lambda:phone.evaluate(UNFOLD,[name,words]),True): problems.append(f"{name} {theme}: never shows {words}")
             look(f"{name} {theme}")
         for app,words in APPS.items():
-            section(phone,"Apps",app); phone.locator("#ws-content").get_by_text(words).locator("visible=true").first.wait_for(); phone.evaluate("document.querySelectorAll('#ws-content details').forEach(d=>{d.open=true})"); look(f"{app} {theme}")
+            section(phone,"Apps",app)
+            if app=="Job Search": unfold(phone)      # its next steps are behind one button on a phone (JOB-32)
+            phone.locator("#ws-content").get_by_text(words).locator("visible=true").first.wait_for(); phone.evaluate("document.querySelectorAll('#ws-content details').forEach(d=>{d.open=true})"); look(f"{app} {theme}")
         for view,words in (("Retail arbitrage","Check an item"),("Surplus auctions","Shortlist"),("Settings","What to look for"),("Experiments","New experiment")):
             phone.locator("#income>.tabs").get_by_text(view,exact=True).click(); phone.locator("#income").get_by_text(words).locator("visible=true").first.wait_for(); look(f"{view} {theme}")
         phone.get_by_role("button",name="New experiment").click(); look(f"New experiment {theme}"); phone.get_by_role("button",name="Clear and close").locator("visible=true").click()
