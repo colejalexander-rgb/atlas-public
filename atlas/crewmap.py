@@ -18,13 +18,15 @@ def messages(c,since):
     def say(at,order,sender,to,kind,task,title,number,text,provider=None):
         if at is not None and at>=since: found.append((at,task,number,order,dict(id=f"{task}/{number}/{kind}",at_epoch=at,sender=sender,receiver=to,kind=kind,task=task,title=title,attempt=number,provider=provider,text=text)))
     rows = c.execute("""SELECT a.task,t.title,a.number,a.agent,a.provider,a.outcome,a.evidence,a.recorded_at,a.duration_ms,r.verdict,r.evidence,r.epoch,r.agent,
-        t.status,t.accepted_at,(SELECT max(number) FROM attempts WHERE task=a.task) FROM attempts a JOIN tasks t ON t.id=a.task
-        LEFT JOIN task_reviews r ON r.task=a.task AND r.number=a.number WHERE a.agent IS NOT NULL AND (a.recorded_at>=? OR r.epoch>=? OR t.accepted_at>=? OR a.recorded_at+coalesce(a.duration_ms,0)/1000.0>=?)""",(since,)*4)
-    for task,title,n,agent,provider,outcome,said,began,took,verdict,why,reviewed,checker,status,accepted,last in rows:
+        t.status,t.accepted_at,b.text,b.at,(SELECT max(number) FROM attempts WHERE task=a.task) FROM attempts a JOIN tasks t ON t.id=a.task
+        LEFT JOIN task_reviews r ON r.task=a.task AND r.number=a.number LEFT JOIN task_returns b ON b.task=a.task AND b.number=a.number
+        WHERE a.agent IS NOT NULL AND (a.recorded_at>=? OR r.epoch>=? OR b.at>=? OR t.accepted_at>=? OR a.recorded_at+coalesce(a.duration_ms,0)/1000.0>=?)""",(since,)*5)
+    for task,title,n,agent,provider,outcome,said,began,took,verdict,why,reviewed,checker,status,accepted,words,returned,last in rows:
         checker = checker or OTHER
         say(began,0,ATLAS,agent,"job",task,title,n,title if n==1 else f"{title} (try {n})",provider)
         if outcome in RESULT: say(None if None in (began,took) else began+took/1000,1,agent,checker if verdict else ATLAS,RESULT[outcome],task,title,n,said,provider)
         if verdict: say(reviewed,2,checker,agent if verdict=="changes" else OWNER,verdict,task,title,n,why)
+        if words: say(returned,3,OWNER,agent,"changes",task,title,n,words)      # sent back (LINE-02). A review that asked for changes leaves nothing to send back, so the two never meet
         if status=="accepted" and n==last: say(accepted,3,OWNER,agent,"accepted",task,title,n,"Accepted")
     found.sort(key=lambda m:m[:4])
     return [m[4] for m in found]
