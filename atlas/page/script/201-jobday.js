@@ -31,10 +31,10 @@ async function moreJobs(){
 const jobEnd=lost=>{const d=jobs.data;if(d)jobs.end?.tell(d.picks.length,d.waiting,jobs.more,lost)}
 // What the page is drawn from.
 const jobsNow=()=>JSON.stringify([jobs.data,jobs.lost,jobs.view,jobs.part,jobs.later,jobs.shown,jobs.why,jobs.told,jobs.busy,seek.data?.on,jobFetched()?.textContent,owning.data?.owner?.waiting,owning.data?.owner?.career])
-// The job after this one in the list that was not put off. When it is not read yet, jobs.at says where it will stand, and the next reading shows it.
-function jobAfter(id,leaves){
+// The job after this one in the list that was not put off. When it is not read yet, jobs.at keeps what was there, and the next reading shows the first that was not, unless the owner opened another meanwhile.
+function jobAfter(id){
  const l=jobs.data?.picks||[],i=l.findIndex(p=>p.id===id),on=p=>!jobs.later.includes(p.id),next=l.slice(i+1).find(on);jobs.at=null
- if(!next&&i>=0&&l.length<jobs.data.waiting){jobs.at=l.length-(leaves?1:0);return id}
+ if(!next&&i>=0&&l.length<jobs.data.waiting){jobs.at={id,there:new Set(l.map(p=>p.id))};return id}
  return (next||l.slice(0,Math.max(0,i)).find(on))?.id||''
 }
 // own is the reading that a press waits for. It ends the press, and any other reading leaves it alone.
@@ -50,11 +50,11 @@ async function loadJobs(own){
   if(!Array.isArray(d.picks))throw Error('Atlas sent nothing to show.')
   // The first postings came in while the list was open. It stays open.
   if(jobs.data&&!jobs.data.held&&d.held&&!['settings','add','apply'].includes(jobs.view))jobs.view='all'
-  if(jobs.at!=null&&d.picks[jobs.at])jobShows(d.picks[jobs.at].id)
+  if(jobs.at){const a=jobs.at,next=jobs.shown===a.id&&d.picks.find(p=>!a.there.has(p.id)&&!jobs.later.includes(p.id));jobs.at=null;if(next)jobShows(next.id)}
   jobs.data=d;jobs.lost='';jobs.read=new Date().toLocaleTimeString()}
  catch(e){if(old())return;jobs.lost=e.message}
  if(own)jobs.busy=false
- jobs.at=null;drawJobs();loadLooks();if(jobs.view==='apply'){loadApply();loadDraft()}if(jobs.view==='applied')loadResults()
+ drawJobs();loadLooks();if(jobs.view==='apply'){loadApply();loadDraft()}if(jobs.view==='applied')loadResults()
  if(jobs.moved){jobs.moved=false;if(pickSeen()&&hunt.shown&&tab==='Apps')jobNext()}
 }
 // Drawn again only when it says something new, so that the keyboard and an open text stay where they are.
@@ -62,7 +62,7 @@ function drawJobs(fresh){
  const d=jobs.data,empty=d&&!d.held
  if(empty&&!['settings','add','apply'].includes(jobs.view))jobs.view='all'
  allJobs.hidden=jobs.view!=='all'
- if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p)jobShows(p.id)}
+ if(['today','decide'].includes(jobs.view)){const p=jobQueue()[0];if(p){if(jobs.at&&jobs.at.id===jobs.shown)jobs.at.id=p.id;jobShows(p.id)}}
  if(jobs.view!=='settings')setting.part=''      // opened again, its part reads again
  const now=jobsNow();if(now===jobs.drawn&&!fresh)return;jobs.drawn=now
  const held=jobDay.contains?.(document.activeElement)&&document.activeElement,key=held&&held.key
@@ -133,7 +133,7 @@ function jobRing(rank,fresh){
  const i=el('i',String(Math.round(rank))),g=drawing('svg',{viewBox:'0 0 40 40'}),c=(cls,more={})=>drawing('circle',{cx:20,cy:20,r:17,class:cls,...more});i.className='jobring'+(fresh?' new':'')
  g.setAttribute('aria-hidden','true');g.append(c('all'),c('part',{pathLength:100,'stroke-dasharray':Math.max(0,Math.min(100,rank))+' 100'}));i.append(g);i.title='Rating '+Math.round(rank)+' of 100';return i
 }
-function pickJob(id){if(jobs.view==='today')leaveSpot(id);jobs.later=jobs.later.filter(i=>i!==id);jobShows(id);jobs.told={};turnJobs('decide');jobs.fresh=Date.now();jobNext()}
+function pickJob(id){if(jobs.view==='today')leaveSpot(id);jobs.at=null;jobs.later=jobs.later.filter(i=>i!==id);jobShows(id);jobs.told={};turnJobs('decide');jobs.fresh=Date.now();jobNext()}
 const jobSeen=n=>n&&n.offsetParent!==null?n:null
 // The pick on the screen: beside the list where there is room, and in its place on a narrow page.
 const pickSeen=()=>jobSeen(jobDay.querySelector?.('.jobpick'))
@@ -205,7 +205,7 @@ const hasKeys=()=>single&&(globalThis.matchMedia?.('(pointer:fine)').matches??fa
 const jobPresses=p=>[['Save','S',()=>doJob(p,{status:'shortlisted'},'“'+clipped(p.title)+'” is saved.')],
  ['I applied','A',()=>doJob(p,{status:'applied',next_action:'Follow up',next_action_at:inWeek()},'“'+clipped(p.title)+'” is marked as applied. Your next step is to follow up on '+dayOf(inWeek()+'T12:00')+'.')],
  ['Not interested','X',()=>{if(jobEarly())return;jobs.why=jobs.why?'':p.id;drawJobs();[...jobDay.querySelectorAll('button')].find(b=>b.key===(jobs.why?'why experience':'do X'))?.focus({preventScroll:true});if(jobs.why)jobDay.querySelector('.jobwhy').scrollIntoView({block:'nearest'})}],
- ['Later','L',()=>{if(jobEarly())return;jobs.later=[...jobs.later.filter(i=>i!==p.id),p.id];const next=jobAfter(p.id);jobShows(next);if(jobs.at!=null){jobs.size=jobs.at+25;jobs.moved=true;loadJobs()}jobs.view='decide';jobs.why='';jobs.told={text:jobs.data.waiting>1?'“'+clipped(p.title)+'” comes back after the others.':'This is the only pick that is left.'};drawJobs();jobNext()}]]
+ ['Later','L',()=>{if(jobEarly())return;jobs.later=[...jobs.later.filter(i=>i!==p.id),p.id];const next=jobAfter(p.id);jobShows(next);if(jobs.at){jobs.size=jobs.data.picks.length+25;jobs.moved=true;loadJobs()}jobs.view='decide';jobs.why='';jobs.told={text:jobs.data.waiting>1?'“'+clipped(p.title)+'” comes back after the others.':'This is the only pick that is left.'};drawJobs();jobNext()}]]
 const jobNo=(p,reasons)=>doJob(p,{status:'passed',reasons,day:today()},'“'+clipped(p.title)+'” is out.'+(reasons.length?' Reason: '+REFUSED[reasons[0]]+'.':''))
 const jobNext=()=>{(jobs.view==='today'&&pickSeen()?jobDay.querySelector('.picktitle'):jobTop())?.focus({preventScroll:true})
  const row=jobSeen([...jobDay.querySelectorAll('.jobline-pick')].find(b=>b.ariaCurrent==='true'));jobAhead()
@@ -238,7 +238,7 @@ async function settleJob(){
  if(s.draft)delete applying.own?.get(s.id)?.[s.draft]      // the next note of this kind starts from the wording again
  jobs.why='';jobs.later=jobs.later.filter(i=>i!==s.id)
  if(s.undo)jobShows(s.id)
- else{if(jobs.shown===s.id)jobShows(jobAfter(s.id,true));if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
+ else{if(jobs.shown===s.id)jobShows(jobAfter(s.id));if(jobs.data)jobs.data={...jobs.data,picks:jobs.data.picks.filter(p=>p.id!==s.id)}}
  jobs.moved=true
 }
 // Every part of the press has to be there: another change can have the same stage and the same next step.

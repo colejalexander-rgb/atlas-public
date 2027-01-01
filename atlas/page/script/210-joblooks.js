@@ -41,7 +41,7 @@ function lookWords(k,d){
 function lookBox(){
  if(!look.box){
   const q=look,tiles=q.tiles=el('div',''),list=q.list=el('div','');q.box=el('div','');q.box.className='joblooks';tiles.className='looktiles';tiles.role='group';tiles.ariaLabel='What Atlas looks for';list.className='day-card lookrules';list.id='lookrules';q.box.append(tiles,list)
-  drawLooks();if(!q.data)loadLooks()
+  drawLooks()
  }
  return look.box
 }

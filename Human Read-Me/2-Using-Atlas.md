@@ -1,6 +1,6 @@
 # Using Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 This page says how to open Atlas and what each part of it does. Pictures show made-up data.
 

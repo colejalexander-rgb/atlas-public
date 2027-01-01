@@ -1,6 +1,6 @@
 # Desktop and phone rehearsal
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 The order of work is in [HOME.md](HOME.md). Sections 1 to 7 have the detail for its steps. Sections 8 to 14 each switch on one more thing. The Linux commands keep a move to another computer possible.
 
