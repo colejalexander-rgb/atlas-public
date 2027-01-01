@@ -1,24 +1,24 @@
-# Where each fact comes from, and a Today that starts with a job on a phone
+# Where each fact comes from, and a job and a due follow-up on a phone
 
 *Last edited 1 January 2027.*
 
 *State: development. Waits for the independent review and the update.*
 
-## JOB-32 v1
+## JOB-32 v2
 
-1 January 2027. Follows [JOB-13](JOB-13.md), [JOB-14](JOB-14.md), [JOB-27](JOB-27.md) and [JOB-30](JOB-30.md). Refines G2.
+1 January 2027. Follows [JOB-13](JOB-13.md), [JOB-14](JOB-14.md), [JOB-23](JOB-23.md), [JOB-27](JOB-27.md) and [JOB-30](JOB-30.md). Refines G2. v2 takes the layout of Today from the phone changes made alongside (pull request 199): its folded next steps, its **Search rules and results** and its **Saved** button stay as they are, and replace the two-line bar of v1.
 
-**Outcome.** The owner sees where pay, drive and years come from, opens the jobs behind each count, reaches the first job on a phone without scrolling, and copies a due follow-up in one press.
+**Outcome.** The owner sees where pay, drive and years come from, opens the jobs behind each count, sees the first job and a due follow-up on a phone without scrolling, and copies a due follow-up in one press.
 
-**Starting point.** Code: 39d6931. The counts at the top of Today are only numbers. "Left out" already opens its reasons. The page of an application already writes the follow-up note and copies it.
+**Starting point.** Code: main at 1baa499 with pull request 199 at 3a171b3. The counts at the top of Today are only numbers. "Left out" already opens its reasons. The page of an application already writes the follow-up note and copies it.
 
 **Affected files.** atlas/job_day.py, atlas/job_search.py, atlas/job_list.py, the pages of Today, All jobs and an application, their tests and browser checks, the guides.
 
-**Exclusions.** No score, filter, limit, setting or decision changes. No Saved list. Nothing is sent. No new table, column, route, outside request or AI.
+**Exclusions.** No score, filter, limit, setting or decision changes. No change to how a job is saved, decided or compared. Nothing is sent. No new table, column, route, outside request or AI.
 
 1. SHOW-1. The open job says whether its pay is the job site's own pay field, was read from the posting's text, was read there by the older app's AI, or was entered with a job the owner added. It names the town on the owner's list that the drive was taken from, and quotes the words of the posting that the years asked for were read from. What is not known for sure is not said.
-2. SHOW-2. Each count at the top of Today opens the jobs behind it: held opens All jobs with weak matches shown and no filter, worth a look the list of Today with what the limits and earlier answers left out under it, applied, answered and offers the applications that count, with one press to see them all again.
-3. SHOW-3. On a narrow screen the counts, the limits and what to do next are one button of one or two lines that opens and closes them. At 390 by 844 pixels the first job of the list is on the screen without scrolling. Something due is said on the button, in the warning color when it is late. A wide screen looks as before.
+2. SHOW-2. Each count under **Search rules and results** on Today, and at the top of Applied, opens the jobs behind it: held opens All jobs with weak matches shown and no filter, also after **Saved**, worth a look the list of Today with what the limits and earlier answers left out under it, applied, answered and offers the applications that count, with one press to see them all again.
+3. SHOW-3. At 390 by 844 pixels, with settings saved, the first job of the list and a due follow-up with its button are on the screen above the bottom bar, without a press. For that the tabs take one row, the names of the three lists are read out and not drawn, and the button stands beside its step. A dated follow-up that is due is never folded under the further steps. A reminder that a posting went quiet may be. A wide screen changes only by what SHOW-1, 2 and 4 add.
 4. SHOW-4. A follow-up that is due in "What to do next" has a button "Copy the note", which copies the wording of the application's page with the same fill-ins, and what the owner typed there. Nothing is sent and nothing is changed.
 
 **Checks.** atlas/test_job_day.py and test_job_search.py, atlas/smoke_jobshow.py with pictures. All with made-up records.
