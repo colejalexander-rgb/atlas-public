@@ -26,17 +26,17 @@ In your words: "a platform and eventually persistent agent for running various t
 
 ## What is next, in order
 
-Not decided, and nothing is being built. On 31 December you agreed to two tests on paper, surplus auctions and prediction markets. Then you asked for a way to test many strategies at once first, and put that choice off for later.
+You approved building the first version of a lab that tests many strategies on past and paper data. It is switched off and uses no real money.
 
-1. You decide whether Atlas gets a place to test many strategies at once, on paper.
-2. Then it is clear which test comes first, and whether the 20-item test still happens. Until then you don't have to look anything up.
+1. The first version of the lab is built.
+2. Then it is clear which test runs first, and whether the 20-item test still happens. Until then you don't have to look anything up.
 
 ## What you decided
 
 | Date | Decision |
 |---|---|
-| 31 Dec 2026 | Testing many strategies at once: you will think about it later |
-| 31 Dec 2026 | Surplus auctions and prediction markets are the two ideas to test on paper, but not before the choice above |
+| 1 Jan 2027 | Build the first version of a lab that tests many strategies, switched off, with no real money |
+| 31 Dec 2026 | Surplus auctions and prediction markets are the two ideas to test on paper, but first the way to test many strategies at once |
 | 31 Dec 2026 | No sign-up bonuses, and no work that is all your own hours |
 | 31 Dec 2026 | No custom spreadsheets or small apps for others, unless AI manages them |
 | 30 Dec 2026 | It is a platform for many experiments, not one resale test |
@@ -57,7 +57,6 @@ Not decided, and nothing is being built. On 31 December you agreed to two tests 
 ## Open questions
 
 - What do you know well enough to spot a wrong answer quickly? The less crowded ideas probably start there.
-- Do you want the place to test many strategies at once?
 - If the 20-item test goes ahead, are its limits right for you? They are 5 good items, $10 left on each and $25 an hour. Change them before the first item, not after.
 
 For the technical side, see [the rules of every experiment](../../ai/apps/experiments.md).
