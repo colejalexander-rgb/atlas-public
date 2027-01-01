@@ -1,5 +1,5 @@
 // Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
-const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:''}
+const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:''}
 finBox.id='fin'
 // Overview and Settings (FRAME-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
 const finTabs=el('div',''),finSet=el('div',''),finSetRows=el('div',''),bankLine=el('div','')
@@ -43,7 +43,7 @@ async function loadFin(){
  if(d.records&&!drawn){finBox.replaceChildren(el('p','Working out the figures…'));await new Promise(r=>setTimeout(r,30));if(old())return}
  drawFin();drawFinTabs();showTag()
 }
-function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:''});fin.folds.clear();fin.openers.clear();forgetBank()}
+function forgetFin(){fin.asked++;FinanceFigures.parts.forget();finBox.replaceChildren();finTabs.replaceChildren();finSet.replaceChildren();finSetRows.replaceChildren();Object.assign(fin,{shown:false,view:'Overview',data:null,files:null,work:null,lost:'',day:'',read:'',note:null,copy:null,fields:null,keep:false,form:null,shut:null,said:'',busy:false,rows:0,told:null,redraw:null,span:30,at:null,bars:30,barAt:null,extra:'',income:''});fin.folds.clear();fin.openers.clear();forgetBank()}
 // Coming back to it: newer records come in, and what is typed in the search stays.
 function againFin(){fin.keep=true;loadBank();return loadFin()}
 // Ages count from today, so an open page is worked out again on a new day.
@@ -78,7 +78,7 @@ function finSilent(a){
 }
 function finDays(kept,span,now,old){
  const h=AtlasHistory.over(kept,span,now),of=c=>usd(c),between=g=>g.days===1?dayText(g.from):dayText(g.from)+' to '+dayText(g.to)
- const source='Each day keeps the last balance read from the bank. An account the bank did not answer for counts at its last known balance. Older days can come from the copy of the older app. Loans are not in it.'
+ const source='Each day keeps the last balance read from the bank, or typed by you for an account that the bank does not send. An account the bank did not answer for counts at its last known balance. Older days can come from the copy of the older app. Loans are not in it.'
  if(!h.latest)return [el('p',kept.length?'No balance was kept in these '+span+' days. The last one is from '+dayText(kept.at(-1)[0])+'.':'No daily balance is kept yet. The next bank update keeps the first.'),el('p',source)]
  const big=el('strong',of(h.latest.cents)),age=daysOld(h.latest.day);big.className='big'
  const moved=h.change===null?'Only one day is kept in this time, so no change is known':(h.change<0?'Down ':h.change>0?'Up ':'No change, ')+(h.change?of(Math.abs(h.change))+' ':'')+'from '+dayText(h.opening.day)+' to '+dayText(h.latest.day)
@@ -137,7 +137,7 @@ function drawFin(){
 }
 // What the owner changes (FIN-07). Each form is where the thing is shown. One is open at a time, and fin.form keeps what was typed in it,
 // so that a redraw loses neither. Atlas stores every change the way the older app does, and can undo it.
-const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan',travel:'how hotels and flights count'}
+const EDITED={transaction:'a transaction',rule:'a rule',budget:'the budget',income:'the monthly income',commitment:'a commitment',bill:'a bill',dismiss:'what counts as a bill',account:'an account',loan:'a loan',travel:'how hotels and flights count',balance:'a balance',retirement:'the retirement balance'}
 const COUNTS=[['expense','Spending'],['income','Income'],['reimbursable','Work expense, not spending'],['reimbursement_received','Work repayment'],['debt_payment','Card or loan payment, not spending'],['transfer','Transfer, not spending'],['unresolved_credit','Unclassified card credit'],['ignore','Ignore it']]
 const finValue=v=>Number(String(v??'').replace(/[$,\s]/g,''))||0,finShown=v=>finValue(v)?finValue(v).toFixed(2):''
 const finOwn=name=>fin.files?.['analysis-settings']?.[name]
@@ -300,6 +300,32 @@ function finTypeForm(data,id,name,subtype,waiting){
   }}
  })
 }
+// An amount and the day it was true (FIN-16). A new amount is of today unless the owner says otherwise.
+function finBalanceForm(key,text,label,{title,was,asOf,below,hint,change,done}){
+ const parts=FinanceFigures.parts,today=parts.localIsoDate(new Date())
+ return finEdit(key,text,label,({field,draft})=>{
+  const n=field('balance',title,was),day=field('asOf','Day of this balance',String(asOf||(was?'':today)).slice(0,10),null,'date'),typed=n.oninput;n.inputMode=below?'text':'decimal';day.max=today
+  n.oninput=e=>{typed(e);if(draft.asOf===undefined&&day.value!==today)day.value=draft.asOf=today}
+  return {after:[el('p',hint)],read(){
+   const given=finNeed(n,'Balance'),minus=below&&/^[-\u2212]/.test(given),cents=finCents({value:minus?given.slice(1):given,focus:()=>n.focus()},'Balance')
+   if(!/\d/.test(given)||cents>1e9){n.focus();throw Error(cents>1e9?'Balance: enter at most 10,000,000.':'Balance: enter an amount such as 12.50.')}
+   if(!parts.isRealDay(finNeed(day,'Day of this balance'))||day.value>today){day.focus();throw Error('Day of this balance: enter a day that is not in the future.')}
+   return [{...change,cents:minus?0-cents:cents,asOf:day.value},'Saved. '+done]
+  }}
+ })
+}
+const finMoney=v=>FinanceFigures.parts.isAmount(v)?FinanceFigures.parts.toNumber(v).toFixed(2):''
+// Only for an account that statements filled. The bank's next sync would take back a balance typed for one it feeds.
+function finTyped(a,name){
+ const card=a.subtype==='credit_card',held=finMoney(a.ledger),credit=card&&Number(held)>0
+ return finBalanceForm('v'+a.id,'Change the balance','Change the balance of '+name,{title:card?'Owed, $':'Balance, $',was:credit?'':card?held.replace('-',''):held,asOf:a.balanceAt||a.balanceDate,below:!card,change:{op:'balance',id:a.id},done:'The balance of “'+clipped(name)+'” was changed.',
+  hint:(credit?'This card holds a credit of '+dollars(Number(held))+', which Atlas counts as owed. Type 0 if nothing is owed. ':'')+'The bank does not send this balance, so it stays as you type it until you change it again.'})
+}
+function finRetirement(){
+ const own={...fin.work.own?.profile,...finOwn('profile')},each=String(own.employerMatch||'').trim()?finValue(own.retirementPerPaycheck):0,has=!!own.retirementAsOf||!!finValue(own.retirementBalance)
+ return finBalanceForm('retirement',has?'Change the retirement balance':'Add a retirement balance','',{title:'Retirement balance, $',was:has?finMoney(own.retirementBalance):'',asOf:own.retirementAsOf,change:{op:'retirement'},done:'The retirement balance was '+(has?'changed.':'added.'),
+  hint:each?'Atlas adds '+dollars(each)+' for each paycheck after that day.':'Nothing is added for the paychecks after that day, because the private settings lack an amount for each or the text that finds them.'})
+}
 // What is said about where the records come from follows the bank connection.
 function finCopy(){
  if(!fin.copy)return
@@ -349,7 +375,26 @@ const finPlanSpan=s=>s.runsOutOn===null?'More than 24 months':s.daysLeft===0?'No
 function finPlanRunway(v){
  const s=v.scenarios
  return [finPlanBig(finPlanSpan(s.asIs)),facts([['As it is',finPlanSpan(s.asIs)],['After planned cancellations',finPlanSpan(s.afterCuts)],['Bills and loans only',finPlanSpan(s.essentials)]]),
-  el('p','Starts from '+dollars(v.freeCash)+' of cash less cards. Each month '+dollars(v.spending)+' goes out and '+dollars(v.monthlyIncome)+' comes in.')]
+  el('p','Starts from '+dollars(v.freeCash)+' of cash less cards. Each month '+dollars(v.spending)+' goes out and '+dollars(v.monthlyIncome)+' comes in.'),finTryIncome(v)]
+}
+// What is typed here stays on the page, like the larger loan payment, and goes when the owner signs out (FIN-16).
+function finTryIncome(v){
+ const box=el('div',''),l=el('label','If this came in each month, $'),n=el('input',''),out=el('div','');box.className='extra';n.type='text';n.className='field';n.inputMode='decimal';n.autocomplete='off';n.spellcheck=false;n.maxLength=14;n.value=fin.income;out.role='status'
+ const change=(a,b)=>{
+  if(a.runsOutOn===b.runsOutOn)return 'no change'
+  if(!a.runsOutOn)return 'instead of '+dayText(b.runsOutOn)
+  if(!b.runsOutOn)return 'instead of more than 24 months'
+  const days=a.daysLeft-b.daysLeft;return many(Math.abs(days),'day')+(days>0?' longer':' shorter')
+ }
+ const show=()=>{
+  const typed=String(n.value??'').replace(/[$,\s]/g,'');fin.income=n.value
+  if(!typed)return out.replaceChildren(el('p','Type a monthly income to see how long the cash would last with it.'))
+  if(!/^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(typed))return out.replaceChildren(el('p','Enter an amount such as 2500.00, or 0.'))
+  const s=FinancePlan.parts.runwayWith(v,Number(typed)),line=(name,key)=>item(name,finPlanSpan(s[key]),change(s[key],v.scenarios[key]))
+  out.replaceChildren(el('p','With '+dollars(Number(typed))+' a month instead of '+dollars(v.monthlyIncome)+', from today on:'),line('As it is','asIs'),line('After planned cancellations','afterCuts'),line('Bills and loans only','essentials'))
+ }
+ n.oninput=show;l.append(n);box.append(el('h4','Another income'),l,out,el('p','Only this page works it out. What you type is not kept or sent, and your saved income stays.'));show()
+ return box
 }
 function finPlanBills(v,day){
  const total=v.due.reduce((sum,b)=>sum+Math.round(b.amount*100),0)/100,rest=el('details','')
@@ -376,7 +421,7 @@ function finWorth(f){
  const days=a?[...a.rows.cash,...a.rows.card].map(r=>r.asOf).filter(Boolean).sort():[]
  return finCard('Net worth',big,el('p',days.length?'From balances of '+(days[0]===days.at(-1)?dayText(days[0]):dayText(days[0])+' to '+dayText(days.at(-1)))+'.':'No balance has a date.'),...finOld(a),
   facts([['Cash',dollars(a?.cash)],['Owed on cards',dollars(a?.cardDebt)],['Owed on loans',dollars(f.loans.value?.total)],...(w?.retirement?[['Retirement, estimated',dollars(w.retirement.estimate)]]:[])]),
-  ...(!w&&a?[el('p','Cash less cards is '+dollars(a.position)+'.')]:[]),...finWhy(f.netWorth))
+  ...(!w&&a?[el('p','Cash less cards is '+dollars(a.position)+'.')]:[]),...finWhy(f.netWorth),finRetirement())
 }
 // A balance that only a statement brings can be months old beside live ones, so how much of the total that is stands in the open.
 function finOld(a){
@@ -407,7 +452,7 @@ function finSpending(f,newest){
 }
 function finAccounts(f,data){
  const a=f.accounts.value,out=[]
- const line=r=>{const box=finItem(r.name,dollars(r.amount),[r.institution,r.asOf?'balance of '+dayText(r.asOf)+', '+oldText(r.asOf):'no date for this balance',r.delayed&&'reports once a month',data.accounts[r.id]?.closed&&'closed']);box.append(finTypeForm(data,r.id,flat(r.name),data.accounts[r.id]?.subtype,false));return box}
+ const line=r=>{const box=finItem(r.name,dollars(r.amount),[r.institution,r.asOf?'balance of '+dayText(r.asOf)+', '+oldText(r.asOf):'no date for this balance',r.delayed&&'reports once a month',data.accounts[r.id]?.closed&&'closed']);box.append(finTypeForm(data,r.id,flat(r.name),data.accounts[r.id]?.subtype,false),...(r.group!=='excluded'&&data.accounts[r.id]?.source==='statements'?[finTyped(data.accounts[r.id],flat(r.name))]:[]));return box}
  if(a)for(const [title,rows] of [['Cash',a.rows.cash],['Cards, owed',a.rows.card],['Not counted',a.rows.excluded]])if(rows.length)out.push(el('h4',title),...rows.map(line))
  const waiting=Object.values(data.unsupportedAccounts||{}).filter(w=>!data.accounts[w.id])   // one that is in the records has its button above
  if(waiting.length)out.push(el('h4','Waiting for a type'),...waiting.map(w=>{const name=flat(w.name||'Account'),box=finItem(name,finOwn('accountTypeOverrides')?.[w.id]?'type chosen':'not counted',[w.institution]);box.append(finTypeForm(data,w.id,name,'',true));return box}))
