@@ -13,7 +13,7 @@ ENDING = 40                                                 # seconds that what 
 HERE,THERE = ("127.0.0.1",int(os.environ.get("ATLAS_AGENTS_PORT","8000"))),("atlas",8000)
 
 def say(text): print(text,flush=True)
-def docker(*args,seconds=120):
+def docker(*args,seconds=60):
     try: r = subprocess.run(["docker",*args],capture_output=True,text=True,errors="replace",stdin=subprocess.DEVNULL,timeout=seconds)
     except (OSError,subprocess.TimeoutExpired) as e: raise RuntimeError(f"Docker did not answer: {type(e).__name__}") from None
     if r.returncode: raise RuntimeError(f"Docker said no: {r.stderr.strip()[-200:]}")

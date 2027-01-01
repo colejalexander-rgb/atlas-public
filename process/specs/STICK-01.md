@@ -20,7 +20,7 @@
 - A worker asks Atlas as often as before, so a stop, a drain or a lost lease is noticed as fast. Atlas writes the new end of a lease only when a third of its length is used up. A lease never gets longer than asked for or than the job's own limit.
 - Atlas's log leaves out the good answers to the questions that are asked all day: its health, the overview, the state of the workers, a sign of life and what an advisor, an owner or a draft has next. Each line made the disk write. A refusal or a fault is still written, and so is everything else.
 - The loop's leases are two minutes long instead of one, so that Atlas may be away as long as before. A worker that died is noticed up to a minute later.
-- Docker gets two minutes for a step instead of half a minute.
+- Docker gets two minutes to start a sandbox or the gateway instead of half a minute.
 - On Linux the setup also names `compose.agents-memory.yaml`, which keeps the folders of running jobs in memory. The container may then take 1.2 GB. On Windows nothing is named, as its memory is scarcer and its disk is good.
 
 **What happens to a job in progress at the update.** It ends with its container as at every update that makes it new, and its next try starts afresh. Results that were handed in stay.
