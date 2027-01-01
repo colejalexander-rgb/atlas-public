@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for its page, for the builders to be given the notes, and for its review.*
+*State: off. Waits for the builders to be given the notes, their first statements, and its review.*
 
 ## NOTES-01 v1
 
@@ -20,7 +20,7 @@
 - A Product Owner's notes hold nothing private. A statement that matches the owner's private words or looks like a secret is refused, and without a list of words nothing of the notes is handed to anyone.
 - Only the owner writes, in this version. A restored copy keeps the notes, as nothing acts on them.
 
-**Affected files.** New: atlas/app_notes.py, its tests, and later one page part. Changed: atlas/app.py, atlas/recovery.py, and later atlas/agents.py.
+**Affected files.** New: atlas/app_notes.py, its tests, and atlas/page/script/127-appnotes.js, its style and atlas/smoke_appnotes.py. Changed: atlas/app.py, atlas/recovery.py, three lines of the page that load and forget it, and later atlas/agents.py.
 
 **Exclusions.** A personal agent's notes, which may hold private facts and stay apart. The Documentation agent and any writing by an agent. Reading limits for each role. No agent is switched on and nothing is sent anywhere.
 
@@ -29,5 +29,6 @@
 3. NOTE-3. A private word or a secret is refused, without a list nothing is handed on, and a newer list holds back what it matches. Test: atlas/test_app_notes.py.
 4. NOTE-4. The room for one app is kept, also when a statement is brought back. Test: atlas/test_app_notes.py.
 5. NOTE-5. A change keeps the earlier words, a stale page writes nothing, deleting removes the history too, and only the owner writes. Test: atlas/test_app_notes.py.
+6. NOTE-6. On the Agents page the owner reads, adds, changes, checks, sets aside and deletes statements for each app. Text is shown as text, typing survives a refresh, and it fits a 320 pixel screen. Test: atlas/smoke_appnotes.py.
 
 **Rollback target.** Revert the implementation commits. The two new tables stay unused.
