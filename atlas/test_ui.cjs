@@ -250,6 +250,7 @@ async function test(){
  ctx.fetch=plain
  const before=asked.length
  burbleChecks()
+ fuelChecks()
  finPlanChecks()
  // GIG-01: the forecast comparison also runs on the page alone.
  const shift=vm.runInNewContext('forecastForm()',ctx),labels6=shift.children.find(n=>n.className==='fields').children,typed=labels6.map(n=>n.children[0])
@@ -462,6 +463,12 @@ function finPlanChecks(){
  // Without records there is nothing to work out.
  ;({cards,text}=draw(null));has(text,'No finance records are in Atlas yet');assert.deepEqual(Object.keys(cards),[])
  vm.runInNewContext('forgetFin()',ctx)
+}
+// FUEL-10: an old reading still knows the reset, but not whether the week lasts until then.
+function fuelChecks(){
+ const g={provider:'claude',enabled:true,may_start:false,why:'The last allowance reading is more than an hour old',kept_pct:null,usable_pct:null,job_counts_as_pct:5,job_pct:null,owner_pct_per_day:3,pace_pct_per_day:3,left_at_reset_pct:null,runs_out_at_epoch:null,opens_at_epoch:null,resets_at_epoch:2e9}
+ const said=more=>Object.fromEntries(vm.runInNewContext('fuelFigures(given,70)',Object.assign(ctx,{given:{...g,...more}})).at(-1).children.map(p=>p.children.map(x=>x.textContent)))
+ assert.equal(said()['Week resets'],new Date(2e12).toLocaleString());assert.equal(said()["At this week's pace"],'unknown');assert.equal(said({kept_pct:40,usable_pct:20})["At this week's pace"],'lasts until the reset')
 }
 // BURBLE-03: which drop zones are listed, in what order and in what words. The weather is made up and nothing is asked.
 function burbleChecks(){
