@@ -359,6 +359,20 @@ class Fetching(ApiCase):
         with patch.object(sources,"MOST_SOURCE",2): last = self.fetch()
         said = self.by(last); self.assertEqual((True,1,1),tuple(said["Sampleville Parks (workday)"][k] for k in ("ok","added","waiting")))
         self.assertEqual({"needs more requests than one run allows"},{r["why"] for r in said.values()}); self.assertFalse([r for n,r in said.items() if "smartrecruiters" in n][0]["ok"])
+    def test_a_slow_site_holds_up_only_itself(self):
+        """FETCH-16. Each answer of the slow one takes five minutes."""
+        def says(url):
+            if url.host=="api.smartrecruiters.com": self.pace.now += 300
+        self.ready(only("smartrecruiters","greenhouse","workday")); self.sites.has["smartrecruiters"] = [1,dict(n=2,title="Seed Packer II"),dict(n=3,title="Seed Packer III")]; self.sites.says = says
+        slow = lambda last:next(r for r in last["sources"] if "smartrecruiters" in r["name"])
+        last = self.fetch(); self.assertTrue(all(r["ok"] for r in last["sources"])); self.assertEqual(("answers too slowly",1,2),tuple(slow(last)[k] for k in ("why","added","waiting")))
+        self.assertEqual({ident("greenhouse",1),ident("workday",1),ident("smartrecruiters",1)},set(self.postings())); self.assertEqual([],[k for k in self.stored()["read"] if k.startswith("smart")],"Read only in part")
+        self.sites.has["smartrecruiters"].pop(0); last = self.fetch()
+        self.assertEqual((1,1),tuple(slow(last)[k] for k in ("added","waiting"))); self.assertEqual(1,self.postings()[ident("smartrecruiters",1)]["active"],"A part closes nothing")
+        with patch.object(sources,"SLOW",-1): last = self.fetch()      # not even the list, and Workday has a share of its own
+        self.assertEqual((False,"answers too slowly"),tuple(slow(last)[k] for k in ("ok","why"))); self.assertTrue(next(r for r in last["sources"] if "workday" in r["name"])["ok"])
+        self.sites.says = lambda url:None; last = self.fetch(); self.assertIsNone(slow(last)["why"]); self.assertIn(ident("smartrecruiters",3),self.postings())
+        self.assertEqual(0,self.postings()[ident("smartrecruiters",1)]["active"])
     def stored(self): return json.loads(self.sql("SELECT data FROM job_fetch")[0][0])
     def first_asked(self,since): return list(dict.fromkeys(u.host.split(".")[0] for u in self.sites.asked[since:] if "workday" in u.host))
     def test_the_other_sources_keep_their_places(self):

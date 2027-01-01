@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: development. Waits for the second reader.*
+*State: planned. Waits for a second reader.*
 
 ## SPEED-02 v1
 

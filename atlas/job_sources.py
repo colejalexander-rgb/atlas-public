@@ -28,6 +28,7 @@ CHECKED = 30*86400                # and after it answered with a check for autom
 WARNED_GAP = 3.0                  # seconds between two Workday requests after it first said to slow down
 KEPT = 90                         # seconds an unused connection to it is kept, which is longer than any wait
 DRAIN,DRAINED = 3,64<<10          # seconds and bytes spent on what comes with a refusal, so that the connection can be kept
+SLOW = 450                        # seconds one source may take of one run, so that a slow one leaves time for the others. Workday and the word searches have limits of their own
 WORKDAY_MOST,WORKDAY_TIME = 600,900      # requests and seconds Workday may take of one run, waits included
 SLOWED = "the site asked Atlas to slow down"
 RESTS = "Workday asked Atlas to slow down"      # said of the employers that were not asked because of it
@@ -48,6 +49,8 @@ class Checked(Refused):
     """Workday answered with a check for automated visitors."""
 class Limit(Trouble):
     """A limit on requests or time is reached."""
+class Late(Limit):
+    """One source took too long. Only its own rest waits for the next run."""
 class Dropped(Exception):
     """The site closed the connection that was kept for it."""
 class Stopped(Limit):
@@ -62,13 +65,14 @@ def pause(v):
 class Web:
     """The requests of one run."""
     def __init__(self,seconds,slow=()):
-        self.until,self.run,self.source,self.bad,self.last = time.monotonic()+seconds,0,0,0,0.0
+        self.began = time.monotonic()      # with the source in hand
+        self.until,self.run,self.source,self.bad,self.last = self.began+seconds,0,0,0,0.0
         self.slow,self.asked = set(slow),{}      # who asked to be left alone, and for how many seconds
         self.warned,self.line,self.open = False,None,None      # has Workday said to slow down, the connection to it that is kept, and the host that last answered there
         self.share,self.spent,self.resume = 0,0.0,0.0      # Workday's requests and seconds, and when it may be asked again
         self.gave_up,self.named = False,None      # of the source in hand
     def next_source(self):
-        self.source = self.bad = 0
+        self.source = self.bad = 0; self.began = time.monotonic()
         self.gave_up,self.named = False,None
     @contextlib.contextmanager
     def one(self):
@@ -110,6 +114,7 @@ class Web:
         """One request, when its turn comes and if the run's limits allow it."""
         now = time.monotonic()
         if now>self.until: raise Stopped("the run took too long")
+        if not workday and now-self.began>SLOW: raise Late("answers too slowly")
         if self.source>=MOST_SOURCE: raise Limit("needs more requests than one run allows")
         if self.run>=MOST_RUN: raise Stopped("needs more requests than one run allows")
         gap = SLOW_GAP if host=="jobicy.com" else WARNED_GAP if workday and self.warned else GAP

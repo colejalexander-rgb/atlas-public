@@ -74,7 +74,7 @@ def unread(searches):
 # ─── One source ──────────────────────────────────────────────────────────────
 def read(site,cfg,web,settings,known,dropped):
     """(IDs listed, whether a posting missing from them has closed, [(posting, decision, place, what the local list says or None)] to add, IDs dropped, how many wait for the next run, how many were left out as unreadable,
-    IDs under which jobs that were not read in full are listed already, why Workday's full postings stopped before the end or None)"""
+    IDs under which jobs that were not read in full are listed already, why the full postings stopped before the end or None)"""
     proves,details = False,{}      # what is asked by words, and a remote board's newest, never show what has closed
     if site in words.SITES: found = words.Found(site,cfg,web,settings["home"]["state"],details)
     elif site in sources.REMOTE_BOARDS: found = sources.REMOTE_BOARDS[site](cfg,web)
@@ -114,8 +114,8 @@ def read(site,cfg,web,settings,known,dropped):
                 except sources.Trouble as error:
                     if again: lost += LOST if isinstance(error,(sources.Refused,sources.Limit)) else 1; left += 1; continue
                     if not isinstance(error,(sources.Refused,sources.Limit)): raise
-                    # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, WORDS-6).
-                    if site!="workday" and site not in words.SITES: raise
+                    # The list is read, so what was read counts and the rest wait for the next run (FETCH-10, FETCH-16, WORDS-6).
+                    if site!="workday" and site not in words.SITES and not isinstance(error,sources.Late): raise
                     cut = str(error); left += 1; continue
                 asked += 1; g,place,near = judge(job)
             if g.passed or near: sound(job,rows(job,g,place,posting.job_key(job,settings),None,moment(),False,near)); new.append((job,g,place,near))
