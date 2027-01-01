@@ -75,6 +75,8 @@ class Rating(Row):
     components:Text; why_not:Text; gaps:Text
     rule_components:Text; rule_verdict:Text; rule_why:Text; rule_why_not:Text; rule_gaps:Text
     rank:Number; scored_at:Moment
+# What Atlas writes when it rates a posting that a copy holds (JOB-30). Such a row keeps these when the next copy says nothing else new.
+RATED = {"kw_score","kw_hits","kw_missing","rule_components","rule_verdict","rule_why","rule_why_not","rule_gaps","rank","scored_at"}
 class Local(Row):
     """The rating on the older app's second list, of local jobs. Its reasons are apart from the first list's."""
     id:Id                      # the posting's
