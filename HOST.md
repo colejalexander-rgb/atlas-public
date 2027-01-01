@@ -174,6 +174,8 @@ To stop, press **Sign out of ChatGPT** under **ChatGPT account**. The conversati
 
 The switch is `ATLAS_BURBLE_WEATHER`. Atlas then asks Open-Meteo and aviationweather.gov, only while someone looks at the weather. Both see the home's internet address. Open-Meteo also sees the list of drop zones, to about a kilometre, and is free for non-commercial use only. More is in [BURBLE-02](process/specs/BURBLE-02.md).
 
+**Get the directory** under Load boards needs no switch. It reads one page from www.fourway.org when it is pressed ([BURBLE-05](process/specs/BURBLE-05.md)). Atlas keeps the result as burble-directory.json beside the database. It is in no backup, and deleting it does no harm.
+
 ### New job postings
 
 The switch is `ATLAS_JOB_FETCH`. Atlas then asks job boards every 12 hours, and an employer on Workday about once a day. They see the home's internet address, the employers asked about and the search words. Which boards is in [JOB-07](process/specs/JOB-07.md) and [JOB-11](process/specs/JOB-11.md). Switched off, what was fetched stays.

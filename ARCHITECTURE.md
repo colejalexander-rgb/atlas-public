@@ -48,7 +48,7 @@ A program's tests are in `test_` files beside it, such as test_backup.py. home/ 
 | Development | features, feature_steps, rules, changes, projects, handoff |
 | Finance | ledger, ledger_shape, ledger_edit, ledger_settings, ledger_import, bank, bank_merge, bank_reads |
 | Job Search | See below |
-| Other apps | gig, gig_import, burble, burble_import, burble_weather, income, resale, auctions, chat, chatgpt |
+| Other apps | gig, gig_import, burble, burble_import, burble_weather, burble_directory, income, resale, auctions, chat, chatgpt |
 | Practice and tests | appviews, insights, walkthrough, sample_work, fake_provider, fake_upstream, pretend_openai, acceptance, api_case, browser_case, isolation, old_database |
 
 The job modules use each other in one direction: job_store (tables and rows), job_list (status, rating and pay of each posting), job_decisions (what the owner changes, and undo), then job_search (what the page reads, and settings), job_copy (records of the older app) and job_day (what to do today). Around them are job_records (shape of the records), job_limits, job_apply, job_drafts and claims (drafts for an application), job_me (resume texts and facts), career (the weekly review), job_options, job_talks, job_results, job_add, job_places, job_known and job_search_import (brings the older app's records). job_fetch finds new postings through job_sources, job_sites and word_search, and judges them by the rules in jobs/. word_search_way opens each connection for the separate container, to that site alone, and word_search_child runs inside it. outside.py waits for one request.
@@ -67,6 +67,7 @@ The job modules use each other in one direction: job_store (tables and rows), jo
 | bank.py | SimpleFIN Bridge, every 6 hours | bank.json |
 | job_fetch.py, word_search.py | Job boards. job_known.py gets a list of employers from GitHub when pressed | |
 | burble_weather.py | Two weather services, only while someone looks | |
+| burble_directory.py | A public list of load boards, only when pressed | |
 | auctions.py | The government's surplus auctions | auctions.json |
 | push.py | Apple's push service | push.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
