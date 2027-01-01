@@ -1,6 +1,6 @@
 """OWNER-01, POWN-6 and 7: what a Product Owner proposes and what the owner makes of it. Every record is made up."""
 import json, unittest
-import briefs, core, isolated, tickets
+import agents, briefs, core, isolated, tickets
 from test_owners import A, DAY, Case, answer, ticket
 
 class Tickets(Case):
@@ -15,6 +15,13 @@ class Tickets(Case):
         t = self.get("owner",f"tasks/{one['task']}/details"); self.assertEqual(("atlas","unit"),(t["project"],t["test"])); self.assertIn("How we know it is done\n1. Three days ago says 3 days\n2. Today says today",t["details"]); self.assertIn("Size: small",t["details"])
         t = next(t for t in self.get("owner","overview")["tasks"] if t["id"]==one["task"]); self.assertEqual(("Show the age","dev",True,"ready"),(t["title"],t["agent"],t["needs_review"],t["status"])); self.assertEqual(("approved",one["task"]),tuple(self.all()["decided"][0][k] for k in ("state","task")))
         self.refused(409,"owner",f"tickets/{seq}/turn-down",revision=self.revision(seq)); self.refused(409,"owner",f"tickets/{seq}/change",revision=self.revision(seq),**ticket())
+    def test_the_builder_is_given_the_apps_notes(self):   # NOTE-7
+        self.ok("owner","app-notes/job-search",part="rules",text="Ages are counted in whole days"); self.ok("owner","app-notes/finance",part="rules",text="Made for money")
+        seq, = self.propose(ticket()); self.ok("owner","crew",id="dev2",name="D",duty="x",part="staff",provider="claude"); job = self.approve(seq,tester="dev2",tests_test="ticket")
+        for id in (job["task"],job["tests"]):
+            text = self.get("owner",f"app-notes/for/{id}")["text"]; self.assertIn("- Ages are counted in whole days",text); self.assertNotIn("money",text)
+        self.ok("owner","tasks",id="by-hand",title="x"); self.assertIsNone(self.get("owner","app-notes/for/by-hand")["text"])
+        self.assertIn("| - Ages are counted in whole days",agents.prompt(dict(id=job["task"],title="Show the age"),known=self.get("owner",f"app-notes/for/{job['task']}")["text"]))
     def test_turned_down_once(self):
         seq, = self.propose(ticket()); self.ok("owner",f"tickets/{seq}/turn-down",revision=1,why="zqreason"); self.assertEqual("zqreason",self.all()["decided"][0]["why"]); self.approve(seq,409); self.assertEqual([],self.sql("SELECT 1 FROM tasks")); self.assertNotIn("zq",json.dumps(self.sql("SELECT * FROM request_log")+self.sql("SELECT * FROM audit")))
         self.assertIn("turned down: Show the age",text := self.get("owner",f"owners/{A}/preview?kind=week")["text"]); self.assertNotIn("zq",text)
