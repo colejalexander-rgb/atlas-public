@@ -8,6 +8,7 @@ The plan reads the Windows desktop and says what is ready. The rehearsal install
 |---|---|---|
 | desktop_backup.py | Copies the database to another disk, tests a restore and puts a copy back | [HOST.md section 6](../HOST.md#6-installed-on-the-desktop) |
 | offsite_backup.py | Sends each finished copy to Google Drive, encrypted, and brings one back with the password alone | [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive) |
+| drive_watch.gs | Runs at Google and emails you when the newest copy did not arrive in Google Drive | [The steps at its top](drive_watch.gs) |
 | rebuild_check.py | Compares a second Atlas, rebuilt from a copy, with the running one | [HOST.md section 7](../HOST.md#try-the-rebuild-beside-the-running-atlas) |
 | restore_app.py | Puts one app's records back from a copy and keeps the rest | [Bring back one app](../Human%20Read-Me/3-At-Home.md#bring-back-one-app) |
 | desktop_reporter.py | Sends the desktop's state and backup age to Status | [HOST.md section 9](../HOST.md#9-show-this-computer-on-status) |
