@@ -1,6 +1,6 @@
 # The page Income experiments
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for the owner's own use.*
 

@@ -1,6 +1,6 @@
 # Before a real provider may run
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 This is about agents. The owner's own chat is separate ([CHAT-01](specs/CHAT-01.md)) and gives agents no way to use an AI. A pause for ChatGPT holds both back.
 

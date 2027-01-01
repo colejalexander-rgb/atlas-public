@@ -1,6 +1,6 @@
 # Parked projects
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Older ideas on hold: Pilot Dashboard, Verbal Dashboard and a GPS device. Their source has not been seen here, so nothing about them is confirmed. What is known is written down in the owner's private notes. Burble has moved to [its own folder](burble.md).
 

@@ -1,6 +1,6 @@
 # One home checklist
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for steps 6, 7 and 9 of HOME.md.*
 

@@ -1,6 +1,6 @@
 # Add a job yourself
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for a first link read from the real sites.*
 

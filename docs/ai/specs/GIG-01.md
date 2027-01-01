@@ -1,6 +1,6 @@
 # Forecast against the finished shift
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice.*
 

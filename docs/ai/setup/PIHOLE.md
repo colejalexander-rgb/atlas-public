@@ -1,6 +1,6 @@
 # Pi-hole: install, check, roll back
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 **On hold until a computer is always on.** Atlas runs on the desktop, which is sometimes off or busy, and the house's internet would stop with it. This guide is for a Linux computer that stays on, set up as in [SETUP.md](SETUP.md), called the server below.
 

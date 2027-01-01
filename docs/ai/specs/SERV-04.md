@@ -1,6 +1,6 @@
 # How often each app is used
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for one real app that uses it.*
 

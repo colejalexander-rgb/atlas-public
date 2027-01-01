@@ -1,6 +1,6 @@
 # Income experiments
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Ways of earning money, tried cheaply and honestly. An experiment starts on paper with a rule for continuing and one for stopping, and leaves a result either way. **The budget is $0.** Nothing has been bought, sold, posted or sent.
 

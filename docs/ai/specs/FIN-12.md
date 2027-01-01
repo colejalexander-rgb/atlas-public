@@ -1,6 +1,6 @@
 # No missing weeks from a bank
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for a real break at a real bank. A stuck bank that keeps sending old rows is not noticed yet.*
 

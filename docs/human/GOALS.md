@@ -1,6 +1,6 @@
 # What Atlas is for
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Atlas is one private web page for its owner's apps, home services and software work. The owner agreed these goals on 30 December 2026. This is the only list of them. What comes next is in the [roadmap](ROADMAP-STATUS.md#what-is-next).
 

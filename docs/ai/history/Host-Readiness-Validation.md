@@ -2,7 +2,7 @@
 
 # Validation evidence (offline)
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 - Cloud host: Linux. No `pwsh` or Windows PowerShell executable discovered. No Windows machine, Docker Desktop daemon, real filesystem/drive, BIOS, or home devices available to this task. Therefore **no live pass is claimed**; no PowerShell parser/runtime pass is claimed either.
 - `python static_validate.py` checked nine source-level properties: no obvious write/destructive verbs, no remote PowerShell/network command or arbitrary execution, bounded Docker/Git command surface, no broad Docker inspect or source-content read, no recursion/device writes, CLI opt-in and path safeguards, explicit unverified state, and acceptance/rollback documentation. All nine passed. These are conservative textual checks, not a proof against all possible runtime behavior or a substitute for manual review.

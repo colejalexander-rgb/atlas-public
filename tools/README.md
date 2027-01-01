@@ -1,6 +1,6 @@
 # Tools
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 The checks on this repository and small helpers. [DEVELOPMENT.md](../docs/ai/DEVELOPMENT.md) says when to use them.
 

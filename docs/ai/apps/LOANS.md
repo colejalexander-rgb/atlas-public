@@ -1,6 +1,6 @@
 # Loans until they are paid off
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 loans.js works out when each loan is paid off, what interest is still to come, what a larger payment changes, and how long the cash lasts when every loan stops once it is paid. The balance and its payments come from figures.js, the cash from the runway of plan.js, and pace.js shares its reading of the records. In a page load those three first, in that order. Run `node test_loans.js` for the checks. These rules are Atlas's own, not compared with the older app's forecast. The Finance page (atlas/page/script/216-loans.js) shows them, and the owner adds, changes and removes loans there in the older app's form (FIN-13).
 

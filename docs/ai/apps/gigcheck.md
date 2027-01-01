@@ -1,6 +1,6 @@
 # GigCheck and AI-income portable lab
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 An offline prototype for judging gig offers and testing whether people would pay for help with it. It is not a live integration. Open GigCheck-Lab.html of apps/gigcheck in a modern browser. It makes no network calls and sends nothing. Entries live only in the page's memory, so **export the CSV before closing or reloading**. Do not use it while driving. GigCheck-Lab.html is template.html with core.js put in, and `node test.js` fails if it is stale.
 

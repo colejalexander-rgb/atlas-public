@@ -1,6 +1,6 @@
 # One page for each area
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Each page says what an area is for, what works, what is next, what Cole decided and what bothers Cole. Read it before you talk about or work on that area, and correct it when one of those changes.
 

@@ -1,6 +1,6 @@
 # POOL-01 v1 · Concurrent workers on a shared desktop
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for a real gaming sensor and measurements on the desktop.*
 

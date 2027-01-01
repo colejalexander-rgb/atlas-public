@@ -2,7 +2,7 @@
 
 # Relay 03 portable handoff — December 27, 2026
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Source: Relay-02.zip (unchanged), working plan v5. Successor sandbox, not a live deployment.
  

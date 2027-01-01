@@ -1,6 +1,6 @@
 # Show your real apps in Atlas
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 `linux/service_reporter.py` asks each app's web address once a minute whether it answers and tells Atlas's Services list. Atlas itself never calls an app.
 

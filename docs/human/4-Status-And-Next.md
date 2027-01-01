@@ -1,6 +1,6 @@
 # Status and next
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 This page says how far Atlas is, what waits for you and what comes next. The full list, feature by feature, is [STATUS.md](../ai/STATUS.md).
 

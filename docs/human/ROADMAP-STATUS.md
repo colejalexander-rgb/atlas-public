@@ -1,6 +1,6 @@
 # Roadmap
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 What comes next, in the order that matters. The state of each feature is in [STATUS.md](../ai/STATUS.md), which is built from the specs. This page repeats none of it.
 

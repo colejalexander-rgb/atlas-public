@@ -1,6 +1,6 @@
 # The checker follows the owner's words
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for a real provider's read-only setting.*
 

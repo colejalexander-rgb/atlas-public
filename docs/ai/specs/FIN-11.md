@@ -1,6 +1,6 @@
 # Loans until they are paid off, and the cash with them
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for the owner's own use.*
 

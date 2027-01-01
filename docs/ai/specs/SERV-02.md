@@ -1,6 +1,6 @@
 # Notices when a listed service stops
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for readings from the older apps, if any stay in use.*
 

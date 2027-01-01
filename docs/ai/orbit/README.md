@@ -1,6 +1,6 @@
 # Orbit 2 · Atlas design handoff
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Start with [the agent handoff](AGENTS.md), then follow the [product requirements](PRODUCT.md) and [implementation plan](DELIVERY.md). The first priority is to show a blocked development feature, its agents, the evidence and the next action.
 

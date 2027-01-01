@@ -1,6 +1,6 @@
 # Custom agents: written, tried, put in use, taken back
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice.*
 

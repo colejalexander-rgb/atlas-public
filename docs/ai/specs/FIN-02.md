@@ -1,6 +1,6 @@
 # What is owed, owned and spent
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed.*
 

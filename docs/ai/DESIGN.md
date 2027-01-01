@@ -1,6 +1,6 @@
 # Universal UI/UX Design Standards
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 ## Review a real decision first
 

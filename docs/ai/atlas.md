@@ -1,6 +1,6 @@
 # Atlas, the portal
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 FastAPI, SQLite and one page. This is for whoever runs or changes it. For setting it up at home start with [HOME.md](../human/HOME.md), then [HOST.md](HOST.md). [ARCHITECTURE.md](ARCHITECTURE.md) maps the modules, [SWITCHES.md](SWITCHES.md) the settings.
 

@@ -1,6 +1,6 @@
 # Home checklist
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 The one order to follow on the owner's Windows desktop, from the first look to real data. A step is done only when its **See** line was seen on the real devices. Results on the owner's own computers are in the private memory repository.
 

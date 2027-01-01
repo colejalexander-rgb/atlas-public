@@ -1,6 +1,6 @@
 # Engineering plan and verification
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 ## Reuse the existing Atlas implementation
 

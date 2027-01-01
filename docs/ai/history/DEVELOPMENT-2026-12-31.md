@@ -1,6 +1,6 @@
 # Delivering a change in Atlas
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 > **History.** Kept as it stood on 31 December 2026.
 

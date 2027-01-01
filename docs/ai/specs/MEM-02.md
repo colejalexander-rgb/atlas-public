@@ -1,6 +1,6 @@
 # Session recovery and safe corrections
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: development.*
 
