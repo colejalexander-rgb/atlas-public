@@ -36,6 +36,7 @@ class Drive(Strict):
     reallocated:Count|None=None
     uncorrectable:Count|None=None
     timeouts:Count|None=None
+    dropouts:Count|None=None   # kernel lines about trouble with the drive or its USB link, since the last start
 class Payload(Strict):
     condition:Literal["up","down","unknown"]="unknown"
     planned:bool=False
