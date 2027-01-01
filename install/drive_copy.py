@@ -1,4 +1,4 @@
-"""Send the copies that desktop_backup.py makes to Google Drive, and ask Google whether they arrived. SAFE-03. It uses rclone.
+"""Send the copies that desktop_backup.py makes to Google Drive, and ask Google whether they arrived. SAFE-04. It uses rclone.
 
   sudo python3 install/drive_copy.py connect        sign in to Google once, with your own client. Again when the sign-in ends
   sudo python3 install/drive_copy.py run FOLDER     send the newest finished copy and check what Google holds. Keeps seven days and four weeks
