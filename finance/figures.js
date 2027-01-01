@@ -1252,7 +1252,7 @@
     return { analyzeTransactions, matchTransactionsToLoans, withConfirmedTransfers, withRecognizedLoanPayments,
       buildAccountTotalsCheck, buildSpendingCheck, buildNetWorth, confirmedCardPayments, detectMissedPayments,
       automaticSpendingType, automaticExpenseCategory,
-      classifyTransaction, buildLearnedCategoryRules, classifyExpenseCategoryLearned };
+      classifyTransaction, isDelayedCardAccount, buildLearnedCategoryRules, classifyExpenseCategoryLearned };
   }
 
   // ---- The figures ----
