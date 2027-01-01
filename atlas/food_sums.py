@@ -82,7 +82,8 @@ def judge(cents,amount,earlier):
     if len(earlier)<ENOUGH: return dict(word="unknown",known=len(earlier))
     now,rates = cents/amount,[unit_price(p) for p in earlier]
     best,usual = min(rates),median(rates)
-    word = "lowest" if now<=best*1.005 else "good" if now<=usual*.9 else "usual" if now<=usual*1.1 else "high"
+    # The price it always has is no reason to buy more, also when nothing was ever lower.
+    word = "lowest" if now<=best*1.005 and now<=usual*.95 else "good" if now<=usual*.9 else "usual" if now<=usual*1.1 else "high"
     return dict(word=word,known=len(rates),best_cents=round(best*amount),usual_cents=round(usual*amount))
 def how_many(days,bought,amount):
     """Packages worth buying at a good price: what goes by in the time it keeps, two months at most. None without three purchases
@@ -109,6 +110,7 @@ def one_stop(wanted):
     every = set.intersection(*[set(by) for _,by in known])
     if stops<2: return None
     totals = sorted((round(sum(unit_price(by[s])*a for a,by in known)),s) for s in every)
+    if totals and totals[0][0]<=round(split): return None      # one store is as cheap as the round trip
     return dict(foods=len(known),stores=stops,split_cents=round(split),store=totals[0][1] if totals else None,cents=totals[0][0] if totals else None)
 
 # ─── Recipes ─────────────────────────────────────────────────────────────────

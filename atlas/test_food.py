@@ -42,6 +42,22 @@ class Receipts(unittest.TestCase):
     def test_a_saving_that_is_in_the_price_already_is_not_taken_off_twice(self):
         lines = "CEREAL 2.50 F\nSAVINGS 1.00-\n"
         self.assertEqual(250,read(lines+"TOTAL 2.50")["rows"][0]["cents"]); self.assertEqual(150,read(lines+"TOTAL 1.50")["rows"][0]["cents"])
+    def test_columns_with_headings_days_and_letters_between(self):
+        for names in ("DAIRY\nWhole Milk\nEggs\nPRODUCE\nBananas\nOnions","Whole Milk\nEggs\n12/26/2026 5:10 PM\nBananas\nF\nF\nOnions"):
+            r = read(names+"\nTOTAL\n3.49\n2.99\n0.90\n1.50\n8.88"); self.assertEqual([("milk",349),("eggs",299),("bananas",90),("onions",150)],[x[:2] for x in short(r)]); self.assertEqual((0,False),(r["differs"],r["uneven"]))
+        self.assertTrue(read("Whole Milk\nEggs\nSOME WORDS\nTOTAL\n3.49\n2.99\n6.48")["uneven"],"a guess is called one")
+    def test_food_with_the_word_of_a_payment_is_kept_and_a_payment_is_not(self):
+        r = read("CHOC CHIP COOKIES 3.00\nSUGAR SNAP PEAS 2.50\nKOOL AID 1.00\nBOTTLE DEPOSIT 0.10\nTOTAL DUE 6.60\nSNAP BALANCE 20.00\nCHIP READ 6.60\nCHANGE DUE 0.00\nAID: A0000000031010\nMASTERCARD ****1234 6.60\nCARD #: XXXX1234")
+        self.assertEqual(["CHOC CHIP COOKIES","SUGAR SNAP PEAS","KOOL AID","BOTTLE DEPOSIT"],[x["label"] for x in r["rows"]]); self.assertEqual((660,0,[]),(r["total"],r["differs"],r["left"])); self.assertTrue(r["rows"][3]["skip"]); self.assertNotIn("1234",json.dumps(r))
+        self.assertEqual([300,200],[x["cents"] for x in read("EGGS 3.00\nSALE WIDGETS 2.00")["rows"]])
+    def test_what_spoils_fast_or_has_to_be_boiled_long_is_not_taken_for_something_else(self):
+        for label,id in (("ITALIAN SAUSAGE","raw-sausage"),("PORK SAUSAGE","raw-sausage"),("SMOKED SAUSAGE","sausage"),("ATLANTIC SALMON","fresh-fish"),("FRESH COD FILLET","fresh-fish"),("FRZN TILAPIA","fish-fillets"),("DRY KIDNEY BEANS",None),("PINTO BEANS DRY 1LB",None),("BLACK BEANS 2 LB",None),("BLACK BEANS 15OZ","black-beans"),
+                         ("ORG MILK","milk"),("ORG EGGS","eggs"),("POTATO CHIPS",None),("TOMATO PASTE",None),("ALMOND MILK",None),("RICE KRISPIES",None)):
+            with self.subTest(label): self.assertEqual(id,food_receipt.match(label,food.BOOK))
+    def test_how_many_were_bought(self):
+        for text in ("BLK BEANS 3 @ 0.99 2.97","3 BLK BEANS 2.97","BLK BEANS 2.97\n3 @ 0.99","BLK BEANS 2.97\n3 @ 3/2.97"): self.assertEqual([("black-beans",297,3,"")],short(read(text)),text)
+        self.assertEqual([("yogurt",500,4)],[x[:3] for x in short(read("SHOP\nYOGURT 5.00\n4 @ 4/5.00"))]); self.assertEqual(1,read("7 GRAIN BREAD 2.97")["rows"][0]["qty"])
+    def test_a_store_keeps_its_apostrophe(self): self.assertEqual("Sam's Sample",read("SAM'S SAMPLE\nEGGS 2.00")["store"])
     def test_what_cannot_be_read_is_said(self):
         r = read("MILK 2.89\nMYSTERY ITEM\nTOTAL 6.00"); self.assertEqual((["MYSTERY ITEM"],-311),(r["left"],r["differs"]))
         self.assertEqual(([],None,None),(read("")["rows"],read("")["total"],read("")["differs"])); self.assertIsNone(read("12/31/2031\n99/99/99")["day"])
@@ -55,6 +71,9 @@ class Receipts(unittest.TestCase):
             with self.subTest(label): self.assertEqual(id,food_receipt.match(label,food.BOOK))
 
 class Sums(unittest.TestCase):
+    def test_the_price_it_always_has_is_no_bargain(self):
+        same = [dict(cents=100,amount=10)]*3
+        self.assertEqual(["usual","lowest"],[food_sums.judge(c,10,same)["word"] for c in (100,90)])
     def test_sizes(self):
         for text,base,want in (("16 oz","g",453.6),("1 lb","g",453.6),("2 x 15 oz","g",850.5),("1 gal","ml",3785.4),("1/2 gal","ml",1892.7),("64 fl oz","ml",1892.7),("64oz","ml",1892.7),("12 ct","each",12),("12","each",12),("1 dozen","each",12),("1 1/2 lb","g",680.4),
                                ("12","g",None),("16 oz","each",None),("0 oz","g",None),("1/0 lb","g",None),("big","g",None),("","g",None),("99999 gal","ml",None)):
@@ -98,6 +117,11 @@ class Food(ApiCase):
     def food(self,id,day=TODAY): return next(f for f in self.view(day)["foods"] if f["id"]==id)
     def recipe(self,id,day=TODAY): return next(r for r in self.view(day)["recipes"] if r["id"]==id)
     def trip(self,id,*rows,day=TODAY,store="Sample Market",today=TODAY,**more): return self.do("trips",today,id=id,day=day,store=store,rows=[dict(label=f"label {r['food']}" if r.get("food") else "",**r) if "label" not in r else r for r in rows],**more)
+    def test_an_old_receipt_teaches_prices_only(self):
+        r = self.trip("old",dict(food="lentils",cents=100),day="2026-07-01"); self.assertTrue(r["late"]); f = self.food("lentils"); self.assertEqual((False,100),(f["have"],f["price"]["cents"]))
+        self.trip("new",dict(food="tofu",cents=100,size=""),day="2026-12-24"); self.assertTrue(self.food("tofu")["have"])
+    def test_text_from_a_page_is_taken(self):
+        self.do("recipes",id="own-n",new=True,name="Rice\u00a0pot",minutes=5,servings=1,chop=0,needs="1\u00a0cup rice\r\n\t2 eggs\u200b",steps="Cook."); self.assertEqual(["1 cup rice","2 eggs"],[u["text"] for u in next(r for r in self.view()["recipes"] if r["id"]=="own-n")["uses"]])
 
     def test_the_kitchen_is_filled_by_a_press(self):
         """FOOD-1."""

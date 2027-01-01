@@ -63,6 +63,8 @@ def real_day(text):
     if date.fromisoformat(text).isoformat()!=text or text<"2000-02-01": raise ValueError("Write the day as YYYY-MM-DD")
     return text
 def clean(text):
+    # Text copied from a page has spaces of other kinds and marks without width. Signs that turn the reading direction stay refused.
+    text = re.sub(r"[\u200b\ufeff\u00ad]","",re.sub(r"[^\S\n]"," ",text.replace("\r\n","\n")))
     if any(not (x.isprintable() or x=="\n") for x in text): raise ValueError("The text holds signs that cannot be shown")
     return text
 Day = Annotated[str,Field(pattern=r"^2\d{3}-\d\d-\d\d$"),AfterValidator(real_day)]
@@ -231,6 +233,7 @@ class Trip(Dated):
     store:Text(40)
     rows:Annotated[list[Bought],Field(min_length=1,max_length=food_receipt.MOST_ROWS)]
     again:bool=False
+STOCKED = 7            # days. An older receipt teaches prices, and no longer says what is in the kitchen
 def amount_of(size,f,qty=1):
     """(how much, whether the size was assumed)"""
     if not size: return f["size"]*qty,True
@@ -260,12 +263,13 @@ def add_trip(req:Trip,authorization:str|None=Header(None)):
             if r.cents: change.put("food_prices",f"{req.id}.{n}",trip=req.id,food=f["id"],day=req.day,store=store_name,label=r.label,cents=r.cents,amount=amount,assumed=int(assumed),at=at)
             came[f["id"]] = came.get(f["id"],0)+amount
         change.put("food_trips",req.id,day=req.day,store=store_name,cents=total,rows=len(came),at=at)
-        for id,amount in came.items():
+        late = food_sums.between(req.day,req.today)>STOCKED
+        for id,amount in () if late else came.items():
             s = row(c,"food_stock",id) or {}
             # An older receipt entered late says nothing about what is in the kitchen now.
             if s.get("bought") and s["bought"]>req.day: continue
             arrived(change,known[id],req.day,amount)
-        return "Added a receipt"+(f" from {store_name}" if store_name else ""),dict(trip=req.id,foods=len(came))
+        return "Added a receipt"+(f" from {store_name}" if store_name else ""),dict(trip=req.id,foods=len(came),late=late)
     return write(authorization,"trip",req,work)
 class One(Dated): id:Annotated[str,Field(min_length=1,max_length=100)]
 @router.post("/trips/remove")

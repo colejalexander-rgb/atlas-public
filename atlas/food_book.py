@@ -19,7 +19,8 @@ ground-beef|Ground beef|fridge|2|g|454|250|ground beef, ground chuck, beef groun
 ground-turkey|Ground turkey|fridge|2|g|454|170|ground turkey
 pork-chops|Pork chops|fridge|3|g|700|200|pork chop, pork chops, pork loin
 bacon|Bacon|fridge|10|g|340|420|bacon
-sausage|Smoked sausage|fridge|14|g|370|300|smoked sausage, kielbasa, sausage, polska kielbasa
+sausage|Smoked sausage|fridge|14|g|370|300|smoked sausage, kielbasa, polska kielbasa
+raw-sausage|Raw sausage|fridge|2|g|454|300|sausage, sausages, italian sausage, pork sausage, breakfast sausage, bratwurst, brats, chorizo
 hot-dogs|Hot dogs|fridge|14|each|8|150|hot dog, hot dogs, franks, wieners
 deli-meat|Deli meat|fridge|5|g|227|110|deli meat, sliced turkey, lunch meat, deli ham, sliced ham, deli turkey
 tofu|Tofu|fridge|20|g|397|90|tofu
@@ -55,14 +56,15 @@ frozen-corn|Frozen corn|freezer||g|340|85|frozen corn, corn frozen
 frozen-berries|Frozen fruit|freezer||g|1360|50|frozen fruit, frozen berries, frozen strawberries, frozen blueberries
 frozen-fries|Frozen fries or tots|freezer||g|794|150|french fries, fries, tater tots, hash browns
 frozen-pizza|Frozen pizza|freezer||each|1|1400|frozen pizza, pizza
-fish-fillets|Frozen fish fillets|freezer||g|680|85|tilapia, cod, fish fillets, salmon
+fish-fillets|Frozen fish fillets|freezer||g|680|85|frozen fish, frozen fish fillets, frozen tilapia, frozen cod, frozen salmon, fish sticks
+fresh-fish|Fresh fish|fridge|2|g|454|130|fish, fish fillets, salmon, cod, tilapia, haddock, catfish, trout
 meatballs|Frozen meatballs|freezer||g|737|270|meatball, meatballs
 dumplings|Frozen dumplings|freezer||g|600|200|dumplings, potstickers, gyoza
 ice-cream|Ice cream|freezer||ml|1420|115|ice cream
 rice|Rice|pantry||g|907|360|rice, white rice, long grain rice, jasmine rice, brown rice
 pasta|Pasta|pantry||g|454|370|pasta, spaghetti, penne, rotini, macaroni, elbow macaroni, noodles, linguine
 mac-and-cheese|Boxed mac and cheese|pantry||each|1|1000|mac and cheese, mac cheese, macaroni and cheese, macaroni cheese
-ramen|Ramen noodles|pantry||each|12|380|ramen, ramen noodles, instant noodles
+ramen|Ramen noodles|pantry||each|1|380|ramen, ramen noodles, instant noodles
 oats|Oats|pantry||g|1190|380|oats, rolled oats, old fashioned oats, quick oats, oatmeal
 cereal|Cereal|pantry|120|g|340|380|cereal, corn flakes, cheerios
 flour|Flour|pantry||g|2268|364|flour, all purpose flour
@@ -71,7 +73,7 @@ sugar|Sugar|pantry||g|1814|387|sugar, granulated sugar, brown sugar
 peanut-butter|Peanut butter|pantry||g|454|600|peanut butter
 jelly|Jelly or jam|pantry||g|510|255|jelly, jam, preserves, grape jelly
 honey|Honey or syrup|pantry||g|340|300|honey, syrup, maple syrup, pancake syrup
-canned-tuna|Canned tuna|pantry||each|4|100|tuna, canned tuna, chunk light tuna
+canned-tuna|Canned tuna|pantry||each|1|100|tuna, canned tuna, chunk light tuna
 canned-chicken|Canned chicken|pantry||each|1|250|canned chicken
 black-beans|Black beans, canned|pantry||each|1|350|black beans
 kidney-beans|Kidney or chili beans, canned|pantry||each|1|350|kidney beans, chili beans, pinto beans
@@ -127,10 +129,10 @@ FIRST = ("eggs milk butter shredded-cheese bread tortillas rice pasta mac-and-ch
 RECIPES = """
 egg-fried-rice | Egg fried rice | 15 | 0 | stove | 2
 rice|185|1 cup dry rice, or 3 cups cooked ; eggs|3|3 eggs ; frozen-vegetables/frozen-peas/frozen-corn|170|1 1/2 cups frozen vegetables ; soy-sauce|30|2 tablespoons soy sauce ; oil|15|1 tablespoon oil
-Cook the rice first if none is left over. Cold rice fries better.
+Cook the rice first if none is left over. Cold rice fries better: put leftovers in the fridge within 2 hours and use them within 4 days.
 Heat the oil in a wide pan on medium. Scramble the eggs and put them aside.
 Put in the frozen vegetables for 3 minutes, then the rice. Press it flat, leave it 2 minutes, turn the pan halfway, then stir.
-Stir in the soy sauce and the eggs.
+Stir in the soy sauce and the eggs, and go on until everything is steaming hot.
 
 bean-quesadillas | Black bean quesadillas | 12 | 0 | stove | 2
 tortillas|4|4 tortillas ; black-beans/refried-beans|1|1 can beans ; shredded-cheese/cheddar|110|1 cup cheese ; +salsa|60|salsa on the side
@@ -153,7 +155,7 @@ Drain the noodles and mix everything, with more water if it is thick.
 ramen-egg | Ramen with egg and vegetables | 8 | 0 | stove | 1
 ramen|1|1 pack ramen ; eggs|1|1 or 2 eggs ; +frozen-vegetables/frozen-peas/spinach|85|a handful of vegetables
 Boil the water with the vegetables in it, then put in the noodles.
-After 1 minute crack in the egg, turn the heat down and leave it 3 minutes.
+After 1 minute crack in the egg, turn the heat down and leave it 3 minutes. The yolk is still soft then. For a firm one leave it 6.
 Use half of the seasoning if it is too salty.
 
 mac-tuna-peas | Mac and cheese with tuna and peas | 12 | 0 | stove | 3
@@ -182,7 +184,7 @@ Check that the chicken reads 165 °F. Pull it apart with two forks and stir it i
 
 chili | Easy chili | 35 | 1 | stove, one pot | 5
 ground-beef/ground-turkey|454|1 pound ground beef ; kidney-beans/black-beans|2|2 cans beans ; diced-tomatoes/tomato-sauce|2|2 cans diced tomatoes ; chili-powder|20|2 tablespoons chili seasoning ; +onions|1|1 onion
-Brown the meat with the chopped onion on medium until none of it is pink. Drain the fat.
+Brown the meat with the chopped onion on medium until it reads 160 °F, or 165 °F for turkey. Drain the fat.
 Add everything else, with the beans drained, and half a can of water.
 Simmer 20 minutes, stirring now and then. What is left freezes well.
 
@@ -205,7 +207,7 @@ Stir in the spinach for the last minute and serve with yogurt.
 
 tacos | Ground beef tacos | 20 | 0 | stove | 3
 ground-beef/ground-turkey|454|1 pound ground beef ; tortillas|6|6 tortillas ; chili-powder|28|1 packet taco seasoning ; shredded-cheese|60|1/2 cup cheese ; salsa|120|1/2 cup salsa ; +spinach/cabbage|60|greens
-Brown the meat on medium until none of it is pink. Drain the fat.
+Brown the meat on medium until it reads 160 °F, or 165 °F for turkey. Drain the fat.
 Stir in the seasoning and half a cup of water and simmer 4 minutes.
 Warm the tortillas in a dry pan and fill them.
 
@@ -223,7 +225,7 @@ Cut them open and fill them.
 
 spanish-tortilla | Potato and egg skillet | 25 | 1 | stove | 2
 potatoes/frozen-fries|400|2 medium potatoes ; eggs|4|4 eggs ; oil/butter|30|2 tablespoons oil ; +onions|1|1 onion ; +shredded-cheese|30|cheese ; salt-pepper|0|salt and pepper
-Cut the potatoes small so they cook through.
+Cut the potatoes small so they cook through, and the onion with them.
 Fry them covered on medium for 12 to 15 minutes, stirring every few minutes.
 Pour the beaten eggs over, cover, and cook on low until they are set.
 
@@ -272,8 +274,8 @@ Drain the chickpeas and mash them with a fork.
 Stir in the mayonnaise and mustard and fill the sandwiches.
 
 pasta-meat-sauce | Pasta with meat sauce | 25 | 0 | stove | 4
-pasta|340|3/4 pound pasta ; ground-beef/ground-turkey/meatballs/sausage|454|1 pound ground beef ; tomato-sauce|1|1 jar pasta sauce ; +parmesan/shredded-cheese|30|cheese on top
-Brown the meat on medium until none of it is pink, then drain the fat.
+pasta|340|3/4 pound pasta ; ground-beef/ground-turkey/raw-sausage/meatballs|454|1 pound ground beef ; tomato-sauce|1|1 jar pasta sauce ; +parmesan/shredded-cheese|30|cheese on top
+Brown the meat on medium until it reads 160 °F, or 165 °F for turkey, then drain the fat.
 Pour in the sauce and simmer 10 minutes while the pasta boils.
 Mix and top with cheese.
 
@@ -287,18 +289,18 @@ carbonara-ish | Bacon and egg pasta | 20 | 1 | stove | 2
 pasta|200|7 ounces of pasta ; eggs|2|2 eggs ; bacon/sausage|115|5 slices of bacon ; parmesan/shredded-cheese|45|1/2 cup cheese ; salt-pepper|0|black pepper
 Cut the bacon in pieces and fry it. Boil the pasta and keep a cup of the water.
 Beat the eggs with the cheese.
-Take the pan off the heat, mix in the hot pasta, then the eggs, stirring fast. Loosen it with hot water.
+Take the pan off the heat, mix in the hot pasta, then the eggs, stirring fast. Loosen it with hot water. The eggs stay soft, so choose another recipe for anyone who has to avoid them.
 
 cabbage-sausage | Fried cabbage and sausage | 25 | 1 | stove | 3
 cabbage|700|half a cabbage ; sausage/bacon|370|1 smoked sausage ; oil/butter|15|1 tablespoon oil ; +onions|1|1 onion ; salt-pepper|0|salt and pepper
-Cut the sausage in coins and the cabbage in strips.
+Cut the sausage in coins, and the cabbage and onion in strips.
 Brown the sausage on medium, then add the cabbage and a splash of water.
 Cover for 10 minutes, then uncover and stir until the edges brown.
 
 pepper-stir-fry | Chicken and frozen vegetable stir fry | 20 | 1 | stove | 3
 chicken-breast/chicken-thighs/tofu/pork-chops|500|1 pound chicken ; frozen-vegetables/frozen-broccoli/broccoli|340|1 bag frozen vegetables ; soy-sauce|45|3 tablespoons soy sauce ; rice|185|1 cup dry rice ; +honey/sugar|15|1 tablespoon honey ; oil|15|1 tablespoon oil
 Start the rice. Cut the chicken in thin strips.
-Fry the chicken in the oil on medium-high for 6 to 7 minutes until no pink is left, and put it aside.
+Fry the chicken in the oil on medium-high for 6 to 7 minutes until the thickest piece reads 165 °F, and put it aside.
 Cook the vegetables in the same pan until the water is gone.
 Stir in the chicken, soy sauce and honey.
 
@@ -308,7 +310,7 @@ Salt the chops. Cook them on medium for 4 to 6 minutes a side until they read 14
 Slice the apples and cook them in the same pan with the butter until soft.
 
 fish-rice | Baked fish and rice | 25 | 0 | oven | 2
-fish-fillets|340|2 frozen fish fillets ; rice|185|1 cup dry rice ; butter/oil|20|a spoon of butter ; frozen-broccoli/frozen-peas/frozen-vegetables|200|frozen vegetables ; +lemon|1|lemon ; salt-pepper|0|salt and pepper
+fish-fillets/fresh-fish|340|2 fish fillets ; rice|185|1 cup dry rice ; butter/oil|20|a spoon of butter ; frozen-broccoli/frozen-peas/frozen-vegetables|200|frozen vegetables ; +lemon|1|lemon ; salt-pepper|0|salt and pepper
 Heat the oven to 400 °F. Start the rice.
 Lay the fish and vegetables on a sheet pan with butter and salt.
 Bake 15 to 20 minutes, until the fish flakes and reads 145 °F.

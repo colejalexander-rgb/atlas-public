@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     # FOOD-3: a receipt as text. What is not known is asked, and the answer is kept. A lost answer does not save it twice.
     view("Shopping"); button("Add a receipt").click(); food.get_by_label("Text of the receipt").fill(SLIP); button("Read it").click(); rows = food.locator(".bought"); slip = food.locator("form",has=page.locator("h3",has_text="Add a receipt")); rows.nth(3).wait_for()
     expect(rows.count()==4,f"{rows.count()} rows were read, not 4"); expect("add up to the receipt" in slip.inner_text(),"whether the rows add up is not said"); expect(slip.get_by_label("Store (optional)").input_value().lower()=="example market","the store was not read"); expect(food.get_by_label("Day",exact=True).input_value()==DAY,"the day was not read")
+    rows.nth(3).get_by_label("What it is").fill("Widgets"); button("Read it").click(); food.get_by_text("4 rows read").wait_for(); page.wait_for_timeout(200); expect(rows.nth(3).get_by_label("What it is").input_value()=="Widgets","reading again loses what was typed"); rows.nth(3).get_by_label("What it is").fill("")
     shot("receipt"); button("Save receipt").click(); food.get_by_text("type what it is, or tick Not food").wait_for(); expect(not now()["trips"],"an unnamed row was saved")
     rows.nth(3).get_by_label("Not food").check(); lost = []
     page.route("**/v1/food/trips",lambda r:(lost.append(r.request.post_data),r.fetch(),r.abort()) if not lost else (lost.append(r.request.post_data),r.continue_()))
@@ -51,6 +52,14 @@ with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     view("Cook"); ready = food.locator(".host").filter(has=page.locator("h3",has_text="Ready to cook")); ready.locator(".dish").first.wait_for(); count = ready.locator(".dish").count(); expect(count>=2,f"only {count} recipes are ready")
     button("15 minutes or less").click(); button("No chopping").click(); expect(all("no chopping" in t and int(t.split(" min")[0].split("\n")[-1])<=15 for t in ready.locator(".dish").all_inner_texts()),"the choices let others through"); button("15 minutes or less").click(); button("No chopping").click()
     first = ready.locator(".dish").first; name = first.locator("summary b").inner_text(); first.locator("summary").click(); shot("cook"); button("Made this: "+name).click(); says("Made "+name,"cooking says nothing"); expect(any(r["last"] for r in now()["recipes"]),"what was cooked is not kept")
+    # A lost answer to Made this or Undo counts once: the page looks whether it arrived, and says so.
+    def lose(path):
+        gone = []
+        def once(r): gone.append(r.request.post_data); (r.fetch(),r.abort()) if len(gone)==1 else r.continue_()
+        page.route("**/v1/food/"+path,once); return gone
+    made = lambda:next(r["made"] for r in now()["recipes"] if r["name"]==name); had = made(); seq = now()["undo"]["seq"]
+    page.evaluate("tellFood('')"); gone = lose("made"); button_js = "n=>[...document.querySelectorAll('#food button')].find(b=>b.ariaLabel===n).click()"; page.evaluate(button_js,"Made this: "+name); says("Made "+name,"a lost answer to Made this is not settled"); expect(made()==had+1 and len(gone)==1,f"made {made()-had} times after a lost answer"); page.unroute("**/v1/food/made")
+    page.evaluate("tellFood('')"); gone = lose("undo"); food.locator(".eatline button").click(); says("Undone: made","a lost undo is not settled"); expect(made()==had and now()["undo"]["seq"]==seq,"a lost undo took back another change"); page.unroute("**/v1/food/undo")
     other = next(r for r in now()["recipes"] if len(r["missing"])==1); line = food.locator(".dish").filter(has=page.locator("summary b",has_text=other["name"])).first; line.locator("summary").click(); button("Put what is missing on the list: "+other["name"]).click(); says("On your list","missing things say nothing"); expect(other["missing"][0] in now()["shopping"],"what is missing is not on the list")
     button("Hide: "+other["name"]).click(); says("is hidden","hiding says nothing")
     button("Add my own recipe").click()

@@ -1,6 +1,6 @@
 // Food (FOOD-01): what can be cooked from what is there, the kitchen, and what to buy where. Atlas does every sum and puts the recipes in order:
 // the page only shows and sends. Each answer to a change holds the whole page as it now stands, so a poor connection needs one answer and not two.
-const foodBox=el('div',''),eat={shown:false,view:'Cook',data:null,lost:'',read:'',asked:0,views:null,open:new Set(),quick:false,easy:false,said:'',busy:false}
+const foodBox=el('div',''),eat={shown:false,view:'Cook',data:null,lost:'',read:'',asked:0,views:null,open:new Set(),quick:false,easy:false,said:'',busy:false,cooking:new Map()}
 foodBox.id='food'
 const EATVIEWS=['Cook','Kitchen','Shopping','Settings'],EATPLACE={fridge:'Fridge',freezer:'Freezer',counter:'Counter',pantry:'Pantry'},CHOP=['no chopping','a little chopping','some chopping']
 const foodOf=id=>eat.data.foods.find(f=>f.id===id),foodNamed=text=>{const t=text.trim().toLowerCase();return t?eat.data.foods.find(f=>f.name.toLowerCase()===t):null}
@@ -22,20 +22,21 @@ function foodTook(view){eat.data=view;eat.lost='';eat.read=new Date().toLocaleTi
 async function sendFood(path,body){
  const current=session,mine=++eat.asked
  try{const r=await resaleWithin(api('food/'+path,{...body,today:today()}));if(current!==session)throw Error('Session ended');if(mine===eat.asked)foodTook(r.view);else loadFood();showTag();return r}
- catch(e){if(current===session&&mine===eat.asked)loadFood();throw e}
+ catch(e){if(current===session&&mine===eat.asked)e.read=loadFood();throw e}
 }
-// A press in a list: one at a time, and what became of it is said at the top.
-async function pressFood(path,body,say){
+// A press in a list: one at a time, and what became of it is said at the top. When the answer got lost, went tells from a new reading whether the
+// press arrived: what then stands on the button may be something else, and a second press would count again.
+async function pressFood(path,body,say,went){
  if(eat.busy)return
  const current=session;eat.busy=true
- try{const r=await sendFood(path,body);if(current===session)tellFood(typeof say==='function'?say(r):say)}catch(e){if(current===session)tellFood(e.message,true)}finally{eat.busy=false}
+ try{const r=await sendFood(path,body);if(current===session)tellFood(typeof say==='function'?say(r):say)}catch(e){if(current===session){tellFood(e.message,true);if(e.lost&&went&&e.read){await e.read;const said=current===session&&eat.data&&!eat.lost&&went(eat.data);if(said)tellFood(said)}}else e.lost=false;return e}finally{eat.busy=false}
 }
 function tellFood(text,bad=false){const t=eat.views.told;t.textContent=text||'';t.className=bad?'told bad':'told'}
 function goFood(name){eat.view=name;drawFood();tellFood('');return loadFood()}
 function drawFood(){
  let v=eat.views
  if(!v){
-  v=eat.views={tabs:el('div',''),note:el('p',''),again:foodButton('Read again','',loadFood),told:el('p',''),undo:foodButton('Undo','',()=>{const u=eat.data.undo;if(u)pressFood('undo',{seq:u.seq},r=>'Undone: '+foodSmall(r.said)+'.')}),line:el('div',''),body:el('div',''),names:el('datalist',''),stores:el('datalist','')}
+  v=eat.views={tabs:el('div',''),note:el('p',''),again:foodButton('Read again','',loadFood),told:el('p',''),undo:foodButton('Undo','',()=>{const u=eat.data.undo;if(u)pressFood('undo',{seq:u.seq},r=>'Undone: '+foodSmall(r.said)+'.',d=>d.undo?.seq!==u.seq&&'Undone: '+foodSmall(u.said)+'.')}),line:el('div',''),body:el('div',''),names:el('datalist',''),stores:el('datalist','')}
   v.tabs.className='tabs apptabs';v.tabs.role='group';v.tabs.ariaLabel='Food';v.tabs.append(...EATVIEWS.map(name=>foodButton(name,'',()=>goFood(name))))
   v.told.role='status';v.told.tabIndex=-1;v.line.className='eatline';v.names.id='food-names';v.stores.id='food-stores';v.line.append(v.told,v.undo);foodBox.replaceChildren(v.tabs,v.note,v.again,v.line,v.body,v.names,v.stores)
  }
@@ -100,7 +101,7 @@ function cookView(){
   needs.append(...r.uses.map(u=>{const f=u.food&&foodOf(u.food),li=el('li',u.text),say=[u.extra&&'can be left out',u.counted&&f&&(u.have?u.other&&'you have '+foodSaid(f):!u.extra&&'not there'),!f&&'Atlas does not know this one, so look yourself',f?.soon==='past'&&u.have&&'check it first',f?.soon==='soon'&&u.have&&'use soon',!u.have&&!u.extra&&u.instead.length&&u.counted&&'or '+foodNames(u.instead)].filter(Boolean).join(', ')
    if(u.counted&&f&&!u.have&&!u.extra)li.className='gone';if(say)li.append(el('small',' '+say));return li}))
   steps.append(...r.steps.map(t=>el('li',t)))
-  const press=(text,path,body,say)=>foodButton(text,text+': '+r.name,()=>pressFood(path,body,say)),madeIt=press('Made this','made',{id:'m-'+crypto.randomUUID(),recipe:r.id},x=>x.changed.length?'Made '+r.name+'. '+x.changed.map(c=>c.name+' is '+(c.level==='out'?'probably out':'getting low')).join('. ')+'.':'Made '+r.name+'. Nothing is running low from it.')
+  const press=(text,path,body,say)=>foodButton(text,text+': '+r.name,()=>pressFood(path,body,say)),madeIt=foodButton('Made this','Made this: '+r.name,()=>cookIt(r,x=>x.changed.length?'Made '+r.name+'. '+x.changed.map(c=>c.name+' is '+(c.level==='out'?'probably out':'getting low')).join('. ')+'.':'Made '+r.name+'. Nothing is running low from it.'))
   madeIt.className='primary';acts.className='acts'
   acts.append(madeIt,...(r.missing.length?[press('Put what is missing on the list','recipes/want',{id:r.id},x=>'On your list: '+foodNames(x.foods)+'.')]:[]),press(r.favorite?'Not a favorite':'Favorite','recipes/mark',{id:r.id,what:r.favorite?'not favorite':'favorite'},r.favorite?r.name+' is no favorite any more.':r.name+' comes earlier from now on.'),
    press('Hide','recipes/mark',{id:r.id,what:'hidden'},r.name+' is hidden. Settings has it.'),...(r.own?[foodButton('Change','Change: '+r.name,()=>openRecipe(r)),press('Remove','recipes/remove',{id:r.id},'Removed '+r.name+'.')]:[]))
@@ -108,6 +109,13 @@ function cookView(){
   return n
  }
  return {box,draw}
+}
+// The id of a dish that was cooked outlives the drawing, until Atlas is known to have it or to refuse it.
+async function cookIt(r,say){
+ if(eat.busy)return
+ const id=eat.cooking.get(r.id)||'m-'+crypto.randomUUID(),cooking=eat.cooking;cooking.set(r.id,id)
+ let arrived=false;const e=await pressFood('made',{id,recipe:r.id},say,d=>{arrived=(d.recipes.find(x=>x.id===r.id)?.made||0)>r.made;return arrived&&'Made '+r.name+'.'})
+ if(!e?.lost||arrived)cooking.delete(r.id)
 }
 // For an AI chat of the owner's choice. Atlas only puts the text on the clipboard, and the owner decides where it goes.
 async function copyKitchen(){
@@ -206,7 +214,7 @@ function receiptForm(){
   const body=held.map(r=>r.read());if(!body.some(r=>!r.skip)){throw Error('No row is food.')}
   const store=n.store.value.trim();if(!n.day.value){n.day.focus();throw Error('Day: choose the day of the receipt.')}
   id||='t-'+crypto.randomUUID()
-  try{const r=await sendFood('trips',{id,day:n.day.value,store,rows:body,again});return 'Saved. '+many(r.foods,'food')+' came in, and Atlas has the prices.'}
+  try{const r=await sendFood('trips',{id,day:n.day.value,store,rows:body,again});return r.late?'Saved the prices. The receipt is over a week old, so your kitchen stays as it is.':'Saved. '+many(r.foods,'food')+' came in, and Atlas has the prices.'}
   catch(e){if(e.status===409&&/Press Save again/.test(e.message))again=true;throw e}
  }),n={}
  const l=el('label','Text of the receipt');l.className='wide';text.className='field';text.rows=4;text.maxLength=20000;text.spellcheck=false;text.autocomplete='off';l.append(text);read.type=extra.type='button';told.role='status'
@@ -222,9 +230,10 @@ function receiptForm(){
   const current=session,mine=++asked;told.textContent='Reading…'
   let r;try{r=await api('food/read',{text:text.value,today:today()},true,15)}catch(e){if(current===session&&mine===asked)told.textContent=e.message;return}
   if(current!==session||mine!==asked||f.box.hidden)return
-  held=r.rows.map(x=>receiptRow(x,drop));rows.replaceChildren(...held.map(x=>x.box));if(r.store)n.store.value=r.store;if(r.day)n.day.value=r.day;again=false
+  // Rows that were worked on stay as they are, also when the text is read again.
+  const kept=held.filter(h=>h.touched);held=r.rows.map(x=>{const at=kept.findIndex(h=>h.label&&h.label===x.label);return at<0?receiptRow(x,drop):kept.splice(at,1)[0]}).concat(kept.filter(h=>!h.label));rows.replaceChildren(...held.map(x=>x.box));if(r.store)n.store.value=r.store;if(r.day)n.day.value=r.day;again=false
   const unsure=r.rows.filter(x=>!x.sure&&x.food).length,open=r.rows.filter(x=>!x.food&&!x.skip).length
-  told.textContent=!r.rows.length?'No prices were found in this text. Try again with the whole receipt in view, or add rows by hand.':[many(r.rows.length,'row')+' read.',unsure&&many(unsure,'match','matches')+' guessed: look them over.',open&&many(open,'row')+' to name, or to mark as not food.',r.differs===null?'':r.differs?'The rows add up to '+usd(Math.abs(r.differs))+(r.differs>0?' more':' less')+' than the receipt says, so check the prices.':'The rows add up to the receipt.',r.left.length&&'Without a price: '+r.left.join(', ')+'.',r.more&&many(r.more,'more row')+' did not fit.'].filter(Boolean).join(' ')
+  told.textContent=!r.rows.length?'No prices were found in this text. Try again with the whole receipt in view, or add rows by hand.':[many(r.rows.length,'row')+' read.',unsure&&many(unsure,'match','matches')+' guessed: look them over.',open&&many(open,'row')+' to name, or to mark as not food.',r.uneven&&'The names and the prices came in two columns that did not match, so a price may stand at the wrong food. Check each one.',!r.day&&'No day was found, so check it.',r.differs===null?'':r.uneven&&!r.differs?'':r.differs?'The rows add up to '+usd(Math.abs(r.differs))+(r.differs>0?' more':' less')+' than the receipt says, so check the prices.':'The rows add up to the receipt.',r.left.length&&'Without a price: '+r.left.join(', ')+'.',r.more&&many(r.more,'more row')+' did not fit.'].filter(Boolean).join(' ')
  }
  return {opener,box:f.box,draw:()=>held.forEach(r=>r.draw())}
 }
@@ -233,16 +242,16 @@ function receiptRow(x,drop){
  const box=el('details',''),sum=el('summary',''),fields=el('div',''),l=el('label',''),skip=el('input',''),out=el('button','Remove this row');fields.className='fields';box.className='bought';box.open=!x.food&&!x.skip
  const food=typedFood(fields,'What it is'),price=resaleField(fields,'Price, $','decimal',9),qty=resaleField(fields,'How many','numeric',2),size=resaleField(fields,'Size of one (optional)','',20,true)
  skip.type='checkbox';skip.checked=!!x.skip;l.className='tick wide';l.append(skip,'Not food');out.type='button';fields.append(l,out);food.value=x.food?foodOf(x.food)?.name||'':'';price.value=inDollars(x.cents);qty.value=x.qty;size.value=x.size
- const draw=()=>{const f=foodNamed(food.value);size.placeholder=f?f.usual:'';sum.replaceChildren(el('b',skip.checked?'Not food':food.value.trim()?food.value.trim()+(f?'':' (new)'):'What is this?'),el('span',price.value?'$'+price.value:''),el('small',[x.label,size.value,!skip.checked&&food.value===(x.food&&foodOf(x.food)?.name)&&!x.sure&&'guessed'].filter(Boolean).join(' · ')));box.classList.toggle('open-question',!skip.checked&&!food.value.trim())}
- box.append(sum,fields);box.addEventListener('input',draw);skip.onchange=draw;draw()
- const me={box,draw,first:food,read(){
+ const draw=()=>{const f=foodNamed(food.value);size.placeholder=f?f.usual:'';sum.replaceChildren(el('b',skip.checked?'Not food':food.value.trim()?food.value.trim()+(f?'':' (new)'):'What is this?'),el('span',price.value?'$'+price.value:''),el('small',[x.label,qty.value>1&&qty.value+' of them',size.value,!skip.checked&&food.value===(x.food&&foodOf(x.food)?.name)&&!x.sure&&'guessed'].filter(Boolean).join(' · ')));box.classList.toggle('open-question',!skip.checked&&!food.value.trim())}
+ box.append(sum,fields);box.addEventListener('input',()=>{me.touched=true;draw()});skip.onchange=()=>{me.touched=true;draw()}
+ const me={box,draw,first:food,label:x.label,touched:!x.label,read(){
   const shown=n=>{box.open=true;n.focus()},f=foodNamed(food.value),label=x.label||food.value.trim();let cents,many
   if(skip.checked)return {label,cents:x.cents||0,skip:true}
   if(!food.value.trim()){shown(food);throw Error((x.label||'A row')+': type what it is, or tick Not food.')}
   box.open=box.open||!price.value.trim();cents=centsOf(price,0);if(cents==null){shown(price);throw Error(food.value+': type the price.')}many=wholeOf(qty,2)||1
   return {label,cents,qty:many,size:size.value.trim(),food:f?f.id:null,name:f?'':food.value.trim()}
  }}
- out.onclick=()=>drop(me);return me
+ out.onclick=()=>drop(me);draw();return me
 }
 
 // ─── Settings ───────────────────────────────────────────────────────────────
@@ -256,4 +265,4 @@ function foodSettings(){
  }
  return {box,draw}
 }
-function forgetFood(){eat.asked++;foodBox.replaceChildren();Object.assign(eat,{shown:false,view:'Cook',data:null,lost:'',read:'',views:null,open:new Set(),quick:false,easy:false,busy:false})}
+function forgetFood(){eat.asked++;foodBox.replaceChildren();Object.assign(eat,{shown:false,view:'Cook',data:null,lost:'',read:'',views:null,open:new Set(),quick:false,easy:false,busy:false,cooking:new Map()})}
