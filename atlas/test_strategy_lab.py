@@ -111,6 +111,15 @@ class Lab(ApiCase):
             with patch.object(lab,"TRANSPORT",httpx.MockTransport(lambda r:answer)):
                 self.switch(); self.assertFalse(self.view()["last"]["ok"]); self.switch(False)
             with closing(lab.prices()) as db: self.assertEqual([],db.execute("SELECT day FROM files").fetchall())
+    def test_a_bad_row_stops_nothing(self):
+        """A price that is no number, an endless row, a stray quote and a | in a name are left out. The rest is read."""
+        day = TODAY-timedelta(10); iso = f"{day}T12:00:00+00:00"; good = f"x,UHAAA_{day:%m%d%y}_1,{iso},1,0.5,0.5,{iso}"
+        head = "pair_id,event_contract,expiration_date,quantity,yes_price,no_price,pair_time"
+        rows = [head,good.replace("0.5,0.5","inf,0.5"),"x,"+"a"*200000,'x,"open quote,1',good.replace("UHAAA","UH|AA"),good]
+        def answer(r): return httpx.Response(200,stream=httpx.ByteStream(("\n".join(rows) if "pairs" in r.url.path else "event_contract,subtype,expiration_date,settlement_price").encode()))
+        with patch.object(lab,"TRANSPORT",httpx.MockTransport(answer)): self.switch()
+        self.assertTrue(self.view()["last"]["ok"],self.view()["last"])
+        with closing(lab.prices()) as db: self.assertEqual({f"UHAAA_{day:%m%d%y}_1"},{c for c, in db.execute("SELECT contract FROM trades")})
     def test_missing_files_wait_for_a_later_day(self):
         self.switch()
         with closing(lab.prices()) as db: self.assertEqual([],db.execute("SELECT day FROM files").fetchall())

@@ -3,9 +3,10 @@
 Off until the owner switches it on. It then reads the exchange's two public daily files, each day once, one request
 at a time, into strategy-lab.db beside the database, which no backup carries: it can all be read again. Every rule
 ever scored, and every live result, is kept in the database itself. Nothing here signs in, orders, pays or sends
-anything. The switch is a file, as the auction key is, so a restored copy comes back switched off.
+anything. The switch is a file beside the database, as the auction key is, and in no backup: a copy restored elsewhere is
+off, and one restored over the same folder leaves the switch as it was.
 """
-import asyncio, csv, io, json, sqlite3, sys, threading
+import asyncio, csv, json, re, sqlite3, sys, threading
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -24,6 +25,8 @@ PREFIXES = ("UH","UL")          # daily highs and lows of US cities
 BACK,ENOUGH = 150,90            # days read at first, and days with results needed before rules are scored
 EVERY,LOOK,LATE = 6*3600,60,4   # seconds between reads, between looks at the clock, and days a file may be late
 MOST = 40<<20
+LINE = 1000                     # characters in a row
+NAME = re.compile(r"[A-Za-z0-9_.-]{1,64}")      # of a contract. A rule is written with | between its parts
 LIVE_DAYS,LIVE_N,REPEAT_N = 28,300,600
 DEADLINE,LEAST = "2027-02-28",2      # the plan's date, and the cents a live rule must make by then
 TRANSPORT = None                # tests put a pretend service here
@@ -67,7 +70,9 @@ def fetch(kind,day):
     except (httpx.HTTPError,OSError,ValueError): raise Trouble("The exchange could not be reached") from None
     if code==404: return None
     if code!=200: raise Trouble(f"The exchange did not give a file ({code})")
-    rows = csv.DictReader(io.StringIO(body.decode("utf-8","replace")))
+    # One line is one row, and a very long one is left out, so that no row can stop the reading of a file.
+    lines = (line for line in body.decode("utf-8","replace").splitlines() if len(line)<=LINE)
+    rows = csv.DictReader(lines,quoting=csv.QUOTE_NONE)
     # A page or a changed file must not pass for a day without trades.
     if not COLUMNS[kind]<=set(rows.fieldnames or ()): raise Trouble("The exchange sent a file of another shape")
     return rows
@@ -78,15 +83,15 @@ def parse(pairs,daily,day):
     for r in pairs:
         try:
             contract = r["event_contract"]; city,when,_ = contract.split("_",2)
-            if not city.startswith(PREFIXES): continue
+            if not city.startswith(PREFIXES) or not NAME.fullmatch(contract): continue
             yes = round(float(r["yes_price"])*100)
             if 0<yes<100: trades.append((contract,city,datetime.strptime(when,"%m%d%y").date().isoformat(),moment(r["expiration_date"]),moment(r["pair_time"]),yes))
-        except (KeyError,ValueError,TypeError,AttributeError): continue
+        except (KeyError,ValueError,TypeError,AttributeError,OverflowError): continue
     for r in daily:
         try:
             if r["event_contract"].startswith(PREFIXES) and r["subtype"]=="YES" and r["expiration_date"][:10]==day.isoformat() and float(r["settlement_price"]) in (0,1):
                 results.append((r["event_contract"],int(float(r["settlement_price"]))))
-        except (KeyError,ValueError,TypeError,AttributeError): continue
+        except (KeyError,ValueError,TypeError,AttributeError,OverflowError): continue
     return trades,results
 def read(today):
     """Every day not read yet, oldest first. Stops when switched off or at a file that is not there yet."""
