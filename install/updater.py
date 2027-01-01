@@ -370,7 +370,8 @@ class Turn:
         except (RuntimeError,OSError,subprocess.SubprocessError) as e:      # Atlas still runs, so only the files are put right
             self.put_back(); self.state.journal.unlink(); raise Failed("computer",str(e)[-300:])
         try:
-            desktop_backup.mark(self.a.backup)      # only now, so that tries that change nothing do not use up the marks
+            # Only now, so that tries that change nothing do not use up the marks. A copy left unmarked is no reason to give the version up.
+            with contextlib.suppress(OSError,ValueError): desktop_backup.mark(self.a.backup)
             self.keep(stopped=True); self.atlas.compose("stop"); self.keep(counts=json.loads(self.atlas.volume_run(FREEZE,self.note["name"])))
             docker("tag",self.atlas.tag("next"),self.atlas.tag("latest")); self.keep(opened=True); self.atlas.up()
             bad = self.atlas.works(self.new,self.note["counts"])
