@@ -273,9 +273,11 @@ A simple way to keep a copy away from the computer. **It is not encrypted.** Any
 3. On the Google Drive website open **Computers**, then this PC. The newest `atlas-DATE.db` and its `.json` must both be there. Download the pair into a new folder and run `python install/desktop_backup.py drill` with that folder. `"matches": true` means that the copy in Google works.
 4. Copies of other apps can go beside them, but never passwords, connection files or the live data of a running app.
 
-**The folder is mirrored both ways.** Never delete or change anything under **Computers** on the website, because that can remove the copy on this computer too. Only a copy the account cannot reach, such as one on a disk you unplug, protects you from somebody who gets into it. The Drive app shows a stopped or full sync only in its own window. Status (section 9) shows whether the app runs, not whether the newest copy arrived.
+**The folder is mirrored both ways.** Never delete or change anything under **Computers** on the website, because that can remove the copy on this computer too. Only a copy the account cannot reach, such as one on a disk you unplug, protects you from somebody who gets into it.
 
 **When this computer is lost,** the Google sign-in is enough. Download the newest pair and restore it into a new Atlas as in section 6. The connection to the bank and the sign-in to ChatGPT are not in the copy, and limited sign-ins and passkeys do not survive a restore, so set them up again.
+
+**To hear when a copy does not arrive,** set up [home/monitoring/drive_watch.gs](../../home/monitoring/drive_watch.gs) by the steps at its top. Status only shows that the Drive app runs.
 
 ### An encrypted copy in Google Drive
 
