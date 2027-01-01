@@ -33,7 +33,7 @@ def acting(actor):
     except HTTPException as error:
         error.actor=actor
         raise
-SCOPES=("read","task","memory","home","worker","report","review")
+SCOPES=("read","task","memory","home","worker","report","review","deliver")
 RESERVED=("owner","unverified","scheduler","recovery","atlas")
 def stringify(obj):
     return json.dumps(obj, sort_keys=True, separators=(',', ':'))
@@ -194,7 +194,7 @@ def health():
 def issue(req:Identity,authorization:str|None=Header(None)):
     # Token deliberately not written in the request ledger, audit, or SQLite as plaintext.
     # Replays cannot retrieve it; revoke and create a new identity if lost.
-    reviews.separate(req.scopes)
+    reviews.separate(req.scopes); deliveries.separate(req.scopes)
     with store() as c, acting(authenticate(c,authorization,"owner")):
         # Claude and claude_ would read as two people and let one review the other's work.
         taken={rules.person(n) for n in (*RESERVED,*(x[0] for x in c.execute("SELECT name FROM identities")))}
@@ -316,7 +316,7 @@ def apply_home(c,actor,req):
 @router.post("/home")
 def home(req:Device,authorization:str|None=Header(None)):
     return mutate(authorization,"home","home",req,lambda c,actor:apply_home(c,actor,req))
-import alerts, briefs, changes, controls, costs, crew, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, sections, versions, workflow
+import alerts, briefs, changes, controls, costs, crew, deliveries, denials, fuel, limits, metrics, modes, monitor, opinions, passkeys, pauses, pool, power, presence, radio, results, usage as usage_log, compare, projects, resolver, reviews, rules, schedules, sections, versions, workflow
 from insights import usage, samples
 
 @router.get("/audit")

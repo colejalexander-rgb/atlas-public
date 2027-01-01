@@ -1,6 +1,6 @@
 """FIN-01: the older finance app's records are kept exactly. Everything here is made up. apps/finance/older-records.json was
 written by that app's own code on made-up input."""
-import copy, json, os, shutil, subprocess, tempfile, unittest
+import copy, json, os, shutil, sqlite3, subprocess, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 from api_case import ApiCase, lasting
@@ -105,6 +105,40 @@ class Shape(unittest.TestCase):
                 (lambda f:f[RULES]["rules"].append({}),"rules: 1 only in Atlas"),(lambda f:f[RULES].update(rollingDays=31),"analysis-settings: 1 other sections differ"),(lambda f:f[RULES].pop("rules"),"rules: 1 not in Atlas"),(lambda f:f.pop(RULES),"analysis-settings: not in Atlas")):
             b = copy.deepcopy(a); change(b); self.assertIn(words,shape.differences(a,b))
         self.assertEqual([],shape.differences(a,copy.deepcopy(a)))
+
+class Saved(unittest.TestCase):
+    """SPEED-02: a save writes only what differs and leaves what a complete rewrite would have left."""
+    def setUp(self): self.c = sqlite3.connect(":memory:"); self.addCleanup(self.c.close); ledger.tables(self.c)
+    def all(self,c): return [c.execute(f"SELECT * FROM {t} ORDER BY {'rowid' if t=='ledger_kept' else 'part,seq'}").fetchall() for t in (*shape.TABLES,"ledger_kept")]
+    def wrote(self,files): before = self.c.total_changes; ledger.keep(self.c,*shape.lay(files)); return self.c.total_changes-before
+    def test_only_what_differs_is_written(self):
+        """QUICK-1 and QUICK-2."""
+        files = one(); rows = files[DATA]["transactions"]; rows.update({f"t{n}":dict(rows["t1"],id=f"t{n}") for n in range(2,40)})
+        files[RULES] = dict(rules=[dict(id=str(n),match="m",classification="ignore") for n in range(3)],overrides=dict(t1="ignore",t2="ignore")); files["transaction-overrides"] = dict(t3=dict(note="n"))
+        def turned(f,*keys):
+            at = f[DATA]["transactions"]; order = list(at); a,b = map(order.index,keys); order[a],order[b] = order[b],order[a]; f[DATA]["transactions"] = {k:at[k] for k in order}
+        steps = [(None,lambda f:None),(0,lambda f:None),(2,lambda f:f[DATA]["transactions"]["t5"].update(amount="9.99")),(2,lambda f:f[DATA]["transactions"]["t5"].update(split=[1])),(1,lambda f:f[DATA]["transactions"].update(t99=dict(rows["t1"],id="t99"))),
+            (1,lambda f:f[DATA]["transactions"].pop("t99")),(4,lambda f:turned(f,"t3","t30")),(None,lambda f:f[DATA]["transactions"].pop("t1")),(1,lambda f:f[RULES]["overrides"].pop("t2")),(None,lambda f:f[RULES].pop("rules")),
+            (None,lambda f:f[RULES].update(rules=[dict(match="m")],overrides={})),(None,lambda f:f.pop("transaction-overrides")),(None,lambda f:f.update({"budget-settings":dict(monthlySpendLimit=1)})),(None,lambda f:f.update({RULES:f.pop(RULES)})),(None,lambda f:f[DATA].update(transactions={}))]
+        for n,(most,step) in enumerate(steps):
+            step(files)
+            with self.subTest(n):
+                wrote = self.wrote(files); self.assertTrue(most is None or wrote==most,wrote)
+                whole = sqlite3.connect(":memory:"); ledger.tables(whole); ledger.keep(whole,*shape.lay(files)); self.assertEqual(self.all(whole),self.all(self.c)); whole.close()
+                self.assertEqual([],shape.differences(files,ledger.held(self.c))); self.assertEqual(list(files),list(ledger.held(self.c)))
+    def test_a_remembered_answer_is_the_same_answer(self):
+        """QUICK-4."""
+        found = "see https://bank.example/?a=1&access_token=made-up"
+        for text in (found,"Paper shop","x"*shape.SHORT+found):
+            self.assertEqual([shape.shaped.judge(text)]*3,[shape.shaped(text) for _ in range(3)],text[:20])
+        for ask in (shape.shaped,shape.named): held = ask.kept.cache_info().currsize; ask("y"*(shape.SHORT+1)); self.assertEqual(held,ask.kept.cache_info().currsize,"A long text is not remembered")
+    def test_rows_of_a_section_that_is_no_more_go(self):
+        """QUICK-2. One would hold the ID that a record of today needs."""
+        for part in ("older","accounts"):
+            self.wrote(one()); self.c.execute("UPDATE ledger_transactions SET part=?",(part,)); self.wrote(one())
+            self.assertEqual([("transactions","t1")],self.c.execute("SELECT part,id FROM ledger_transactions").fetchall())
+    def test_same(self):
+        for a,b,is_ in ((1,1,True),(1,1.0,False),(1,True,False),("1",1,False),("a","a",True),(0.0,-0.0,False),(None,None,True),(dict(a=1,b=2),dict(b=2,a=1),True),([1],[1.0],False),(10**30,10**30,True)): self.assertIs(is_,shape.same(a,b),(a,b))
 
 @unittest.skipUnless(OLDER,"needs apps/finance/older-records.json, which the image leaves out")
 class Kept(ApiCase):

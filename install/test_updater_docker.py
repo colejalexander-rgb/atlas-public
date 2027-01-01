@@ -69,10 +69,9 @@ class Real(unittest.TestCase):
         text = (self.main/"atlas/app.py").read_text(encoding="utf-8"); (self.main/"atlas/app.py").write_text(text.replace("    chat.sweep()\n",'    chat.sweep()\n    if setting("OWNER_TOKEN"):\n        with db() as c: c.execute("DELETE FROM gig_shifts")\n'),encoding="utf-8"); self.commit("Loses records")
         said = self.press(); self.assertEqual(("went-back","check",first),(said["last"]["outcome"],said["last"]["why"],said["installed"]),self.log)
         self.assertEqual((first,1),(self.runs()[1],self.shifts())); self.assertIn("gig_shifts",self.log)
-        # It adds a table, so it waits for a yes that says so.
+        # It adds a table. One press covers that, and what changed is said afterwards.
         (self.main/"atlas/app.py").write_text(text,encoding="utf-8"); f = self.main/"atlas/gig.py"; f.write_text(f.read_text(encoding="utf-8").replace("def tables(c):\n",'def tables(c):\n    c.execute("CREATE TABLE IF NOT EXISTS made_up(x)")\n'),encoding="utf-8"); grown = self.commit("Adds a table")
-        said = self.press(); self.assertEqual((["data"],first,True),(said["holds"],said["installed"],bool(said["again"])),self.log); self.assertEqual(first,self.runs()[1])
-        said = self.press(grown,["data"]); self.assertEqual(("updated",grown,1,False),(said["last"]["outcome"],said["installed"],self.shifts(),bool(said["again"])),self.log)
+        said = self.press(); self.assertEqual(("updated",grown,["made_up"],1,1),(said["last"]["outcome"],said["installed"],said["last"]["changed"],self.shifts(),self.signed_in()),self.log); self.assertEqual(grown,self.runs()[1])
         # The computer goes off while the next one starts. The next turn finishes it.
         last = self.commit("Cut short"); self.turn(); self.post("updates/pull")
         with patch.object(u.Atlas,"works",side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt): self.turn()

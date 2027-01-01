@@ -61,7 +61,7 @@ async function showDevices(said){
 }
 // Asked once. Without the switch, HTTPS or a browser that can, nothing is shown.
 if(globalThis.location?.protocol==='https:'&&globalThis.PublicKeyCredential)fetch('/v1/passkeys/ready',{cache:'no-store'}).then(r=>r.json()).then(r=>{passkeys.on=r.on===true;$('#passkey').hidden=!passkeys.on}).catch(()=>{})
-const SCOPES={read:'see status and records',task:'manage tasks',memory:'write shared notes',home:'ask for home actions',worker:'run sample work',report:'send readings only',review:'review work'}
+const SCOPES={read:'see status and records',task:'manage tasks',memory:'write shared notes',home:'ask for home actions',worker:'run sample work',report:'send readings only',review:'review work',deliver:'send accepted work to GitHub, and nothing else'}
 function signInForm(){
  const box=el('details',''),label=el('label','Name'),name=el('input',''),picks={}
  box.append(el('summary','Add a limited sign-in'),el('p','Tick only what it needs. It can never do what only the owner can.'))

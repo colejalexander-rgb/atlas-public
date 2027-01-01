@@ -39,6 +39,7 @@ RESET = dict(
     owner_runs="A run under way then has no worker here, and nobody knows whether it was asked",
     change_public="A project closed since the backup would still count as public",
     task_missing="What a computer could not do then says nothing about now",
+    delivery_switch="A yes to sending finished work to GitHub, taken back since the backup, would count again",
     updates="An older yes to update by itself would still count",
     passkeys="A device removed since the backup could sign in again",
     passkey_code="A code still open then could add a device",
@@ -64,6 +65,7 @@ KEEP = dict(
     owner_notes="What each Product Owner noted, every version. Nothing acts on it",
     owner_told="Which records a Product Owner was told of. It only keeps it from hearing them twice",
     tickets="Proposals and what the owner decided. Only the owner makes a job of one",
+    deliveries="What became of accepted work that was to be sent to GitHub. Sending is off in the copy, and nothing is opened there twice",
     results="Diff, test and log of a finished attempt",
     controls="A stop stays in force. When not stopped it admits nobody, as every identity is signed out",
     pool="How many workers may run at once. It admits nobody, as every identity is signed out",
@@ -120,7 +122,7 @@ KEEP = dict(
     job_fetched="Which postings Atlas fetched itself. It allows nothing",
     job_signs="When a fetch last found each posting, and which left the older app's copy. It allows nothing",
     job_own="Which jobs the owner added, with the time",
-    job_dropped="IDs of postings the rules dropped, with the date",
+    job_dropped="IDs of postings the rules dropped, with the date and the rule. Title, employer and place where the title fits",
     inbox="Notes staged for review. Whether one is stale is worked out when asked",
     ledger_accounts="The owner's own finance records. They allow nothing and hold no sign-in",
     ledger_transactions="The owner's own finance records",
@@ -195,6 +197,7 @@ def check(src,dst):
                 if "change_latest" in tables: b.execute("UPDATE change_latest SET old=1")
                 if "advisors" in tables: b.execute("UPDATE advisors SET enabled=0,agreed=NULL,signed=NULL,restored=?,revision=revision+1",(datetime.now(timezone.utc).timestamp(),))
                 if "advisor_questions" in tables: b.execute("UPDATE advisor_questions SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state IN ('waiting','asking')")
+                if "delivery_switch" in tables: b.execute("UPDATE delivery_switch SET enabled=0,since=NULL,seen=NULL,trouble=NULL,revision=revision+1")
                 if "owners" in tables: b.execute("UPDATE owners SET agreed=NULL,agreed_to=NULL"+(",career=NULL,career_to=NULL" if "career" in {r[1] for r in b.execute("PRAGMA table_info(owners)")} else "")+",revision=revision+1")
                 if "owner_runs" in tables: b.execute("UPDATE owner_runs SET state='unclear',claim=NULL,why='In a restored copy nobody knows whether it was asked' WHERE state='asking'")
                 if "draft_rules" in tables: b.execute("UPDATE draft_rules SET agreed=NULL,agreed_to=NULL,revision=revision+1 WHERE agreed IS NOT NULL")

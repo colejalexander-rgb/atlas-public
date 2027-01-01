@@ -49,7 +49,7 @@ class Limits(ApiCase):
         self.hold(postings=jobs,ratings=[fit(1,90,sal_max=49999),fit(2,89,sal_max=50000),fit(3,88,sal_max=None),fit(4,87,sal_max=24),fit(5,86,yoe=4),fit(6,85,yoe=3),fit(7,84,commute_min=41),
             fit(8,83,commute_min=40),fit(9,82,commute_min=90,work_mode="remote"),fit(13,81),fit(14,80,yoe=2),fit(15,79)],locals=[nearby(10,score=70,commute_min=41,hourly_min=None,hourly_max=None),nearby(11,score=69,commute_min=5,hourly_min=24,hourly_max=None)])
         d = self.day(); self.assertEqual(dict(limit_pay=3,limit_years=1,limit_drive=2,limit_title=2),d["left_out"]); self.assertEqual((6,14),(d["waiting"],d["way"]["worth"]))
-        self.assertEqual({2,3,6,8,9},{int(p["id"],16) for p in d["picks"]}); self.assertEqual(15,self.ok("owner","job-search/find")["found"],"They stay in the list")
+        self.assertEqual({2,3,6,8,9,14},{int(p["id"],16) for p in d["picks"]}); self.assertEqual(15,self.ok("owner","job-search/find")["found"],"They stay in the list")
         e = self.now()["effect"]; self.assertEqual(dict(stay=6,left=d["left_out"],answers=0),e)
         self.assertEqual(dict(stay=10,left=dict(limit_drive=2,limit_title=2),answers=0),self.ok("owner","job-search/limits/try",limits=self.with_(pay_floor=0,years_max=4)),"Three of pay and one of years are back")
         self.assertEqual(1,self.now()["revision"],"Trying saves nothing"); self.save(commute_max=41); self.assertNotIn("limit_drive",self.day()["left_out"])

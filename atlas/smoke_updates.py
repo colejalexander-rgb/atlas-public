@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     check("not-set-up",["The updater is not set up on the computer yet"],["Pull from main","automatic"])
     report(newest=OLD,behind=0,news=[]); check("up-to-date",["Up to date","newest main","New versions are installed only when you ask."],["Pull from main"])
     # The press, by keyboard. It says what it waits for, can be taken back, and a check in between leaves the keyboard alone.
-    report(news=["Show the bill's date",'<img src=x onerror="document.title=1"> \u202e'+"w"*150]); check("behind",["2 newer changes on main","Show the bill's date","<img src=x","away for about half a minute"],["waits for your yes"])
+    report(news=["Show the bill's date",'<img src=x onerror="document.title=1"> \u202e'+"w"*150]); check("behind",["2 newer changes on main","Show the bill's date","<img src=x","away for about half a minute","It may change stored data."],["waits for your yes"])
     assert not page.locator("#ws-content img").count()
     page.get_by_role("button",name="Pull from main",exact=True).focus(); page.evaluate("checkStatus()"); page.wait_for_timeout(400); assert at()=="Pull from main",at()
     page.keyboard.press("Enter"); page.get_by_text("It starts within a minute.",exact=False).wait_for(); assert report()["pull"]["commit"] is None
@@ -43,11 +43,11 @@ with tempfile.TemporaryDirectory() as d, browser() as b, server(d) as url:
     report(holds=["data","settings","programs"]); check("again-back",["Not installed yet"])
     press("Yes, pull from main"); page.get_by_text("You asked for it at").wait_for(); pull = report()["pull"]; assert (pull["commit"],pull["accept"])==(NEW,["data","programs","settings"]),pull
     report(step="preparing"); check("preparing",["a backup, the build and a trial"],["Pull from main"]); assert "Take it back" in words()
-    report(step="switching"); check("switching",["Atlas restarts now"])
+    report(step="switching",holds=["data"]); check("switching",["Atlas restarts now"],["waits for your yes","one more yes"])
     # Atlas goes away for the switch. That must read as the restart it is.
     page.route("**/v1/**",lambda r:r.abort()); page.evaluate("checkStatus()"); page.get_by_text("It is probably restarting with a new version",exact=False).wait_for()
     page.evaluate("updateLost-=4e5;checkStatus()"); page.get_by_text("longer than an update takes",exact=False).wait_for(); page.unroute("**/v1/**")
-    report(installed=NEW,newest=NEW,behind=0,news=[],answered=pull["asked"],last=dict(outcome="updated",commit=NEW,at=now())); check("updated",["Last update","worked"],["You asked for it"])
+    report(installed=NEW,newest=NEW,behind=0,news=[],answered=pull["asked"],last=dict(outcome="updated",commit=NEW,at=now(),changed=["made_up","gig_shifts"])); check("updated",["Last update","worked","It changed stored data, in made_up and gig_shifts."],["You asked for it","waits for your yes"])
     page.evaluate("checkStatus()"); section(page,"Status"); page.locator("#old").get_by_text("Atlas was updated after this page was opened.",exact=False).wait_for(); page.locator("#old button",has_text="Load the new page").click(); sign_in(page,url); assert not page.locator("#old").is_visible()
     # The switch.
     section(page,"Development"); press("Switch automatic updates on"); page.get_by_role("button",name="Switch automatic updates off",exact=True).wait_for(); assert ask("updates")["auto"]

@@ -1,6 +1,6 @@
 # Using Atlas
 
-*Last edited 31 December 2026.*
+*Last edited 1 January 2027.*
 
 This page says how to open Atlas and what each part of it does. Pictures show made-up data.
 
@@ -42,37 +42,40 @@ To add a phone or computer, open **Settings** on a device that is signed in and 
 
 ## Today
 
-What needs you, who is working and how far development is. Press a row to go to the thing itself. **Start review** opens the first one. **Coming up** has the steps due within a week. What could not be read says so.
+What needs you, who is working and how far development is. Press a row to open it. **Start review** opens the first. **Coming up** has what is due within a week. What could not be read says so.
 
 ## Job Search
 
-Atlas finds jobs, helps you decide and keeps track. You send every application yourself.
+Atlas finds jobs, helps you decide and keeps track. You send every application.
 
-- **Today** picks at most five jobs and lists what to do next: late steps, interviews, offers and applications that went quiet.
-- **The open pick** shows pay, years and skills beside yours, with the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. Fixed rules read the posting and can miss something, so read it before you apply.
+- **Today** lists every job worth a look, best first, below what to do next.
+- **Your limits** stand above the jobs. **Left out** shows the jobs each rule dropped, and towns not on your list.
+- **The open pick** shows pay, years and skills beside yours, with the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. The rules can miss something, so read the posting before you apply.
 - **Get ready to apply** says which resume fits best, has your usual answers to copy and keeps the posting as it read that day. **I sent it** sets a follow-up a week later.
 - **Applied** shows where each application stands. **Add an interview** and **Add an offer** are inside each one. **What gets answers** adds up what worked.
 - **All jobs** is every posting, with search. Weak matches are hidden until you show them. **Local jobs**, under status, are jobs near home outside your own kind of work.
 - **Add a job** takes in one you found yourself.
-- **Settings** has everything you can change here: your limits, the drive to each town, local jobs, employers, hidden employers, searches, fetching, your answers, drafts and the **Product Owner**. Nothing counts until you press **Save**.
+- **Settings** has your limits, the drive to each town, local jobs, employers, hidden employers, searches, fetching, your answers, drafts and the **Product Owner**. Nothing counts until you press **Save**.
 
-**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check compares words and can miss things, so read every part. Once drafts are on, the agents' loop on your computer fetches the draft you asked for. If it could not reach Claude, the draft keeps waiting and says why. Atlas never sends an application.
+**Drafts** for an application and a weekly look at where your search is going are built and off. Each needs its own yes from you, after you read exactly what would be sent. A draft uses only what you wrote about yourself, and marks what your own lines do not say. The check compares words and can miss things, so read every part. Once drafts are on, the agents' loop on your computer fetches the draft you asked for. If it could not reach Claude, the draft keeps waiting and says why.
 
 Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as a trial. Their terms forbid automated reading, so they may refuse for a while. Employers on Workday refuse Atlas, so your older app still reads those. What you decide in Atlas does not go back to the older app. If both changed, Atlas keeps yours and shows both.
 
 ## Finance
 
 - **At the top:** what is left to spend per day, what a month costs and brings in, and each day's spending. "Left per day" needs a monthly limit, set on the **Budget** card.
-- **Below:** subscriptions and price rises, loans, accounts, how long the cash lasts, bills, budget and every transaction with a search.
-- **To change something,** press the button beside it. A category can change for one row or for every row with the same text. You cannot change amounts, dates or names that came from the bank.
-- **Bank data** comes every 6 hours through SimpleFIN Bridge, which only reads. You connect it under **Settings**. **Sync now** asks at once. After a bank was away Atlas gets up to 89 days back, and the bank card names any days that may be missing.
-- Hotels and flights count as work travel. The card **Spending** says how much that is, and one press counts them.
+- **Below:** subscriptions and price rises, loans, accounts, bills, budget and every transaction with a search.
+- **To change something,** press the button beside it. A category can change for one row or all with the same text. The bank's amounts, dates and names stay.
+- **Balances the bank does not send,** such as retirement, you type under **Accounts and cards** or **Net worth**.
+- **How long the cash lasts** lets you try another income, unsaved. **Today** shows the day and why it moved.
+- **Bank data** comes every 6 hours through SimpleFIN Bridge, read only. Connect it under **Settings**. **Sync now** asks at once. After an outage Atlas gets up to 89 days back and names missing days.
+- Hotels and flights count as work travel until you press the button on **Spending**.
 
-A pending purchase can come back as a new row when the bank posts it. It then loses what you changed.
+A pending purchase can return as a new row once posted, without your changes.
 
 ## The other apps
 
-- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own live page. It is weather arithmetic, not a safety decision.
+- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own page. To add one, press **Get the directory** under **Load boards** and type its name. It is weather arithmetic, not a safety decision.
 - **Income experiments** tests ways of earning on paper. Each experiment ends with keep going, stop or promising. Your usual costs and the auctions to look for are under **Settings**. Atlas never buys or bids.
 - **GigCheck** is set aside for now. It shows once a shift is stored.
 
@@ -95,6 +98,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 ## Development
 
 - **Atlas's own version** says what runs here and what is newer. [Updates](3-At-Home.md#updates) has the details.
+- **Accepted work** shows what became of results you accepted. Once you set it up, accepting one opens a pull request at GitHub, where anyone can read it. You can switch that off there. Nothing is merged by it.
 - **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
 - **Lines of code** shows the size of the project over time, and **Where the lines go** what they are for.
