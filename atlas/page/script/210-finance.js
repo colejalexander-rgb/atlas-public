@@ -420,8 +420,8 @@ function finPlan(f,newest,work){
  const warnings=work.end?.value?.distrust
  if(warnings?.length){
   const note=el('p','Runway unconfirmed · '+endText(warnings[0]))
-  cash.children[0].after(note)
-  if(warnings.length>1)note.after(finFold(many(warnings.length-1,'more warning','more warnings'),...warnings.slice(1).map(w=>el('p',endText(w)))))
+  const [head,...rest]=cash.children,others=warnings.length>1?[finFold(many(warnings.length-1,'more warning','more warnings'),...warnings.slice(1).map(w=>el('p',endText(w))))]:[]
+  cash.replaceChildren(head,note,...others,...rest)
  }
  cash.append(...finCommitments());due.append(...finBills(p.bills.value));spend.append(finBudgetForm(f))
  box.append(finPair(cash,due),
