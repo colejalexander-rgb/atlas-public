@@ -84,6 +84,12 @@ class Day(ApiCase):
         self.assertEqual((2,2,1),tuple(self.day()["way"][k] for k in ("applied","answered","offers")))
         for status in ("applied","interview","applied"): self.decide(5,status=status); self.clock += 60
         self.assertEqual([("applied",True),("interview",True),("applied",True)],line(5)); self.decide(6,status="interview"); self.decide(6,status="applied"); self.assertEqual([("interview",True),("applied",True)],line(6))
+    def test_a_stage_taken_back_is_not_counted(self):
+        """DAY-7. Applied again after an offer is how the owner corrects it, as in JOB-19. The line keeps what was said."""
+        self.hold(postings=many(1,2)); way = lambda:tuple(self.day()["way"][k] for k in ("applied","answered","offers"))
+        for status in ("applied","offer"): self.decide(1,status=status); self.clock += 60
+        self.assertEqual((1,1,1),way()); self.decide(1,status="applied"); self.assertEqual((1,0,0),way()); self.assertEqual(3,len(self.day()["applications"][0]["events"]))
+        self.clock += 60; self.decide(1,status="rejected"); self.assertEqual((1,1,0),way())
     def test_copies_of_one_job(self):
         """The list shows what is decided on the posting shown for the others. So does this."""
         copy = lambda n,of:one(n,company=f"Garden {of}",duplicate_of=id(of)); write = dict(next_action="Write",next_action_at="2026-12-20")
