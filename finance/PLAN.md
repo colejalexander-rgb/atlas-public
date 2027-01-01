@@ -88,3 +88,9 @@ For the owner to decide. Nothing was changed.
 | A payment paid twice in one month | Covers the month after |
 
 Two answers are different on purpose. A row without a real date is left out, with a doubt, because the older code can stop with an error on it. The color of a category is not in the budget. Slow patterns for text in brackets were written again with the same answers.
+
+## The day on Today
+
+endday.js ([FIN-17](../process/specs/FIN-17.md)) takes the day from the runway as it is, and works it out once more as of a week ago. Payments that came early or late, the balance against what was planned, income, bills and loans, and everyday spending then change one after the other. The order decides each one's days, not the sum.
+
+The spec lists when the date is marked as not to be counted on. The day on which the owner last said that income and fixed costs are right is `runway.checkedOn`.
