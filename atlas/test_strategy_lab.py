@@ -98,6 +98,23 @@ class Lab(ApiCase):
         self.trades,self.results = market(150,.10); self.switch()
         with patch.object(lab,"DEADLINE","2026-01-01"): self.read(TODAY+timedelta(1))
         self.assertGreater(self.view()["stages"]["live"],0)
+    def test_the_deadline_comes_before_the_next_stage(self):
+        """LAB-6. After the date a rule that makes under 2 cents stops, also on the day it would have passed a check."""
+        self.ok("owner","lab",on=False); start = self.clock-90*86400
+        def rule(name,stage,again,*runs):
+            self.sql("INSERT INTO income_lab_rules VALUES(?,?,'',NULL,NULL,NULL,?,?)",name,stage,start,again)
+            with core.store() as c:
+                for at,n,wins,price in runs:      # one day after another, 100 contracts on each, alike
+                    for i in range(n): c.execute("INSERT INTO income_lab_predictions VALUES(?,?,?,?,?,?)",(name,f"{at}-{i}",str(i//100),at,price,98-price if i%100<wins else -price-2))
+        # 1 cent a contract over 20,000, then 5 cents over a fresh 2,000: 1.4 cents since it was frozen.
+        rule("2|yes|9|ALL","repeat",start+30*86400,(start+1,20000,88,85),(start+31*86400,2000,92,85))
+        rule("3|yes|9|ALL","live",None,(start+1,20000,88,85))
+        rule("4|yes|9|ALL","live",None,(start+1,20000,92,85))
+        stages = lambda:dict(self.sql("SELECT rule,stage FROM income_lab_rules"))
+        lab.follow({},date(2027,3,1))
+        self.assertEqual({"2|yes|9|ALL":"stopped","3|yes|9|ALL":"stopped","4|yes|9|ALL":"repeat"},stages())
+        self.sql("UPDATE income_lab_rules SET stage=CASE rule WHEN '2|yes|9|ALL' THEN 'repeat' ELSE 'live' END")
+        lab.follow({},date(2027,2,28)); self.assertEqual("yours",stages()["2|yes|9|ALL"])
     def test_made_up_winners_void_the_batch(self):
         self.trades,self.results = market(150,.10)
         with patch.object(engine,"made_up",lambda c,y:self.results[c]): self.switch()

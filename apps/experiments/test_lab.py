@@ -110,6 +110,11 @@ class Verdict(unittest.TestCase):
         self.assertEqual("promising",self.answer(items,hourly_dollars=40.26)["answer"])
         self.assertEqual("stop",self.answer(items,hourly_dollars=40.27)["answer"])
 
+    def test_no_time_at_all_is_not_zero_dollars_an_hour(self):
+        free,no = item(Lookup_minutes="0",Handling_minutes="0"),item(Sold_in_14_days="0",Lookup_minutes="0")
+        v = self.answer([free]*5+[no]*15)
+        self.assertEqual(("promising",1342*5*60),(v["answer"],v["hourly"]))      # as if it took one minute
+
     def test_time_on_rejected_items_lowers_the_hourly_rate(self):
         quick = [item(Lookup_minutes="1",Handling_minutes="25")]*5
         v = self.answer(quick+[item(Sold_in_14_days="0",Lookup_minutes="10")]*15)
