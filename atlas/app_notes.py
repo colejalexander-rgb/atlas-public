@@ -67,7 +67,7 @@ def fit(path):
 def public(text):
     """Refuses what matches the private list. Without a list nothing is refused here, and nothing of the notes is handed on (see told)."""
     if advisors.words() is not None and advisors.private(text,None): fail(422,advisors.PRIVATE)
-def state(n): return "plain" if n["path"] is None else "checked" if mark(n["path"])==n["mark"] else "unchecked"
+def state(n): return "plain" if n["path"] is None else "checked" if n["mark"] and mark(n["path"])==n["mark"] else "unchecked"
 COLS = ("id","app","revision","part","text","path","mark","checked","by","locked","archived","added","changed")
 def every(c,where,*args): return [dict(zip(COLS,r)) for r in c.execute(f"SELECT {','.join(COLS)} FROM app_notes WHERE {where} ORDER BY id",args).fetchall()]
 def one(c,id): return next(iter(every(c,"id=?",id)),None) or fail(404,"No such statement")

@@ -62,7 +62,14 @@ class First(ApiCase):
         with core.store() as c:
             c.execute("DELETE FROM app_notes"); app_notes.tables(c); self.assertEqual(0,c.execute("SELECT COUNT(*) FROM app_notes").fetchone()[0],"deleted statements came back")
     def test_a_ticket_that_read_too_much_is_said(self):   # NOTE-9
-        self.assertEqual("",core.over_reading("ticket-1",60_000)); self.assertEqual("",core.over_reading("job-1",900_000)); self.assertEqual("",core.over_reading("ticket-1",None))
-        self.assertIn("over the 40,000",core.over_reading("ticket-1-design",40_001)); self.assertIn("read 63,000",core.over_reading("ticket-1",63_000))
+        say = lambda id,fresh,text="Done.": core.over_reading(id,fresh,text)
+        for id,fresh in (("ticket-1",60_000),("job-1",900_000),("ticket-1",None)): self.assertEqual("Done.",say(id,fresh))
+        self.assertIn("over the 40,000",say("ticket-1-design",40_001)); self.assertIn("read 63,000",say("ticket-1",63_000))
+        long = say("ticket-1",63_000,"x"*199+"\nQuestion for an advisor:"+"y"*170)
+        self.assertLessEqual(len(long),400); self.assertTrue(long.endswith("\nQuestion for an advisor:"+"y"*170)); self.assertIn("read 63,000",long)
+        # The same through a worker, which is how an agent's job ends.
+        self.ok("owner","tasks",id="ticket-2",title="synthetic"); self.scoped("w","worker"); r = self.ok("w","workers/claim",task_id="ticket-2",revision=1)
+        self.ok("w","workers/finish",lease_id=r["lease_id"],outcome="failed",evidence="no",usage=dict(fresh_tokens=63_000))
+        self.assertIn("read 63,000",self.sql("SELECT evidence FROM attempts WHERE task='ticket-2'")[0][0])
 
 if __name__=="__main__": unittest.main()

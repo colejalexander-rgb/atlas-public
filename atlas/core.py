@@ -239,11 +239,14 @@ def traceable(c,id):
     """Whether the latest attempt says who recorded it and what was tested."""
     row=c.execute("SELECT recorder,commit_id,command FROM attempts WHERE task=? ORDER BY number DESC LIMIT 1",(id,)).fetchone()
     return bool(row and row[0] and (row[1] or row[2]))
-def over_reading(id,fresh):
-    """What is added to the record of a ticket's job that read more new tokens than its step should need (NOTES-01)."""
+def over_reading(id,fresh,evidence):
+    """The record of a job's attempt. A ticket's job that read more new tokens than its step should need says so (NOTES-01).
+    It stays within the 400 characters of evidence, and an agent's question for an advisor stays on a line of its own."""
     most=40_000 if id.endswith("-design") else 60_000
-    if not id.startswith("ticket-") or not fresh or fresh<=most: return ""
-    return f" It read {fresh:,} new tokens, over the {most:,} for this step, so the ticket may be too large."
+    if not id.startswith("ticket-") or not fresh or fresh<=most: return evidence
+    more=f" It read {fresh:,} new tokens, over the {most:,} for this step, so the ticket may be too large."
+    what,mark,wish=evidence.partition("\nQuestion for an advisor:")
+    return what[:max(0,400-len(more)-len(mark+wish))]+more+mark+wish
 @router.post("/tasks/{id}/attempt")
 def record(id:str,req:Attempt,authorization:str|None=Header(None)):
     if req.outcome=="passed" and not (req.commit or req.command):
@@ -257,7 +260,7 @@ def record(id:str,req:Attempt,authorization:str|None=Header(None)):
             fail(409,"Task is not ready for another attempt")
         limits.may_start(c,id)
         n=c.execute("SELECT COUNT(*) FROM attempts WHERE task=?",(id,)).fetchone()[0]+1
-        evidence=req.evidence+over_reading(id,req.fresh_tokens)
+        evidence=over_reading(id,req.fresh_tokens,req.evidence)
         c.execute("INSERT INTO attempts(task,number,provider,model,outcome,evidence,fresh_tokens,cached_tokens,output_tokens,duration_ms,simulated,commit_id,command,recorder,effort,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)",
                   (id,n,req.provider,req.model,req.outcome,evidence,req.fresh_tokens,req.cached_tokens,req.output_tokens,req.duration_ms,req.commit,req.command,actor,req.effort,now()))
         workflow.pin(c,id,n); modes.forget(c,id)      # what a worker had saved belongs to the round that ends here
