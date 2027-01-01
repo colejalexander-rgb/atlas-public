@@ -1,6 +1,6 @@
 # Atlas unified monitoring dashboard lab
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Open `dashboard.html` as a local file in a browser. It needs no server, internet or install, and every reading in it is made up. It is the prototype of the status view. What Atlas really does is under [In Atlas](#in-atlas). It does **not** replace or duplicate any existing watch.
 

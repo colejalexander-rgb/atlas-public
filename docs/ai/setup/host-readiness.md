@@ -1,6 +1,6 @@
 # Read what is on a Windows computer
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 `Collect-AtlasHostReadiness.ps1` lists what a Windows computer has and runs. It prints JSON and changes nothing: it installs, starts and stops nothing, writes no file and connects to no other computer. For a plan that says what to fix first, use [docs/ai/setup/install.md](install.md), which runs this collector itself. For the order of all steps follow [HOME.md](../../human/HOME.md).
 

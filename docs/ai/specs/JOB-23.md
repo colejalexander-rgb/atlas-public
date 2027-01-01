@@ -1,6 +1,6 @@
 # Job Search with room for the jobs, and its settings in one place
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for a week with the owner's own records.*
 

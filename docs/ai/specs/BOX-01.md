@@ -1,6 +1,6 @@
 # Every agent works in a sandbox
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for a trial of the whole sandbox on the desktop.*
 

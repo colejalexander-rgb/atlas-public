@@ -1,6 +1,6 @@
 # Switching Claude on behind the gateway
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: off. Waits for the account's usage page compared with Atlas. Runs by hand only.*
 

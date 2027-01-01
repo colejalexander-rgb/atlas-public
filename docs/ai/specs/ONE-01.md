@@ -1,6 +1,6 @@
 # Bringing back one app from a backup
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for a rehearsal on Windows, on a copy of the installed database.*
 

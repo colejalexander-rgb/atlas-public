@@ -1,6 +1,6 @@
 # Start here
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 **Atlas is one private web page for your apps, your computers and the work your AI assistants do.** It runs on your Windows desktop. Your phone opens it through Tailscale, a private network that only your own devices can join.
 

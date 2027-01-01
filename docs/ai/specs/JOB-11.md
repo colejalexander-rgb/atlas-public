@@ -1,6 +1,6 @@
 # Atlas reads more employers' job sites
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for a first look at Rippling and iCIMS, which could not be read from the cloud.*
 

@@ -1,6 +1,6 @@
 # A second list, of local jobs
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: off. Waits for the owner's yes to add the local part to the private settings, and one fetch.*
 

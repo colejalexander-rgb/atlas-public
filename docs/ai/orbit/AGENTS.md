@@ -1,6 +1,6 @@
 # Atlas Orbit · Start here
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 The owner chose Orbit and liked Orbit 2. Take the design through implementation and verification in Atlas. The remaining product gap is **seeing what AI agents are doing and exactly where development stands**. Keep the supplied prototype as the visual baseline. Do not restart the concept competition or stop at another mockup.
 

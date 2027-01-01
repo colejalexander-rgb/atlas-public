@@ -1,6 +1,6 @@
 # Smart plug for the desktop (roadmap B3)
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 Checked on the makers' own pages on 28 December 2026. Nothing was bought or tested. Recheck prices and pages before buying.
 

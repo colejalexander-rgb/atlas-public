@@ -1,6 +1,6 @@
 # Atlas requirement register, ended 31 December 2026
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 > **History.** The state of each feature is now in [STATUS.md](../../process/STATUS.md), and what comes next in the [roadmap](../../ROADMAP-STATUS.md).
 

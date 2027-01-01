@@ -1,6 +1,6 @@
 # Update proposals for outside code
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: development. Waits for a first monthly round.*
 

@@ -1,6 +1,6 @@
 # Home setup, explained
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 > **History.** Replaced on 31 December 2026 by the [five current pages](../../../Human%20Read-Me/README.md).
 

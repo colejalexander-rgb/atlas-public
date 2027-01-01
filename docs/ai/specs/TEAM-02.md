@@ -1,6 +1,6 @@
 # A real run reads as real
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: practice. Waits for a first real run, to see it marked as real.*
 

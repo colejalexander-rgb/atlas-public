@@ -1,6 +1,6 @@
 # Design
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 This project uses the look and the rules that Atlas uses. Its colors, type and corners stand once, at the top of index.html. Change them there.
 

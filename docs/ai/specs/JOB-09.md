@@ -1,6 +1,6 @@
 # A rating by rules for postings Atlas finds itself
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for the owner's yes to the rating settings, after a trial on a copy of them.*
 

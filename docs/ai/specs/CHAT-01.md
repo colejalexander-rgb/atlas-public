@@ -1,6 +1,6 @@
 # One chat for more than one AI
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: off. Waits for the owner's own sign-in and one made-up message. Claude waits for Anthropic.*
 

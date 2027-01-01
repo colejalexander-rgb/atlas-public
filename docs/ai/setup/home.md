@@ -1,6 +1,6 @@
 # Atlas home, voice and media pilot
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 An offline lighting simulation and a rollout plan for tracks V, M and H of roadmap v9. Nothing here touches live systems, and it is not part of the installed Atlas. The simulated entities never switch power or send TV commands. Home Assistant and Jellyfin have Compose entries, off by default. **They have never been started.** Only their syntax was checked.
 

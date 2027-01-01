@@ -1,6 +1,6 @@
 # Employers can be picked from a public list
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed. Waits for the public list, fetched once by the installed copy.*
 

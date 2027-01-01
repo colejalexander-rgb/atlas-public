@@ -1,6 +1,6 @@
 # Run rate and daily spending
 
-*Last edited 1 January 2027.*
+*Last edited 31 December 2026.*
 
 *State: installed.*
 
