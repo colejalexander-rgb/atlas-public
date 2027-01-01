@@ -106,10 +106,10 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 
 ![A feature on a wide screen, as a drawing. The agreed plan leads to four jobs, then to the checks, the independent review, the owner's decision and the deployment.](images/atlas-chain.png)
 
-## Status, Services, Network, Records and Settings
+## Status, Network, Records and Settings
 
-- **Status** shows the desktop: disk, Docker, Tailscale, and how old the last backup is. To hear of a problem on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
-- **Services** lists the jobs Atlas runs by itself and how each did this week.
+- **Status** shows the computer Atlas runs on, with graphs from 24 hours to 1 year, its uptime, drive and copies, and the **services** Atlas runs by itself.
+- To hear of a problem on your iPhone, open Atlas from the Home Screen and press **Turn on alerts** under **Settings**.
 - **Network** shows NextDNS counts, once that is set up.
 - **Records** has the history.
 - **Settings** has **What’s new** after updates, Atlas's colors, the alerts on your phone, the devices that can sign in and the limited sign-ins, where **Revoke** cancels one. It also leads to the settings of each app, and each app's settings lead back.

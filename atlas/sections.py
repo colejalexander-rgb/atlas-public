@@ -14,14 +14,13 @@ def holds(c,query): return c.execute(f"SELECT EXISTS({query})").fetchone()[0]==1
 
 def sections(c,actor):
     """The sections to show this sign-in, in order. Chat is not among them: the page offers it by itself."""
-    if practice(): return ["Today","Apps","Development","Agents","Status","Services","Work","Usage","Home","Network","Records",*(["Settings"] if actor=="owner" else [])]
-    # The four the phone keeps along its bottom come first, so nothing moves there when Services or a receiver joins them. ORBIT-01.
+    if practice(): return ["Today","Apps","Development","Agents","Status","Work","Usage","Home","Network","Records",*(["Settings"] if actor=="owner" else [])]
+    # The four the phone keeps along its bottom come first, so nothing moves there when a receiver joins them. ORBIT-01.
     shown = {"Today":True,
              "Apps":actor=="owner",      # another sign-in would see samples only
              "Development":True,
              "Agents":actor=="owner",
              "Status":True,
-             "Services":holds(c,"SELECT 1 FROM services"),
              "Usage":holds(c,"SELECT 1 FROM attempts WHERE simulated=0"),      # what a real AI used here
              "Home":holds(c,"SELECT 1 FROM receivers WHERE simulated=0"),
              "Network":holds(c,"SELECT 1 FROM resolvers WHERE simulated=0"),

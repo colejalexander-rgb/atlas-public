@@ -48,7 +48,7 @@ NAMES = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sq
 # Kept tables that belong to none of the apps. A new table goes in recovery.APPS, or here when it is not an app's.
 NO_APP = set("""app_notes app_note_history deliveries job reminders events request_log audit project_memory project_history project_index task_details task_needs task_inputs task_reviews task_returns task_checks opinions
     agent_versions version_models owner_notes owner_told tickets results controls pool mode schedules schedule_runs presence presence_sensors lease_notes checkpoints releases heavy_jobs cost_readings fuel
-    pause_log api_rates usage_log alerts notices metric_hours radio_events dns_rules dns_days schema_parts features feature_events services change_projects
+    pause_log api_rates usage_log alerts notices metric_hours metric_slots radio_events dns_rules dns_days schema_parts features feature_events services change_projects
     service_days service_slots service_changes chats chat_messages inbox whats_new""".split())
 
 class Tables(ApiCase):

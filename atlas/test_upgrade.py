@@ -35,7 +35,9 @@ class Upgrade(unittest.TestCase):
         self.assertEqual({t["id"]:t["status"] for t in data["tasks"]},{"done":"accepted","leased":"running","open":"ready"})
         self.assertEqual(data["accepted"],1)
         after = self.rows()
-        for table,count in before.items(): self.assertEqual(after[table],count,table)
+        for table,count in before.items():
+            # SQLite's own counter gains a row when the apps' first statements are written (NOTES-01).
+            if table!="sqlite_sequence": self.assertEqual(after[table],count,table)
 
     def test_new_features_work_on_old_records(self):
         r = self.http.get("/v1/overview").json()
