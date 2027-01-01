@@ -45,7 +45,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [JOB-27](specs/JOB-27.md) | The limits beside the jobs, and one list without an end | installed | A look with the owner's own records |
 | [JOB-28](specs/JOB-28.md) | Workday employers, asked for at a job search service | off | The independent review, the update and the owner's key |
 | [JOB-29](specs/JOB-29.md) | Employers' own careers sites | development | The independent review, the update and the sites on the owner's list |
-| [JOB-30](specs/JOB-30.md) | How each score is calculated | development | The independent review and the update |
+| [JOB-30](specs/JOB-30.md) | A score that means the chance of being hired, and how it is calculated | development | The independent review and the update |
 
 ## Finance
 
