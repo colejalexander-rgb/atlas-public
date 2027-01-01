@@ -36,8 +36,8 @@ function drawSent(){
 }
 function forgetSent(){sentAsked++;sent=null;sentShown='';sentBox.replaceChildren()}
 function lostSent(why){
- sentAsked++;if(!sentBox.children.length)return
- sent=null;sentShown='';sentBox.replaceChildren(el('h2','Accepted work'),el('p',why));for(const n of document.querySelectorAll?.('.sent-note')||[])fillNote(n)
+ sentAsked++;sent=null;if(!sentBox.children.length)return
+ sentShown='';sentBox.replaceChildren(el('h2','Accepted work'),el('p',why));for(const n of document.querySelectorAll?.('.sent-note')||[])fillNote(n)
 }
 async function loadSent(){
  const current=session,mine=++sentAsked,old=()=>current!==session||mine!==sentAsked
