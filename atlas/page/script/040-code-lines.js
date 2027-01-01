@@ -16,7 +16,8 @@ function codePoints(data){
  // A model takes the next colour when it first appears, so a new one does not repaint the others.
  const tones={'Initial imports':'t',Unknown:'d'};let next=1
  for(const p of points)for(const name in p.m||{})if(p.m[name]&&!(name in tones))tones[name]=next<9?next++:'t'
- return {points,areas:areas?data.areas.map(n=>[n,codeAreaTones[n]||'t']):[['All code',1]],models:(data.models||[]).map(n=>[n,tones[n]||'t'])}
+ const order=Object.keys(codeAreaTones)
+ return {points,areas:areas?[...data.areas].sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(n=>[n,codeAreaTones[n]||'t']):[['All code',1]],models:(data.models||[]).map(n=>[n,tones[n]||'t'])}
 }
 const mergeName=m=>(m[0]?'#'+m[0]+' ':'')+(m[1]||'Merge')+(m[2]>1?' and '+(m[2]-1)+' more':'')
 const signed=n=>(n<0?'−':'+')+Math.abs(n).toLocaleString()
