@@ -62,7 +62,8 @@ const AtlasToday=(()=>{
     state:s,job:l&&(l.live||!check)?doing(l):check?{task:check.task,title:'Check '+say(check.task),feature:at?.title||'',since:null,until:null}:null,why:s==='needs you'?stuck.title+': '+said.get(stuck)[0]:s==='waiting'?a.why:'',last:tries.reduce((m,x)=>!m||x.recorded_at>=m.recorded_at?x:m,null),open:mine.length}
   })
   // A worker without an agent works too, so it is counted, under its own name.
-  for(const l of leases)if(!agents.some(a=>a.id===l.agent))agents.push({id:null,name:l.worker,topic:null,duty:'',next:'',blocker:null,decision:null,event:null,feature:'',words:l.worker.toLowerCase(),state:!seen?'unknown':l.live?'working':'silent',job:doing(l),why:'',last:null,open:1})
+  const listed=new Set(agents.map(a=>a.id))
+  for(const l of leases)if(!listed.has(l.agent))agents.push({id:null,name:l.worker,topic:null,duty:'',next:'',blocker:null,decision:null,event:null,feature:'',words:l.worker.toLowerCase(),state:!seen?'unknown':l.live?'working':'silent',job:doing(l),why:'',last:null,open:1})
   const order=['needs you','silent','working','unknown','waiting','idle','off'];agents.sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state))
 
   // What waits for the owner, then what failed. A change that belongs to a listed task or feature is told there.

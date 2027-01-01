@@ -24,6 +24,9 @@ const tests={
   const t=run({tasks:[task('x','running',{agent:'a'}),task('y','running',{agent:'b'}),task('z','running')],crew:[agent('a'),agent('b'),agent('c',{enabled:false})],pool:{leases:[lease('x'),lease('y',{expires_epoch:s-1}),lease('z')]}},{features:[feature('F','in progress',{tasks:['x']})]})
   assert.equal(t.working,2);assert.deepEqual(t.agents.map(a=>[a.name,a.state]),[['Agent b','silent'],['Agent a','working'],['w-z','working'],['Agent c','off']])
   assert.equal(t.agents[1].job.feature,'Feature F');assert.deepEqual(t.features[0].agents,['Agent a'])},
+ 'ORB-4 every worker without an agent counts, not only the first'(){
+  const t=run({tasks:['x','y'].map(id=>task(id,'running')),crew:[agent('a')],pool:{leases:[lease('x'),lease('y')]}})
+  assert.equal(t.working,2);assert.deepEqual(t.agents.map(a=>a.name),['w-x','w-y','Agent a'])},
  'ORB-6 after a failed refresh nothing works and no count is known'(){
   const t=run({tasks:[task('x','running',{agent:'a'})],crew:[agent('a')],pool:{leases:[lease('x')]}},{features:[feature('F','in progress',{tasks:['x']})],lost:true})
   assert.equal(t.working,null);assert.equal(t.blocked,null);assert.equal(t.sure,false);assert.equal(t.agents[0].state,'unknown');assert.deepEqual(t.features[0].agents,[])},
