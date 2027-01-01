@@ -389,3 +389,7 @@ test("PLAN-8 missed payments stand in the attention list, in the older app's pla
   const bare = figures(records, null, { now: NOW }).attention;
   assert.deepEqual([bare.items.some((entry) => entry.kind === "missed_payment"), bare.notChecked[0]], [false, "missed payments"]);
 });
+test("FIN-02 SUM-1 a payment due on a day its month lacks is due on the month's last day", () => {
+  const late = set({ rows: ["2026-08-31", "2026-09-30", "2026-10-31"].map((date, i) => row(`p${i}`, "200.00", LENDER, date)) });
+  assert.match(work(late, OWNER, new Date("2026-12-15T18:00:00Z")).missed.value[0].text, /the next was due around 2026-11-30\./);
+});

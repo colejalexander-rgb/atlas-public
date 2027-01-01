@@ -11,7 +11,7 @@ Settings live in one JSON file, /etc/atlas-backup.json by default. See SETUP.md 
 An optional "include" maps a short name to a folder, such as {"homeassistant": "/srv/ha-config"}.
 Its files are copied and checked with the database, and restored with their owner and group. Stop that app first, or point at its own export.
 """
-import argparse, fcntl, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
+import argparse, contextlib, fcntl, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,11 +24,14 @@ KEEP = ("--keep-daily","7","--keep-weekly","4")
 MAX_HOURS = 48
 # Runs inside the container: a consistent copy of the live database, streamed out and not left behind.
 STREAM = """
-import os,sqlite3,sys,tempfile
+import contextlib,glob,os,shutil,sqlite3,sys,tempfile,time
 name=next((n for n in ('atlas.db','relay.db') if os.path.exists('/state/'+n)),'atlas.db')
-with tempfile.NamedTemporaryFile(dir='/state') as f:
+for old in glob.glob('/state/copying-*'):      # a copy that was cut off by a power cut. It is as large as the database
+    with contextlib.suppress(OSError):
+        if time.time()-os.path.getmtime(old)>3600: os.remove(old)
+with tempfile.NamedTemporaryFile(dir='/state',prefix='copying-') as f:
     a=sqlite3.connect('file:/state/'+name+'?mode=ro',uri=True); b=sqlite3.connect(f.name)
-    a.backup(b); b.close(); sys.stdout.buffer.write(open(f.name,'rb').read())
+    a.backup(b); b.close(); shutil.copyfileobj(open(f.name,'rb'),sys.stdout.buffer)
 """
 UNITS = {
 "atlas-backup.service":"""[Unit]
@@ -102,6 +105,8 @@ class Tool:
         self.held = open(self.state/"lock","w")
         try: fcntl.flock(self.held,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError: raise Problem("Another backup or restore test is already running")
+        # With the lock held, no run is under way. A working folder still here was left by one that was killed, with a whole copy in it.
+        for left in self.state.glob("work-*"): shutil.rmtree(left,ignore_errors=True)
 
     def password(self):
         p = Path(self.c["password_file"])
@@ -166,7 +171,8 @@ class Tool:
         now = stamp()
         try:
             self.ready()
-            with tempfile.TemporaryDirectory(dir=self.state) as d:
+            self.unlock()
+            with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
                 found = self.copy(Path(d)/DB)
                 if self.c.get("include"): found["files"],found["owners"] = self.extras(Path(d)/"extra")
                 (Path(d)/"facts.json").write_text(json.dumps(found))
@@ -196,11 +202,16 @@ class Tool:
         from recovery import check
         return check(src,dest)
 
+    def unlock(self):
+        """Clear only a lock left by a run that was cut off, which would stop every later step. If this fails, the step itself says why."""
+        with contextlib.suppress(Problem,OSError): self.restic("unlock")
+
     def drill(self):
         now = stamp()
         try:
             self.ready()
-            with tempfile.TemporaryDirectory(dir=self.state) as d:
+            self.unlock()
+            with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
                 self.restic("check","-q","--read-data")
                 db,found,_ = self.newest(d)
                 self.reopen(db,Path(d)/"trial.db")
@@ -212,10 +223,11 @@ class Tool:
 
     def restore(self,dest):
         self.ready()
+        self.unlock()
         folder = Path(str(dest)+"-folders")
         for p in (Path(dest),folder):
             if p.exists(): raise Problem(f"{p} already exists. Choose a new file")
-        with tempfile.TemporaryDirectory(dir=self.state) as d:
+        with tempfile.TemporaryDirectory(dir=self.state,prefix="work-") as d:
             db,_,owners = self.newest(d)
             self.reopen(db,dest)
             said,made,extra = f"Restored to {dest}. Every identity in it is signed out",False,db.parent/"extra"
@@ -262,9 +274,13 @@ def give_back(extra,folder,owners):
         shutil.copystat(extra/name,p,follow_symlinks=False)   # changing the owner clears some permission bits
     return ""
 
+def file_sha256(path):
+    """Read in pieces: a database of some years is larger than the memory of a small computer."""
+    with open(path,"rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
+
 def hashes(folder):
     """Every ordinary file below folder, by its relative path."""
-    return {p.relative_to(folder).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+    return {p.relative_to(folder).as_posix():file_sha256(p)
             for p in sorted(folder.rglob("*")) if p.is_file() and not p.is_symlink()}
 
 def facts(path):
@@ -273,7 +289,7 @@ def facts(path):
         names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         if "tasks" not in names: raise Problem("This is not an Atlas database")
         counts = {n:c.execute('SELECT count(*) FROM "'+n.replace('"','""')+'"').fetchone()[0] for n in sorted(names)}
-    return dict(sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),counts=counts)
+    return dict(sha256=file_sha256(path),counts=counts)
 
 def units(folder,config):
     folder = Path(folder)

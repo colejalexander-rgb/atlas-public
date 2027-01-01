@@ -119,6 +119,9 @@ KEEP = dict(
     job_answers="The owner's own answers for application forms and the wording of a follow-up. Atlas sends none of it",
     job_me="The owner's resume texts, facts and contact details. Nothing is sent without a new yes",
     job_copies="Postings as they read when the owner applied",
+    job_master="The owner's record of work, schooling and skills, and the resume versions. Atlas sends none of it",
+    job_files="Resume files the owner last downloaded for a job. Atlas sends none of them",
+    job_sent="Resume files and facts kept with each application",
     job_talks="The interviews and offers the owner noted, and the next step they set. Atlas sends none of it",
     job_ready="What the owner tells and asks at an interview, and the wording of two notes",
     job_fetch="How the last fetch went, with its times",
@@ -164,12 +167,16 @@ KEEP = dict(
 # job, without anything after it, is the practice step and belongs to no app.
 APPS = {
     "finance":set("ledger_accounts ledger_transactions ledger_balances ledger_edits ledger_marks ledger_categories ledger_rules ledger_bills ledger_about ledger_changes ledger_kept".split()),
-    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_me job_copies job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
+    "job-search":set("job_postings job_texts job_decisions job_passes job_ratings job_locals job_settings job_changes job_theirs job_staged job_import job_searches job_answers job_me job_copies job_master job_files job_sent job_talks job_ready job_fetch job_fetched job_own job_signs job_dropped".split()),
     "gigcheck":{"gig_settings","gig_shifts"},
     "burble":{"burble_settings","burble_places"},
     "resale":{"resale_about","resale_items"},
     "income":{"income_plans","income_records","income_lots","income_lot_rules","income_lot_reads","income_lab_state","income_lab_rules","income_lab_predictions"},
     "food":set("food_foods food_stock food_names food_trips food_prices food_recipes food_marks food_undo".split())}
+
+def file_sha256(path):
+    """Read in pieces. After years the database is several gigabytes, more than the computer can hold at once."""
+    with open(path,"rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
 
 def check(src,dst):
     src,dst=Path(src),Path(dst)
@@ -229,7 +236,7 @@ def check(src,dst):
             if b.execute("PRAGMA integrity_check").fetchone()!=("ok",):
                 raise ValueError("Integrity check failed")
             counts={n:b.execute('SELECT count(*) FROM "'+n.replace('"','""')+'"').fetchone()[0] for n in tables}
-        digest=hashlib.sha256(tmp.read_bytes()).hexdigest()
+        digest=file_sha256(tmp)
         os.chmod(tmp,0o600)
         os.link(tmp,dst)  # Atomic no-replace publication on a local filesystem.
     return {"path":str(dst),"sha256":digest,"counts":counts}
@@ -240,6 +247,7 @@ def columns(c,table,part="main"):
     """Each column, and whether a row has to bring a value for it."""
     return {name:bool(key or needed and default is None) for _,name,_,needed,default,key in c.execute(f"PRAGMA {part}.table_info({quoted(table)})")}
 def rows(c,table,names=("*",),part="main"): return c.execute(f"SELECT {','.join(names)} FROM {part}.{quoted(table)} ORDER BY rowid")
+def mark(row): return hashlib.sha256(repr(row).encode()).digest()      # stands for a row, so that counting holds no text
 def same(one,two): return all(repr(a)==repr(b) for a,b in zip_longest(one,two))      # 1 and 1.0 are two things
 def one(live,copy,app,dst):
     """Write a new file: the live database, with one app's tables as they are in the copy and one more line in the history.
@@ -279,11 +287,12 @@ def one(live,copy,app,dst):
             a.text_factory = b.text_factory = lambda text:("text",text)
             wrong = [t for t in sorted(here-APPS[app]-{"audit"}) if not same(rows(a,t),rows(b,t))]
             wrong += [t for t,names in shared.items() if not same(rows(b,t,names,"old"),rows(b,t,names))]
-            if not same(rows(a,"audit"),rows(b,"audit").fetchall()[:-1]): wrong.append("audit")
+            older = b.execute("SELECT * FROM main.audit ORDER BY rowid LIMIT (SELECT count(*)-1 FROM main.audit)")      # all but the line just added
+            if not same(rows(a,"audit"),older): wrong.append("audit")
             if wrong: raise ValueError("The new file is not right, so it was not made: "+", ".join(wrong))
             told = {}
             for t in mine:
-                was,now = Counter(rows(a,t)),Counter(rows(b,t))
+                was,now = Counter(map(mark,rows(a,t))),Counter(map(mark,rows(b,t)))
                 told[t] = dict(go=(was-now).total(),come=(now-was).total(),stay=(was&now).total())
         os.chmod(tmp,0o600)
         os.link(tmp,dst)

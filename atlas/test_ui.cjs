@@ -492,7 +492,8 @@ function burbleChecks(){
  none(list({now:now+20*60000}));assert.ok(list({now:now+20*60000}).rows.find(r=>r.name==='Calm').why.some(t=>t.includes('20 minutes old or more')))
  const empty={forecasts:{},grids:{},metars:[],fetchedAt:{},stationsMissing:[1,2,3,4]},off={fetching:false,stations_left_out:null,services:services('off','off'),got:empty},dead={...w,stations_left_out:null,services:services('failed','failed'),got:empty}
  none(list({w:off}),'switched off');none(list({w:null}),'has not come yet');none(list({w:dead}),'Open-Meteo gave no forecast: timed out')
- const blind=list({w:{...w,got:{...w.got,stationsMissing:[1,2,3,4]}}});none(blind);assert.match(blind.rows.find(r=>r.name==='Calm').why.join(),/low cloud could go unseen/)
+ const unseen={w:{...w,got:{...w.got,stationsMissing:[1,2,3,4]}}},blind=list({...unseen,day:'2030-06-10'});none(blind);assert.equal(list(unseen).rows.find(r=>r.name==='Calm').word,'Excellent');   // a station counts for today only
+ assert.match(blind.rows.find(r=>r.name==='Calm').why.join(),/low cloud could go unseen/)
  const nowhere=list({d:{...d,settings:{...d.settings,homeLat:null,homeLon:null}},w:null});assert.equal(nowhere.rows.length,7);assert.ok(nowhere.rows.every(r=>r.word==='Not known'&&r.score===null))
  const state=(more,at=now)=>run('burState(given.d,given.w,given.now,given.more)',{d,w,now:at,more:{},...more}),title=(more,at)=>state(more,at).title
  assert.match(title({}),/^Weather from/);assert.match(state({}).lines.join(),/2 stations gave no position and are left out/)

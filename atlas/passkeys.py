@@ -31,7 +31,10 @@ def tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS passkey_code(id INTEGER PRIMARY KEY CHECK(id=1), code TEXT NOT NULL, expires REAL NOT NULL, wrong INTEGER NOT NULL DEFAULT 0)")
     c.execute("CREATE TABLE IF NOT EXISTS passkey_sessions(token TEXT PRIMARY KEY, passkey TEXT NOT NULL, expires REAL NOT NULL)")
     # This runs at each start, and the switch only changes with a start. Off ends what was open, also once it is on again.
-    if not site(): c.execute("DELETE FROM passkey_sessions"); c.execute("DELETE FROM passkey_code")
+    # Only where there is something to end: a needless DELETE needs room on the disk, and Atlas must start on a full one.
+    if not site():
+        for t in ("passkey_sessions","passkey_code"):
+            if c.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone(): c.execute(f"DELETE FROM {t}")
 
 def site():
     """The one address a passkey belongs to, or nothing when the feature is off."""
