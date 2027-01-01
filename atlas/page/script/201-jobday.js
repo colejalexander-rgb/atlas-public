@@ -202,8 +202,8 @@ function jobSteps(d){
  // A follow-up that is due stays in sight (JOB-32), in place of the last of the three if need be.
  if(due&&!head.includes(due))head[head.length-1]=due
  // On a narrow page one step stays in sight, so that the first job does too: the due follow-up, or else the first.
- if(jobNarrow())head.splice(0,head.length,due||head[0])
- const rest=d.steps.filter(s=>!head.includes(s)),b=el('div','');b.className='jobsteps';b.append(...head.map(jobStep))
+ const wide=[...head];if(jobNarrow())head.splice(0,head.length,due||head[0])
+ const rest=[...wide,...d.steps.filter(s=>!wide.includes(s))].filter(s=>!head.includes(s)),b=el('div','');b.className='jobsteps';b.append(...head.map(jobStep))
  if(rest.length){const more=el('details','');more.open=!!jobs.stepsOpen;more.ontoggle=()=>{jobs.stepsOpen=more.open}
   const urgent=rest.filter(s=>['offer','late','after','today'].includes(s.kind)).length
   more.append(el('summary',many(rest.length,'more next step')+(urgent?' · '+urgent+' urgent':'')),...rest.map(jobStep));b.append(more)}
