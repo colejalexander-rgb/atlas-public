@@ -219,6 +219,11 @@ class DriveAndPower(ApiCase):
         self.assertEqual(self.said(),set())
         self.send(drive=dict(healthy=False,temp_c=70,transfer_errors=8),power="battery")
         self.assertEqual(self.said(),{"drive","drive-errors","drive-temperature","power"})
+    def test_counts_already_there_when_the_drive_is_first_read_are_not_news(self):
+        for _ in range(3): self.send()
+        for _ in range(3): self.send(drive=dict(healthy=True,temp_c=33,reallocated=0,uncorrectable=0,timeouts=2,transfer_errors=81,dropouts=0))
+        opened = [a["text"] for a in self.get("owner","overview")["alerts"]["open"] if "drive" in a["text"]]
+        self.assertEqual((self.said(),opened),(set(),[]))
     def test_a_risen_count_stops_being_news_after_a_day(self):
         self.send(drive=dict(transfer_errors=7)); self.send(drive=dict(transfer_errors=8))
         self.assertEqual(self.said(),{"drive-errors"})
