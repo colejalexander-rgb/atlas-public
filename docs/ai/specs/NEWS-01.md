@@ -16,7 +16,7 @@
 
 **Affected files.** atlas/whats-new/, atlas/whatsnew.py, atlas/app.py, the page (a script and a style file), atlas/Dockerfile, .dockerignore, AGENTS.md, the pull request template, the owner's guide, tests.
 
-**Exclusions.** No Updater agent. No change to when or how updates install. No push message or email. No notes for changes made before this one. No new dependency. Notes of a version not yet installed stay on the update screen as today.
+**Exclusions.** No Updater agent. No change to when or how updates install. No push message or email. No notes for changes made before this one, except those of the updates installed in the night to 1 January 2027. No new dependency. Notes of a version not yet installed stay on the update screen as today.
 
 **Data.** One new table holds one entry per update: when the owner first opened it, its notes and whether the owner closed it, so one tap counts on the phone and the computer alike. The Updater agent can later put its own wording on an entry. A new table counts as a change to stored data, so the updater as it works today holds that one update for a press (UPDATE-01). The owner said on 1 January 2027 to push updates without asking for one: the press is made for them after the checks, a practice run and a backup.
 
