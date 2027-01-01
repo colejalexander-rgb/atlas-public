@@ -14,7 +14,7 @@ def older(s):
     return dict(id=r["id"],day=r["day"],platform=r["platform"],gross=r["gross_cents"]/100,miles=r["miles100"]/100,minutes=r["minutes"],
                 **({"start":r["start"]} if r["start"] else {}),rate=r["rate_cents"]/100,net=r["net_cents"]/100)
 
-@unittest.skipUnless(CASES,"needs gigcheck/engine-cases.json, which the image leaves out")
+@unittest.skipUnless(CASES,"needs apps/gigcheck/engine-cases.json, which the image leaves out")
 class Importing(ApiCase):
     def setUp(self):
         super().setUp()

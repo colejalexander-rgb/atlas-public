@@ -1,6 +1,6 @@
 """The owner's income experiments: their limits, their records and the verdict so far (INCOME-04).
 
-The rules are experiments/shared.py, used unchanged. Retail arbitrage is the first experiment: its records stay in
+The rules are apps/experiments/shared.py, used unchanged. Retail arbitrage is the first experiment: its records stay in
 resale.py and are only read here. Nothing here spends, buys, posts, sends or asks anyone anything, and there is no
 budget to set. Only the owner's sign-in reads or writes these.
 """

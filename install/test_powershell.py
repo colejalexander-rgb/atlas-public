@@ -3,7 +3,7 @@ import json, os, re, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCRIPT,COLLECTOR = HERE/"Start-AtlasPlan.ps1",HERE.parent/"host-readiness/Collect-AtlasHostReadiness.ps1"
+SCRIPT,COLLECTOR = HERE/"Start-AtlasPlan.ps1",HERE/"host-readiness/Collect-AtlasHostReadiness.ps1"
 PWSH = shutil.which("pwsh") or shutil.which("powershell")
 GIT = """#!/bin/sh
 case "$*" in

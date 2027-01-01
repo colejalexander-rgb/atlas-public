@@ -29,7 +29,7 @@ def call(url,path,**body):
 with tempfile.TemporaryDirectory() as d, server(d) as url, browser() as b:
     call(url,"ledger/import",request_id="start",records=json.dumps(made_up()))
     os.environ["ATLAS_OWNER_TOKEN"] = TOKEN
-    with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(Path(__file__).resolve().parent.parent/"finance/owner.sample.json"),"--url",url])==0
+    with contextlib.redirect_stdout(io.StringIO()): assert ledger_settings.main([str(Path(__file__).resolve().parent.parent/"apps/finance/owner.sample.json"),"--url",url])==0
     held = lambda name:json.loads(call(url,"ledger/records")["records"]).get(name,{})
     page = b.new_page(viewport=dict(width=390,height=844)); errors,logged = [],[]; page.on("pageerror",lambda e:errors.append(str(e))); page.on("console",lambda m:logged.append(m.text))
     page.clock.set_fixed_time("2026-12-30T17:00:00"); sign_in(page,url); section(page,"Apps","Finance"); fin = page.locator("#fin"); fin.get_by_text("Everyday").first.wait_for()

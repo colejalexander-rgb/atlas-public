@@ -1,4 +1,4 @@
-// When each loan is paid off, what a larger payment changes, and the cash with the loans (FIN-11). finance/loans.js works them out here, on the page.
+// When each loan is paid off, what a larger payment changes, and the cash with the loans (FIN-11). apps/finance/loans.js works them out here, on the page.
 const LOANS_OPEN=6
 function finLoans(newest,{own,now,plan}){
  if(!Object.keys(fin.files['finance-data'].manualLoans||{}).length)return []

@@ -29,7 +29,7 @@
                                                        app's rating by rules, and print how far apart they are. Sends
                                                        and saves nothing
   python job_search_import.py --searches FILE...       check the private employers and searches that Atlas asks for new
-                                                       postings, and with --url save them. JSON as jobs/example_searches.json,
+                                                       postings, and with --url save them. JSON as apps/jobs/example_searches.json,
                                                        or the older app's own list and profile files (that needs PyYAML)
 
 Use a finished copy, never the file of a running app. The app's own backup makes one. The copy is only read, and nothing beside it.

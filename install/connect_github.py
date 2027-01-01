@@ -23,7 +23,7 @@ LOOK = "import os;print(' '.join(sorted(os.listdir('/keys'))))"
 
 class Setup(Base):
     pause = 2
-    def files(self): return super().files() or ["compose.yaml"]      # Linux, by linux/SETUP.md: no line in .env, and Docker takes this one by itself
+    def files(self): return super().files() or ["compose.yaml"]      # Linux, by docs/ai/setup/SETUP.md: no line in .env, and Docker takes this one by itself
     def name(self,files):
         if "COMPOSE_FILE" not in self.settings():
             text = self.env.read_bytes()

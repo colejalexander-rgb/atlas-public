@@ -1,5 +1,5 @@
 # GitHub proposes newer versions of the outside code Atlas pins (DEPS-01). It never merges.
-# How to read and merge a proposal: DEVELOPMENT.md, "Update proposals". process/updates.py checks that no folder is missing here.
+# How to read and merge a proposal: DEVELOPMENT.md, "Update proposals". tools/updates.py checks that no folder is missing here.
 # Each entry makes one pull request at most. cooldown leaves a new version alone for its first days, when a bad one is usually found.
 version: 2
 updates:
@@ -30,7 +30,7 @@ updates:
       base-images: {patterns: ["*"]}
 
   - package-ecosystem: docker-compose   # Pi-hole, Home Assistant and Jellyfin.
-    directories: ["/home", "/network"]
+    directories: ["/home/home-assistant", "/home/network"]
     schedule: {interval: quarterly, time: "09:00"}
     cooldown: {default-days: 7}
     groups:

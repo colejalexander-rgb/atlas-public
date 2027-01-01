@@ -1,0 +1,36 @@
+[
+  {
+    "id": "arbitrage-01",
+    "name": "Retail arbitrage, on paper",
+    "stage": "paper",
+    "budget_dollars": 0,
+    "question": "Of 20 discounted items Cole could really buy nearby, do enough leave a fair hourly rate after every cost?",
+    "limits": {"items": 20, "passes": 5, "lookup_minutes": 300, "hourly_dollars": 25, "end_date": "2027-01-31"},
+    "continue_if": "20 items are finished, at least 5 pass, and the passing items pay at least $25.00 an hour for all the time spent.",
+    "stop_if": "5 passes can no longer be reached, 300 lookup minutes are used up, 31 January 2027 goes by, or the finished test misses a rule.",
+    "next_step": "Cole enters items in Atlas, under Apps > Income experiments > Retail arbitrage, or fills in arbitrage.csv. Nothing is bought.",
+    "results": []
+  },
+  {
+    "id": "small-tool-01",
+    "name": "One small, useful tool or guide, made with AI help",
+    "stage": "waiting",
+    "budget_dollars": 0,
+    "question": "Will strangers pay for one small thing that solves a problem Cole knows well, starting with the $9 GigCheck guide?",
+    "continue_if": "At least 3 paid sales from 20 people who fit and saw the offer.",
+    "stop_if": "No sale after 20 people who fit saw it, or 4 weeks after it was first shown.",
+    "next_step": "Waits for the arbitrage result, then for Cole to approve a page and a place to show it. Counts go in apps/gigcheck/Experiment-Log.csv.",
+    "results": []
+  },
+  {
+    "id": "grok-bots-01",
+    "name": "Sharing or selling Grok Bot templates",
+    "stage": "parked",
+    "budget_dollars": 0,
+    "question": "Does a public template earn more than the subscription needed to build it?",
+    "continue_if": "The Grok subscription is already paid for another reason, and either X invites Cole to its rewards pilot or its terms clearly allow selling templates.",
+    "stop_if": "It would need a new subscription, or the terms rule out selling.",
+    "next_step": "Look at the terms again in March 2027. Nothing to do before then.",
+    "results": []
+  }
+]

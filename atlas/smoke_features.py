@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as d, browser() as b:
         claude,chatgpt = (Actor(url,tokens[n]) for n in tokens)
         for k in ("JOB-4","JOB-5"): claude.step("check",criterion=k,status="pass",actual="Shown with made-up actors",evidence="atlas/smoke_features.py",environment="simulation")
         check(page,"evidence supplied","waiting for review","JOB-5","Shown with made-up actors")
-        chatgpt.step("review",approved=True,evidence="process/specs/JOB-02.md")
+        chatgpt.step("review",approved=True,evidence="docs/ai/specs/JOB-02.md")
         check(page,"reviewed","waiting for the owner","sample-chatgpt","Accept this commit")
         history = claude.feature()["history"]; page.close()
     with server(d) as url:   # the same database after a restart

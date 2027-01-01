@@ -1,4 +1,4 @@
-// Finance on the owner's own records, a copy from the older app (FIN-05). finance/figures.js works everything out here, on the page.
+// Finance on the owner's own records, a copy from the older app (FIN-05). apps/finance/figures.js works everything out here, on the page.
 const finBox=el('div',''),fin={shown:false,data:null,files:null,work:null,lost:'',asked:0,day:'',read:'',form:null,shut:null,said:'',busy:false,folds:new Set(),openers:new Map(),rows:0,span:30,at:null,bars:30,barAt:null,extra:'',income:''}
 finBox.id='fin'
 // Overview and Settings (FRAME-01). The overview stays drawn while Settings shows, so it keeps its search and its place.
@@ -340,7 +340,7 @@ function finCopy(){
   :'No finance records are in Atlas yet. '+(bank.data?'Connect your bank under Settings, or bring in a copy of your older Finance app':'They come from a copy of your older Finance app, brought in')+' on the desktop with atlas/ledger_import.py.'
  if(label)label.textContent=fed?'Last bank update':'That app’s last bank update'
 }
-// Bills, budget and how long the cash lasts (FIN-04). finance/plan.js works them out here, on the page. Missed payments are listed
+// Bills, budget and how long the cash lasts (FIN-04). apps/finance/plan.js works them out here, on the page. Missed payments are listed
 // under Needs attention, so here they are only counted.
 function finPlan(f,newest,work){
  let p
