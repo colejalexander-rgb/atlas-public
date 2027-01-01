@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for the owner's press of the update, then their own kitchen.*
+*State: installed. Waits for the owner's own kitchen.*
 
 ## FOOD-01 v1
 

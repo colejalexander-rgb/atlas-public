@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for its review, the update on the desktop and the owner's own key for GitHub.*
+*State: off. Waits for the owner's own key for GitHub.*
 
 ## LINE-04 v1
 

@@ -67,8 +67,8 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [FIN-13](specs/FIN-13.md) | Adding and changing loans | installed | The owner's own use |
 | [FIN-14](specs/FIN-14.md) | Hotels and flights as spending | installed | The owner's own use |
 | [FIN-15](specs/FIN-15.md) | Waiting for SimpleFIN when it is not ready | installed |  |
-| [FIN-16](specs/FIN-16.md) | Typed balances and another income | practice | The update on the desktop |
-| [FIN-17](specs/FIN-17.md) | The day the cash runs out, on Today | practice | Its merge and the update on the desktop |
+| [FIN-16](specs/FIN-16.md) | Typed balances and another income | installed | The owner's own use |
+| [FIN-17](specs/FIN-17.md) | The day the cash runs out, on Today | installed | The owner's own use |
 | [SUBS-01](specs/SUBS-01.md) | Subscriptions and price rises | installed |  |
 | [SUBS-02](specs/SUBS-02.md) | Subscriptions and price rises on the Finance page | installed | The owner's own use |
 
@@ -80,8 +80,8 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [BURBLE-02](specs/BURBLE-02.md) | Burble's settings and weather in Atlas | installed |  |
 | [BURBLE-03](specs/BURBLE-03.md) | The Burble screen | installed | The owner's own use |
 | [BURBLE-04](specs/BURBLE-04.md) | Burble's load boards | installed | A real board opened by the owner |
-| [BURBLE-05](specs/BURBLE-05.md) | The directory of load boards | planned | The owner's use |
-| [FOOD-01](specs/FOOD-01.md) | The Food app | off | The owner's press of the update, then their own kitchen |
+| [BURBLE-05](specs/BURBLE-05.md) | The directory of load boards | installed | The owner's use |
+| [FOOD-01](specs/FOOD-01.md) | The Food app | installed | The owner's own kitchen |
 | [GIG-01](specs/GIG-01.md) | Forecast against the finished shift | practice |  |
 | [GIG-02](specs/GIG-02.md) | Atlas keeps the shift log | aside | The phone's offer reading, not specified yet |
 | [GIG-03](specs/GIG-03.md) | The GigCheck screen | aside |  |
@@ -122,13 +122,13 @@ Everything here is built and merged unless it says planned. What the owner's own
 |---|---|---|---|
 | [HOME-01](specs/HOME-01.md) | One home checklist | installed | Steps 6, 7 and 9 of HOME.md |
 | [INSTALL-01](specs/INSTALL-01.md) | Guided Windows inventory and installation rehearsal | installed |  |
-| [NEWS-01](specs/NEWS-01.md) | What's new in Atlas | practice | The update on the desktop |
+| [NEWS-01](specs/NEWS-01.md) | What's new in Atlas | installed | The owner's own use |
 | [ONE-01](specs/ONE-01.md) | Bringing back one app from a backup | installed | A rehearsal on Windows, on a copy of the installed database |
 | [SAFE-01](specs/SAFE-01.md) | A backup that catches up and shows its age | installed | One night off, a late backup seen on Status, and sleep and wake |
 | [SAFE-02](specs/SAFE-02.md) | An encrypted copy in Google Drive | aside | The owner's word, a password and a Google connection |
 | [SAFE-03](specs/SAFE-03.md) | Is the backup in Google Drive, without AI | off | The owner to set it up at Google |
 | [SAFE-04](specs/SAFE-04.md) | Hourly copies from a Linux server to Google Drive | off | The owner to sign in at Google on the server |
-| [SAFE-05](specs/SAFE-05.md) | Timers on the Linux server | off | The move to the server |
+| [SAFE-05](specs/SAFE-05.md) | Timers on the Linux server | installed | Automatic updates to be switched on there |
 | [SAFE-06](specs/SAFE-06.md) | Tighter limits after the move to the server | development | The install on the server |
 | [UPDATE-01](specs/UPDATE-01.md) | Atlas keeps itself on main | installed | A look at the first update it makes by itself |
 
@@ -162,9 +162,9 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [GATE-03](specs/GATE-03.md) | Switching Claude on behind the gateway | off | The account's usage page compared with Atlas. Runs by hand only |
 | [GIVE-01](specs/GIVE-01.md) | Giving an agent a job on the page | practice |  |
 | [LINE-01](specs/LINE-01.md) | A ticket that passes from role to role | installed | A real job that is sent back |
-| [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | The update on the desktop and a first real ticket |
-| [LINE-03](specs/LINE-03.md) | The Test Engineer, who writes the tests before the work | practice | Its review, the update on the desktop and a first real ticket |
-| [LINE-04](specs/LINE-04.md) | Accepted work becomes a pull request | off | Its review, the update on the desktop and the owner's own key for GitHub |
+| [LINE-02](specs/LINE-02.md) | The Software Architect, and the owner's own words on a result | practice | A first real ticket |
+| [LINE-03](specs/LINE-03.md) | The Test Engineer, who writes the tests before the work | practice | A first real ticket |
+| [LINE-04](specs/LINE-04.md) | Accepted work becomes a pull request | off | The owner's own key for GitHub |
 | [LOOP-01](specs/LOOP-01.md) | The loop that keeps the agents working | installed |  |
 | [MAP-01](specs/MAP-01.md) | The agent map: who said what to whom | practice |  |
 | [MAP-02](specs/MAP-02.md) | The agent map on the page | practice |  |
@@ -178,7 +178,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [POOL-01](specs/POOL-01.md) | Concurrent workers on a shared desktop | practice | A real gaming sensor and measurements on the desktop |
 | [PROOF-01](specs/PROOF-01.md) | A pass shows that the tests ran | practice | A project's own tests on the owner's computer |
 | [READ-01](specs/READ-01.md) | Agents read the text of their jobs | practice |  |
-| [STICK-01](specs/STICK-01.md) | Agents that write little to the disk | off | LINE-04, its reviews and the owner's press |
+| [STICK-01](specs/STICK-01.md) | Agents that write little to the disk | off | Agents to be switched on on the server |
 | [TEAM-01](specs/TEAM-01.md) | The Software Developer and Code Reviewer | installed | More real jobs than the first |
 | [TEAM-02](specs/TEAM-02.md) | A real run reads as real | practice | A first real run, to see it marked as real |
 | [TEAM-03](specs/TEAM-03.md) | The real Claude in the loop | installed | More real jobs than the first |
@@ -198,7 +198,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [REF-01](specs/REF-01.md) | The code made easier to change | development |  |
 | [SAFARI-01](specs/SAFARI-01.md) | The page in Safari's engine | development | A real iPhone: keyboard, date pickers, notch and the Home Screen |
 | [SPEED-01](specs/SPEED-01.md) | Fast with years of data | installed |  |
-| [SPEED-02](specs/SPEED-02.md) | Finance saves quickly with years of data | planned | A second reader |
+| [SPEED-02](specs/SPEED-02.md) | Finance saves quickly with years of data | installed | A look at a real save |
 | [SPEED-03](specs/SPEED-03.md) | Holding up after years, on a full disk and after a cut | planned | A second reader |
 
 ## Agreed in a shared page

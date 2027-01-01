@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: off. Waits for the move to the server.*
+*State: installed. Waits for automatic updates to be switched on there.*
 
 ## SAFE-05 v1
 
