@@ -149,13 +149,8 @@ def own_local(c,key):
     return {} if key.startswith("|") else dict(c.execute("SELECT p.id,p.first_seen FROM job_postings p JOIN job_locals l ON l.id=p.id JOIN job_fetched f ON f.id=p.id AND f.added=1 WHERE p.dedupe_key=?",(key,)))
 def repeat(job,settings,near):
     """The ID under which this job is listed already, or None."""
-    keys = [posting.job_key(job,settings)]
-    # A feed's posting can name many places (CAREERS-5). The same job may be held under any one of them.
-    if job.source=="careers": keys += [posting.job_key(dataclasses.replace(job,location=p,cut=job.cut),settings) for p in job.location.split("; ")[1:]]
-    with store() as c:      # waits its turn, as a run is in no hurry
-        for key in dict.fromkeys(keys):
-            if found := held_as(c,key,near): return found[1]
-    return None
+    with store() as c: found = held_as(c,posting.job_key(job,settings),near)      # waits its turn, as a run is in no hurry
+    return found and found[1]
 def rows(job,g,place,key,of,now,listed_at_source,near=None):
     """(the posting, its rating or what the local list says of it), ready to be stored."""
     row = dict(dict.fromkeys(job_records.Posting.model_fields),id=job.id,source=job.source,external_id=job.external_id,company=job.company,title=job.title,url=job.url,location=job.location,
@@ -198,6 +193,11 @@ def apply(c,site,cfg,settings,listed,proves,long_ago,new,out,same):
     for job,g,place,near in new:
         if c.execute("SELECT 1 FROM job_postings WHERE id=?",(job.id,)).fetchone(): continue
         key = posting.job_key(job,settings); first = held_as(c,key,near)
+        # A posting can name many places (CAREERS-5). The same job may be held under any one of them.
+        if job.source=="careers" and not (first and first[1]):
+            for place_name in job.location.split("; ")[1:]:
+                other = held_as(c,posting.job_key(dataclasses.replace(job,location=place_name,cut=job.cut),settings),near)
+                if other and other[1]: first = other; break
         if first and first[1]:      # the same job is listed already
             found(c,first[1])
             if near: out.append((job.id,"held",None))      # so that its full text is not asked for in every run

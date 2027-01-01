@@ -53,7 +53,11 @@ class Careers(jobs.Fetching):
         self.web["/us/en/jobs/xml/?rss=true"] = feed((1,"Seed Packer",dict(city="Farville",state="Texas")),(1,"Seed Packer"),(2,"Head Seed Packer"),(2,"Seed Packer II",dict(url=BASE+"/us/en/jobs/2/y/")))
         self.ready(self.lists(BASE+"/us/en/jobs/xml/?rss=true")); got = self.went(); self.assertEqual(3,got["found"])
         self.assertEqual("Farville, Texas; Exampleton, Ohio",self.held()[HOST+":1"]["location"])
-        self.web["/us/en/jobs/xml/?rss=true"] = feed((9,"Head Seed Packer",dict(city="Farville",state="Texas")),(9,"Head Seed Packer")); self.assertEqual(0,self.went()["added"])
+    def test_a_job_held_under_one_of_its_places(self):
+        """CAREERS-5."""
+        url = "/us/en/jobs/xml/?rss=true"; self.web[url] = feed((1,"Seed Packer"))
+        self.ready(self.lists(BASE+url)); self.assertEqual(1,self.went()["added"])
+        self.web[url] = feed((9,"Seed Packer",dict(city="Farville",state="Texas")),(9,"Seed Packer")); got = self.went(); self.assertEqual((1,0),(got["found"],got["added"]))
     def test_what_robots_does_not_allow(self):
         """CAREERS-2."""
         self.sitemap(); self.web["/robots.txt"] = "User-agent: job-reader\nDisallow: /us/\n\nUser-agent: *\nAllow: /\n"
