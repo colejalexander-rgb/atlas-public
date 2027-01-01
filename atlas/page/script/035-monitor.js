@@ -31,7 +31,7 @@ function graph(points,key,top,unit,note){
  return box
 }
 function tile(name,now,history,key,top,unit){
- const box=el('div',''),points=history?history.points:[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
+ const box=el('div',''),points=history?.points||[],peaks=points.map(p=>p[key+'_max']??p[key]).filter(v=>v!=null)
  const note=el('small',peaks.length?'peak '+Math.round(Math.max(...peaks))+unit:' '),big=el('strong',orUnknown(now,unit))
  box.className='tile';note.className='plot-note';box.append(el('small',name),big,note,graph(points,key,top,unit,note))
  return box
@@ -40,12 +40,12 @@ function tile(name,now,history,key,top,unit){
 function uptimeBox(h){
  const box=el('div',''),head=el('div',''),strip=el('div','')
  box.className='panel';head.className='row';strip.className='uptime';strip.role='img'
- const days=h?Array.from({length:30},(_,d)=>h.points.slice(d*6,d*6+6)):[]
+ const days=h?.points?Array.from({length:30},(_,d)=>h.points.slice(d*6,d*6+6)):[]
  const kinds=days.map(ps=>{const n=ps.filter(p=>p.cpu!=null||p.memory!=null||p.disk!=null||p.temp!=null).length;return !n?'none':n<ps.length?'part':'up'})
  // The days before the first reading are not gaps, and today is still under way.
- strip.ariaLabel=h?`Last 30 days: ${kinds.filter(k=>k==='up').length} days with readings throughout, ${kinds.filter(k=>k==='part').length} with gaps, ${kinds.filter(k=>k==='none').length} without any`:'No history yet'
+ strip.ariaLabel=days.length?`Last 30 days: ${kinds.filter(k=>k==='up').length} days with readings throughout, ${kinds.filter(k=>k==='part').length} with gaps, ${kinds.filter(k=>k==='none').length} without any`:'No history yet'
  strip.append(...kinds.map(k=>{const i=el('i','');i.className=k;return i}))
- head.append(el('h3','Uptime, last 30 days'),el('small',h&&h.up_pct!=null?[h.up_pct+'% up',many(h.restarts,'restart'),h.longest_gap_s?'longest gap '+lasted(h.longest_gap_s):'no gaps'].join(' · '):'unknown'))
+ head.append(el('h3','Uptime, last 30 days'),el('small',h?.up_pct!=null?[h.up_pct+'% up',many(h.restarts,'restart'),h.longest_gap_s?'longest gap '+lasted(h.longest_gap_s):'no gaps'].join(' · '):'unknown'))
  box.append(head,strip)
  return box
 }
