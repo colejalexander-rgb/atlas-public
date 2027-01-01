@@ -117,6 +117,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 |---|---|---|---|
 | [HOME-01](specs/HOME-01.md) | One home checklist | installed | Steps 6, 7 and 9 of HOME.md |
 | [INSTALL-01](specs/INSTALL-01.md) | Guided Windows inventory and installation rehearsal | installed |  |
+| [NEWS-01](specs/NEWS-01.md) | What's new in Atlas | practice | The update on the desktop |
 | [ONE-01](specs/ONE-01.md) | Bringing back one app from a backup | installed | A rehearsal on Windows, on a copy of the installed database |
 | [SAFE-01](specs/SAFE-01.md) | A backup that catches up and shows its age | installed | One night off, a late backup seen on Status, and sleep and wake |
 | [SAFE-02](specs/SAFE-02.md) | An encrypted copy in Google Drive | aside | The owner's word, a password and a Google connection |
