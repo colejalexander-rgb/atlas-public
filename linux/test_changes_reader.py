@@ -228,6 +228,13 @@ class Limit(Case):
     def test_a_state_file_that_cannot_be_written_stops_it(self):
         self.state = self.dir/"none"/"state.json"; self.assertIn("could not be kept",self.run_it()[1]); self.assertEqual([],self.asked())
 
+class FullDisk(unittest.TestCase):
+    def test_a_state_that_cannot_be_written_leaves_no_half_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            memory = cr.Memory(Path(d)/"state.json")
+            with mock.patch.object(cr.json,"dump",side_effect=OSError(28,"No space left on device")), self.assertRaises(SystemExit): memory.save()
+            self.assertEqual([],list(Path(d).iterdir()))
+
 class Program(Case):
     def test_without_live_nothing_is_asked(self):
         out,error = self.run_it(live=False); self.assertIsNone(error); self.assertIn("maker/tool",out); self.assertNotIn("made-up",out); self.assertEqual(([],[]),(self.asked(),self.atlas.got))
