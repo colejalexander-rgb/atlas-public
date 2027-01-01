@@ -6,7 +6,7 @@
   python install/connect_github.py --words FILE  takes a newer list of your private words
   python install/connect_github.py --off         switches it off, ends the program and removes the key here
 
-Run it as the Windows user who runs Atlas. It can be run again at any time: what is there already is left as it is. You make the
+Run it as the Windows user who runs Atlas, or on Linux with `sudo python3`. It can be run again at any time: what is there already is left as it is. You make the
 key at GitHub yourself. It goes straight into the program's own container, hidden, and nothing here reads it. Standard library only.
 """
 import argparse, re, sys, time
@@ -22,6 +22,12 @@ LOOK = "import os;print(' '.join(sorted(os.listdir('/keys'))))"
 
 class Setup(Base):
     pause = 2
+    def files(self): return super().files() or ["compose.yaml"]      # Linux, by linux/SETUP.md: no line in .env, and Docker takes this one by itself
+    def name(self,files):
+        if "COMPOSE_FILE" not in self.settings():
+            text = self.env.read_bytes()
+            with open(self.env,"ab") as f: f.write((b"" if text.endswith(b"\n") else b"\n")+b"COMPOSE_FILE=compose.yaml\n")
+        super().name(files)
     # Only root gives files another owner, so those two rights are handed back for the one step that needs them.
     def inside(self,volume,at,*cmd,net=False,**kw):
         """Atlas's own image with one volume and nothing else, for one step."""

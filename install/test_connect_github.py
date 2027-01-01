@@ -55,6 +55,8 @@ class Sitting(unittest.TestCase):
         self.it.look(); self.assertIn(": on",self.said[-1]); self.it.off(); self.assertEqual((False,[],{},["compose.yaml","compose.desktop.yaml",c.WORDS]),(self.it.state()["enabled"],self.names(),self.docker.keys,self.it.files())); self.assertIn("End the key itself at GitHub",self.said[-1])
     def test_nothing_is_on_before_the_yes(self):
         for answer in ("","y","no"): self.answers = [str(self.list)]*(not self.words.exists())+[answer]; self.it.run(); self.assertFalse(self.it.state()["enabled"]); self.assertIn("stays off",self.said[-1])
+    def test_an_atlas_on_linux_has_no_list_of_files_yet(self):
+        self.env.write_bytes(f"ATLAS_OWNER_TOKEN={OWNER}".encode()); self.it.run(); self.assertEqual(f"ATLAS_OWNER_TOKEN={OWNER}\nCOMPOSE_FILE=compose.yaml{os.pathsep}{c.WORDS}{os.pathsep}{c.FILE}\n",self.env.read_text()); self.assertTrue(self.it.state()["enabled"])
     def test_what_stops_it(self):
         def no(why):
             with self.assertRaisesRegex(c.Stop,why): self.it.run()
