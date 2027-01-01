@@ -2,6 +2,7 @@
 
   sudo python3 install/drive_copy.py connect        sign in to Google once, with your own client. Again when the sign-in ends
   sudo python3 install/drive_copy.py run FOLDER     send the newest finished copy and check what Google holds. Keeps seven days and four weeks
+      --accept-smaller                              once, when the records really did shrink
   sudo python3 install/drive_copy.py drill          download the newest copy from Google and restore it to a temporary place
   sudo python3 install/drive_copy.py fetch NEW-FOLDER   bring a copy back, ready for "desktop_backup.py restore NEW-FOLDER"
       --copy atlas-DATE.db                          an older one instead of the newest
@@ -15,7 +16,7 @@ A copy counts as arrived only when Google itself lists both of its files with th
 It reads the folder of copies and never writes there. rclone.conf and log.jsonl stay in the --home folder, which only root
 reads. Beside that folder it writes status.json, which holds dates and results only, for linux/reporter.py --backup-status.
 """
-import argparse, base64, getpass, hashlib, json, os, re, secrets, sqlite3, subprocess, sys, tempfile, time
+import argparse, base64, contextlib, getpass, hashlib, json, os, re, secrets, sqlite3, subprocess, sys, tempfile, time
 import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -100,8 +101,12 @@ class Place:
         conf = self.home/"rclone.conf"
         if conf.is_file():
             found = dict(re.findall(r"(?m)^(client_id|client_secret) = (\S+)$",conf.read_text(encoding="utf-8")))
-            if len(found)==2: return found["client_id"],found["client_secret"]
+            if len(found)==2:
+                new = getpass.getpass("A new client secret, or just Enter to keep the saved one: ").strip()
+                return self.checked((found["client_id"],new or found["client_secret"]))
         found = input("Client ID: ").strip(),getpass.getpass("Client secret (stays hidden): ").strip()
+        return self.checked(found)
+    def checked(self,found):
         if not all(re.fullmatch(r"[A-Za-z0-9._-]{10,200}",x) for x in found): raise ValueError("That is not a client ID and secret. Copy each alone, as Google shows it. Nothing was changed")
         return found
     def connect(self):
@@ -145,7 +150,7 @@ class Place:
     # For good, not into Drive's bin, where an hourly copy would fill the account within weeks.
     def remove(self,name): self.rclone("deletefile","--drive-use-trash=false",self.at(name))
 
-    def run(self,folder):
+    def run(self,folder,accept=False):
         src = newest(desktop_backup.copies(folder) if Path(folder).is_dir() else [])
         files = (src,src.with_suffix(".json")); want = {p.name:mark(p) for p in files}
         arrived = lambda have:all(want[n] in have.get(n,()) for n in want)
@@ -157,14 +162,17 @@ class Place:
             for p in files: self.send(p)      # the record last: it marks the copy as finished
             have = self.there()
             if not arrived(have): raise RuntimeError(src.name+" did not arrive whole")
-        largest = max(size for n in whole(have) for size,_ in have[n])
+        # Sizes count from the last copy that the owner accepted as smaller.
+        since = src.name if accept else next((s["copy"] for s in offsite_backup.lines(self.home) if s.get("accepted")),"")
+        largest = max(size for n in whole(have) if n>=since or n==src.name for size,_ in have[n])
         smaller = want[src.name][0]<SHRUNK*largest
-        if not smaller: self.prune(have,src.name)
-        return dict(copy=src.name,made=when(src).isoformat(),bytes=want[src.name][0],smaller=smaller,largest=largest)
-    def prune(self,have,sent):
+        if not smaller: self.prune(folder,have,src.name)
+        return dict(copy=src.name,made=when(src).isoformat(),bytes=want[src.name][0],smaller=smaller,largest=largest,**(dict(accepted=True) if accept else {}))
+    def prune(self,folder,have,sent):
         """Only files of Atlas's own names. What was just sent stays."""
         kept_whole = whole(have)
-        old = [p.name for p in desktop_backup.spare([Path("in-drive",n) for n in sorted(kept_whole,reverse=True)])]
+        # Named as the files here, so that their records and marks count: a fuller copy and one from before an update stay.
+        old = [p.name for p in desktop_backup.spare([Path(folder)/n for n in sorted(kept_whole,reverse=True)])]
         for name in old:
             if name==sent: continue
             for n in reversed(pair(name)): self.remove(n)      # the record first
@@ -202,7 +210,7 @@ def report(home):
         last_success_at=sent and sent["made"],target_hours=MAX_HOURS,restore=test and dict(result="success" if good else "error",at=at and at.isoformat()))
     file = home.parent/"status.json"; new = file.with_suffix(".tmp")
     new.write_text(json.dumps(said,indent=1),encoding="utf-8"); new.chmod(0o644); os.replace(new,file)
-    home.parent.chmod(0o711)      # the reporter may open the file by name, and list nothing
+    if home==Path(HOME): home.parent.chmod(0o711)      # the reporter may open the file by name, and list nothing
 
 UNIT = """[Unit]
 Description={what}
@@ -224,8 +232,23 @@ Description={what}
 [Install]
 WantedBy=timers.target
 """
+def open_to_others(copies):
+    """These hold every record in plain form. Only their owner may reach them."""
+    copies = Path(copies)
+    if copies.is_dir() and copies.stat().st_mode & 0o077: raise ValueError(f"Others on this computer can read the copies. Run: sudo chmod -R go= {copies}")
+def others_can_change(code):
+    """The timers run as root, so what they run must be root's alone."""
+    return any((s := p.stat()).st_uid!=0 or s.st_mode & 0o022 for p in (code,*code.parents,*code.glob("*.py")))
+@contextlib.contextmanager
+def one_at_a_time(home):
+    """The daily test waits for an hourly run, and the other way round."""
+    if not home.is_dir(): yield; return
+    import fcntl      # not on Windows
+    with open(home/"lock","a") as f: fcntl.flock(f,fcntl.LOCK_EX); yield
 def units(folder,copies):
     here = Path(__file__).resolve().parent
+    if any(others_can_change(here.parent/n) for n in ("install","linux","atlas")):
+        raise ValueError("Others can change these programs, and the timers would run them as root. Copy them first, as SETUP.md shows")
     # These end up in a systemd command line, so no spaces, quotes or substitutions.
     if not all(re.fullmatch(r"[A-Za-z0-9_./-]+",str(x)) for x in (here,copies)): raise ValueError("That folder name has a character that is not allowed")
     run = lambda *words:"ExecStart=/usr/bin/python3 "+" ".join(map(str,words))
@@ -244,16 +267,19 @@ def main(args=None):
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("action",choices=["connect","run","drill","fetch","status","units"]); p.add_argument("folder",type=Path,nargs="?")
     p.add_argument("--repository",default=PLACE); p.add_argument("--home",type=Path,default=Path(HOME))
-    p.add_argument("--copy"); p.add_argument("--copies",type=Path)
+    p.add_argument("--copy"); p.add_argument("--copies",type=Path); p.add_argument("--accept-smaller",action="store_true")
     a = p.parse_args(args)
     if (a.folder is None)!=(a.action in ("connect","drill","status")): p.error("run, fetch and units take one folder, the others none")
     if a.copy and a.action!="fetch": p.error("--copy belongs to fetch")
+    if a.accept_smaller and a.action!="run": p.error("--accept-smaller belongs to run")
     if (a.copies is None)==(a.action=="units"): p.error("units needs --copies, and only units takes it")
     place = Place(a.repository,a.home)
     try:
         if a.action=="units":
             print(f"Wrote {units(a.folder,a.copies.resolve())} files to {a.folder}. Nothing is scheduled yet"); return 0
-        said = place.run(a.folder) if a.action=="run" else place.fetch(a.folder,a.copy) if a.action=="fetch" else getattr(place,a.action)()
+        if a.action=="run": open_to_others(a.folder)
+        with one_at_a_time(a.home) if a.action in ("run","drill") else contextlib.nullcontext():
+            said = place.run(a.folder,a.accept_smaller) if a.action=="run" else place.fetch(a.folder,a.copy) if a.action=="fetch" else getattr(place,a.action)()
     except (OSError,RuntimeError,ValueError,KeyError,sqlite3.Error,subprocess.SubprocessError) as e: said = dict(ok=False,error=str(e))
     said = dict(at=f"{now():%Y-%m-%d %H:%M} UTC",action=a.action,**{"ok":True,**said})
     # A trial at another place must not make Status believe that the usual one is fine.

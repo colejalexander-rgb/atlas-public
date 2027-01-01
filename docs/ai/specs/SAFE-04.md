@@ -14,16 +14,18 @@
 
 **Reuse.** rclone for the sending, desktop_backup.py for the copies, their keeping rules and the restore test, linux/reporter.py for Status. The sign-in is a small loopback OAuth flow of its own, because rclone hides whether a sign-in ends by itself.
 
-**Affected files.** New: install/drive_copy.py and its test. Changed: linux/reporter.py, home/monitoring/drive_watch.gs, SETUP.md.
+**Affected files.** New: install/drive_copy.py and its test. Changed: linux/reporter.py, SETUP.md.
 
 **Exclusions.** No change to Atlas or its page, no encryption, no new Python dependency, nothing set up by an update.
 
 1. DRIVE-1. A copy counts only when Google lists both its files with the size and MD5 sum of the files here. A copy changed since it was made is not sent.
-2. DRIVE-2. Seven days and four weeks stay. Only files with Atlas's names are ever removed, for good. A copy under three quarters of the largest there removes nothing and counts as a failure.
+2. DRIVE-2. Seven days and four weeks stay, and by the records here also fuller copies and those from before updates. Only files with Atlas's names are ever removed, for good. A copy under three quarters of the largest there removes nothing and counts as a failure, until the owner accepts it once.
 3. DRIVE-3. The daily test downloads the newest copy and restores it to a temporary place.
 4. DRIVE-4. Status gets dates and results only. A copy over 3 hours old or a test that failed or is over 3 days old shows as a problem.
-5. DRIVE-5. The sign-in asks only for files that the client made. Client and token are in a file only root reads, and are never printed. Signing in again uses the same client.
+5. DRIVE-5. The sign-in asks only for files that the client made. Client and token are in a file only root reads, and are never printed. The timers run programs that only root can change, and copies others can read are not sent. Signing in again uses the same client.
 6. DRIVE-6. The sign-in says plainly when the Drive API is off, and when the sign-in would end by itself.
+
+**Not covered.** The drive_watch.gs email watches one folder. Its FOLDER is changed to AtlasCopies when the server takes over.
 
 **What is not proven.** Nothing has run against a real Google account. The keeping of copies, the comparison and the restore are tested with rclone 1.60.1 on a folder, the sign-in against a pretend Google.
 

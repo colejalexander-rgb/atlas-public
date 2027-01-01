@@ -327,33 +327,44 @@ Then let Atlas show the backup age: repeat the reporter's `--units` command from
 
 ### Hourly copies in Google Drive
 
-For a server that stays on while the desktop is off ([SAFE-04](../specs/SAFE-04.md)). **These copies are not encrypted.** Anyone who gets into that Google account can read everything Atlas holds.
+**These copies are not encrypted** ([SAFE-04](../specs/SAFE-04.md)).
 
-It needs your own Google client, made as in [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive), step 3.
+Make your own Google client as in [HOST.md section 7](../HOST.md#an-encrypted-copy-in-google-drive), step 3.
 
-1. On the server, in Atlas's folder: `sudo apt install -y rclone`. Ubuntu's 1.60.1 is old, and the tests pass with it.
-2. **Sign in**, from the computer with the browser. Put the server's name for SERVER and Atlas's folder for FOLDER:
+1. On the server, in Atlas's folder. Run the second line again after an update to these programs.
 
-        ssh -t -L 53682:127.0.0.1:53682 SERVER "cd FOLDER && sudo python3 install/drive_copy.py connect"
+        sudo apt install -y rclone
+        sudo rm -rf /usr/local/lib/atlas-drive && sudo install -d -m 755 /usr/local/lib/atlas-drive && git -c tar.umask=022 archive HEAD install linux atlas | sudo tar -x -C /usr/local/lib/atlas-drive
+        sudo install -d -m 700 /srv/atlas-backup
 
-   Type the client ID and secret, then open the address it prints and allow it. It must end with `"ok": true`, and says so when the Drive API is off or the app is still in testing.
+2. **Sign in**, from the computer with the browser. Put the server's name for SERVER:
+
+        ssh -t -L 53682:127.0.0.1:53682 SERVER "sudo python3 /usr/local/lib/atlas-drive/install/drive_copy.py connect"
+
+   Type the client ID and secret, then open the address it prints and allow it. It must end with `"ok": true`.
 3. **One copy by hand,** on the server. The last line must say `"matches": true`.
 
-        sudo python3 install/desktop_backup.py run /srv/atlas-backup
-        sudo python3 install/drive_copy.py run /srv/atlas-backup
-        sudo python3 install/drive_copy.py drill
+        cd /usr/local/lib/atlas-drive/install
+        sudo python3 desktop_backup.py run /srv/atlas-backup
+        sudo python3 drive_copy.py run /srv/atlas-backup
+        sudo python3 drive_copy.py drill
 
-4. **Every hour,** once this server holds the live Atlas: a copy is made and sent each hour, and the newest is downloaded and restored as a test each day.
+4. **Every hour,** once this server holds the live Atlas.
 
-        sudo python3 install/drive_copy.py units /etc/systemd/system --copies /srv/atlas-backup
+        sudo python3 drive_copy.py units /etc/systemd/system --copies /srv/atlas-backup
         sudo systemctl daemon-reload
         sudo systemctl enable --now atlas-drive-copy.timer atlas-drive-drill.timer
 
-5. **On Status:** do step 13 without `--no-backup`. It then shows a copy over 3 hours old or a restore test that failed.
+5. **On Status.** Do step 13's sign-in if it is not done. Then, in Atlas's folder, with `--live` only if the reporter had it:
 
-`sudo python3 install/drive_copy.py status` lists the copies. `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. When the sign-in ends, run step 2 again: it asks for nothing. To bring a copy back, `sudo python3 install/drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
+        sudo install -D -m 644 linux/reporter.py /usr/local/lib/atlas/reporter.py
+        sudo python3 /usr/local/lib/atlas/reporter.py --units /etc/systemd/system --live
+        sudo systemctl daemon-reload
+        sudo systemctl enable --now atlas-reporter.timer
 
-To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs).
+`sudo python3 drive_copy.py status` lists the copies, and `/var/lib/atlas-backup/drive/log.jsonl` says how each run ended. When the sign-in ends, do step 2 again and press Enter to keep the secret. If records really were removed and the copy counts as too small, add `--accept-smaller` to `run` once. To bring a copy back, `drive_copy.py fetch NEW-FOLDER`, then `desktop_backup.py restore NEW-FOLDER` with Atlas stopped.
+
+To hear when no copy arrives, set up [drive_watch.gs](../../../home/monitoring/drive_watch.gs) with its FOLDER set to AtlasCopies.
 
 ## 13. Show the server's status in Atlas
 

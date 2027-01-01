@@ -1,7 +1,7 @@
 """The copy in Google Drive on made-up databases. A folder stands in for Google Drive. With rclone installed the same tests
 run through it, otherwise through a small stand-in for the few commands used. Nothing here has talked to Google."""
-import io, json, os, shutil, subprocess, sys, tempfile, threading, unittest, time, urllib.error, urllib.request
-from contextlib import redirect_stdout
+import io, json, os, shutil, sqlite3, subprocess, sys, tempfile, threading, unittest, time, urllib.error, urllib.request
+from contextlib import closing, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -36,7 +36,7 @@ class Drive(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.dir = Path(d.name)
         self.live,self.to,self.home,self.cloud = (self.dir/n for n in ("live.db","copies","state/drive","cloud"))
-        shutil.copy(self.made,self.live); self.home.mkdir(parents=True,mode=0o700)
+        shutil.copy(self.made,self.live); self.home.mkdir(parents=True,mode=0o700); self.to.mkdir(mode=0o700)
         self.time = datetime(2027,1,10,9,tzinfo=timezone.utc); self.said = None
         fakes = [(b,"now",lambda:self.time),(g,"now",lambda:self.time),(b,"fetch",lambda into:shutil.copy(self.live,into)),(g,"PLACE",str(self.cloud))]
         if self.rclone: fakes.append((g.Place,"rclone",self.rclone))
@@ -92,6 +92,20 @@ class Drive(unittest.TestCase):
         big = self.cloud/old[0]; big.write_bytes(big.read_bytes()+bytes(big.stat().st_size))
         self.time += timedelta(hours=1); self.copy(); self.assertTrue(self.send()["smaller"])
         self.assertEqual(2,len(self.there())); self.assertEqual("error",self.status()["last_attempt"])
+    def test_a_real_shrink_is_accepted_once(self):
+        self.copy(); self.send(); big = self.cloud/self.there()[0]; big.write_bytes(big.read_bytes()+bytes(big.stat().st_size))
+        self.time += timedelta(hours=1); self.copy(); self.assertTrue(self.send()["smaller"])
+        self.assertFalse(self.go("run",self.to,"--accept-smaller")["smaller"])
+        self.time += timedelta(hours=1); self.copy(); self.assertFalse(self.send()["smaller"])
+    def test_a_fuller_copy_stays_when_an_app_lost_its_records(self):
+        p = patch.object(b.recovery,"APPS",{"made-up":{"tasks"}}); p.start(); self.addCleanup(p.stop)
+        with closing(sqlite3.connect(self.live)) as c:
+            c.executemany("INSERT INTO tasks(id,title) VALUES(?,'Synthetic')",[(str(i),) for i in range(40)]); c.commit()
+        full = self.copy(); self.send()
+        with closing(sqlite3.connect(self.live)) as c: c.execute("DELETE FROM tasks"); c.commit()
+        self.time += timedelta(hours=1); self.copy(); self.send(); self.assertIn(full,self.there())
+    def test_copies_that_others_can_read_are_not_sent(self):
+        self.copy(); self.to.chmod(0o755); self.send(code=1); self.assertIn("chmod",self.said["error"]); self.assertEqual([],self.there())
     def test_a_trial_elsewhere_changes_no_status(self):
         self.copy(); self.go("run",self.to,"--repository",self.dir/"elsewhere")
         self.assertFalse((self.home.parent/"status.json").exists()); self.assertFalse((self.home/"log.jsonl").exists())
@@ -104,8 +118,12 @@ class Drive(unittest.TestCase):
     def test_status_is_what_the_linux_reporter_reads(self):
         self.copy(); self.send(); self.go("drill"); part = reporter.backup(self.home.parent/"status.json")
         self.assertEqual(("success",self.time.isoformat(),3,True),(part["result"],part["completed_at"],part["target_hours"],part["restore_verified"]))
+    def test_no_timer_runs_programs_that_others_can_change(self):
+        with patch.object(g,"others_can_change",lambda code:True),redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(1,g.main(["units",str(self.dir/"u"),"--copies","/srv/atlas-backup"]))
+        self.assertIn("as root",out.getvalue()); self.assertFalse((self.dir/"u").exists())
     def test_the_schedule_files_run_the_copy_then_the_sending(self):
-        with redirect_stdout(io.StringIO()): self.assertEqual(0,g.main(["units",str(self.dir/"u"),"--copies","/srv/atlas-backup"]))
+        with patch.object(g,"others_can_change",lambda code:False),redirect_stdout(io.StringIO()): self.assertEqual(0,g.main(["units",str(self.dir/"u"),"--copies","/srv/atlas-backup"]))
         text = (self.dir/"u/atlas-drive-copy.service").read_text()
         self.assertLess(text.index("desktop_backup.py run /srv/atlas-backup"),text.index("drive_copy.py run /srv/atlas-backup"))
         self.assertIn("UMask=0077",text); self.assertEqual(4,len(list((self.dir/"u").iterdir())))

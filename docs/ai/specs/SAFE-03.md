@@ -27,10 +27,6 @@
 
 7. WATCH-7. After 30 days with no email, one says that it still watches.
 
-## SAFE-03 v2
-
-1 January 2027. WATCH-1 also looks in the folder AtlasCopies, which a Linux server fills ([SAFE-04](SAFE-04.md)). The newest copy of both folders counts, so the script needs no change when the server takes over.
-
 **What it cannot tell.** Whether the copy can be restored: the restore test on the computer checks the local copy, and HOST.md section 7 says how to check one from Google by hand. Nor that the bytes in Google equal those on the computer. Silence can also mean that Google switched the schedule off or ended the permission: a missing monthly email is the sign. The access Google grants could read the files, although the script does not.
 
 **Rollback target.** Delete the project at script.google.com, which ends its access and its schedule.
