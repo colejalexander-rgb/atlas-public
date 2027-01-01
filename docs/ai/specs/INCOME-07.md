@@ -21,7 +21,7 @@
 3. LAB-3. A rule is settings: hours before the end, side, price band, city or all. A fill is the first trade in the window, plus 2 cents. A day is one sample.
 4. LAB-4. The newest third of the days picks nothing. Only the best 100 rules of the older days are looked at on it, once.
 5. LAB-5. Every scored rule is kept and counted, and the bar for all days together is a one-sided 5% divided by that count. The same run on made-up markets with no edge voids the batch if any rule passes there.
-6. LAB-6. At most 20 survivors go live on paper. A rule is frozen then, and every contract it would have bought afterwards is written once from the daily files and never changed. Four weeks and 300 trades, then a fresh 600 over the raised bar, then the owner's decision. Under 2 cents a contract after 28 February 2027 stops a rule.
+6. LAB-6. At most 20 survivors go live on paper. A rule is frozen then, and every contract it would have bought afterwards is written once from the daily files and never changed. Four weeks and 300 trades, then a fresh 600 over the raised bar, then the owner's decision. Starting 1 March 2027 UTC, a rule still in its live or repeat period stops before promotion if its total gain since freezing is below 2 cents per trade. The comparison uses whole cents before rounding. Rules with no trades and rules that already left those periods keep their state.
 7. LAB-7. Only the owner's sign-in reads or switches it.
 
 **Departure from the approved plan.** The plan said each live prediction is locked before its outcome. The files are daily, so what is frozen beforehand is the rule: every eligible later trade counts and none is chosen afterwards.
