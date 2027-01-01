@@ -255,7 +255,7 @@ After the owner says yes, Atlas can stay on the desktop beside the other apps. I
 
 1. Switch automatic updates off, and look at the end of [New job postings](#new-job-postings) for what an older version refuses.
 2. `docker compose down`, check out the old commit, then `docker compose build`.
-3. `python install/desktop_backup.py restore D:\AtlasBackup`. It puts the newest copy back. If one was made since the update, name the last one from before it with `--copy atlas-DATE.db`, because older code cannot open newer data.
+3. `python install/desktop_backup.py restore D:\AtlasBackup`. It puts the newest copy back. If one was made since the update, name the last one dated before it (marked `.before-update`) with `--copy atlas-DATE.db`, because older code cannot open newer data.
 4. `docker compose up -d --wait`. Before the next update by hand, enter `git switch main`.
 
 **What a restore does.** What was recorded since the copy is lost. Every limited sign-in and every device with a passkey is signed out, and providers, agents and automatic updates are off, so nothing you removed since can come back. Sign in with the owner token and add them again. The replaced file stays in the volume as before-restore-DATE.db. If a restore is interrupted, run it again: the old or the new database is in place at every moment.

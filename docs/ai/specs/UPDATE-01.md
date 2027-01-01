@@ -60,3 +60,12 @@
 5. GitHub's Docker job also rehearses each change: it installs the version before, with made-up records, and updates it.
 
 **Known limits.** The trial lasts two seconds on a copy. It does not see values written over in place, or data that the new version removes later. Rows that are deleted while as many are added do not show. An environment setting can pass a value from the installed settings file to Atlas.
+
+## UPDATE-01 v5
+
+1 January 2027. Refines v4, after the second update of one day replaced the backup made before the first.
+
+**Outcome.** The way back from any of the last five updates has its own backup, however many are made in a day.
+
+1. The updater marks the copy that is newest just before it switches, and desktop_backup.py keeps the marked copies of the last five updates (UPDATES) besides the daily and weekly ones.
+2. Program changes keep waiting for a yes. Letting them arrive by themselves was built and set aside: it would let a harmful merge reach the computer's programs with nobody looking.
