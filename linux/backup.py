@@ -11,7 +11,7 @@ Settings live in one JSON file, /etc/atlas-backup.json by default. See SETUP.md 
 An optional "include" maps a short name to a folder, such as {"homeassistant": "/srv/ha-config"}.
 Its files are copied and checked with the database, and restored with their owner and group. Stop that app first, or point at its own export.
 """
-import argparse, fcntl, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
+import argparse, contextlib, fcntl, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -219,7 +219,8 @@ class Tool:
 
     def restore(self,dest):
         self.ready()
-        self.restic("unlock")      # a check that was cut off must not stand in the way of the restore
+        # A check that was cut off must not stand in the way of the restore. If this fails, reading the copy says why.
+        with contextlib.suppress(Problem,OSError): self.restic("unlock")
         folder = Path(str(dest)+"-folders")
         for p in (Path(dest),folder):
             if p.exists(): raise Problem(f"{p} already exists. Choose a new file")
