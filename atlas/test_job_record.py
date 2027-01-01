@@ -1,7 +1,6 @@
 """JOB-31: the master record, its versions, the files and what is kept with an application. Every person is made up."""
-import base64, io, json, shutil, unittest
+import base64, io, json, re, shutil, unittest, zlib
 from docx import Document
-from pypdf import PdfReader
 import app, job_record, recovery, resume_files
 import test_job_search as shared
 from api_case import ApiCase
@@ -30,6 +29,14 @@ CERTIFICATIONS & SKILLS
 • Certifications: Claims basics (Part 1, Part 2); First aid
 • Technologies: Oracle; QuickBooks Desktop
 """
+def pdf_text(data):
+    """The words of one of Atlas's own PDFs, a line for a line. No PDF reader is among Atlas's packages."""
+    out = []
+    for stream in re.findall(rb"stream\r?\n(.*?)endstream",data,re.S):
+        page = zlib.decompress(base64.a85decode(stream.strip().removesuffix(b"~>"))).decode("latin-1")
+        for block in re.findall(r"\bBT\b(.*?)\bET\b",page,re.S):
+            for line in block.split("T*"): out.append("".join(re.sub(r"\\([0-7]{3})|\\(.)",lambda m:chr(int(m[1],8)) if m[1] else m[2],x) for x in re.findall(r"\(((?:\\.|[^\\)])*)\) Tj",line)))
+    return "\n".join(x for x in out if x).encode("latin-1").decode("cp1252")
 class Record(ApiCase):
     begin,send,finish,about,decide,undo = (getattr(shared.Kept,n) for n in ("begin","send","finish","about","decide","undo"))
     def record(self): return self.get("owner","job-search/record")
@@ -52,7 +59,7 @@ class Record(ApiCase):
         r = self.http.post(f"/v1/job-search/record/versions/{v}/files",headers={"Authorization":"Bearer "+self.tokens["owner"]},json=dict(request_id=f"f{self.n}",**({"job":job} if job else {})))
         self.assertEqual(code,r.status_code,r.text); return r.json()
     def words(self,made):
-        pdf = "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(base64.b64decode(made["pdf"]))).pages)
+        pdf = pdf_text(base64.b64decode(made["pdf"]))
         word = "\n".join(p.text for p in Document(io.BytesIO(base64.b64decode(made["docx"]))).paragraphs)
         return pdf,word
 
