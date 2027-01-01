@@ -63,6 +63,7 @@ Everything here is built and merged unless it says planned. What the owner's own
 | [FIN-14](specs/FIN-14.md) | Hotels and flights as spending | installed | The owner's own use |
 | [FIN-15](specs/FIN-15.md) | Waiting for SimpleFIN when it is not ready | installed |  |
 | [FIN-16](specs/FIN-16.md) | Typed balances and another income | practice | The update on the desktop |
+| [FIN-17](specs/FIN-17.md) | The day the cash runs out, on Today | practice | Its merge and the update on the desktop |
 | [SUBS-01](specs/SUBS-01.md) | Subscriptions and price rises | installed |  |
 | [SUBS-02](specs/SUBS-02.md) | Subscriptions and price rises on the Finance page | installed | The owner's own use |
 

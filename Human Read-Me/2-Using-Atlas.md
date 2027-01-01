@@ -42,11 +42,11 @@ To add a phone or computer, open **Settings** on a device that is signed in and 
 
 ## Today
 
-What needs you, who is working and how far development is. Press a row to go to the thing itself. **Start review** opens the first one. **Coming up** has the steps due within a week. What could not be read says so.
+What needs you, who is working and how far development is. Press a row to open it. **Start review** opens the first. **Coming up** has what is due within a week. What could not be read says so.
 
 ## Job Search
 
-Atlas finds jobs, helps you decide and keeps track. You send every application yourself.
+Atlas finds jobs, helps you decide and keeps track. You send every application.
 
 - **Today** picks at most five jobs and lists what to do next: late steps, interviews, offers and applications that went quiet.
 - **The open pick** shows pay, years and skills beside yours, with the reasons for and against. Press **Save**, **I applied**, **Not interested** or **Later**. Your reasons teach the picks. Fixed rules read the posting and can miss something, so read it before you apply.
@@ -66,8 +66,8 @@ Atlas fetches every 12 hours. LinkedIn and Indeed are asked about once a day, as
 - **Below:** subscriptions and price rises, loans, accounts, bills, budget and every transaction with a search.
 - **To change something,** press the button beside it. A category can change for one row or all with the same text. The bank's amounts, dates and names stay.
 - **Balances the bank does not send,** such as retirement, you type under **Accounts and cards** or **Net worth**.
-- **How long the cash lasts** lets you try another income, unsaved.
-- **Bank data** comes every 6 hours through SimpleFIN Bridge, read only. Connect it under **Settings**. **Sync now** asks at once. After an outage Atlas gets up to 89 days back and names days that may be missing.
+- **How long the cash lasts** lets you try another income, unsaved. **Today** shows the day and why it moved.
+- **Bank data** comes every 6 hours through SimpleFIN Bridge, read only. Connect it under **Settings**. **Sync now** asks at once. After an outage Atlas gets up to 89 days back and names missing days.
 - Hotels and flights count as work travel until you press the button on **Spending**.
 
 A pending purchase can return as a new row once posted, without your changes.

@@ -134,6 +134,38 @@ class Changes(Case):
         self.edit("retirement",cents=50000,asOf="2026-12-01"); self.assertEqual(dict(was,retirementAsOf="2026-12-01"),held()); self.edit("retirement",cents=0,asOf="2026-12-02"); self.assertEqual(dict(was,retirementBalance=0,retirementAsOf="2026-12-02"),held()); self.assertEqual("retirement",self.screen()["edit"]["undo"]["what"])
         self.undo(); self.undo(); self.assertTrue(shape.same(files,self.files()))
         for bad in (dict(cents=-1),dict(asOf="2999-01-01"),dict(id="a"),dict(cents=None)): self.edit("retirement",422,**{**dict(cents=1,asOf="2026-12-20"),**bad})
+    def test_income_and_fixed_costs_are_right(self):
+        """ENDDAY-6."""
+        self.edit("checked",day="2026-12-20"); self.assertEqual(dict(records()[RULES]["runway"],checkedOn="2026-12-20"),self.files()[RULES]["runway"]); self.assertEqual("checked",self.screen()["edit"]["undo"]["what"])
+        self.assertEqual(0,self.edit("checked",day="2026-12-20")["changed"]); self.undo(); self.assertTrue(shape.same(records(),self.files()))
+        for bad in ("2999-01-01","2026-02-30","",None): self.edit("checked",422,day=bad)
+    def test_what_changed_since_a_week_ago(self):
+        """ENDDAY-2, ENDDAY-3, ENDDAY-4 and ENDDAY-7."""
+        week = lambda today="2026-12-31",code=200,who="owner",zone="America/New_York":self.get(who,f"ledger/edit/week?today={today}&zone={zone}",code)
+        self.assertIsNone(week()["week"]); files = records()
+        files[DATA]["balanceSnapshots"] = [dict(date=d,netLiquidPosition=n) for d,n in (("2026-12-16",1),("2026-12-17",10.5),("2026-12-20",20),("2026-12-24",30.25),("2026-12-25",40))]; self.ok("owner","ledger/import",records=shape.write(files),replace=True)
+        self.assertEqual(dict(day="2026-12-24",cash=3025,edits=[],typed=False),week()["week"]); self.assertEqual(self.screen()["edit"]["version"],week()["version"])
+        self.assertEqual("2026-12-20",week("2026-12-28")["week"]["day"]); self.assertEqual("2026-12-25",week("2027-01-08")["week"]["day"]); self.assertIsNone(week("2027-01-09")["week"])
+        at = lambda when,act:(act(),self.move(when))
+        at("2026-12-25T04:59:59.5+00:00",lambda:self.edit("income",cents=20000))       # still the 24th for the owner
+        at("2026-12-25T05:00:00.5+00:00",lambda:self.edit("income",cents=30000)); at("2026-12-26T12:00:00+00:00",lambda:self.edit("budget",limit=5)); at("2026-12-27T12:00:00+00:00",lambda:self.edit("income",cents=40000))
+        self.assertEqual(([[["runway","monthlyIncome"],[200]]],False),tuple(week()["week"][k] for k in ("edits","typed")))
+        self.edit("balance",id="old",cents=1,asOf="2026-12-20"); self.assertTrue(week()["week"]["typed"]); self.undo()
+        # One made before and undone since stood there then.
+        at("2026-12-20T12:00:00+00:00",lambda:self.edit("commitment",at=0,item=None)); self.undo()
+        found = dict((tuple(p),v) for p,v in week()["week"]["edits"]); self.assertEqual([[]],found[("runway","items")]); self.assertEqual([200],found[("runway","monthlyIncome")])
+        before = self.files(); week(); self.assertEqual(before,self.files())
+        for bad in ("","2026-12-31T00:00:00","0001-01-01","9999-12-31","x"): week(bad,422)
+        for zone in ("","Nowhere/Town","../etc/passwd","America"): week(zone=zone,code=422)
+        self.scoped("phone","read","task"); week(code=403,who="phone")
+    def test_the_week_the_clocks_change(self):
+        """ENDDAY-2."""
+        # The clocks go back on 1 November, so the 29th of October began an hour earlier by the offset of 5 November.
+        files = records(); files[DATA]["balanceSnapshots"] = [dict(date="2026-10-29",netLiquidPosition=1)]; self.ok("owner","ledger/import",records=shape.write(files),replace=True)
+        self.edit("income",cents=70000); self.move("2026-10-30T04:30:00+00:00"); self.assertIn([["runway","monthlyIncome"],[100]],self.get("owner","ledger/edit/week?today=2026-11-05&zone=America/New_York",200)["week"]["edits"])
+        self.move("2026-10-30T03:30:00+00:00"); self.assertEqual([],self.get("owner","ledger/edit/week?today=2026-11-05&zone=America/New_York",200)["week"]["edits"])
+    def move(self,when):
+        with ledger_edit.ledger.store() as c: c.execute("UPDATE ledger_changes SET at=? WHERE id=(SELECT max(id) FROM ledger_changes)",(when,))
     def test_commitments_and_income(self):
         """EDIT-3."""
         item = dict(name="Room",cents=31000,dueDay=1,everyMonths=3,match="paper room",kind="housing",decision="cancelled",cancelledOn="2027-01-31",nextDate="2027-01-01")

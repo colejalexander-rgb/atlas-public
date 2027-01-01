@@ -5,6 +5,7 @@
   "../finance/pace.js",
   "../finance/loans.js",
   "../finance/subscriptions.js",
+  "../finance/endday.js",
   "../burble/weather.js",
   "today.js",
   "chain.js",

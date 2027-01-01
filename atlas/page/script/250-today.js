@@ -136,7 +136,7 @@ function drawToday(){
  if(owner){
   const d=p.due,m=p.money
   cards.push(dayCard('Coming up',null,['Job Search',()=>goApp('Job Search')],...(!d?[plainRow(wait('due')?'Reading the follow-ups…':'The follow-ups could not be read. '+(daily.why.due||''))]:!d.held?[plainRow('Job Search holds no records yet.')]:t.soon.length?t.soon.slice(0,4).map(x=>dayRow({key:'job:'+x.id,symbol:'Job Search',title:x.next_action||'Follow up',line:x.title+' at '+x.company,state:dayText(x.day).replace(/, \d{4}$/,''),go:()=>goNeed({kind:'job',id:x.id})})):[plainRow('No next step is due in the coming week.')])),
-   dayCard('Cash less cards',null,['Finance',()=>goApp('Finance')],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
+   dayCard('How long the cash lasts',null,['Finance',()=>goApp('Finance')],...(!m?[plainRow(wait('money')?'Working out the figures…':'Finance could not be read. '+(daily.why.money||''))]:!m.held?[plainRow('Finance holds no records yet.')]:[...endRows(m.end),el('h3','Cash less cards'),Object.assign(el('strong',m.value==null?'Not known':dollars(m.value)),{className:'sum'}),plainRow(m.newest?'From records up to '+dayText(m.newest)+', '+oldText(m.newest)+'.':'No posted transaction is in these records.'),...m.look.map(x=>plainRow(flat(x)))])))
  }
  cards.push(dayCard('Recent outcomes',null,null,...(t.outcomes.length?t.outcomes.map(x=>dayRow({key:'done '+x.key,title:x.title,line:sample(x)+x.line+' '+when(x.at),state:x.proven?'Proven':x.good?'Passed':'Not passed',tone:x.good?'on':'hot',go:way(x)})):[plainRow(wait('features')?'Reading…':t.sure||p.features?'None is recorded yet.':'Unknown.')])))
  cards.at(-1).classList?.add('wide')
@@ -144,14 +144,46 @@ function drawToday(){
  if(held){const n=[...todayBox.querySelectorAll('button')].find(n=>n.key===held);n?n.focus({preventScroll:true}):focusTab()}
  drawMesh()
 }
+// The day the cash runs out, whether it can be trusted and what moved it (FIN-17). finance/endday.js works it out.
+const LATER='more than 24 months away',endText=t=>flat(t).replace(/\b\d{4}-\d\d-\d\d\b/g,dayText)
+function moveText(from,to,days){return days?many(Math.abs(days),'day')+(days>0?' later':' sooner'):to?'from '+LATER+' to '+dayText(to):'from '+dayText(from)+' to '+LATER}
+const MOVED={
+ payments:s=>[['waits','Due, but not booked yet: '],['early','Paid before its day: '],['late','Booked after its day: ']].map(([how,t])=>[t,s.payments.filter(x=>x.how===how).map(x=>x.name).join(', ')]).filter(x=>x[1]).map(x=>x.join('')).join('. '),
+ balance:s=>'The balance is '+dollars(Math.abs(s.actual-s.expected))+(s.actual<s.expected?' lower':' higher')+' than planned',
+ income:s=>'Monthly income went from '+dollars(s.was)+' to '+dollars(s.now),
+ commitments:s=>s.was===s.now?'Your bills and loans were changed':'Bills and loans went from '+dollars(s.was)+' to '+dollars(s.now)+' a month',
+ everyday:s=>'Everyday spending went from '+dollars(s.was)+' to '+dollars(s.now)+' a month',
+ undated:()=>'A bill has no next date, so Atlas guesses its month. Enter one in Finance'}
+// What else can be behind a balance that is off.
+function offText(s){return s.typed?'You typed a balance or changed an account since, so part of this can be a correction.':s.other?dollars(Math.abs(s.other))+' of the change since then is not in the payments Atlas knows. An account may be new or gone, or payments may be missing.':''}
+function endRows(e){
+ const big=t=>Object.assign(el('strong',t),{className:'sum'}),v=e.value
+ if(!v){const why=e.unknown.find(t=>!/^(words|profile|plan)\.\w+$/.test(t));return [big('Not known'),plainRow(why?endText(why):'Private settings are missing. Finance names them.')]}
+ const out=[big(finPlanSpan(v))],m=v.moved
+ if(v.distrust.length){
+  const box=el('div','');box.className='doubt';box.append(el('b','Don’t count on this date yet'),...v.distrust.map(t=>el('p',endText(t))),el('p','You can put this right in Finance, on the card with the same name.'));out.push(box)
+ }
+ if(!m)out.push(plainRow('What moved it is not known. '+endText(v.unmoved)))
+ else{
+  out.push(Object.assign(el('p',!m.from&&!m.to?'On '+dayText(m.since)+' it was '+LATER+' too.':m.from===m.to?(m.steps.length?'The same day as on '+dayText(m.since)+', but not for the same reasons:':'The same day as on '+dayText(m.since)+'.'):sentence(moveText(m.from,m.to,m.days))+(m.days?' than on ':' since ')+dayText(m.since)+(m.steps.length>1?'. What moved it:':', because:')),{className:'moved'}))
+  for(const s of m.steps)out.push(dayRow({key:'moved '+s.kind,title:MOVED[s.kind](s),line:s.kind==='balance'?offText(s):'',state:moveText(s.from,s.to,s.days),tone:!s.to||s.from&&s.to>s.from?'on':'hot'}))
+  if(m.uneven&&m.steps.some(s=>s.kind==='balance'))out.push(plainRow('Income is counted evenly by day, so a payday moves the date too.'))
+ }
+ if(v.others)out.push(plainRow(many(v.others,'other thing')+' could make it wrong. Finance lists '+(v.others===1?'it':'them')+'.'))
+ return out
+}
 // The figures take a moment to work out, so they are kept for ten minutes and for the day.
 async function readMoney(){
  const kept=daily.money;if(kept&&kept.day===today()&&Date.now()-kept.at<6e5)return kept.said
  const d=await api('ledger/screen',undefined,false,60);if(!d.records)return {held:false}
  const files=JSON.parse(d.records),own=d.settings?JSON.parse(d.settings):null,now=new Date();let f
  try{f=FinanceFigures.figures(files,own,{now})}catch(e){if(!own)throw e;f=FinanceFigures.figures(files,null,{now})}
+ // What a week ago looked like is an extra. Without it the day itself still stands.
+ let week,end;try{const w=await api('ledger/edit/week?today='+today()+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),undefined,false,30);if(w.version===d.edit?.version)week=w.week}catch{}
+ await new Promise(r=>setTimeout(r,0))
+ try{end=FinanceEndDay.endDay(files,own,{now,week})}catch(e){end={value:null,unknown:['It could not be worked out. '+e.message]}}
  const newest=f.transactions.reduce((m,r)=>r.status==='posted'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=f.today&&r.date>m?r.date:m,'')
- const said={held:true,value:f.accounts.value?.position??null,newest,look:f.attention.items.slice(0,2).map(i=>i.text)}
+ const said={held:true,value:f.accounts.value?.position??null,newest,end,look:f.attention.items.slice(0,2).map(i=>i.text)}
  daily.money={said,day:today(),at:Date.now()};return said
 }
 // The overview and when it was read belong together, whichever section is open.
