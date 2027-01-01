@@ -194,12 +194,12 @@ function jobDecide(d,p){
  const press=(name,k,go)=>{const b=jobButton(name,go,'do '+k);if(hasKeys()){const x=el('kbd',k);x.setAttribute('aria-hidden','true');b.append(x);b.setAttribute('aria-keyshortcuts',k)}b.ariaDisabled=String(jobs.busy);return b}
  const ready=jobButton('Get ready to apply',()=>openApply(p.id),'ready');ready.className='solid'
  bar.append(ready,...jobPresses(p).map(p=>press(...p)))
- head.append(title,about,el('p',(p.verdict?'Rated “'+p.verdict+'”, ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));top.append(jobRing(p.rank,p.new),head)
+ head.append(title,about,el('p',(p.verdict?'Rated “'+p.verdict+'”, ':'')+(p.new?'found today':'found '+dayOf(p.first_seen))+(p.again?', listed again, first found '+dayOf(p.again):'')));const [ring,sums]=jobScore(p);top.append(ring,head)
  left.append(el('h4','Against what you want'),jobFacts(p,d))
  right.append(...jobPoints('For',[...(p.summary?[p.summary]:[]),...p.why],'for'),...jobPoints('Against',p.why_not,'against'),...jobPoints('Missing',p.gaps,'against'),...jobPoints('Remarks',p.flags,''),el('p','Fixed rules read this posting, and they can miss what it asks. Read it before you apply.'))
  const why=el('fieldset','');why.className='jobwhy';why.hidden=jobs.why!==p.id;why.append(el('legend','Why not?'),...Object.entries(REFUSED).map(([k,name])=>jobButton(name+(k==='company'?', hide it':''),()=>jobNo(p,[k]),'why '+k)),jobButton('No reason',()=>jobNo(p,[]),'why none'))
  const text=jobText(p);text.append(jobRowOf(jobButton('Open everything about it',()=>showJob(p.id),'everything')))
- card.append(back,top,bar,why,left,right,text);return card
+ card.append(back,top,sums,bar,why,left,right,text);return card
 }
 const hasKeys=()=>single&&(globalThis.matchMedia?.('(pointer:fine)').matches??false)
 const jobPresses=p=>[['Save','S',()=>doJob(p,{status:'shortlisted'},'“'+clipped(p.title)+'” is saved.')],

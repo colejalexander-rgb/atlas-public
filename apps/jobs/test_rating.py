@@ -53,6 +53,13 @@ class SameAnswers(unittest.TestCase):
                 self.assertEqual(then["rank_growth_lens"],rated(c,growth)["rank"])
                 self.assertEqual([read["keyword_score"],read["keyword_hits"],read["keyword_missing"]],[got["kw_score"],got["kw_hits"],got["kw_missing"]])
                 self.assertEqual(read["largest_years_asked"],rating.read_asks(c["description"],set())[0])
+    def test_the_sum_behind_every_case(self):
+        """JOB-30. Asking for it changes no answer, and its lines add up to the rank."""
+        for c in CASES["cases"]:
+            with self.subTest(c["id"]):
+                told,(j,g,place) = {},inputs(c); got = rating.rate(j,g,place,S,NOW,STOCK,LESSONS,told)
+                self.assertEqual(rated(c),got); self.assertEqual(got["rank"],told["total"]); self.assertEqual(got["rank"],round(sum(x["points"] for x in told["parts"]+told["cuts"]),1))
+                self.assertEqual(json.loads(got["rule_components"]),{k:x["score"] for k,x in zip(rating.PARTS,told["parts"]) if k!="location"}); self.assertTrue(all(x["why"] for x in told["parts"]))
     def test_how_close_a_posting_reads(self):
         resumes = S["rating"]["resumes"]
         for c in CASES["cases"]:

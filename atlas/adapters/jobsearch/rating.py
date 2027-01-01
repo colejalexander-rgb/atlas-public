@@ -204,19 +204,32 @@ def problem(settings):
     except (ValueError,RecursionError) as error: return f"The rating part of the settings no longer fits, so no posting is rated. {error}"
 
 # ---- The rating
-def stored(posting,row,settings,now,stock=None,lessons=()):
+def stored(posting,row,settings,now,stock=None,lessons=(),told=None):
     """rate() for a posting that is held already, from the columns of its rating. posting has title and description."""
     job = SimpleNamespace(title=posting["title"],description=posting["description"],employment_type=row["employment_type"])
     gated = Gate(bool(row["passed"]),[],row["yoe"],row["family"],low=row["sal_min"],high=row["sal_max"],lane=row["salary_lane"] or "unknown",eligible=bool(row["eligible"]),senior=bool(row["senior"]))
-    return rate(job,gated,SimpleNamespace(weight=row["loc_weight"] or 0),settings,now,stock,lessons)
+    return rate(job,gated,SimpleNamespace(weight=row["loc_weight"] or 0,note=row.get("loc_note")),settings,now,stock,lessons,told)
 
-def rate(job,gated,place,settings,now,stock=None,lessons=()):
+PARTS = dict(actionable="A realistic chance now",skill_fit="Skill fit",compensation="Pay",trajectory="Growth",sustainability="Hours and steadiness",location="Place")
+def table(parts,weights,why,cuts,rank,names=PARTS):
+    """The sum behind a rank, as the page shows it (JOB-30). Each line adds what it moves the total by when rounded, so the lines add up to it."""
+    whole,run,shown,out,below = sum(weights.values()),0,0,[],[]
+    for key,value in parts.items():
+        run += weights[key]*value; now = round(run/whole,1)
+        out.append(dict(name=names[key],score=round(value,1),weight=weights[key],points=round(now-shown,1),why=why[key])); shown = now
+    for what,after in [*cuts,*([("A score does not go below 0",0)] if rank<0 else [])]:
+        now = round(after,1); below.append(dict(what=what,points=round(now-shown,1))); shown = now
+    total,last = round(max(rank,0),1),(below or out)[-1]
+    last["points"] = round(last["points"]+total-shown,1)      # a half that the sum and the rank round apart
+    return dict(parts=out,cuts=below,total=total,weights=whole)
+
+def rate(job,gated,place,settings,now,stock=None,lessons=(),told=None):
     """The rating of a posting that gate.py kept, under the names job_records.Rating has. None where nothing is rated:
     the settings have no rating part, or the posting is dropped for good. The part has to pass check(), see problem().
 
     stock is kept_stock(), or stock() over every posting listed. Without it no posting is compared with a resume. lessons are what
     lessons() gives. now is not used: the rules ask nothing of the day. Without word counts of a resume, kw_score and
-    kw_missing are None, which says that nothing was compared."""
+    kw_missing are None, which says that nothing was compared. told: a dict that gets table(), the sum behind the rank in words."""
     s = settings.get("rating")
     if not s or not (gated.passed or gated.eligible): return None
     title,text = job.title or "",tidy(job.description,DESCRIPTION)
@@ -245,30 +258,40 @@ def rate(job,gated,place,settings,now,stock=None,lessons=()):
             close = max(closeness(here,weighed(resumes[k],stock))*math.sqrt(1-s.get("left_out",{}).get(k,0)) for k in against)
 
     why,why_not = [],[]
+    because = {k:[] for k in PARTS}
+    def say(part,words): because[part].append(words)
     # ---- A realistic chance now
     largest,gaps = read_asks(text,held)
     if not resumes: gaps = []      # every ask would be a gap, and nearly every posting a skip
     years = max((y for y in (largest,gated.years) if y is not None),default=None)
     have = s["experience_years"]
+    if years is None: say("actionable",f"The posting states no years of experience: {ACTIONABLE['none']}")
+    else: say("actionable",f"Asks for {years}+ years and you have about {have}: {ACTIONABLE['held' if years<=have else 'one' if years<=have+1 else 'two' if years<=have+2 else 'more']}")
     if years is None: actionable = ACTIONABLE["none"]
     elif years<=have: actionable = ACTIONABLE["held"]
     elif years<=have+1: actionable = ACTIONABLE["one"]; why_not.append(f"asks for {years}+ years (you have about {have})")
     elif years<=have+2: actionable = ACTIONABLE["two"]; why_not.append(f"stretch: asks for {years}+ years")
     else: actionable = ACTIONABLE["more"]; why_not.append(f"asks for {years}+ years")
     actionable -= GAP_OFF*len(gaps)
-    if needed := certificates(s["certificates"],text): actionable -= CERTIFICATE_OFF; gaps.append("certification: "+", ".join(needed))
-    if found(s["missing_degree"]["pattern"],text): actionable -= DEGREE_OFF; gaps.append(s["missing_degree"]["gap"])
+    for gap in gaps: say("actionable",f"−{GAP_OFF} for experience you do not list: {gap}")
+    if needed := certificates(s["certificates"],text): actionable -= CERTIFICATE_OFF; gaps.append("certification: "+", ".join(needed)); say("actionable",f"−{CERTIFICATE_OFF} for a certificate it requires: {', '.join(needed)}")
+    if found(s["missing_degree"]["pattern"],text): actionable -= DEGREE_OFF; gaps.append(s["missing_degree"]["gap"]); say("actionable",f"−{DEGREE_OFF}: {s['missing_degree']['gap']}")
     taught = passed_on(lessons,f"{title} {text}".lower())
     if taught:
-        actionable -= LESSON_OFF
+        actionable -= LESSON_OFF; say("actionable",f"−{LESSON_OFF}: you passed on a job asking for {taught[0][0]}")
         why_not += list(dict.fromkeys(f"asks for {detail} (you passed on {about} for this)" for detail,about in taught))[:2]
-    if blank: actionable = min(actionable,BLIND_CAP); why_not.append("no description to check requirements against")
+    if blank: actionable = min(actionable,BLIND_CAP); why_not.append("no description to check requirements against"); say("actionable",f"No description to check, so at most {BLIND_CAP}")
 
     # ---- Skill fit
     skill = round(CLOSE_BASE+CLOSE_TIMES*close) if close is not None else kinds[kind]["skill"]+HIT*min(len(hits),MOST_HITS)
-    skill = min(skill-SKILL_GAP_OFF*len(gaps)-MISSING_OFF*min(len(missing),MOST_MISSING),SKILL_CAP)
+    if close is not None: say("skill_fit",f"Starts at {skill}, from how close the words of the posting are to your resume ({CLOSE_BASE} plus {CLOSE_TIMES} times {close:.3f})")
+    else: say("skill_fit",f"Starts at {skill}: {kinds[kind]['skill']} for {kind} work, plus {HIT} for each of your skills it names ({min(len(hits),MOST_HITS)} counted, at most {MOST_HITS}). Not compared with a resume")
+    if gaps: say("skill_fit",f"−{SKILL_GAP_OFF*len(gaps)}: {SKILL_GAP_OFF} for each of {len(gaps)} gaps above")
+    if missing: say("skill_fit",f"−{MISSING_OFF*min(len(missing),MOST_MISSING)} for skills it asks that your resume lacks: {', '.join(missing[:MOST_MISSING])}")
+    skill -= SKILL_GAP_OFF*len(gaps)+MISSING_OFF*min(len(missing),MOST_MISSING)
+    if skill>SKILL_CAP: skill = SKILL_CAP; say("skill_fit",f"This part goes up to {SKILL_CAP}")
     front = found(s["front_line_titles"]["pattern"],title)
-    if front: skill -= FRONT_SKILL_OFF
+    if front: skill -= FRONT_SKILL_OFF; say("skill_fit",f"−{FRONT_SKILL_OFF} for a front-line title")
     if hits: why.append("mentions your skills: "+", ".join(hits[:5]))
 
     # ---- Pay
@@ -276,37 +299,55 @@ def rate(job,gated,place,settings,now,stock=None,lessons=()):
     if gated.lane=="meets":
         compensation = PAY["well" if (gated.high or gated.low or 0)>=WELL*target else "meets"]; why.append("pay meets your target")
     else: compensation = PAY[gated.lane]
+    dollars = f"${target:,.0f}"
+    say("compensation",dict(meets=f"Pay is {'well above' if compensation==PAY['well'] else 'at or above'} your target of {dollars}",compromise=f"Pay is under your target of {dollars} and not under your lowest",
+        unknown="No pay is stated",below="Pay is under your lowest")[gated.lane]+f": {compensation}")
 
     # ---- Growth
-    trajectory = kinds[kind]["growth"]+GROWTH_WORD*sum(found(p,text) for p in s["growth_words"])
-    if front: trajectory -= FRONT_GROWTH_OFF; why_not.append(s["front_line_titles"]["why_not"])
+    grows = sum(found(p,text) for p in s["growth_words"])
+    trajectory = kinds[kind]["growth"]+GROWTH_WORD*grows
+    say("trajectory",f"Starts at {kinds[kind]['growth']} for {kind} work")
+    if grows: say("trajectory",f"+{GROWTH_WORD*grows} for growth words in the posting ({grows}, at {GROWTH_WORD} each)")
+    if front: trajectory -= FRONT_GROWTH_OFF; why_not.append(s["front_line_titles"]["why_not"]); say("trajectory",f"−{FRONT_GROWTH_OFF}: {s['front_line_titles']['why_not']}")
+    if trajectory>100: say("trajectory","This part goes up to 100")
     trajectory = min(trajectory,100)
     if kinds[kind].get("why"): why.append(kinds[kind]["why"])
     if gated.family=="adjacent": why_not.append("adjacent title: outside your target families, but the posting reads close to your resumes")
 
     # ---- Sustainability
-    steady = STEADY
-    if found(s["unwanted_duties"]["pattern"],text): steady -= DUTY_OFF; why_not.append(s["unwanted_duties"]["why_not"])
+    steady = STEADY; say("sustainability",f"Starts at {STEADY}")
+    def off(points,words): why_not.append(words); say("sustainability",f"−{points}: {words}"); return points
+    if found(s["unwanted_duties"]["pattern"],text): steady -= off(DUTY_OFF,s["unwanted_duties"]["why_not"])
     share = max((int(m[1] or m[2]) for m in TRAVEL.finditer(text)),default=0)
-    if share>=TRAVEL_SHARE: steady -= SHARE_OFF; why_not.append(f"travel up to {share}%")
-    elif TRAVELS.search(text): steady -= TRAVEL_OFF; why_not.append("travel required")
-    if ON_CALL.search(text): steady -= ON_CALL_OFF; why_not.append("on-call or after-hours support")
-    if OVERTIME.search(text): steady -= OVERTIME_OFF; why_not.append("overtime or weekends")
-    if CONTRACT.search(f"{title}\n{getattr(job,'employment_type',None) or ''}"): steady -= CONTRACT_OFF; why_not.append("contract, temp or part-time")
+    if share>=TRAVEL_SHARE: steady -= off(SHARE_OFF,f"travel up to {share}%")
+    elif TRAVELS.search(text): steady -= off(TRAVEL_OFF,"travel required")
+    if ON_CALL.search(text): steady -= off(ON_CALL_OFF,"on-call or after-hours support")
+    if OVERTIME.search(text): steady -= off(OVERTIME_OFF,"overtime or weekends")
+    if CONTRACT.search(f"{title}\n{getattr(job,'employment_type',None) or ''}"): steady -= off(CONTRACT_OFF,"contract, temp or part-time")
 
     parts = {k:max(v,0) for k,v in dict(actionable=actionable,skill_fit=skill,compensation=compensation,trajectory=trajectory,sustainability=steady).items()}
-    cut = s["verdict"]
-    if parts["actionable"]<cut["skip_below"] or len(gaps)>=cut["skip_gaps"] or taught: verdict = "skip"
-    elif parts["actionable"]>=cut["apply_from"] and parts["skill_fit"]>=SKILL_TO_APPLY and parts["compensation"]>=PAY_TO_APPLY and not gaps and not front: verdict = "apply"
+    cut_at = s["verdict"]
+    if parts["actionable"]<cut_at["skip_below"] or len(gaps)>=cut_at["skip_gaps"] or taught: verdict = "skip"
+    elif parts["actionable"]>=cut_at["apply_from"] and parts["skill_fit"]>=SKILL_TO_APPLY and parts["compensation"]>=PAY_TO_APPLY and not gaps and not front: verdict = "apply"
     else: verdict = "maybe"
 
     weights = s["lenses"][s["lens"]]
+    for k,v in dict(actionable=actionable,skill_fit=skill,trajectory=trajectory,sustainability=steady).items():
+        if v<0: say(k,"A part does not go below 0")
     every = dict(parts,location=round(100*place.weight))
     rank = round(sum(weights[k]*v for k,v in every.items())/sum(weights.values()),1)
+    cuts = []
     senior_kept = gated.senior and gated.years is not None and gated.years<=settings["titles"]["senior_max_years"]
-    if senior_kept or (gated.years or 0)>settings["years"]["stretch"]: rank -= STRETCH_OFF
-    if gated.lane=="compromise": rank -= COMPROMISE_OFF
-    if verdict=="skip": rank *= SKIP_TIMES
+    def cut(words,after): cuts.append((words,after)); return after
+    if senior_kept or (gated.years or 0)>settings["years"]["stretch"]:
+        rank = cut("A senior title, kept for the few years it asks" if senior_kept else f"Asks for {gated.years} years, more than the {settings['years']['stretch']} you count as no stretch",rank-STRETCH_OFF)
+    if gated.lane=="compromise": rank = cut("Pay under your target",rank-COMPROMISE_OFF)
+    if verdict=="skip":
+        because_of = [*([f"a realistic chance under {cut_at['skip_below']}"] if parts["actionable"]<cut_at["skip_below"] else []),*([f"{len(gaps)} gaps"] if len(gaps)>=cut_at["skip_gaps"] else []),*(["an answer you gave before"] if taught else [])]
+        rank = cut(f"Times {SKIP_TIMES} because it is rated “skip”: {' and '.join(because_of)}",rank*SKIP_TIMES)
+    if told is not None:
+        because["location"].append(f"{getattr(place,'note',None) or 'How the place counts'}: {every['location']}")
+        told.update(table(every,weights,because,cuts,rank))
     said = lambda values:json.dumps(values)
     return dict(kw_score=score if resumes else None,kw_hits=said(hits),kw_missing=said(missing[:12]) if resumes else None,rule_components=said(parts),rule_verdict=verdict,
         rule_why=said(why[:3]),rule_why_not=said(why_not[:4]),rule_gaps=said(gaps[:4]),rank=round(max(rank,0),1))

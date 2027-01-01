@@ -2,7 +2,7 @@
 
 *Last edited 1 January 2027.*
 
-*State: built. Waits for a look with the owner's own records.*
+*State: development. Waits for the independent review and the update.*
 
 ## JOB-30 v1
 
