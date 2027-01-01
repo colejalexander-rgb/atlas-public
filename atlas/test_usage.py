@@ -84,6 +84,13 @@ class Lines(ApiCase):
         self.send(at=1)
         self.assertEqual(self.code(),built)
     @unittest.skipUnless((Path(__file__).resolve().parent.parent/"tools"/"loc.py").is_file(),"needs the counter, which the image leaves out")
+    def test_the_models_and_merges_fit_the_trend(self):
+        good = dict(models=["Claude Opus 5.6"],held=[[],[7]],merges=[[0,"",0],[3,"A change",1]])
+        self.send(**good)
+        self.assertEqual(self.code()["merges"][1],[3,"A change",1])
+        for change in (dict(merges=None),dict(held=[[7]]),dict(held=[[],[7,1]]),dict(merges=[[0,"x"*101,1],[0,"",0]])):
+            self.send(code=422,**dict(good,**change))
+
     def test_what_the_counter_makes_is_taken_and_a_newer_build_wins(self):
         import usage
         sys.path.append(str(Path(__file__).resolve().parent.parent/"tools"))

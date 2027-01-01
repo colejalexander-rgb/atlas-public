@@ -94,6 +94,8 @@ class Credits(unittest.TestCase):
         rows = [(f'#{n+3}','A',str(n),[('a.py',f'@@ -{n},0 +{n+1} @@\n+x')],n*7200) for n in range(600)]
         data = loc.report(rows)
         self.assertLessEqual(len(data['trend']), loc.POINTS)
+        # A stretch keeps how many merges it holds, so none is lost from sight.
+        self.assertEqual(sum(m[2] for m in data['merges']), len(rows))
         self.assertEqual([n for _, n in data['days']], [12*day for day in range(1, 51)])
         self.assertEqual(data['days'][:2], [('1970-01-01', 12), ('1970-01-02', 24)])
         # The areas are thinned with the trend, so each point keeps its own.
@@ -144,5 +146,9 @@ class Credits(unittest.TestCase):
             run('commit', '-qam', 'shorter')
             with patch.object(loc, 'git', run), patch.object(loc, 'SEED', Path(tmp, 'none')):
                 data = loc.count()
-                self.assertEqual([row[-1] for row in loc.history('HEAD')], [0, 0, 0, 3, -2])
+                self.assertEqual([row[5] for row in loc.history('HEAD')], [0, 0, 0, 3, -2])
+                # Each merge carries the title of its pull request, and any other commit its own.
+                self.assertEqual([row[6] for row in loc.history('HEAD')], ['seed', 'Merge pull request #3 from topic', 'move', 'notes', 'shorter'])
+                self.assertEqual([m[:1] for m in data['merges']], [[0], [3], [0], [0], [0]])
+                self.assertEqual([sum(x) for x in data['held']], [n for _, n in data['trend']])
                 self.assertEqual((data['areas'][-2:], data['split'][-1][-2:], data['trend'][-1][1]), (['Documentation', 'Not sorted yet'], [1, 2], 2))
