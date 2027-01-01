@@ -55,6 +55,9 @@ class Reading(unittest.TestCase):
     def test_pay_with_cents_or_the_currency(self):
         for text,pay in (("$62,500.00 - $75,000.00 per year",(62500,75000)),("$62,500.00/year",(62500,62500)),("$52,000.50 to $60,000",(52000.5,60000)),("$70,000 USD - $85,000 USD",(70000,85000)),("$70,000.00 USD to $85,000.00 USD annually",(70000,85000)),
             ("$4,000.00 - $5,000.00 a month",(48000,60000)),("$25.50 USD - $30.50 USD per hour",(53040,63440)),("We manage $62,500.00 - and 75 beds",(None,None))): self.assertEqual(pay,gate.parse_salary(text)[:2],text)
+    def test_pay_by_the_day_or_visit_is_not_by_the_hour(self):
+        for text in ("$100 - $150 per day","$45 - $65 a visit","$100-$150/shift","$90 - $120 USD per week"): self.assertEqual((None,None,None),gate.parse_salary(text),text)
+        self.assertEqual((41600,52000),gate.parse_salary("$20 - $25 day shift")[:2]); self.assertEqual((41600,52000),gate.parse_salary("$45 - $65 a visit, or $20 - $25 per hour")[:2])
     def test_one_k_for_both_ends(self):
         for text,pay in (("$60-$80k",(60000,80000)),("$60 - $80K a year",(60000,80000)),("$5-$6k a month",(60000,72000)),("$60k-$80k",(60000,80000)),("$60,000 - $80k",(60000,80000))): self.assertEqual(pay,gate.parse_salary(text)[:2],text)
         g = judge(description="Pay: $60-$80k."); self.assertEqual((60000,80000,"meets"),(g.low,g.high,g.lane))      # it was 124,800 to 80,000
