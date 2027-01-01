@@ -1,11 +1,14 @@
 """Durable leases for simulated workers, one per task and per worker, each fenced by worker and lease ID."""
-import uuid
+import logging, uuid
 from typing import ClassVar, Literal
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import Field
 import briefs, core, controls, crew, fuel, isolated, limits, modes, pauses, pool, results, screen, versions, workflow
 from core import (Strict, Request, Rev, store, acting, authenticate, mutate, fail, match, task, note)
 worker_router=APIRouter(prefix="/workers")
+# Questions asked every few seconds all day leave no line in the log while the answer is good: each line makes the disk write (STICK-01). A refusal stays.
+ASKED = {("GET","/v1/health"),("GET","/v1/overview"),("GET","/v1/workers/status"),("POST","/v1/workers/heartbeat"),("GET","/v1/advisors/next"),("GET","/v1/owners/next"),("GET","/v1/job-search/drafts/next")}
+logging.getLogger("uvicorn.access").addFilter(lambda r:not (isinstance(r.args,tuple) and len(r.args)==5 and r.args[4]==200 and r.args[1:3] in ASKED))
 PROVIDERS=pauses.Name.__args__
 def now():
     return core.now()
@@ -134,8 +137,11 @@ def heartbeat(req:Heartbeat,authorization:str|None=Header(None)):
     with store() as c, acting(authenticate(c,authorization,"worker")) as actor:
         row=fenced(c,actor,req.lease_id)
         # A heartbeat shows the worker is alive. It cannot buy more time than the task allows.
-        expiry=min(now()+req.ttl,row[8]+task(c,row[1])["max_seconds"])
-        c.execute("UPDATE worker_leases SET expires=? WHERE id=?",(expiry,row[0]))
+        last=row[8]+task(c,row[1])["max_seconds"]
+        expiry=min(now()+req.ttl,last)
+        # A beat that brings less than a third of its length is not worth a write to the disk (STICK-01). The last one always is.
+        if row[5]<=expiry<row[5]+req.ttl/3 and expiry!=last: expiry=row[5]
+        if expiry!=row[5]: c.execute("UPDATE worker_leases SET expires=? WHERE id=?",(expiry,row[0]))
         return dict(public((*row[:5],expiry,*row[6:])),drain=modes.ask(c,row[0],row[1],row[3]))
 def covered(req):
     """What a worker hands in, without what looks like a secret. This comes before the request is written down, so it is stored nowhere."""

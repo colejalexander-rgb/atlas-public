@@ -18,7 +18,8 @@ A program's tests are in `test_` files beside it, such as test_backup.py. home/ 
 | Word search for LinkedIn and Indeed | atlas/compose.words.yaml, off without that file | Nothing | Runs outside code (JobSpy) as another user, without network, settings or data of Atlas | Those two sites are not read |
 | Worker | atlas/worker.py or atlas/isolated.py, by hand | Nothing. Results go through the API | The worker scope: no overview, no accepting. isolated.py needs a disposable Git repository | Its lease ends and the attempt reads interrupted |
 | Agent loop | atlas/loop.py, by hand | Nothing. It asks Atlas what is next each time | Three tokens: read, worker and review, never the owner's. Needs Docker. By hand it starts only pretend programs. The real Claude needs the next row | Jobs wait. A running lease ends |
-| The loop's home, not installed | atlas/compose.agents.yaml, a container beside Atlas, once the owner has run install/connect_agents.py ([HOST.md section 15](HOST.md#15-let-agents-work-with-claude)) | Copies of Atlas's public project, three limited sign-ins to Atlas, and Claude's sign-in in a volume that nothing else mounts | It holds Docker's control, runs only Atlas's own code and starts the sandboxes and gateways. Needs Docker with 4 GB and a fresh allowance reading | It waits and says what is missing. Nothing real starts |
+| The loop's home, not installed | atlas/compose.agents.yaml, [HOST.md section 15](HOST.md#15-let-agents-work-with-claude) | Copies of Atlas's public project, three limited sign-ins to Atlas, and Claude's sign-in in a volume that nothing else mounts | It holds Docker's control, runs only Atlas's own code and starts the sandboxes and gateways. Needs Docker with 4 GB and a fresh allowance reading | It waits and says what is missing. Nothing real starts |
+| Sender of accepted work, not installed | atlas/compose.deliver.yaml, [HOST.md section 16](HOST.md#16-let-accepted-work-become-a-pull-request) | Its two keys | The deliver scope alone. Opens pull requests. No AI | Accepted work waits |
 | Sandbox and gateway of one job | atlas/box.py and atlas/gate.py | Nothing | The sandbox has no network. The gateway leads to one provider and holds its sign-in | The job fails |
 | Desktop backup | install/desktop_backup.py, Windows tasks | Plain copies on a second disk, seven daily and four weekly | Runs as the owner. Not encrypted | Its `status` fails after 48 hours |
 | Encrypted copy in Google Drive | install/offsite_backup.py, Windows tasks | restic copies and log.jsonl | Runs as the owner. Needs restic, rclone and the copies on the second disk. Google access covers its own files only | The copies on the second disk stay |
@@ -66,8 +67,7 @@ The job modules use each other in one direction: job_store (tables and rows), jo
 |---|---|---|
 | bank.py | SimpleFIN Bridge, every 6 hours | bank.json |
 | job_fetch.py, word_search.py | Job boards. job_known.py gets a list of employers from GitHub when pressed | |
-| burble_weather.py | Two weather services, only while someone looks | |
-| burble_directory.py | A public list of load boards, only when pressed | |
+| burble_weather.py, burble_directory.py | Two weather services while viewed, load boards when pressed | |
 | auctions.py | The government's surplus auctions | auctions.json |
 | push.py | Apple's push service | push.json |
 | chatgpt.py, for chat.py and advisors.py | OpenAI, on the owner's plan | chatgpt.json |
@@ -78,7 +78,7 @@ jobs, gigcheck, burble, experiments, finance, bridge, sdr, media, parked, migrat
 
 ## The older programs on the desktop
 
-The source of GigCheck, Burble, Finance and Job Search was read on 30 December 2026. Nobody has read Host Metrics, Gig Gateway, Pilot Dashboard, Harness or the old controller, so their databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. No package of Atlas replaces an app until migration/move.py proves that the data matches.
+GigCheck, Burble, Finance and Job Search were read on 30 December 2026. Nobody has read Host Metrics, Gig Gateway, Pilot Dashboard, Harness or the old controller, so their databases, ports and writers are unknown. install/Start-AtlasPlan.ps1 lists what it can see. No package of Atlas replaces an app until migration/move.py proves that the data matches.
 
 ## Who retries
 

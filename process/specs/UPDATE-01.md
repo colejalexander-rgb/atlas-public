@@ -36,3 +36,13 @@
 
 1. FRESH-4 and FRESH-5, refined. The trial gets the installed settings ATLAS_PASSKEYS, ATLAS_TS_HOST and ATLAS_PRACTICE, as Docker works them out for the start itself. Today only the first two decide what a start clears. No table is left out of the comparison. The trial gets no key, no network and no switch for a timed job. A setting that comes to decide what a start changes must be added to NEEDED in install/updater.py in the same pull request. Left out, it can cause a false alarm or hide a real change. That edit changes a program on the computer, so such a version waits for a yes in any case.
 2. FRESH-8, refined. When a press ends without an update because the version needs a yes that the press did not give, the page says so in plain words, and one alert goes out like for any other problem. Each such press is told once. Both end when something else is installed, the updater has tried, or the owner takes a later press back.
+
+## UPDATE-01 v3
+
+31 December 2026. Refines v2. Requested by the owner on 31 December 2026: one press for an update, not two.
+
+**Outcome.** A press installs a version that changes stored data without a second question, and the page says afterwards what changed.
+
+1. FRESH-3 and FRESH-4, refined. Any press covers a change to stored data, also when only the trial finds it and when main has moved on since the page was drawn. The page says beside the button that this can happen, and that going back later would lose what was recorded since. Changes to the container settings or to programs on the computer are known before the press, so they are still named first and need a yes for that one commit. Without a press such a version and one that changes stored data still wait.
+2. FRESH-8, refined. After an update that changed stored data the page names the tables, and never a record.
+3. Unchanged: the backup, the trial on a copy, the copy of the database at the switch, the checks afterwards and going back by itself.

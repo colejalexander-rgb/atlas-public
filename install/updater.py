@@ -27,7 +27,7 @@ WORKFLOW = ".github/workflows/verify.yml"
 GITHUB = "https://api.github.com"
 # What runs on the computer itself, outside the container: all of install/ and linux/, and these. test_updater.py fails when a
 # program there uses a file that is not here.
-PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
+PROGRAMS = re.compile(r"process/loc\.py|atlas/(acceptance|agents|agents_home|agents_signin|agents-start|asking|box|checker|gate|gate_relay|gatekeeper|deliver|deliveries|isolated|loop|projects_here|proof|providers|reading|recovery|sample_work|screen|settings|trial|ways|worker)\.py|atlas/(agents|box|gate)[^/]*\.Dockerfile|atlas/(box-claude|gate)/.+",re.I)
 ASIDE = re.compile(r"(.+/)?([^/]+\.md|test_[^/]+\.py)")      # in install/ and linux/: nothing runs these but a person
 # The trial gets these as they are installed, because a start may clear rows by them. Without passkeys it ends every saved sign-in.
 # No key and no switch for a timed job: a trial must hold no secret and look for no work.
@@ -232,9 +232,11 @@ class Turn:
             c = self.code; self.known = head,new,*(([],0,[]) if head==new else ([] if self.trouble=="line" else holds(c.files(head,new)),c.behind(head,new),c.news(head,new)))
         holding,behind,news = self.known[2:]
         if new in s.get("data",[]): holding = ["data",*holding]
-        self.holding = holding
+        self.holding = holding; last,changed = s.get("last"),s.get("changed")
+        # Named only when there is something to name, as an older Atlas refuses what it does not know.
+        if last and changed and changed["commit"]==last["commit"]: last = dict(last,changed=changed["tables"])
         return dict(observed_at=iso(now()),installed=head,newest=new,behind=behind,news=news,checks=self.checks,
-            holds=holding,step=step,trouble=self.trouble,last=s.get("last"),answered=answered)
+            holds=holding,step=step,trouble=self.trouble,last=last,answered=answered)
     def tell(self,*args):
         body = self.report(*args)
         opener = urllib.request.build_opener(reporter.Stay,urllib.request.ProxyHandler({}))
@@ -284,7 +286,8 @@ class Turn:
         answer = lambda:self.tell("idle",press["asked"]) if press else None
         if self.trouble in ("changed","line","image") or self.head==self.new or self.checks=="failed": answer(); return
         if self.checks!="passed": return      # a press waits for the checks until it lapses
-        accepted = set(press["accept"]) if press and press["commit"]==self.new else set()
+        # Any press covers a change to the data, which often shows only in the trial. The other holds are known before, so those need a yes that names them.
+        accepted = {"data",*(press["accept"] if press["commit"]==self.new else ())} if press else set()
         if set(self.holding)-accepted: answer(); return
         if press and not said["free"]: return      # it waits for what runs. A trial on a copy of unfinished work would say little
         if not press:
@@ -317,7 +320,7 @@ class Turn:
         except (RuntimeError,OSError,ValueError,IndexError,subprocess.SubprocessError) as e: raise Failed("trial",str(e)[-300:])
         changes = bool(found["shape"] or found["tables"])
         if changes: self.log("Its start changes the data: "+(", ".join(found["tables"]) or "the shape of a table"))
-        self.state.put(prepared=self.new,data=[self.new] if changes else [])
+        self.state.put(prepared=self.new,data=[self.new] if changes else [],tables=[t for t in found["tables"] if re.fullmatch(r"\w{1,80}",t)][:50])
         return changes
     def backup(self):
         try: desktop_backup.run(self.a.backup)
@@ -390,7 +393,9 @@ class Turn:
         with contextlib.suppress(OSError,RuntimeError,subprocess.SubprocessError): self.atlas.up()
         return False
     def finish(self,outcome,commit,why=None,detail="",final=False):
-        self.state.put(other=False,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
+        # Beside last and not in it, or an older updater would send it on to an older Atlas.
+        changed = dict(commit=commit,tables=self.state.get("tables",[])) if outcome=="updated" and commit in self.state.get("data",[]) else None
+        self.state.put(other=False,changed=changed,last=dict(outcome=outcome,commit=commit,why=why,at=iso(now())),failed=None if outcome=="updated" else dict(commit=commit,at=now(),final=final))
         self.log(f"{outcome} {commit[:12]} {why or ''} {detail}".rstrip())
 
 def options(argv):

@@ -71,6 +71,8 @@ SPECS = {
     'process/specs/LINE-01.md': ('bc572fa93ea4', 'LINE-01 v1', {'LINE-1','LINE-2','LINE-3','LINE-4','LINE-5'}),
     'process/specs/LINE-02.md': ('6ec9666b28a5', 'LINE-02 v1', {'DESIGN-1','DESIGN-2','DESIGN-3','DESIGN-4','DESIGN-5'}),
     'process/specs/LINE-03.md': ('294d78b14f02', 'LINE-03 v1', {'FIRST-1','FIRST-2','FIRST-3','FIRST-4','FIRST-5','FIRST-6'}),
+    'process/specs/LINE-04.md': ('b891ad03c4c7', 'LINE-04 v1', {'PULL-1','PULL-2','PULL-3','PULL-4','PULL-5','PULL-6','PULL-7'}),
+    'process/specs/STICK-01.md': ('fe43336a92b3', 'STICK-01 v1', {'STICK-1','STICK-2','STICK-3','STICK-4','STICK-5','STICK-6'}),
     'process/specs/GATE-03.md': ('7538ee3b22cd', 'GATE-03 v2', {'GATE-10','GATE-11','GATE-12','GATE-13'}),
     'process/specs/FIN-01.md': ('ebaecbf3a576', 'FIN-01 v2', {'LEDGER-1','LEDGER-2','LEDGER-3','LEDGER-4','LEDGER-5','LEDGER-6','LEDGER-7','LEDGER-8'}),
     'process/specs/FIN-02.md': ('ebaecbf3a576', 'FIN-02 v1', {'SUM-1','SUM-2','SUM-3','SUM-4','SUM-5','SUM-6','SUM-7','SUM-8'}),

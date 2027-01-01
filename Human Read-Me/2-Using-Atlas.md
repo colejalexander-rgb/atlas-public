@@ -72,7 +72,7 @@ A pending purchase can come back as a new row when the bank posts it. It then lo
 
 ## The other apps
 
-- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own live page. To add one, open **Load boards**, press **Get the directory** and type part of the name. It is weather arithmetic, not a safety decision.
+- **Burble** scores the weather at your drop zones, with the reasons. **Open load board** opens Burble's own page. To add one, press **Get the directory** under **Load boards** and type its name. It is weather arithmetic, not a safety decision.
 - **Income experiments** tests ways of earning on paper. Each experiment ends with keep going, stop or promising. Your usual costs and the auctions to look for are under **Settings**. Atlas never buys or bids.
 - **GigCheck** is set aside for now. It shows once a shift is stored.
 
@@ -95,6 +95,7 @@ Agents work in a sealed container that cannot see your files, passwords or netwo
 ## Development
 
 - **Atlas's own version** says what runs here and what is newer. [Updates](3-At-Home.md#updates) has the details.
+- **Accepted work** shows what became of results you accepted. Once you set it up, accepting one opens a pull request at GitHub, where anyone can read it. You can switch that off there. Nothing is merged by it.
 - **Open changes** lists the changes waiting on GitHub, sorted by what they need. You cannot merge here.
 - **Features** shows for each feature what was agreed, what is proven, what blocks it and who acts next. **Accept this commit** appears when only your decision is missing.
 - **Lines of code** shows the size of the project over time, and **Where the lines go** what they are for.

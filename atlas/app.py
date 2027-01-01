@@ -33,6 +33,7 @@ MODULES = tuple("""
     follow
     advisors
     owners tickets
+    deliveries
     job_drafts
     """.split())
 
